@@ -6,11 +6,12 @@ const SESSION_FILE = 'sessions.json';
 function db() { return readJson(SESSION_FILE, {}); }
 function save(d) { writeJson(SESSION_FILE, d); }
 
-export function createSession(discordUserId) {
+export function createSession(discordUserId, ttlSec = 15 * 60) {
   const d = db();
   const token = nanoid(32);
   const now = Math.floor(Date.now()/1000);
-  d[token] = { discordUserId: String(discordUserId), created_at: now, expires_at: now + 15*60 };
+  const ttl = Number.isFinite(Number(ttlSec)) && Number(ttlSec) > 0 ? Math.floor(Number(ttlSec)) : 15 * 60;
+  d[token] = { discordUserId: String(discordUserId), created_at: now, expires_at: now + ttl };
   save(d);
   return token;
 }

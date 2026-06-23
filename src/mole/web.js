@@ -1418,6 +1418,41 @@ export async function startWeb() {
   app.get("/api/wallet/challenge", simpleRateLimit({ windowMs: 10_000, max: 25 }), challengeHandler);
   app.post("/api/wallet/challenge", simpleRateLimit({ windowMs: 10_000, max: 25 }), challengeHandler);
 
+  /**
+   * Gaming-hub wallet login. Lets a web-only player (who didn't arrive from a
+   * Discord verify link) identify by signing a challenge with their wallet
+   * (GeoWallet/Phantom). If the wallet is verify-linked to a Discord account,
+   * we mint a session so their winnings persist to the same per-Discord ledger.
+   * Discord stays the canonical identity; the wallet just resolves to it.
+   */
+  app.post("/api/hub/wallet-login/challenge", simpleRateLimit({ windowMs: 10_000, max: 25 }), (req, res) => {
+    try {
+      const wallet = String(req.body?.wallet || "").trim();
+      const challenge = issueWalletActionChallenge({ wallet, action: "gaming-hub-login", payload: {}, ttlSec: 300 });
+      return res.json({ ok: true, ...challenge });
+    } catch (error) {
+      return res.status(400).json({ error: error?.message || "challenge_failed" });
+    }
+  });
+
+  app.post("/api/hub/wallet-login", simpleRateLimit({ windowMs: 15_000, max: 20 }), (req, res) => {
+    try {
+      const wallet = String(req.body?.wallet || "").trim();
+      const { signature, message } = req.body || {};
+      verifyWalletAction({ wallet, action: "gaming-hub-login", payload: {}, signature, message });
+      const hit = findLinkedProfileByWallet(wallet);
+      if (!hit) {
+        return res.status(404).json({ error: "wallet_not_linked", message: "This wallet isn't linked to a Discord account yet. Verify it on Discord (/verify) first, then reconnect here." });
+      }
+      // 7-day session so a gaming session doesn't expire mid-play (this token only
+      // accrues/reads game winnings — it cannot move funds).
+      const session = createSession(hit.discordUserId, 7 * 24 * 60 * 60);
+      return res.json({ ok: true, session, app: "mole", discordUserId: hit.discordUserId, wallet });
+    } catch (error) {
+      return res.status(400).json({ error: error?.message || "wallet_login_failed" });
+    }
+  });
+
   /** Link + verify (one shot) */
   app.post("/api/wallet/link", simpleRateLimit({ windowMs: 15_000, max: 20 }), async (req, res) => {
     const { session, wallet, signature, message } = req.body || {};

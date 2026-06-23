@@ -439,6 +439,101 @@ async function postRewardClaim(payload) {
   }
 }
 
+// ── Wallet connect (web identity) ────────────────────────────────────────
+// Lets a web-only player (not launched from a Discord link) identify by signing
+// a challenge with GeoWallet/Phantom. The wallet resolves to its Discord-linked
+// account server-side and mints a session, so winnings persist. Discord stays
+// the canonical identity.
+const HubWalletKey = 'winlew.hub.wallet';
+
+function getHubWalletProvider() {
+  const g = window.geowallet && window.geowallet.solana;
+  if (g && typeof g.connect === 'function' && typeof g.signMessage === 'function') return g;
+  const s = window.solana;
+  if (s && typeof s.connect === 'function' && typeof s.signMessage === 'function') return s;
+  return null;
+}
+
+function setWalletConnectedUi(walletOrLabel) {
+  const btn = document.getElementById('navWalletConnect');
+  if (!btn) return;
+  if (walletOrLabel) {
+    const w = String(walletOrLabel);
+    const short = w.length > 10 ? `${w.slice(0, 4)}…${w.slice(-4)}` : w;
+    btn.textContent = w === 'connected' ? 'Connected ✓' : `◎ ${short}`;
+    btn.classList.add('active');
+    btn.title = 'Wallet connected — your winnings are saving to your account';
+  } else {
+    btn.textContent = 'Connect wallet';
+    btn.classList.remove('active');
+    btn.title = 'Connect your wallet so your winnings save (links to your Discord-verified wallet)';
+  }
+}
+
+async function walletLogin() {
+  const provider = getHubWalletProvider();
+  if (!provider) {
+    alert('No Solana wallet found. Install GeoWallet (or Phantom), then try again.');
+    return;
+  }
+  const btn = document.getElementById('navWalletConnect');
+  const restore = btn ? btn.textContent : '';
+  try {
+    if (btn) { btn.disabled = true; btn.textContent = 'Connecting…'; }
+    const resp = await provider.connect({ onlyIfTrusted: false });
+    const wallet = String(resp?.publicKey?.toString?.() || provider.publicKey?.toString?.() || '').trim();
+    if (!wallet) throw new Error('No wallet address from provider');
+
+    const chRes = await fetch('/api/hub/wallet-login/challenge', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ wallet }),
+    });
+    const ch = await chRes.json();
+    if (!chRes.ok || !ch || !ch.message) throw new Error((ch && ch.error) || 'challenge_failed');
+
+    const encoded = new TextEncoder().encode(ch.message);
+    const signed = await provider.signMessage(encoded, 'utf8');
+    const raw = signed && signed.signature;
+    const sigBytes = raw instanceof Uint8Array ? raw : Uint8Array.from(raw || []);
+    if (sigBytes.length !== 64) throw new Error(`unexpected_signature_length:${sigBytes.length}`);
+    const signature = JSON.stringify(Array.from(sigBytes));
+
+    const liRes = await fetch('/api/hub/wallet-login', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ wallet, signature, message: ch.message }),
+    });
+    const li = await liRes.json();
+    if (!liRes.ok || !li || !li.session) {
+      if (li && li.error === 'wallet_not_linked') {
+        alert(li.message || "This wallet isn't linked to a Discord account yet. Verify it on Discord (/verify) first, then reconnect.");
+        return;
+      }
+      throw new Error((li && li.error) || 'wallet_login_failed');
+    }
+
+    localStorage.setItem(AuthKeys.session, li.session);
+    localStorage.setItem(AuthKeys.app, li.app || 'mole');
+    localStorage.setItem(HubWalletKey, wallet);
+    setWalletConnectedUi(wallet);
+    await syncServerWallet();
+  } catch (error) {
+    console.warn('[wallet-login] failed:', error);
+    if (btn && restore) btn.textContent = restore;
+    alert('Wallet connect failed: ' + (error?.message || error));
+  } finally {
+    if (btn) btn.disabled = false;
+  }
+}
+
+function initWalletConnect() {
+  const btn = document.getElementById('navWalletConnect');
+  if (btn) btn.addEventListener('click', () => void walletLogin());
+  // Reflect existing identity (Discord session or a prior wallet connect).
+  if (getAuthContext().session) {
+    setWalletConnectedUi(localStorage.getItem(HubWalletKey) || 'connected');
+  }
+}
+
 syncAuthFromUrl();
 const rewardOverlay = document.getElementById('rewardOverlay');
 const rewardTitle = document.getElementById('rewardTitle');
@@ -1093,7 +1188,8 @@ let blaster = createGameInstance('burrowblaster', 'blaster');
 
 renderHubBoards();
 renderWalletDisplays();
-// Restore the durable winnings total from the server (if the player is identified).
+// Wallet connect (web identity) + restore the durable winnings total from the server.
+initWalletConnect();
 void syncServerWallet();
 const initialView = routeToInitialView();
 showView(initialView);
