@@ -393,6 +393,34 @@ function getAuthContext() {
   }
 }
 
+// ── Server-authoritative winnings ────────────────────────────────────────
+// The durable winnings total lives server-side (rewardHistory, keyed to the
+// player's Discord id via their session). localStorage is only an offline
+// mirror — so winnings no longer "reset" on cache-clear / new device.
+
+async function getServerWalletTotal() {
+  const auth = getAuthContext();
+  if (!auth.session) return null; // anonymous → no server identity yet
+  try {
+    const res = await fetch(`/api/rewards/history?session=${encodeURIComponent(auth.session)}&app=${encodeURIComponent(auth.app)}`);
+    if (!res.ok) return null;
+    const data = await res.json();
+    const total = Number(data?.summary?.totalPayout);
+    return Number.isFinite(total) ? total : null;
+  } catch {
+    return null;
+  }
+}
+
+/** Reconcile the displayed wallet to the server total (source of truth for
+ *  identified players). No-ops for anonymous/offline so local play still shows. */
+async function syncServerWallet() {
+  const total = await getServerWalletTotal();
+  if (total === null) return false;
+  saveWallet(total); // server wins; also mirrors to localStorage + re-renders
+  return true;
+}
+
 async function postRewardClaim(payload) {
   const auth = getAuthContext();
   if (!auth.session) return { ok: false, skipped: true, reason: 'no_session' };
@@ -402,7 +430,10 @@ async function postRewardClaim(payload) {
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ session: auth.session, app: auth.app, ...payload }),
     });
-    return await res.json();
+    const data = await res.json();
+    // After a round is durably recorded, refresh the display from the server total.
+    if (data && data.ok) void syncServerWallet();
+    return data;
   } catch (error) {
     return { ok: false, error: error?.message || 'claim_failed' };
   }
@@ -1014,7 +1045,8 @@ function makeGameDeps() {
     escapeHtml, buildCatalogStat, catalogCardTemplate, initCatalogUi, Storage, views,
     soundToggle, homeBtn, gatewayHint, $, clamp, rand, choice, dist, keyOf, save, load,
     loadWallet, renderWalletDisplays, saveWallet, addWallet, AuthKeys, syncAuthFromUrl,
-    getAuthContext, postRewardClaim, rewardOverlay, rewardTitle, rewardBadge, rewardText, rewardBoxes,
+    getAuthContext, postRewardClaim, getServerWalletTotal, syncServerWallet,
+    rewardOverlay, rewardTitle, rewardBadge, rewardText, rewardBoxes,
     rewardResult, rewardContinueBtn, hideRewardOverlay, showRewardOverlay, buildRewardBoxes,
     Sound, updateGatewayHint, updateRouteForView, routeToInitialView, showView, gameLaunchCopy,
     getLaunchModalParts, showLaunchModal, hideLaunchModal, runPendingLaunch, wireLaunchModalEvents,
@@ -1061,6 +1093,8 @@ let blaster = createGameInstance('burrowblaster', 'blaster');
 
 renderHubBoards();
 renderWalletDisplays();
+// Restore the durable winnings total from the server (if the player is identified).
+void syncServerWallet();
 const initialView = routeToInitialView();
 showView(initialView);
 if (initialView === 'diglew') { showLaunchModal('diglew'); }
