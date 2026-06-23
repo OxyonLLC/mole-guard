@@ -1,0 +1,168 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>WinLEW • WinLEW Watch Dog • Privacy Policy</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <link rel="icon" type="image/x-icon" href="/images/favicon.ico" />
+  <style>
+body {
+      font-family: system-ui, -apple-system, Segoe UI, Roboto, Arial, sans-serif;
+      background: radial-gradient(circle at top, #20120c, #130b08 70%);
+      color: #f6efe8;
+      padding: 32px;
+      max-width: 1000px;
+      margin: auto;
+      line-height: 1.6;
+    }
+
+    h1, h2 {
+      color: #e7c18f;
+      margin-bottom: 8px;
+    }
+
+    a {
+      color: #d6a866;
+      text-decoration: none;
+    }
+
+    a:hover {
+      text-decoration: underline;
+    }
+
+    header {
+      text-align: center;
+      margin-bottom: 40px;
+    }
+
+    header img.banner {
+      max-width: 100%;
+      border-radius: 16px;
+      margin-bottom: 20px;
+      border: 1px solid #4e3624;
+    }
+
+    header p {
+      opacity: 0.9;
+      max-width: 720px;
+      margin: auto;
+    }
+
+    .box {
+      background: #1b120e;
+      border: 1px solid #4e3624;
+      border-radius: 16px;
+      padding: 22px;
+      margin: 26px 0;
+      display: grid;
+      grid-template-columns: 120px 1fr;
+      gap: 20px;
+      align-items: center;
+    }
+
+    .box img {
+      width: 110px;
+      height: 110px;
+      border-radius: 50%;
+      border: 2px solid #4e3624;
+      background: #150d09;
+    }
+
+    .pill {
+      display: inline-block;
+      padding: 4px 12px;
+      border-radius: 999px;
+      background: #2e1f16;
+      border: 1px solid #4e3624;
+      font-size: 12px;
+      margin-right: 6px;
+      margin-bottom: 6px;
+    }
+
+    .muted {
+      opacity: 0.85;
+    }
+
+    ul {
+      margin-top: 10px;
+      padding-left: 18px;
+    }
+
+    footer {
+      margin-top: 50px;
+      font-size: 12px;
+      opacity: 0.75;
+      text-align: center;
+    }
+
+    @media (max-width: 720px) {
+      .box {
+        grid-template-columns: 1fr;
+        text-align: center;
+      }
+
+      .box img {
+        margin: auto;
+      }
+    }
+
+    /* Shared helpers */
+    .navrow{display:flex;gap:10px;justify-content:center;flex-wrap:wrap;margin-top:14px}
+    .pill{display:inline-block;padding:6px 12px;border-radius:999px;background:#33241b;border:1px solid #4e3624;font-size:12px}
+    a.pill:hover{text-decoration:none;filter:brightness(1.1)}
+    .avatarRow{display:flex;gap:12px;justify-content:center;flex-wrap:wrap;margin-top:14px}
+    .avatarRow img{width:64px;height:64px;border-radius:16px;border:1px solid #4e3624;object-fit:cover;background:#130b08}
+    .pageTitle{margin-top:10px}
+    .ctaRow{display:flex;gap:10px;justify-content:center;flex-wrap:wrap;margin:18px 0 0}
+    .btn{display:inline-flex;align-items:center;gap:8px;padding:10px 14px;border-radius:14px;background:rgba(255,255,255,.06);border:1px solid #4e3624;font-weight:850;text-decoration:none}
+    .btn.primary{background:linear-gradient(90deg, rgba(214,168,102,.20), rgba(125,88,55,.22))}
+    .btn:hover{text-decoration:none;filter:brightness(1.08)}
+  </style>
+</head>
+<body>
+<header>
+  <img class="banner" src="/images/600x200-WinLewBanner.jpg" alt="WinLEW banner" />
+  <div class="avatarRow"><img src="/images/The_Mole_Gaurd.png" alt="The Mole Guard profile" /><img src="/images/WinLEW-Utility-Bot.png" alt="WinLEW Utility Bot profile" /><img src="/images/WinLEW-Watch Dog.png" alt="WinLEW Watch Dog profile" /></div>
+  <h1 class="pageTitle">WinLEW Watch Dog • Privacy Policy</h1>
+  <p>Privacy Policy for WinLEW Watch Dog.</p>
+  <div class="navrow">
+    <a class="pill" href="index.html">← Back to policies home</a>
+    <a class="pill" href="terms-mole.html">Mole TOS</a>
+    <a class="pill" href="privacy-mole.html">Mole Privacy</a>
+    <a class="pill" href="terms-utility.html">Utility TOS</a>
+    <a class="pill" href="privacy-utility.html">Utility Privacy</a>
+    <a class="pill" href="terms-watchdog.html">Watchdog TOS</a>
+    <a class="pill" href="privacy-watchdog.html">Watchdog Privacy</a>
+  </div>
+</header>
+<div class="muted"><a href="index.html">← WinLEW Policies Home</a></div>
+
+<div class="box">
+<h2>Information we collect</h2>
+<ul>
+<li><strong>Discord identifiers</strong> (guild/channel/webhook IDs) required to send alerts.</li>
+<li><strong>Monitoring configuration</strong> you set (targets, thresholds, schedules).</li>
+<li><strong>Operational logs</strong> (timestamps of checks, alert outcomes) for reliability.</li>
+</ul>
+</div>
+<div class="box">
+<h2>How we use it</h2>
+<ul>
+<li>Perform health checks and send notifications.</li>
+<li>Reduce false positives and detect repeated failures.</li>
+</ul>
+</div>
+<div class="box">
+<h2>Sharing</h2>
+<p>Alerts are posted only to the Discord channels/webhooks you configure. We do not sell personal data.</p>
+</div>
+<div class="box">
+<h2>Retention &amp; deletion</h2>
+<p>Monitoring configuration/logs are retained only as needed for operation. You can request deletion via the WinLEW Discord support channel.</p>
+</div>
+<footer>
+<div>Last updated: January 30, 2026</div>
+<div class="muted">These pages are provided for transparency and compliance for Discord applications.</div>
+</footer>
+</body>
+</html>

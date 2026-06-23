@@ -1,0 +1,112 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>GeoWallet — Privacy Policy</title>
+    <meta name="robots" content="index,follow" />
+    <style>
+      :root { color-scheme: dark; }
+      body {
+        margin: 0; background: #07070c; color: #e4e4e7;
+        font: 16px/1.65 system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+      }
+      main { max-width: 760px; margin: 0 auto; padding: 48px 24px 96px; }
+      h1 { font-size: 28px; margin: 0 0 4px; }
+      h2 { font-size: 19px; margin: 36px 0 8px; color: #c4b5fd; }
+      .meta { color: #71717a; font-size: 14px; margin-bottom: 8px; }
+      a { color: #a78bfa; }
+      ul { padding-left: 20px; }
+      li { margin: 6px 0; }
+      code { background: rgba(255,255,255,.06); padding: 1px 5px; border-radius: 4px; }
+      .box { border: 1px solid rgba(255,255,255,.1); border-radius: 10px; padding: 16px 18px; background: rgba(255,255,255,.03); }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>GeoWallet Privacy Policy</h1>
+      <p class="meta">Last updated: 19 June 2026</p>
+
+      <div class="box">
+        GeoWallet is a <strong>self-custodial</strong> wallet (browser extension and
+        web app). It does not have user accounts, does not run analytics, and does
+        not collect, sell, or share personal information. Your keys and recovery
+        phrase are generated and stored <strong>only on your own device</strong>.
+      </div>
+
+      <h2>What we store, and where</h2>
+      <ul>
+        <li><strong>Your recovery phrase and private keys</strong> are encrypted with
+          your password and stored locally in your browser (extension storage /
+          IndexedDB). They are <strong>never</strong> transmitted to us or anyone
+          else. We cannot see, recover, or reset them.</li>
+        <li><strong>Local preferences</strong> — selected networks, custom RPC URLs,
+          address book labels, and any optional API keys you enter (Alchemy,
+          Etherscan, WalletConnect) — are stored locally in your browser only.</li>
+        <li>Optional <strong>fingerprint unlock</strong> uses your device's WebAuthn
+          authenticator to wrap your password locally; no biometric data leaves your
+          device.</li>
+      </ul>
+
+      <h2>Network requests</h2>
+      <p>
+        Like any wallet, GeoWallet must talk to public infrastructure to function.
+        These requests necessarily expose your public wallet address and your IP
+        address to the endpoint you are contacting (this is inherent to any internet
+        request and is not data we collect):
+      </p>
+      <ul>
+        <li><strong>Blockchain RPC endpoints</strong> — to read balances and to
+          broadcast transactions that <em>you</em> approve.</li>
+        <li><strong>CoinGecko</strong> — to display token prices in USD.</li>
+        <li><strong>Alchemy / Etherscan</strong> — only if you add your own API keys,
+          to show NFTs and transaction history.</li>
+        <li><strong>WalletConnect (Reown) relay</strong> — only if you enable it with
+          a project ID, to connect to mobile dApps.</li>
+      </ul>
+      <p>We do not add tracking parameters, identifiers, or analytics to these requests.</p>
+
+      <h2>Permissions (browser extension)</h2>
+      <ul>
+        <li><code>storage</code> — to keep your encrypted vault and local settings on
+          your device.</li>
+        <li><code>tabs</code> — to identify which site is making a connection or
+          signing request so approvals and responses go to the correct page.</li>
+        <li>Content scripts on all sites — to inject the standard wallet provider so
+          decentralized apps can <em>request</em> a connection. You explicitly
+          approve every connection and every signature; the wallet never signs or
+          shares anything without your confirmation.</li>
+      </ul>
+
+      <h2>What we never do</h2>
+      <ul>
+        <li>We never collect or transmit your recovery phrase, private keys, or password.</li>
+        <li>We never run third-party analytics, advertising, or trackers.</li>
+        <li>We never sell or share your data — we don't have it.</li>
+      </ul>
+
+      <h2>Data deletion</h2>
+      <p>
+        Using <strong>Reset</strong> in the wallet, or removing the extension /
+        clearing browser data, permanently deletes all locally stored GeoWallet data
+        from your device. Because nothing is stored on our servers, there is nothing
+        for us to delete on your behalf.
+      </p>
+
+      <h2>Children</h2>
+      <p>GeoWallet is not directed to children under 13.</p>
+
+      <h2>Changes</h2>
+      <p>
+        We may update this policy; material changes will be reflected by the “Last
+        updated” date above.
+      </p>
+
+      <h2>Contact</h2>
+      <p>
+        Questions or requests:
+        <a href="https://github.com/LewSales/GeoWallet/issues">github.com/LewSales/GeoWallet/issues</a>.
+      </p>
+    </main>
+  </body>
+</html>

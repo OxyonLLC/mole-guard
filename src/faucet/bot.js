@@ -1,0 +1,1336 @@
+import dotenv from 'dotenv';
+import path from 'path';
+import { fileURLToPath } from 'url';
+
+const __filename = fileURLToPath(import.meta.url);
+const __dirname = path.dirname(__filename);
+dotenv.config({ path: path.resolve(__dirname, '.env'), override: true });
+dotenv.config({ path: path.resolve(process.cwd(), '.env'), override: false });
+
+import fs from 'fs';
+import cron from 'node-cron';
+import { Client, GatewayIntentBits, Partials, WebhookClient } from 'discord.js';
+import { TwitterApi } from 'twitter-api-v2';
+import { dripTokens } from './faucet.js';
+import * as splTokenPkg from '@solana/spl-token';
+import { resolve, reverseLookup, getPrimaryDomain } from '@bonfida/spl-name-service';
+import { fetchGeckoTerminalPrice, POOL_ID as GECKO_POOL_ID } from './gecko.js';
+import { fetchDexScreenerPrice, POOL_ID as DEXSCREENER_POOL_ID } from './dexscreener.js';
+import { fetchPumpFunPrice, POOL_ID as PUMPFUN_POOL_ID } from './pumpfun.js';
+import { fetchRaydiumPrice, POOL_ID as RAYDIUM_POOL_ID } from './raydium.js';
+import { fetchSolScanPrice, POOL_ID as SOLSCAN_POOL_ID } from './solscan.js';
+import { fetchBestPrice } from './priceTracker.js';
+import { Connection, clusterApiUrl, PublicKey, Keypair } from '@solana/web3.js';
+import { buildHelpOverview, buildCommandsCatalog, buildNavigationMessage } from '../shared/command-inventory.js';
+import { initFaucetStorage, loadManagedJson, writeManagedJson } from './storage.js';
+
+process.on('unhandledRejection', (err) => {
+  console.error('Unhandled promise rejection:', err);
+});
+process.on('uncaughtException', (err) => {
+  console.error('Uncaught exception:', err);
+});
+
+const {
+  RPC_URL,
+  MOD_IDS,
+  COMMAND_PREFIX,
+  DISCORD_BOT_TOKEN,
+  TWITTER_BEARER_TOKEN,
+  VOICE_CHANNEL_ID,
+  PRICE_CHANNEL_ID,
+  BOT_KEYPAIR_PATH,
+  VOICE_WEBHOOK_URL,
+  PRICE_WEBHOOK_URL,
+  GENERAL_WEBHOOK_URL,
+  ANNOUNCEMENT_WEBHOOK_URL,
+  WINLEW_MINT,
+  TOKEN_SYMBOL,
+  DRIP_AMOUNT,
+  FAUCET_MIN_HOLDER_BALANCE,
+  FAUCET_COOLDOWN_HOURS,
+  DISABLE_FAUCET_HOLDER_CHECK,
+} = process.env;
+
+const EFFECTIVE_TOKEN_SYMBOL = TOKEN_SYMBOL || 'WinLEW';
+const DISABLE_HOLDER_CHECK = ['1', 'true', 'yes', 'on'].includes(
+  String(DISABLE_FAUCET_HOLDER_CHECK || '').toLowerCase(),
+);
+
+const addressCache = new Map();
+
+const requiredChecks = [
+  ['DISCORD_BOT_TOKEN', DISCORD_BOT_TOKEN],
+  ['RPC_URL', RPC_URL],
+  ['WINLEW_MINT', WINLEW_MINT],
+  ['BOT_KEYPAIR_PATH', BOT_KEYPAIR_PATH],
+];
+
+const optionalChecks = [
+  ['TWITTER_BEARER_TOKEN', TWITTER_BEARER_TOKEN],
+  ['VOICE_WEBHOOK_URL', VOICE_WEBHOOK_URL],
+  ['PRICE_WEBHOOK_URL', PRICE_WEBHOOK_URL],
+  ['GENERAL_WEBHOOK_URL', GENERAL_WEBHOOK_URL],
+  ['ANNOUNCEMENT_WEBHOOK_URL', ANNOUNCEMENT_WEBHOOK_URL],
+  ['VOICE_CHANNEL_ID', VOICE_CHANNEL_ID],
+  ['PRICE_CHANNEL_ID', PRICE_CHANNEL_ID],
+  ['COMMAND_PREFIX', COMMAND_PREFIX || '!'],
+  ['DRIP_AMOUNT', DRIP_AMOUNT],
+  ['MOD_IDS', MOD_IDS],
+  ['FAUCET_MIN_HOLDER_BALANCE', FAUCET_MIN_HOLDER_BALANCE || '1 (default)'],
+  ['FAUCET_COOLDOWN_HOURS', FAUCET_COOLDOWN_HOURS || '24 (default)'],
+];
+console.log('→ faucet .env loaded:');
+for (const [name, val] of requiredChecks) {
+  console.log(` • ${name.padEnd(24)} : ${val ? '✅ Ready' : '❌ Missing'}`);
+}
+for (const [name, val] of optionalChecks) {
+  console.log(` • ${name.padEnd(24)} : ${val ? '✅ Ready' : '↪ Optional'}`);
+}
+const missing = requiredChecks.filter(([, val]) => !val).map(([name]) => name);
+if (missing.length) throw new Error(`Missing required env vars: ${missing.join(', ')}`);
+
+const connection = new Connection(RPC_URL || clusterApiUrl('mainnet-beta'));
+console.log('RPC_URL loaded:', RPC_URL);
+
+if (!WINLEW_MINT || WINLEW_MINT.length < 32) {
+  throw new Error('WINLEW_MINT is not set or is invalid in your .env file!');
+}
+const TOKEN_MINT = new PublicKey(WINLEW_MINT);
+
+function resolveRuntimePath(targetPath) {
+  if (!targetPath) return targetPath;
+  if (path.isAbsolute(targetPath)) return targetPath;
+  const candidates = [
+    path.resolve(process.cwd(), targetPath),
+    path.resolve(__dirname, targetPath),
+  ];
+  for (const candidate of candidates) {
+    if (fs.existsSync(candidate)) return candidate;
+  }
+  return candidates[0];
+}
+
+function loadKeypair(keypairPath) {
+  const resolvedPath = resolveRuntimePath(keypairPath);
+  const bytes = JSON.parse(fs.readFileSync(resolvedPath, 'utf8'));
+  return Keypair.fromSecretKey(Uint8Array.from(bytes));
+}
+const BOT_KEYPAIR = loadKeypair(BOT_KEYPAIR_PATH);
+
+const MOD_ID_LIST = MOD_IDS ? MOD_IDS.split(',').map((id) => id.trim()) : [];
+
+const PREFIX = COMMAND_PREFIX || '!';
+const DRIP = Number(DRIP_AMOUNT) || 1000;
+if (isNaN(DRIP) || DRIP <= 0) {
+  throw new Error('Invalid DRIP_AMOUNT in .env! It must be a positive number.');
+}
+
+const client = new Client({
+  intents: [
+    GatewayIntentBits.Guilds,
+    GatewayIntentBits.GuildMessages,
+    GatewayIntentBits.MessageContent,
+    GatewayIntentBits.GuildVoiceStates,
+  ],
+  partials: [Partials.Channel],
+});
+
+client.once('clientReady', () => {
+  console.log(`🤖 Logged in as ${client.user.tag}`);
+});
+
+const voiceWebhook = VOICE_WEBHOOK_URL ? new WebhookClient({ url: VOICE_WEBHOOK_URL }) : null;
+const priceWebhook = PRICE_WEBHOOK_URL ? new WebhookClient({ url: PRICE_WEBHOOK_URL }) : null;
+const generalWebhook = GENERAL_WEBHOOK_URL ? new WebhookClient({ url: GENERAL_WEBHOOK_URL }) : null;
+const announcementWebhook = ANNOUNCEMENT_WEBHOOK_URL
+  ? new WebhookClient({ url: ANNOUNCEMENT_WEBHOOK_URL })
+  : null;
+
+function resolveDataPath(filePath) {
+  return path.isAbsolute(filePath) ? filePath : path.resolve(__dirname, filePath);
+}
+
+const loadJson = (filePath, fallback = {}) => {
+  return loadManagedJson(path.basename(filePath), fallback);
+};
+
+const writeJson = (filePath, data) => {
+  writeManagedJson(path.basename(filePath), data);
+};
+
+const CLAIMS_FILE = 'faucet_claims.json';
+const WALLET_LINKS_FILE = 'wallet_links.json';
+const REGISTRATIONS_FILE = 'registrations.json';
+const AIRDROPS_FILE = 'airdrops.json';
+const MOLE_LINKED_WALLETS_FILE = path.resolve(__dirname, '..', 'data', 'linked_wallets.json');
+const MIN_HOLDER_BALANCE = Number(FAUCET_MIN_HOLDER_BALANCE || 1);
+const FAUCET_COOLDOWN_MS = Number(FAUCET_COOLDOWN_HOURS || 24) * 60 * 60 * 1000;
+
+function toMsTimestamp(value) {
+  const num = Number(value || 0);
+  if (!Number.isFinite(num) || num <= 0) return 0;
+  return num < 1e12 ? num * 1000 : num;
+}
+
+function normalizeClaimState(raw) {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) {
+    return { version: 2, wallets: {}, users: {} };
+  }
+  if ('wallets' in raw || 'users' in raw) {
+    const wallets = {};
+    const users = {};
+    if (raw.wallets && typeof raw.wallets === 'object') {
+      for (const [key, value] of Object.entries(raw.wallets)) {
+        const ts = toMsTimestamp(value);
+        if (ts > 0) wallets[key] = ts;
+      }
+    }
+    if (raw.users && typeof raw.users === 'object') {
+      for (const [key, value] of Object.entries(raw.users)) {
+        const ts = toMsTimestamp(value);
+        if (ts > 0) users[key] = ts;
+      }
+    }
+    return { version: 2, wallets, users };
+  }
+  const wallets = {};
+  for (const [key, value] of Object.entries(raw)) {
+    const ts = toMsTimestamp(value);
+    if (ts > 0) wallets[key] = ts;
+  }
+  return { version: 2, wallets, users: {} };
+}
+
+function getClaimState() {
+  return normalizeClaimState(loadJson(CLAIMS_FILE, {}));
+}
+
+function saveClaimState(state) {
+  writeJson(CLAIMS_FILE, normalizeClaimState(state));
+}
+
+function loadExternalJson(filePath, fallback = {}) {
+  try {
+    return JSON.parse(fs.readFileSync(filePath, 'utf8'));
+  } catch {
+    return fallback;
+  }
+}
+
+function writeExternalJson(filePath, data) {
+  fs.mkdirSync(path.dirname(filePath), { recursive: true });
+  fs.writeFileSync(filePath, JSON.stringify(data, null, 2), 'utf8');
+}
+
+function getWalletLinks() {
+  const raw = loadJson(WALLET_LINKS_FILE, {});
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return {};
+  if (raw.links && typeof raw.links === 'object') return raw.links;
+  return raw;
+}
+
+function saveWalletLinks(links) {
+  writeJson(WALLET_LINKS_FILE, { version: 1, links });
+}
+
+function getMoleLinkedWallets() {
+  const raw = loadExternalJson(MOLE_LINKED_WALLETS_FILE, {});
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return {};
+  return raw;
+}
+
+function saveMoleLinkedWallets(links) {
+  writeExternalJson(MOLE_LINKED_WALLETS_FILE, links);
+}
+
+function normalizeLinkedWallet(record, source = 'unknown', intent = 'faucet') {
+  if (!record) return null;
+  if (typeof record === 'string') {
+    return { input: record, address: record, updatedAt: 0, source, intent };
+  }
+  if (typeof record === 'object' && !Array.isArray(record)) {
+    const walletIntents = record.wallets && typeof record.wallets === 'object' && !Array.isArray(record.wallets)
+      ? record.wallets
+      : {};
+    const preferred = walletIntents[intent]
+      || (intent === 'payout' ? walletIntents.faucet : null)
+      || (intent === 'faucet' ? walletIntents.payout : null)
+      || walletIntents.verified
+      || walletIntents.airdrop
+      || (record.address ? record : null)
+      || (record.wallet ? record : null);
+
+    if (!preferred) return null;
+
+    const address = preferred.address || preferred.wallet || record.address || record.wallet;
+    if (!address) return null;
+
+    return {
+      input: preferred.input || record.input || address,
+      address,
+      updatedAt: toMsTimestamp(preferred.updatedAt || preferred.linked_at || record.updatedAt || record.linked_at),
+      source: preferred.source || source,
+      intent,
+    };
+  }
+  return null;
+}
+
+function buildWalletIntentEntry(address, input, source) {
+  return {
+    input: input || address,
+    address,
+    updatedAt: new Date().toISOString(),
+    source,
+  };
+}
+
+function pickPreferredWallet(candidates) {
+  return (
+    candidates
+      .filter((candidate) => candidate?.address)
+      .sort((a, b) => (b.updatedAt || 0) - (a.updatedAt || 0))[0] || null
+  );
+}
+
+function getLinkedWallet(discordUserId, intent = 'faucet') {
+  const userId = String(discordUserId);
+  const links = getWalletLinks();
+  const moleLinks = getMoleLinkedWallets();
+  const candidates = [
+    normalizeLinkedWallet(links[userId], 'faucet', intent),
+    normalizeLinkedWallet(moleLinks[userId], 'mole', intent),
+  ];
+
+  const legacyRegistrations = loadJson(REGISTRATIONS_FILE, {});
+  if (legacyRegistrations && !Array.isArray(legacyRegistrations) && typeof legacyRegistrations === 'object') {
+    candidates.push(normalizeLinkedWallet(legacyRegistrations[userId], 'legacy-registrations', intent));
+  }
+
+  const legacyAirdrops = loadJson(AIRDROPS_FILE, {});
+  if (legacyAirdrops && !Array.isArray(legacyAirdrops) && typeof legacyAirdrops === 'object') {
+    candidates.push(normalizeLinkedWallet(legacyAirdrops[userId], 'legacy-airdrops', intent));
+  }
+
+  return pickPreferredWallet(candidates);
+}
+
+function setLinkedWallet(discordUserId, input, address) {
+  const userId = String(discordUserId);
+  const nowIso = new Date().toISOString();
+  const links = getWalletLinks();
+  const existingLink = links[userId] && typeof links[userId] === 'object' && !Array.isArray(links[userId]) ? links[userId] : {};
+  const walletIntents = existingLink.wallets && typeof existingLink.wallets === 'object' && !Array.isArray(existingLink.wallets)
+    ? { ...existingLink.wallets }
+    : {};
+
+  walletIntents.faucet = buildWalletIntentEntry(address, input, 'manual-register');
+  walletIntents.payout = buildWalletIntentEntry(address, input, 'manual-register');
+  walletIntents.airdrop = buildWalletIntentEntry(address, input, 'manual-register');
+
+  links[userId] = {
+    ...existingLink,
+    input,
+    address,
+    updatedAt: nowIso,
+    source: 'manual-register',
+    wallets: walletIntents,
+  };
+  saveWalletLinks(links);
+
+  const moleLinks = getMoleLinkedWallets();
+  const existingMole = moleLinks[userId] && typeof moleLinks[userId] === 'object' && !Array.isArray(moleLinks[userId]) ? moleLinks[userId] : {};
+  const moleWalletIntents = existingMole.wallets && typeof existingMole.wallets === 'object' && !Array.isArray(existingMole.wallets)
+    ? { ...existingMole.wallets }
+    : {};
+  moleWalletIntents.faucet = buildWalletIntentEntry(address, input, 'manual-register');
+  moleWalletIntents.payout = buildWalletIntentEntry(address, input, 'manual-register');
+  moleWalletIntents.airdrop = buildWalletIntentEntry(address, input, 'manual-register');
+
+  moleLinks[userId] = {
+    ...existingMole,
+    wallet: address,
+    input: existingMole.input || input,
+    linked_at: Math.floor(Date.now() / 1000),
+    updatedAt: nowIso,
+    wallets: moleWalletIntents,
+  };
+  saveMoleLinkedWallets(moleLinks);
+}
+
+function removeLinkedWallet(discordUserId) {
+  const userId = String(discordUserId);
+  const links = getWalletLinks();
+  delete links[userId];
+  saveWalletLinks(links);
+
+  const moleLinks = getMoleLinkedWallets();
+  if (moleLinks[userId]) {
+    delete moleLinks[userId];
+    saveMoleLinkedWallets(moleLinks);
+  }
+}
+
+function describeLinkedWalletSource(source) {
+  switch (source) {
+    case 'mole':
+    case 'mole-verification':
+      return 'Mole Guard verification';
+    case 'verified-default':
+      return 'verified wallet default';
+    case 'faucet':
+      return 'faucet saved wallet';
+    case 'manual-register':
+      return 'manual save / register';
+    case 'legacy-registrations':
+      return 'legacy registrations';
+    case 'legacy-airdrops':
+      return 'legacy airdrops';
+    default:
+      return 'saved data';
+  }
+}
+
+function appendUniqueRegistration(filePath, walletAddress) {
+  const data = loadJson(filePath, []);
+  if (Array.isArray(data)) {
+    if (!data.includes(walletAddress)) {
+      data.push(walletAddress);
+      writeJson(filePath, data);
+    }
+    return;
+  }
+  if (data && typeof data === 'object') {
+    if (!Object.values(data).includes(walletAddress)) {
+      data[`wallet_${Date.now()}`] = walletAddress;
+      writeJson(filePath, data);
+    }
+  }
+}
+
+function formatRemaining(ms) {
+  if (ms <= 0) return 'now';
+  const hours = Math.floor(ms / 3600000);
+  const minutes = Math.ceil((ms % 3600000) / 60000);
+  if (hours > 0) return `~${hours}h ${minutes}m`;
+  return `~${minutes}m`;
+}
+
+function redactRpcUrl(value) {
+  const raw = String(value || clusterApiUrl('mainnet-beta'));
+  try {
+    const parsed = new URL(raw);
+    const path = parsed.pathname && parsed.pathname !== '/' ? '/…' : '';
+    return `${parsed.origin}${path}`;
+  } catch {
+    return raw;
+  }
+}
+
+async function getWinlewBalance(ownerPubkey) {
+  const resp = await connection.getParsedTokenAccountsByOwner(ownerPubkey, { mint: TOKEN_MINT });
+  if (!resp?.value?.length) return 0;
+  return resp.value
+    .map((a) => a.account?.data?.parsed?.info?.tokenAmount?.uiAmount || 0)
+    .reduce((sum, x) => sum + x, 0);
+}
+
+async function getResolvedWalletFromArgs(message, args) {
+  const input = String(args?.[0] || '').trim();
+  if (input) {
+    const pubkey = await resolveSolanaAddress(input);
+    return { input, pubkey, usedLinkedWallet: false, source: 'direct' };
+  }
+
+  const linked = getLinkedWallet(message.author.id, 'faucet');
+  if (!linked?.address) return null;
+
+  let pubkey;
+  try {
+    pubkey = new PublicKey(linked.address);
+  } catch {
+    throw new Error(`Saved wallet is invalid: ${linked.address}`);
+  }
+
+  return {
+    input: linked.input || linked.address,
+    pubkey,
+    usedLinkedWallet: true,
+    source: linked.source || 'unknown',
+  };
+}
+
+function looksLikeSnsDomain(value) {
+  const input = String(value || '').trim().toLowerCase();
+  if (!input || input.includes(' ')) return false;
+  return /^[a-z0-9][a-z0-9-]*(\.[a-z0-9][a-z0-9-]*)+$/.test(input);
+}
+
+async function resolveSolanaName(pubkeyString, conn = connection) {
+  try {
+    const pubkey = new PublicKey(pubkeyString);
+    try {
+      const primary = await getPrimaryDomain(conn, pubkey);
+      if (primary?.domain) return primary.domain;
+    } catch {}
+    const name = await reverseLookup(conn, pubkey);
+    return name ? `${name}.sol` : null;
+  } catch (err) {
+    if (err.message && err.message.match(/Account does not exist/i)) return null;
+    if (err.type === 'AccountDoesNotExist') return null;
+    return null;
+  }
+}
+
+async function resolveSolanaAddress(address, conn = null) {
+  address = String(address || '').trim();
+  const now = Date.now();
+  const cacheKey = address.toLowerCase();
+  const cached = addressCache.get(cacheKey);
+  if (cached && cached.expires > now) {
+    console.log(`[DEBUG] Cache hit for: ${address} → ${cached.pubkey.toBase58()}`);
+    return cached.pubkey;
+  }
+
+  const useConn = conn || connection;
+  if (looksLikeSnsDomain(address)) {
+    try {
+      const resolved = await resolve(useConn, address);
+      if (!resolved) throw new Error('Domain resolved to an empty address');
+      addressCache.set(cacheKey, { pubkey: resolved, expires: now + 10 * 60 * 1000 });
+      addressCache.set(resolved.toBase58(), { pubkey: resolved, expires: now + 10 * 60 * 1000 });
+      console.log(`[DEBUG] SNS domain ${address} → ${resolved.toBase58()}`);
+      return resolved;
+    } catch (err) {
+      throw new Error(`SNS: Could not resolve \`${address}\`: ${err.message || err}`);
+    }
+  }
+
+  try {
+    const pubkey = new PublicKey(address);
+    addressCache.set(address, { pubkey, expires: now + 10 * 60 * 1000 });
+    console.log(`[DEBUG] Direct pubkey: ${address} → ${pubkey.toBase58()}`);
+    return pubkey;
+  } catch {
+    throw new Error(`Invalid Solana public key or SNS domain: ${address}`);
+  }
+}
+
+const COOLDOWN_MS = FAUCET_COOLDOWN_MS;
+const lastUsed = new Map();
+
+client.on('messageCreate', async (message) => {
+  if (message.author.bot || !message.content.startsWith(PREFIX)) return;
+  const [rawCmd, ...args] = message.content.slice(PREFIX.length).trim().split(/\s+/);
+  const cmd = (rawCmd || '').toLowerCase();
+  const commandAliases = {
+    drip: 'faucet',
+    save: 'register',
+    menu: 'help',
+    nav: 'navigation',
+    socials: 'links',
+    rpcstatus: 'rpc',
+    endpoint: 'rpc',
+  };
+  const normalizedCmd = commandAliases[cmd] || cmd;
+  const now = Date.now();
+  const cooldownKey = `${normalizedCmd}:${message.author.id}`;
+
+  try {
+    switch (normalizedCmd) {
+      case 'uptime': {
+        const ms = process.uptime() * 1000;
+        const s = Math.floor(ms / 1000) % 60;
+        const m = Math.floor(ms / (1000 * 60)) % 60;
+        const h = Math.floor(ms / (1000 * 60 * 60));
+        await message.reply(`⏳ Uptime: ${h}h ${m}m ${s}s`);
+        break;
+      }
+      case 'restart': {
+        if (!MOD_ID_LIST.includes(message.author.id)) {
+          await message.reply('❌ You are not authorized to restart the bot.');
+          break;
+        }
+        await message.reply('♻️ Restarting bot...');
+        process.exit(0);
+        break;
+      }
+      case 'modhelp': {
+        if (!MOD_ID_LIST.includes(message.author.id)) {
+          await message.reply('❌ This command is restricted.');
+          break;
+        }
+        await message.reply(
+          '🛠️ **Moderator/Admin Commands:**\n' +
+            '• `!restart` — ♻️ Restart the bot (admin only)\n' +
+            "• `!wallet` — 🤖 Show bot's public Solana address\n" +
+            '• `!debugprice` — 🧩 Show all price source diagnostics\n' +
+            '• `!modhelp` — 🛠️ Show this mod/admin help menu\n' +
+            '\n' +
+            '🔒 *All regular user commands are also available to mods. Use with caution!*',
+        );
+        break;
+      }
+      case 'reverse': {
+        const address = args[0];
+        if (!address) {
+          await message.reply('Usage: !reverse <Solana pubkey>');
+          break;
+        }
+        try {
+          const name = await resolveSolanaName(address);
+          if (name) {
+            await message.reply(`🔁 Reverse lookup: ${address} = \`${name}\``);
+          } else {
+            await message.reply(`No SNS primary domain found for ${address}.`);
+          }
+        } catch (err) {
+          await message.reply(`❌ Error during reverse lookup: ${err.message || err}`);
+        }
+        break;
+      }
+      case 'balance': {
+        const resolved = await getResolvedWalletFromArgs(message, args);
+        if (!resolved) {
+          await message.reply(
+            'Usage: !balance <wallet-or-domain>\nTip: verify through Mole Guard or use `!register <wallet-or-domain>` once, then `!balance` works with your saved wallet.',
+          );
+          break;
+        }
+
+        const total = await getWinlewBalance(resolved.pubkey);
+        const primaryName = await resolveSolanaName(resolved.pubkey.toBase58());
+        const label = primaryName ? ` (${primaryName})` : '';
+
+        if (!total) {
+          await message.reply(`ℹ️ ${resolved.pubkey.toBase58()}${label} has no ${EFFECTIVE_TOKEN_SYMBOL} token account yet.`);
+          break;
+        }
+
+        await message.reply(`🔍 Balance: ${total} ${EFFECTIVE_TOKEN_SYMBOL}\nWallet: \`${resolved.pubkey.toBase58()}\`${label}`);
+        break;
+      }
+      case 'faucet': {
+        const resolved = await getResolvedWalletFromArgs(message, args);
+        if (!resolved) {
+          await message.reply(
+            'Usage: !drip <wallet-or-domain>\nTip: verify through Mole Guard or save your wallet once with `!register <wallet-or-domain>`, then `!drip` works without arguments.',
+          );
+          break;
+        }
+
+        const recipient = resolved.pubkey;
+        const recipientAddress = recipient.toBase58();
+        const balance = await getWinlewBalance(recipient);
+
+        if (!DISABLE_HOLDER_CHECK && balance < MIN_HOLDER_BALANCE) {
+          await message.reply(
+            `❌ Holder-only faucet: your saved wallet must already hold at least ${MIN_HOLDER_BALANCE} $${EFFECTIVE_TOKEN_SYMBOL}.\n` +
+              `Wallet: \`${recipientAddress}\`\nCurrent balance: ${balance}`,
+          );
+          break;
+        }
+
+        const claims = getClaimState();
+        const walletLastClaim = Number(claims.wallets[recipientAddress] || 0);
+        const userLastClaim = Number(claims.users[message.author.id] || 0);
+        const nextWalletAt = walletLastClaim + COOLDOWN_MS;
+        const nextUserAt = userLastClaim + COOLDOWN_MS;
+        const nextClaimAt = Math.max(nextWalletAt, nextUserAt);
+
+        if (nextClaimAt > now) {
+          const source = nextWalletAt >= nextUserAt ? 'wallet' : 'account';
+          await message.reply(
+            `⏳ You already claimed in the past ${Math.round(COOLDOWN_MS / 3600000)}h. ` +
+              `Try again in ${formatRemaining(nextClaimAt - now)}.\n` +
+              `Cooldown source: ${source}\nWallet: \`${recipientAddress}\``,
+          );
+          break;
+        }
+
+        try {
+          const sig = await dripTokens(connection, BOT_KEYPAIR, recipient);
+          claims.wallets[recipientAddress] = now;
+          claims.users[message.author.id] = now;
+          saveClaimState(claims);
+
+          const primaryName = await resolveSolanaName(recipientAddress);
+          await message.reply(
+            `💧 Dripped ${DRIP} ${EFFECTIVE_TOKEN_SYMBOL} to \`${recipientAddress}\`${primaryName ? ` (${primaryName})` : ''}.\n` +
+              `Tx: <https://solscan.io/tx/${sig}>\n` +
+              `_Holder faucet confirmed. Current holder balance: ${balance} ${EFFECTIVE_TOKEN_SYMBOL}_`,
+          );
+        } catch (err) {
+          console.error(`[${new Date().toISOString()}] Faucet ERROR for ${recipientAddress}:`, err);
+          await message.reply(`❌ ${err.message || err}`);
+        }
+        break;
+      }
+      case 'send': {
+        if (!MOD_ID_LIST.includes(message.author.id)) {
+          await message.reply('❌ You are not authorized to use this command.');
+          break;
+        }
+        const address = args[0];
+        if (!address) {
+          await message.reply('Usage: !send <Your Solana ADDRESS or .sol>');
+          break;
+        }
+        let recipient;
+        try {
+          recipient = await resolveSolanaAddress(address);
+        } catch {
+          await message.reply('❌ Invalid address or SNS domain');
+          break;
+        }
+        if (recipient.equals(BOT_KEYPAIR.publicKey)) {
+          await message.reply("❌ Cannot send tokens to the bot's own address!");
+          break;
+        }
+        if (now < (lastUsed.get(cooldownKey) || 0)) {
+          const hours = Math.ceil(((lastUsed.get(cooldownKey) || 0) - now) / 3600000);
+          await message.reply(`⏳ Please wait ~${hours}h to use that command again.`);
+          break;
+        }
+        lastUsed.set(cooldownKey, now + COOLDOWN_MS);
+        try {
+          const fromAta = await splTokenPkg.getOrCreateAssociatedTokenAccount(
+            connection,
+            BOT_KEYPAIR,
+            TOKEN_MINT,
+            BOT_KEYPAIR.publicKey,
+          );
+          const toAta = await splTokenPkg.getOrCreateAssociatedTokenAccount(
+            connection,
+            BOT_KEYPAIR,
+            TOKEN_MINT,
+            recipient,
+          );
+          const sig = await splTokenPkg.transfer(
+            connection,
+            BOT_KEYPAIR,
+            fromAta.address,
+            toAta.address,
+            BOT_KEYPAIR.publicKey,
+            DRIP_AMOUNT * 1e6,
+          );
+          await message.reply(
+            `✅ Sent ${DRIP_AMOUNT} ${EFFECTIVE_TOKEN_SYMBOL}! Tx: <https://solscan.io/tx/${sig}>\n_If you don't see the transaction on Solscan right away, please wait a minute and check again!_`,
+          );
+        } catch (err) {
+          if (
+            err.name === 'TransactionExpiredBlockheightExceededError' ||
+            (err.message && err.message.includes('block height exceeded'))
+          ) {
+            await message.reply(
+              '⏰ Transaction expired (block height exceeded). The Solana network was too slow or the transaction was sent too late. Please try again!',
+            );
+            break;
+          }
+          console.error(`[${new Date().toISOString()}] Send ERROR for ${address}:`, err);
+          await message.reply(`❌ Failed to send: ${err.message || err}`);
+        }
+        break;
+      }
+      case 'register':
+      case 'setwallet':
+      case 'linkwallet': {
+        const input = args[0];
+        if (!input) {
+          await message.reply('Usage: !register <wallet-or-domain> (alias: !save <wallet-or-domain>)');
+          break;
+        }
+
+        let recipient;
+        try {
+          recipient = await resolveSolanaAddress(input);
+        } catch (err) {
+          await message.reply(`❌ Could not save that wallet: ${err.message || err}`);
+          break;
+        }
+
+        const address = recipient.toBase58();
+        setLinkedWallet(message.author.id, input, address);
+        appendUniqueRegistration(REGISTRATIONS_FILE, address);
+        appendUniqueRegistration(AIRDROPS_FILE, address);
+
+        const balance = await getWinlewBalance(recipient).catch(() => 0);
+        const primaryName = await resolveSolanaName(address);
+        await message.reply(
+          `✅ Saved wallet for <@${message.author.id}>\n` +
+            `Wallet: \`${address}\`${primaryName ? ` (${primaryName})` : ''}\n` +
+            `Current $${EFFECTIVE_TOKEN_SYMBOL} balance: ${balance}\n` +
+            'You can now use `!drip` with no arguments. This also marks the wallet for payouts and airdrops.',
+        );
+        break;
+      }
+      case 'mywallet':
+      case 'savedwallet': {
+        const linked = getLinkedWallet(message.author.id, 'faucet');
+        if (!linked?.address) {
+          await message.reply('ℹ️ No faucet wallet is saved yet. Link through Mole Guard or use `!register <wallet-or-domain>` / `!save <wallet-or-domain>`.');
+          break;
+        }
+        const balance = await getWinlewBalance(new PublicKey(linked.address)).catch(() => 0);
+        const primaryName = await resolveSolanaName(linked.address);
+        await message.reply(
+          `👛 Saved wallet: \`${linked.address}\`${primaryName ? ` (${primaryName})` : ''}
+` +
+            `Original input: ${linked.input || linked.address}
+` +
+            `Source: ${describeLinkedWalletSource(linked.source)}
+` +
+            `Current $${EFFECTIVE_TOKEN_SYMBOL} balance: ${balance}`,
+        );
+        break;
+      }
+      case 'whoami':
+      case 'me': {
+        const linked = getLinkedWallet(message.author.id, 'faucet');
+        if (!linked?.address) {
+          await message.reply(
+            `👤 ${message.author.username}
+` +
+              `Discord ID: \`${message.author.id}\`
+` +
+              'No faucet wallet is saved yet. Use `!register <wallet-or-domain>` or link through Mole Guard.',
+          );
+          break;
+        }
+
+        const balance = await getWinlewBalance(new PublicKey(linked.address)).catch(() => 0);
+        const primaryName = await resolveSolanaName(linked.address);
+        const claims = getClaimState();
+        const walletAt = Number(claims.wallets[linked.address] || 0);
+        const userAt = Number(claims.users[message.author.id] || 0);
+        const nextClaimAt = Math.max(walletAt, userAt) + COOLDOWN_MS;
+
+        await message.reply(
+          `👤 ${message.author.username}
+` +
+            `Discord ID: \`${message.author.id}\`
+` +
+            `Wallet: \`${linked.address}\`${primaryName ? ` (${primaryName})` : ''}
+` +
+            `Source: ${describeLinkedWalletSource(linked.source)}
+` +
+            `Current $${EFFECTIVE_TOKEN_SYMBOL} balance: ${balance}
+` +
+            `${nextClaimAt > now ? `Faucet cooldown: ${formatRemaining(nextClaimAt - now)}` : 'Faucet cooldown: ready now'}`,
+        );
+        break;
+      }
+      case 'unlinkwallet':
+      case 'forgetwallet': {
+        const linked = getLinkedWallet(message.author.id, 'faucet');
+        if (!linked?.address) {
+          await message.reply('ℹ️ No saved wallet was found for your Discord account.');
+          break;
+        }
+        removeLinkedWallet(message.author.id);
+        await message.reply(`🧹 Removed saved wallet \`${linked.address}\`.`);
+        break;
+      }
+      case 'faucetstatus': {
+        const linked = getLinkedWallet(message.author.id, 'faucet');
+        if (!linked?.address) {
+          await message.reply('ℹ️ No faucet wallet found. Use `!register <wallet-or-domain>` / `!save <wallet-or-domain>` or verify through Mole Guard first.');
+          break;
+        }
+        const claims = getClaimState();
+        const walletAt = Number(claims.wallets[linked.address] || 0);
+        const userAt = Number(claims.users[message.author.id] || 0);
+        const nextClaimAt = Math.max(walletAt, userAt) + COOLDOWN_MS;
+        const balance = await getWinlewBalance(new PublicKey(linked.address)).catch(() => 0);
+        await message.reply(
+          `📋 Faucet status for \`${linked.address}\`\n` +
+            `Holder balance: ${balance} $${EFFECTIVE_TOKEN_SYMBOL}\n` +
+            `Eligibility floor: ${MIN_HOLDER_BALANCE} $${EFFECTIVE_TOKEN_SYMBOL}\n` +
+            `${nextClaimAt > now ? `Next claim in ${formatRemaining(nextClaimAt - now)}` : 'You can claim now.'}`,
+        );
+        break;
+      }
+      case 'price': {
+        try {
+          const result = await fetchBestPrice();
+          const price = result?.price || Number(result);
+          if (!price || isNaN(Number(price))) {
+            await message.reply(`❌ Could not fetch a valid $${EFFECTIVE_TOKEN_SYMBOL} price. Please try again later!`);
+            break;
+          }
+          await message.reply(`💰 ${EFFECTIVE_TOKEN_SYMBOL} Price: $${Number(price).toFixed(6)}`);
+        } catch (err) {
+          await message.reply(`❌ No price source available for $${EFFECTIVE_TOKEN_SYMBOL} right now.`);
+          console.error('!price error:', err);
+        }
+        break;
+      }
+      case 'data': {
+        await message.reply(`⏳ Fetching all price source data for $${EFFECTIVE_TOKEN_SYMBOL}, please wait...`);
+
+        const [gecko, dexscreener, raydium, pumpfun] = await Promise.allSettled([
+          (async () => {
+            const { fetchGeckoTerminalPrice } = await import('./gecko.js');
+            return fetchGeckoTerminalPrice(process.env.GECKO_PAIR_ID);
+          })(),
+          (async () => {
+            const { fetchDexScreenerPrice } = await import('./dexscreener.js');
+            return fetchDexScreenerPrice(process.env.DEXSCREENER_PAIR_ID);
+          })(),
+          (async () => {
+            const { fetchRaydiumPrice } = await import('./raydium.js');
+            return fetchRaydiumPrice(process.env.RAYDIUM_POOL_ID);
+          })(),
+          (async () => {
+            const { fetchPumpFunPrice } = await import('./pumpfun.js');
+            return fetchPumpFunPrice(process.env.PUMPFUN_POOL_ID);
+          })(),
+        ]);
+
+        let out = `📊 **$${EFFECTIVE_TOKEN_SYMBOL} Data From All Major Sources:**\n\n`;
+
+        if (gecko.status === 'fulfilled' && gecko.value?.price) {
+          const info = gecko.value;
+          out +=
+            `🦎 **GeckoTerminal**\n` +
+            `• Price: $${info.price.toFixed(6)}\n` +
+            `• Pool: ${info.poolName}\n` +
+            (info.baseSymbol ? `• Base: ${info.baseSymbol} (${info.baseAddress})\n` : '') +
+            (info.quoteSymbol ? `• Quote: ${info.quoteSymbol}\n` : '') +
+            (info.fdv ? `• FDV: $${Number(info.fdv).toLocaleString(undefined, { maximumFractionDigits: 0 })}\n` : '') +
+            (info.volume24h
+              ? `• 24h Volume: $${Number(info.volume24h).toLocaleString(undefined, { maximumFractionDigits: 0 })}\n`
+              : '') +
+            `• [View Pool](${info.url})\n\n`;
+        } else {
+          out += `🦎 **GeckoTerminal:** ❌ Error: ${gecko.reason?.message || gecko.reason || 'Unavailable'}\n\n`;
+        }
+
+        if (dexscreener.status === 'fulfilled' && dexscreener.value?.price) {
+          const info = dexscreener.value;
+          out +=
+            `📊 **DexScreener**\n` +
+            `• Price: $${info.price.toFixed(6)}\n` +
+            (info.baseSymbol ? `• Base: ${info.baseSymbol}\n` : '') +
+            (info.quoteSymbol ? `• Quote: ${info.quoteSymbol}\n` : '') +
+            `• [View Pair](${info.url})\n\n`;
+        } else {
+          out += `📊 **DexScreener:** ❌ Error: ${dexscreener.reason?.message || dexscreener.reason || 'Unavailable'}\n\n`;
+        }
+
+        if (raydium.status === 'fulfilled' && raydium.value?.price) {
+          const info = raydium.value;
+          out +=
+            `💱 **Raydium**\n` +
+            `• Price: $${info.price.toFixed(6)}\n` +
+            (info.poolName ? `• Pool: ${info.poolName}\n` : '') +
+            (info.baseSymbol ? `• Base: ${info.baseSymbol} (${info.baseAddress})\n` : '') +
+            (info.quoteSymbol ? `• Quote: ${info.quoteSymbol}\n` : '') +
+            (info.tvl ? `• TVL: $${Number(info.tvl).toLocaleString(undefined, { maximumFractionDigits: 0 })}\n` : '') +
+            (info.volume24h
+              ? `• 24h Volume: $${Number(info.volume24h).toLocaleString(undefined, { maximumFractionDigits: 0 })}\n`
+              : '') +
+            `• [View Pool](${info.url})\n\n`;
+        } else {
+          out += `💱 **Raydium:** ❌ Error: ${raydium.reason?.message || raydium.reason || 'Unavailable'}\n\n`;
+        }
+
+        if (pumpfun.status === 'fulfilled' && pumpfun.value?.price) {
+          const info = pumpfun.value;
+          out +=
+            `🧑‍🚀 **Pump.Fun**\n` +
+            `• Price: $${info.price.toFixed(6)}\n` +
+            (info.symbol ? `• Symbol: ${info.symbol}\n` : '') +
+            (info.name ? `• Name: ${info.name}\n` : '') +
+            `• [View Coin](${info.url})\n`;
+        } else {
+          out += `🧑‍🚀 **Pump.Fun:** ❌ Error: ${pumpfun.reason?.message || pumpfun.reason || 'Unavailable'}\n`;
+        }
+
+        if (out.length > 1900) out = `${out.slice(0, 1900)}…`;
+
+        await message.reply(out);
+        break;
+      }
+      case 'debugprice': {
+        if (!MOD_ID_LIST.includes(message.author.id)) {
+          await message.reply('❌ This command is restricted.');
+          break;
+        }
+        let out = '🛠️ Debugging price sources...\n';
+        try {
+          await import(`./priceTracker.js?${Date.now()}`);
+          try {
+            const solscan = await fetchSolScanPrice(process.env.SOLSCAN_POOL_ID);
+            out += `Solscan ✅: $${solscan}\n`;
+          } catch (e) {
+            out += `Solscan ❌: ${e.message}\n`;
+          }
+          try {
+            const raydium = await fetchRaydiumPrice(process.env.RAYDIUM_POOL_ID);
+            out += `💱Raydium ✅: $${raydium}\n`;
+          } catch (e) {
+            out += `💱Raydium ❌: ${e.message}\n`;
+          }
+          try {
+            const pumpfun = await fetchPumpFunPrice(process.env.PUMPFUN_POOL_ID);
+            out += `🧑‍🚀Pump.Fun ✅: $${pumpfun}\n`;
+          } catch (e) {
+            out += `🧑‍🚀Pump.Fun ❌: ${e.message}\n`;
+          }
+          try {
+            const dexscreener = await fetchDexScreenerPrice(process.env.DEXSCREENER_PAIR_ID);
+            out += `📊Dexscreener ✅: $${dexscreener}\n`;
+          } catch (e) {
+            out += `📊Dexscreener ❌: ${e.message}\n`;
+          }
+          try {
+            const gecko = await fetchGeckoTerminalPrice(process.env.GECKO_PAIR_ID);
+            out += `🦎GeckoTerminal ✅: $${gecko}\n`;
+          } catch (e) {
+            out += `🦎GeckoTerminal ❌: ${e.message}\n`;
+          }
+          await message.reply(out.length > 1900 ? `${out.slice(0, 1900)}…` : out);
+        } catch (err) {
+          await message.reply(`❌ Error loading price tracker module: ${err.message || err}`);
+        }
+        break;
+      }
+      case 'ddata': {
+        try {
+          const { fetchDexScreenerPrice } = await import('./dexscreener.js');
+          const info = await fetchDexScreenerPrice(DEXSCREENER_POOL_ID);
+          if (!info.price || isNaN(info.price)) {
+            await message.reply('❌ Could not fetch a valid Dexscreener price. Try again later!');
+            break;
+          }
+          await message.reply(
+            `📊 **DexScreener $${EFFECTIVE_TOKEN_SYMBOL} Stats**\n` +
+              `• **Price**: $${info.price.toFixed(6)}\n` +
+              (info.baseSymbol ? `• **Base**: ${info.baseSymbol}\n` : '') +
+              (info.quoteSymbol ? `• **Quote**: ${info.quoteSymbol}\n` : '') +
+              `• [View on DexScreener](${info.url})`,
+          );
+        } catch (err) {
+          await message.reply(`❌ Error fetching DexScreener data: ${err.message || err}`);
+        }
+        break;
+      }
+      case 'gdata': {
+        try {
+          const info = await fetchGeckoTerminalPrice(GECKO_POOL_ID);
+          if (!info.price || isNaN(info.price)) {
+            await message.reply('❌ Could not fetch a valid GeckoTerminal price. Try again later!');
+            break;
+          }
+          await message.reply(
+            `🦎 **GeckoTerminal $${EFFECTIVE_TOKEN_SYMBOL} Stats**\n` +
+              `• **Price**: $${info.price.toFixed(6)}\n` +
+              `• **Pool**: ${info.poolName}\n` +
+              `• **Base**: ${info.baseSymbol} (${info.baseAddress})\n` +
+              `• **Quote**: ${info.quoteSymbol}\n` +
+              `• **FDV**: $${Number(info.fdv).toLocaleString(undefined, { maximumFractionDigits: 0 })}\n` +
+              `• **24h Volume**: $${Number(info.volume24h).toLocaleString(undefined, { maximumFractionDigits: 0 })}\n` +
+              `• [View on GeckoTerminal](${info.url})`,
+          );
+        } catch (err) {
+          await message.reply(`❌ Error fetching GeckoTerminal data: ${err.message || err}`);
+        }
+        break;
+      }
+      case 'rdata': {
+        try {
+          const { fetchRaydiumPrice } = await import('./raydium.js');
+          const info = await fetchRaydiumPrice(RAYDIUM_POOL_ID);
+          if (!info.price || isNaN(info.price)) {
+            await message.reply('❌ Could not fetch a valid Raydium price. Try again later!');
+            break;
+          }
+          await message.reply(
+            `💱 **Raydium $${EFFECTIVE_TOKEN_SYMBOL} Stats**\n` +
+              `• **Price**: $${info.price.toFixed(6)}\n` +
+              (info.poolName ? `• **Pool**: ${info.poolName}\n` : '') +
+              (info.baseSymbol ? `• **Base**: ${info.baseSymbol} (${info.baseAddress})\n` : '') +
+              (info.quoteSymbol ? `• **Quote**: ${info.quoteSymbol}\n` : '') +
+              (info.tvl ? `• **TVL**: $${Number(info.tvl).toLocaleString(undefined, { maximumFractionDigits: 0 })}\n` : '') +
+              (info.volume24h
+                ? `• **24h Volume**: $${Number(info.volume24h).toLocaleString(undefined, { maximumFractionDigits: 0 })}\n`
+                : '') +
+              `• [View on Raydium](${info.url})`,
+          );
+        } catch (err) {
+          await message.reply(`❌ Error fetching Raydium data: ${err.message || err}`);
+        }
+        break;
+      }
+      case 'pdata': {
+        try {
+          const { fetchPumpFunPrice } = await import('./pumpfun.js');
+          const info = await fetchPumpFunPrice(PUMPFUN_POOL_ID);
+          if (!info.price || isNaN(info.price)) {
+            await message.reply('❌ Could not fetch a valid Pump.Fun price. Try again later!');
+            break;
+          }
+          await message.reply(
+            `🧑‍🚀 **Pump.fun $${EFFECTIVE_TOKEN_SYMBOL} Stats**\n` +
+              `• **Price**: $${info.price.toFixed(6)}\n` +
+              (info.symbol ? `• **Symbol**: ${info.symbol}\n` : '') +
+              (info.name ? `• **Name**: ${info.name}\n` : '') +
+              `• [View on Pump.fun](${info.url})`,
+          );
+        } catch (err) {
+          await message.reply(`❌ Error fetching Pump.Fun data: ${err.message || err}`);
+        }
+        break;
+      }
+      case 'sdata': {
+        try {
+          const info = await fetchSolScanPrice(SOLSCAN_POOL_ID);
+          if (!info.price || isNaN(info.price)) {
+            await message.reply('❌ Could not fetch a valid SolScan price. Try again later!');
+            break;
+          }
+          await message.reply(
+            `🔗 **SolScan $${EFFECTIVE_TOKEN_SYMBOL} Stats**\n` +
+              `• **Price**: $${info.price.toFixed(6)}\n` +
+              (info.symbol ? `• **Symbol**: ${info.symbol}\n` : '') +
+              (info.name ? `• **Name**: ${info.name}\n` : '') +
+              `• [View on SolScan](${info.url})`,
+          );
+        } catch (err) {
+          await message.reply(`❌ Error fetching SolScan data: ${err.message || err}`);
+        }
+        break;
+      }
+      case 'wallet': {
+        await message.reply(`🤖 The [Bot](http://x.com/LetEveryOneWin) Wallet: diglew.sol & burn.winlew.sol\n \`${BOT_KEYPAIR.publicKey.toBase58()}\``);
+        break;
+      }
+      case 'xwallet': {
+        await message.reply('🤖 The [WinLewToken](http://x.com/WinLewToken) Wallet: Winlew.sol\n`GFxz42bib3o6kxmPgK95fMtBxRk16yaTvt5UBwC7EhAp`');
+        break;
+      }
+      case 'devwallet': {
+        await message.reply('🛠️ [LewSales](http://x.com/LewSales) Wallet: LewSales.sol\n`D6d5byBxBcddovgQ2UPUMpPDpJukjyC7C4Hcg3v4FRkZ`');
+        break;
+      }
+      case 'supply': {
+        const info = await connection.getTokenSupply(TOKEN_MINT);
+        await message.reply(`🌐 Total supply: ${info.value.uiAmount} ${EFFECTIVE_TOKEN_SYMBOL}`);
+        break;
+      }
+      case 'buy': {
+        await message.reply('🚀 Buy $WinLEW now on Pump.fun:\n<https://pump.fun/coin/DnrcdQVH7fdbmm4EyD7LjT9mNNozF5HuWMeKcpvjpump>');
+        break;
+      }
+      case 'dexscreener': {
+        await message.reply('📊 Check $WinLEW charts and stats on DexScreener:\n<https://dexscreener.com/solana/h3hoytv5tg6a2uzqsjhncidgwcwx4h3kdnewfjmlmgfg>');
+        break;
+      }
+      case 'rugcheck': {
+        await message.reply('🔒 Be safe! Verify $WinLEW on RugCheck:\n<https://rugcheck.xyz/tokens/DnrcdQVH7fdbmm4EyD7LjT9mNNozF5HuWMeKcpvjpump>');
+        break;
+      }
+      case 'swap': {
+        await message.reply('💱 Swap your tokens for $WinLEW using Raydium:\n<https://raydium.io/swap/?inputMint=sol&outputMint=DnrcdQVH7fdbmm4EyD7LjT9mNNozF5HuWMeKcpvjpump>');
+        break;
+      }
+      case 'geckoterminal': {
+        await message.reply('🦎 View $WinLEW pool on GeckoTerminal:\n<https://www.geckoterminal.com/solana/pools/5nTz6Cq7U54TArLEFMgFUatcZXh5NG9BVrecqMrJ92Lx>');
+        break;
+      }
+      case 'cmc': {
+        await message.reply('📈 Track $WinLEW on CoinMarketCap:\n<https://coinmarketcap.com/dexscan/solana/H3HoYtV5tg6a2UZqSJhnCidgWcwX4h3KdNewfJMLMgfg/>');
+        break;
+      }
+      case 'website': {
+        await message.reply('🖥️ Visit our official site:\n<http://WinLEW.xyZ>');
+        break;
+      }
+      case 'rpc': {
+        const rpcDisplay = redactRpcUrl(RPC_URL || connection.rpcEndpoint || clusterApiUrl('mainnet-beta'));
+        await message.reply(
+          `🛰️ **Active Solana RPC**
+` +
+            `• Endpoint: \`${rpcDisplay}\`
+` +
+            `• Network: mainnet-beta
+` +
+            `• Note: private path details are hidden for safety.`,
+        );
+        break;
+      }
+      case 'help': {
+        await message.reply(buildHelpOverview({ prefix: PREFIX, tokenSymbol: EFFECTIVE_TOKEN_SYMBOL, dripAmount: DRIP }));
+        break;
+      }
+      case 'commands':
+      case 'fhelp': {
+        await message.reply(buildCommandsCatalog({ prefix: PREFIX, tokenSymbol: EFFECTIVE_TOKEN_SYMBOL, dripAmount: DRIP }));
+        break;
+      }
+      case 'navigation': {
+        await message.reply(buildNavigationMessage({ prefix: PREFIX }));
+        break;
+      }
+      case 'links': {
+        await message.reply(
+          `🔗 **All $WinLEW Links:**
+` +
+            `• Burn/Token X Account: 💥<http://burn.WinLEW.xyZ> • Direct: <https://x.com/WinLewToken>
+` +
+            `• Dev's X Account: 🛠️<http://dev.WinLEW.xyZ> • Direct: <https://x.com/LewSales>
+` +
+            `• Faucet X Account: 🤖<http://faucet.WinLEW.xyZ> • Direct: <https://x.com/LetEveryOneWin>
+` +
+            `• The OFFICIAL Website: 🌐<http://WinLEW.xyZ>
+` +
+            `
+` +
+            `• CoinMarketCap: 📈<https://coinmarketcap.com/dexscan/solana/H3HoYtV5tg6a2UZqSJhnCidgWcwX4h3KdNewfJMLMgfg/>
+` +
+            `• DexScreener: 📊<https://dexscreener.com/solana/h3hoytv5tg6a2uzqsjhncidgwcwx4h3kdnewfjmlmgfg>
+` +
+            `• GeckoTerminal: 🦎<https://www.geckoterminal.com/solana/pools/5nTz6Cq7U54TArLEFMgFUatcZXh5NG9BVrecqMrJ92Lx>
+` +
+            `• Pump.fun: 🧑‍🚀<https://pump.fun/coin/DnrcdQVH7fdbmm4EyD7LjT9mNNozF5HuWMeKcpvjpump>
+` +
+            `• Raydium: 💱<https://raydium.io/swap/?inputMint=sol&outputMint=DnrcdQVH7fdbmm4EyD7LjT9mNNozF5HuWMeKcpvjpump>
+` +
+            `• RugCheck: 🔒<https://rugcheck.xyz/tokens/DnrcdQVH7fdbmm4EyD7LjT9mNNozF5HuWMeKcpvjpump>
+` +
+            `• SolScan: 🔗<https://solscan.io/token/DnrcdQVH7fdbmm4EyD7LjT9mNNozF5HuWMeKcpvjpump>
+`,
+        );
+        break;
+      }
+      case 'quicklinks':
+      case 'buylinks': {
+        await message.reply(
+          '🔗 **$WinLEW buy Links:**\n' +
+            '• [Buy on Pump.fun]🧑‍🚀(<https://pump.fun/coin/DnrcdQVH7fdbmm4EyD7LjT9mNNozF5HuWMeKcpvjpump>)\n' +
+            '• [Swap on Raydium]💱(<https://raydium.io/swap/?inputMint=sol&outputMint=DnrcdQVH7fdbmm4EyD7LjT9mNNozF5HuWMeKcpvjpump>)\n' +
+            '• [The GeckoTerminal Pool]🦎(<https://www.geckoterminal.com/solana/pools/5nTz6Cq7U54TArLEFMgFUatcZXh5NG9BVrecqMrJ92Lx>)\n' +
+            '• [The Dexscreener Chart A]📊(<https://dexscreener.com/solana/h3hoytv5tg6a2uzqsjhncidgwcwx4h3kdnewfjmlmgfg>)\n' +
+            '• [The Dexscreener Chart B]📊(<https://dexscreener.com/solana/5nTz6Cq7U54TArLEFMgFUatcZXh5NG9BVrecqMrJ92Lx>)\n' +
+            '• [The CoinMarketCap Chart]📈(<https://coinmarketcap.com/dexscan/solana/H3HoYtV5tg6a2UZqSJhnCidgWcwX4h3KdNewfJMLMgfg/>)\n',
+        );
+        break;
+      }
+    }
+  } catch (err) {
+    console.error('Command error:', err);
+    try {
+      await message.reply(`❌ An error occurred: ${err.message || err}`);
+    } catch {}
+  }
+});
+
+let twitterUserId;
+let lastTweetId;
+
+const twitterClient = TWITTER_BEARER_TOKEN ? new TwitterApi(TWITTER_BEARER_TOKEN) : null;
+const TWITTER_USERNAME = process.env.TWITTER_USERNAME || 'WinLewToken';
+const roClient = twitterClient ? twitterClient.readOnly : null;
+
+async function loadTwitterUserId() {
+  const data = loadJson('twitterUserId.json');
+  if (data?.twitterUserId) {
+    twitterUserId = data.twitterUserId;
+  } else {
+    if (!twitterClient) return;
+    const user = await twitterClient.v2.userByUsername(TWITTER_USERNAME);
+    twitterUserId = user.data.id;
+    writeJson('twitterUserId.json', { twitterUserId });
+  }
+}
+
+function loadLastTweetId() {
+  const data = loadJson('lastTweet.json');
+  lastTweetId = data && data.lastTweetId ? String(data.lastTweetId) : '1926684491428298868';
+}
+
+(async () => {
+  await initFaucetStorage().catch((error) => {
+    console.warn('[faucet-storage] bootstrap failed:', error?.message || error);
+  });
+
+  if (twitterClient && GENERAL_WEBHOOK_URL) {
+    await loadTwitterUserId();
+    loadLastTweetId();
+    console.log('[TWITTER INIT] twitterUserId:', twitterUserId, 'lastTweetId:', lastTweetId);
+
+    cron.schedule('0 * * * *', async () => {
+      try {
+        console.log(`[TWITTER] Checking for new tweets from userId=${twitterUserId}, since lastTweetId=${lastTweetId}`);
+        if (!twitterUserId) throw new Error('twitterUserId not set!');
+        const timeline = await roClient.v2.userTimeline(twitterUserId, {
+          since_id: lastTweetId,
+          'tweet.fields': ['created_at', 'text'],
+        });
+        const tweets = timeline.data?.data;
+
+        if (Array.isArray(tweets) && tweets.length > 0) {
+          const newTweets = lastTweetId ? tweets.filter((t) => BigInt(t.id) > BigInt(lastTweetId)) : tweets;
+
+          if (!lastTweetId || lastTweetId === '1926684491428298868') {
+            lastTweetId = tweets[0].id;
+            writeJson('lastTweet.json', { lastTweetId });
+            console.log(`[TWITTER] First run, not posting. Set lastTweetId to ${lastTweetId}`);
+            return;
+          }
+
+          for (const tweet of newTweets.reverse()) {
+            const url = `https://x.com/${TWITTER_USERNAME}/status/${tweet.id}`;
+            if (!generalWebhook) continue;
+            await generalWebhook.send({
+              content: `🆕 New Tweet from @${TWITTER_USERNAME}:\n${tweet.text}\n${url}`,
+            });
+          }
+          lastTweetId = tweets[0].id;
+          writeJson('lastTweet.json', { lastTweetId });
+        }
+      } catch (e) {
+        console.error('Twitter poll error:', e);
+      }
+    });
+  } else {
+    console.log('[TWITTER] Skipping tweet watcher (missing TWITTER_BEARER_TOKEN or GENERAL_WEBHOOK_URL).');
+  }
+
+  if (VOICE_CHANNEL_ID)
+    cron.schedule('2 * * * *', async () => {
+      try {
+        const result = await fetchBestPrice();
+        const price = result?.price || Number(result);
+        const channel = await client.channels.fetch(VOICE_CHANNEL_ID);
+        if (channel && typeof channel.isVoiceBased === 'function' && channel.isVoiceBased()) {
+          await channel.setName(`💰 WinLEW: $${Number(price).toFixed(6)}`);
+          console.log(`[CRON] Voice channel renamed to: 💰 WinLEW: $${Number(price).toFixed(6)}`);
+        } else {
+          console.error('[CRON] VOICE_CHANNEL_ID is not a voice channel or not found!');
+        }
+      } catch (e) {
+        console.error('[CRON] Failed to rename channel:', e);
+      }
+    });
+
+  if (PRICE_CHANNEL_ID)
+    cron.schedule('4 * * * *', async () => {
+      try {
+        const result = await fetchBestPrice();
+        const price = result?.price || Number(result);
+        const channel = await client.channels.fetch(PRICE_CHANNEL_ID);
+        if (!channel) {
+          console.error('PRICE_CHANNEL_ID not found!');
+          return;
+        }
+        await channel.setName(`💰WinLEW:$${Number(price).toFixed(6)}`);
+      } catch (e) {
+        console.error('Price rename error:', e);
+      }
+    });
+
+  client.login(DISCORD_BOT_TOKEN);
+})();

@@ -1,0 +1,252 @@
+<!DOCTYPE html>
+
+<html lang="en">
+<head>
+<meta charset="utf-8"/>
+<meta content="width=device-width,initial-scale=1" name="viewport"/>
+<title>WinLEW • The Mole Guard • Terms of Service</title>
+<style>
+:root{
+  --bg:#05060a;
+  --panel:rgba(255,255,255,.06);
+  --panel2:rgba(255,255,255,.10);
+  --text:#e9eefc;
+  --muted:rgba(233,238,252,.72);
+  --line:rgba(255,255,255,.12);
+  --brand:#67e8f9;
+  --brand2:#a78bfa;
+  --gold:#fbbf24;
+
+  --shadow: 0 22px 80px rgba(0,0,0,.60);
+  --radius: 22px;
+  --max: 1120px;
+
+  --ring: 0 0 0 3px rgba(103,232,249,.18);
+}
+
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{
+  margin:0;
+  font-family: ui-sans-serif, system-ui, -apple-system, Segoe UI, Roboto, Helvetica, Arial;
+  color:var(--text);
+  background:
+    radial-gradient(1200px 700px at 18% 8%, rgba(103,232,249,.16), transparent 60%),
+    radial-gradient(1100px 680px at 84% 18%, rgba(167,139,250,.18), transparent 55%),
+    radial-gradient(900px 600px at 55% 86%, rgba(251,191,36,.09), transparent 60%),
+    linear-gradient(180deg, #04050a 0%, #060718 55%, #05060a 100%);
+  overflow-x:hidden;
+}
+a{color:inherit}
+.wrap{max-width:var(--max); margin:0 auto; padding:22px}
+
+/* Top nav */
+.nav{
+  position:sticky; top:0; z-index:50;
+  backdrop-filter: blur(10px);
+  background: linear-gradient(180deg, rgba(5,6,10,.82), rgba(5,6,10,.55));
+  border-bottom:1px solid rgba(255,255,255,.08);
+}
+.navInner{
+  max-width:var(--max);
+  margin:0 auto;
+  padding:14px 22px;
+  display:flex; align-items:center; justify-content:space-between; gap:12px;
+}
+.brandMark{
+  display:flex; align-items:center; gap:10px;
+  font-weight:950; letter-spacing:.2px;
+  text-decoration:none;
+}
+.chip{
+  font-size:12px; padding:6px 10px; border-radius:999px;
+  background: linear-gradient(90deg, rgba(103,232,249,.16), rgba(167,139,250,.16));
+  border:1px solid var(--line);
+  color:var(--muted);
+  white-space:nowrap;
+}
+.glow{text-shadow: 0 0 22px rgba(103,232,249,.25)}
+.navLinks{display:flex; align-items:center; gap:10px; flex-wrap:wrap; justify-content:flex-end;}
+.pill{
+  display:inline-flex; align-items:center; gap:8px;
+  padding:10px 12px; border-radius:999px;
+  background: rgba(255,255,255,.06);
+  border:1px solid var(--line);
+  text-decoration:none;
+  transition: transform .12s ease, background .12s ease, border-color .12s ease;
+  font-weight:750;
+  font-size:13px;
+  white-space:nowrap;
+}
+.pill:hover{transform: translateY(-1px); background: rgba(255,255,255,.10); border-color: rgba(255,255,255,.22)}
+.pill:focus{outline:none; box-shadow: var(--ring)}
+
+/* Cards */
+.card{
+  background: var(--panel);
+  border:1px solid var(--line);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow);
+  overflow:hidden;
+  position:relative;
+}
+.card::before{
+  content:"";
+  position:absolute; inset:-2px;
+  background:
+    radial-gradient(700px 220px at 26% 0%, rgba(103,232,249,.20), transparent 55%),
+    radial-gradient(700px 240px at 78% 0%, rgba(167,139,250,.20), transparent 55%);
+  filter: blur(18px);
+  opacity:.9;
+  pointer-events:none;
+}
+.card > *{position:relative}
+
+.hero{padding:18px}
+.banner{
+  width:100%;
+  height:auto;
+  max-height: 260px;
+  object-fit: cover;
+  border-radius: 18px;
+  border:1px solid rgba(255,255,255,.14);
+  background: rgba(0,0,0,.20);
+}
+.avatarRow{
+  display:flex; gap:10px; align-items:center; flex-wrap:wrap;
+  margin-top:14px;
+}
+.avatarRow img{
+  width:54px; height:54px; border-radius:16px;
+  border:1px solid rgba(255,255,255,.14);
+  background: rgba(0,0,0,.25);
+}
+h1{margin:14px 0 0; font-size: clamp(30px, 3.8vw, 46px); line-height:1.05; letter-spacing:-.6px;}
+.tagline{margin:10px 0 0; color:var(--muted); line-height:1.6; max-width: 70ch;}
+.ctaRow{display:flex; gap:10px; flex-wrap:wrap; margin-top:14px;}
+
+.btn{
+  border:1px solid var(--line);
+  background: rgba(255,255,255,.06);
+  color:var(--text);
+  text-decoration:none;
+  padding:12px 14px;
+  border-radius: 14px;
+  font-weight:900;
+  letter-spacing:.2px;
+  display:inline-flex; align-items:center; gap:10px;
+  transition: transform .12s ease, background .12s ease, border-color .12s ease;
+}
+.btn:hover{transform: translateY(-1px); background: rgba(255,255,255,.10); border-color: rgba(255,255,255,.22)}
+.btn:focus{outline:none; box-shadow: var(--ring)}
+.btn.primary{
+  background: linear-gradient(90deg, rgba(103,232,249,.20), rgba(167,139,250,.20));
+  border-color: rgba(255,255,255,.22);
+}
+.btn.ghost{background: rgba(0,0,0,.16);}
+
+.sectionTitle{margin:18px 0 10px; font-weight:950; letter-spacing:.2px; font-size:16px;}
+.grid3{display:grid; grid-template-columns: repeat(3, 1fr); gap:14px;}
+@media (max-width: 980px){ .grid3{grid-template-columns:1fr} .navLinks{justify-content:flex-start} }
+
+.tile{padding:18px}
+.tile h3{margin:0 0 8px; font-size:16px}
+.tile p{margin:0; color:var(--muted); line-height:1.55; font-size:14px}
+.tile .muted{color:var(--muted)}
+.tile .btn{margin-top:12px}
+
+.policyWrap{padding:18px}
+.policyWrap h2{margin:0 0 10px; font-size:22px}
+.policyWrap h3{margin:18px 0 8px; font-size:16px}
+.policyWrap p, .policyWrap li{color:var(--muted); line-height:1.7}
+.policyWrap ul{margin:8px 0 0; padding-left:18px}
+
+.footer{padding: 26px 0 42px; color: var(--muted); font-size: 13px;}
+</style>
+</head>
+<body>
+<div class="nav">
+<div class="navInner">
+<a class="brandMark" href="index.html">
+<span class="chip">Discord • Verified Apps</span>
+<span class="glow">WinLEW Bots</span>
+</a>
+<div class="navLinks">
+<a class="pill" href="https://winlew.co/home.htm">WinLew.Co</a>
+<a class="pill" href="index.html">Home</a>
+<a class="pill" href="index.html#mole-guard">Mole Guard</a>
+<a class="pill" href="index.html#utility-bot">Utility Bot</a>
+<a class="pill" href="index.html#watch-dog">Watch Dog</a>
+<a class="pill" href="https://x.com/WinLewToken" rel="noreferrer" target="_blank">𝕏 ↗</a>
+</div>
+</div>
+</div>
+<div class="wrap">
+<section class="card hero">
+<img alt="WinLEW banner" class="banner" src="images/600x200-WinLewBanner.jpg"/>
+<div class="avatarRow">
+<img alt="The Mole Guard profile" src="images/The_Mole_Gaurd.png"/><img alt="WinLEW Utility Bot profile" src="images/WinLEW_Utility_B○T.png"/><img alt="WinLEW Watch Dog profile" src="images/WinLEW-Watch Dog.png"/>
+</div>
+<h1>The Mole Guard • Terms of Service</h1>
+<p class="tagline"></p>
+<div class="ctaRow">
+<a class="btn primary" href="index.html">← Back to Bots</a>
+</div>
+</section>
+<section class="card policyWrap" style="margin-top:14px;"><p><strong>Last updated:</strong> January 2026</p>
+<h2>1. Acceptance of Terms</h2>
+<p>
+By using The Mole Guard (“the Service”), you agree to these Terms of Service.
+If you do not agree, do not use the Service.
+</p>
+<h2>2. Description of Service</h2>
+<p>
+The Mole Guard is a Discord-integrated utility for the WinLEW ecosystem that
+verifies Discord accounts, optionally verifies blockchain wallet ownership,
+checks public token balances, and enables automated role eligibility using
+Discord Linked Roles.
+</p>
+<p>
+The Service does not custody funds, does not request private keys, and does not
+execute blockchain transactions.
+</p>
+<h2>3. User Responsibilities</h2>
+<ul>
+<li>You may only link wallets you own or control.</li>
+<li>You may not exploit, falsify, or manipulate verification results.</li>
+<li>You agree to comply with Discord’s Terms of Service.</li>
+</ul>
+<h2>4. Blockchain Disclaimer</h2>
+<p>
+The Mole Guard reads public blockchain data only. Token ownership does not
+guarantee value, access, or future benefits. No financial or investment advice
+is provided.
+</p>
+<h2>5. Availability</h2>
+<p>
+The Service is provided “as is” and “as available.” Downtime may occur due to
+maintenance or third-party dependencies.
+</p>
+<h2>6. Termination</h2>
+<p>
+Access may be suspended or terminated to protect the service, users, or
+community. Users may stop using the Service at any time.
+</p>
+<h2>7. Changes</h2>
+<p>
+These Terms may be updated periodically. Continued use indicates acceptance.
+</p>
+<h2>8. Contact</h2>
+<p>
+For questions or concerns, visit <a href="http://localhost:8787">The Mole Guard</a>
+or the official WinLEW Discord.
+</p></section>
+<div class="footer">
+<div>© <span id="year"></span> WinLEW • #LetsEveryOneWin</div>
+</div>
+</div>
+<script>
+  document.getElementById("year").textContent = new Date().getFullYear();
+</script>
+</body>
+</html>

@@ -1,0 +1,828 @@
+
+const API_BASE = (() => {
+  const raw = window.WINLEW_API_BASE || document.documentElement.getAttribute("data-api-base") || "";
+  return String(raw).replace(/\/$/, "");
+})();
+
+const ProfileStore = {
+  session: "winlew.verify.session",
+  app: "winlew.verify.app",
+  wallet: "winlew.verify.wallet",
+  verifiedAt: "winlew.verify.verifiedAt",
+  draft: "winlew.profile.draft",
+  cache: "winlew.profile.cache",
+  editGrants: "winlew.profile.editGrants",
+};
+
+function apiUrl(path) {
+  const rawPath = String(path || "");
+  if (!API_BASE) return rawPath;
+  const looksLikeProxy = /api-proxy\.php(?:$|\?)/.test(API_BASE);
+  if (!looksLikeProxy) return `${API_BASE}${rawPath}`;
+
+  const [pathnamePart, queryPart = ""] = rawPath.split("?");
+  const cleanPath = pathnamePart.startsWith("/") ? pathnamePart : `/${pathnamePart}`;
+  const url = new URL(API_BASE, window.location.origin);
+  url.searchParams.set("path", cleanPath);
+  const extra = new URLSearchParams(queryPart);
+  for (const [key, value] of extra.entries()) {
+    url.searchParams.append(key, value);
+  }
+  return url.toString();
+}
+
+function $(id) {
+  return document.getElementById(id);
+}
+
+function esc(value) {
+  return String(value ?? "")
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;");
+}
+
+function getCookie(name) {
+  try {
+    const key = `${encodeURIComponent(name)}=`;
+    const hit = document.cookie.split("; ").find((part) => part.startsWith(key));
+    return hit ? decodeURIComponent(hit.slice(key.length)) : "";
+  } catch {
+    return "";
+  }
+}
+
+function setCookie(name, value, maxAgeSeconds = 86400) {
+  try {
+    document.cookie = `${encodeURIComponent(name)}=${encodeURIComponent(value)}; path=/; max-age=${maxAgeSeconds}; SameSite=Lax; Secure`;
+  } catch {}
+}
+
+function parseSessionFromReferrer() {
+  try {
+    if (!document.referrer) return { session: "", app: "" };
+    const ref = new URL(document.referrer);
+    if (ref.origin !== window.location.origin || !ref.pathname.startsWith("/verify/")) return { session: "", app: "" };
+    return {
+      session: ref.searchParams.get("session") || "",
+      app: ref.searchParams.get("app") || "",
+    };
+  } catch {
+    return { session: "", app: "" };
+  }
+}
+
+function getAuth() {
+  const url = new URL(window.location.href);
+  const ref = parseSessionFromReferrer();
+  return {
+    session:
+      url.searchParams.get("session") ||
+      localStorage.getItem(ProfileStore.session) ||
+      sessionStorage.getItem(ProfileStore.session) ||
+      getCookie(ProfileStore.session) ||
+      ref.session ||
+      "",
+    app:
+      url.searchParams.get("app") ||
+      localStorage.getItem(ProfileStore.app) ||
+      sessionStorage.getItem(ProfileStore.app) ||
+      getCookie(ProfileStore.app) ||
+      ref.app ||
+      "mole",
+    wallet:
+      url.searchParams.get("wallet") ||
+      localStorage.getItem(ProfileStore.wallet) ||
+      sessionStorage.getItem(ProfileStore.wallet) ||
+      getCookie(ProfileStore.wallet) ||
+      "",
+  };
+}
+
+function isPublicView() {
+  const url = new URL(window.location.href);
+  const urlWallet = String(url.searchParams.get("wallet") || "").trim();
+  const hasExplicitPublic = url.searchParams.get("public") === "1";
+  const hasUrlSession = !!url.searchParams.get("session");
+  return hasExplicitPublic || (!!urlWallet && !hasUrlSession);
+}
+
+function buildPublicProfileUrl(wallet = "") {
+  const walletStr = String(wallet || "").trim();
+  if (!walletStr) return "";
+  const url = new URL("/verify/profile.html", window.location.origin);
+  url.searchParams.set("wallet", walletStr);
+  url.searchParams.set("public", "1");
+  return url.toString();
+}
+
+function setPublicProfileStatus(text = "") {
+  const host = $("publicProfileStatus") || $("shareProfileStatus");
+  if (host) host.textContent = text;
+}
+
+function shortWallet(value = "") {
+  const text = String(value || "").trim();
+  if (!text) return "—";
+  if (text.length <= 18) return text;
+  return `${text.slice(0, 8)}...${text.slice(-6)}`;
+}
+
+function applyPublicViewState(payload = {}, auth = {}) {
+  const publicView = isPublicView();
+  document.querySelectorAll(".ownerOnly").forEach((el) => el.classList.toggle("hidden", publicView));
+  const wallet = payload?.wallets?.primaryWallet || payload?.profile?.wallet || auth.wallet || "";
+  const publicUrl = buildPublicProfileUrl(wallet);
+
+  const publicBtn = $("publicProfileBtn");
+  const publicInline = $("publicProfileOpenInline");
+  if (publicBtn) {
+    publicBtn.href = publicUrl || "#";
+    publicBtn.classList.toggle("hidden", !publicUrl);
+  }
+  if (publicInline) {
+    publicInline.href = publicUrl || "#";
+    publicInline.classList.toggle("hidden", !publicUrl);
+  }
+
+  const shareBtn = $("shareProfileBtn");
+  if (shareBtn) {
+    shareBtn.classList.toggle("hidden", publicView || !publicUrl);
+  }
+
+  setPublicProfileStatus(
+    publicUrl
+      ? (publicView ? "You are viewing the shareable public profile." : "Shareable profile links stay read-only. Editing remains protected.")
+      : (publicView ? "This public profile could not be resolved yet." : "A public profile link will appear after a linked wallet is available.")
+  );
+}
+
+async function api(path, opts = {}) {
+  const r = await fetch(apiUrl(path), {
+    headers: { "Content-Type": "application/json" },
+    ...opts,
+  });
+  const text = await r.text();
+  let json;
+  try { json = JSON.parse(text); } catch { json = null; }
+  if (!r.ok) throw new Error(json?.error || text || `HTTP ${r.status}`);
+  return json ?? {};
+}
+
+function fmt(n) {
+  const v = Number(n || 0);
+  return v.toLocaleString("en-US", { minimumFractionDigits: 0, maximumFractionDigits: 2 });
+}
+
+function fmtTs(value) {
+  const n = Number(value || 0);
+  const raw = value && typeof value === "string" && !/^\d+$/.test(value) ? Date.parse(value) : n;
+  const ms = Number.isFinite(raw) && raw > 0 ? (raw < 1e12 ? raw * 1000 : raw) : 0;
+  if (!ms) return "—";
+  return new Date(ms).toLocaleString();
+}
+
+function fmtIso(value) {
+  const parsed = Date.parse(String(value || ""));
+  if (!Number.isFinite(parsed) || parsed <= 0) return "—";
+  return new Date(parsed).toLocaleString();
+}
+
+function saveDraft(draft) {
+  localStorage.setItem(ProfileStore.draft, JSON.stringify(draft || {}));
+}
+
+function loadDraft() {
+  try {
+    return JSON.parse(localStorage.getItem(ProfileStore.draft) || "{}");
+  } catch {
+    return {};
+  }
+}
+
+function saveProfileCache(payload) {
+  try {
+    localStorage.setItem(ProfileStore.cache, JSON.stringify(payload || null));
+  } catch {}
+}
+
+function loadProfileCache() {
+  try {
+    return JSON.parse(localStorage.getItem(ProfileStore.cache) || "null");
+  } catch {
+    return null;
+  }
+}
+
+function persistWalletSnapshot(wallet) {
+  const walletStr = String(wallet || "").trim();
+  if (!walletStr) return;
+  try {
+    localStorage.setItem(ProfileStore.wallet, walletStr);
+    sessionStorage.setItem(ProfileStore.wallet, walletStr);
+    setCookie(ProfileStore.wallet, walletStr, 86400);
+  } catch {}
+}
+
+function loadEditGrants() {
+  try {
+    return JSON.parse(localStorage.getItem(ProfileStore.editGrants) || "{}");
+  } catch {
+    return {};
+  }
+}
+
+function saveEditGrants(map) {
+  try {
+    localStorage.setItem(ProfileStore.editGrants, JSON.stringify(map || {}));
+  } catch {}
+}
+
+function getEditGrant(wallet) {
+  const walletStr = String(wallet || "").trim();
+  if (!walletStr) return null;
+  const map = loadEditGrants();
+  const row = map[walletStr];
+  const now = Math.floor(Date.now() / 1000);
+  if (!row || !row.token || Number(row.expires_at || 0) <= now) {
+    if (row) {
+      delete map[walletStr];
+      saveEditGrants(map);
+    }
+    return null;
+  }
+  return row;
+}
+
+function storeEditGrant(wallet, token, expiresAt) {
+  const walletStr = String(wallet || "").trim();
+  if (!walletStr || !token) return;
+  const map = loadEditGrants();
+  map[walletStr] = {
+    token: String(token),
+    expires_at: Number(expiresAt || 0),
+    stored_at: Math.floor(Date.now() / 1000),
+  };
+  saveEditGrants(map);
+}
+
+function clearEditGrant(wallet) {
+  const walletStr = String(wallet || "").trim();
+  if (!walletStr) return;
+  const map = loadEditGrants();
+  if (map[walletStr]) {
+    delete map[walletStr];
+    saveEditGrants(map);
+  }
+}
+
+function fmtGrantExpiry(expiresAt) {
+  const ts = Number(expiresAt || 0);
+  if (!ts) return "until it expires";
+  return fmtTs(ts);
+}
+
+
+function setEditStatus(message) {
+  const el = $("profileEditStatus");
+  if (el) el.textContent = message;
+}
+
+function getPhantom() {
+  const p = window?.solana;
+  if (p && p.isPhantom && typeof p.connect === "function") return p;
+  return null;
+}
+
+function getSolflare() {
+  const p = window?.solflare;
+  if (p && (p.isSolflare || p.isSolflare === true) && typeof p.connect === "function") return p;
+  const s = window?.solana;
+  if (s && s.isSolflare && typeof s.connect === "function") return s;
+  return null;
+}
+
+function getAutoProvider() {
+  const s = window?.solana;
+  if (s && typeof s.connect === "function" && typeof s.signMessage === "function") return s;
+  return getPhantom() || getSolflare() || null;
+}
+
+function providerLabel(provider) {
+  if (!provider) return "wallet";
+  if (provider.isPhantom) return "Phantom";
+  if (provider.isSolflare) return "Solflare";
+  return "wallet";
+}
+
+async function connectForSigning(expectedWallet) {
+  const provider = getAutoProvider();
+  if (!provider) throw new Error("No supported Solana wallet with message signing was detected on this device.");
+  const connected = await provider.connect({ onlyIfTrusted: false }).catch(() => provider.connect());
+  const actualWallet = String(connected?.publicKey?.toString?.() || provider?.publicKey?.toString?.() || "").trim();
+  const expected = String(expectedWallet || "").trim();
+  if (!actualWallet) throw new Error("Wallet connection failed.");
+  if (expected && actualWallet !== expected) {
+    throw new Error(`Connected ${providerLabel(provider)} wallet does not match the linked wallet on this profile.`);
+  }
+  return provider;
+}
+
+async function signUtf8Message(provider, message) {
+  const bytes = new TextEncoder().encode(String(message || ""));
+  let signed;
+  try {
+    signed = await provider.signMessage(bytes, "utf8");
+  } catch {
+    signed = await provider.signMessage(bytes);
+  }
+  const raw = signed?.signature || signed;
+  if (raw instanceof Uint8Array) return Array.from(raw);
+  if (Array.isArray(raw)) return raw;
+  if (raw?.data && Array.isArray(raw.data)) return raw.data;
+  throw new Error("Wallet returned an unreadable signature.");
+}
+
+function renderProfileMeta(profile = {}, holdings = {}, auth = getAuth()) {
+  const host = $("profileMeta");
+  if (!host) return;
+  const parts = [];
+  if (profile.username) parts.push(`<span class="metaChip">@${esc(profile.username)}</span>`);
+  if (profile.discordUserId) parts.push(`<span class="metaChip">Discord ${esc(profile.discordUserId)}</span>`);
+  const verificationSource = profile.discordUserId || auth.session
+    ? "✅ Discord verified"
+    : (auth.wallet ? "✕ Wallet-only" : "✕ Not verified");
+  parts.push(`<span class="metaChip">${esc(verificationSource)}</span>`);
+  if (holdings?.roles?.length) parts.push(`<span class="metaChip">${esc(holdings.roles.join(" • "))}</span>`);
+  host.innerHTML = parts.join("");
+}
+
+function renderWallets(wallets = {}) {
+  const host = $("knownWallets");
+  if (!host) return;
+  const rows = Array.isArray(wallets.knownWallets) ? wallets.knownWallets : [];
+  if (!rows.length) {
+    host.innerHTML = '<div class="muted">No linked wallets were found yet.</div>';
+    return;
+  }
+  host.innerHTML = rows.map((row) => `
+    <div class="walletCard">
+      <div class="label">${esc(String(row.kind || "wallet").replace(/_/g, " "))}</div>
+      <div class="walletAddr" title="${esc(row.address)}">${esc(row.address)}</div>
+      <div class="muted" style="margin-top:8px;">Source: ${esc(row.source || "linked")} ${row.updatedAt ? `• updated ${esc(fmtIso(row.updatedAt))}` : ""}</div>
+    </div>
+  `).join("");
+}
+
+function renderRoles(holdings = {}, discord = {}) {
+  const host = $("rolesList");
+  if (!host) return;
+  const roles = Array.isArray(discord.displayRoles) && discord.displayRoles.length
+    ? discord.displayRoles
+    : (Array.isArray(holdings.roles) ? holdings.roles : []);
+  if (!roles.length) {
+    host.innerHTML = '<span class="muted">No linked roles yet.</span>';
+  } else {
+    host.innerHTML = roles.map((role) => `<span class="pillTag">${esc(role)}</span>`).join("");
+  }
+  const meta = $("holdingsMeta");
+  if (meta) {
+    if (holdings.balance === null || holdings.balance === undefined) {
+      meta.textContent = holdings.error
+        ? `Live holdings could not be refreshed right now (${holdings.error}).`
+        : "Live holdings are unavailable right now.";
+    } else {
+      meta.textContent = `Live WinLEW holding snapshot: ${fmt(holdings.balance)} WinLEW on ${holdings.wallet || "linked wallet"}.`;
+    }
+  }
+}
+
+function renderFaucet(faucet = {}) {
+  const host = $("faucetStatus");
+  if (!host) return;
+  const rows = [
+    ["Linked faucet wallet", faucet.linkedWallet || "—"],
+    ["Registered for airdrops", faucet.registeredForAirdrops ? "Yes" : "No"],
+    ["Last faucet claim (user)", faucet.lastClaimAtUser ? fmtIso(faucet.lastClaimAtUser) : "—"],
+    ["Last faucet claim (wallet)", faucet.lastClaimAtWallet ? fmtIso(faucet.lastClaimAtWallet) : "—"],
+    ["Cooldown", faucet.cooldownReady ? "Ready now" : `${Math.ceil(Number(faucet.readyInMs || 0) / 60000)} min remaining`],
+  ];
+  host.innerHTML = rows.map(([k, v]) => `
+    <div class="kv"><div class="muted">${esc(k)}</div><div>${esc(String(v))}</div></div>
+  `).join("");
+}
+
+function renderQuizCurrentCycle(quiz = {}) {
+  const host = $("quizCurrentCycle");
+  if (!host) return;
+  const cycle = quiz.currentCycle || {};
+  host.innerHTML = `
+    <div class="kv"><div class="muted">Cycle</div><div>${esc(cycle.id || "—")}</div></div>
+    <div class="kv"><div class="muted">Window</div><div>${esc(cycle.startAt ? `${fmtIso(cycle.startAt)} → ${fmtIso(cycle.endAt)}` : "—")}</div></div>
+    <div class="kv"><div class="muted">Current cycle points</div><div>${fmt(cycle.points || 0)}</div></div>
+    <div class="kv"><div class="muted">Unpaid cycle points</div><div>${fmt(cycle.unpaidPoints || 0)}</div></div>
+    <div class="kv"><div class="muted">Estimated cycle payout</div><div>${fmt(cycle.estimatedPayout || 0)} WinLEW</div></div>
+  `;
+}
+
+function renderQuizOverview(quiz = {}) {
+  const host = $("quizOverview");
+  if (!host) return;
+  host.innerHTML = `
+    <div class="kv"><div class="muted">Lifetime points</div><div>${fmt(quiz.lifetimePoints || 0)}</div></div>
+    <div class="kv"><div class="muted">Unpaid points</div><div>${fmt(quiz.unpaidPoints || 0)}</div></div>
+    <div class="kv"><div class="muted">Redeemed points</div><div>${fmt(quiz.redeemedPoints || 0)}</div></div>
+    <div class="kv"><div class="muted">Total quizzes won</div><div>${fmt(quiz.questionWins || 0)}</div></div>
+    <div class="kv"><div class="muted">Regular wins</div><div>${fmt(quiz.regularQuestionWins || 0)}</div></div>
+    <div class="kv"><div class="muted">Sponsor wins</div><div>${fmt(quiz.sponsorQuestionWins || 0)}</div></div>
+    <div class="kv"><div class="muted">Cycles played</div><div>${fmt(quiz.cyclesPlayed || 0)}</div></div>
+    <div class="kv"><div class="muted">Questions this cycle</div><div>${fmt(quiz.questionsThisCycle || 0)}</div></div>
+  `;
+}
+
+function renderQuizPayouts(quiz = {}) {
+  const host = $("quizPayouts");
+  if (!host) return;
+  const payouts = quiz.payouts || {};
+  host.innerHTML = `
+    <div class="kv"><div class="muted">Pending</div><div>${fmt(payouts.pending || 0)}</div></div>
+    <div class="kv"><div class="muted">Paid</div><div>${fmt(payouts.paid || 0)}</div></div>
+    <div class="kv"><div class="muted">Failed</div><div>${fmt(payouts.failed || 0)}</div></div>
+    <div class="kv"><div class="muted">Rejected</div><div>${fmt(payouts.rejected || 0)}</div></div>
+    <div class="kv"><div class="muted">Total WinLEW sent</div><div>${fmt(payouts.totalWinlewSent || 0)}</div></div>
+    <div class="kv"><div class="muted">Leaderboard eligible points</div><div>${fmt(payouts.eligibleLeaderboardPoints || 0)}</div></div>
+    <div class="kv"><div class="muted">Estimated leaderboard payout</div><div>${fmt(payouts.estimatedLeaderboardPayout || 0)} WinLEW</div></div>
+  `;
+}
+
+function renderQuizRecent(quiz = {}) {
+  const host = $("quizRecent");
+  if (!host) return;
+  const rows = Array.isArray(quiz?.payouts?.recent) ? quiz.payouts.recent : [];
+  if (!rows.length) {
+    host.innerHTML = '<div class="muted">No quiz payout or redeem history yet.</div>';
+    return;
+  }
+  host.innerHTML = rows.map((row) => `
+    <div class="row">
+      <div>
+        <div><strong>${esc(row.kind || "redeem")}</strong></div>
+        <div class="muted" style="margin-top:4px;">${fmtTs(row.paidTs || row.ts || row.rejectedTs || row.lastAttemptTs)}</div>
+      </div>
+      <div style="text-align:right;">
+        <div class="badge">${esc(row.status || "pending")}</div>
+        <div style="margin-top:8px;font-weight:900;">${fmt(row.winlewSent || row.winlewDue || row.amount || 0)} ${row.winlewSent || row.winlewDue ? "WinLEW" : "pts"}</div>
+      </div>
+    </div>
+  `).join("");
+}
+
+function renderGameHistory(rows = []) {
+  const host = $("historyList");
+  if (!host) return;
+  if (!rows.length) {
+    host.innerHTML = '<div class="muted">No game reward history yet. Play DigLEW or Pac-Mole from the Gaming Hub to start earning in-app rewards.</div>';
+    return;
+  }
+  host.innerHTML = rows.map((row) => `
+    <div class="row">
+      <div>
+        <div><strong>${esc(row.roundLabel || row.game)}</strong></div>
+        <div class="muted" style="margin-top:4px;">${fmtIso(row.claimedAt)}</div>
+      </div>
+      <div style="text-align:right;">
+        <div class="badge">${esc(row.game)}</div>
+        <div style="margin-top:8px;font-weight:900;">${fmt(row.payout)} WinLEW</div>
+        <div class="muted" style="margin-top:4px;">${fmt(row.baseReward)} × ${row.multiplier}x</div>
+      </div>
+    </div>
+  `).join("");
+}
+
+function renderGameSummary(summary = {}) {
+  const host = $("gameSummary");
+  if (!host) return;
+  const rows = Array.isArray(summary.byGame) ? summary.byGame : [];
+  $("topGame").textContent = rows.length ? rows[0].game : "—";
+  if (!rows.length) {
+    host.innerHTML = '<div class="muted">No per-game reward data yet.</div>';
+    return;
+  }
+  host.innerHTML = rows.map((row) => `
+    <div class="row">
+      <div>
+        <div><strong>${esc(row.game)}</strong></div>
+        <div class="muted" style="margin-top:4px;">${fmt(row.claims)} claim${Number(row.claims) === 1 ? "" : "s"}</div>
+      </div>
+      <div style="text-align:right;font-weight:900;">${fmt(row.payout)} WinLEW</div>
+    </div>
+  `).join("");
+}
+
+
+function renderGeoAgora(geoAgora = {}) {
+  const publicView = isPublicView();
+  const heroBtn = $("geoAgoraHeroBtn");
+  const profileBtn = $("geoAgoraProfileBtn");
+  const status = $("geoAgoraStatus");
+  const xl1 = $("geoAgoraXl1");
+  const footprint = $("geoAgoraFootprint");
+  const meta = $("geoAgoraMeta");
+
+  const available = !!geoAgora?.available && !!geoAgora?.publicUrl;
+  const ownerUrl = geoAgora?.ownerUrl || "/geoagora/profile";
+  const publicUrl = geoAgora?.publicUrl || "";
+  const routeTarget = geoAgora?.target || geoAgora?.xl1Wallet || "";
+  const routeWallets = geoAgora?.wallets || {};
+
+  if (heroBtn) {
+    if (publicView) {
+      heroBtn.classList.toggle("hidden", !available);
+      heroBtn.href = publicUrl || "#";
+      heroBtn.textContent = "🛰 Open GeoAgora";
+    } else {
+      heroBtn.classList.remove("hidden");
+      heroBtn.href = ownerUrl;
+      heroBtn.textContent = "🛰 Open GeoAgora";
+    }
+  }
+  if (profileBtn) {
+    if (publicView) {
+      profileBtn.classList.toggle("hidden", !available);
+      profileBtn.href = publicUrl || "#";
+    } else {
+      profileBtn.classList.toggle("hidden", !ownerUrl);
+      profileBtn.href = ownerUrl || "#";
+      profileBtn.textContent = "🛰 Open GeoAgora profile";
+    }
+  }
+  if (status) {
+    status.textContent = available
+      ? (publicView
+        ? "GeoAgora detected a linked identity for this member."
+        : "GeoAgora detected a linked identity for this member. Open GeoAgora profile to manage linked wallets and names.")
+      : "No linked GeoAgora identity has been detected yet.";
+  }
+  if (xl1) {
+    const text = geoAgora?.xl1Wallet || "—";
+    xl1.textContent = text;
+    xl1.title = text;
+  }
+  if (footprint) {
+    footprint.textContent = available
+      ? `${fmt(geoAgora.collectionCount || 0)} colls • ${fmt(geoAgora.assetCount || 0)} assets`
+      : "Not linked";
+  }
+  if (meta) {
+    if (available) {
+      const parts = [
+        geoAgora?.linkedName ? `Name: ${geoAgora.linkedName}` : "",
+        routeTarget ? `Route: ${shortWallet(routeTarget)}` : "",
+        routeWallets?.ethereum ? `ETH ${shortWallet(routeWallets.ethereum)}` : "",
+        routeWallets?.solana ? `SOL ${shortWallet(routeWallets.solana)}` : "",
+      ].filter(Boolean);
+      meta.textContent = parts.join(" • ") || "GeoAgora identity ready.";
+    } else {
+      meta.textContent = "A GeoAgora link appears here automatically when a linked GeoAgora identity is found.";
+    }
+  }
+}
+
+function applyProfilePayload(payload) {
+  const profile = payload?.profile || {};
+  const wallets = payload?.wallets || {};
+  const holdings = payload?.holdings || {};
+  const faucet = payload?.faucet || {};
+  const quiz = payload?.quiz || {};
+  const games = payload?.games || {};
+  const discord = payload?.discord || {};
+
+  $("displayName").textContent = profile.displayName || profile.username || `User ${profile.discordUserId || ""}` || "Linked user";
+  $("avatar").src = profile.avatarUrl || "/images/mole-dirt-square.png";
+  renderProfileMeta(profile, holdings, getAuth());
+
+  const primaryWallet = wallets.primaryWallet || profile.wallet || "No linked wallet";
+  $("walletValue").textContent = primaryWallet;
+  $("walletMeta").textContent = primaryWallet && primaryWallet !== "No linked wallet"
+    ? `Verified ${profile.lastVerified ? fmtIso(profile.lastVerified) : "recently"} • ${wallets.knownWallets?.length || 1} known wallet${(wallets.knownWallets?.length || 1) === 1 ? "" : "s"}`
+    : "Wallet not linked yet.";
+
+  $("claimCount").textContent = fmt(games.summary?.totalClaims || 0);
+  $("totalPayout").textContent = fmt(games.summary?.totalPayout || 0);
+  $("quizLifetime").textContent = fmt(quiz.lifetimePoints || 0);
+  $("quizCyclePoints").textContent = fmt(quiz.currentCycle?.points || 0);
+  $("holdingsBalance").textContent = holdings.balance === null || holdings.balance === undefined ? "—" : `${fmt(holdings.balance)} WinLEW`;
+  const topGame = games.summary?.byGame?.[0]?.game || "—";
+  if ($("topGame")) $("topGame").textContent = topGame;
+
+  renderWallets(wallets);
+  renderRoles(holdings, discord);
+  renderFaucet(faucet);
+  renderQuizCurrentCycle(quiz);
+  renderQuizOverview(quiz);
+  renderQuizPayouts(quiz);
+  renderQuizRecent(quiz);
+  renderGameHistory(games.history || []);
+  renderGameSummary(games.summary || {});
+  renderGeoAgora(payload?.geoAgora || {});
+  persistWalletSnapshot(primaryWallet && primaryWallet !== "No linked wallet" ? primaryWallet : "");
+  saveProfileCache(payload);
+  applyPublicViewState(payload, getAuth());
+}
+
+function fillProfileForm(payload = {}, auth = {}) {
+  const draft = loadDraft();
+  const profile = payload?.profile || {};
+  $("editDisplayName").value = draft.displayName ?? profile.displayName ?? "";
+  $("editBio").value = draft.bio ?? profile.bio ?? "";
+  $("editAvatarUrl").value = draft.avatarUrl ?? profile.avatarUrl ?? "";
+  $("saveProfileBtn").disabled = !auth.wallet;
+  const grant = auth.wallet ? getEditGrant(auth.wallet) : null;
+  setEditStatus(auth.wallet
+    ? (grant
+        ? `This browser is approved for protected profile edits until ${fmtGrantExpiry(grant.expires_at)}.`
+        : "Saving changes will request one wallet signature, then this browser stays approved for one cycle (91 days).")
+    : "Link a wallet first. Device-only saving is still available as a local draft.");
+}
+
+async function loadProfile(auth) {
+  if (isPublicView() && auth.wallet) {
+    return await api(`/api/profile/public?wallet=${encodeURIComponent(auth.wallet)}&app=${encodeURIComponent(auth.app)}`);
+  }
+  if (auth.session) {
+    try {
+      return await api(`/api/profile/me?session=${encodeURIComponent(auth.session)}&app=${encodeURIComponent(auth.app)}`);
+    } catch (error) {
+      if (!auth.wallet) throw error;
+    }
+  }
+  if (auth.wallet) {
+    return await api(`/api/profile/by-wallet?wallet=${encodeURIComponent(auth.wallet)}&app=${encodeURIComponent(auth.app)}`);
+  }
+  throw new Error("profile_not_found");
+}
+
+async function saveProfileRemote(auth) {
+  const wallet = String(auth.wallet || $("walletValue")?.textContent || "").trim();
+  if (!wallet || wallet === "—" || wallet === "No linked wallet") {
+    throw new Error("No linked wallet is available for this profile.");
+  }
+
+  const update = {
+    wallet,
+    app: auth.app,
+    displayName: $("editDisplayName").value.trim(),
+    bio: $("editBio").value.trim(),
+    avatarUrl: $("editAvatarUrl").value.trim(),
+  };
+
+  const existingGrant = getEditGrant(wallet);
+  if (existingGrant) {
+    try {
+      setEditStatus(`Saving with remembered wallet approval until ${fmtGrantExpiry(existingGrant.expires_at)}…`);
+      const res = await api("/api/profile/update-authorized", {
+        method: "POST",
+        body: JSON.stringify({
+          ...update,
+          editToken: existingGrant.token,
+        }),
+      });
+      if (res?.editGrant?.expires_at) {
+        storeEditGrant(wallet, existingGrant.token, res.editGrant.expires_at);
+      }
+      saveDraft({});
+      setEditStatus(`Profile saved. This browser stays approved until ${fmtGrantExpiry(existingGrant.expires_at)}.`);
+      return res;
+    } catch (error) {
+      const msg = String(error?.message || "");
+      if (!/edit_grant_/i.test(msg)) throw error;
+      clearEditGrant(wallet);
+    }
+  }
+
+  setEditStatus("Preparing a secure profile update challenge…");
+  const challenge = await api("/api/profile/challenge", {
+    method: "POST",
+    body: JSON.stringify(update),
+  });
+
+  const provider = await connectForSigning(wallet);
+  setEditStatus(`Awaiting ${providerLabel(provider)} signature…`);
+  const signature = await signUtf8Message(provider, challenge.message);
+
+  setEditStatus("Verifying signature and saving profile…");
+  const res = await api("/api/profile/update-signed", {
+    method: "POST",
+    body: JSON.stringify({
+      ...update,
+      message: challenge.message,
+      signature,
+    }),
+  });
+
+  if (res?.editGrant?.token) {
+    storeEditGrant(wallet, res.editGrant.token, res.editGrant.expires_at);
+  }
+
+  saveDraft({});
+  setEditStatus(`Profile saved with wallet signature. This browser is approved until ${fmtGrantExpiry(res?.editGrant?.expires_at)}.`);
+  return res;
+}
+
+async function boot() {
+  const auth = getAuth();
+  applyPublicViewState({ wallets: { primaryWallet: auth.wallet }, profile: { wallet: auth.wallet } }, auth);
+
+  try {
+    const payload = await loadProfile(auth);
+    applyProfilePayload(payload);
+    fillProfileForm(payload, {
+      ...auth,
+      wallet: payload?.wallets?.primaryWallet || payload?.profile?.wallet || auth.wallet,
+    });
+  } catch (error) {
+    const cached = loadProfileCache();
+    if (cached?.profile) {
+      applyProfilePayload(cached);
+      fillProfileForm(cached, {
+        ...auth,
+        wallet: cached?.wallets?.primaryWallet || cached?.profile?.wallet || auth.wallet,
+      });
+      setEditStatus("Loaded your last known profile snapshot from this browser.");
+    } else {
+      $("displayName").textContent = isPublicView() ? "Public profile unavailable" : "No linked profile found";
+      $("walletValue").textContent = auth.wallet || "—";
+      $("walletMeta").textContent = auth.wallet
+        ? "A wallet is known on this browser, but the linked profile could not be loaded yet."
+        : "Open this page from verify or complete the wallet link flow first.";
+      renderGeoAgora({});
+      applyPublicViewState({ wallets: { primaryWallet: auth.wallet }, profile: { wallet: auth.wallet } }, auth);
+      setEditStatus(isPublicView() ? "This public profile could not be loaded yet." : "Open this page from verify to load and cache your full profile.");
+      fillProfileForm({}, auth);
+    }
+  }
+
+  $("saveLocalProfileBtn")?.addEventListener("click", () => {
+    const draft = {
+      displayName: $("editDisplayName").value.trim(),
+      bio: $("editBio").value.trim(),
+      avatarUrl: $("editAvatarUrl").value.trim(),
+    };
+    saveDraft(draft);
+
+    if (draft.displayName) $("displayName").textContent = draft.displayName;
+    if (draft.avatarUrl) $("avatar").src = draft.avatarUrl;
+
+    const cached = loadProfileCache() || { profile: {}, wallets: {}, faucet: {}, quiz: {}, games: { history: [], summary: {} }, discord: {}, holdings: {} };
+    cached.profile = {
+      ...(cached.profile || {}),
+      displayName: draft.displayName || cached.profile?.displayName || $("displayName").textContent,
+      bio: draft.bio || cached.profile?.bio || "",
+      avatarUrl: draft.avatarUrl || cached.profile?.avatarUrl || $("avatar").src,
+      wallet: cached.profile?.wallet || getAuth().wallet || "",
+    };
+    saveProfileCache(cached);
+    setEditStatus("Profile draft saved on this device.");
+  });
+
+  $("resetProfileDraftBtn")?.addEventListener("click", () => {
+    saveDraft({});
+    const cached = loadProfileCache();
+    $("editDisplayName").value = cached?.profile?.displayName || "";
+    $("editBio").value = cached?.profile?.bio || "";
+    $("editAvatarUrl").value = cached?.profile?.avatarUrl || "";
+    setEditStatus("Device draft cleared.");
+  });
+
+  $("saveProfileBtn")?.addEventListener("click", async () => {
+    const currentAuth = getAuth();
+    if (!currentAuth.wallet) {
+      setEditStatus("No linked wallet was found for this profile yet.");
+      return;
+    }
+    try {
+      const payload = await saveProfileRemote(currentAuth);
+      applyProfilePayload(payload);
+      fillProfileForm(payload, {
+        ...currentAuth,
+        wallet: payload?.wallets?.primaryWallet || payload?.profile?.wallet || currentAuth.wallet,
+      });
+    } catch (error) {
+      setEditStatus(error?.message || "Profile save failed.");
+    }
+  });
+}
+
+boot().catch((error) => {
+  console.error(error);
+  const cached = loadProfileCache();
+  if (cached?.profile) {
+    applyProfilePayload(cached);
+    fillProfileForm(cached, getAuth());
+    setEditStatus("Loaded your last known profile snapshot from this browser.");
+    return;
+  }
+  $("displayName").textContent = "Profile unavailable";
+  $("walletMeta").textContent = error?.message || "Could not load profile.";
+});

@@ -1,0 +1,1762 @@
+import express from "express";
+import fs from "fs";
+import path from "path";
+import helmet from "helmet";
+import morgan from "morgan";
+import { fileURLToPath } from "url";
+import { createRequire } from "module";
+import crypto from "crypto";
+import { createProxyMiddleware } from "http-proxy-middleware";
+
+import { getConfig } from "./config.js";
+import { createSession, getSession } from "./sessions.js";
+import {
+  discordMe,
+  getUserTokensForApp,
+  setUserTokensForApp,
+  putRoleConnection,
+} from "./discordApi.js";
+
+import { issueChallenge, completeLink, getLinkedWallet, getLinkedWalletRecord, findLinkedProfileByWallet, issueWalletActionChallenge, verifyWalletAction, issueProfileEditGrant, verifyProfileEditGrant } from "./walletLink.js";
+import { getSplBalance, computeLewcrewFlags } from "./solana.js";
+import { syncGuildRolesForUser } from "./guildRoles.js";
+import { recordRewardClaim, listRewardClaims, getRewardSummary } from "./rewardHistory.js";
+import { getProfilePrefsByUser, saveProfilePrefs } from "./profilePrefs.js";
+
+/** Robust paths (Windows-safe, cwd-agnostic) */
+const __filename = fileURLToPath(import.meta.url);
+const __dirname = path.dirname(__filename);
+// web.js is in: src/mole/web.js
+// public is in: src/public
+const PUBLIC_DIR = path.resolve(__dirname, "..", "public");
+const require = createRequire(import.meta.url);
+const quizDb = require("../quiz/db.js");
+
+const PROJECT_ROOT = path.resolve(__dirname, "..", "..");
+const SRC_DATA_DIR = path.resolve(PROJECT_ROOT, "src", "data");
+const FAUCET_DIR = path.resolve(PROJECT_ROOT, "src", "faucet");
+
+const FAUCET_CLAIMS_PATH = path.join(FAUCET_DIR, "faucet_claims.json");
+const FAUCET_WALLET_LINKS_PATH = path.join(FAUCET_DIR, "wallet_links.json");
+const FAUCET_REGISTRATIONS_PATH = path.join(FAUCET_DIR, "registrations.json");
+
+const GEOAGORA_API_BASE_URL = String(process.env.GEOAGORA_API_LOCAL_URL || "http://127.0.0.1:3001").trim().replace(/\/+$/, "");
+const GEOAGORA_PUBLIC_BASE_PATH = String(process.env.GEOAGORA_PUBLIC_BASE_PATH || "/geoagora").trim().replace(/\/+$/, "");
+
+function buildGeoAgoraPublicProfileUrl(target, mode = "user") {
+  const text = String(target || "").trim();
+  if (!text) return "";
+  const cleanMode = String(mode || "user").trim().toLowerCase() === "wallet" ? "wallet" : "user";
+  return `${GEOAGORA_PUBLIC_BASE_PATH}/${cleanMode}/${encodeURIComponent(text)}`;
+}
+
+function buildGeoAgoraOwnerProfileUrl() {
+  return `${GEOAGORA_PUBLIC_BASE_PATH}/profile`;
+}
+
+function emptyGeoAgoraSnapshot() {
+  return {
+    available: false,
+    ownerUrl: buildGeoAgoraOwnerProfileUrl(),
+    publicUrl: "",
+    walletUrl: "",
+    userUrl: "",
+    mode: "user",
+    target: "",
+    xl1Wallet: "",
+    primaryWallet: "",
+    linkedName: "",
+    firstSeen: null,
+    lastSeen: null,
+    lookupCount: 0,
+    assetCount: 0,
+    collectionCount: 0,
+    walletAliases: [],
+    nameAliases: [],
+    wallets: { ethereum: "", base: "", polygon: "", solana: "", xl1: "" },
+  };
+}
+
+async function fetchJsonWithTimeout(url, ms = 7000) {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), Math.max(1000, Number(ms || 7000)));
+  try {
+    const res = await fetch(url, {
+      headers: { "ngrok-skip-browser-warning": "true" },
+      signal: controller.signal,
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(data?.error || `request_failed_${res.status}`);
+    return data;
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+async function buildGeoAgoraSnapshot(wallets = {}) {
+  const rows = Array.isArray(wallets?.knownWallets) ? wallets.knownWallets : [];
+  const candidates = [...new Set([
+    wallets?.verifiedWallet,
+    wallets?.payoutWallet,
+    wallets?.primaryWallet,
+    ...rows.map((row) => row?.address),
+  ].map((value) => String(value || "").trim()).filter(Boolean))];
+
+  for (const wallet of candidates) {
+    try {
+      const params = new URLSearchParams({ wallet, directSync: "0", forceMetadata: "0" });
+      const summary = await fetchJsonWithTimeout(`${GEOAGORA_API_BASE_URL}/ownership/summary?${params.toString()}`, 2800);
+      const identity = summary?.identityProfile || {};
+      const summaryWallets = summary?.wallets || identity?.wallets || {};
+      const resolved = summary?.resolvedAddresses || identity?.resolvedAddresses || {};
+      const xl1Wallet = String(summaryWallets?.xl1 || identity?.wallets?.xl1 || "").trim();
+      if (!xl1Wallet) continue;
+
+      const walletMap = {
+        ethereum: String(summaryWallets?.ethereum || resolved?.ethereum || "").trim(),
+        base: String(summaryWallets?.base || resolved?.base || "").trim(),
+        polygon: String(summaryWallets?.polygon || resolved?.polygon || "").trim(),
+        solana: String(summaryWallets?.solana || resolved?.solana || "").trim(),
+        xl1: xl1Wallet,
+      };
+
+      const nameAliases = Array.isArray(identity?.nameAliases) ? identity.nameAliases : [];
+      const walletAliases = Array.isArray(identity?.walletAliases) ? identity.walletAliases : [];
+      const assetWallet = String(walletMap.ethereum || walletMap.polygon || walletMap.base || identity?.primaryWallet || wallet).trim();
+
+      let assetCount = Number(summary?.counts?.assets || 0);
+      let collectionCount = Number(summary?.counts?.collections || 0);
+
+      if (assetWallet && assetWallet !== wallet) {
+        try {
+          const assetParams = new URLSearchParams({ wallet: assetWallet, directSync: "0", forceMetadata: "0" });
+          const assetSummary = await fetchJsonWithTimeout(`${GEOAGORA_API_BASE_URL}/ownership/summary?${assetParams.toString()}`, 2200);
+          assetCount = Number(assetSummary?.counts?.assets || assetCount || 0);
+          collectionCount = Number(assetSummary?.counts?.collections || collectionCount || 0);
+        } catch {
+          // keep first summary counts
+        }
+      }
+
+      const publicTarget = String(xl1Wallet || assetWallet || wallet).trim();
+
+      return {
+        available: true,
+        ownerUrl: buildGeoAgoraOwnerProfileUrl(),
+        publicUrl: buildGeoAgoraPublicProfileUrl(publicTarget, "user"),
+        walletUrl: buildGeoAgoraPublicProfileUrl(xl1Wallet, "user"),
+        userUrl: buildGeoAgoraPublicProfileUrl(publicTarget, "user"),
+        mode: "user",
+        target: publicTarget,
+        xl1Wallet,
+        primaryWallet: String(identity?.primaryWallet || walletMap.ethereum || assetWallet || wallet).trim(),
+        linkedName: String(identity?.udDomain || summary?.linkedName || nameAliases[0] || "").trim(),
+        firstSeen: formatIso(identity?.createdAt || ""),
+        lastSeen: formatIso(identity?.lastSeenAt || identity?.updatedAt || ""),
+        lookupCount: Array.isArray(identity?.lookupKeys) ? identity.lookupKeys.length : 0,
+        assetCount,
+        collectionCount,
+        walletAliases: walletAliases.slice(0, 6),
+        nameAliases: nameAliases.slice(0, 6),
+        wallets: walletMap,
+      };
+    } catch {
+      // geoagora lookup is best-effort only
+    }
+  }
+
+  return emptyGeoAgoraSnapshot();
+}
+
+async function buildGeoAgoraSnapshotFast(wallets = {}) {
+  try {
+    return await Promise.race([
+      buildGeoAgoraSnapshot(wallets),
+      new Promise((resolve) => setTimeout(() => resolve(emptyGeoAgoraSnapshot()), 2500)),
+    ]);
+  } catch {
+    return emptyGeoAgoraSnapshot();
+  }
+}
+
+function buildPublicProfilePayload(privatePayload = {}) {
+  const profile = privatePayload?.profile || {};
+  const holdings = privatePayload?.holdings || {};
+  const discord = privatePayload?.discord || {};
+  const quiz = privatePayload?.quiz || {};
+  const games = privatePayload?.games || {};
+  const geoAgora = privatePayload?.geoAgora || {};
+  const faucet = privatePayload?.faucet || {};
+
+  return {
+    publicView: true,
+    profile: {
+      displayName: profile.displayName || profile.username || "WinLEW Member",
+      username: profile.username || null,
+      avatarUrl: profile.avatarUrl || "/images/mole-dirt-square.png",
+      bio: profile.bio || "",
+      wallet: profile.wallet || "",
+      lastVerified: profile.lastVerified || null,
+      editable: false,
+      saveMode: "public_readonly",
+    },
+    wallets: {
+      primaryWallet: privatePayload?.wallets?.primaryWallet || profile.wallet || "",
+      verifiedWallet: privatePayload?.wallets?.verifiedWallet || "",
+      knownWallets: [],
+      knownWalletCount: Number(privatePayload?.wallets?.knownWallets?.length || 0),
+    },
+    holdings: {
+      wallet: holdings.wallet || "",
+      balance: holdings.balance,
+      flags: holdings.flags || {},
+      roles: holdings.roles || [],
+      error: holdings.error || null,
+    },
+    discord: {
+      displayRoles: discord.displayRoles || [],
+    },
+    faucet: {
+      registeredForAirdrops: !!faucet.registeredForAirdrops,
+      cooldownReady: !!faucet.cooldownReady,
+    },
+    quiz: {
+      lifetimePoints: Number(quiz.lifetimePoints || 0),
+      questionWins: Number(quiz.questionWins || 0),
+      sponsorQuestionWins: Number(quiz.sponsorQuestionWins || 0),
+      regularQuestionWins: Number(quiz.regularQuestionWins || 0),
+      cyclesPlayed: Number(quiz.cyclesPlayed || 0),
+      questionsThisCycle: Number(quiz.questionsThisCycle || 0),
+      currentCycle: {
+        id: quiz?.currentCycle?.id || null,
+        startAt: quiz?.currentCycle?.startAt || null,
+        endAt: quiz?.currentCycle?.endAt || null,
+        points: Number(quiz?.currentCycle?.points || 0),
+        unpaidPoints: Number(quiz?.currentCycle?.unpaidPoints || 0),
+        estimatedPayout: Number(quiz?.currentCycle?.estimatedPayout || 0),
+      },
+      payouts: {
+        paid: Number(quiz?.payouts?.paid || 0),
+        totalWinlewSent: Number(quiz?.payouts?.totalWinlewSent || 0),
+        eligibleLeaderboardPoints: Number(quiz?.payouts?.eligibleLeaderboardPoints || 0),
+        estimatedLeaderboardPayout: Number(quiz?.payouts?.estimatedLeaderboardPayout || 0),
+        recent: [],
+      },
+    },
+    games: {
+      history: Array.isArray(games?.history) ? games.history.slice(0, 6) : [],
+      summary: games?.summary || { totalClaims: 0, totalPayout: 0, byGame: [] },
+    },
+    geoAgora,
+  };
+}
+
+function readJsonFileSafe(filePath, fallback) {
+  try {
+    if (!fs.existsSync(filePath)) return fallback;
+    return JSON.parse(fs.readFileSync(filePath, "utf8"));
+  } catch {
+    return fallback;
+  }
+}
+
+function toMsTimestamp(value) {
+  if (value === undefined || value === null || value === "") return 0;
+  const num = Number(value);
+  if (Number.isFinite(num) && num > 0) return num < 1e12 ? num * 1000 : num;
+  const parsed = Date.parse(String(value));
+  return Number.isFinite(parsed) && parsed > 0 ? parsed : 0;
+}
+
+function formatIso(value) {
+  const ms = toMsTimestamp(value);
+  if (!ms) return null;
+  try { return new Date(ms).toISOString(); } catch { return null; }
+}
+
+function knownWalletRowsFromRecord(record, prefs = {}, faucetLink = null) {
+  const rows = [];
+  const seen = new Set();
+
+  function pushWallet(kind, raw) {
+    if (!raw) return;
+    const address = String(raw.address || raw.wallet || raw || "").trim();
+    if (!address || seen.has(`${kind}:${address}`)) return;
+    rows.push({
+      kind,
+      address,
+      input: String(raw.input || address),
+      source: raw.source || kind,
+      updatedAt: raw.updatedAt || raw.updated_at || formatIso(raw.linked_at) || null,
+      linkedAt: toMsTimestamp(raw.linked_at || raw.updatedAt || raw.updated_at || 0),
+    });
+    seen.add(`${kind}:${address}`);
+  }
+
+  pushWallet("verified", record?.wallets?.verified || record?.last_verified_wallet || record?.wallet);
+  pushWallet("faucet", faucetLink || record?.wallets?.faucet);
+  pushWallet("payout", record?.wallets?.payout);
+  pushWallet("profile", prefs?.wallet);
+
+  for (const addr of Array.isArray(record?.wallet_history) ? record.wallet_history : []) {
+    pushWallet("known", addr);
+  }
+
+  const uniqueByAddress = [];
+  const seenAddr = new Set();
+  for (const row of rows) {
+    if (seenAddr.has(row.address)) continue;
+    uniqueByAddress.push(row);
+    seenAddr.add(row.address);
+  }
+  return uniqueByAddress;
+}
+
+function roleNamesFromFlags(flags = {}) {
+  const names = [];
+  if (flags.verified_wallet) names.push("Verified Wallet");
+  if (flags.token_holder) names.push("WinLEW Holder");
+  if (flags.lewcrew_1m) names.push("LewCrew 1M");
+  if (flags.lewcrew_10m) names.push("LewCrew 10M");
+  if (flags.lewcrew_100m) names.push("LewCrew 100M");
+  return names;
+}
+
+function summarizeRedemptions(rows = []) {
+  const summary = {
+    total: 0,
+    pending: 0,
+    paid: 0,
+    failed: 0,
+    rejected: 0,
+    totalWinlewSent: 0,
+    totalPointsRedeemed: 0,
+  };
+  for (const row of rows) {
+    summary.total += 1;
+    const status = String(row.status || "pending");
+    if (summary[status] === undefined) summary[status] = 0;
+    summary[status] += 1;
+    summary.totalWinlewSent += Number(row.winlewSent || row.winlewDue || 0);
+    summary.totalPointsRedeemed += Number(row.amount || 0);
+  }
+  summary.totalWinlewSent = Number(summary.totalWinlewSent.toFixed(2));
+  return summary;
+}
+
+const OAUTH_APPS = {
+  // Linked Roles / wallet verification app (The Mole Guard)
+  mole: {
+    clientId: process.env.MOLE_DISCORD_CLIENT_ID || process.env.DISCORD_CLIENT_ID,
+    clientSecret: process.env.MOLE_DISCORD_CLIENT_SECRET || process.env.DISCORD_CLIENT_SECRET,
+    redirectUri: process.env.MOLE_DISCORD_REDIRECT_URI || process.env.DISCORD_REDIRECT_URI,
+    label: "The Mole Guard",
+    scope: process.env.MOLE_OAUTH_SCOPE || "identify role_connections.write",
+  },
+
+  // Utility bot app (WinLEW Utility Bot) - optional second OAuth
+  utility: {
+    clientId: process.env.UTILITY_DISCORD_CLIENT_ID,
+    clientSecret: process.env.UTILITY_DISCORD_CLIENT_SECRET,
+    redirectUri: process.env.UTILITY_DISCORD_REDIRECT_URI,
+    label: "WinLEW Utility Bot",
+    scope: process.env.UTILITY_OAUTH_SCOPE || "identify role_connections.write",
+  },
+};
+
+function formatWinlew(balance) {
+  return Number(balance || 0).toLocaleString("en-US", {
+    minimumFractionDigits: 0,
+    maximumFractionDigits: 6,
+  });
+}
+function safeEqual(a, b) {
+  const aa = Buffer.from(String(a || ""), "utf8");
+  const bb = Buffer.from(String(b || ""), "utf8");
+  if (aa.length !== bb.length) return false;
+  return crypto.timingSafeEqual(aa, bb);
+}
+function getOAuthApp(appKey) {
+  const app = OAUTH_APPS[appKey];
+  if (!app) throw new Error(`unknown_oauth_app:${appKey}`);
+  if (!app.clientId || !app.clientSecret || !app.redirectUri) {
+    throw new Error(`oauth_app_incomplete:${appKey}`);
+  }
+  return app;
+}
+async function putRoleConnectionWithRetry(accessToken, appId, payload, maxRetries = 3) {
+  for (let attempt = 0; attempt <= maxRetries; attempt++) {
+    try {
+      return await putRoleConnection(accessToken, appId, payload);
+    } catch (e) {
+      const msg = String(e?.message || e);
+
+      if (msg.includes("put_role_connection_failed:429:")) {
+        const jsonPart = msg.split("put_role_connection_failed:429:")[1];
+        let retryAfterMs = 5000;
+
+        try {
+          const j = JSON.parse(jsonPart);
+          retryAfterMs = Math.ceil((Number(j.retry_after) || 5) * 1000) + 250;
+        } catch {}
+
+        if (attempt === maxRetries) throw e;
+        await new Promise((r) => setTimeout(r, retryAfterMs));
+        continue;
+      }
+
+      throw e;
+    }
+  }
+}
+/**
+ * OAuth token helpers that support multiple Discord apps.
+ * (Avoids tying token exchange/refresh to a single DISCORD_CLIENT_ID/SECRET in discordApi.js)
+ */
+async function exchangeCodeForTokenWithApp(code, app) {
+  const body = new URLSearchParams();
+  body.set("client_id", app.clientId);
+  body.set("client_secret", app.clientSecret);
+  body.set("grant_type", "authorization_code");
+  body.set("code", code);
+  body.set("redirect_uri", app.redirectUri);
+
+  const r = await fetch("https://discord.com/api/oauth2/token", {
+    method: "POST",
+    headers: { "Content-Type": "application/x-www-form-urlencoded" },
+    body,
+  });
+
+  const text = await r.text();
+  let json;
+  try { json = JSON.parse(text); } catch { json = { error: "bad_json", raw: text }; }
+
+  if (!r.ok) throw new Error(`oauth_token_exchange_failed:${r.status}:${json?.error || text}`);
+  return json;
+}
+
+async function refreshTokenWithApp(refresh_token, app) {
+  const body = new URLSearchParams();
+  body.set("client_id", app.clientId);
+  body.set("client_secret", app.clientSecret);
+  body.set("grant_type", "refresh_token");
+  body.set("refresh_token", refresh_token);
+
+  const r = await fetch("https://discord.com/api/oauth2/token", {
+    method: "POST",
+    headers: { "Content-Type": "application/x-www-form-urlencoded" },
+    body,
+  });
+
+  const text = await r.text();
+  let json;
+  try { json = JSON.parse(text); } catch { json = { error: "bad_json", raw: text }; }
+
+  if (!r.ok) throw new Error(`oauth_refresh_failed:${r.status}:${json?.error || text}`);
+  return json;
+}
+
+/** Namespace token storage by OAuth app so Mole + Utility can coexist for the same Discord user */
+function tokenKey(appKey, userId) {
+  return `${appKey}:${userId}`;
+}
+
+
+function rolesFromFlags(flags) {
+  const roles = ["Verified Wallet"];
+  if (flags.token_holder) roles.push("WinLEW Holder");
+  if (flags.lewcrew_1m) roles.push("LewCrew 1M");
+  if (flags.lewcrew_10m) roles.push("LewCrew 10M");
+  if (flags.lewcrew_100m) roles.push("LewCrew 100M");
+  return roles;
+}
+  async function postWebhook(url, payload) {
+  if (!url) return { ok: true, skipped: true };
+  const r = await fetch(url, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(payload),
+  });
+  if (!r.ok) {
+    const text = await r.text().catch(() => "");
+    return { ok: false, error: `webhook_failed:${r.status}:${text}` };
+  }
+  return { ok: true };
+}
+function isDiscordWebhookUrl(url) {
+  try {
+    const u = new URL(String(url || ""));
+    return u.hostname === "discord.com" && u.pathname.includes("/api/webhooks/");
+  } catch {
+    return false;
+  }
+}
+
+function buildVerificationWebhookPayload({ appKey, userId, wallet, balance, flags, roles }) {
+  const safeFlags = {
+    verified_wallet: true,
+    token_holder: !!flags?.token_holder,
+    lewcrew_1m: !!flags?.lewcrew_1m,
+    lewcrew_10m: !!flags?.lewcrew_10m,
+    lewcrew_100m: !!flags?.lewcrew_100m,
+  };
+
+  return {
+    app: String(appKey || "mole"),
+    discordUserId: String(userId || ""),
+    wallet: String(wallet || ""),
+    balance: Number(balance || 0),
+    winlew_balance: String(Math.floor(Number(balance || 0))),
+    verified_wallet: safeFlags.verified_wallet,
+    token_holder: safeFlags.token_holder,
+    lewcrew_1m: safeFlags.lewcrew_1m,
+    lewcrew_10m: safeFlags.lewcrew_10m,
+    lewcrew_100m: safeFlags.lewcrew_100m,
+    roles,
+    roles_csv: Array.isArray(roles) ? roles.join(", ") : "",
+    flags_json: JSON.stringify(safeFlags),
+    ts: Date.now(),
+  };
+}
+
+async function sendVerificationMessage({ webhookUrl, userId, wallet, roles, balance }) {
+  if (!webhookUrl || !isDiscordWebhookUrl(webhookUrl)) return;
+
+  const prettyBalance = formatWinlew(balance);
+
+  const content = `✅ **Wallet Verified**
+👤 <@${userId}>
+💼 Wallet: \`${wallet}\`
+💰 Balance: **${prettyBalance} WinLEW**
+🎖 Roles Unlocked:
+${roles.map(r => `• ${r}`).join("\n")}`;
+
+  await fetch(webhookUrl, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ content }),
+  });
+}
+
+
+function normalizeUrlBase(url) {
+  return String(url || "").replace(/\/+$/, "");
+}
+
+function buildUiUrl(base, query = {}) {
+  const url = new URL(normalizeUrlBase(base) + "/");
+  for (const [key, value] of Object.entries(query)) {
+    if (value !== undefined && value !== null && value !== "") {
+      url.searchParams.set(key, String(value));
+    }
+  }
+  return url.toString();
+}
+
+function getAllowedOrigins(cfg) {
+  return String(cfg.CORS_ALLOWED_ORIGINS || "")
+    .split(",")
+    .map((s) => s.trim())
+    .filter(Boolean);
+}
+
+function htmlPage(title, body) {
+  return `<!doctype html><html><head>
+<meta charset="utf-8"/><meta name="viewport" content="width=device-width, initial-scale=1"/>
+<title>${title}</title>
+<style>
+  body{font-family:system-ui,-apple-system,Segoe UI,Roboto,Arial,sans-serif;background:#0b0b10;color:#eaeaf2;padding:24px}
+  .card{max-width:900px;margin:0 auto;background:#141420;border:1px solid #2a2a44;border-radius:16px;padding:20px}
+  a,code{color:#9aa4ff}
+  input,textarea{width:100%;padding:10px;border-radius:10px;border:1px solid #2a2a44;background:#0f0f18;color:#eaeaf2}
+  button{padding:10px 14px;border-radius:10px;border:0;background:#7c5cff;color:white;font-weight:700;cursor:pointer}
+  button:disabled{opacity:.6;cursor:not-allowed}
+  .muted{opacity:.85}
+  .ok{color:#55f0a5}
+  .bad{color:#ff6b8a}
+  .row{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+  @media(max-width:720px){.row{grid-template-columns:1fr}}
+</style></head><body><div class="card">${body}</div></body></html>`;
+}
+
+function brandedBotRedirectPage({ title, heading, body, nextUrl, delayMs = 1200, ctaLabel = "Continue to wallet linking" }) {
+  const safeDelay = Math.max(0, Math.floor(Number(delayMs || 0)));
+  const refreshSeconds = safeDelay > 0 ? Math.max(1, Math.ceil(safeDelay / 1000)) : 0;
+  const refreshMeta = nextUrl && refreshSeconds
+    ? `<meta http-equiv="refresh" content="${refreshSeconds};url=${String(nextUrl).replace(/"/g, "&quot;")}">`
+    : "";
+
+  return `<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1"/>
+<title>${title}</title>
+<link rel="icon" type="image/x-icon" href="/images/favicon.ico" />
+${refreshMeta}
+<style>
+  :root{
+    --bg:#130b08;
+    --bg2:#20120c;
+    --panel:#1b120e;
+    --line:#4e3624;
+    --text:#f6efe8;
+    --muted:rgba(246,239,232,.82);
+    --brand:#e7c18f;
+    --brand2:#d6a866;
+    --ok:#6fe7a8;
+  }
+  *{box-sizing:border-box}
+  body{
+    margin:0;
+    font-family:system-ui,-apple-system,Segoe UI,Roboto,Arial,sans-serif;
+    color:var(--text);
+    background:
+      radial-gradient(circle at top, rgba(78,54,36,.45), transparent 35%),
+      radial-gradient(circle at 80% 15%, rgba(214,168,102,.10), transparent 20%),
+      radial-gradient(circle at 20% 20%, rgba(231,193,143,.08), transparent 18%),
+      linear-gradient(180deg, var(--bg2), var(--bg) 70%);
+    min-height:100vh;
+    padding:32px 18px;
+  }
+  .wrap{max-width:1000px;margin:0 auto}
+  .topbar{
+    display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;
+    margin-bottom:18px;
+  }
+  .brand{display:flex;align-items:center;gap:10px;text-decoration:none;color:var(--text);font-weight:900}
+  .chip{display:inline-block;padding:6px 12px;border-radius:999px;background:#33241b;border:1px solid var(--line);font-size:12px;color:var(--muted)}
+  .navrow{display:flex;gap:10px;flex-wrap:wrap}
+  .navrow a,.btn{display:inline-flex;align-items:center;gap:8px;padding:10px 14px;border-radius:14px;background:rgba(255,255,255,.06);border:1px solid var(--line);font-weight:850;text-decoration:none;color:var(--text)}
+  .navrow a:hover,.btn:hover{filter:brightness(1.08)}
+  .btn.primary{background:linear-gradient(90deg, rgba(214,168,102,.20), rgba(125,88,55,.22))}
+  .banner{
+    width:100%;max-width:560px;border-radius:16px;border:1px solid var(--line);display:block;margin:0 auto 18px;
+  }
+  .card{
+    max-width:900px;margin:0 auto;background:var(--panel);border:1px solid var(--line);border-radius:20px;padding:24px;
+    box-shadow:0 24px 80px rgba(0,0,0,.36);
+  }
+  .eyebrow{display:inline-block;padding:6px 12px;border-radius:999px;background:#2e1f16;border:1px solid var(--line);font-size:12px;color:var(--muted);margin-bottom:12px}
+  h1{margin:0 0 8px;font-size:clamp(28px,4vw,42px);line-height:1.08;color:var(--ok)}
+  p{margin:0 0 12px;line-height:1.6;color:var(--muted)}
+  .status{margin:14px 0 18px;padding:14px 16px;border-radius:14px;background:#211711;border:1px solid var(--line)}
+  .ctaRow{display:flex;gap:10px;flex-wrap:wrap;margin-top:16px}
+  .fine{font-size:13px;color:var(--muted);margin-top:14px}
+  .avatarRow{display:flex;gap:12px;justify-content:center;flex-wrap:wrap;margin:14px 0 0}
+  .avatarRow img{width:64px;height:64px;border-radius:16px;border:1px solid var(--line);object-fit:cover;background:#130b08}
+  @media (max-width:720px){body{padding:20px 14px}.card{padding:18px}.topbar{justify-content:center}}
+</style>
+</head>
+<body>
+  <div class="wrap">
+    <div class="topbar">
+      <a class="brand" href="/discord-bots/">
+        <span class="chip">Discord Bots • Secure Flow</span>
+        <span>The Mole Guard</span>
+      </a>
+      <div class="navrow">
+        <a href="/discord-bots/">Bot Services</a>
+        <a href="/verify/">Verify</a>
+        <a href="/">Home</a>
+      </div>
+    </div>
+    <img class="banner" src="/images/600x200-WinLewBanner.jpg" alt="WinLEW banner" />
+    <div class="card">
+      <div class="eyebrow">Wallet Verification • Linked Roles</div>
+      <h1>${heading}</h1>
+      <div class="status">
+        <p>${body}</p>
+        ${nextUrl ? `<p class="fine">Redirecting shortly to secure wallet linking. If nothing happens, use the button below.</p>` : ``}
+      </div>
+      <div class="ctaRow">
+        ${nextUrl ? `<a class="btn primary" href="${nextUrl}">${ctaLabel}</a>` : ``}
+        <a class="btn" href="/discord-bots/">Open bot services</a>
+      </div>
+      <div class="avatarRow">
+        <img src="/images/The_Mole_Gaurd.png" alt="The Mole Guard" />
+        <img src="/images/WinLEW-Utility-Bot.png" alt="WinLEW Utility Bot" />
+        <img src="/images/WinLEW-Watch Dog.png" alt="WinLEW Watch Dog" />
+      </div>
+    </div>
+  </div>
+</body>
+</html>`;
+}
+
+function roleBool(v) {
+  return v ? "1" : "0";
+}
+
+function integerString(v) {
+  return String(Math.floor(Number(v || 0)));
+}
+
+function toDiscordMetadata(flags, balance) {
+  return {
+    verified_wallet: roleBool(true),
+    token_holder: roleBool(!!flags.token_holder),
+    lewcrew_1m: roleBool(!!flags.lewcrew_1m),
+    lewcrew_10m: roleBool(!!flags.lewcrew_10m),
+    winlew_balance: integerString(balance),
+  };
+}
+
+function toUtilityMetadata(flags, balance) {
+  return {
+    verified_wallet: roleBool(true),
+    token_holder: roleBool(!!flags.token_holder),
+    lewcrew_1m: roleBool(!!flags.lewcrew_1m),
+    lewcrew_10m: roleBool(!!flags.lewcrew_10m),
+    winlew_balance: integerString(balance),
+  };
+}
+
+
+
+/** Tiny in-memory rate limiter (no extra deps) */
+function simpleRateLimit({ windowMs = 15_000, max = 30 } = {}) {
+  const hits = new Map();
+  let tick = 0;
+
+  return (req, res, next) => {
+    const key = `${req.ip}:${req.path}`;
+    const now = Date.now();
+
+    // Periodic cleanup to avoid unbounded memory growth
+    tick += 1;
+    if (tick % 200 === 0) {
+      for (const [k, v] of hits) {
+        if (now > v.reset) hits.delete(k);
+      }
+      // Cap size defensively (delete oldest entries)
+      const MAX_KEYS = 20000;
+      while (hits.size > MAX_KEYS) {
+        const oldestKey = hits.keys().next().value;
+        hits.delete(oldestKey);
+      }
+    }
+
+    const entry = hits.get(key) || { count: 0, reset: now + windowMs };
+    if (now > entry.reset) {
+      entry.count = 0;
+      entry.reset = now + windowMs;
+    }
+
+    entry.count += 1;
+    hits.set(key, entry);
+
+    if (entry.count > max) {
+      res.status(429).json({ error: "rate_limited" });
+      return;
+    }
+
+    next();
+  };
+}
+
+async function pushRoleConnection(appKey, discordUserId) {
+  const cfg = getConfig();
+  const wallet = getLinkedWallet(discordUserId);
+  if (!wallet) return { ok: false, error: "no_linked_wallet" };
+
+  const tokens = getUserTokensForApp(appKey, discordUserId);
+  if (!tokens) return { ok: false, error: "no_oauth_tokens" };
+
+  let access_token = tokens.access_token;
+  const now = Math.floor(Date.now() / 1000);
+
+  if (tokens.expires_at && Number(tokens.expires_at) <= now + 30) {
+    if (!tokens.refresh_token) return { ok: false, error: "no_refresh_token" };
+
+    const oauth = getOAuthApp(appKey);
+    const t = await refreshTokenWithApp(tokens.refresh_token, oauth);
+    const expires_at = now + Number(t.expires_in || 0);
+
+    setUserTokensForApp(appKey, discordUserId, {
+      access_token: t.access_token,
+      token_type: t.token_type,
+      refresh_token: t.refresh_token || tokens.refresh_token,
+      expires_at,
+      scope: t.scope || tokens.scope,
+      app: appKey,
+    });
+
+    access_token = t.access_token;
+  }
+  // (keep your refresh logic here, updating access_token)
+
+  let balance = 0;
+  let flags = {};
+  let metadata = {};
+
+  if (appKey === "utility") {
+    // Utility can still compute flags using balance (if you want Token Holder etc)
+    balance = await getSplBalance(wallet.trim(), cfg.WINLEW_MINT);
+    flags = computeLewcrewFlags(balance);
+
+    // IMPORTANT: must match Utility app's metadata schema + requirements
+    metadata = toUtilityMetadata(flags, balance);
+ // <= keep to 5 keys, values "true"/"false"
+  } else {
+    balance = await getSplBalance(wallet.trim(), cfg.WINLEW_MINT);
+    flags = computeLewcrewFlags(balance);
+
+    // IMPORTANT: must match Mole app schema (<= 5 keys)
+    metadata = toDiscordMetadata(flags, balance);
+  }
+
+const payload = {
+  platform_name: "WinLEW",
+  platform_username: wallet.trim(),
+  metadata,
+};
+
+const oauth = getOAuthApp(appKey);
+
+// FINAL SAFETY NET: Discord role-connection metadata must be an INTEGER
+payload.metadata.winlew_balance = integerString(payload.metadata.winlew_balance);
+
+console.log("ROLE CONNECTION PAYLOAD:", JSON.stringify(payload, null, 2));
+console.log(`[role-connection] pushing app=${appKey} discordUserId=${discordUserId} wallet=${wallet.trim()} metadataKeys=${Object.keys(payload.metadata).join(',')}`);
+const roleConnectionResponse = await putRoleConnectionWithRetry(access_token, oauth.clientId, payload);
+console.log('[role-connection] success:', JSON.stringify({
+  app: appKey,
+  discordUserId: String(discordUserId),
+  wallet: wallet.trim(),
+  sent_metadata: payload.metadata,
+  response: {
+    ok: true,
+    platform_name: roleConnectionResponse?.platform_name || payload.platform_name,
+    platform_username: roleConnectionResponse?.platform_username || payload.platform_username,
+    metadata_keys: Object.keys(roleConnectionResponse?.metadata || payload.metadata || {}),
+  },
+}, null, 2));
+
+return {
+  ok: true,
+  wallet,
+  balance,
+  flags,
+  roleConnectionResponse,
+  last_verified: Math.floor(Date.now() / 1000),
+};
+
+}
+
+
+function avatarUrlForUser(user = {}) {
+  if (!user?.id || !user?.avatar) return "/images/mole-dirt-square.png";
+  return `https://cdn.discordapp.com/avatars/${user.id}/${user.avatar}.png?size=256`;
+}
+
+async function getDiscordProfileForUser(appKey, discordUserId) {
+  const tokens = getUserTokensForApp(appKey, discordUserId);
+  if (!tokens?.access_token) return null;
+  try {
+    return await discordMe(tokens.access_token);
+  } catch {
+    return null;
+  }
+}
+
+async function getLiveHoldingsSnapshot(wallet) {
+  const cfg = getConfig();
+  const walletStr = String(wallet || "").trim();
+  if (!walletStr) {
+    return {
+      wallet: null,
+      balance: null,
+      flags: { verified_wallet: false, token_holder: false, lewcrew_1m: false, lewcrew_10m: false, lewcrew_100m: false },
+      roles: [],
+      error: null,
+    };
+  }
+
+  try {
+    const balance = await getSplBalance(walletStr, cfg.WINLEW_MINT);
+    const live = computeLewcrewFlags(balance);
+    const flags = {
+      verified_wallet: true,
+      token_holder: !!live.token_holder,
+      lewcrew_1m: !!live.lewcrew_1m,
+      lewcrew_10m: !!live.lewcrew_10m,
+      lewcrew_100m: !!live.lewcrew_100m,
+    };
+    return {
+      wallet: walletStr,
+      balance: Number(balance || 0),
+      flags,
+      roles: roleNamesFromFlags(flags),
+      error: null,
+    };
+  } catch (error) {
+    const flags = {
+      verified_wallet: !!walletStr,
+      token_holder: false,
+      lewcrew_1m: false,
+      lewcrew_10m: false,
+      lewcrew_100m: false,
+    };
+    return {
+      wallet: walletStr,
+      balance: null,
+      flags,
+      roles: roleNamesFromFlags(flags),
+      error: error?.message || "balance_unavailable",
+    };
+  }
+}
+
+function buildFaucetSnapshot(discordUserId, walletRows = []) {
+  const claimDb = readJsonFileSafe(FAUCET_CLAIMS_PATH, { version: 2, wallets: {}, users: {} });
+  const walletLinks = readJsonFileSafe(FAUCET_WALLET_LINKS_PATH, { version: 1, links: {} });
+  const registrations = readJsonFileSafe(FAUCET_REGISTRATIONS_PATH, []);
+  const userId = String(discordUserId || "");
+  const linked = walletLinks?.links?.[userId] || null;
+  const knownWallets = Array.isArray(walletRows) ? walletRows.map((row) => row.address).filter(Boolean) : [];
+  const lastClaimUserMs = toMsTimestamp(claimDb?.users?.[userId]);
+  const walletClaimEntries = knownWallets
+    .map((address) => ({ address, ts: toMsTimestamp(claimDb?.wallets?.[address]) }))
+    .filter((row) => row.ts > 0)
+    .sort((a, b) => b.ts - a.ts);
+  const latestWalletClaim = walletClaimEntries[0] || null;
+  const cooldownMs = 24 * 60 * 60 * 1000;
+  const basisMs = Math.max(lastClaimUserMs, latestWalletClaim?.ts || 0);
+  const nextClaimMs = basisMs ? basisMs + cooldownMs : 0;
+  const readyInMs = nextClaimMs ? Math.max(0, nextClaimMs - Date.now()) : 0;
+  const registeredWallets = Array.isArray(registrations)
+    ? registrations.filter((address) => knownWallets.includes(String(address || "").trim()))
+    : [];
+
+  return {
+    linkedWallet: linked?.address || null,
+    linkedSource: linked?.source || null,
+    lastClaimAtUser: formatIso(lastClaimUserMs),
+    lastClaimAtWallet: formatIso(latestWalletClaim?.ts || 0),
+    lastClaimWallet: latestWalletClaim?.address || null,
+    nextClaimAt: nextClaimMs ? formatIso(nextClaimMs) : null,
+    cooldownMs,
+    readyInMs,
+    cooldownReady: readyInMs <= 0,
+    registeredForAirdrops: registeredWallets.length > 0,
+    registeredWallets,
+  };
+}
+
+function buildQuizSnapshot(discordUserId) {
+  const userId = String(discordUserId || "");
+  const user = quizDb.getUser(userId);
+  const currentCycle = quizDb.getCurrentCycle();
+  const cycleId = currentCycle?.id || null;
+  const currentCyclePoints = cycleId ? Number(quizDb.getUserCyclePoints(userId, cycleId) || 0) : 0;
+  const currentCycleUnpaidPoints = cycleId ? Number(quizDb.getCycleOutstandingPoints(userId, cycleId) || 0) : 0;
+  const estimatedCyclePayout = Number(quizDb.estimateWinlewForPoints(currentCycleUnpaidPoints) || 0);
+  const eligibleLeaderboardPoints = Number(quizDb.getLeaderboardEligiblePoints(userId) || 0);
+  const redemptions = quizDb.listRedemptions(userId) || [];
+  const payoutSummary = summarizeRedemptions(redemptions);
+  const questionsThisCycle = Number(user?.cycleQuestions?.[cycleId] || 0);
+  const sponsorBreakdown = Object.entries(user?.sponsor || {})
+    .map(([sponsor, points]) => ({ sponsor, points: Number(points || 0) }))
+    .sort((a, b) => b.points - a.points);
+
+  return {
+    lifetimePoints: Number(user?.lifetimePoints || 0),
+    unpaidPoints: Number(user?.unpaidPoints ?? user?.points ?? 0),
+    redeemedPoints: Number(user?.redeemed || 0),
+    questionWins: Number(user?.questionWins || user?.questions || 0),
+    sponsorQuestionWins: Number(user?.sponsorQuestionWins || 0),
+    regularQuestionWins: Number(user?.regularQuestionWins || 0),
+    cyclesPlayed: Number(user?.cyclesPlayed || 0),
+    questionsThisCycle,
+    sponsorBreakdown,
+    currentCycle: {
+      id: cycleId,
+      startMs: Number(currentCycle?.startMs || 0),
+      endMs: Number(currentCycle?.endMs || 0),
+      startAt: formatIso(currentCycle?.startMs || 0),
+      endAt: formatIso(currentCycle?.endMs || 0),
+      points: currentCyclePoints,
+      unpaidPoints: currentCycleUnpaidPoints,
+      estimatedPayout: estimatedCyclePayout,
+    },
+    payouts: {
+      ...payoutSummary,
+      eligibleLeaderboardPoints,
+      estimatedLeaderboardPayout: Number(quizDb.estimateWinlewForPoints(eligibleLeaderboardPoints) || 0),
+      recent: redemptions.slice(0, 10),
+    },
+  };
+}
+
+function buildWalletSnapshot(linked, prefs = {}, faucetSnapshot = null) {
+  const walletRows = knownWalletRowsFromRecord(linked, prefs, faucetSnapshot?.linkedWallet ? {
+    address: faucetSnapshot.linkedWallet,
+    source: faucetSnapshot.linkedSource || "faucet",
+  } : null);
+
+  const primaryVerified = walletRows.find((row) => row.kind === "verified")?.address || linked?.wallets?.verified?.address || linked?.last_verified_wallet || null;
+  const primaryPayout = walletRows.find((row) => row.kind === "payout")?.address || linked?.wallets?.payout?.address || null;
+  const primaryFaucet = walletRows.find((row) => row.kind === "faucet")?.address || linked?.wallets?.faucet?.address || faucetSnapshot?.linkedWallet || null;
+  const fallback = primaryVerified || primaryPayout || primaryFaucet || prefs.wallet || null;
+
+  return {
+    primaryWallet: fallback,
+    verifiedWallet: primaryVerified,
+    faucetWallet: primaryFaucet,
+    payoutWallet: primaryPayout,
+    lastVerifiedWallet: linked?.last_verified_wallet || primaryVerified || null,
+    knownWallets: walletRows,
+  };
+}
+
+async function buildProfilePayload(appKey, discordUserId) {
+  const linked = getLinkedWalletRecord(discordUserId);
+  const prefs = getProfilePrefsByUser(discordUserId) || {};
+  const discord = await getDiscordProfileForUser(appKey, discordUserId);
+
+  const provisionalWallets = buildWalletSnapshot(linked, prefs, null);
+  const faucet = buildFaucetSnapshot(discordUserId, provisionalWallets.knownWallets);
+  const wallets = buildWalletSnapshot(linked, prefs, faucet);
+  const holdings = await getLiveHoldingsSnapshot(wallets.verifiedWallet || wallets.primaryWallet);
+  const gameHistory = await listRewardClaims(discordUserId, 50);
+  const gameSummary = await getRewardSummary(discordUserId);
+  const quiz = buildQuizSnapshot(discordUserId);
+  const geoAgora = emptyGeoAgoraSnapshot();
+
+  const profile = {
+    discordUserId: String(discordUserId),
+    app: appKey,
+    displayName: prefs.displayName || discord?.global_name || discord?.username || `User ${discordUserId}`,
+    username: discord?.username || null,
+    globalName: discord?.global_name || null,
+    avatarUrl: prefs.avatarUrl || avatarUrlForUser(discord || {}) || "/images/mole-dirt-square.png",
+    bio: prefs.bio || "",
+    wallet: wallets.primaryWallet,
+    lastVerified: linked?.updatedAt || linked?.updated_at || formatIso(linked?.linked_at || 0) || null,
+    editable: true,
+    saveMode: "signed_wallet_update",
+  };
+
+  return {
+    profile,
+    wallets,
+    holdings,
+    discord: {
+      username: discord?.username || null,
+      globalName: discord?.global_name || null,
+      linkedRoleFlags: holdings.flags,
+      displayRoles: holdings.roles,
+    },
+    faucet,
+    quiz,
+    games: {
+      history: gameHistory,
+      summary: gameSummary,
+    },
+    geoAgora,
+  };
+}
+
+function normalizeProfileInput(input = {}) {
+  return {
+    displayName: String(input.displayName || "").trim().slice(0, 60),
+    bio: String(input.bio || "").trim().slice(0, 280),
+    avatarUrl: String(input.avatarUrl || "").trim().slice(0, 500),
+  };
+}
+
+
+export async function startWeb() {
+  const cfg = getConfig();
+  const app = express();
+
+  app.disable("x-powered-by");
+  app.set("trust proxy", true);
+
+  const allowedOrigins = getAllowedOrigins(cfg);
+  app.use((req, res, next) => {
+    const origin = req.headers.origin;
+    if (origin && allowedOrigins.includes(origin)) {
+      res.setHeader("Access-Control-Allow-Origin", origin);
+      res.setHeader("Vary", "Origin");
+      res.setHeader("Access-Control-Allow-Credentials", "true");
+      res.setHeader("Access-Control-Allow-Headers", "Content-Type, Authorization");
+      res.setHeader("Access-Control-Allow-Methods", "GET,POST,OPTIONS");
+    }
+    if (req.method === "OPTIONS") return res.sendStatus(204);
+    next();
+  });
+
+  app.use((req, res, next) => {
+  res.setHeader("ngrok-skip-browser-warning", "true");
+  next();
+  
+});
+  /** Helmet, but with a CSP that matches your app */
+  app.use(
+    helmet({
+      // Some devtools extensions inject scripts; CSP will block them (good).
+      // Keep this enabled; only loosen if you must.
+      contentSecurityPolicy: {
+        useDefaults: true,
+        directives: {
+          defaultSrc: ["'self'"],
+          scriptSrc: ["'self'"],
+          scriptSrcAttr: ["'none'"],
+          styleSrc: ["'self'", "'unsafe-inline'"], // you inline CSS in the page
+          imgSrc: ["'self'", "data:", "https://api.qrserver.com"],
+          connectSrc: [
+            "'self'",
+            "https://discord.com",
+            "https://*.discord.com",
+            "https://api.mainnet-beta.solana.com",
+            "https://api.devnet.solana.com",
+            // allow whatever RPC you set in env (best effort)
+            ...(cfg.SOLANA_RPC ? [cfg.SOLANA_RPC] : []),
+          ],
+          frameAncestors: ["'none'"],
+          baseUri: ["'self'"],
+          objectSrc: ["'none'"],
+        },
+      },
+      crossOriginEmbedderPolicy: false, // avoids breaking some wallet/provider behaviors in dev
+    })
+  );
+
+  app.use(morgan("dev"));
+
+  /** Static: MUST be cwd-agnostic */
+  app.use(
+    express.static(PUBLIC_DIR, {
+      // link.js changes a lot during dev
+      etag: false,
+      lastModified: false,
+      setHeaders(res, filePath) {
+        if (filePath.endsWith("link.js")) {
+          res.setHeader("Cache-Control", "no-store");
+        }
+      },
+    })
+  );
+
+  app.use(express.json({ limit: "250kb" }));
+
+  const geoAgoraApiTarget = String(process.env.GEOAGORA_API_LOCAL_URL || 'http://127.0.0.1:3001').trim();
+  app.use(
+    '/geoagora-api',
+    createProxyMiddleware({
+      target: geoAgoraApiTarget,
+      changeOrigin: false,
+      pathRewrite: { '^/geoagora-api': '' },
+      ws: true,
+      logLevel: 'warn',
+      onProxyReq(proxyReq) {
+        proxyReq.setHeader('ngrok-skip-browser-warning', 'true');
+      },
+    })
+  );
+
+
+  // Bot-only role sync (no web session required)
+  // Body: { secret, userId, app }
+  app.post(
+    "/api/roles/sync-bot",
+    simpleRateLimit({ windowMs: 10_000, max: 20 }),
+    async (req, res) => {
+      try {
+        const { secret, userId, app: appParam } = req.body || {};
+        const appKey = String(appParam || "mole");
+
+        // Require secret (prevents random people from syncing others)
+        if (!cfg.BOT_SYNC_SECRET) {
+          return res.status(500).json({ error: "bot_sync_not_configured" });
+        }
+        if (!safeEqual(secret, cfg.BOT_SYNC_SECRET)) {
+          return res.status(403).json({ error: "forbidden" });
+        }
+
+        if (!userId) return res.status(400).json({ error: "missing_userId" });
+
+        const pushed = await pushRoleConnection(appKey, String(userId));
+        if (!pushed.ok) return res.status(400).json({ error: pushed.error });
+
+        const guildRoleSync = await syncGuildRolesForUser({
+          discordUserId: String(userId),
+          wallet: pushed.wallet,
+          balance: pushed.balance,
+          flags: pushed.flags,
+          source: `sync-bot:${appKey}`,
+        }).catch((err) => ({ ok: false, error: err?.message || String(err) }));
+
+        return res.json({ ok: true, ...pushed, guild_roles: guildRoleSync });
+      } catch (e) {
+        console.error("sync-bot error:", e);
+        return res.status(500).json({ error: "sync_failed" });
+      }
+    }
+  );
+
+
+  app.get("/health", (_req, res) => res.json({ ok: true }));
+  // Explicit route (helps debug + guarantees correct file)
+  app.get("/link.js", (req, res) => {
+    res.setHeader("Cache-Control", "no-store");
+    res.sendFile(path.join(PUBLIC_DIR, "link.js"));
+  });
+
+  /** Linked Roles Verification URL entrypoint: starts OAuth */
+  // Linked Roles "Connect account" entrypoint.
+  // Supports BOTH:
+  //  - /linked-role?app=mole|utility  (backwards compatible)
+  //  - /linked-role/mole   /linked-role/utility (Discord Dev Portal Verification URL friendly)
+  app.get("/linked-role", (req, res) => {
+    const appKey = String(req.query.app || "mole");
+    return res.redirect(302, `/linked-role/${encodeURIComponent(appKey)}`);
+  });
+
+  app.get("/linked-role/:appKey", (req, res) => {
+  const appKey = String(req.params.appKey || "mole");
+  const oauth = getOAuthApp(appKey);
+
+  const state = createSession(`state:${appKey}`);
+
+  const url =
+    "https://discord.com/oauth2/authorize" +
+    `?client_id=${encodeURIComponent(oauth.clientId)}` +
+    `&redirect_uri=${encodeURIComponent(oauth.redirectUri)}` +
+    `&response_type=code` +
+    `&scope=${encodeURIComponent(oauth.scope)}` +
+    `&state=${encodeURIComponent(state)}`;
+
+  return res.redirect(302, url);
+});
+
+/** OAuth callback: store tokens, then link wallet */
+  app.get("/discord-oauth-callback", async (req, res) => {
+  const code = String(req.query.code || "");
+  const state = String(req.query.state || "");
+  if (!code) return res.status(400).send("Missing code");
+
+  let appKey = "mole";
+  try {
+    const st = getSession(state);
+    const raw = st?.discordUserId || "";
+    if (typeof raw === "string" && raw.startsWith("state:")) {
+      appKey = raw.split(":")[1] || "mole";
+    }
+  } catch {}
+
+  // Allow explicit override as a backup
+  if (req.query.app) appKey = String(req.query.app);
+
+  try {
+    const oauth = getOAuthApp(appKey);
+    const t = await exchangeCodeForTokenWithApp(code, oauth);
+
+    const now = Math.floor(Date.now() / 1000);
+    const expires_at = now + Number(t.expires_in || 0);
+    const me = await discordMe(t.access_token);
+
+ setUserTokensForApp(appKey, me.id, {
+  access_token: t.access_token,
+  token_type: t.token_type,
+  refresh_token: t.refresh_token,
+  expires_at,
+  scope: t.scope,
+  app: appKey,
+});
+
+    const session = createSession(me.id);
+    const next = buildUiUrl(cfg.VERIFY_UI_URL || `${cfg.SITE_BASE_URL}/verify/`, { session, app: appKey });
+
+    res.setHeader("Cache-Control", "no-store");
+    res.send(
+      brandedBotRedirectPage({
+        title: "WinLEW • Connected",
+        heading: `${oauth.label} connected ✅`,
+        body: "Next: link your wallet with a one-time signature. Then roles will auto-sync.",
+        nextUrl: next,
+        delayMs: 1200,
+        ctaLabel: "Continue to wallet linking",
+      })
+    );
+  } catch (e) {
+    console.error(e);
+    res
+      .status(500)
+      .send(htmlPage("Error", `<h2 class="bad">OAuth failed</h2><pre>${String(e)}</pre>`));
+  }
+});
+
+
+  /** Wallet link UI */
+  app.get("/link", (req, res) => {
+    const appKey = String(req.query.app || "mole");
+    const sessionToken = String(req.query.session || "");
+    const s = getSession(sessionToken);
+
+    if (!s) {
+      return res
+        .status(401)
+        .send(htmlPage("Session expired", `<h2 class="bad">Session expired</h2><p>Restart from <code>/mole link</code>.</p>`));
+    }
+
+    const current = getLinkedWallet(s.discordUserId);
+
+    res.setHeader("Cache-Control", "no-store");
+    res.send(
+      htmlPage(
+        "WinLEW • Link Wallet",
+        `
+      <h2>WinLEW Role Verification</h2>
+      <p class="muted">Discord User ID: <code>${s.discordUserId}</code></p>
+      ${
+        current
+          ? `<div style="margin:0 0 12px 0;padding:12px;border:1px solid #2a2a44;border-radius:12px;background:#10101b;"><div style="font-weight:700;color:#55f0a5;margin-bottom:6px;">Saved wallet on file</div><div><code id="savedWalletValue">${current}</code></div><div class="muted" style="margin-top:8px;">Connecting and verifying a different wallet will replace your verified wallet for faucet and payout use, while <code>!register</code> can still be used later for airdrop intent.</div><div style="margin-top:10px;display:flex;gap:10px;flex-wrap:wrap;"><button id="btnUseSavedWallet" type="button" style="padding:8px 12px;">Use saved wallet</button><button id="btnClearWalletInput" type="button" style="padding:8px 12px;">Replace with another wallet</button></div></div>`
+          : `<p class="muted">No wallet linked yet.</p>`
+      }
+      <hr/>
+      <div class="row">
+        <div>
+          <h3>1) Choose wallet + get challenge</h3>
+          <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:12px;">
+            <button class="walletTile" type="button" data-provider="phantom" style="text-align:left;padding:12px;border-radius:12px;border:1px solid #2a2a44;background:#121225;color:#eaeaf2;">
+              <strong>Phantom</strong><br/><span class="muted" id="tag_phantom">Detecting…</span>
+            </button>
+            <button class="walletTile" type="button" data-provider="solflare" style="text-align:left;padding:12px;border-radius:12px;border:1px solid #2a2a44;background:#121225;color:#eaeaf2;">
+              <strong>Solflare</strong><br/><span class="muted" id="tag_solflare">Detecting…</span>
+            </button>
+            <button class="walletTile" type="button" data-provider="jupiter" style="text-align:left;padding:12px;border-radius:12px;border:1px solid #2a2a44;background:#121225;color:#eaeaf2;">
+              <strong>Jupiter</strong><br/><span class="muted" id="tag_jupiter">Handoff ready</span>
+            </button>
+            <button class="walletTile" type="button" data-provider="auto" style="text-align:left;padding:12px;border-radius:12px;border:1px solid #2a2a44;background:#121225;color:#eaeaf2;">
+              <strong>Auto-detect</strong><br/><span class="muted" id="tag_auto">Choose wallet</span>
+            </button>
+          </div>
+
+          <div id="walletInstructions" style="margin:0 0 12px 0;padding:12px;border:1px solid #2a2a44;border-radius:12px;background:#10101b;">
+            <div style="font-weight:700;margin-bottom:6px;">Wallet-specific instructions</div>
+            <div id="walletInstructionText" class="muted">Choose a wallet above to see the best path for desktop and mobile.</div>
+          </div>
+
+          <div id="mobileWalletActions" style="display:none;margin:0 0 12px 0;padding:12px;border:1px solid #2a2a44;border-radius:12px;background:#10101b;">
+            <div style="font-weight:700;margin-bottom:6px;">Mobile wallet launch</div>
+            <div class="muted" style="margin-bottom:10px;">Open this page inside your wallet app browser, then connect, sign, and verify there.</div>
+            <div class="row">
+              <button id="btnOpenPhantom" type="button">Open in Phantom</button>
+              <button id="btnOpenSolflare" type="button">Open in Solflare</button>
+              <button id="btnOpenJupiter" type="button">Copy for Jupiter</button>
+            </div>
+          </div>
+
+          <div id="desktopHandoff" style="display:none;margin:0 0 12px 0;padding:12px;border:1px solid #2a2a44;border-radius:12px;background:#10101b;">
+            <div style="font-weight:700;margin-bottom:6px;">Desktop-to-phone handoff</div>
+            <div class="muted" style="margin-bottom:10px;">Scan this QR on your phone or copy the verify link into your mobile wallet browser.</div>
+            <div style="display:flex;gap:14px;flex-wrap:wrap;align-items:flex-start;">
+              <img id="handoffQr" alt="Verify link QR" width="220" height="220" style="border-radius:12px;border:1px solid #2a2a44;background:#fff;" />
+              <div style="flex:1;min-width:220px;">
+                <label>Verify link</label>
+                <input id="handoffLink" readonly />
+                <div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:10px;">
+                  <button id="btnCopyHandoff" type="button">Copy link</button>
+                  <button id="btnOpenHandoffPhantom" type="button">Open in Phantom</button>
+                  <button id="btnOpenHandoffSolflare" type="button">Open in Solflare</button>
+                </div>
+                <div class="muted" style="margin-top:10px;">Jupiter Mobile users can paste this same verify link into Jupiter's browser/search as a fallback.</div>
+              </div>
+            </div>
+          </div>
+
+          <p><button id="btnChallenge">Generate challenge</button></p>
+          <div id="challengeBox" class="muted"></div>
+        </div>
+
+        <div>
+          <h3>2) Connect, sign + submit</h3>
+
+          <label>Wallet Address</label>
+          <input id="wallet" placeholder="Your Solana public key" />
+          <input id="appKey" type="hidden" value="${appKey}"/>
+
+          <div class="row">
+            <button id="btnConnect" type="button">Connect wallet</button>
+            <button id="btnSign" type="button">Sign message</button>
+          </div>
+
+          <div id="walletStatus" class="muted"></div>
+
+          <label>Signature (base58)</label>
+          <input id="signature" placeholder="Paste the signature" />
+
+          <label>Message (must match)</label>
+          <textarea id="message"></textarea>
+
+          <button id="btnVerify">Verify &amp; Sync Roles</button>
+
+          <div id="resultBox"></div>
+        </div>
+      </div>
+
+      <script src="/link.js?v=1" defer></script>
+    `
+      )
+    );
+  });
+
+  /** Challenge endpoint: support BOTH GET and POST so your frontend can do either */
+  const challengeHandler = (req, res) => {
+    const sessionToken = String(req.query.session || req.body?.session || "");
+    const s = getSession(sessionToken);
+    if (!s) return res.status(401).json({ error: "session_expired" });
+
+    const c = issueChallenge(s.discordUserId);
+    res.json({ message: c.message, expires_at: c.expires_at });
+  };
+
+  app.get("/api/wallet/challenge", simpleRateLimit({ windowMs: 10_000, max: 25 }), challengeHandler);
+  app.post("/api/wallet/challenge", simpleRateLimit({ windowMs: 10_000, max: 25 }), challengeHandler);
+
+  /** Link + verify (one shot) */
+  app.post("/api/wallet/link", simpleRateLimit({ windowMs: 15_000, max: 20 }), async (req, res) => {
+    const { session, wallet, signature, message } = req.body || {};
+    const s = getSession(String(session || ""));
+    if (!s) return res.status(401).json({ error: "session_expired" });
+
+    try {
+      const linked = completeLink({ discordUserId: s.discordUserId, wallet, signature, message });
+      const appKey = String(req.body?.app || req.body?.appKey || req.query?.app || "mole");
+
+      const pushed = await pushRoleConnection(appKey, s.discordUserId);
+      if (!pushed.ok) return res.status(400).json({ error: pushed.error });
+
+      const roles = rolesFromFlags(pushed.flags);
+      const guildRoleSync = await syncGuildRolesForUser({
+        discordUserId: s.discordUserId,
+        wallet: linked,
+        balance: pushed.balance,
+        flags: pushed.flags,
+        source: `wallet-link:${appKey}`,
+      }).catch((err) => ({ ok: false, error: err?.message || String(err) }));
+
+      // Fire-and-forget webhook (do NOT break verification if Discord is slow)
+
+      const webhookUrl =
+        (appKey === "utility"
+          ? cfg.VERIFICATION_WEBHOOK_URL_UTILITY
+          : cfg.VERIFICATION_WEBHOOK_URL_MOLE) || cfg.VERIFICATION_WEBHOOK_URL;
+
+if (!webhookUrl) {
+  console.warn("No verification webhook configured for", appKey);
+} else {
+  if (isDiscordWebhookUrl(webhookUrl)) {
+    console.log("Verification webhook is a Discord webhook; sending message-only payload.");
+  } else {
+    const wh = await postWebhook(
+      webhookUrl,
+      buildVerificationWebhookPayload({
+        appKey,
+        userId: s.discordUserId,
+        wallet: linked,
+        balance: pushed.balance ?? 0,
+        flags: pushed.flags ?? {},
+        roles,
+      })
+    );
+
+    if (!wh.ok) console.warn("postWebhook failed:", wh.error);
+  }
+}
+
+// Optional: send a pretty Discord message to the same webhook
+try {
+  await sendVerificationMessage({
+    webhookUrl,
+    userId: s.discordUserId,
+    wallet: linked,
+    balance: pushed.balance,
+    roles,
+  });
+} catch (err) {
+  console.warn("verification message failed:", err?.message || err);
+}
+
+      res.json({
+  ok: true,
+  wallet: linked,
+  balance: pushed.balance,
+  flags: pushed.flags,
+  last_verified: pushed.last_verified,
+  guild_roles: guildRoleSync,
+});
+
+    } catch (e) {
+      console.error(e);
+      res.status(400).json({ error: String(e?.message || e) });
+    }
+  });
+
+  /** Re-sync Linked Roles (no re-sign needed) */
+  app.post("/api/roles/sync", simpleRateLimit({ windowMs: 10_000, max: 20 }), async (req, res) => {
+  const { session, app: appParam } = req.body || {};
+  const s = getSession(String(session || ""));
+  if (!s) return res.status(401).json({ error: "session_expired" });
+
+  const appKey = String(appParam || "mole");
+  const pushed = await pushRoleConnection(appKey, s.discordUserId);
+  if (!pushed.ok) return res.status(400).json({ error: pushed.error });
+
+  return res.json({ ok: true, ...pushed });
+});
+
+
+
+  app.get("/api/profile/me", simpleRateLimit({ windowMs: 10_000, max: 40 }), async (req, res) => {
+    const session = String(req.query.session || "");
+    const appKey = String(req.query.app || "mole");
+    const s = getSession(session);
+    if (!s) return res.status(401).json({ error: "session_expired" });
+    try {
+      const payload = await buildProfilePayload(appKey, s.discordUserId);
+      return res.json(payload);
+    } catch (error) {
+      return res.status(500).json({ error: error?.message || "profile_failed" });
+    }
+  });
+
+  app.get("/api/profile/by-wallet", simpleRateLimit({ windowMs: 10_000, max: 40 }), async (req, res) => {
+    const wallet = String(req.query.wallet || "").trim();
+    const appKey = String(req.query.app || "mole");
+    if (!wallet) return res.status(400).json({ error: "wallet_required" });
+    try {
+      const hit = findLinkedProfileByWallet(wallet);
+      if (!hit?.discordUserId) return res.status(404).json({ error: "profile_not_found" });
+      const payload = await buildProfilePayload(appKey, hit.discordUserId);
+      return res.json(payload);
+    } catch (error) {
+      return res.status(500).json({ error: error?.message || "profile_failed" });
+    }
+  });
+
+  app.get("/api/profile/public", simpleRateLimit({ windowMs: 10_000, max: 40 }), async (req, res) => {
+    const wallet = String(req.query.wallet || "").trim();
+    const appKey = String(req.query.app || "mole");
+    if (!wallet) return res.status(400).json({ error: "wallet_required" });
+    try {
+      const hit = findLinkedProfileByWallet(wallet);
+      if (!hit?.discordUserId) return res.status(404).json({ error: "profile_not_found" });
+      const payload = await buildProfilePayload(appKey, hit.discordUserId);
+      return res.json(buildPublicProfilePayload(payload));
+    } catch (error) {
+      return res.status(500).json({ error: error?.message || "profile_failed" });
+    }
+  });
+
+  app.get("/api/profile/geoagora", simpleRateLimit({ windowMs: 10_000, max: 40 }), async (req, res) => {
+    const wallet = String(req.query.wallet || "").trim();
+    if (!wallet) return res.status(400).json({ error: "wallet_required" });
+    try {
+      const hit = findLinkedProfileByWallet(wallet);
+      if (hit?.discordUserId) {
+        const linked = getLinkedWalletRecord(hit.discordUserId);
+        const prefs = getProfilePrefsByUser(hit.discordUserId) || {};
+        const provisionalWallets = buildWalletSnapshot(linked, prefs, null);
+        const faucet = buildFaucetSnapshot(hit.discordUserId, provisionalWallets.knownWallets);
+        const wallets = buildWalletSnapshot(linked, prefs, faucet);
+        const geoAgora = await buildGeoAgoraSnapshotFast(wallets);
+        return res.json({ ok: true, geoAgora });
+      }
+      const geoAgora = await buildGeoAgoraSnapshotFast({
+        primaryWallet: wallet,
+        verifiedWallet: wallet,
+        payoutWallet: "",
+        knownWallets: [{ kind: "external", address: wallet, source: "profile_lookup" }],
+      });
+      return res.json({ ok: true, geoAgora });
+    } catch (error) {
+      return res.status(500).json({ error: error?.message || "geoagora_profile_failed" });
+    }
+  });
+
+
+
+app.post("/api/profile/challenge", simpleRateLimit({ windowMs: 10_000, max: 30 }), async (req, res) => {
+  const { wallet, displayName, bio, avatarUrl } = req.body || {};
+  const walletStr = String(wallet || "").trim();
+  if (!walletStr) return res.status(400).json({ error: "wallet_required" });
+  try {
+    const hit = findLinkedProfileByWallet(walletStr);
+    if (!hit?.discordUserId) return res.status(404).json({ error: "profile_not_found" });
+    const sanitized = normalizeProfileInput({ displayName, bio, avatarUrl });
+    const challenge = issueWalletActionChallenge({
+      wallet: walletStr,
+      action: "profile_update",
+      payload: sanitized,
+      ttlSec: 300,
+    });
+    return res.json({ ok: true, ...challenge, profileOwner: hit.discordUserId });
+  } catch (error) {
+    return res.status(400).json({ error: error?.message || "profile_challenge_failed" });
+  }
+});
+
+app.post("/api/profile/update-signed", simpleRateLimit({ windowMs: 10_000, max: 30 }), async (req, res) => {
+  const { wallet, app: appParam, displayName, bio, avatarUrl, message, signature } = req.body || {};
+  const walletStr = String(wallet || "").trim();
+  if (!walletStr) return res.status(400).json({ error: "wallet_required" });
+
+  try {
+    const hit = findLinkedProfileByWallet(walletStr);
+    if (!hit?.discordUserId) return res.status(404).json({ error: "profile_not_found" });
+
+    const sanitized = normalizeProfileInput({ displayName, bio, avatarUrl });
+    verifyWalletAction({
+      wallet: walletStr,
+      action: "profile_update",
+      payload: sanitized,
+      signature,
+      message,
+    });
+
+    const prefs = saveProfilePrefs({
+      discordUserId: hit.discordUserId,
+      wallet: walletStr,
+      ...sanitized,
+    });
+    const payload = await buildProfilePayload(String(appParam || "mole"), hit.discordUserId);
+    const editGrant = issueProfileEditGrant({
+      wallet: walletStr,
+      discordUserId: hit.discordUserId,
+      ttlSec: 91 * 24 * 60 * 60,
+    });
+    return res.json({
+      ok: true,
+      prefs,
+      ...payload,
+      editGrant,
+    });
+  } catch (error) {
+    return res.status(400).json({ error: error?.message || "profile_update_failed" });
+  }
+});
+
+
+app.post("/api/profile/update-authorized", simpleRateLimit({ windowMs: 10_000, max: 40 }), async (req, res) => {
+  const { wallet, app: appParam, displayName, bio, avatarUrl, editToken } = req.body || {};
+  const walletStr = String(wallet || "").trim();
+  if (!walletStr) return res.status(400).json({ error: "wallet_required" });
+
+  try {
+    const hit = findLinkedProfileByWallet(walletStr);
+    if (!hit?.discordUserId) return res.status(404).json({ error: "profile_not_found" });
+
+    const grant = verifyProfileEditGrant({
+      wallet: walletStr,
+      token: String(editToken || ""),
+      discordUserId: hit.discordUserId,
+    });
+
+    const sanitized = normalizeProfileInput({ displayName, bio, avatarUrl });
+    const prefs = saveProfilePrefs({
+      discordUserId: hit.discordUserId,
+      wallet: walletStr,
+      ...sanitized,
+    });
+
+    const payload = await buildProfilePayload(String(appParam || "mole"), hit.discordUserId);
+    return res.json({
+      ok: true,
+      prefs,
+      ...payload,
+      editGrant: {
+        expires_at: grant.expires_at,
+      },
+    });
+  } catch (error) {
+    return res.status(400).json({ error: error?.message || "profile_update_authorized_failed" });
+  }
+});
+
+
+app.post("/api/profile/update", simpleRateLimit({ windowMs: 10_000, max: 30 }), async (req, res) => {
+  const { session, app: appParam, displayName, bio, avatarUrl } = req.body || {};
+  const s = getSession(String(session || ""));
+  if (!s) return res.status(401).json({ error: "session_expired" });
+  try {
+    const linked = getLinkedWalletRecord(s.discordUserId);
+    const prefs = saveProfilePrefs({
+      discordUserId: s.discordUserId,
+      wallet: linked?.wallet || linked?.wallets?.verified?.address || null,
+      displayName,
+      bio,
+      avatarUrl,
+    });
+    const payload = await buildProfilePayload(String(appParam || "mole"), s.discordUserId);
+    return res.json({ ok: true, prefs, profile: payload.profile });
+  } catch (error) {
+    return res.status(500).json({ error: error?.message || "profile_update_failed" });
+  }
+});
+
+
+  app.get("/api/rewards/history", simpleRateLimit({ windowMs: 10_000, max: 40 }), async (req, res) => {
+    const session = String(req.query.session || "");
+    const appKey = String(req.query.app || "mole");
+    const s = getSession(session);
+    if (!s) return res.status(401).json({ error: "session_expired" });
+    try {
+      const payload = await buildProfilePayload(appKey, s.discordUserId);
+      return res.json({ history: payload.games?.history || [], summary: payload.games?.summary || {} });
+    } catch (error) {
+      return res.status(500).json({ error: error?.message || "history_failed" });
+    }
+  });
+
+  app.post("/api/rewards/claim", simpleRateLimit({ windowMs: 10_000, max: 60 }), async (req, res) => {
+    const { session, app: appParam, game, roundKey, roundLabel, baseReward, multiplier, payout, meta } = req.body || {};
+    const s = getSession(String(session || ""));
+    if (!s) return res.status(401).json({ error: "session_expired" });
+    try {
+      const linked = getLinkedWalletRecord(s.discordUserId);
+      const result = await recordRewardClaim({
+        discordUserId: s.discordUserId,
+        app: String(appParam || "mole"),
+        game: String(game || ""),
+        roundKey: String(roundKey || ""),
+        roundLabel: String(roundLabel || ""),
+        baseReward: Number(baseReward || 0),
+        multiplier: Number(multiplier || 1),
+        payout: Number(payout || 0),
+        wallet: linked?.wallet || linked?.wallets?.verified?.address || null,
+        meta: meta && typeof meta === "object" ? meta : {},
+      });
+      if (!result.ok) return res.status(400).json({ error: result.error || "claim_failed" });
+      return res.json({ ok: true, duplicate: !!result.duplicate, row: result.row });
+    } catch (error) {
+      return res.status(500).json({ error: error?.message || "claim_failed" });
+    }
+  });
+
+
+  /** Nice 404 */
+  app.use((req, res) => {
+    if (req.path.startsWith("/api/")) return res.status(404).json({ error: "not_found" });
+    res.status(404).send(htmlPage("Not found", `<h2 class="bad">404</h2><p>Route not found: <code>${req.path}</code></p>`));
+  });
+
+  /** Last-resort error handler */
+  app.use((err, _req, res, _next) => {
+    console.error("Unhandled web error:", err);
+    res.status(500).send(htmlPage("Server error", `<h2 class="bad">Server error</h2><pre>${String(err)}</pre>`));
+  });
+
+  const host = process.env.WEB_HOST || process.env.HOST || "127.0.0.1";
+  app.listen(cfg.PORT, host, () => {
+  console.log(`🌐 Web listening on http://${host}:${cfg.PORT}`);
+  console.log(`🔗 Configured API public base URL: ${cfg.PUBLIC_BASE_URL}`);
+  console.log(`🖥️ Configured verify UI URL: ${cfg.VERIFY_UI_URL}`);
+  console.log(`📚 Configured bot services URL: ${cfg.BOT_SERVICES_URL}`);
+  console.log(`📁 Serving static from: ${PUBLIC_DIR}`);
+  console.log(`🧭 GeoAgora API proxy path: /geoagora-api -> ${geoAgoraApiTarget}`);
+});
+}

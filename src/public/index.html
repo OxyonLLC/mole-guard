@@ -1,0 +1,1801 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>$WinLEW — Proof of Value on Solana</title>
+  <meta name="description" content="$WinLEW is a community project on Solana introducing Proof of Value — rewarding knowledge and skills through trivia, games, and engagement." />
+  <link rel="icon" type="image/x-icon" href="images/favicon.ico" />
+
+  <!-- Open Graph -->
+  <meta property="og:title" content="$WinLEW — Proof of Value" />
+  <meta property="og:description" content="Not wealth. Knowledge & skills. Trivia, games, engagement. Built on Solana." />
+  <meta property="og:type" content="website" />
+  <meta property="og:url" content="https://winlew.co" />
+  <meta property="og:image" content="https://winlew.co/images/mole-dirt-square.png" />
+
+  <style>
+    :root{
+      --bg:#130b08;
+      --panel:rgba(255,255,255,.06);
+      --panel2:rgba(255,255,255,.10);
+      --text:#e9eefc;
+      --muted:rgba(233,238,252,.72);
+      --line:rgba(255,255,255,.12);
+      --brand:#67e8f9;
+      --brand2:#a78bfa;
+      --gold:#fbbf24;
+
+      --shadow: 0 22px 80px rgba(0,0,0,.60);
+      --radius: 22px;
+      --max: 1120px;
+
+      --ring: 0 0 0 3px rgba(214,168,102,.18);
+    }
+
+    *{box-sizing:border-box}
+    html{scroll-behavior:smooth}
+    body{
+      margin:0;
+      font-family: ui-sans-serif, system-ui, -apple-system, Segoe UI, Roboto, Helvetica, Arial;
+      color:var(--text);
+      background:
+        radial-gradient(1200px 700px at 18% 8%, rgba(214,168,102,.16), transparent 60%),
+        radial-gradient(1100px 680px at 84% 18%, rgba(125,88,55,.18), transparent 55%),
+        radial-gradient(900px 600px at 55% 86%, rgba(236,201,140,.09), transparent 60%),
+        linear-gradient(180deg, #0d0705 0%, #24150d 55%, #130b08 100%);
+      overflow-x:hidden;
+    }
+
+    a{color:inherit}
+    .wrap{max-width:var(--max); margin:0 auto; padding:22px}
+
+    /* Top nav */
+    .nav{
+      position:sticky; top:0; z-index:50;
+      backdrop-filter: blur(10px);
+      background: linear-gradient(180deg, rgba(5,6,10,.82), rgba(5,6,10,.55));
+      border-bottom:1px solid rgba(255,255,255,.08);
+    }
+    .navInner{
+      max-width:var(--max);
+      margin:0 auto;
+      padding:14px 22px;
+      display:flex; align-items:center; justify-content:space-between; gap:12px;
+    }
+    .brandMark{
+      display:flex; align-items:center; gap:10px;
+      font-weight:950; letter-spacing:.2px;
+      text-decoration:none;
+    }
+    .chip{
+      font-size:12px; padding:6px 10px; border-radius:999px;
+      background: linear-gradient(90deg, rgba(214,168,102,.16), rgba(125,88,55,.16));
+      border:1px solid var(--line);
+      color:var(--muted);
+      white-space:nowrap;
+    }
+    .glow{
+      text-shadow: 0 0 22px rgba(214,168,102,.25);
+    }
+    .navLinks{
+      display:flex; align-items:center; gap:10px; flex-wrap:wrap;
+      justify-content:flex-end;
+    }
+    .pill{
+      display:inline-flex; align-items:center; gap:8px;
+      padding:10px 12px; border-radius:999px;
+      background: rgba(255,255,255,.06);
+      border:1px solid var(--line);
+      text-decoration:none;
+      transition: transform .12s ease, background .12s ease, border-color .12s ease;
+      font-weight:750;
+      font-size:13px;
+      white-space:nowrap;
+    }
+    .pill:hover{transform: translateY(-1px); background: rgba(255,255,255,.10); border-color: rgba(255,255,255,.22)}
+    .pill:focus{outline:none; box-shadow: var(--ring)}
+
+    /* Cards */
+    .card{
+      background: var(--panel);
+      border:1px solid var(--line);
+      border-radius: var(--radius);
+      box-shadow: var(--shadow);
+      overflow:hidden;
+      position:relative;
+    }
+    .card::before{
+      content:"";
+      position:absolute; inset:-2px;
+      background:
+        radial-gradient(700px 220px at 26% 0%, rgba(214,168,102,.20), transparent 55%),
+        radial-gradient(700px 240px at 78% 0%, rgba(125,88,55,.20), transparent 55%);
+      filter: blur(18px);
+      opacity:.9;
+      pointer-events:none;
+    }
+    .card > *{position:relative}
+
+    /* Hero */
+    .hero{
+      padding:22px 0 10px;
+      display:grid;
+      grid-template-columns: 1.12fr .88fr;
+      gap:16px;
+      align-items:stretch;
+    }
+    @media (max-width: 980px){
+      .hero{grid-template-columns:1fr}
+      .navLinks{justify-content:flex-start}
+    }
+
+    .heroLeft{padding:26px}
+    .kicker{
+      display:inline-flex; align-items:center; gap:10px;
+      font-size:13px; color:var(--muted);
+      border:1px solid var(--line);
+      background: rgba(0,0,0,.22);
+      padding:8px 12px;
+      border-radius: 999px;
+      margin-bottom:14px;
+    }
+    .kicker strong{color:var(--text)}
+    h1{
+      margin:0 0 10px;
+      font-size: clamp(34px, 4.4vw, 58px);
+      line-height:1.02;
+      letter-spacing:-.8px;
+    }
+    .sub{
+      color:var(--muted);
+      font-size: 16px;
+      line-height:1.65;
+      max-width: 62ch;
+      margin: 12px 0 18px;
+    }
+
+    .ctaRow{display:flex; gap:10px; flex-wrap:wrap}
+    .btn{
+      border:1px solid var(--line);
+      background: rgba(255,255,255,.06);
+      color:var(--text);
+      text-decoration:none;
+      padding:12px 14px;
+      border-radius: 14px;
+      font-weight:900;
+      letter-spacing:.2px;
+      display:inline-flex; align-items:center; gap:10px;
+      transition: transform .12s ease, background .12s ease, border-color .12s ease;
+    }
+    .btn:hover{transform: translateY(-1px); background: rgba(255,255,255,.10); border-color: rgba(255,255,255,.22)}
+    .btn:focus{outline:none; box-shadow: var(--ring)}
+    .btn.primary{
+      background: linear-gradient(90deg, rgba(214,168,102,.20), rgba(125,88,55,.20));
+      border-color: rgba(255,255,255,.22);
+    }
+    .btn.ghost{
+      background: rgba(0,0,0,.16);
+    }
+    .btn small{
+      display:block;
+      color:var(--muted);
+      font-weight:750;
+      margin-top:2px;
+      line-height:1.2;
+    }
+
+    .miniRow{
+      display:flex; gap:10px; flex-wrap:wrap;
+      margin-top:16px;
+      color:var(--muted);
+      font-size:13px;
+    }
+    .miniRow span{
+      padding:8px 10px;
+      border-radius:999px;
+      border:1px solid var(--line);
+      background: rgba(0,0,0,.18);
+    }
+
+    /* Right panel */
+    .heroRight{padding:22px}
+    .panelTitle{
+      display:flex; align-items:center; justify-content:space-between; gap:10px;
+      font-weight:950; letter-spacing:.2px; margin:2px 0 10px;
+    }
+    .muted{color:var(--muted)}
+    .stack{display:flex; flex-direction:column; gap:10px}
+
+    .addrCard{
+      border:1px solid rgba(255,255,255,.14);
+      background: rgba(0,0,0,.22);
+      border-radius: 16px;
+      padding:14px;
+    }
+    .addrTop{
+      display:flex; align-items:center; justify-content:space-between; gap:10px;
+      margin-bottom:10px;
+    }
+    .addrLabel{font-weight:900}
+    .mono{
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace;
+      font-size: 12.5px;
+      line-height:1.4;
+      background: rgba(255,255,255,.06);
+      border:1px solid var(--line);
+      padding:10px 12px;
+      border-radius: 12px;
+      overflow:auto;
+      max-width:100%;
+      user-select:all;
+    }
+
+
+    .copyBtn{
+      cursor:pointer;
+      flex: 0 0 auto;
+      padding:10px 12px;
+      border-radius:12px;
+      border:1px solid var(--line);
+      background: rgba(255,255,255,.08);
+      color: var(--text);
+      font-weight:950;
+    }
+    .copyBtn:hover{background: rgba(255,255,255,.12)}
+    .copyBtn:focus{outline:none; box-shadow: var(--ring)}
+
+    .twoCol{
+      display:grid;
+      grid-template-columns: 1fr 1fr;
+      gap:10px;
+      margin-top:10px;
+    }
+    @media (max-width: 980px){ .twoCol{grid-template-columns:1fr} }
+
+    /* Sections */
+    .sectionTitle{
+      margin: 18px 0 10px;
+      font-weight:950;
+      letter-spacing:.2px;
+      font-size:16px;
+    }
+    .grid3{
+      display:grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap:14px;
+      margin: 14px 0 10px;
+    }
+    @media (max-width: 980px){ .grid3{grid-template-columns:1fr} }
+
+    .tile{padding:18px}
+    .tile h3{margin:0 0 8px; font-size:16px}
+    .tile p{margin:0; color:var(--muted); line-height:1.55; font-size:14px}
+
+    /* Link hub */
+    .hub{padding:18px}
+    .hubIntro{
+      display:flex; align-items:flex-start; justify-content:space-between; gap:12px; flex-wrap:wrap;
+    }
+    .hubIntro p{margin:6px 0 0; color:var(--muted); line-height:1.55}
+
+    details{
+      border:1px solid rgba(255,255,255,.12);
+      background: rgba(255,255,255,.04);
+      border-radius: 16px;
+      padding:12px 12px;
+    }
+    details[open]{background: rgba(255,255,255,.06)}
+    summary{
+      cursor:pointer;
+      list-style:none;
+      font-weight:950;
+      display:flex; align-items:center; justify-content:space-between; gap:10px;
+      user-select:none;
+    }
+    summary::-webkit-details-marker{display:none}
+    .summaryHint{color:var(--muted); font-weight:750; font-size:13px}
+    .linkGrid{
+      margin-top:12px;
+      display:grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap:10px;
+    }
+    @media (max-width: 980px){ .linkGrid{grid-template-columns:1fr} }
+
+    .linkBtn{
+      display:flex; align-items:center; justify-content:space-between;
+      gap:10px;
+      padding:12px 12px;
+      border-radius: 14px;
+      border:1px solid var(--line);
+      background: rgba(255,255,255,.06);
+      text-decoration:none;
+      font-weight:900;
+    }
+    .linkBtn small{color:var(--muted); font-weight:750}
+    .linkBtn:hover{background: rgba(255,255,255,.10)}
+    .linkBtn:focus{outline:none; box-shadow: var(--ring)}
+
+    /* Domain block */
+    .domain{
+      padding:18px;
+      display:grid;
+      grid-template-columns: 1.1fr .9fr;
+      gap:14px;
+      align-items:center;
+    }
+    @media (max-width: 980px){ .domain{grid-template-columns:1fr} }
+    .domain img{
+      width:100%;
+      height:auto;
+      border-radius: 16px;
+      border:1px solid rgba(255,255,255,.14);
+      background: rgba(0,0,0,.20);
+    }
+/* Live Stats */
+.stats{padding:18px}
+.statsTop{
+  display:flex; align-items:flex-start; justify-content:space-between; gap:12px; flex-wrap:wrap;
+  margin-bottom:12px;
+}
+
+.statsActions{
+  display:flex; align-items:center; gap:10px; flex-wrap:wrap;
+}
+
+.toggle{
+  display:inline-flex;
+  border:1px solid rgba(255,255,255,.14);
+  background: rgba(0,0,0,.18);
+  padding:6px;
+  border-radius: 999px;
+  gap:6px;
+}
+
+.tbtn{
+  cursor:pointer;
+  border:1px solid transparent;
+  background: rgba(255,255,255,.06);
+  color: var(--text);
+  font-weight:950;
+  font-size:12.5px;
+  padding:8px 10px;
+  border-radius: 999px;
+  transition: transform .12s ease, background .12s ease, border-color .12s ease;
+}
+.tbtn:hover{transform: translateY(-1px); background: rgba(255,255,255,.10)}
+.tbtn:focus{outline:none; box-shadow: var(--ring)}
+
+.tbtn.active{
+  background: linear-gradient(90deg, rgba(214,168,102,.20), rgba(125,88,55,.20));
+  border-color: rgba(255,255,255,.22);
+}
+
+.statsTitle{font-weight:950; font-size:16px}
+.statsSub{color:var(--muted); font-size:13px; margin-top:4px}
+.statsGrid{
+  display:grid;
+  grid-template-columns: repeat(5, 1fr);
+  gap:10px;
+}
+@media (max-width: 1100px){ .statsGrid{grid-template-columns: repeat(2, 1fr);} }
+@media (max-width: 520px){ .statsGrid{grid-template-columns: 1fr;} }
+
+
+.statBox{
+  border:1px solid rgba(255,255,255,.12);
+  background: rgba(255,255,255,.04);
+  border-radius:16px;
+  padding:14px;
+}
+.statLabel{color:var(--muted); font-size:12px; font-weight:850; letter-spacing:.2px}
+.statValue{font-size:20px; font-weight:950; margin-top:8px; letter-spacing:-.2px}
+.statHint{color:var(--muted); font-size:12px; margin-top:6px; line-height:1.35}
+
+.statsFoot{
+  margin-top:12px;
+  color:var(--muted);
+  font-size:13px;
+  border-top:1px solid rgba(255,255,255,.10);
+  padding-top:12px;
+  display:flex; align-items:center; justify-content:space-between; gap:12px; flex-wrap:wrap;
+}
+
+.good{color: rgba(214,168,102,.95)}
+.bad{color: rgba(236,201,140,.95)}
+
+.shimmer{
+  display:inline-block;
+  padding:2px 10px;
+  border-radius:999px;
+  border:1px solid rgba(255,255,255,.12);
+  background: linear-gradient(90deg, rgba(255,255,255,.06), rgba(255,255,255,.12), rgba(255,255,255,.06));
+  background-size: 200% 100%;
+  animation: shimmer 1.2s infinite linear;
+  color: transparent;
+}
+@keyframes shimmer{
+  0%{background-position:200% 0}
+  100%{background-position:-200% 0}
+}
+/* Roadmap Teaser */
+.roadmap{padding:18px}
+.roadTop{
+  display:flex; align-items:flex-start; justify-content:space-between; gap:12px; flex-wrap:wrap;
+  margin-bottom:12px;
+}
+.roadTitle{font-weight:950; font-size:16px}
+.roadSub{color:var(--muted); font-size:13px; margin-top:4px}
+.roadActions{display:flex; gap:10px; flex-wrap:wrap}
+
+.roadBar{
+  height:10px;
+  border-radius:999px;
+  border:1px solid rgba(255,255,255,.12);
+  background: rgba(0,0,0,.18);
+  overflow:hidden;
+}
+.roadBarFill{
+  height:100%;
+  border-radius:999px;
+  background: linear-gradient(90deg, rgba(214,168,102,.35), rgba(125,88,55,.35));
+  box-shadow: 0 0 24px rgba(214,168,102,.15);
+}
+.roadBarMeta{
+  display:flex; align-items:center; justify-content:space-between; gap:10px; flex-wrap:wrap;
+  font-size:13px;
+  margin-top:10px;
+  color: var(--text);
+}
+.roadGrid{
+  display:grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap:12px;
+  margin-top:14px;
+}
+@media (max-width: 980px){ .roadGrid{grid-template-columns:1fr} }
+
+.roadItem{
+  border:1px solid rgba(255,255,255,.12);
+  background: rgba(255,255,255,.04);
+  border-radius: 18px;
+  padding:16px;
+  position:relative;
+}
+.roadItem.active{
+  border-color: rgba(214,168,102,.28);
+  background: rgba(214,168,102,.06);
+}
+.roadTag{
+  display:inline-flex;
+  font-size:12px;
+  font-weight:950;
+  letter-spacing:.3px;
+  padding:6px 10px;
+  border-radius:999px;
+  border:1px solid rgba(255,255,255,.14);
+  background: rgba(0,0,0,.18);
+  color: var(--muted);
+  margin-bottom:10px;
+}
+.roadItem.active .roadTag{
+  background: linear-gradient(90deg, rgba(214,168,102,.18), rgba(125,88,55,.18));
+  color: var(--text);
+}
+.roadItem h3{margin:0 0 8px; font-size:16px}
+.roadItem ul{
+  margin:0;
+  padding-left:18px;
+  color: var(--muted);
+  line-height:1.6;
+  font-size:14px;
+}
+.roadHint{
+  margin-top:10px;
+  color: var(--muted);
+  font-size:12.5px;
+  border-top:1px solid rgba(255,255,255,.10);
+  padding-top:10px;
+}
+
+.roadMore{
+  margin-top:12px;
+  border-radius: 18px;
+}
+.roadExplain{
+  margin-top:12px;
+  color: var(--muted);
+  line-height:1.65;
+  font-size:14px;
+}
+/* Mystery Modules */
+
+/* Make module cards clickable (they are buttons now) */
+
+.module:focus{outline:none; box-shadow: var(--ring);}
+
+/* subtle icon */
+.mIcon{
+  display:inline-flex;
+  align-items:center;
+  justify-content:center;
+  width: 22px;
+  height: 22px;
+  border-radius: 8px;
+  margin-right:8px;
+  background: rgba(0,0,0,.18);
+  border:1px solid rgba(255,255,255,.10);
+  font-size: 14px;
+  transform: translateY(-1px);
+}
+
+/* selected line */
+.roadPick{
+  margin-top:12px;
+  padding-top:12px;
+  border-top:1px solid rgba(255,255,255,.10);
+  color: var(--text);
+  font-size:13px;
+}
+
+.moduleGrid{
+  display:grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap:12px;
+  margin-top:14px;
+}
+@media (max-width: 980px){ .moduleGrid{grid-template-columns:1fr} }
+
+
+
+
+.module{
+  appearance:none;
+  -webkit-appearance:none;
+  border:1px solid rgba(255,255,255,.12);
+  background: rgba(255,255,255,.04);
+  color: inherit;
+  font: inherit;
+  text-align:left;
+  text-align:left;
+  width:100%;
+  border:1px solid rgba(255,255,255,.12);
+  background: rgba(255,255,255,.04);
+  border-radius: 18px;
+  padding:16px;
+  position:relative;
+  transition: transform .14s ease, border-color .14s ease, background .14s ease;
+}
+
+.module.active{
+  border-color: rgba(214,168,102,.30);
+  background: rgba(214,168,102,.06);
+}
+.module.selected{
+  border-color: rgba(214,168,102,.30);
+  box-shadow: 0 18px 60px rgba(0,0,0,.45);
+}
+.module.warming{
+  border-color: rgba(236,201,140,.22);
+  background: rgba(236,201,140,.05);
+}
+.module.locked{
+  border-style:dashed;
+  opacity:.92;
+}
+.module.coming{
+  border-color: rgba(125,88,55,.22);
+  background: rgba(125,88,55,.05);
+}
+
+.moduleTop{
+  display:flex; align-items:center; justify-content:space-between; gap:10px;
+  margin-bottom:10px;
+}
+.moduleCode{
+  font-size:12px;
+  color: var(--muted);
+  border:1px solid rgba(255,255,255,.12);
+  background: rgba(0,0,0,.18);
+  padding:6px 10px;
+  border-radius: 999px;
+  font-weight:850;
+  letter-spacing:.2px;
+}
+
+.moduleTag{
+  font-size:12px;
+  font-weight:950;
+  letter-spacing:.3px;
+  padding:6px 10px;
+  border-radius:999px;
+  border:1px solid rgba(255,255,255,.14);
+  background: rgba(0,0,0,.18);
+  color: var(--muted);
+}
+.moduleTag.on{
+  background: linear-gradient(90deg, rgba(214,168,102,.18), rgba(125,88,55,.18));
+  color: var(--text);
+  border-color: rgba(255,255,255,.22);
+}
+.moduleTag.warm{
+  background: rgba(236,201,140,.12);
+  color: var(--text);
+  border-color: rgba(236,201,140,.22);
+}
+.moduleTag.lock{
+  background: rgba(255,255,255,.06);
+  color: var(--muted);
+  border-style:dashed;
+}
+.moduleTag.soon{
+  background: rgba(125,88,55,.12);
+  color: var(--text);
+  border-color: rgba(125,88,55,.22);
+}
+
+.module h3{margin:0 0 8px; font-size:16px}
+.module p{margin:0; color:var(--muted); line-height:1.6; font-size:14px}
+
+.moduleLine{
+  margin-top:12px;
+  height:1px;
+  background: rgba(255,255,255,.10);
+}
+
+.moduleMeta{
+  margin-top:10px;
+  display:flex;
+  align-items:center;
+  gap:8px;
+  font-size:12.5px;
+  color: var(--text);
+  flex-wrap:wrap;
+}
+
+/* Hover-only behaviors (desktop/laptop) */
+@media (hover: hover) and (pointer: fine){
+  .module{ cursor: pointer; }
+  .module:hover{
+    transform: translateY(-2px);
+    background: rgba(255,255,255,.06);
+  }
+}
+
+.dot{
+  width:9px; height:9px; border-radius:50%;
+  display:inline-block;
+  box-shadow: 0 0 16px rgba(255,255,255,.08);
+  border:1px solid rgba(255,255,255,.16);
+}
+.dot.on{ background: rgba(214,168,102,.9); box-shadow: 0 0 18px rgba(214,168,102,.20); }
+.dot.warm{ background: rgba(236,201,140,.95); box-shadow: 0 0 18px rgba(236,201,140,.16); }
+.dot.lock{ background: rgba(255,255,255,.35); }
+.dot.soon{ background: rgba(125,88,55,.9); box-shadow: 0 0 18px rgba(125,88,55,.16); }
+
+
+
+
+/* Milestone */
+.milestone{
+  padding:20px;
+  display:grid;
+  grid-template-columns: 1.05fr .95fr;
+  gap:16px;
+  align-items:center;
+}
+@media (max-width: 980px){ .milestone{grid-template-columns:1fr} }
+.milestoneCopy h2{
+  margin:0 0 10px;
+  font-size: clamp(28px, 3.2vw, 42px);
+  line-height:1.05;
+  letter-spacing:-.5px;
+}
+.milestoneCopy p{
+  color:var(--muted);
+  line-height:1.7;
+  margin:0 0 14px;
+}
+.milestoneList{
+  display:grid;
+  grid-template-columns:1fr 1fr;
+  gap:10px;
+  margin:14px 0 18px;
+}
+@media (max-width: 720px){ .milestoneList{grid-template-columns:1fr} }
+.milestoneItem{
+  border:1px solid var(--line);
+  border-radius:16px;
+  background: rgba(0,0,0,.18);
+  padding:14px;
+}
+.milestoneItem strong{display:block; margin-bottom:6px}
+.milestoneItem span{color:var(--muted); font-size:14px; line-height:1.5}
+.milestoneVisual{
+  position:relative;
+  display:flex;
+  flex-direction:column;
+  gap:14px;
+  justify-content:center;
+  min-height:100%;
+}
+.milestoneFrame{
+  position:relative;
+  border-radius:26px;
+  overflow:hidden;
+  border:1px solid rgba(255,255,255,.12);
+  box-shadow: var(--shadow);
+  background: rgba(0,0,0,.20);
+  min-height:300px;
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  padding:18px;
+}
+.milestoneFrame img{
+  display:block;
+  width:100%;
+  max-width:360px;
+  height:auto;
+  margin:0 auto;
+}
+.milestoneBadge{
+  position:static;
+  display:inline-flex;
+  gap:8px;
+  align-items:center;
+  padding:10px 14px;
+  border-radius:999px;
+  border:1px solid rgba(255,255,255,.15);
+  background: rgba(19,11,8,.82);
+  backdrop-filter: blur(8px);
+  font-weight:900;
+  width:max-content;
+  max-width:100%;
+}
+.milestoneLinks{
+  margin-top:2px;
+}
+.milestoneLinks .linkGrid{
+  margin-top:0;
+}
+.milestoneLinks .linkBtn{
+  background: rgba(0,0,0,.22);
+}
+.milestoneLinks .linkBtn small{
+  color:var(--muted);
+  font-weight:750;
+}
+.milestoneDot{
+  width:10px;
+  height:10px;
+  border-radius:50%;
+  background: rgba(214,168,102,.95);
+  box-shadow: 0 0 14px rgba(214,168,102,.35);
+}
+
+
+    footer{
+      padding: 26px 0 42px;
+      color: var(--muted);
+      font-size: 13px;
+    }
+  </style>
+</head>
+
+<body>
+
+  <!-- Sticky Nav -->
+  <div class="nav">
+    <div class="navInner">
+      <a class="brandMark" href="#top">
+        <span class="chip">MemeFi • Proof of Value</span>
+        <span class="glow">$WinLEW</span>
+      </a>
+      <div class="navLinks">
+        <a class="pill" href="#what">What</a>
+        <a class="pill" href="/verify/">Verify</a>
+        <a class="pill" href="/gaming-hub/">The Mole Hub</a>        
+        <a class="pill" href="/discord-bots/">Our Discord Bots</a>
+        <a class="pill" href="#links">Links</a>
+        <a class="pill" href="https://discord.gg/7mZ2JP87JS" target="_blank" rel="noreferrer">Discord ↗</a>
+        <a class="pill" href="https://x.com/WinLewToken" target="_blank" rel="noreferrer">𝕏 ↗</a>
+      </div>
+    </div>
+  </div>
+
+  <div class="wrap" id="top">
+
+    <!-- HERO -->
+    <section class="hero">
+      <div class="card heroLeft">
+        <div class="kicker">🚀 Built on <strong>Solana</strong> • rewarding <strong>knowledge + skill</strong></div>
+
+        <h2>Proof of Value, NOT Wealth.</h2>
+        <h3>🦔Dig Deep, Win Big </h3>
+
+        <p class="sub">
+          <strong>$WinLEW</strong> <br> Lets<strong>EveryOne</strong>Win is a utility-first community project built around participation, learning, and transparency.
+          <strong>Proof of Value</strong> rewards real contribution — where showing up matters.
+        </p>
+
+        <div class="ctaRow">
+          <a class="btn primary" href="https://discord.gg/7mZ2JP87JS" target="_blank" rel="noreferrer">
+            🤝 Try it on Discord <small>Token Holders </small>
+          </a>    
+          <a class="btn" href="https://pump.fun/coin/DnrcdQVH7fdbmm4EyD7LjT9mNNozF5HuWMeKcpvjpump" target="_blank" rel="noreferrer">
+            🧑‍🚀 Buy on Pump.fun <small>Primary entry</small>
+          </a>
+          <a class="btn" href="https://raydium.io/swap/?inputMint=sol&outputMint=DnrcdQVH7fdbmm4EyD7LjT9mNNozF5HuWMeKcpvjpump" target="_blank" rel="noreferrer">
+            💱 Swap on Raydium <small>Liquidity route</small>
+          </a>
+          <a class="btn ghost" href="#links">
+            🔎 Explore Links <small>Everything in one place</small>
+          </a>
+          <a class="btn " href="https://solscan.io/account/EX5nxVKgRKaJVZLfDUinXie6HQ5GPhKwkZ419pRGaZ74" target="_blank" rel="noreferrer">
+            🔥 The WinLEW Burn Wallet<small>burn.winlew.sol</small>
+          </a>
+        </div>
+
+        <div class="miniRow">
+          <span>🧠 Trivia + Games</span>
+          <span>🧰 Utility-first culture</span>
+          <span>🤝 Community-forward</span>
+        </div>
+      </div>
+
+      <!-- Right: Contracts + Actions -->
+      <div class="card heroRight" id="contract">
+        <div class="panelTitle">
+          <div>Contracts & Actions</div>
+          <div class="muted" style="font-size:13px;">Copy + verify fast</div>
+        </div>
+
+        <div class="stack">
+          <!-- Token -->
+          <div class="addrCard">
+            <div class="addrTop">
+              <div class="addrLabel">🧩 Token Contract</div>
+              <button class="copyBtn" data-copy="DnrcdQVH7fdbmm4EyD7LjT9mNNozF5HuWMeKcpvjpump">Copy</button>
+            </div>
+            <div class="mono">DnrcdQVH7fdbmm4EyD7LjT9mNNozF5HuWMeKcpvjpump</div>
+            <div class="twoCol">
+              <a class="btn" href="https://solscan.io/token/DnrcdQVH7fdbmm4EyD7LjT9mNNozF5HuWMeKcpvjpump" target="_blank" rel="noreferrer">Solscan ↗</a>
+              <a class="btn" href="https://rugcheck.xyz/tokens/DnrcdQVH7fdbmm4EyD7LjT9mNNozF5HuWMeKcpvjpump" target="_blank" rel="noreferrer">RugCheck ↗</a>
+            </div>
+          </div>
+
+          <!-- Pump / Raydium -->
+          <div class="addrCard">
+            <div class="addrTop">
+              <div class="addrLabel">🧑‍🚀 Pump.fun Account</div>
+              <button class="copyBtn" data-copy="H3HoYtV5tg6a2UZqSJhnCidgWcwX4h3KdNewfJMLMgfg">Copy</button>
+            </div>
+            <div class="mono">H3HoYtV5tg6a2UZqSJhnCidgWcwX4h3KdNewfJMLMgfg</div>
+            <div class="twoCol">
+              <a class="btn" href="https://dexscreener.com/solana/h3hoytv5tg6a2uzqsjhncidgwcwx4h3kdnewfjmlmgfg" target="_blank" rel="noreferrer">DexScreener ↗</a>
+              <a class="btn" href="https://coinmarketcap.com/dexscan/solana/H3HoYtV5tg6a2UZqSJhnCidgWcwX4h3KdNewfJMLMgfg/" target="_blank" rel="noreferrer">CMC Dexscan ↗</a>
+            </div>
+          </div>
+
+          <div class="addrCard">
+            <div class="addrTop">
+              <div class="addrLabel">💧 Raydium Pool</div>
+              <button class="copyBtn" data-copy="5nTz6Cq7U54TArLEFMgFUatcZXh5NG9BVrecqMrJ92Lx">Copy</button>
+            </div>
+            <div class="mono">5nTz6Cq7U54TArLEFMgFUatcZXh5NG9BVrecqMrJ92Lx</div>
+            <div class="twoCol">
+              <a class="btn" href="https://dexscreener.com/solana/5nTz6Cq7U54TArLEFMgFUatcZXh5NG9BVrecqMrJ92Lx" target="_blank" rel="noreferrer">DexScreener ↗</a>
+              <a class="btn" href="https://www.geckoterminal.com/solana/pools/5nTz6Cq7U54TArLEFMgFUatcZXh5NG9BVrecqMrJ92Lx" target="_blank" rel="noreferrer">GeckoTerminal ↗</a>
+            </div>
+            <div style="margin-top:10px;">
+              <a class="btn primary" href="https://raydium.io/liquidity/increase/?mode=add&pool_id=5nTz6Cq7U54TArLEFMgFUatcZXh5NG9BVrecqMrJ92Lx" target="_blank" rel="noreferrer">
+                🤝 Add Liquidity <small>Deposit WinLEW + SOL</small>
+              </a>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+
+
+    <div class="sectionTitle" id="milestone">What This Unlocks For You</div>
+    <section class="card milestone">
+      <div class="milestoneCopy">
+        <div class="kicker">🪵 Cleaner routes • first-party home</div>
+        <h3>WinLEW services are now being consolidated under one cleaner, SSL-friendly home.</h3>
+        <p>
+          Verification, Discord tools, and public support pages now live under clearer first-party routes,
+          so the experience feels safer, faster, and easier to trust on mobile and desktop.
+        </p>
+
+        <div class="milestoneList">
+          <div class="milestoneItem">
+            <strong>✅ Verify faster</strong>
+            <span>Wallet verification now lives on a clearer first-party route, so linking your wallet feels smoother and more trustworthy from the start.</span>
+          </div>
+          <div class="milestoneItem">
+            <strong>🤖 Find bot tools faster</strong>
+            <span>Discord services, legal pages, and support links are grouped in one place, so you spend less time hunting and more time participating.</span>
+          </div>
+          <div class="milestoneItem">
+            <strong>📱 Better mobile flow</strong>
+            <span>Desktop-to-phone handoff and wallet-specific guidance make onboarding easier across devices, especially for real users on mobile.</span>
+          </div>
+          <div class="milestoneItem">
+            <strong>🧭 More stable pages</strong>
+            <span>Cleaner routing and simpler hosting reduce friction behind the scenes, which means fewer broken paths and a more reliable experience for everyone.</span>
+          </div>
+        </div>
+
+        <div class="ctaRow">
+          <a class="btn primary" href="/verify/">✍️ Open Verify</a>
+          <a class="btn" href="/discord-bots/">🤖 Open Discord Bots</a>
+          <a class="btn ghost" href="/health/">🩺 View Health Page</a>
+        </div>
+      </div>
+
+      <div class="milestoneVisual">
+        <div class="milestoneFrame">
+          <picture>
+            <source srcset="images/mole-dirt-hero.webp" type="image/webp" />
+            <img src="images/mole-dirt-hero.png" alt="WinLEW verification and community services under one first-party home" loading="lazy" />
+          </picture>
+        </div>
+        <div class="milestoneBadge"><span class="milestoneDot"></span> Jump into what is already live</div>
+        <div class="milestoneLinks">
+          <div class="linkGrid">
+            <a class="linkBtn" href="/verify/">
+              <div>✅ Verify <small>Wallet linking</small></div><div>↗</div>
+            </a>
+            <a class="linkBtn" href="/discord-bots/">
+              <div>🤖 Discord Bots <small>Tools + policies</small></div><div>↗</div>
+            </a>
+            <a class="linkBtn" href="/gaming-hub/">
+              <div>🎮 Mole Hub <small>Play + participate</small></div><div>↗</div>
+            </a>
+            <a class="linkBtn" href="/modules/proof-of-value-engine.html">
+              <div>🧠 Proof of Value Engine <small>Contribution logic</small></div><div>↗</div>
+            </a>
+            <a class="linkBtn" href="/modules/games-trivia.html">
+              <div>🕹️ Games &amp; Trivia Layer <small>Knowledge-first play</small></div><div>↗</div>
+            </a>
+            <a class="linkBtn" href="/modules/utility-expansion.html">
+              <div>🧰 Expansion &amp; Sustainability <small>Long-term utility</small></div><div>↗</div>
+            </a>
+          </div>
+        </div>
+      </div>
+    </section>
+
+
+<!-- LIVE STATS -->
+<div class="sectionTitle" id="stats">Live Stats</div>
+<section class="card stats">
+ <div class="statsTop">
+  <div>
+    <div class="statsTitle">📡 Live market snapshot</div>
+    <div class="statsSub">Powered by DexScreener • updates automatically</div>
+  </div>
+
+  <div class="statsActions">
+    <div class="toggle" role="tablist" aria-label="Stats source">
+      <button class="tbtn active" type="button" data-view="synced" aria-selected="true">Synced</button>
+      <button class="tbtn" type="button" data-view="pump" aria-selected="false">Pump</button>
+      <button class="tbtn" type="button" data-view="ray" aria-selected="false">Ray</button>
+    </div>
+
+    <a class="pill" id="statsDexLink" href="https://dexscreener.com/" target="_blank" rel="noreferrer">
+      View on DexScreener ↗
+    </a>
+  </div>
+</div>
+
+
+  <div class="statsGrid">
+    <div class="statBox">
+      <div class="statLabel">Price</div>
+      <div class="statValue" id="statPrice"><span class="shimmer">Loading…</span></div>
+      <div class="statHint" id="statPair">Pair: —</div>
+    </div>
+
+    <div class="statBox">
+      <div class="statLabel">Liquidity</div>
+      <div class="statValue" id="statLiquidity"><span class="shimmer">Loading…</span></div>
+      <div class="statHint">Total pool liquidity</div>
+    </div>
+
+    <div class="statBox">
+      <div class="statLabel">24h Volume</div>
+      <div class="statValue" id="statVol24"><span class="shimmer">Loading…</span></div>
+      <div class="statHint">Trading volume (24h)</div>
+    </div>
+
+    <div class="statBox">
+      <div class="statLabel">24h Change</div>
+      <div class="statValue" id="statChange"><span class="shimmer">Loading…</span></div>
+      <div class="statHint" id="statUpdated">Updated: —</div>
+    </div>
+
+    <div class="statBox">
+      <div class="statLabel">Market Cap / FDV</div>
+      <div class="statValue" id="statMcap"><span class="shimmer">Loading…</span></div>
+      <div class="statHint">DexScreener field</div>
+    </div>
+  </div>
+
+  <div class="statsFoot" id="statsStatus">
+    Loading live data…
+  </div>
+</section>
+
+
+<!-- ROADMAP TEASER (MYSTERY MODULES) -->
+<div class="sectionTitle" id="roadmap">What We’re Building</div>
+<section class="card roadmap">
+
+  <div class="roadTop">
+  <div>
+    <div class="roadTitle">🧭 What’s taking shape</div>
+    <div class="roadSub">
+      A new chapter is taking shape. Explore what is live, what is being built, and what is coming next.
+      <span class="muted">• click a module to preview</span>
+    </div>
+  </div>
+
+  <div class="roadActions">
+    <a class="btn primary" href="https://discord.gg/7mZ2JP87JS" target="_blank" rel="noreferrer">💬 Build with us</a>
+    <a class="btn" href="https://x.com/LetEveryOneWin" target="_blank" rel="noreferrer">𝕏 Updates ↗</a>
+  </div>
+</div>
+
+
+ <div class="roadBar">
+  <div class="roadBarFill" id="roadBarFill" style="width: 38%;"></div>
+</div>
+<div class="roadBarMeta">
+  <span id="roadPhase">Phase: Foundations</span>
+  <span class="muted" id="roadStatus">Status: online</span>
+</div>
+<div class="moduleGrid" id="moduleGrid">
+<!-- ACTIVE -->
+<button class="module active" type="button"
+  data-code="MODULE-01"
+  data-phase="Foundations"
+  data-phaseLabel="Phase 1 — Foundation & Tokenomics"
+  data-time="Q1 2026"
+  data-status="online"
+  data-progress="38"
+  data-desc="Base layer is live: routing, link hub, live stats, verified endpoints."
+  data-short="The foundation is live: clarity, navigation, verification, live market data."
+  data-long="This is the base layer WinLEW is built on: a clean public home, a verified link hub, contract + pool references, and synced live stats. Everything is designed to be easy to verify, hard to spoof, and fast to understand — so newcomers don’t get lost and the community always has a source of truth."
+  data-points="Verified contract + pool references|Copy-to-clipboard actions|Synced Pump/Ray stats toggle|Official link hub (no spam)|Stable layout + mobile-ready UI"
+  data-link="/modules/core-infrastructure.html"
+>
+  <div class="moduleTop">
+    <div class="moduleTag on">LIVE</div>
+    <div class="moduleCode">Foundation</div>
+  </div>
+  <h3><span class="mIcon" aria-hidden="true">⚙️</span> Core Infrastructure</h3>
+  <p>Routing, link hub, live stats, verified endpoints — the base layer.</p>
+
+  <div class="moduleLine"></div>
+  <div class="moduleMeta">
+    <span class="dot on"></span> Live features visible
+    <span class="muted">• stability-first</span>
+  </div>
+</button>
+
+<!-- WARMING -->
+<button class="module warming" type="button"
+  data-code="MODULE-02"
+  data-phase="Core Infrastructure"
+  data-phaseLabel="Phase 2 — Core Infrastructure"
+  data-time="Q2 2026"
+  data-status="warming"
+  data-progress="46"
+  data-desc="Contribution tracking + reward logic calibration. Guardrails first."
+  data-short="Building the rails: tracking, scoring, reward rules — with guardrails."
+  data-long="This phase turns WinLEW from a public site into a working system. We’re wiring up contribution signals (participation, consistency, skill), calibrating reward logic, and adding anti-abuse guardrails. The goal: rewards go to real humans, not scripts — and the system stays sustainable."
+  data-points="Contribution signal tracking (skill + consistency)|Reward logic calibration + throttles|Anti-farm / anti-bot guardrails|Transparency logs + verifiable rules|Early dashboard hooks"
+  data-link="/modules/proof-of-value-engine.html"
+>
+  <div class="moduleTop">
+    <div class="moduleTag warm">IN BUILD</div>
+    <div class="moduleCode">Engine</div>
+  </div>
+  <h3><span class="mIcon" aria-hidden="true">🧠</span> Proof of Value Engine</h3>
+  <p>Contribution tracking — rewards tied to action, not wallet size.</p>
+
+  <div class="moduleLine"></div>
+  <div class="moduleMeta">
+    <span class="dot warm"></span> In calibration
+    <span class="muted">• guardrails enabled</span>
+  </div>
+</button>
+
+<!-- LOCKED -->
+<button class="module locked" type="button"
+  data-code="MODULE-03"
+  data-phase="Proof of Value"
+  data-phaseLabel="Phase 3 — Engagement & Mechanism Rollout"
+  data-time="Q3 2026"
+  data-status="locked"
+  data-progress="58"
+  data-desc="Quests, streaks, seasons. Earn access by consistency."
+  data-short="Quests, streaks, seasons — progression that rewards consistency."
+  data-long="This is where WinLEW starts to feel like a real game loop: complete quests, build streaks, climb seasonal ladders, and unlock access based on consistency and skill — not wallet size. Designed to be fun, trackable, and resistant to low-effort farming."
+  data-points="Quest system + milestone unlocks|Streak rewards (anti-spam tuned)|Seasonal leagues + ladders|Skill brackets (fair competition)|Access tiers + role gates"
+  data-link="/modules/quests-progression.html"
+>
+  <div class="moduleTop">
+    <div class="moduleTag lock">LOCKED</div>
+    <div class="moduleCode">Progression</div>
+  </div>
+  <h3><span class="mIcon" aria-hidden="true">🎯</span> Quests & Progression</h3>
+  <p>Skill checks, streaks, seasons — earn status through consistency.</p>
+
+  <div class="moduleLine"></div>
+  <div class="moduleMeta">
+    <span class="dot lock"></span> Access pending
+    <span class="muted">• staged rollout</span>
+  </div>
+</button>
+
+<!-- LOCKED -->
+<button class="module locked" type="button"
+  data-code="MODULE-04"
+  data-phase="Proof of Value"
+  data-phaseLabel="Phase 3 — Engagement & Mechanism Rollout"
+  data-time="Q4 2026"
+  data-status="locked"
+  data-progress="66"
+  data-desc="Interactive loops designed to reward knowledge. Anti-farm checks included."
+  data-short="Interactive loops that reward knowledge — not spam."
+  data-long="This is where WinLEW becomes a skill-first playground: trivia, mini-games, and challenge rounds that pay out based on correctness, consistency, and contribution. Built with anti-farm checks so rewards go to humans, not scripts — with throttles to protect the pool and keep the economy healthy."
+  data-points="Timed rounds + streak logic|Anti-farm & anti-bot guardrails|Seasonal ladders + skill brackets|Reward throttles to protect the pool|Fair-play rules + transparency"
+  data-link="/modules/games-trivia.html"
+>
+  <div class="moduleTop">
+    <div class="moduleTag lock">LOCKED</div>
+    <div class="moduleCode">Play</div>
+  </div>
+  <h3><span class="mIcon" aria-hidden="true">🕹️</span> Games & Trivia Layer</h3>
+  <p>Interactive engagement loops designed to reward knowledge and focus.</p>
+
+  <div class="moduleLine"></div>
+  <div class="moduleMeta">
+    <span class="dot lock"></span> Internal build
+    <span class="muted">• anti-farm checks</span>
+  </div>
+</button>
+
+<!-- COMING -->
+<button class="module coming" type="button"
+  data-code="MODULE-05"
+  data-phase="Utility Expansion"
+  data-phaseLabel="Phase 4 — Expansion & Sustainability"
+  data-time="2027+"
+  data-status="coming"
+  data-progress="78"
+  data-desc="Tools + integrations that plug into the ecosystem over time."
+  data-short="Utility tools that expand the ecosystem: dashboards, bots, integrations."
+  data-long="This module is about real utility: tools people actually use. Think dashboards, automated notifications, contribution tools, and integrations that make participation easier — while keeping the project transparent, verifiable, and sustainable long-term."
+  data-points="Dashboard features + visibility tools|Automation + notifications|Ecosystem integrations|Sustainability levers (caps/limits)|Optional partner modules"
+  data-link="/modules/utility-expansion.html"
+>
+  <div class="moduleTop">
+    <div class="moduleTag soon">COMING SOON</div>
+    <div class="moduleCode">Utility</div>
+  </div>
+  <h3><span class="mIcon" aria-hidden="true">🧰</span> Utility Expansion</h3>
+  <p>Tools & integrations that plug into the ecosystem over time.</p>
+
+  <div class="moduleLine"></div>
+  <div class="moduleMeta">
+    <span class="dot soon"></span> Coming online
+    <span class="muted">• long-term utility</span>
+  </div>
+</button>
+
+<!-- COMING -->
+<button class="module coming" type="button"
+  data-code="MODULE-06"
+  data-phase="Community Ops"
+  data-phaseLabel="Phase 4 — Expansion & Sustainability"
+  data-time="2027+"
+  data-status="coming"
+  data-progress="86"
+  data-desc="Roles, verification, events, coordination. Organized growth."
+  data-short="Ops layer: roles, verification, events, and organized community growth."
+  data-long="This is the coordination layer: structured events, verification systems, role gates, and community operations that keep WinLEW organized as it grows. The goal is scalable community-first growth — not chaos."
+  data-points="Verification + role gates|Events + seasonal formats|Contributor recognition|Community coordination tooling|Partner/community ops playbooks"
+  data-link="/modules/community-ops.html"
+>
+  <div class="moduleTop">
+    <div class="moduleTag soon">COMING SOON</div>
+    <div class="moduleCode">Sustainability</div>
+  </div>
+  <h3><span class="mIcon" aria-hidden="true">🧩</span> Community Ops</h3>
+  <p>Roles, verification, coordinated events — organized growth.</p>
+
+  <div class="moduleLine"></div>
+  <div class="moduleMeta">
+    <span class="dot soon"></span> Preparing deployment
+    <span class="muted">• community-first</span>
+  </div>
+</button>
+</div>
+
+
+
+<!-- Small line under the grid that updates on click -->
+<div class="roadPick" id="roadPick">
+  <div style="display:flex; align-items:center; justify-content:space-between; gap:10px; flex-wrap:wrap;">
+    <div>
+      <div style="font-weight:950;">
+        Selected: <span class="glow" id="pickCode">Core Infrastructure</span>
+        <span class="muted" id="pickPhase">• Foundations</span>
+      </div>
+      <div class="muted" id="pickShort" style="margin-top:6px;">—</div>
+    </div>
+
+    <a class="btn" id="pickLink" href="#" style="display:none;">Open module ↗</a>
+  </div>
+
+  <div id="pickLong" style="margin-top:10px; line-height:1.65; color:var(--muted);"></div>
+
+  <ul id="pickPoints" style="margin:10px 0 0; padding-left:18px; color:var(--muted); line-height:1.6;"></ul>
+</div>
+
+
+<br>
+  <details class="roadMore">
+    <summary>
+      <span>🔍 What “Proof of Value” means here</span>
+      <span class="summaryHint">tap to expand</span>
+    </summary>
+    <div class="roadExplain">
+      Proof of Value is a culture + system: you earn recognition and access by learning, contributing,
+      and showing up consistently — not by flexing wallet size.
+      <div style="margin-top:10px; display:flex; gap:10px; flex-wrap:wrap;">
+        <a class="btn ghost" href="#what">Read the mission</a>
+        <a class="btn" href="#links">Open the link hub</a>
+      </div>
+    </div>
+  </details>
+
+</section>
+
+
+
+    <!-- WHAT -->
+    <div class="sectionTitle" id="what">What is WinLEW?</div>
+    <section class="grid3">
+      <div class="card tile">
+        <h3>🧠 Earn by contribution</h3>
+        <p>We reward participation — learning, playing, and showing up consistently. Proof of Value is about action, not clout.</p>
+      </div>
+      <div class="card tile">
+        <h3>🛠️ Utility on purpose</h3>
+        <p>Trivia + games + community tools designed to build momentum without fake hype.</p>
+      </div>
+      <div class="card tile">
+        <h3>🤝 Community-first growth</h3>
+        <p>Not chasing whales — building with people who stick around, help, and ship.</p>
+      </div>
+    </section>
+
+    <!-- DOMAIN -->
+    <div class="sectionTitle">Simplified discovery</div>
+    <section class="card domain">
+      <div>
+        <div style="font-weight:950; font-size:16px;">🌐 Domain: <span class="glow">winlew.token</span></div>
+        <p class="muted" style="margin:10px 0 0; line-height:1.65;">
+          Instead of pasting long addresses, you can type <strong>winlew.token</strong> into your explorer to find the token faster.
+          Cleaner onboarding. Less friction.
+        </p>
+        <div style="margin-top:12px; display:flex; gap:10px; flex-wrap:wrap;">
+          <a class="btn" href="https://solscan.io/token/DnrcdQVH7fdbmm4EyD7LjT9mNNozF5HuWMeKcpvjpump" target="_blank" rel="noreferrer">View on Solscan ↗</a>
+          <a class="btn ghost" href="#contract">Back to Contracts</a>
+        </div>
+      </div>
+      <img src="images/solscan-domain.png" alt="WinLEW Domain Name (solscan-domain)" />
+    </section>
+
+    <!-- LINK HUB -->
+    <div class="sectionTitle" id="links">Official Link Hub</div>
+    <section class="card hub">
+      <div class="hubIntro">
+        <div>
+          <div style="font-weight:950; font-size:16px;">Everything organized — no link spam.</div>
+          <p>Expand a category to find what you need. Fast, clean, and mobile-friendly.</p>
+        </div>
+        <div style="display:flex; gap:10px; flex-wrap:wrap;">
+          <a class="btn primary" href="https://discord.gg/7mZ2JP87JS" target="_blank" rel="noreferrer">💬 Join Discord ↗</a>
+          <a class="btn" href="https://x.com/LetEveryOneWin" target="_blank" rel="noreferrer">𝕏 Token ↗</a>
+        </div>
+      </div>
+
+      <div style="display:flex; flex-direction:column; gap:10px; margin-top:12px;">
+
+        <details open>
+          <summary>
+            <span>📊 Charts & Trackers</span>
+            <span class="summaryHint">Dex • Gecko • CMC</span>
+          </summary>
+          <div class="linkGrid">
+            <a class="linkBtn" href="https://dexscreener.com/solana/h3hoytv5tg6a2uzqsjhncidgwcwx4h3kdnewfjmlmgfg" target="_blank" rel="noreferrer">
+              <div>📈 DexScreener <small>(Pump.fun)</small></div><div>↗</div>
+            </a>
+            <a class="linkBtn" href="https://dexscreener.com/solana/5nTz6Cq7U54TArLEFMgFUatcZXh5NG9BVrecqMrJ92Lx" target="_blank" rel="noreferrer">
+              <div>📊 DexScreener <small>(Raydium)</small></div><div>↗</div>
+            </a>
+            <a class="linkBtn" href="https://www.geckoterminal.com/solana/pools/5nTz6Cq7U54TArLEFMgFUatcZXh5NG9BVrecqMrJ92Lx" target="_blank" rel="noreferrer">
+              <div>🦎 GeckoTerminal <small>(Tracking)</small></div><div>↗</div>
+            </a>
+            <a class="linkBtn" href="https://coinmarketcap.com/dexscan/solana/H3HoYtV5tg6a2UZqSJhnCidgWcwX4h3KdNewfJMLMgfg/" target="_blank" rel="noreferrer">
+              <div>🌐 CoinMarketCap <small>(Dexscan)</small></div><div>↗</div>
+            </a>
+          </div>
+        </details>
+
+        <details>
+          <summary>
+            <span>🧩 Contracts & Verification</span>
+            <span class="summaryHint">Solscan • RugCheck</span>
+          </summary>
+          <div class="linkGrid">
+            <a class="linkBtn" href="https://solscan.io/token/DnrcdQVH7fdbmm4EyD7LjT9mNNozF5HuWMeKcpvjpump" target="_blank" rel="noreferrer">
+              <div>🧩 Token Contract <small>(Solscan)</small></div><div>↗</div>
+            </a>
+            <a class="linkBtn" href="https://solscan.io/account/H3HoYtV5tg6a2UZqSJhnCidgWcwX4h3KdNewfJMLMgfg" target="_blank" rel="noreferrer">
+              <div>🧩 Pump.fun Account <small>(Solscan)</small></div><div>↗</div>
+            </a>
+            <a class="linkBtn" href="https://solscan.io/account/5nTz6Cq7U54TArLEFMgFUatcZXh5NG9BVrecqMrJ92Lx" target="_blank" rel="noreferrer">
+              <div>🧩 Raydium Pool <small>(Solscan)</small></div><div>↗</div>
+            </a>
+            <a class="linkBtn" href="https://rugcheck.xyz/tokens/DnrcdQVH7fdbmm4EyD7LjT9mNNozF5HuWMeKcpvjpump" target="_blank" rel="noreferrer">
+              <div>🛡️ RugCheck <small>(Risk view)</small></div><div>↗</div>
+            </a>
+          </div>
+        </details>
+
+        <details>
+          <summary>
+            <span>🧑‍🚀 Buy / Swap / Liquidity</span>
+            <span class="summaryHint">Pump • Raydium</span>
+          </summary>
+          <div class="linkGrid">
+            <a class="linkBtn" href="https://pump.fun/coin/DnrcdQVH7fdbmm4EyD7LjT9mNNozF5HuWMeKcpvjpump" target="_blank" rel="noreferrer">
+              <div>🧑‍🚀 Buy <small>(Pump.fun)</small></div><div>↗</div>
+            </a>
+            <a class="linkBtn" href="https://raydium.io/swap/?inputMint=sol&outputMint=DnrcdQVH7fdbmm4EyD7LjT9mNNozF5HuWMeKcpvjpump" target="_blank" rel="noreferrer">
+              <div>💱 Swap <small>(Raydium)</small></div><div>↗</div>
+            </a>
+            <a class="linkBtn" href="https://raydium.io/liquidity/increase/?mode=add&pool_id=5nTz6Cq7U54TArLEFMgFUatcZXh5NG9BVrecqMrJ92Lx" target="_blank" rel="noreferrer">
+              <div>🤝 Add Liquidity <small>(Raydium)</small></div><div>↗</div>
+            </a>
+          </div>
+        </details>
+
+        <details>
+          <summary>
+            <span>🐾 Community</span>
+            <span class="summaryHint">Discord • X • LewCrew</span>
+          </summary>
+          <div class="linkGrid">
+            <a class="linkBtn" href="https://discord.gg/7mZ2JP87JS" target="_blank" rel="noreferrer">
+              <div>💬 Discord <small>(Join)</small></div><div>↗</div>
+            </a>
+            <a class="linkBtn" href="https://x.com/WinLewToken" target="_blank" rel="noreferrer">
+              <div>𝕏 Faucet <small>(@WinLewToken)</small></div><div>↗</div>
+            </a>
+            <a class="linkBtn" href="https://x.com/LetEveryOneWin" target="_blank" rel="noreferrer">
+              <div>𝕏 Token <small>(@LetEveryOneWin)</small></div><div>↗</div>
+            </a>
+            <a class="linkBtn" href="https://x.com/LewSales" target="_blank" rel="noreferrer">
+              <div>𝕏 Developer <small>(@LewSales)</small></div><div>↗</div>
+            </a>
+            <a class="linkBtn" href="https://x.com/i/communities/1890899109684683068" target="_blank" rel="noreferrer">
+              <div>🐾 LewCrew <small>(𝕏 Community)</small></div><div>↗</div>
+            </a>
+            <a class="linkBtn" href="https://t.me/LetsEveryOneWin" target="_blank" rel="noreferrer">
+              <div>📢 Telegram <small>(Closed chat)</small></div><div>↗</div>
+            </a>
+          </div>
+        </details>
+
+        <details>
+          <summary>
+            <span>🧪 Services & Tools</span>
+            <span class="summaryHint">Bots • Verify • Health</span>
+          </summary>
+          <div class="linkGrid">
+            <a class="linkBtn" href="/discord-bots/" target="_blank" rel="noreferrer">
+              <div>🔗 Services <small>(Discord bots)</small></div><div>↗</div>
+            </a>
+            <a class="linkBtn" href="/health/" target="_blank" rel="noreferrer">
+              <div>🔗 Health <small>(Status)</small></div><div>↗</div>
+            </a>
+            <a class="linkBtn" href="/verify/" target="_blank" rel="noreferrer">
+              <div>🔗 Verification <small>(Roles)</small></div><div>↗</div>
+            </a>
+            <a class="linkBtn" href="https://winlew.co/GeoAgora" target="_blank" rel="noreferrer">
+              <div>🏪 GeoAgora <small>(Under construction)</small></div><div>↗</div>
+            </a>
+          </div>
+        </details>
+
+      </div>
+    </section>
+
+    <footer>
+      <div>Built for clarity. Built for community. Built to ship — now with consolidated first-party routes.</div>
+      <div style="margin-top:6px;">© <span id="year"></span> WinLEW • <span class="glow">#LetsEveryOneWin</span></div>
+    </footer>
+
+  </div>
+<script>
+  // Year
+  document.getElementById("year").textContent = new Date().getFullYear();
+
+  // Copy buttons (multiple)
+  document.querySelectorAll(".copyBtn").forEach(btn => {
+    btn.addEventListener("click", async () => {
+      const text = btn.getAttribute("data-copy") || "";
+      if (!text) return;
+
+      const original = btn.textContent;
+      try {
+        await navigator.clipboard.writeText(text);
+        btn.textContent = "Copied ✅";
+      } catch (e) {
+        btn.textContent = "Copy failed";
+      }
+      setTimeout(() => (btn.textContent = original), 1400);
+    });
+  });
+// ===== Live Stats (DexScreener) with Pump/Ray/Synced toggle =====
+  const WINLEW_TOKEN = "DnrcdQVH7fdbmm4EyD7LjT9mNNozF5HuWMeKcpvjpump";
+  const PUMP_PAIR_ADDR = "H3HoYtV5tg6a2UZqSJhnCidgWcwX4h3KdNewfJMLMgfg";
+  const RAY_PAIR_ADDR  = "5nTz6Cq7U54TArLEFMgFUatcZXh5NG9BVrecqMrJ92Lx";
+  const DS_ENDPOINT = `https://api.dexscreener.com/latest/dex/tokens/${WINLEW_TOKEN}`;
+
+  let CURRENT_VIEW = "synced"; // "synced" | "pump" | "ray"
+
+  const el = (id) => document.getElementById(id);
+  const num = (x) => { const n = Number(x); return isFinite(n) ? n : 0; };
+
+  function fmtUSD(n){
+    const v = Number(n);
+    if (!isFinite(v)) return "—";
+    if (v >= 1e9) return "$" + (v/1e9).toFixed(2) + "B";
+    if (v >= 1e6) return "$" + (v/1e6).toFixed(2) + "M";
+    if (v >= 1e3) return "$" + (v/1e3).toFixed(2) + "K";
+    if (v < 0.01) return "$" + v.toFixed(8).replace(/0+$/,'').replace(/\.$/,'');
+    return "$" + v.toFixed(6).replace(/0+$/,'').replace(/\.$/,'');
+  }
+
+  function fmtPct(n){
+    const v = Number(n);
+    if (!isFinite(v)) return "—";
+    const sign = v > 0 ? "+" : "";
+    return `${sign}${v.toFixed(2)}%`;
+  }
+
+  function pickByAddress(pairs, addr){
+    if (!Array.isArray(pairs)) return null;
+    return pairs.find(p => (p?.pairAddress || "").toLowerCase() === addr.toLowerCase()) || null;
+  }
+
+  function pickBestFallback(pairs, dexHint){
+    if (!Array.isArray(pairs) || pairs.length === 0) return null;
+    const filtered = dexHint
+      ? pairs.filter(p => String(p?.dexId || "").toLowerCase().includes(dexHint))
+      : pairs;
+
+    const list = filtered.length ? filtered : pairs;
+
+    return list.slice().sort((a,b) => {
+      const la = num(a?.liquidity?.usd), lb = num(b?.liquidity?.usd);
+      if (lb !== la) return lb - la;
+      return num(b?.volume?.h24) - num(a?.volume?.h24);
+    })[0];
+  }
+
+  function setToggle(view){
+    CURRENT_VIEW = view;
+
+    document.querySelectorAll(".tbtn").forEach(b => {
+      const on = b.getAttribute("data-view") === view;
+      b.classList.toggle("active", on);
+      b.setAttribute("aria-selected", on ? "true" : "false");
+    });
+
+    // refresh instantly on toggle
+    loadStats(true);
+  }
+
+  function applyUI({ priceUsd, liquidityUsd, vol24, chg24, mcText, dexUrl, pairLine, footerHtml }){
+    el("statPrice").textContent = priceUsd != null ? fmtUSD(priceUsd) : "—";
+    el("statLiquidity").textContent = liquidityUsd != null ? fmtUSD(liquidityUsd) : "—";
+    el("statVol24").textContent = vol24 != null ? fmtUSD(vol24) : "—";
+    el("statMcap").textContent = mcText || "—";
+
+    const changeEl = el("statChange");
+    changeEl.textContent = chg24 != null ? fmtPct(chg24) : "—";
+    changeEl.classList.remove("good","bad");
+    if (Number(chg24) > 0) changeEl.classList.add("good");
+    if (Number(chg24) < 0) changeEl.classList.add("bad");
+
+    el("statsDexLink").href = dexUrl || "https://dexscreener.com/";
+    el("statPair").textContent = pairLine || "Pair: —";
+
+    const now = new Date();
+    el("statUpdated").textContent = `Updated: ${now.toLocaleTimeString()}`;
+
+    el("statsStatus").innerHTML = footerHtml || "Live stats loaded. Auto-refresh every 30s.";
+  }
+
+  async function loadStats(fromToggle=false){
+    const status = el("statsStatus");
+    try{
+      if (!fromToggle) status.textContent = "Loading live data…";
+
+      const res = await fetch(DS_ENDPOINT, { cache: "no-store" });
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      const data = await res.json();
+      const pairs = Array.isArray(data?.pairs) ? data.pairs : [];
+
+      // Known pairs
+      const pPump = pickByAddress(pairs, PUMP_PAIR_ADDR) || pickBestFallback(pairs, "pump");
+      const pRay  = pickByAddress(pairs, RAY_PAIR_ADDR)  || pickBestFallback(pairs, "raydium");
+
+      // helper to compute per-pair stats safely
+      function statsFromPair(p){
+        if (!p) return null;
+        const priceUsd = isFinite(Number(p?.priceUsd)) ? Number(p.priceUsd) : null;
+        const liquidityUsd = isFinite(Number(p?.liquidity?.usd)) ? Number(p.liquidity.usd) : null;
+        const vol24 = isFinite(Number(p?.volume?.h24)) ? Number(p.volume.h24) : null;
+        const chg24 = isFinite(Number(p?.priceChange?.h24)) ? Number(p.priceChange.h24) : null;
+        const marketCap = isFinite(Number(p?.marketCap)) ? Number(p.marketCap) : null;
+        const fdv = isFinite(Number(p?.fdv)) ? Number(p.fdv) : null;
+        const mcText = marketCap != null ? fmtUSD(marketCap) : (fdv != null ? fmtUSD(fdv) : "—");
+        return { priceUsd, liquidityUsd, vol24, chg24, mcText, url: p?.url || null, dexId: p?.dexId || "dex" };
+      }
+
+      const sPump = statsFromPair(pPump);
+      const sRay  = statsFromPair(pRay);
+
+      // SYNCHED mode = Price preferred Ray → Pump, Vol = sum, Liq = max, Change = from higher vol pair
+      if (CURRENT_VIEW === "synced"){
+        const priceSource = (sRay?.priceUsd != null) ? "Raydium" : (sPump?.priceUsd != null ? "Pump.fun" : "—");
+
+        const priceUsd =
+          (sRay?.priceUsd != null) ? sRay.priceUsd :
+          (sPump?.priceUsd != null) ? sPump.priceUsd :
+          null;
+
+        const liquidityUsd = Math.max(num(sPump?.liquidityUsd), num(sRay?.liquidityUsd)) || null;
+        const vol24 = (num(sPump?.vol24) + num(sRay?.vol24)) || null;
+
+        // choose change from the higher volume source
+        const chgFrom = (num(sRay?.vol24) >= num(sPump?.vol24)) ? sRay : sPump;
+        const chg24 = (chgFrom && chgFrom.chg24 != null) ? chgFrom.chg24 : null;
+
+        // mcap/fdv max across both
+        const mcapMax = Math.max(num(pPump?.marketCap), num(pRay?.marketCap)) || 0;
+        const fdvMax  = Math.max(num(pPump?.fdv), num(pRay?.fdv)) || 0;
+        const mcText  = mcapMax ? fmtUSD(mcapMax) : (fdvMax ? fmtUSD(fdvMax) : "—");
+
+        const dexUrl =
+          (priceSource === "Raydium" && sRay?.url) ? sRay.url :
+          (priceSource === "Pump.fun" && sPump?.url) ? sPump.url :
+          (sRay?.url || sPump?.url || "https://dexscreener.com/");
+
+        applyUI({
+          priceUsd, liquidityUsd, vol24, chg24, mcText, dexUrl,
+          pairLine: `Mode: Synced • Price: ${priceSource} • Vol: Pump+Ray • Liquidity: max(Pump, Ray)`,
+          footerHtml: `
+            Live stats loaded. Auto-refresh every 30s.
+            <span style="opacity:.9">• Pump 24h: ${fmtUSD(sPump?.vol24)} • Liq: ${fmtUSD(sPump?.liquidityUsd)}</span>
+            <span style="opacity:.9">• Ray 24h: ${fmtUSD(sRay?.vol24)} • Liq: ${fmtUSD(sRay?.liquidityUsd)}</span>
+          `
+        });
+        return;
+      }
+
+      // PUMP mode
+      if (CURRENT_VIEW === "pump"){
+        const dexUrl = sPump?.url || "https://dexscreener.com/";
+        applyUI({
+          priceUsd: sPump?.priceUsd ?? null,
+          liquidityUsd: sPump?.liquidityUsd ?? null,
+          vol24: sPump?.vol24 ?? null,
+          chg24: sPump?.chg24 ?? null,
+          mcText: sPump?.mcText || "—",
+          dexUrl,
+          pairLine: "Mode: Pump.fun • Using Pump pair metrics only",
+          footerHtml: `Showing Pump only. <span style="opacity:.9">• Ray data ignored in this view.</span>`
+        });
+        return;
+      }
+
+      // RAY mode
+      if (CURRENT_VIEW === "ray"){
+        const dexUrl = sRay?.url || "https://dexscreener.com/";
+        applyUI({
+          priceUsd: sRay?.priceUsd ?? null,
+          liquidityUsd: sRay?.liquidityUsd ?? null,
+          vol24: sRay?.vol24 ?? null,
+          chg24: sRay?.chg24 ?? null,
+          mcText: sRay?.mcText || "—",
+          dexUrl,
+          pairLine: "Mode: Raydium • Using Raydium pool metrics only",
+          footerHtml: `Showing Ray only. <span style="opacity:.9">• Pump data ignored in this view.</span>`
+        });
+        return;
+      }
+
+    } catch(err){
+      console.error(err);
+      el("statPrice").textContent = "—";
+      el("statLiquidity").textContent = "—";
+      el("statVol24").textContent = "—";
+      el("statChange").textContent = "—";
+      el("statMcap").textContent = "—";
+      el("statPair").textContent = "Mode: —";
+      el("statUpdated").textContent = "Updated: —";
+      el("statsDexLink").href = "https://dexscreener.com/";
+      status.textContent = "Couldn’t load live stats (temporary). Use DexScreener to verify.";
+    }
+  }
+
+  // Wire toggle buttons
+  document.querySelectorAll(".tbtn").forEach(btn => {
+    btn.addEventListener("click", () => setToggle(btn.getAttribute("data-view")));
+  });
+
+  // Initial + refresh loop
+  loadStats();
+  setInterval(() => loadStats(false), 30000);
+
+
+
+ // ===== Roadmap: clickable modules (with persistence) =====
+  (function(){
+    const grid = document.getElementById("moduleGrid");
+    if (!grid) return;
+
+    const bar = document.getElementById("roadBarFill");
+    const phase = document.getElementById("roadPhase");
+    const status = document.getElementById("roadStatus");
+    const pick = document.getElementById("roadPick");
+
+    const STORAGE_KEY = "winlew_roadmap_module";
+
+    function statusText(s){
+      const v = String(s || "").toLowerCase();
+      if (v === "online") return "Status: online";
+      if (v === "warming") return "Status: warming up";
+      if (v === "locked") return "Status: locked";
+      if (v === "coming") return "Status: coming online";
+      return "Status: updating";
+    }
+
+    function clampPct(n){
+      const v = Number(n);
+      if (!isFinite(v)) return 0;
+      return Math.max(0, Math.min(100, v));
+    }
+
+    function labelFromCard(card){
+  const code = card.getAttribute("data-code") || "section";
+  const title = (card.querySelector("h3")?.textContent || "").trim();
+  const short = card.getAttribute("data-short") || card.getAttribute("data-desc") || "";
+  const long = card.getAttribute("data-long") || "";
+  const pointsRaw = card.getAttribute("data-points") || "";
+  const points = pointsRaw ? pointsRaw.split("|").map(s => s.trim()).filter(Boolean) : [];
+  const link = card.getAttribute("data-link") || "";
+  const phaseLabel = card.getAttribute("data-phaseLabel") || card.getAttribute("data-phase") || "—";
+  const time = card.getAttribute("data-time") || "";
+  return { code, title, short, long, points, link, phaseLabel, time };
+}
+
+
+  function applySelection(card){
+  // highlight selected
+  grid.querySelectorAll(".module").forEach(m => m.classList.remove("selected"));
+  card.classList.add("selected");
+
+  // top bar + labels
+  const prog = clampPct(card.getAttribute("data-progress"));
+  const st = card.getAttribute("data-status") || "—";
+  const phaseLabel = card.getAttribute("data-phaseLabel") || card.getAttribute("data-phase") || "—";
+  const time = card.getAttribute("data-time") || "";
+
+  if (bar) bar.style.width = prog + "%";
+  if (status) status.textContent = statusText(st);
+  if (phase) phase.textContent = `Phase: ${phaseLabel}${time ? ` (${time})` : ""}`;
+
+  // pull module info
+  const info = labelFromCard(card); // { code,title,short,long,points,link,phaseLabel,time }
+
+  // Fill the existing UI (NO innerHTML wipe)
+  const pickCode = document.getElementById("pickCode");
+  const pickPhase = document.getElementById("pickPhase");
+  const pickShort = document.getElementById("pickShort");
+  const pickLong = document.getElementById("pickLong");
+  const pickPoints = document.getElementById("pickPoints");
+  const pickLink = document.getElementById("pickLink");
+
+  if (pickCode) pickCode.textContent = info.title;
+  if (pickPhase) pickPhase.textContent = `• ${info.phaseLabel}${info.time ? ` (${info.time})` : ""}`;
+
+  // short line (title + short desc)
+  if (pickShort) pickShort.textContent = info.short;
+
+  // long description
+  if (pickLong) pickLong.textContent = info.long || "";
+
+  // bullets
+  if (pickPoints){
+    pickPoints.innerHTML = ""; // clear
+    (info.points || []).slice(0, 4).forEach(p => {
+      const li = document.createElement("li");
+      li.textContent = p;
+      pickPoints.appendChild(li);
+    });
+  }
+
+  // link button
+  if (pickLink){
+    if (info.link){
+      pickLink.href = info.link;
+      pickLink.style.display = "";
+      pickLink.textContent = "Open module ↗";
+    } else {
+      pickLink.style.display = "none";
+      pickLink.href = "#";
+    }
+  }
+
+  // persist selection
+  try { localStorage.setItem(STORAGE_KEY, info.code); } catch(e) {}
+}
+
+    // click handlers
+    grid.querySelectorAll(".module").forEach(card => {
+      card.addEventListener("click", () => applySelection(card));
+      card.addEventListener("keydown", (e) => {
+        if (e.key === "Enter" || e.key === " ") {
+          e.preventDefault();
+          applySelection(card);
+        }
+      });
+    });
+
+    // restore selection
+    let restored = null;
+    try { restored = localStorage.getItem(STORAGE_KEY); } catch(e) {}
+    if (restored){
+      const found = Array.from(grid.querySelectorAll(".module"))
+        .find(m => (m.getAttribute("data-code") || "").toLowerCase() === restored.toLowerCase());
+      if (found) applySelection(found);
+      else applySelection(grid.querySelector(".module") || grid.firstElementChild);
+    } else {
+      // default: first module
+      applySelection(grid.querySelector(".module") || grid.firstElementChild);
+    }
+  })();
+
+
+
+</script>
+
+
+</body>
+</html>

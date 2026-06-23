@@ -1,0 +1,783 @@
+require('dotenv').config();
+
+if (globalThis.__WINLEW_QUIZ_STARTED) {
+  console.log('⚠️ Quiz already started — skipping duplicate launch.');
+  process.exit(0);
+}
+globalThis.__WINLEW_QUIZ_STARTED = true;
+
+const {
+  Client,
+  GatewayIntentBits,
+  ActionRowBuilder,
+  ButtonBuilder,
+  ButtonStyle,
+  EmbedBuilder,
+  PermissionsBitField,
+} = require('discord.js');
+
+const { getPool } = require('./questions');
+const { getSponsorPool } = require('./sponsor');
+const db = require('./db');
+const { commandInventory: quizCommandInventory } = require('./command-data.cjs');
+
+/* ───────────────────── CONFIG ───────────────────── */
+
+const TOKEN = process.env.DISCORD_TOKEN || process.env.DISCORD_BOT_TOKEN;
+if (!TOKEN) {
+  console.error('❌ DISCORD_TOKEN (or DISCORD_BOT_TOKEN) missing in .env');
+  process.exit(1);
+}
+
+const BASE_POINTS = Number(process.env.BASE_POINTS || 100);
+const SPONSOR_BASE_POINTS = Number(process.env.SPONSOR_BASE_POINTS || 125);
+
+const MULTIPLIER = { easy: 1, medium: 1.5, hard: 2.25 };
+const POINTS = {
+  easy: Math.round(BASE_POINTS * MULTIPLIER.easy),
+  medium: Math.round(BASE_POINTS * MULTIPLIER.medium),
+  hard: Math.round(BASE_POINTS * MULTIPLIER.hard),
+};
+
+const QUIZ_CHANNELS = (process.env.QUIZ_CHANNELS || '')
+  .split(',')
+  .map(s => s.trim())
+  .filter(Boolean);
+
+const QUIZ_TIME_MS = Number(process.env.QUIZ_TIME_MS || 15_000);
+const QUIZ_COOLDOWN_MS = Number(process.env.QUIZ_COOLDOWN_MS || 30_000);
+
+
+function formatPayoutRate(rate = db.getPayoutRate()) {
+  const amount = Number(rate || 0);
+  return `${amount} WinLEW for every 1 point`;
+}
+
+// Cycles (91-day quarters)
+const CYCLE_LENGTH_DAYS = Number(process.env.CYCLE_LENGTH_DAYS || 91);
+const CYCLE_EPOCH = process.env.CYCLE_EPOCH || null;
+
+/* ───────────────────── STATE ───────────────────── */
+
+const activeQuizzes = new Map(); // channelId -> quiz
+const lastQuizTime = new Map();  // channelId -> timestamp
+const lastClick = new Map();     // userId -> ms
+
+/* ───────────────────── INIT CYCLE CONFIG ───────────────────── */
+
+(function initCycleConfig() {
+  if (!CYCLE_EPOCH) return;
+  let epochMs = null;
+
+  if (/^\d+$/.test(CYCLE_EPOCH)) {
+    epochMs = Number(CYCLE_EPOCH);
+  } else {
+    const d = new Date(CYCLE_EPOCH);
+    if (!isNaN(d.getTime())) epochMs = d.getTime();
+  }
+
+  if (!epochMs) {
+    console.warn('[cycle] Invalid CYCLE_EPOCH; ignoring:', CYCLE_EPOCH);
+    return;
+  }
+
+  const did = db.setCycleEpochIfEmpty(epochMs, CYCLE_LENGTH_DAYS);
+  if (did) {
+    const cur = db.getCurrentCycle();
+    console.log(`[cycle] Configured epoch=${new Date(epochMs).toISOString()} lengthDays=${CYCLE_LENGTH_DAYS} current=${cur.id}`);
+  }
+})();
+
+/* ───────────────────── CLIENT ───────────────────── */
+
+const client = new Client({
+  intents: [GatewayIntentBits.Guilds],
+});
+
+/* ───────────────────── SAFETY ───────────────────── */
+
+process.on('unhandledRejection', err =>
+  console.error('UNHANDLED REJECTION:', err)
+);
+
+process.on('uncaughtException', err =>
+  console.error('UNCAUGHT EXCEPTION:', err)
+);
+
+/* ───────────────────── HELPERS ───────────────────── */
+
+async function safeReply(interaction, payload) {
+  if (interaction.deferred || interaction.replied) {
+    return interaction.editReply(payload);
+  }
+  return interaction.reply(payload);
+}
+
+function isAllowedChannel(channelId) {
+  return !QUIZ_CHANNELS.length || QUIZ_CHANNELS.includes(channelId);
+}
+
+function requireManageGuild(interaction) {
+  const perms = interaction.memberPermissions;
+  return perms && perms.has(PermissionsBitField.Flags.ManageGuild);
+}
+
+function isOnCooldown(channelId) {
+  const last = lastQuizTime.get(channelId) || 0;
+  return Date.now() - last < QUIZ_COOLDOWN_MS;
+}
+
+function cooldownRemainingMs(channelId) {
+  const last = lastQuizTime.get(channelId) || 0;
+  const remaining = QUIZ_COOLDOWN_MS - (Date.now() - last);
+  return Math.max(0, remaining);
+}
+
+function msToPretty(ms) {
+  const s = Math.ceil(ms / 1000);
+  if (s <= 0) return '0s';
+  if (s < 60) return `${s}s`;
+  const m = Math.floor(s / 60);
+  const r = s % 60;
+  return r ? `${m}m ${r}s` : `${m}m`;
+}
+
+function fmtDate(ms) {
+  return new Date(ms).toLocaleDateString(undefined, { year:'numeric', month:'short', day:'2-digit' });
+}
+
+function hasAnswerLeak(q) {
+  const txt = `${q?.q ?? ''}\n${(q?.choices || []).join('\n')}`;
+  return /answer\s*[:\-]/i.test(txt) || /\(correct\)/i.test(txt) || /✅|✔️|☑️/.test(txt);
+}
+
+function validatePool(pool, label) {
+  pool.forEach((q, i) => {
+    const okChoices = Array.isArray(q.choices) && q.choices.length === 4;
+    const okIndex = Number.isInteger(q.answerIndex) && q.answerIndex >= 0 && q.answerIndex <= 3;
+
+    if (!okChoices || !okIndex || typeof q.q !== 'string') {
+      console.warn(`⚠️ [${label}] malformed question #${i}`, {
+        q: q.q, choices: q.choices, answerIndex: q.answerIndex,
+      });
+    }
+
+    if (hasAnswerLeak(q)) {
+      console.warn(`⚠️ [${label}] possible ANSWER LEAK #${i}: "${q.q}"`);
+    }
+  });
+}
+
+function sanitizeText(s) {
+  if (typeof s !== 'string') return '';
+  return s
+    .replace(/\n?\s*(answer|correct answer)\s*[:\-].*$/i, '')
+    .replace(/^\s*[✅✔️☑️]\s*/g, '')
+    .replace(/\s*\(correct\)\s*/gi, '')
+    .replace(/\s*\[correct\]\s*/gi, '')
+    .replace(/\s*\*\s*$/g, '')
+    .trim();
+}
+
+function sanitizeQuestionForEmbed(q) {
+  return {
+    ...q,
+    q: sanitizeText(q.q),
+    choices: Array.isArray(q.choices) ? q.choices.map(sanitizeText) : [],
+  };
+}
+
+function shuffleQuestion(rawQuestion) {
+  const base = sanitizeQuestionForEmbed(rawQuestion);
+  const zipped = base.choices.map((choice, idx) => ({ choice, idx }));
+  for (let i = zipped.length - 1; i > 0; i -= 1) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [zipped[i], zipped[j]] = [zipped[j], zipped[i]];
+  }
+  return {
+    ...base,
+    choices: zipped.map(x => x.choice),
+    answerIndex: zipped.findIndex(x => x.idx === rawQuestion.answerIndex),
+  };
+}
+
+const recentQuestionKeys = new Map();
+
+function pickQuestion(pool, configKey, channelId) {
+  const recent = recentQuestionKeys.get(channelId) || [];
+  const enriched = pool.map((q, idx) => ({ q, idx, key: `${configKey}:${idx}` }));
+  const unseen = enriched.filter(item => !recent.includes(item.key));
+  const source = unseen.length ? unseen : enriched;
+  const picked = source[Math.floor(Math.random() * source.length)];
+  const nextRecent = [...recent, picked.key].slice(-12);
+  recentQuestionKeys.set(channelId, nextRecent);
+  return picked.q;
+}
+
+
+/* ───────────────────── READY ───────────────────── */
+
+client.once('clientReady', () => {
+  console.log(`✅ Logged in as ${client.user.tag}`);
+});
+
+/* ───────────────────── COMMANDS ───────────────────── */
+
+const handlers = {
+
+  async quizhelp(interaction) {
+    const sections = [];
+    const order = ['Quiz / Play', 'Leaderboards', 'Progress', 'Redeems', 'Admin / Cycle'];
+
+    sections.push('**Quiz Commands**');
+    sections.push('');
+
+    for (const category of order) {
+      const entries = quizCommandInventory.filter((entry) => entry.category === category);
+      if (!entries.length) continue;
+      sections.push(`**${category}**`);
+      for (const entry of entries) {
+        sections.push(`• \`${entry.path}\` — ${entry.description}${entry.audience === 'admin' ? ' (Manage Server)' : ''}`);
+      }
+      sections.push('');
+    }
+
+    sections.push(`💸 This cycle's payout is set to **${formatPayoutRate()}** — stack your points now and settle up at close.`);
+    return interaction.reply({ content: sections.join('\n').trim(), ephemeral: true });
+  },
+
+
+  async cycleinfo(interaction) {
+    const cur = db.getCurrentCycle();
+    const target = interaction.options.getUser('user');
+    const viewingOther = !!target && target.id !== interaction.user.id;
+
+    if (viewingOther && !requireManageGuild(interaction)) {
+      return interaction.reply({ content: '❌ You need **Manage Server** to view other users.', ephemeral: true });
+    }
+
+    const userId = target ? target.id : interaction.user.id;
+    const pts = db.getUserCyclePoints(userId, cur.id);
+
+    const msg = [
+      `📆 **Cycle ${cur.id}**`,
+      `• Window: **${fmtDate(cur.startMs)} → ${fmtDate(cur.endMs)}**`,
+      `• Length: **${Math.round((cur.endMs - cur.startMs) / (24*60*60*1000))} days**`,
+      '',
+      `⭐ ${target ? `<@${userId}>` : 'You'} have **${pts}** cycle points.`,
+      `💸 Estimated cycle payout: **${db.estimateWinlewForPoints(pts)} WinLEW** at this cycle's **${formatPayoutRate()}** rate.`,
+    ].join('\n');
+
+    return interaction.reply({ content: msg, ephemeral: true });
+  },
+
+  async cycleboard(interaction) {
+    await interaction.deferReply();
+    const cur = db.getCurrentCycle();
+    const top = db.topCycleUsers(cur.id, 10);
+    if (!top.length || !top.some(u => u.points > 0)) return interaction.editReply('No cycle scores yet.');
+
+    const lines = await Promise.all(
+      top.map(async (u, i) => {
+        const cached = interaction.guild.members.cache.get(u.userId) || null;
+        const member = cached || await interaction.guild.members.fetch(u.userId).catch(() => null);
+        return `**#${i + 1}** — ${member?.displayName ?? `<@${u.userId}>`}: **${u.points} pts**`;
+      })
+    );
+
+    return interaction.editReply(`📆 **Cycle ${cur.id} Leaderboard** (${fmtDate(cur.startMs)} → ${fmtDate(cur.endMs)})\n${lines.join('\n')}`);
+  },
+
+  async cycleclose(interaction) {
+    if (!requireManageGuild(interaction)) {
+      return interaction.reply({ content: '❌ You need **Manage Server** to close a cycle.', ephemeral: true });
+    }
+
+    const cur = db.getCurrentCycle();
+    const res = db.closeCycle(cur.id);
+    if (!res.ok) return interaction.reply({ content: `❌ ${res.error}`, ephemeral: true });
+
+    return interaction.reply({
+      content:
+        `✅ Closed **Cycle ${res.id}** (${fmtDate(res.startMs)} → ${fmtDate(res.endMs)})\n` +
+        `Created **${res.createdCount}** pending payout records at **${db.getPayoutRate()} WinLEW per point**.\n` +
+        `Use \`/cyclepayouts\` to list them.`,
+      ephemeral: false
+    });
+  },
+
+  async cyclepayouts(interaction) {
+    if (!requireManageGuild(interaction)) {
+      return interaction.reply({ content: '❌ You need **Manage Server** to view cycle payouts.', ephemeral: true });
+    }
+
+    await interaction.deferReply({ ephemeral: true });
+    const cycleId = interaction.options.getString('cycle') || db.getCurrentCycle().id;
+    const rows = db.listCyclePayouts(cycleId, 'pending', 25);
+
+    if (!rows.length) {
+      return interaction.editReply(`No pending payouts for **${cycleId}**.`);
+    }
+
+    const lines = rows.map(r => {
+      const when = new Date(r.ts).toLocaleString();
+      return `• **ID:** \`${r.id}\` — <@${r.userId}> — **${r.amount} pts** — **${r.winlewDue ?? db.estimateWinlewForPoints(r.amount)} WinLEW due** — _${when}_`;
+    });
+
+    return interaction.editReply(`💸 **Pending cycle payouts — ${cycleId}**\n${lines.join('\n')}`);
+  },
+
+  async redeemspending(interaction) {
+    if (!requireManageGuild(interaction)) {
+      return interaction.reply({ content: '❌ You need **Manage Server** to view pending redeems.', ephemeral: true });
+    }
+
+    await interaction.deferReply({ ephemeral: true });
+
+    const pending = db.listPendingRedemptions(25);
+    if (!pending.length) {
+      return interaction.editReply('✅ No pending redemption requests.');
+    }
+
+    const lines = pending.map((r) => {
+      const when = new Date(r.ts).toLocaleString();
+      const kind = r.kind === 'cycle_payout' ? `cycle:${r.cycleId}` : 'manual';
+      return `• **ID:** \`${r.id || 'missing-id'}\` — <@${r.userId}> — **${r.amount} pts** — **${r.winlewDue ?? db.estimateWinlewForPoints(r.amount)} WinLEW due** — _${kind}_ — _${when}_`;
+    });
+
+    return interaction.editReply(
+      `🧾 **Pending redeems** (latest ${pending.length})\n` +
+      lines.join('\n')
+    );
+  },
+
+  async markredeempaid(interaction) {
+    if (!requireManageGuild(interaction)) {
+      return interaction.reply({ content: '❌ You need **Manage Server** to mark redeems paid.', ephemeral: true });
+    }
+
+    const id = interaction.options.getString('id');
+    const winlew = interaction.options.getNumber('winlew');
+    const tx = interaction.options.getString('tx') || null;
+
+    if (!id || !Number.isFinite(winlew)) {
+      return interaction.reply({ content: 'Missing required inputs: id, winlew', ephemeral: true });
+    }
+
+    const res = db.markRedemptionPaidById({ id, winlewSent: winlew, tx });
+    if (!res.ok) {
+      return interaction.reply({ content: `❌ ${res.error}`, ephemeral: true });
+    }
+
+    const r = res.rec;
+    const msg = [
+      `✅ Marked redeem as **PAID**`,
+      `• ID: \`${r.id}\``,
+      `• User: <@${r.userId}>`,
+      `• Points: **${r.amount}**`,
+      r.kind === 'cycle_payout' ? `• Cycle: **${r.cycleId}**` : `• Kind: manual`,
+      `• WinLEW sent: **${winlew}**`,
+      `• Policy rate: **${db.getPayoutRate()} WinLEW per point**`,
+      tx ? `• TX: ${tx}` : null,
+    ].filter(Boolean).join('\n');
+
+    return interaction.reply({ content: msg, ephemeral: false });
+  },
+
+  async rejectredeem(interaction) {
+    if (!requireManageGuild(interaction)) {
+      return interaction.reply({ content: '❌ You need **Manage Server** to reject redeems.', ephemeral: true });
+    }
+
+    const id = interaction.options.getString('id');
+    const reason = interaction.options.getString('reason') || null;
+
+    if (!id) {
+      return interaction.reply({ content: 'Missing required input: id', ephemeral: true });
+    }
+
+    const res = db.rejectRedemptionById({ id, reason });
+    if (!res.ok) {
+      return interaction.reply({ content: `❌ ${res.error}`, ephemeral: true });
+    }
+
+    const r = res.rec;
+    const publicMsg =
+      r.kind === 'user_redeem'
+        ? `❌ Redeem rejected (**${r.amount}** pts refunded) — <@${r.userId}> — ID: \`${r.id}\``
+        : `❌ Cycle payout rejected (no refund; re-run cycle close if needed) — <@${r.userId}> — ID: \`${r.id}\``;
+
+    await interaction.reply({ content: publicMsg, ephemeral: false });
+
+    if (reason) {
+      try {
+        await interaction.followUp({ content: `Reason (ephemeral): ${reason}`, ephemeral: true });
+      } catch {}
+    }
+  },
+
+  async leaderboard(interaction) {
+    await interaction.deferReply();
+
+    const top = db.topUsers(10);
+    if (!top.length) return interaction.editReply('No scores yet.');
+
+    const lines = await Promise.all(
+      top.map(async (u, i) => {
+        const cached = interaction.guild.members.cache.get(u.userId) || null;
+        const member = cached || await interaction.guild.members.fetch(u.userId).catch(() => null);
+        return `**#${i + 1}** — ${member?.displayName ?? `<@${u.userId}>`}: **${u.points} pts**`;
+      })
+    );
+
+    return interaction.editReply(`🏆 **Leaderboard**\n${lines.join('\n')}`);
+  },
+
+  async sponsorboard(interaction) {
+    await interaction.deferReply();
+
+    const sponsor = interaction.options.getString('sponsor').toLowerCase();
+    const top = db.topSponsorUsers(sponsor, 10);
+
+    if (!top.some(u => u.sponsorPoints > 0)) {
+      return interaction.editReply(`No scores for **${sponsor.toUpperCase()}** yet.`);
+    }
+
+    const lines = await Promise.all(
+      top.map(async (u, i) => {
+        const cached = interaction.guild.members.cache.get(u.userId) || null;
+        const member = cached || await interaction.guild.members.fetch(u.userId).catch(() => null);
+        return `**#${i + 1}** — ${member?.displayName ?? `<@${u.userId}>`}: **${u.sponsorPoints} pts**`;
+      })
+    );
+
+    return interaction.editReply(`💠 **${sponsor.toUpperCase()} Leaderboard**\n${lines.join('\n')}`);
+  },
+
+  async mypoints(interaction) {
+    await interaction.deferReply({ ephemeral: true });
+
+    const u = db.getUser(interaction.user.id);
+    const cur = db.getCurrentCycle();
+    const cyclePts = db.getUserCyclePoints(interaction.user.id, cur.id);
+
+    const sponsorLines = Object.entries(u.sponsor || {}).map(
+      ([k, v]) => `• ${k.toUpperCase()}: ${v} pts`
+    );
+
+    return interaction.editReply(
+      `You have **${u.points}** points (redeemed: ${u.redeemed}).\n` +
+      `Current cycle (${cur.id}) points: **${cyclePts}**.\n` +
+      `Estimated cycle payout at close: **${db.estimateWinlewForPoints(cyclePts)} WinLEW**.\n\n` +
+      (sponsorLines.length ? `Sponsor breakdown:\n${sponsorLines.join('\n')}` : 'No sponsor points yet.')
+    );
+  },
+
+  async pastredeems(interaction) {
+    await interaction.deferReply({ ephemeral: true });
+
+    const redeems = db.listRedemptions(interaction.user.id);
+    if (!redeems.length) {
+      return interaction.editReply('No redemption history yet.');
+    }
+
+    const lines = redeems.slice(0, 15).map((r) => {
+      const when = new Date(r.ts).toLocaleString();
+      const status = (r.status || 'pending').toUpperCase();
+      const winlewSent = (typeof r.winlewSent === 'number') ? r.winlewSent : null;
+      const winlewPart = winlewSent !== null ? ` | WinLEW sent: **${winlewSent}**` : '';
+      const txPart = r.tx ? ` | tx: ${r.tx}` : '';
+      const idPart = r.id ? ` | id: \`${r.id}\`` : '';
+      const kindPart = r.kind === 'cycle_payout' ? ` | cycle: **${r.cycleId}**` : '';
+      return `• **${status}** — ${r.amount} pts${kindPart}${winlewPart}${txPart}${idPart} — _${when}_`;
+    });
+
+    return interaction.editReply(
+      `📜 **Your past redeems** (showing latest ${Math.min(15, redeems.length)})\n` +
+      lines.join('\n')
+    );
+  },
+
+  async quizstatus(interaction) {
+    const quiz = activeQuizzes.get(interaction.channelId);
+    const remaining = cooldownRemainingMs(interaction.channelId);
+
+    const status = quiz
+      ? `✅ Active quiz: **${quiz.mode === 'sponsor' ? `sponsor (${quiz.sponsor})` : quiz.level}** | answers: **${quiz.answered.size}**`
+      : '❌ No active quiz in this channel.';
+
+    const cd = remaining
+      ? `⏳ Cooldown remaining: **${msToPretty(remaining)}**`
+      : '✅ Not on cooldown.';
+
+    const allowed = isAllowedChannel(interaction.channelId)
+      ? '✅ Channel allowed.'
+      : '❌ Channel not allowed (QUIZ_CHANNELS).';
+
+    return interaction.reply({ content: `${status}\n${cd}\n${allowed}`, ephemeral: true });
+  },
+
+  async quizcancel(interaction) {
+    if (!requireManageGuild(interaction)) {
+      return interaction.reply({ content: '❌ You need **Manage Server** to cancel quizzes.', ephemeral: true });
+    }
+
+    const quiz = activeQuizzes.get(interaction.channelId);
+    if (!quiz) {
+      return interaction.reply({ content: 'No active quiz to cancel in this channel.', ephemeral: true });
+    }
+
+    if (quiz.ended) {
+      activeQuizzes.delete(interaction.channelId);
+      return interaction.reply({ content: 'Quiz already ended.', ephemeral: true });
+    }
+
+    quiz.ended = true;
+    if (quiz.timeout) clearTimeout(quiz.timeout);
+
+    try {
+      const msg = await interaction.channel.messages.fetch(quiz.msgId);
+      const disabled = new ActionRowBuilder().addComponents(
+        ...msg.components[0].components.map(b => ButtonBuilder.from(b).setDisabled(true))
+      );
+      await msg.edit({ components: [disabled] });
+    } catch {}
+
+    activeQuizzes.delete(interaction.channelId);
+    lastQuizTime.set(interaction.channelId, Date.now());
+
+    return interaction.reply({ content: '🛑 Quiz cancelled.', ephemeral: false });
+  },
+
+  async startquiz(interaction) {
+    if (!isAllowedChannel(interaction.channelId)) {
+      return interaction.reply({ content: '❌ Quizzes aren’t enabled in this channel.', ephemeral: true });
+    }
+
+    const rawInput = interaction.options.getString('level');
+    const raw = (rawInput || 'easy').toLowerCase();
+
+    if (raw === 'xyo' || raw === 'winlew') {
+      return handlers.sponsorquiz({
+        ...interaction,
+        options: { getString: () => raw },
+      });
+    }
+
+    const level = ['easy', 'medium', 'hard'].includes(raw) ? raw : 'easy';
+    const pool = getPool(level);
+
+    if (!pool.length) {
+      return interaction.reply({ content: `No **${level}** questions yet.`, ephemeral: true });
+    }
+
+    if (activeQuizzes.has(interaction.channelId)) {
+      return interaction.reply({ content: 'A quiz is already running here.', ephemeral: true });
+    }
+
+    if (isOnCooldown(interaction.channelId)) {
+      return interaction.reply({
+        content: `⏳ Please wait **${msToPretty(cooldownRemainingMs(interaction.channelId))}** before starting another quiz.`,
+        ephemeral: true
+      });
+    }
+
+    lastQuizTime.set(interaction.channelId, Date.now());
+
+    await interaction.reply(
+      `🎯 **${level.toUpperCase()} QUIZ** — ${Math.round(QUIZ_TIME_MS / 1000)}s to answer\nPoints: **${POINTS[level]}**`
+    );
+
+    startQuestion(interaction.channel, {
+      mode: 'regular',
+      level,
+      points: POINTS[level],
+    });
+  },
+
+  async sponsorquiz(interaction) {
+    if (!isAllowedChannel(interaction.channelId)) {
+      return interaction.reply({ content: '❌ Quizzes aren’t enabled in this channel.', ephemeral: true });
+    }
+
+    const sponsor = interaction.options.getString('sponsor').toLowerCase();
+    const pool = getSponsorPool(sponsor);
+
+    if (!pool.length) {
+      return interaction.reply({ content: `Unknown sponsor **${sponsor}**. Use: xyo | winlew`, ephemeral: true });
+    }
+
+    if (activeQuizzes.has(interaction.channelId)) {
+      return interaction.reply({ content: 'A quiz is already running here.', ephemeral: true });
+    }
+
+    if (isOnCooldown(interaction.channelId)) {
+      return interaction.reply({
+        content: `⏳ Please wait **${msToPretty(cooldownRemainingMs(interaction.channelId))}** before starting another quiz.`,
+        ephemeral: true
+      });
+    }
+
+    lastQuizTime.set(interaction.channelId, Date.now());
+
+    await interaction.reply(
+      `💠 **SPONSORED: ${sponsor.toUpperCase()}** — ${Math.round(QUIZ_TIME_MS / 1000)}s\nPoints: **${SPONSOR_BASE_POINTS}**`
+    );
+
+    startQuestion(interaction.channel, {
+      mode: 'sponsor',
+      sponsor,
+      points: SPONSOR_BASE_POINTS,
+    });
+  },
+
+  async redeem(interaction) {
+    const amount = interaction.options.getInteger('amount');
+    if (amount <= 0) {
+      return interaction.reply({ content: 'Amount must be positive.', ephemeral: true });
+    }
+
+    const res = db.redeemPoints(interaction.user.id, amount);
+    if (!res.ok) {
+      return interaction.reply({ content: res.error, ephemeral: true });
+    }
+
+    return interaction.reply(`✅ Redemption request created for **${amount}** points.`);
+  },
+};
+
+/* ───────────────────── INTERACTIONS ───────────────────── */
+
+client.on('interactionCreate', async interaction => {
+  try {
+    if (interaction.isChatInputCommand()) {
+      const handler = handlers[interaction.commandName];
+      if (handler) await handler(interaction);
+    }
+
+    if (interaction.isButton()) {
+      const now = Date.now();
+      const prev = lastClick.get(interaction.user.id) || 0;
+      if (now - prev < 800) {
+        return interaction.reply({ content: 'Slow down 😅', ephemeral: true });
+      }
+      lastClick.set(interaction.user.id, now);
+
+      const [kind, qid, choice] = interaction.customId.split(':');
+      if (kind !== 'quiz') return;
+
+      const quiz = activeQuizzes.get(interaction.channelId);
+      if (!quiz || quiz.qid !== qid) {
+        return interaction.reply({ content: 'This question is no longer active.', ephemeral: true });
+      }
+
+      if (quiz.answered.has(interaction.user.id)) {
+        return interaction.reply({ content: 'You already answered.', ephemeral: true });
+      }
+
+      quiz.answered.set(interaction.user.id, Number(choice));
+      return interaction.reply({ content: 'Answer locked ✅', ephemeral: true });
+    }
+  } catch (err) {
+    console.error('INTERACTION ERROR:', err);
+    if (interaction.isRepliable()) {
+      safeReply(interaction, { content: '⚠️ Something went wrong.', ephemeral: true });
+    }
+  }
+});
+
+/* ───────────────────── QUIZ LOGIC ───────────────────── */
+
+async function startQuestion(channel, config) {
+  const pool =
+    config.mode === 'sponsor'
+      ? getSponsorPool(config.sponsor)
+      : getPool(config.level);
+
+  validatePool(pool, config.mode === 'sponsor'
+    ? `sponsor:${config.sponsor}`
+    : `regular:${config.level}`
+  );
+
+  const rawQuestion = pickQuestion(pool, config.mode === 'sponsor' ? `sponsor:${config.sponsor}` : `regular:${config.level}`, channel.id);
+  const question = Object.freeze(shuffleQuestion(rawQuestion));
+  const qid = `${Date.now()}-${Math.random().toString(16).slice(2)}`;
+
+  const row = new ActionRowBuilder().addComponents(
+    ...['A', 'B', 'C', 'D'].map((label, i) =>
+      new ButtonBuilder()
+        .setCustomId(`quiz:${qid}:${i}`)
+        .setLabel(label)
+        .setStyle(ButtonStyle.Primary)
+        .setDisabled(false)
+    )
+  );
+
+  const embed = new EmbedBuilder()
+    .setTitle(config.mode === 'sponsor'
+      ? `💠 Sponsored Quiz — ${String(config.sponsor).toUpperCase()}`
+      : '🧠 Crypto Quiz')
+    .setDescription(
+      `**${question.q}**\n\n` +
+      question.choices.map((c, i) => `${['A','B','C','D'][i]}) ${c}`).join('\n')
+    )
+    .setFooter({ text: `You have ${Math.round(QUIZ_TIME_MS / 1000)} seconds to answer.` });
+
+  const msg = await channel.send({ embeds: [embed], components: [row] });
+
+  const state = {
+    qid,
+    msgId: msg.id,
+    answered: new Map(),
+    correct: question.answerIndex,
+    points: config.points,
+    mode: config.mode,
+    sponsor: config.sponsor,
+    level: config.level,
+    ended: false,
+    timeout: null,
+  };
+
+  const prev = activeQuizzes.get(channel.id);
+  if (prev?.timeout) clearTimeout(prev.timeout);
+
+  activeQuizzes.set(channel.id, state);
+  state.timeout = setTimeout(() => endQuestion(channel, state), QUIZ_TIME_MS);
+}
+
+async function endQuestion(channel, quiz) {
+  if (quiz.ended) return;
+  quiz.ended = true;
+  if (quiz.timeout) clearTimeout(quiz.timeout);
+
+  const winners = [];
+
+  for (const [userId, answer] of quiz.answered.entries()) {
+    if (answer === quiz.correct) {
+      quiz.mode === 'sponsor'
+        ? db.addSponsorPoints(userId, quiz.sponsor, quiz.points)
+        : db.addPoints(userId, quiz.points);
+      winners.push(userId);
+    }
+  }
+
+  try {
+    const msg = await channel.messages.fetch(quiz.msgId);
+    const disabled = new ActionRowBuilder().addComponents(
+      ...msg.components[0].components.map(b => ButtonBuilder.from(b).setDisabled(true))
+    );
+    await msg.edit({ components: [disabled] });
+  } catch {}
+
+  const answerLabel = ['A', 'B', 'C', 'D'][quiz.correct];
+  await channel.send(
+    `⏱️ Time’s up! Correct answer: **${answerLabel}**\n` +
+    (winners.length
+      ? `Winners: ${winners.map(id => `<@${id}>`).join(', ')} (+${quiz.points} pts)`
+      : 'No correct answers this round.')
+  );
+
+  activeQuizzes.delete(channel.id);
+}
+
+client.login(TOKEN);

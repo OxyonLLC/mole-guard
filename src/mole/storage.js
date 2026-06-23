@@ -1,0 +1,230 @@
+import fs from "fs";
+import path from "path";
+import crypto from "crypto";
+import { getConfig } from "./config.js";
+import { getMongoDb, isMongoEnabled } from "../lib/mongo.js";
+
+const DOC_ID = 'global';
+const MANAGED_JSON = {
+  'linked_wallets.json': {
+    collection: () => String(process.env.MOLE_LINKED_WALLETS_COLLECTION || 'mole_linked_wallets').trim(),
+    fallback: () => ({}),
+  },
+  'oauth_tokens.json': {
+    collection: () => String(process.env.MOLE_OAUTH_TOKENS_COLLECTION || 'mole_oauth_tokens').trim(),
+    fallback: () => ({}),
+  },
+  'sessions.json': {
+    collection: () => String(process.env.MOLE_SESSIONS_COLLECTION || 'mole_sessions').trim(),
+    fallback: () => ({}),
+  },
+  'wallet_challenges.json': {
+    collection: () => String(process.env.MOLE_WALLET_CHALLENGES_COLLECTION || 'mole_wallet_challenges').trim(),
+    fallback: () => ({}),
+  },
+};
+
+const caches = new Map();
+const persistChains = new Map();
+let bootPromise = null;
+
+function clone(value) {
+  if (value === undefined) return undefined;
+  return structuredClone(value);
+}
+
+export function ensureDataDir() {
+  const { DATA_DIR } = getConfig();
+  if (!fs.existsSync(DATA_DIR)) fs.mkdirSync(DATA_DIR, { recursive: true });
+}
+
+function filePath(name) {
+  const { DATA_DIR } = getConfig();
+  return path.join(DATA_DIR, name);
+}
+
+function readJsonFile(file, fallback) {
+  try {
+    if (!fs.existsSync(file)) return clone(fallback);
+    return JSON.parse(fs.readFileSync(file, 'utf-8'));
+  } catch (e) {
+    console.warn('readJson failed:', path.basename(file), e);
+    return clone(fallback);
+  }
+}
+
+function writeJsonFile(file, obj) {
+  fs.mkdirSync(path.dirname(file), { recursive: true });
+  const tmp = file + '.tmp';
+  fs.writeFileSync(tmp, JSON.stringify(obj, null, 2));
+  fs.renameSync(tmp, file);
+}
+
+function getManagedSpec(name) {
+  return MANAGED_JSON[name] || null;
+}
+
+function readLocalManaged(name) {
+  const spec = getManagedSpec(name);
+  return readJsonFile(filePath(name), spec ? spec.fallback() : {});
+}
+
+function writeLocalManaged(name, value) {
+  writeJsonFile(filePath(name), value);
+}
+
+async function getManagedCollection(name) {
+  const spec = getManagedSpec(name);
+  if (!spec || !isMongoEnabled()) return null;
+  const db = await getMongoDb();
+  if (!db) return null;
+  return db.collection(spec.collection());
+}
+
+function isMeaningful(value) {
+  if (value == null) return false;
+  if (Array.isArray(value)) return value.length > 0;
+  if (typeof value === 'object') return Object.keys(value).length > 0;
+  return true;
+}
+
+async function bootstrapManagedFile(name) {
+  const spec = getManagedSpec(name);
+  if (!spec) return;
+  const fallback = spec.fallback();
+  const localValue = readJsonFile(filePath(name), fallback);
+  caches.set(name, clone(localValue));
+
+  const collection = await getManagedCollection(name);
+  if (!collection) {
+    writeLocalManaged(name, localValue);
+    return;
+  }
+
+  const existing = await collection.findOne({ _id: DOC_ID }).catch(() => null);
+  let payload = localValue;
+
+  if (existing?.payload && typeof existing.payload === 'object') {
+    payload = existing.payload;
+  } else if (isMeaningful(localValue)) {
+    await collection.updateOne(
+      { _id: DOC_ID },
+      {
+        $set: {
+          fileName: name,
+          payload: localValue,
+          source: 'json-migration',
+          migratedAt: new Date(),
+          updatedAt: new Date(),
+        },
+        $setOnInsert: { createdAt: new Date() },
+      },
+      { upsert: true },
+    ).catch((error) => {
+      console.warn(`[mongo-storage] bootstrap write failed for ${name}:`, error?.message || error);
+    });
+  }
+
+  caches.set(name, clone(payload));
+  writeLocalManaged(name, payload);
+}
+
+export async function initMoleStorage() {
+  ensureDataDir();
+  if (!bootPromise) {
+    bootPromise = (async () => {
+      for (const name of Object.keys(MANAGED_JSON)) {
+        await bootstrapManagedFile(name);
+      }
+    })().catch((error) => {
+      bootPromise = null;
+      throw error;
+    });
+  }
+  return bootPromise;
+}
+
+function queuePersist(name) {
+  if (!getManagedSpec(name) || !isMongoEnabled()) return;
+  const next = (persistChains.get(name) || Promise.resolve())
+    .then(async () => {
+      const collection = await getManagedCollection(name);
+      if (!collection) return;
+      const payload = clone(caches.get(name) ?? getManagedSpec(name).fallback());
+      await collection.updateOne(
+        { _id: DOC_ID },
+        {
+          $set: {
+            fileName: name,
+            payload,
+            updatedAt: new Date(),
+          },
+          $setOnInsert: { createdAt: new Date() },
+        },
+        { upsert: true },
+      );
+    })
+    .catch((error) => {
+      console.warn(`[mongo-storage] persist failed for ${name}:`, error?.message || error);
+    });
+  persistChains.set(name, next);
+}
+
+export function readJson(name, fallback) {
+  const spec = getManagedSpec(name);
+  if (spec) {
+    if (!caches.has(name)) {
+      caches.set(name, clone(readJsonFile(filePath(name), spec.fallback())));
+    }
+    return clone(caches.get(name));
+  }
+
+  const p = filePath(name);
+  try {
+    if (!fs.existsSync(p)) return fallback;
+    return JSON.parse(fs.readFileSync(p, 'utf-8'));
+  } catch (e) {
+    console.warn('readJson failed:', name, e);
+    return fallback;
+  }
+}
+
+export function writeJson(name, obj) {
+  const spec = getManagedSpec(name);
+  if (spec) {
+    const value = clone(obj ?? spec.fallback());
+    caches.set(name, value);
+    writeLocalManaged(name, value);
+    queuePersist(name);
+    return;
+  }
+
+  const p = filePath(name);
+  const tmp = p + '.tmp';
+  fs.writeFileSync(tmp, JSON.stringify(obj, null, 2));
+  fs.renameSync(tmp, p);
+}
+
+// Obfuscate refresh tokens at rest (AES-GCM).
+export function obfuscate(s) {
+  const { TOKEN_PEPPER } = getConfig();
+  const key = crypto.createHash('sha256').update(String(TOKEN_PEPPER)).digest();
+  const iv = crypto.randomBytes(12);
+  const cipher = crypto.createCipheriv('aes-256-gcm', key, iv);
+  const enc = Buffer.concat([cipher.update(String(s), 'utf8'), cipher.final()]);
+  const tag = cipher.getAuthTag();
+  return Buffer.concat([iv, tag, enc]).toString('base64');
+}
+
+export function deobfuscate(b64) {
+  const { TOKEN_PEPPER } = getConfig();
+  const buf = Buffer.from(String(b64), 'base64');
+  const iv = buf.subarray(0, 12);
+  const tag = buf.subarray(12, 28);
+  const enc = buf.subarray(28);
+  const key = crypto.createHash('sha256').update(String(TOKEN_PEPPER)).digest();
+  const decipher = crypto.createDecipheriv('aes-256-gcm', key, iv);
+  decipher.setAuthTag(tag);
+  const dec = Buffer.concat([decipher.update(enc), decipher.final()]);
+  return dec.toString('utf8');
+}

@@ -1,0 +1,1069 @@
+
+function resolveCatalogImage(src) {
+  if (!src || typeof src !== 'string') return src;
+  if (!src.endsWith('.svg')) return src;
+  const pngCandidate = src.replace(/\.svg$/i, '.png');
+  return pngCandidate;
+}
+
+const catalogGames = [
+  {
+    id: 'rootglide',
+    title: 'Root Glide',
+    launch: 'rootglide',
+    platform: 'mobile',
+    subtitle: 'Mobile / Tap Runner',
+    description: 'Glide through connected cave routes, dodge solid dirt and protruding hazards, snag golden worms, and reach the beacon reward box.',
+    stats: [['Difficulty', '1/5'], ['Time', '30 sec'], ['Reward', '1,824 pts']],
+    tags: ['mobile', 'new', 'popular', 'live'],
+    status: 'live',
+    featuredOrder: 1,
+    thumb: './assets/rootglide-card.png',
+    badge: 'NEW',
+    pill: 'Touch-first',
+    shareText: 'Root Glide is the WinLEW touch-first tunnel runner built for fast mobile retries.',
+    primary: true,
+  },
+  {
+    id: 'burrowblaster',
+    title: 'Burrow Blaster',
+    launch: 'burrowblaster',
+    platform: 'mobile',
+    subtitle: 'Mobile / Arcade Shooter',
+    description: 'Pilot Lew’s drill-ship through waves, blast raiders, dodge hazards, collect shards and power cores, and break boss rounds.',
+    stats: [['Difficulty', '2/5'], ['Time', '40 sec'], ['Reward', '6,552 pts']],
+    tags: ['mobile', 'new', 'popular', 'live'],
+    status: 'live',
+    featuredOrder: 2,
+    thumb: './assets/burrowblaster-card.png',
+    badge: 'NEW',
+    pill: 'Featured mobile',
+    shareText: 'Burrow Blaster is the WinLEW mole-themed arcade shooter built for mobile-first sessions.',
+    primary: true,
+  },
+  {
+    id: 'pacmole',
+    title: 'Pac-Mole',
+    launch: 'pacmole',
+    platform: 'web',
+    subtitle: 'Mobile / Arcade Maze',
+    description: 'Flow-loop maze rebuild with fewer dead ends, less rim repetition, smoother enemy pressure, rotating beetle dens, and useful Burrow routes.',
+    stats: [['Difficulty', '2/5'], ['Levels', '20'], ['Reward', '2,320 pts']],
+    tags: ['web', 'popular', 'live'],
+    status: 'live',
+    featuredOrder: 3,
+    thumb: './assets/pacmole-card.png',
+    pill: 'Arcade maze',
+    shareText: 'Pac-Mole is the WinLEW maze chase with flow-loop layouts, filled path tiles, rotating beetle dens, smarter beetle pressure, and Burrow shortcuts.',
+    primary: false,
+  },
+  {
+    id: 'diglew',
+    title: 'DigLEW',
+    launch: 'diglew',
+    platform: 'web',
+    subtitle: 'Web / 3-Road Runner',
+    description: 'Switch roads through balanced tunnel gates, chase top-road treasure, grab blue dash charges, smash cracked rocks, and reach checkpoint reward boxes.',
+    stats: [['Difficulty', '2/5'], ['Time', '45 sec'], ['Reward', '3,210 pts']],
+    tags: ['web', 'popular', 'live'],
+    status: 'live',
+    featuredOrder: 4,
+    thumb: './assets/diglew-card.png',
+    pill: 'Longer run',
+    shareText: 'DigLEW is the WinLEW 3-road runner where road choices, blue charges, cracked-rock dashes, and checkpoint rewards drive the run.',
+    primary: true,
+  },
+  {
+    id: 'tunneltap',
+    title: 'Tunnel Tap',
+    launch: '',
+    platform: 'mobile',
+    subtitle: 'Mobile / Tap Survival',
+    description: 'Tap to dodge spikes and falling rocks. Survive as long as you can while racing toward the next safe burrow pocket.',
+    stats: [['Difficulty', '1/5'], ['Time', '30 sec'], ['Reward', '1,320 pts']],
+    tags: ['mobile', 'planned'],
+    status: 'planned',
+    featuredOrder: 5,
+    thumb: './assets/tunneltap-card.png',
+    badge: 'SOON',
+    pill: 'Prototype',
+    shareText: 'Tunnel Tap is a planned WinLEW mobile survival lane concept.',
+    primary: false,
+  },
+  {
+    id: 'grubdrop',
+    title: 'Grub Drop',
+    launch: '',
+    platform: 'mobile',
+    subtitle: 'Mobile / Puzzle Tap',
+    description: 'Tap groups to drop grubs, clear the board, and chain bigger combos for quick-score sessions built for thumb play.',
+    stats: [['Difficulty', '2/5'], ['Time', '30 sec'], ['Reward', '1,680 pts']],
+    tags: ['mobile', 'planned'],
+    status: 'planned',
+    featuredOrder: 6,
+    thumb: './assets/grubdrop-card.png',
+    badge: 'SOON',
+    pill: 'Puzzle lane',
+    shareText: 'Grub Drop is a planned WinLEW puzzle-tap concept for the mobile lane.',
+    primary: false,
+  },
+];
+
+function detectDeviceProfile() {
+  const coarse = window.matchMedia?.('(pointer: coarse)').matches ?? false;
+  const narrow = window.matchMedia?.('(max-width: 980px)').matches ?? window.innerWidth < 980;
+  const touchPoints = Number(navigator.maxTouchPoints || 0);
+  const isMobileLike = coarse || narrow || touchPoints > 1;
+  return { coarse, narrow, touchPoints, isMobileLike, recommendedLane: isMobileLike ? 'mobile' : 'web' };
+}
+function recommendationText(profile = detectDeviceProfile()) {
+  return profile.recommendedLane === 'mobile'
+    ? '📱 Mobile users: touch-first lane recommended'
+    : '🖥️ Desktop users: instant web lane recommended';
+}
+async function shareGame(game) {
+  const url = new URL(window.location.href);
+  if (game.launch) {
+    url.searchParams.set('game', game.launch);
+    url.hash = game.launch === 'pacmole' ? 'pacmole' : game.launch;
+  }
+  const sharePayload = {
+    title: `WinLEW Arcade — ${game.title}`,
+    text: game.shareText || `Check out ${game.title} in the WinLEW Gaming Hub.`,
+    url: url.toString(),
+  };
+  try {
+    if (navigator.share) {
+      await navigator.share(sharePayload);
+      return { ok: true, message: `${game.title} shared.` };
+    }
+    if (navigator.clipboard?.writeText) {
+      await navigator.clipboard.writeText(`${sharePayload.title}
+${sharePayload.text}
+${sharePayload.url}`);
+      return { ok: true, message: `${game.title} link copied.` };
+    }
+    return { ok: false, message: 'Share not available on this device.' };
+  } catch (_error) {
+    return { ok: false, message: 'Share cancelled.' };
+  }
+}
+function escapeHtml(value) {
+  return String(value)
+    .replaceAll('&', '&amp;')
+    .replaceAll('<', '&lt;')
+    .replaceAll('>', '&gt;')
+    .replaceAll('"', '&quot;')
+    .replaceAll("'", '&#39;');
+}
+function buildCatalogStat(label, value) {
+  const safeLabel = escapeHtml(label);
+  const safeValue = escapeHtml(value);
+  const kind = String(label || '').toLowerCase();
+  if (kind === 'difficulty') {
+    const match = String(value).match(/(\d+)\s*\/\s*(\d+)/);
+    const active = match ? Number(match[1]) : 0;
+    const total = match ? Number(match[2]) : 5;
+    const meter = Array.from({ length: total }, (_, index) => `<i class="${index < active ? 'active' : ''}"></i>`).join('');
+    return `
+      <div class="catalog-stat" data-kind="difficulty">
+        <span>${safeLabel}</span>
+        <strong>${safeValue}</strong>
+        <div class="catalog-meter" aria-hidden="true">${meter}</div>
+      </div>
+    `;
+  }
+  return `
+    <div class="catalog-stat" data-kind="${escapeHtml(kind)}">
+      <span>${safeLabel}</span>
+      <strong>${safeValue}</strong>
+    </div>
+  `;
+}
+function catalogCardTemplate(game) {
+  const stats = game.stats.map(([label, value]) => buildCatalogStat(label, value)).join('');
+  const live = game.status === 'live';
+  const featured = Number(game.featuredOrder || 99) <= 2;
+  const flag = game.badge ? `<span class="catalog-flag ${live ? '' : 'soon'}">${escapeHtml(game.badge)}</span>` : '';
+  const shareBtn = live ? `<button type="button" class="catalog-share-btn" data-share="${escapeHtml(game.id)}">↗ Share</button>` : '';
+  const cta = live
+    ? `<button data-launch="${escapeHtml(game.launch)}" class="btn ${game.primary ? 'primary' : ''} catalog-play-btn">▶ Start</button>`
+    : `<button type="button" class="btn ghost catalog-play-btn" disabled>Coming Soon</button>`;
+  return `
+    <article class="catalog-card card ${live ? 'is-live' : 'planned'} ${featured ? 'is-featured' : ''}"
+      data-game-id="${escapeHtml(game.id)}"
+      data-platform="${escapeHtml(game.platform)}"
+      data-status="${escapeHtml(game.status)}"
+      data-tags="${escapeHtml(game.tags.join(','))}"
+      data-title="${escapeHtml(game.title)}"
+      data-reward="${escapeHtml(String(game.stats.find(([label]) => label === 'Reward')?.[1] || '0').replace(/[^\d]/g, ''))}"
+      data-featured-order="${escapeHtml(String(game.featuredOrder))}">
+      <div class="catalog-thumb-wrap">
+        ${flag}
+        <img class="catalog-thumb" src="${escapeHtml(game.thumb)}" alt="${escapeHtml(game.title)}" />
+        <div class="catalog-thumb-sheen" aria-hidden="true"></div>
+      </div>
+      <div class="catalog-body">
+        <div class="catalog-card-head">
+          <div>
+            <h3>${escapeHtml(game.title)}</h3>
+            <div class="catalog-eyebrow">${escapeHtml(game.subtitle)}</div>
+          </div>
+          <div class="catalog-platform" aria-label="${game.platform === 'mobile' ? 'Mobile game' : 'Web game'}">${game.platform === 'mobile' ? '📱' : '🌐'}</div>
+        </div>
+        <p class="catalog-desc">${escapeHtml(game.description)}</p>
+        <div class="catalog-stats">${stats}</div>
+        <div class="catalog-actions-row">
+          ${cta}
+          <div class="catalog-side-actions">
+            ${shareBtn}
+            <span class="catalog-pill ${live ? 'live' : 'planned-pill'}">${escapeHtml(game.pill)}</span>
+          </div>
+        </div>
+      </div>
+    </article>
+  `;
+}
+function initCatalogUi({ games, loadWallet }) {
+  const grid = document.getElementById('catalogGrid');
+  const filterButtons = [...document.querySelectorAll('.catalog-filter')];
+  const laneButtons = [...document.querySelectorAll('[data-jump-filter]')];
+  const sortSelect = document.getElementById('catalogSort');
+  const toast = document.getElementById('catalogToast');
+  const walletAmount = document.getElementById('navWalletAmount');
+  const gatewayHint = document.getElementById('gatewayHint');
+  const webLane = document.getElementById('laneWeb');
+  const mobileLane = document.getElementById('laneMobile');
+  let activeFilter = 'all';
+  let toastTimer;
+  if (!grid) return { refreshWallet() {}, refreshRecommendations() {} };
+  grid.innerHTML = games.map(catalogCardTemplate).join('');
+  const cards = [...grid.querySelectorAll('.catalog-card')];
+  const showToast = (message) => {
+    if (!toast) return;
+    toast.textContent = message;
+    toast.classList.add('visible');
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => toast.classList.remove('visible'), 1800);
+  };
+  const getTags = (card) => String(card.dataset.tags || '').split(',').map((tag) => tag.trim()).filter(Boolean);
+  const featuredRank = (card) => Number(card.dataset.featuredOrder || 999);
+  const rewardRank = (card) => Number(card.dataset.reward || 0);
+  function matchesFilter(card, filter) {
+    if (filter === 'all') return true;
+    if (filter === 'planned') return card.dataset.status === 'planned';
+    return getTags(card).includes(filter);
+  }
+  function sortCards(mode) {
+    const sorted = [...cards];
+    sorted.sort((a, b) => {
+      if (mode === 'az') return String(a.dataset.title || '').localeCompare(String(b.dataset.title || ''));
+      if (mode === 'reward') return rewardRank(b) - rewardRank(a) || featuredRank(a) - featuredRank(b);
+      if (mode === 'mobile' || mode === 'web') {
+        const aBias = a.dataset.platform === mode ? 0 : 1;
+        const bBias = b.dataset.platform === mode ? 0 : 1;
+        return aBias - bBias || featuredRank(a) - featuredRank(b);
+      }
+      return featuredRank(a) - featuredRank(b);
+    });
+    sorted.forEach((card) => grid.appendChild(card));
+  }
+  function renderCatalog() {
+    sortCards(sortSelect?.value || 'featured');
+    cards.forEach((card) => card.classList.toggle('hidden-by-filter', !matchesFilter(card, activeFilter)));
+  }
+  function setFilter(filter) {
+    activeFilter = filter || 'all';
+    filterButtons.forEach((btn) => btn.classList.toggle('is-active', btn.dataset.filter === activeFilter));
+    renderCatalog();
+  }
+  function refreshWallet() {
+    if (walletAmount && typeof loadWallet === 'function') walletAmount.textContent = Number(loadWallet() || 0).toFixed(2);
+  }
+  function refreshRecommendations() {
+    const profile = detectDeviceProfile();
+    if (gatewayHint) gatewayHint.textContent = recommendationText(profile);
+    webLane?.classList.toggle('recommended-lane', profile.recommendedLane === 'web');
+    mobileLane?.classList.toggle('recommended-lane', profile.recommendedLane === 'mobile');
+  }
+  filterButtons.forEach((btn) => btn.addEventListener('click', () => setFilter(btn.dataset.filter)));
+  laneButtons.forEach((btn) => btn.addEventListener('click', () => {
+    setFilter(btn.dataset.jumpFilter || 'all');
+    grid.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }));
+  sortSelect?.addEventListener('change', renderCatalog);
+  window.addEventListener('resize', refreshRecommendations);
+  window.addEventListener('orientationchange', refreshRecommendations);
+  grid.addEventListener('click', async (event) => {
+    const button = event.target.closest('[data-share]');
+    if (!button) return;
+    const game = games.find((item) => item.id === button.dataset.share);
+    if (!game) return;
+    const result = await shareGame(game);
+    showToast(result.message);
+  });
+  refreshWallet();
+  refreshRecommendations();
+  renderCatalog();
+  return { refreshWallet, refreshRecommendations };
+}
+
+
+const Storage = {
+  sound: 'winlew.sound',
+  diglew: 'winlew.diglew.progress',
+  diglewBoard: 'winlew.diglew.board',
+  pacBoard: 'winlew.pac.board',
+  pacState: 'winlew.pac.state',
+  pacClaims: 'winlew.pac.claims',
+  glideBoard: 'winlew.glide.board',
+  glideState: 'winlew.glide.state',
+  blasterBoard: 'winlew.blaster.board',
+  blasterState: 'winlew.blaster.state',
+  wallet: 'winlew.wallet'
+};
+
+const views = {
+  hub: document.getElementById('hubView'),
+  diglew: document.getElementById('diglewView'),
+  pac: document.getElementById('pacmoleView'),
+  rootglide: document.getElementById('rootglideView'),
+  blaster: document.getElementById('burrowblasterView')
+};
+const soundToggle = document.getElementById('soundToggle');
+const homeBtn = document.getElementById('homeBtn');
+const gatewayHint = document.getElementById('gatewayHint');
+
+function $(id) { return document.getElementById(id); }
+function clamp(n, min, max) { return Math.max(min, Math.min(max, n)); }
+function rand(max) { return Math.floor(Math.random() * max); }
+function choice(arr) { return arr[rand(arr.length)]; }
+function dist(a, b) { return Math.abs(a.x - b.x) + Math.abs(a.y - b.y); }
+function keyOf(x, y) { return `${x},${y}`; }
+function save(key, value) { localStorage.setItem(key, JSON.stringify(value)); }
+function load(key, fallback) {
+  try { return JSON.parse(localStorage.getItem(key)) ?? fallback; }
+  catch { return fallback; }
+}
+
+
+function loadWallet() { return Number(load(Storage.wallet, 0)) || 0; }
+function renderWalletDisplays() {
+  const amountEl = $('navWalletAmount');
+  if (amountEl) amountEl.textContent = loadWallet().toFixed(2);
+  if (window.__catalogUi?.refreshWallet) window.__catalogUi.refreshWallet();
+}
+function saveWallet(value) {
+  save(Storage.wallet, Number(value.toFixed(2)));
+  renderWalletDisplays();
+}
+function addWallet(amount) {
+  const next = loadWallet() + Number(amount || 0);
+  saveWallet(next);
+  return next;
+}
+
+const AuthKeys = {
+  session: 'winlew.verify.session',
+  app: 'winlew.verify.app',
+};
+
+function syncAuthFromUrl() {
+  try {
+    const url = new URL(window.location.href);
+    const session = url.searchParams.get('session');
+    const app = url.searchParams.get('app');
+    if (session) localStorage.setItem(AuthKeys.session, session);
+    if (app) localStorage.setItem(AuthKeys.app, app);
+  } catch {}
+}
+
+function getAuthContext() {
+  try {
+    const url = new URL(window.location.href);
+    return {
+      session: url.searchParams.get('session') || localStorage.getItem(AuthKeys.session) || '',
+      app: url.searchParams.get('app') || localStorage.getItem(AuthKeys.app) || 'mole',
+    };
+  } catch {
+    return {
+      session: localStorage.getItem(AuthKeys.session) || '',
+      app: localStorage.getItem(AuthKeys.app) || 'mole',
+    };
+  }
+}
+
+async function postRewardClaim(payload) {
+  const auth = getAuthContext();
+  if (!auth.session) return { ok: false, skipped: true, reason: 'no_session' };
+  try {
+    const res = await fetch('/api/rewards/claim', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ session: auth.session, app: auth.app, ...payload }),
+    });
+    return await res.json();
+  } catch (error) {
+    return { ok: false, error: error?.message || 'claim_failed' };
+  }
+}
+
+syncAuthFromUrl();
+const rewardOverlay = document.getElementById('rewardOverlay');
+const rewardTitle = document.getElementById('rewardTitle');
+const rewardBadge = document.getElementById('rewardBadge');
+const rewardText = document.getElementById('rewardText');
+const rewardBoxes = document.getElementById('rewardBoxes');
+const rewardResult = document.getElementById('rewardResult');
+const rewardContinueBtn = document.getElementById('rewardContinueBtn');
+
+function hideRewardOverlay() {
+  rewardOverlay.classList.add('hidden');
+  rewardOverlay.setAttribute('aria-hidden', 'true');
+  rewardBoxes.innerHTML = '';
+  rewardResult.classList.add('hidden');
+  rewardResult.textContent = '';
+  rewardContinueBtn.classList.add('hidden');
+  rewardContinueBtn.onclick = null;
+}
+function showRewardOverlay({ title, badge = 'Reward reveal', text, boxes = [], onPick, continueLabel = 'Continue', onContinue }) {
+  rewardTitle.textContent = title;
+  rewardBadge.textContent = badge;
+  rewardText.innerHTML = text;
+  rewardBoxes.innerHTML = '';
+  rewardResult.classList.add('hidden');
+  rewardResult.textContent = '';
+  rewardContinueBtn.classList.add('hidden');
+  rewardContinueBtn.textContent = continueLabel;
+  rewardContinueBtn.onclick = null;
+  rewardOverlay.classList.remove('hidden');
+  rewardOverlay.setAttribute('aria-hidden', 'false');
+
+  const formatRewardResult = (value) => {
+    if (value && typeof value.then === 'function') return '✨ Finalizing reward...';
+    if (value == null) return 'Reward complete.';
+    if (typeof value === 'string') return value;
+    if (typeof value === 'number' || typeof value === 'boolean') return String(value);
+    if (typeof value === 'object') {
+      const ok = value.ok ? 'Saved to your profile history.' : (value.skipped ? 'Saved locally. Profile sync skipped.' : 'Saved locally.');
+      const reason = value.reason || value.error || '';
+      return reason ? `<span class="muted">${ok} ${escapeHtml(reason)}</span>` : `<span class="muted">${ok}</span>`;
+    }
+    return String(value);
+  };
+
+  const reveal = (resultText) => {
+    rewardResult.innerHTML = formatRewardResult(resultText);
+    rewardResult.classList.remove('hidden');
+    rewardContinueBtn.classList.remove('hidden');
+    rewardContinueBtn.textContent = continueLabel;
+    rewardContinueBtn.onclick = () => {
+      hideRewardOverlay();
+      if (typeof onContinue === 'function') onContinue();
+    };
+  };
+
+  if (!boxes.length) {
+    reveal(text);
+    return;
+  }
+
+  boxes.forEach((box, idx) => {
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'rewardBoxBtn';
+    btn.textContent = box.label || `Reward Box ${idx + 1}`;
+    btn.onclick = async () => {
+      rewardBoxes.querySelectorAll('button').forEach((b) => b.disabled = true);
+      btn.classList.add('revealed');
+      rewardResult.innerHTML = '✨ Revealing your reward...';
+      rewardResult.classList.remove('hidden');
+      try {
+        const resultText = onPick ? await Promise.resolve(onPick(box, idx)) : `${box.multiplier || 1}x`;
+        reveal(resultText);
+      } catch (error) {
+        reveal(`⚠️ Reward reveal failed.<br><span class="muted">${String(error?.message || 'Please try the next round.')}</span>`);
+      }
+    };
+    rewardBoxes.appendChild(btn);
+  });
+}
+function buildRewardBoxes() {
+  const multipliers = [0.5, 1, 1.5, 2].sort(() => Math.random() - 0.5);
+  return multipliers.map((multiplier, index) => ({
+    multiplier,
+    label: `🎁 Reward Box Pick ${index + 1}`
+  }));
+}
+
+const Sound = {
+  enabled: load(Storage.sound, true),
+  ctx: null,
+  ensure() {
+    if (!this.ctx) this.ctx = new (window.AudioContext || window.webkitAudioContext)();
+    if (this.ctx.state === 'suspended') this.ctx.resume();
+  },
+  blip(freq = 440, time = 0.07, type = 'square', gainValue = 0.03) {
+    if (!this.enabled) return;
+    this.ensure();
+    const o = this.ctx.createOscillator();
+    const g = this.ctx.createGain();
+    o.type = type; o.frequency.value = freq;
+    g.gain.value = gainValue;
+    o.connect(g); g.connect(this.ctx.destination);
+    o.start();
+    g.gain.exponentialRampToValueAtTime(0.0001, this.ctx.currentTime + time);
+    o.stop(this.ctx.currentTime + time);
+  },
+  coin() { this.blip(760, 0.08, 'triangle', 0.05); setTimeout(() => this.blip(1040, 0.06, 'triangle', 0.04), 45); },
+  hurt() { this.blip(160, 0.18, 'sawtooth', 0.06); },
+  power() { this.blip(520, 0.08, 'square', 0.04); setTimeout(() => this.blip(660, 0.08, 'square', 0.04), 50); },
+  win() { [620, 780, 980].forEach((f, i) => setTimeout(() => this.blip(f, 0.1, 'triangle', 0.05), i * 70)); },
+  dash() { this.blip(300, 0.05, 'sawtooth', 0.06); setTimeout(() => this.blip(480, 0.05, 'square', 0.04), 35); }
+};
+soundToggle.textContent = `Sound: ${Sound.enabled ? 'On' : 'Off'}`;
+soundToggle.addEventListener('click', () => {
+  Sound.enabled = !Sound.enabled;
+  save(Storage.sound, Sound.enabled);
+  soundToggle.textContent = `Sound: ${Sound.enabled ? 'On' : 'Off'}`;
+  if (Sound.enabled) Sound.coin();
+});
+
+
+function updateGatewayHint() {
+  if (window.__catalogUi?.refreshRecommendations) window.__catalogUi.refreshRecommendations();
+}
+
+function updateRouteForView(key) {
+  const url = new URL(window.location.href);
+  if (key === 'diglew') {
+    url.searchParams.set('game', 'diglew');
+    url.hash = 'diglew';
+  } else if (key === 'pac') {
+    url.searchParams.set('game', 'pacmole');
+    url.hash = 'pacmole';
+  } else if (key === 'rootglide') {
+    url.searchParams.set('game', 'rootglide');
+    url.hash = 'rootglide';
+  } else if (key === 'blaster') {
+    url.searchParams.set('game', 'burrowblaster');
+    url.hash = 'burrowblaster';
+  } else {
+    url.searchParams.delete('game');
+    url.hash = '';
+  }
+  window.history.replaceState({}, '', url.toString());
+}
+
+function routeToInitialView() {
+  const url = new URL(window.location.href);
+  const game = (url.searchParams.get('game') || url.hash.replace('#', '') || '').toLowerCase();
+  if (game === 'diglew') return 'diglew';
+  if (game === 'pacmole' || game === 'pac') return 'pac';
+  if (game === 'rootglide' || game === 'glide') return 'rootglide';
+  if (game === 'burrowblaster' || game === 'blaster') return 'blaster';
+  return 'hub';
+}
+
+function showView(key) {
+  Object.entries(views).forEach(([name, el]) => el.classList.toggle('hidden', name !== key));
+  homeBtn.classList.toggle('hidden', key === 'hub');
+  updateRouteForView(key);
+}
+homeBtn.addEventListener('click', () => { showView('hub'); renderHubBoards();
+wireLaunchModalEvents(); renderWalletDisplays(); window.scrollTo({ top: 0, behavior: 'smooth' }); });
+window.__catalogUi = initCatalogUi({ games: catalogGames, loadWallet });
+renderWalletDisplays();
+updateGatewayHint();
+document.querySelectorAll('[data-launch]').forEach((btn) => btn.addEventListener('click', () => {
+  const game = btn.dataset.launch;
+  if (game === 'diglew') {
+    showView('diglew');
+    showLaunchModal('diglew');
+    window.scrollTo({ top: 0, behavior: 'auto' });
+  }
+  if (game === 'pacmole') {
+    showView('pac');
+    showLaunchModal('pac');
+    window.scrollTo({ top: 0, behavior: 'auto' });
+  }
+  if (game === 'rootglide') {
+    showView('rootglide');
+    showLaunchModal('rootglide');
+    window.scrollTo({ top: 0, behavior: 'auto' });
+  }
+  if (game === 'burrowblaster') {
+    showView('blaster');
+    showLaunchModal('blaster');
+    window.scrollTo({ top: 0, behavior: 'auto' });
+  }
+}));
+
+
+const gameLaunchCopy = {
+  diglew: {
+    eyebrow: 'Web / 3-road runner',
+    title: 'DigLEW',
+    desc: 'Read the road, switch lanes, grab blue dash charges, smash cracked-rock gates, chase top-road treasure, and reach the checkpoint reward box. Clean runs now earn extra polish bonuses.',
+    image: './assets/diglew-card.png',
+    tips: [
+      '⬆️⬇️ Move up/down between three roads — mobile can swipe or use buttons',
+      '🟡 Risk Road pays best, but mines and squeeze gates punish greed',
+      '🟢 Safe Road helps recovery, but camping it pays less and can still get taxed',
+      '🔋 Blue dash charges set up cracked-rock gates',
+      '📱 On mobile, swipe up/down or use Road Up / Dash / Road Down buttons',
+      '⚡ SPACE / SHIFT / X dashes through cracked rock walls',
+      '❤️ Hearts restore health when the tunnel gets rough',
+      '🏆 Clean runs can earn a Perfect Road bonus',
+      '🎁 Reach the checkpoint to open a reward box'
+    ]
+  },
+  pac: {
+    eyebrow: 'Mobile / Arcade maze',
+    title: 'Pac-Mole',
+    desc: 'Pac-Mole now uses flow-loop maze layouts: fewer dead ends, less repeated border-rim pathing, stronger enemy routes, rotating 2x2 beetle dens, and useful Burrow shortcuts.',
+    image: './assets/pacmole-card.png',
+    tips: [
+      '🕹️ Move with Arrow keys / WASD — clear every golden worm and glow-globe',
+      '🧭 Levels rotate between classic, chamber, ring, switchback, and split-route layouts',
+      '✨ Glow-globes trigger power mode so beetles can be chomped for bonus points',
+      '🏠 Beetles use a rotating 2x2 den: corner dens most rounds, center den every 4th round',
+      '👾 Beetle movement now spreads enemies apart so they do not collapse into one tile',
+      '⚡ SPACE uses Burrow traversal after at least one worm is collected',
+      '🧱 Burrow shortcuts help, but the maze should keep beetles in the chase',
+      '🎁 Clearing a level opens a reward box and continues the 20-level campaign'
+    ]
+  },
+  rootglide: {
+    eyebrow: 'Mobile / Tap survival',
+    title: 'Root Glide',
+    desc: 'Guide Lew through a connected cave route toward the beacon. Brown dirt and solid columns are danger, while the open blue tunnel is the safe route. Protruding gear and roots shrink the opening as rounds get harder.',
+    image: './assets/rootglide-card.png',
+    tips: [
+      '👆 Tap, click, or press SPACE to hop — holding nothing lets Lew glide forward automatically',
+      '🌌 Stay in the open blue tunnel; brown dirt, solid columns, boots, shovels, rocks, roots, and thorn bursts can end the expedition',
+      '🪱 Golden worms sit near risky edges for bonus points and better reward payouts',
+      '⚡ Edge saves, checkpoints, worms, and clean distance improve your rank and banked WinLEW',
+      '🏁 Reach the beacon distance to open the reward box, then continue into harder rounds'
+    ]
+  },
+  blaster: {
+    eyebrow: 'Mobile / Arcade blaster',
+    title: 'Burrow Blaster',
+    desc: 'Pilot Lew’s drill-ship through wave-based tunnel combat. Auto-fire clears raiders while you dodge hazards, collect shards, grab special cores, and break boss waves for bigger payouts.',
+    image: './assets/burrowblaster-card.png',
+    tips: [
+      '🚀 Drag on touch, move with keyboard, or hover/steer on desktop while the drill-ship auto-fires',
+      '👾 Raider types include scouts, tanks, splitters, chargers, carriers, and boss guardians',
+      '⚠️ Watch warning tells for rocks, side/top shock beams, root sweeps, and boss pressure before they hit',
+      '💎 Collect shards and risk shards; carriers and bosses can drop Spread, Laser, Shield, and Burst cores',
+      '🛡️ Shield absorbs hits, Burst clears danger, and Spread/Laser change your shot pattern for a short time',
+      '🏆 Clear all waves in a round to claim a reward box; rank, combo, shards, bosses, and damage taken affect payout'
+    ]
+  }
+};
+
+let pendingLaunchKey = null;
+let launchInProgress = false;
+const launchChunkConfig = {
+  diglew: { instance: 'diglew', factory: 'diglew', script: './js/games/diglew.js' },
+  pac: { instance: 'pac', factory: 'pac', script: './js/games/pac-mole.js' },
+  rootglide: { instance: 'rootglide', factory: 'glide', script: './js/games/root-glide.js' },
+  blaster: { instance: 'blaster', factory: 'blaster', script: './js/games/burrow-blaster.js' },
+};
+function getLaunchModalParts() {
+  return {
+    modal: document.getElementById('gameLaunchModal'),
+    thumb: document.getElementById('gameLaunchThumb'),
+    eyebrow: document.getElementById('gameLaunchEyebrow'),
+    title: document.getElementById('gameLaunchTitle'),
+    desc: document.getElementById('gameLaunchDesc'),
+    list: document.getElementById('gameLaunchList'),
+  };
+}
+function showLaunchModal(key){
+  wireLaunchModalEvents();
+  const ui = getLaunchModalParts();
+  const data = gameLaunchCopy[key];
+  if (!ui.modal || !data) return;
+  pendingLaunchKey = key;
+  ui.thumb.src = data.image;
+  ui.thumb.alt = data.title + ' preview';
+  ui.eyebrow.textContent = data.eyebrow;
+  ui.title.textContent = data.title;
+  ui.desc.textContent = data.desc;
+  ui.list.innerHTML = data.tips.map((tip) => `<li>${tip}</li>`).join('');
+  ui.modal.classList.remove('hidden');
+  ui.modal.setAttribute('aria-hidden', 'false');
+}
+function hideLaunchModal({ clearPending = true } = {}){
+  const ui = getLaunchModalParts();
+  if (!ui.modal) return;
+  ui.modal.classList.add('hidden');
+  ui.modal.setAttribute('aria-hidden', 'true');
+  if (clearPending) pendingLaunchKey = null;
+}
+function getGameInstanceForLaunch(key) {
+  if (key === 'diglew') return diglew;
+  if (key === 'pac') return pac;
+  if (key === 'rootglide') return glide;
+  if (key === 'blaster') return blaster;
+  return null;
+}
+function setGameInstanceForLaunch(key, instance) {
+  if (key === 'diglew') diglew = instance;
+  if (key === 'pac') pac = instance;
+  if (key === 'rootglide') glide = instance;
+  if (key === 'blaster') blaster = instance;
+}
+function setLaunchStatus(message, { keepTips = true } = {}) {
+  const ui = getLaunchModalParts();
+  if (ui?.desc && message) ui.desc.textContent = message;
+  if (!keepTips && ui?.list) ui.list.innerHTML = '';
+}
+function setLaunchButtonBusy(isBusy) {
+  const goBtn = document.getElementById('gameLaunchGo');
+  if (!goBtn) return;
+  goBtn.disabled = !!isBusy;
+  goBtn.textContent = isBusy ? 'Launching…' : 'Go';
+}
+function waitForExistingGameChunk(key, timeoutMs = 1800) {
+  const cfg = launchChunkConfig[key];
+  if (!cfg) return Promise.resolve(false);
+  if (typeof window.WinLEWGameFactories?.[cfg.factory] === 'function') return Promise.resolve(true);
+  const scripts = [...document.querySelectorAll('script[src]')];
+  const existing = scripts.find((script) => String(script.getAttribute('src') || '').includes(cfg.script));
+  if (!existing) return Promise.resolve(false);
+  return new Promise((resolve) => {
+    let done = false;
+    const finish = (ok) => {
+      if (done) return;
+      done = true;
+      resolve(ok || typeof window.WinLEWGameFactories?.[cfg.factory] === 'function');
+    };
+    existing.addEventListener?.('load', () => finish(true), { once: true });
+    existing.addEventListener?.('error', () => finish(false), { once: true });
+    setTimeout(() => finish(false), timeoutMs);
+  });
+}
+function injectGameChunk(key) {
+  const cfg = launchChunkConfig[key];
+  if (!cfg) return Promise.resolve(false);
+  if (typeof window.WinLEWGameFactories?.[cfg.factory] === 'function') return Promise.resolve(true);
+  return new Promise((resolve) => {
+    const script = document.createElement('script');
+    script.defer = true;
+    script.dataset.gameChunkRetry = key;
+    script.src = `${cfg.script}?v=v42-launch-guard-retry-${Date.now()}`;
+    let settled = false;
+    const finish = (ok) => {
+      if (settled) return;
+      settled = true;
+      resolve(ok && typeof window.WinLEWGameFactories?.[cfg.factory] === 'function');
+    };
+    script.onload = () => finish(true);
+    script.onerror = () => finish(false);
+    setTimeout(() => finish(false), 8000);
+    document.head.appendChild(script);
+  });
+}
+async function ensureGameInstanceForLaunch(key) {
+  const cfg = launchChunkConfig[key];
+  if (!cfg) return null;
+  let game = getGameInstanceForLaunch(key);
+  if (game && !game.__missing) return game;
+
+  setLaunchStatus('Loading the game engine… one second.');
+  const existingReady = await waitForExistingGameChunk(key);
+  if (!existingReady && typeof window.WinLEWGameFactories?.[cfg.factory] !== 'function') {
+    setLaunchStatus('The game engine was not ready yet, retrying the chunk now…');
+    await injectGameChunk(key);
+  }
+
+  game = createGameInstance(cfg.instance, cfg.factory);
+  setGameInstanceForLaunch(key, game);
+  return game;
+}
+
+async function startGameFromLaunchKey(key) {
+  if (!key || !gameLaunchCopy[key]) {
+    console.warn(`[WinLEW] No pending launch key was available.`);
+    setLaunchStatus('⚠️ The launch button lost its game target. Go back to the hub and tap Start again.', { keepTips: false });
+    return false;
+  }
+
+  const game = await ensureGameInstanceForLaunch(key);
+  const launchViewMap = { diglew: 'diglew', pac: 'pac', rootglide: 'rootglide', blaster: 'blaster' };
+  const targetView = launchViewMap[key];
+  if (targetView && views?.[targetView]?.classList?.contains('hidden')) {
+    showView(targetView);
+  }
+  const starter = key === 'diglew'
+    ? (game?.startRun || game?.startOrResume)
+    : (game?.startOrResume || game?.startRun);
+
+  if (typeof starter !== 'function' || game?.__missing) {
+    console.warn(`[WinLEW] ${key || 'unknown'} game module is not ready.`);
+    showLaunchModal(key);
+    setLaunchStatus('⚠️ This game engine did not finish loading. Hard refresh once, then tap Start again.');
+    return false;
+  }
+
+  try {
+    starter.call(game);
+    return true;
+  } catch (error) {
+    console.error(`[WinLEW] Failed to launch ${key}.`, error);
+    window.WinLEWLastLaunchError = { key, message: error?.message || String(error), stack: error?.stack || '' };
+    showLaunchModal(key);
+    const detail = error?.message ? ` (${error.message})` : '';
+    setLaunchStatus(`⚠️ The game tried to start but hit a launch error${detail}. Open the browser console and copy the red WinLEW line if this repeats.`);
+    return false;
+  }
+}
+
+async function runPendingLaunch(){
+  if (launchInProgress) return;
+  const key = pendingLaunchKey;
+  launchInProgress = true;
+  setLaunchButtonBusy(true);
+  try {
+    const ok = await startGameFromLaunchKey(key);
+    if (ok) {
+      hideLaunchModal({ clearPending: true });
+    } else if (key) {
+      pendingLaunchKey = key;
+    }
+  } finally {
+    launchInProgress = false;
+    setLaunchButtonBusy(false);
+  }
+}
+function wireLaunchModalEvents(){
+  const modal = document.getElementById('gameLaunchModal');
+  const goBtn = document.getElementById('gameLaunchGo');
+  const backBtn = document.getElementById('gameLaunchBack');
+  const closeBtn = document.getElementById('gameLaunchClose');
+
+  if (goBtn && goBtn.dataset.directWired !== '1') {
+    goBtn.dataset.directWired = '1';
+    goBtn.addEventListener('click', (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+      runPendingLaunch();
+    });
+  }
+  const wireBack = (btn) => {
+    if (!btn || btn.dataset.directWired === '1') return;
+    btn.dataset.directWired = '1';
+    btn.addEventListener('click', (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+      hideLaunchModal();
+      showView('hub');
+    });
+  };
+  wireBack(backBtn);
+  wireBack(closeBtn);
+
+  if (!modal || modal.dataset.wired === '1') return;
+  modal.dataset.wired = '1';
+  modal.addEventListener('click', (e) => {
+    const target = e.target instanceof Element ? e.target : null;
+    if (!target) return;
+    if (target.closest('#gameLaunchGo')) {
+      e.preventDefault();
+      e.stopPropagation();
+      runPendingLaunch();
+      return;
+    }
+    if (target.closest('#gameLaunchBack') || target.closest('#gameLaunchClose')) {
+      e.preventDefault();
+      e.stopPropagation();
+      hideLaunchModal();
+      showView('hub');
+      return;
+    }
+    if (target.closest('[data-close-launch-modal="true"]')) {
+      e.preventDefault();
+      e.stopPropagation();
+      hideLaunchModal();
+      showView('hub');
+      return;
+    }
+  }, true);
+}
+window.WinLEWLaunchDebug = {
+  startGameFromLaunchKey,
+  runPendingLaunch,
+  get pendingLaunchKey() { return pendingLaunchKey; },
+  getLaunchModalParts,
+  getGameInstanceForLaunch,
+};
+wireLaunchModalEvents();
+window.addEventListener('keydown', (e) => {
+  if (e.key === 'Escape') {
+    const ui = getLaunchModalParts();
+    if (ui.modal && !ui.modal.classList.contains('hidden')) {
+      hideLaunchModal();
+      showView('hub');
+    }
+  }
+});
+
+function renderBoardList(el, items, type) {
+  if (!el) return;
+  el.innerHTML = '';
+  if (!items.length) {
+    el.innerHTML = '<li>No runs yet.</li>';
+    return;
+  }
+  items.slice(0, 8).forEach((item) => {
+    const li = document.createElement('li');
+    if (type === 'diglew') {
+      li.innerHTML = `<strong>${item.score}</strong> pts — R${item.round || 1}, ${item.distance || item.depth || 0}m, ${item.coins || 0} coins, ${item.worms || 0} worms, ${item.gems || item.gold || 0} gems${item.payout ? ` • ${Number(item.payout).toFixed(2)} WinLEW` : ''}`;
+    } else if (type === 'glide') {
+      li.innerHTML = `<strong>${item.score}</strong> pts — R${item.round || 1}, ${item.distance} m, ${item.checkpoints} checkpoints, ${item.obstacles} obstacles, ${item.worms || 0} worms${item.payout ? ` • ${Number(item.payout).toFixed(2)} WinLEW` : ''}`;
+    } else if (type === 'blaster') {
+      li.innerHTML = `<strong>${item.score}</strong> pts — R${item.round || 1}, W${item.wave}, ${item.kills} kills, ${item.shards} shards${item.payout ? ` • ${Number(item.payout).toFixed(2)} WinLEW` : ''}`;
+    } else {
+      li.innerHTML = `<strong>${item.score}</strong> pts — L${item.level}, ${item.worms} worms, ${item.beetles} beetles, ${item.dashes || 0} dashes${item.reward ? ` • ${item.reward} WinLEW` : ''}`;
+    }
+    el.appendChild(li);
+  });
+}
+function renderHubBoards() {
+  renderBoardList($('hubDiglewBoard'), load(Storage.diglewBoard, []), 'diglew');
+  renderBoardList($('hubPacBoard'), load(Storage.pacBoard, []), 'pac');
+  renderBoardList($('hubGlideBoard'), load(Storage.glideBoard, []), 'glide');
+  renderBoardList($('hubBlasterBoard'), load(Storage.blasterBoard, []), 'blaster');
+}
+
+function nextGridStep(map, start, target, options = {}) {
+  const width = map[0].length;
+  const height = map.length;
+  const dirs = options.dirs || [{x:1,y:0},{x:-1,y:0},{x:0,y:1},{x:0,y:-1}];
+  const passable = options.passable || ((x, y) => !map[y] || map[y][x] !== '#');
+  const key = (x, y) => `${x},${y}`;
+  const queue = [{ x: start.x, y: start.y }];
+  const came = new Map([[key(start.x, start.y), null]]);
+  while (queue.length) {
+    const cur = queue.shift();
+    if (cur.x === target.x && cur.y === target.y) break;
+    for (const d of dirs) {
+      const nx = cur.x + d.x;
+      const ny = cur.y + d.y;
+      if (nx < 0 || ny < 0 || nx >= width || ny >= height) continue;
+      if (!passable(nx, ny)) continue;
+      const nk = key(nx, ny);
+      if (came.has(nk)) continue;
+      came.set(nk, cur);
+      queue.push({ x: nx, y: ny });
+    }
+  }
+  if (!came.has(key(target.x, target.y))) return null;
+  let step = { x: target.x, y: target.y };
+  while (true) {
+    const prev = came.get(key(step.x, step.y));
+    if (!prev) return null;
+    if (prev.x === start.x && prev.y === start.y) return step;
+    step = prev;
+  }
+}
+
+function pathDistance(map, start, target, options = {}) {
+  const width = map[0].length;
+  const height = map.length;
+  const dirs = options.dirs || [{x:1,y:0},{x:-1,y:0},{x:0,y:1},{x:0,y:-1}];
+  const passable = options.passable || ((x, y) => !map[y] || map[y][x] !== '#');
+  const key = (x, y) => `${x},${y}`;
+  const queue = [{ x: start.x, y: start.y, d: 0 }];
+  const seen = new Set([key(start.x, start.y)]);
+  while (queue.length) {
+    const cur = queue.shift();
+    if (cur.x === target.x && cur.y === target.y) return cur.d;
+    for (const dir of dirs) {
+      const nx = cur.x + dir.x;
+      const ny = cur.y + dir.y;
+      if (nx < 0 || ny < 0 || nx >= width || ny >= height) continue;
+      if (!passable(nx, ny)) continue;
+      const nk = key(nx, ny);
+      if (seen.has(nk)) continue;
+      seen.add(nk);
+      queue.push({ x: nx, y: ny, d: cur.d + 1 });
+    }
+  }
+  return Infinity;
+}
+
+
+function makeGameDeps() {
+  // Keep native browser APIs bound before passing them into modular game chunks.
+  // Modular game chunks run through a dependency bag, so browser-native functions
+  // must keep window as their receiver or Chrome can throw "Illegal invocation".
+  const raf = typeof window.requestAnimationFrame === 'function'
+    ? window.requestAnimationFrame.bind(window)
+    : (fn) => window.setTimeout(() => fn(performance.now()), 16);
+  const caf = typeof window.cancelAnimationFrame === 'function'
+    ? window.cancelAnimationFrame.bind(window)
+    : window.clearTimeout.bind(window);
+  const timer = window.setTimeout.bind(window);
+  const clearTimer = window.clearTimeout.bind(window);
+  return {
+    catalogGames, resolveCatalogImage, detectDeviceProfile, recommendationText, shareGame,
+    escapeHtml, buildCatalogStat, catalogCardTemplate, initCatalogUi, Storage, views,
+    soundToggle, homeBtn, gatewayHint, $, clamp, rand, choice, dist, keyOf, save, load,
+    loadWallet, renderWalletDisplays, saveWallet, addWallet, AuthKeys, syncAuthFromUrl,
+    getAuthContext, postRewardClaim, rewardOverlay, rewardTitle, rewardBadge, rewardText, rewardBoxes,
+    rewardResult, rewardContinueBtn, hideRewardOverlay, showRewardOverlay, buildRewardBoxes,
+    Sound, updateGatewayHint, updateRouteForView, routeToInitialView, showView, gameLaunchCopy,
+    getLaunchModalParts, showLaunchModal, hideLaunchModal, runPendingLaunch, wireLaunchModalEvents,
+    renderBoardList, renderHubBoards, nextGridStep, pathDistance, window, document, localStorage,
+    performance, requestAnimationFrame: raf, cancelAnimationFrame: caf, navigator, Math, Date, URL,
+    URLSearchParams, setTimeout: timer, clearTimeout: clearTimer, console, Image, Path2D, Audio
+  };
+}
+
+function missingGameModule(name) {
+  const warn = () => console.warn(`[WinLEW] ${name} game module was not loaded.`);
+  return {
+    __missing: true,
+    startRun: warn,
+    startOrResume: warn,
+    startOrResumePac: warn,
+    reset() {},
+    resetRun() {},
+    renderAll() {},
+    draw() {}
+  };
+}
+
+function createGameInstance(name, factoryName = name) {
+  const fallback = missingGameModule(name);
+  const factory = window.WinLEWGameFactories?.[factoryName];
+  if (typeof factory !== 'function') {
+    console.warn(`[WinLEW] Missing game factory: ${factoryName}.`);
+    return fallback;
+  }
+  try {
+    return factory(makeGameDeps()) || fallback;
+  } catch (error) {
+    console.error(`[WinLEW] Failed to initialize game factory: ${factoryName}.`, error);
+    return fallback;
+  }
+}
+
+let diglew = createGameInstance('diglew');
+let pac = createGameInstance('pac');
+let glide = createGameInstance('rootglide', 'glide');
+let blaster = createGameInstance('burrowblaster', 'blaster');
+
+
+renderHubBoards();
+renderWalletDisplays();
+const initialView = routeToInitialView();
+showView(initialView);
+if (initialView === 'diglew') { showLaunchModal('diglew'); }
+if (initialView === 'pac') { showLaunchModal('pac'); }
+if (initialView === 'rootglide') { showLaunchModal('rootglide'); }
+if (initialView === 'blaster') { showLaunchModal('blaster'); }

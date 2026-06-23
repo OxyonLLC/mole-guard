@@ -1,0 +1,757 @@
+const fs = require('fs');
+const path = require('path');
+const { ensureQuizDataDir, readManagedQuizJson, writeManagedQuizJson } = require('./storage');
+
+const DATA_DIR = path.join(__dirname, 'data');
+const DB_FILE = path.join(DATA_DIR, 'db.json');
+const LOCK_FILE = `${DB_FILE}.lock`;
+
+const DEFAULT_CYCLE_LENGTH_DAYS = 91;
+const DAY_MS = 24 * 60 * 60 * 1000;
+
+function readPositiveNumberEnv(...keys) {
+  for (const key of keys) {
+    const raw = process.env[key];
+    if (raw === undefined || raw === null || raw === '') continue;
+    const value = Number(raw);
+    if (Number.isFinite(value) && value > 0) return value;
+  }
+  return null;
+}
+
+const WINLEW_PER_POINT = readPositiveNumberEnv('QUIZ_WINLEW_PER_POINT', 'WINLEW_PER_POINT') || 1;
+const SPONSOR_POINT_VALUE = readPositiveNumberEnv('SPONSOR_BASE_POINTS') || 125;
+const REGULAR_POINT_VALUES = [100, 150, 225];
+const ANY_POINT_VALUES = [100, 125, 150, 225];
+
+function sleepMs(ms) {
+  const sab = new SharedArrayBuffer(4);
+  const arr = new Int32Array(sab);
+  Atomics.wait(arr, 0, 0, ms);
+}
+
+function init() {
+  ensureQuizDataDir();
+  if (!fs.existsSync(DB_FILE)) {
+    writeDbAtomic({
+      meta: {
+        cycleEpochMs: Date.now(),
+        cycleLengthDays: DEFAULT_CYCLE_LENGTH_DAYS,
+        closedCycles: [],
+        wasConfigured: false,
+      },
+      users: {},
+      redemptions: [],
+    });
+  }
+}
+
+function normalizeDb(db) {
+  if (!db.meta) {
+    db.meta = {
+      cycleEpochMs: Date.now(),
+      cycleLengthDays: DEFAULT_CYCLE_LENGTH_DAYS,
+      closedCycles: [],
+      wasConfigured: false,
+    };
+  }
+  if (!db.users) db.users = {};
+  if (!db.redemptions) db.redemptions = [];
+  if (!db.meta.closedCycles) db.meta.closedCycles = [];
+  if (!db.meta.cycleLengthDays) db.meta.cycleLengthDays = DEFAULT_CYCLE_LENGTH_DAYS;
+  if (!db.meta.cycleEpochMs) db.meta.cycleEpochMs = Date.now();
+  return db;
+}
+
+function readDbUnlocked() {
+  init();
+  const raw = readManagedQuizJson('db.json', {
+    meta: {
+      cycleEpochMs: Date.now(),
+      cycleLengthDays: DEFAULT_CYCLE_LENGTH_DAYS,
+      closedCycles: [],
+      wasConfigured: false,
+    },
+    users: {},
+    redemptions: [],
+  });
+  return normalizeDb(raw);
+}
+
+function readDb() {
+  return readDbUnlocked();
+}
+
+function writeDbAtomic(db) {
+  writeManagedQuizJson('db.json', normalizeDb(db));
+}
+
+function writeDb(db) {
+  writeDbAtomic(normalizeDb(db));
+}
+
+function acquireLock(timeoutMs = 5_000) {
+  init();
+  const started = Date.now();
+  while (true) {
+    try {
+      return fs.openSync(LOCK_FILE, 'wx');
+    } catch (err) {
+      if (err.code !== 'EEXIST') throw err;
+      if (Date.now() - started > timeoutMs) {
+        throw new Error('quiz_db_lock_timeout');
+      }
+      sleepMs(25);
+    }
+  }
+}
+
+function releaseLock(fd) {
+  try { if (typeof fd === 'number') fs.closeSync(fd); } catch {}
+  try { if (fs.existsSync(LOCK_FILE)) fs.unlinkSync(LOCK_FILE); } catch {}
+}
+
+function mutateDb(mutator) {
+  const lockFd = acquireLock();
+  try {
+    const db = readDbUnlocked();
+    const result = mutator(db);
+    writeDbAtomic(db);
+    return result;
+  } finally {
+    releaseLock(lockFd);
+  }
+}
+
+function ensureUser(db, userId) {
+  if (!db.users[userId]) {
+    db.users[userId] = {
+      points: 0,
+      redeemed: 0,
+      sponsor: {},
+      cycles: {},
+      cycleQuestions: {},
+      lifetimePoints: null,
+      questionWins: null,
+      sponsorQuestionWins: null,
+      regularQuestionWins: null,
+    };
+  } else {
+    if (!db.users[userId].sponsor) db.users[userId].sponsor = {};
+    if (!db.users[userId].cycles) db.users[userId].cycles = {};
+    if (!db.users[userId].cycleQuestions) db.users[userId].cycleQuestions = {};
+    if (typeof db.users[userId].points !== 'number') db.users[userId].points = 0;
+    if (typeof db.users[userId].redeemed !== 'number') db.users[userId].redeemed = 0;
+  }
+}
+
+function makeId() {
+  return `${Date.now()}-${Math.random().toString(16).slice(2)}`;
+}
+
+function getCycleConfig(db) {
+  return {
+    cycleEpochMs: db.meta.cycleEpochMs,
+    cycleLengthDays: db.meta.cycleLengthDays || DEFAULT_CYCLE_LENGTH_DAYS,
+  };
+}
+
+function computeCycle(nowMs, epochMs, lengthDays) {
+  const lengthMs = lengthDays * DAY_MS;
+  const idx = Math.floor((nowMs - epochMs) / lengthMs);
+  const startMs = epochMs + idx * lengthMs;
+  const endMs = startMs + lengthMs;
+  const id = `C${idx + 1}`;
+  return { id, index: idx, startMs, endMs, lengthMs };
+}
+
+function getCurrentCycle() {
+  const db = readDb();
+  const { cycleEpochMs, cycleLengthDays } = getCycleConfig(db);
+  return computeCycle(Date.now(), cycleEpochMs, cycleLengthDays);
+}
+
+function setCycleEpochIfEmpty(epochMs, lengthDays) {
+  return mutateDb((db) => {
+    if (!db.meta.wasConfigured) {
+      db.meta.cycleEpochMs = epochMs;
+      db.meta.cycleLengthDays = lengthDays || db.meta.cycleLengthDays || DEFAULT_CYCLE_LENGTH_DAYS;
+      db.meta.wasConfigured = true;
+      return true;
+    }
+    return false;
+  });
+}
+
+function getUserCyclePoints(userId, cycleId) {
+  const db = readDb();
+  ensureUser(db, userId);
+  return Number(db.users[userId].cycles?.[cycleId] || 0);
+}
+
+function addCyclePoints(db, userId, cycleId, amount) {
+  ensureUser(db, userId);
+  db.users[userId].cycles[cycleId] = Number(db.users[userId].cycles[cycleId] || 0) + amount;
+}
+
+function sumPaidRedemptionPoints(db, userId, kind = null, cycleId = null) {
+  return (db.redemptions || [])
+    .filter((row) => {
+      if (row.userId !== String(userId)) return false;
+      if ((row.status || 'pending') !== 'paid') return false;
+      if (kind && row.kind !== kind) return false;
+      if (cycleId && row.cycleId !== cycleId) return false;
+      return true;
+    })
+    .reduce((sum, row) => sum + Number(row.amount || 0), 0);
+}
+
+function sumPendingOrFailedLeaderboardPoints(db, userId) {
+  return (db.redemptions || [])
+    .filter((row) => row.userId === String(userId) && row.kind === 'leaderboard_payout' && ['pending', 'failed'].includes(row.status || 'pending'))
+    .reduce((sum, row) => sum + Number(row.amount || 0), 0);
+}
+
+function getCyclePaidPoints(db, userId, cycleId) {
+  return sumPaidRedemptionPoints(db, userId, 'cycle_payout', cycleId);
+}
+
+function getCycleOutstandingPoints(db, userId, cycleId) {
+  ensureUser(db, userId);
+  const total = Number(db.users[userId].cycles?.[cycleId] || 0);
+  const paid = getCyclePaidPoints(db, userId, cycleId);
+  return Math.max(0, total - paid);
+}
+
+function getOutstandingCycleReservedPoints(db, userId) {
+  ensureUser(db, userId);
+  return Object.keys(db.users[userId].cycles || {}).reduce((sum, cycleId) => sum + getCycleOutstandingPoints(db, userId, cycleId), 0);
+}
+
+function deriveLifetimePoints(db, userId) {
+  ensureUser(db, userId);
+  const user = db.users[userId];
+  const paidCycle = sumPaidRedemptionPoints(db, userId, 'cycle_payout');
+  const paidLeaderboard = sumPaidRedemptionPoints(db, userId, 'leaderboard_payout');
+  return Number(user.points || 0) + Number(user.redeemed || 0) + paidCycle + paidLeaderboard;
+}
+
+const estimateQuestionCountCache = new Map();
+function estimateQuestionCount(points, values = REGULAR_POINT_VALUES, targetAverage = 150) {
+  const total = Number(points || 0);
+  const key = `${values.join(',')}|${targetAverage}|${total}`;
+  if (estimateQuestionCountCache.has(key)) return estimateQuestionCountCache.get(key);
+  if (!Number.isFinite(total) || total <= 0) {
+    estimateQuestionCountCache.set(key, 0);
+    return 0;
+  }
+
+  const dp = Array(total + 1).fill(null);
+  dp[0] = { count: 0, picks: [] };
+
+  for (let score = 1; score <= total; score += 1) {
+    let best = null;
+    for (const value of values) {
+      if (score - value < 0 || !dp[score - value]) continue;
+      const prev = dp[score - value];
+      const candidate = { count: prev.count + 1, picks: [...prev.picks, value] };
+      if (!best) {
+        best = candidate;
+        continue;
+      }
+      const avgA = candidate.picks.reduce((sum, v) => sum + v, 0) / candidate.count;
+      const avgB = best.picks.reduce((sum, v) => sum + v, 0) / best.count;
+      const scoreA = Math.abs(avgA - targetAverage);
+      const scoreB = Math.abs(avgB - targetAverage);
+      if (scoreA < scoreB || (scoreA === scoreB && candidate.count > best.count)) best = candidate;
+    }
+    dp[score] = best;
+  }
+
+  const count = dp[total]?.count || 0;
+  estimateQuestionCountCache.set(key, count);
+  return count;
+}
+
+function deriveQuestionWins(db, userId) {
+  ensureUser(db, userId);
+  const user = db.users[userId];
+  const sponsorPoints = Object.values(user.sponsor || {}).reduce((sum, value) => sum + Number(value || 0), 0);
+  const sponsorQuestionWins = sponsorPoints > 0 ? Math.max(0, Math.round(sponsorPoints / SPONSOR_POINT_VALUE)) : 0;
+  const lifetimePoints = typeof user.lifetimePoints === 'number' && user.lifetimePoints >= 0
+    ? Number(user.lifetimePoints)
+    : deriveLifetimePoints(db, userId);
+  const regularPoints = Math.max(0, lifetimePoints - sponsorPoints);
+  const regularQuestionWins = estimateQuestionCount(regularPoints, REGULAR_POINT_VALUES, 150);
+  return {
+    sponsorQuestionWins,
+    regularQuestionWins,
+    questionWins: sponsorQuestionWins + regularQuestionWins,
+  };
+}
+
+function estimateCycleQuestionWins(db, userId, cycleId) {
+  ensureUser(db, userId);
+  const tracked = Number(db.users[userId].cycleQuestions?.[cycleId] || 0);
+  if (tracked > 0) return tracked;
+  const cyclePoints = Number(db.users[userId].cycles?.[cycleId] || 0);
+  return estimateQuestionCount(cyclePoints, ANY_POINT_VALUES, 145);
+}
+
+function seedDerivedUserStats(db, userId) {
+  ensureUser(db, userId);
+  const user = db.users[userId];
+  if (typeof user.lifetimePoints !== 'number' || user.lifetimePoints < 0) {
+    user.lifetimePoints = deriveLifetimePoints(db, userId);
+  }
+  if (typeof user.questionWins !== 'number' || user.questionWins < 0 || typeof user.sponsorQuestionWins !== 'number' || typeof user.regularQuestionWins !== 'number') {
+    const derived = deriveQuestionWins(db, userId);
+    user.questionWins = derived.questionWins;
+    user.sponsorQuestionWins = derived.sponsorQuestionWins;
+    user.regularQuestionWins = derived.regularQuestionWins;
+  }
+  return user;
+}
+
+function getCyclesPlayedCount(db, userId) {
+  ensureUser(db, userId);
+  const ids = new Set();
+  for (const [cycleId, value] of Object.entries(db.users[userId].cycles || {})) {
+    if (Number(value || 0) > 0) ids.add(cycleId);
+  }
+  for (const row of db.redemptions || []) {
+    if (row.userId === String(userId) && row.kind === 'cycle_payout' && row.cycleId) ids.add(row.cycleId);
+  }
+  return ids.size;
+}
+
+function buildRedemptionBase({ userId, amount, kind, cycleId = null, cycleStartMs = null, cycleEndMs = null }) {
+  return {
+    id: makeId(),
+    userId,
+    amount,
+    ts: Date.now(),
+    status: 'pending',
+    winlewSent: null,
+    tx: null,
+    paidTs: null,
+    rejectedTs: null,
+    rejectReason: null,
+    kind,
+    cycleId,
+    payoutRate: WINLEW_PER_POINT,
+    winlewDue: amount * WINLEW_PER_POINT,
+    cycleStartMs,
+    cycleEndMs,
+    attempts: 0,
+    lastError: null,
+    lastAttemptTs: null,
+    nextAttemptTs: null,
+    payoutWallet: null,
+    payoutWalletSource: null,
+    settlementMode: 'queued',
+    settlementWorker: null,
+  };
+}
+
+function closeCycle(cycleId) {
+  return mutateDb((db) => {
+    const { cycleEpochMs, cycleLengthDays } = getCycleConfig(db);
+
+    const now = Date.now();
+    const cur = computeCycle(now, cycleEpochMs, cycleLengthDays);
+
+    let idx = cur.index;
+    if (cycleId && /^C\d+$/i.test(cycleId)) {
+      idx = Math.max(0, parseInt(cycleId.slice(1), 10) - 1);
+    }
+    const lengthMs = cycleCycleLengthMs(cycleLengthDays);
+    const startMs = cycleEpochMs + idx * lengthMs;
+    const endMs = startMs + lengthMs;
+    const id = `C${idx + 1}`;
+
+    if (db.meta.closedCycles.some(c => c.id === id)) {
+      return { ok: false, error: `Cycle ${id} is already closed.` };
+    }
+
+    let createdCount = 0;
+    for (const [userId, u] of Object.entries(db.users)) {
+      ensureUser(db, userId);
+      const pts = Number(u.cycles?.[id] || 0);
+      if (pts > 0) {
+        db.redemptions.push(buildRedemptionBase({
+          userId,
+          amount: pts,
+          kind: 'cycle_payout',
+          cycleId: id,
+          cycleStartMs: startMs,
+          cycleEndMs: endMs,
+        }));
+        createdCount += 1;
+      }
+    }
+
+    db.meta.closedCycles.push({ id, startMs, endMs, closedMs: Date.now() });
+    return { ok: true, id, startMs, endMs, createdCount };
+  });
+}
+
+function cycleCycleLengthMs(cycleLengthDays) {
+  return (cycleLengthDays || DEFAULT_CYCLE_LENGTH_DAYS) * DAY_MS;
+}
+
+function listCyclePayouts(cycleId, status = 'pending', limit = 50) {
+  const db = readDb();
+  const id = cycleId || getCurrentCycle().id;
+  const wanted = status === undefined || status === null || status === '' ? null : String(status);
+  const rows = (db.redemptions || [])
+    .filter(r => (r.kind === 'cycle_payout') && r.cycleId === id && (wanted ? (r.status || 'pending') === wanted : true))
+    .sort((a,b)=> (b.paidTs || b.ts || 0) - (a.paidTs || a.ts || 0));
+  return rows.slice(0, limit);
+}
+
+function summarizeCyclePayouts(cycleId) {
+  const rows = listCyclePayouts(cycleId, null, 1000);
+  const summary = { pending: 0, paid: 0, rejected: 0, failed: 0, total: rows.length, totalWinlewPaid: 0 };
+  for (const row of rows) {
+    const status = row.status || 'pending';
+    if (summary[status] === undefined) summary[status] = 0;
+    summary[status] += 1;
+    if (status === 'paid') summary.totalWinlewPaid += Number(row.winlewSent || row.winlewDue || 0);
+  }
+  return summary;
+}
+
+function topCycleUsers(cycleId, limit = 10) {
+  const db = readDb();
+  const id = cycleId || getCurrentCycle().id;
+  const entries = Object.entries(db.users).map(([userId]) => {
+    const user = seedDerivedUserStats(db, userId);
+    const pts = Number(user.cycles?.[id] || 0);
+    return {
+      userId,
+      points: pts,
+      unpaidPoints: getCycleOutstandingPoints(db, userId, id),
+      questions: estimateCycleQuestionWins(db, userId, id),
+    };
+  });
+  entries.sort((a,b)=> b.points - a.points || b.unpaidPoints - a.unpaidPoints || b.questions - a.questions);
+  return entries.slice(0, limit);
+}
+
+function getUser(userId) {
+  const db = readDb();
+  const user = seedDerivedUserStats(db, userId);
+  return {
+    ...user,
+    lifetimePoints: Number(user.lifetimePoints || 0),
+    unpaidPoints: Number(user.points || 0),
+    questions: Number(user.questionWins || 0),
+    cyclesPlayed: getCyclesPlayedCount(db, userId),
+  };
+}
+
+function addPoints(userId, amount, cycleIdOverride = null) {
+  return mutateDb((db) => {
+    seedDerivedUserStats(db, userId);
+    db.users[userId].points += amount;
+    db.users[userId].lifetimePoints += amount;
+    db.users[userId].questionWins += 1;
+    db.users[userId].regularQuestionWins += 1;
+
+    const cycleId = cycleIdOverride || computeCycle(Date.now(), db.meta.cycleEpochMs, db.meta.cycleLengthDays || DEFAULT_CYCLE_LENGTH_DAYS).id;
+    addCyclePoints(db, userId, cycleId, amount);
+    db.users[userId].cycleQuestions[cycleId] = Number(db.users[userId].cycleQuestions[cycleId] || 0) + 1;
+
+    return db.users[userId].points;
+  });
+}
+
+function addSponsorPoints(userId, sponsor, amount, cycleIdOverride = null) {
+  return mutateDb((db) => {
+    seedDerivedUserStats(db, userId);
+    db.users[userId].points += amount;
+    db.users[userId].lifetimePoints += amount;
+    db.users[userId].questionWins += 1;
+    db.users[userId].sponsorQuestionWins += 1;
+
+    const key = sponsor.toLowerCase();
+    db.users[userId].sponsor[key] = (db.users[userId].sponsor[key] || 0) + amount;
+
+    const cycleId = cycleIdOverride || computeCycle(Date.now(), db.meta.cycleEpochMs, db.meta.cycleLengthDays || DEFAULT_CYCLE_LENGTH_DAYS).id;
+    addCyclePoints(db, userId, cycleId, amount);
+    db.users[userId].cycleQuestions[cycleId] = Number(db.users[userId].cycleQuestions[cycleId] || 0) + 1;
+
+    return { total: db.users[userId].points, sponsorTotal: db.users[userId].sponsor[key] };
+  });
+}
+
+function redeemPoints(userId, amount) {
+  return mutateDb((db) => {
+    ensureUser(db, userId);
+    if (db.users[userId].points < amount) return { ok: false, error: 'Not enough points.' };
+
+    db.users[userId].points -= amount;
+    db.users[userId].redeemed += amount;
+
+    db.redemptions.push(buildRedemptionBase({ userId, amount, kind: 'user_redeem' }));
+
+    return { ok: true };
+  });
+}
+
+function sumUserCyclePoints(user) {
+  return Object.values(user?.cycles || {}).reduce((sum, value) => sum + Number(value || 0), 0);
+}
+
+function sumQueuedLeaderboardPoints(db, userId) {
+  return (db.redemptions || [])
+    .filter((row) => row.userId === userId && row.kind === 'leaderboard_payout' && ['pending', 'failed'].includes(row.status || 'pending'))
+    .reduce((sum, row) => sum + Number(row.amount || 0), 0);
+}
+
+function getLeaderboardEligiblePoints(userId) {
+  const db = readDb();
+  seedDerivedUserStats(db, userId);
+  const user = db.users[userId];
+  const total = Number(user.points || 0);
+  const cycleReserved = getOutstandingCycleReservedPoints(db, String(userId));
+  const alreadyQueued = sumPendingOrFailedLeaderboardPoints(db, String(userId));
+  return Math.max(0, total - cycleReserved - alreadyQueued);
+}
+
+function createLeaderboardPayouts({ minPoints = 500, limit = 25 } = {}) {
+  return mutateDb((db) => {
+    const floor = Math.max(500, Number(minPoints || 500));
+    const rows = [];
+
+    const ranked = Object.entries(db.users || {})
+      .map(([userId]) => {
+        seedDerivedUserStats(db, userId);
+        const user = db.users[userId];
+        const total = Number(user.points || 0);
+        const cycleReserved = getOutstandingCycleReservedPoints(db, userId);
+        const alreadyQueued = sumPendingOrFailedLeaderboardPoints(db, userId);
+        const eligible = Math.max(0, total - cycleReserved - alreadyQueued);
+        return { userId, total, cycleReserved, alreadyQueued, eligible, lifetimePoints: Number(user.lifetimePoints || 0) };
+      })
+      .filter((row) => row.eligible >= floor)
+      .sort((a, b) => b.eligible - a.eligible || b.lifetimePoints - a.lifetimePoints || b.total - a.total);
+
+    for (const row of ranked.slice(0, Math.max(1, Number(limit || 25)))) {
+      const rec = buildRedemptionBase({
+        userId: row.userId,
+        amount: row.eligible,
+        kind: 'leaderboard_payout',
+      });
+      rec.settlementMode = 'queued';
+      db.redemptions.push(rec);
+      rows.push({ ...rec, eligiblePoints: row.eligible, cycleReservedPoints: row.cycleReserved, totalPoints: row.total, lifetimePoints: row.lifetimePoints });
+    }
+
+    return {
+      ok: true,
+      minPoints: floor,
+      createdCount: rows.length,
+      rows,
+    };
+  });
+}
+
+function listLeaderboardPayouts(status = null, limit = 50) {
+  const db = readDb();
+  const wanted = status === undefined || status === null || status === '' ? null : String(status);
+  return (db.redemptions || [])
+    .filter((row) => row.kind === 'leaderboard_payout' && (wanted ? (row.status || 'pending') === wanted : true))
+    .sort((a, b) => (b.paidTs || b.ts || 0) - (a.paidTs || a.ts || 0))
+    .slice(0, limit);
+}
+
+function summarizeLeaderboardPayouts() {
+  const rows = listLeaderboardPayouts(null, 1000);
+  const summary = { pending: 0, paid: 0, rejected: 0, failed: 0, total: rows.length, totalWinlewPaid: 0 };
+  for (const row of rows) {
+    const status = row.status || 'pending';
+    if (summary[status] === undefined) summary[status] = 0;
+    summary[status] += 1;
+    if (status === 'paid') summary.totalWinlewPaid += Number(row.winlewSent || row.winlewDue || 0);
+  }
+  return summary;
+}
+
+function topUsers(limit = 10) {
+  const db = readDb();
+  const entries = Object.entries(db.users).map(([userId]) => {
+    const user = seedDerivedUserStats(db, userId);
+    return {
+      userId,
+      ...user,
+      lifetimePoints: Number(user.lifetimePoints || 0),
+      unpaidPoints: Number(user.points || 0),
+      questions: Number(user.questionWins || 0),
+      cyclesPlayed: getCyclesPlayedCount(db, userId),
+      unpaidCyclePoints: getOutstandingCycleReservedPoints(db, userId),
+    };
+  });
+  entries.sort((a,b)=> b.lifetimePoints - a.lifetimePoints || b.unpaidPoints - a.unpaidPoints || b.questions - a.questions);
+  return entries.slice(0, limit);
+}
+
+function topSponsorUsers(sponsor, limit = 10) {
+  const db = readDb();
+  const key = sponsor.toLowerCase();
+  const entries = Object.entries(db.users).map(([userId, u]) => {
+    const sPts = (u.sponsor && u.sponsor[key]) || 0;
+    return { userId, sponsorPoints: sPts };
+  });
+  entries.sort((a,b)=> b.sponsorPoints - a.sponsorPoints);
+  return entries.slice(0, limit);
+}
+
+function listRedemptions(userId) {
+  const db = readDb();
+  return (db.redemptions || []).filter(r => r.userId === userId).sort((a,b)=> b.ts - a.ts);
+}
+
+function listPendingRedemptions(limit = 25) {
+  const db = readDb();
+  const pending = (db.redemptions || []).filter(r => (r.status || 'pending') === 'pending').sort((a,b)=> b.ts - a.ts);
+  return pending.slice(0, limit);
+}
+
+function listFailedRedemptions(limit = 25) {
+  const db = readDb();
+  const failed = (db.redemptions || []).filter(r => (r.status || 'pending') === 'failed').sort((a,b)=> b.ts - a.ts);
+  return failed.slice(0, limit);
+}
+
+function listAutoSettlementCandidates({ limit = 10, allowKinds = [] } = {}) {
+  const db = readDb();
+  const now = Date.now();
+  return (db.redemptions || [])
+    .filter((r) => {
+      const status = r.status || 'pending';
+      if (status !== 'pending') return false;
+      if (allowKinds.length && !allowKinds.includes(r.kind)) return false;
+      if (r.nextAttemptTs && Number(r.nextAttemptTs) > now) return false;
+      return true;
+    })
+    .sort((a, b) => a.ts - b.ts)
+    .slice(0, limit);
+}
+
+function markRedemptionPaidById({ id, winlewSent, tx, walletAddress = null, walletSource = null, settlementMode = 'manual', settlementWorker = null }) {
+  return mutateDb((db) => {
+    const rec = (db.redemptions || []).find(r => ['pending', 'failed'].includes(r.status || 'pending') && r.id === id);
+    if (!rec) return { ok: false, error: 'No matching pending/failed redemption found for that ID.' };
+
+    rec.status = 'paid';
+    rec.winlewSent = Number(winlewSent);
+    rec.tx = tx || null;
+    rec.paidTs = Date.now();
+    rec.payoutWallet = walletAddress || rec.payoutWallet || null;
+    rec.payoutWalletSource = walletSource || rec.payoutWalletSource || null;
+    rec.settlementMode = settlementMode || rec.settlementMode || 'manual';
+    rec.settlementWorker = settlementWorker || rec.settlementWorker || null;
+    rec.lastError = null;
+    rec.nextAttemptTs = null;
+
+    if (rec.kind === 'cycle_payout' || rec.kind === 'leaderboard_payout') {
+      seedDerivedUserStats(db, rec.userId);
+      db.users[rec.userId].points = Math.max(0, Number(db.users[rec.userId].points || 0) - Number(rec.amount || 0));
+    }
+
+    return { ok: true, rec };
+  });
+}
+
+function noteSettlementAttempt({ id, error, retryAfterMs = 0, maxAttempts = 7, walletAddress = undefined, walletSource = undefined }) {
+  return mutateDb((db) => {
+    const rec = (db.redemptions || []).find(r => ['pending', 'failed'].includes(r.status || 'pending') && r.id === id);
+    if (!rec) return { ok: false, error: 'No matching queued redemption found for that ID.' };
+
+    rec.attempts = Number(rec.attempts || 0) + 1;
+    rec.lastAttemptTs = Date.now();
+    rec.lastError = error || 'settlement_failed';
+    if (walletAddress !== undefined) rec.payoutWallet = walletAddress;
+    if (walletSource !== undefined) rec.payoutWalletSource = walletSource;
+    rec.nextAttemptTs = retryAfterMs > 0 ? Date.now() + retryAfterMs : null;
+    rec.status = rec.attempts >= maxAttempts ? 'failed' : 'pending';
+    if (rec.status === 'failed') rec.failedTs = Date.now();
+    return { ok: true, rec };
+  });
+}
+
+function requeueRedemptionById({ id }) {
+  return mutateDb((db) => {
+    const rec = (db.redemptions || []).find(r => ['failed', 'pending'].includes(r.status || 'pending') && r.id === id);
+    if (!rec) return { ok: false, error: 'No matching failed/pending redemption found for that ID.' };
+
+    rec.status = 'pending';
+    rec.lastError = null;
+    rec.nextAttemptTs = null;
+    rec.failedTs = null;
+    rec.settlementMode = rec.settlementMode === 'manual' ? 'manual' : 'queued';
+    return { ok: true, rec };
+  });
+}
+
+function rejectRedemptionById({ id, reason }) {
+  return mutateDb((db) => {
+    const rec = (db.redemptions || []).find(r => ['pending', 'failed'].includes(r.status || 'pending') && r.id === id);
+    if (!rec) return { ok: false, error: 'No matching pending redemption found for that ID.' };
+
+    rec.status = 'rejected';
+    rec.rejectReason = reason || null;
+    rec.rejectedTs = Date.now();
+
+    if (rec.kind === 'user_redeem') {
+      ensureUser(db, rec.userId);
+      db.users[rec.userId].points += rec.amount;
+      db.users[rec.userId].redeemed = Math.max(0, (db.users[rec.userId].redeemed || 0) - rec.amount);
+    }
+
+    return { ok: true, rec };
+  });
+}
+
+function getSettlementStats() {
+  const db = readDb();
+  const rows = db.redemptions || [];
+  const totals = { pending: 0, paid: 0, rejected: 0, failed: 0, cycle: 0, redeem: 0, leaderboard: 0 };
+  for (const row of rows) {
+    const status = row.status || 'pending';
+    if (totals[status] !== undefined) totals[status] += 1;
+    if (row.kind === 'cycle_payout') totals.cycle += 1;
+    if (row.kind === 'user_redeem') totals.redeem += 1;
+    if (row.kind === 'leaderboard_payout') totals.leaderboard += 1;
+  }
+  return totals;
+}
+
+function getPayoutRate() {
+  return WINLEW_PER_POINT;
+}
+
+function estimateWinlewForPoints(points) {
+  return Number(points || 0) * WINLEW_PER_POINT;
+}
+
+module.exports = {
+  readDb, writeDb, getUser, addPoints, addSponsorPoints, redeemPoints,
+  topUsers, topSponsorUsers, listRedemptions,
+  listPendingRedemptions, listFailedRedemptions, markRedemptionPaidById, rejectRedemptionById,
+  getCurrentCycle, setCycleEpochIfEmpty, getUserCyclePoints, topCycleUsers,
+  closeCycle, listCyclePayouts, summarizeCyclePayouts, getPayoutRate, estimateWinlewForPoints,
+  getCycleOutstandingPoints: (userId, cycleId) => {
+    const db = readDb();
+    return getCycleOutstandingPoints(db, userId, cycleId);
+  },
+  getOutstandingCycleReservedPoints: (userId) => {
+    const db = readDb();
+    return getOutstandingCycleReservedPoints(db, userId);
+  },
+  listAutoSettlementCandidates, noteSettlementAttempt, requeueRedemptionById,
+  getSettlementStats, getLeaderboardEligiblePoints, createLeaderboardPayouts,
+  listLeaderboardPayouts, summarizeLeaderboardPayouts,
+};

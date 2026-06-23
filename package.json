@@ -1,0 +1,59 @@
+{
+  "name": "the-mole-guard",
+  "version": "2.3.4",
+  "private": true,
+  "type": "module",
+  "description": "The Mole Guard — Linked Roles + WinLEW mainnet verification + Watchdog heartbeat",
+  "scripts": {
+    "start": "node src/index.js",
+    "dev": "node --watch src/index.js",
+    "doctor": "node src/scripts/doctor.js",
+    "register": "node src/register-all.js",
+    "watchdog": "node src/watchdog/index.js",
+    "start:all": "node src/runner.js all",
+    "start:mole": "node src/runner.js mole",
+    "dev:all": "node src/scripts/dev-all.js",
+    "start:faucet": "node src/runner.js faucet",
+    "start:geoagora": "node src/geoagora/index.js",
+    "start:public": "node src/runner.js public",
+    "start:quiz": "node src/runner.js quiz",
+    "start:watchdog": "node src/runner.js watchdog",
+    "register:mole": "node src/register-commands.js",
+    "register:quiz": "node src/quiz/register-commands.js",
+    "register:all": "node src/register-all.js",
+    "register:geoagora": "node src/geoagora/register-commands.js",
+    "register:linkedroles": "node src/mole/register-role-metadata.js",
+    "register:roles": "node src/mole/register-role-metadata.js",
+    "docker:build": "docker compose build",
+    "docker:dev": "docker compose up --build",
+    "docker:shell": "docker compose run --rm moleguard bash"
+  },
+  "dependencies": {
+    "@anthropic-ai/sdk": "^0.92.0",
+    "@bonfida/spl-name-service": "^3.0.16",
+    "@solana/spl-token": "^0.4.14",
+    "@solana/web3.js": "^1.98.4",
+    "axios": "^1.13.2",
+    "bs58": "^5.0.0",
+    "discord.js": "^14.25.1",
+    "dotenv": "^17.4.2",
+    "express": "^4.19.2",
+    "helmet": "^7.1.0",
+    "http-proxy-middleware": "^3.0.3",
+    "mongodb": "^6.17.0",
+    "morgan": "^1.10.0",
+    "nanoid": "^5.0.7",
+    "node-cron": "^3.0.3",
+    "node-fetch": "^3.3.2",
+    "tweetnacl": "^1.0.3",
+    "twitter-api-v2": "^1.20.0",
+    "zod": "^3.23.8"
+  },
+  "overrides": {
+    "axios": "^1.13.2"
+  },
+  "devDependencies": {
+    "nodemon": "^3.1.14"
+  },
+  "packageManager": "yarn@4.12.0+sha512.f45ab632439a67f8bc759bf32ead036a1f413287b9042726b7cc4818b7b49e14e9423ba49b18f9e06ea4941c1ad062385b1d8760a8d5091a1a31e5f6219afca8"
+}

@@ -1,0 +1,205 @@
+import fs from 'fs';
+import path from 'path';
+import { fileURLToPath } from 'url';
+import { getMongoDb, isMongoEnabled } from '../lib/mongo.js';
+
+const __filename = fileURLToPath(import.meta.url);
+const __dirname = path.dirname(__filename);
+const DOC_ID = 'global';
+
+const MANAGED_FILES = {
+  'faucet_claims.json': {
+    collection: () => String(process.env.FAUCET_CLAIMS_COLLECTION || 'faucet_claims').trim(),
+    fallback: () => ({}),
+  },
+  'wallet_links.json': {
+    collection: () => String(process.env.FAUCET_WALLET_LINKS_COLLECTION || 'faucet_wallet_links').trim(),
+    fallback: () => ({ version: 1, links: {} }),
+  },
+  'registrations.json': {
+    collection: () => String(process.env.FAUCET_REGISTRATIONS_COLLECTION || 'faucet_registrations').trim(),
+    fallback: () => ({}),
+  },
+  'airdrops.json': {
+    collection: () => String(process.env.FAUCET_AIRDROPS_COLLECTION || 'faucet_airdrops').trim(),
+    fallback: () => ({}),
+  },
+  'lastTweet.json': {
+    collection: () => String(process.env.FAUCET_LAST_TWEET_COLLECTION || 'faucet_last_tweet').trim(),
+    fallback: () => ({}),
+  },
+  'twitterUserId.json': {
+    collection: () => String(process.env.FAUCET_TWITTER_USER_COLLECTION || 'faucet_twitter_user').trim(),
+    fallback: () => ({}),
+  },
+  'subscriptions.json': {
+    collection: () => String(process.env.FAUCET_SUBSCRIPTIONS_COLLECTION || 'faucet_subscriptions').trim(),
+    fallback: () => ({}),
+  },
+};
+
+const caches = new Map();
+const persistChains = new Map();
+let bootPromise = null;
+
+function clone(value) {
+  if (value === undefined) return undefined;
+  return structuredClone(value);
+}
+
+export function ensureFaucetDataDir() {
+  fs.mkdirSync(__dirname, { recursive: true });
+}
+
+function filePath(name) {
+  return path.resolve(__dirname, name);
+}
+
+function readJsonFile(name, fallback) {
+  try {
+    const target = filePath(name);
+    if (!fs.existsSync(target)) return clone(fallback);
+    return JSON.parse(fs.readFileSync(target, 'utf8'));
+  } catch (error) {
+    console.warn(`[faucet-storage] read failed for ${name}:`, error?.message || error);
+    return clone(fallback);
+  }
+}
+
+function writeJsonFile(name, value) {
+  ensureFaucetDataDir();
+  const target = filePath(name);
+  const tmp = `${target}.tmp`;
+  fs.writeFileSync(tmp, JSON.stringify(value, null, 2));
+  fs.renameSync(tmp, target);
+}
+
+function isMeaningful(value) {
+  if (value == null) return false;
+  if (Array.isArray(value)) return value.length > 0;
+  if (typeof value === 'object') return Object.keys(value).length > 0;
+  return true;
+}
+
+async function getCollection(name) {
+  const spec = MANAGED_FILES[name];
+  if (!spec || !isMongoEnabled()) return null;
+  const db = await getMongoDb();
+  if (!db) return null;
+  return db.collection(spec.collection());
+}
+
+async function bootstrapFile(name) {
+  const spec = MANAGED_FILES[name];
+  if (!spec) return;
+
+  const fallback = spec.fallback();
+  const localValue = readJsonFile(name, fallback);
+  let active = localValue;
+
+  const collection = await getCollection(name);
+  if (collection) {
+    const existing = await collection.findOne({ _id: DOC_ID }).catch(() => null);
+    const remoteValue = existing?.payload;
+
+    if (!isMeaningful(localValue) && isMeaningful(remoteValue)) {
+      active = remoteValue;
+      writeJsonFile(name, active);
+    } else if (isMeaningful(localValue) && !isMeaningful(remoteValue)) {
+      await collection.updateOne(
+        { _id: DOC_ID },
+        {
+          $set: {
+            fileName: name,
+            payload: localValue,
+            source: 'json-migration',
+            migratedAt: new Date(),
+            updatedAt: new Date(),
+          },
+          $setOnInsert: { createdAt: new Date() },
+        },
+        { upsert: true },
+      ).catch((error) => {
+        console.warn(`[faucet-storage] bootstrap write failed for ${name}:`, error?.message || error);
+      });
+    } else if (isMeaningful(localValue) && isMeaningful(remoteValue)) {
+      await collection.updateOne(
+        { _id: DOC_ID },
+        {
+          $set: {
+            fileName: name,
+            payload: localValue,
+            updatedAt: new Date(),
+          },
+          $setOnInsert: { createdAt: new Date() },
+        },
+        { upsert: true },
+      ).catch(() => {});
+    }
+  }
+
+  caches.set(name, clone(active));
+  writeJsonFile(name, active);
+}
+
+export async function initFaucetStorage() {
+  ensureFaucetDataDir();
+  if (!bootPromise) {
+    bootPromise = (async () => {
+      for (const name of Object.keys(MANAGED_FILES)) {
+        await bootstrapFile(name);
+      }
+    })().catch((error) => {
+      bootPromise = null;
+      throw error;
+    });
+  }
+  return bootPromise;
+}
+
+function queuePersist(name) {
+  if (!MANAGED_FILES[name] || !isMongoEnabled()) return;
+  const next = (persistChains.get(name) || Promise.resolve())
+    .then(async () => {
+      const collection = await getCollection(name);
+      if (!collection) return;
+      const payload = clone(caches.get(name) ?? MANAGED_FILES[name].fallback());
+      await collection.updateOne(
+        { _id: DOC_ID },
+        {
+          $set: {
+            fileName: name,
+            payload,
+            updatedAt: new Date(),
+          },
+          $setOnInsert: { createdAt: new Date() },
+        },
+        { upsert: true },
+      );
+    })
+    .catch((error) => {
+      console.warn(`[faucet-storage] persist failed for ${name}:`, error?.message || error);
+    });
+  persistChains.set(name, next);
+}
+
+export function loadManagedJson(name, fallback = {}) {
+  const spec = MANAGED_FILES[name];
+  if (!spec) return readJsonFile(name, fallback);
+  if (!caches.has(name)) {
+    caches.set(name, clone(readJsonFile(name, spec.fallback())));
+  }
+  return clone(caches.get(name));
+}
+
+export function writeManagedJson(name, value) {
+  const spec = MANAGED_FILES[name];
+  if (!spec) {
+    writeJsonFile(name, value);
+    return;
+  }
+  const next = clone(value ?? spec.fallback());
+  caches.set(name, next);
+  writeJsonFile(name, next);
+  queuePersist(name);
+}

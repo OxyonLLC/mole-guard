@@ -1,0 +1,89 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>WinLEW Health</title>
+  <meta name="description" content="WinLEW service health and routing status." />
+  <link rel="icon" type="image/x-icon" href="/images/favicon.ico" />
+  <style>
+    :root{--bg:#130b08;--bg2:#24150d;--panel:rgba(255,255,255,.05);--line:rgba(255,255,255,.12);--text:#f6efe8;--muted:rgba(246,239,232,.72);--brand:#d6a866;--shadow:0 28px 80px rgba(0,0,0,.42);--radius:24px}
+    *{box-sizing:border-box}
+    body{margin:0;font-family:ui-sans-serif,system-ui,-apple-system,Segoe UI,Roboto,Helvetica,Arial;color:var(--text);background:radial-gradient(1000px 620px at 10% 0%, rgba(214,168,102,.10), transparent 60%), linear-gradient(180deg, var(--bg) 0%, var(--bg2) 52%, #130b08 100%)}
+    .wrap{max-width:1080px;margin:0 auto;padding:22px}
+    .nav{position:sticky;top:0;background:rgba(19,11,8,.86);backdrop-filter:blur(10px);border-bottom:1px solid rgba(255,255,255,.08)}
+    .navInner{max-width:1080px;margin:0 auto;padding:14px 22px;display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+    .brand{text-decoration:none;color:inherit;font-weight:950}
+    .pill,.btn{display:inline-flex;align-items:center;gap:8px;padding:10px 13px;border-radius:999px;text-decoration:none;background:rgba(255,255,255,.06);border:1px solid var(--line);color:inherit;font-weight:850}
+    .btn{border-radius:14px}
+    .pill:hover,.btn:hover{background:rgba(255,255,255,.10)}
+    .hero,.grid{display:grid;gap:16px}
+    .hero{grid-template-columns:1fr .95fr;padding-top:18px}
+    .grid{grid-template-columns:repeat(3,1fr)}
+    @media (max-width: 980px){.hero,.grid{grid-template-columns:1fr}}
+    .card{background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);box-shadow:var(--shadow);padding:22px}
+    h1{font-size:clamp(32px,4vw,54px);margin:0 0 10px;line-height:1.02}
+    .muted{color:var(--muted);line-height:1.7}
+    .status{display:inline-flex;align-items:center;gap:8px;padding:10px 12px;border-radius:999px;border:1px solid rgba(255,255,255,.14);background:rgba(0,0,0,.18);font-weight:900}
+    .dot{width:10px;height:10px;border-radius:50%;background:rgba(214,168,102,.95);box-shadow:0 0 16px rgba(214,168,102,.35)}
+    .stat{font-size:28px;font-weight:950;margin-top:8px}
+    ul{margin:12px 0 0;padding-left:18px}
+  </style>
+</head>
+<body>
+  <div class="nav">
+    <div class="navInner">
+      <a class="brand" href="/">$WinLEW Health</a>
+      <div style="display:flex;gap:10px;flex-wrap:wrap;">
+        <a class="pill" href="/">Home</a>
+        <a class="pill" href="/verify/">Verify</a>
+        <a class="pill" href="/discord-bots/">Discord Bots</a>
+      </div>
+    </div>
+  </div>
+  <div class="wrap">
+    <section class="hero">
+      <div class="card">
+        <div class="status"><span class="dot"></span> Route migration complete</div>
+        <h1>Health &amp; routing status</h1>
+        <p class="muted">
+          This page gives you a clean first-party destination for health references after moving away from brittle subdomains.
+          For live service monitoring, wire your backend status JSON or embed your own checks here later.
+        </p>
+        <div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:16px;">
+          <a class="btn" href="/verify/">Open verify</a>
+          <a class="btn" href="/discord-bots/">Open Discord bot hub</a>
+        </div>
+      </div>
+      <div class="card">
+        <div class="muted">Current public routes</div>
+        <div class="stat">/verify/</div>
+        <div class="stat">/discord-bots/</div>
+        <div class="stat">/health/</div>
+      </div>
+    </section>
+    <section class="grid">
+      <div class="card">
+        <div style="font-weight:950;">Website</div>
+        <p class="muted">Static homepage, dirt-theme artwork, updated internal routes, and service hub links are ready for shared hosting.</p>
+      </div>
+      <div class="card">
+        <div style="font-weight:950;">Verification flow</div>
+        <p class="muted">Shared-host-friendly verify page with wallet selection, desktop-to-phone handoff, and configurable API base support.</p>
+      </div>
+      <div class="card">
+        <div style="font-weight:950;">Discord bot hub</div>
+        <p class="muted">Legal pages and service shortcuts now live under a single subdirectory so you are not dependent on subdomain SSL support.</p>
+      </div>
+    </section>
+    <section class="card" style="margin-top:16px;">
+      <div style="font-weight:950;">Next optional upgrade</div>
+      <ul class="muted">
+        <li>Replace this static page with a small JSON-backed heartbeat widget when your host/API layout is finalized.</li>
+        <li>Expose a simple <code>/api/health</code> endpoint and fetch it here for real-time status lights.</li>
+        <li>Point Discord bot help commands at these first-party routes so users always land on SSL-safe pages.</li>
+      </ul>
+    </section>
+  </div>
+</body>
+</html>

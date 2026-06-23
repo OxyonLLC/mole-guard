@@ -1,0 +1,234 @@
+import { getConfig } from './config.js';
+
+const API_BASE = 'https://discord.com/api/v10';
+const MANAGE_ROLES = 1n << 28n;
+const ADMINISTRATOR = 1n << 3n;
+
+function parseEnabled(raw, fallback = true) {
+  if (raw == null || raw === '') return fallback;
+  const v = String(raw).trim().toLowerCase();
+  if (["1", "true", "yes", "on"].includes(v)) return true;
+  if (["0", "false", "no", "off"].includes(v)) return false;
+  return fallback;
+}
+
+function roleCatalog(cfg) {
+  return [
+    { key: 'verified_wallet', label: 'Verified Wallet', roleId: String(cfg.VERIFIED_WALLET_ROLE_ID || '').trim(), wanted: true },
+    { key: 'token_holder', label: 'Verified Holders', roleId: String(cfg.VERIFIED_HOLDERS_ROLE_ID || '').trim(), wanted: false },
+    { key: 'lewcrew_1m', label: 'LewCREW 1 Million Club', roleId: String(cfg.LEWCREW_1M_ROLE_ID || '').trim(), wanted: false },
+    { key: 'lewcrew_10m', label: 'LewCREW 10 Million Club', roleId: String(cfg.LEWCREW_10M_ROLE_ID || '').trim(), wanted: false },
+    { key: 'lewcrew_100m', label: 'LewCREW 100 Million Club', roleId: String(cfg.LEWCREW_100M_ROLE_ID || '').trim(), wanted: false },
+  ];
+}
+
+function computeDesired(entries, flags = {}) {
+  return entries.map((entry) => {
+    let wanted = entry.wanted;
+    if (entry.key === 'token_holder') wanted = !!flags.token_holder;
+    if (entry.key === 'lewcrew_1m') wanted = !!flags.lewcrew_1m;
+    if (entry.key === 'lewcrew_10m') wanted = !!flags.lewcrew_10m;
+    if (entry.key === 'lewcrew_100m') wanted = !!flags.lewcrew_100m;
+    return { ...entry, wanted };
+  });
+}
+
+function resolveGuildSyncBot(appKey, cfg = getConfig()) {
+  const normalized = String(appKey || '').trim().toLowerCase();
+  const table = {
+    mole: [
+      ['MOLE_GUILD_ROLE_SYNC_BOT_TOKEN', cfg.MOLE_GUILD_ROLE_SYNC_BOT_TOKEN],
+      ['MOLE_DISCORD_BOT_TOKEN', cfg.MOLE_DISCORD_BOT_TOKEN],
+      ['GUILD_ROLE_SYNC_BOT_TOKEN', cfg.GUILD_ROLE_SYNC_BOT_TOKEN],
+      ['DISCORD_TOKEN', cfg.DISCORD_TOKEN],
+    ],
+    utility: [
+      ['UTILITY_GUILD_ROLE_SYNC_BOT_TOKEN', cfg.UTILITY_GUILD_ROLE_SYNC_BOT_TOKEN],
+      ['UTILITY_DISCORD_BOT_TOKEN', cfg.UTILITY_DISCORD_BOT_TOKEN],
+      ['GUILD_ROLE_SYNC_BOT_TOKEN', cfg.GUILD_ROLE_SYNC_BOT_TOKEN],
+      ['DISCORD_TOKEN', cfg.DISCORD_TOKEN],
+    ],
+    default: [
+      ['GUILD_ROLE_SYNC_BOT_TOKEN', cfg.GUILD_ROLE_SYNC_BOT_TOKEN],
+      ['DISCORD_TOKEN', cfg.DISCORD_TOKEN],
+    ],
+  };
+
+  for (const [source, token] of (table[normalized] || table.default)) {
+    const value = String(token || '').trim();
+    if (value) return { appKey: normalized || 'default', token: value, tokenSource: source };
+  }
+
+  return { appKey: normalized || 'default', token: '', tokenSource: 'missing' };
+}
+
+async function discordRoleMutation({ botToken, guildId, userId, roleId, shouldHave, reason }) {
+  const url = `${API_BASE}/guilds/${guildId}/members/${userId}/roles/${roleId}`;
+  const headers = { Authorization: `Bot ${botToken}` };
+  if (reason) headers['X-Audit-Log-Reason'] = reason;
+  const r = await fetch(url, { method: shouldHave ? 'PUT' : 'DELETE', headers });
+
+  if (r.ok) return { ok: true, status: r.status, action: shouldHave ? 'added' : 'removed' };
+
+  const text = await r.text().catch(() => '');
+  let parsed;
+  try { parsed = JSON.parse(text); } catch { parsed = { message: text || `http_${r.status}` }; }
+  return { ok: false, status: r.status, action: shouldHave ? 'add' : 'remove', error: parsed?.message || text || `http_${r.status}`, raw: parsed };
+}
+
+async function apiGet(url, botToken) {
+  const r = await fetch(url, { headers: { Authorization: `Bot ${botToken}` } });
+  const text = await r.text().catch(() => '');
+  let body = null;
+  try { body = text ? JSON.parse(text) : null; } catch { body = text; }
+  return { ok: r.ok, status: r.status, body };
+}
+
+function highestRolePosition(memberRoleIds = [], rolesById = new Map()) {
+  let top = 0;
+  for (const roleId of memberRoleIds) {
+    const pos = Number(rolesById.get(String(roleId))?.position || 0);
+    if (pos > top) top = pos;
+  }
+  return top;
+}
+
+function computeMemberPermissions(memberRoleIds = [], guildId = '', rolesById = new Map()) {
+  let perms = 0n;
+  const everyone = rolesById.get(String(guildId));
+  if (everyone?.permissions != null) perms |= BigInt(everyone.permissions);
+  for (const roleId of memberRoleIds) {
+    const role = rolesById.get(String(roleId));
+    if (role?.permissions != null) perms |= BigInt(role.permissions);
+  }
+  if ((perms & ADMINISTRATOR) === ADMINISTRATOR) return { permissions: perms, isAdministrator: true, canManageRoles: true };
+  return { permissions: perms, isAdministrator: false, canManageRoles: (perms & MANAGE_ROLES) === MANAGE_ROLES };
+}
+
+async function runGuildRoleDiagnosticsForApp(appKey, cfg, targetRoles) {
+  const guildId = String(cfg.DISCORD_GUILD_ID || '').trim();
+  const resolved = resolveGuildSyncBot(appKey, cfg);
+  if (!resolved.token) {
+    console.log(`[guild-role-diagnostics] app=${appKey} skipped: no bot token configured`);
+    return { ok: true, skipped: true, reason: 'missing_bot_token', appKey };
+  }
+
+  const me = await apiGet(`${API_BASE}/users/@me`, resolved.token);
+  if (!me.ok) {
+    console.warn(`[guild-role-diagnostics] app=${appKey} failed: cannot inspect bot identity status=${me.status}`);
+    return { ok: false, error: `bot_identity_failed:${me.status}`, appKey };
+  }
+
+  const member = await apiGet(`${API_BASE}/guilds/${guildId}/members/${me.body.id}`, resolved.token);
+  if (!member.ok) {
+    console.warn(`[guild-role-diagnostics] app=${appKey} failed: bot is not readable in guild ${guildId} status=${member.status}`);
+    return { ok: false, error: `bot_member_failed:${member.status}`, appKey, botId: me.body.id };
+  }
+
+  const rolesResp = await apiGet(`${API_BASE}/guilds/${guildId}/roles`, resolved.token);
+  if (!rolesResp.ok || !Array.isArray(rolesResp.body)) {
+    console.warn(`[guild-role-diagnostics] app=${appKey} failed: cannot inspect guild roles status=${rolesResp.status}`);
+    return { ok: false, error: `guild_roles_failed:${rolesResp.status}`, appKey, botId: me.body.id };
+  }
+
+  const rolesById = new Map(rolesResp.body.map((role) => [String(role.id), role]));
+  const botTopPosition = highestRolePosition(member.body.roles || [], rolesById);
+  const perms = computeMemberPermissions(member.body.roles || [], guildId, rolesById);
+
+  console.log(`[guild-role-diagnostics] app=${appKey} bot=${me.body.username}#${me.body.discriminator || '0'} id=${me.body.id} guild=${guildId} tokenSource=${resolved.tokenSource}`);
+  console.log(`[guild-role-diagnostics] app=${appKey} manage_roles=${perms.canManageRoles} admin=${perms.isAdministrator} botTopRolePosition=${botTopPosition} configuredTargets=${targetRoles.length}`);
+
+  for (const entry of targetRoles) {
+    const role = rolesById.get(entry.roleId);
+    if (!role) {
+      console.warn(`[guild-role-diagnostics] app=${appKey} target missing: ${entry.label} (${entry.roleId})`);
+      continue;
+    }
+    const position = Number(role.position || 0);
+    const manageable = perms.canManageRoles && botTopPosition > position;
+    const summary = `[guild-role-diagnostics] app=${appKey} target=${entry.label} roleId=${entry.roleId} position=${position} manageable=${manageable}`;
+    if (manageable) console.log(summary);
+    else console.warn(`${summary} reason=${!perms.canManageRoles ? 'missing_manage_roles' : 'role_hierarchy'}`);
+  }
+
+  return { ok: true, appKey, botId: me.body.id, guildId, canManageRoles: perms.canManageRoles, isAdministrator: perms.isAdministrator, botTopPosition, tokenSource: resolved.tokenSource };
+}
+
+export async function runGuildRoleDiagnostics() {
+  const cfg = getConfig();
+  const enabled = parseEnabled(cfg.GUILD_ROLE_DIAGNOSTICS_ON_START, true);
+  if (!enabled) return { ok: true, skipped: true, reason: 'guild_role_diagnostics_disabled' };
+
+  const syncEnabled = parseEnabled(cfg.GUILD_ROLE_SYNC_ENABLED, true);
+  const guildId = String(cfg.DISCORD_GUILD_ID || '').trim();
+  const targetRoles = roleCatalog(cfg).filter((entry) => entry.roleId);
+
+  if (!syncEnabled) {
+    console.log('[guild-role-diagnostics] skipped: GUILD_ROLE_SYNC_ENABLED is false');
+    return { ok: true, skipped: true, reason: 'guild_role_sync_disabled' };
+  }
+  if (!guildId) {
+    console.log('[guild-role-diagnostics] skipped: DISCORD_GUILD_ID missing');
+    return { ok: true, skipped: true, reason: 'missing_guild_id' };
+  }
+  if (!targetRoles.length) {
+    console.log('[guild-role-diagnostics] skipped: no target role ids configured');
+    return { ok: true, skipped: true, reason: 'no_target_roles' };
+  }
+
+  const appKeys = ['mole', 'utility'];
+  const results = [];
+  for (const appKey of appKeys) {
+    const result = await runGuildRoleDiagnosticsForApp(appKey, cfg, targetRoles).catch((e) => ({ ok: false, appKey, error: e?.message || String(e) }));
+    results.push(result);
+  }
+  return { ok: true, results };
+}
+
+export async function syncGuildRolesForUser({ appKey = 'mole', discordUserId, wallet, balance, flags, source = 'verification' }) {
+  const cfg = getConfig();
+  const enabled = parseEnabled(cfg.GUILD_ROLE_SYNC_ENABLED, true);
+  if (!enabled) return { ok: true, skipped: true, reason: 'guild_role_sync_disabled' };
+
+  const guildId = String(cfg.DISCORD_GUILD_ID || '').trim();
+  if (!guildId) return { ok: true, skipped: true, reason: 'missing_guild_id' };
+
+  const resolved = resolveGuildSyncBot(appKey, cfg);
+  if (!resolved.token) return { ok: true, skipped: true, reason: 'missing_guild_role_sync_bot_token', appKey };
+
+  const desiredRoles = computeDesired(roleCatalog(cfg), flags);
+  const configured = desiredRoles.filter((entry) => entry.roleId);
+  if (!configured.length) return { ok: true, skipped: true, reason: 'no_configured_role_ids' };
+
+  const results = [];
+  let hardFailure = null;
+
+  for (const entry of configured) {
+    const result = await discordRoleMutation({
+      botToken: resolved.token,
+      guildId,
+      userId: discordUserId,
+      roleId: entry.roleId,
+      shouldHave: entry.wanted,
+      reason: `${source}:${entry.label}:${wallet || 'unknown_wallet'}:${Math.floor(Number(balance || 0))}`,
+    });
+
+    const row = { key: entry.key, label: entry.label, roleId: entry.roleId, wanted: entry.wanted, ...result };
+    results.push(row);
+
+    if (result.ok) {
+      console.log(`[guild-role-sync] app=${appKey} botToken=${resolved.tokenSource} ${row.action} role=${row.label} roleId=${row.roleId} user=${discordUserId} wanted=${row.wanted}`);
+      continue;
+    }
+
+    console.warn(`[guild-role-sync] app=${appKey} botToken=${resolved.tokenSource} failed role=${row.label} roleId=${row.roleId} user=${discordUserId} wanted=${row.wanted} status=${row.status} error=${row.error}`);
+    if ([400, 401, 403, 404].includes(Number(row.status))) {
+      hardFailure = row;
+      break;
+    }
+  }
+
+  const summary = { ok: !hardFailure, skipped: false, appKey, tokenSource: resolved.tokenSource, guildId, discordUserId: String(discordUserId), wallet: String(wallet || ''), balance: Number(balance || 0), results };
+  if (hardFailure) summary.error = `guild_role_sync_failed:${hardFailure.status}:${hardFailure.key}:${hardFailure.error}`;
+  return summary;
+}

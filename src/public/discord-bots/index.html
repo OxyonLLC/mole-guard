@@ -1,0 +1,234 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>WinLEW • Discord Bots & Policies</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <link rel="icon" type="image/x-icon" href="/images/favicon.ico" />
+  <style>
+body {
+      font-family: system-ui, -apple-system, Segoe UI, Roboto, Arial, sans-serif;
+      background: radial-gradient(circle at top, #20120c, #130b08 70%);
+      color: #f6efe8;
+      padding: 32px;
+      max-width: 1000px;
+      margin: auto;
+      line-height: 1.6;
+    }
+
+    h1, h2 {
+      color: #e7c18f;
+      margin-bottom: 8px;
+    }
+
+    a {
+      color: #d6a866;
+      text-decoration: none;
+    }
+
+    a:hover {
+      text-decoration: underline;
+    }
+
+    header {
+      text-align: center;
+      margin-bottom: 40px;
+    }
+
+    header img.banner {
+      max-width: 100%;
+      border-radius: 16px;
+      margin-bottom: 20px;
+      border: 1px solid #4e3624;
+    }
+
+    header p {
+      opacity: 0.9;
+      max-width: 720px;
+      margin: auto;
+    }
+
+    .box {
+      background: #1b120e;
+      border: 1px solid #4e3624;
+      border-radius: 16px;
+      padding: 22px;
+      margin: 26px 0;
+      display: grid;
+      grid-template-columns: 120px 1fr;
+      gap: 20px;
+      align-items: center;
+    }
+
+    .box img {
+      width: 110px;
+      height: 110px;
+      border-radius: 50%;
+      border: 2px solid #4e3624;
+      background: #150d09;
+    }
+
+    .pill {
+      display: inline-block;
+      padding: 4px 12px;
+      border-radius: 999px;
+      background: #2e1f16;
+      border: 1px solid #4e3624;
+      font-size: 12px;
+      margin-right: 6px;
+      margin-bottom: 6px;
+    }
+
+    .muted {
+      opacity: 0.85;
+    }
+
+    ul {
+      margin-top: 10px;
+      padding-left: 18px;
+    }
+
+    footer {
+      margin-top: 50px;
+      font-size: 12px;
+      opacity: 0.75;
+      text-align: center;
+    }
+
+    @media (max-width: 720px) {
+      .box {
+        grid-template-columns: 1fr;
+        text-align: center;
+      }
+
+      .box img {
+        margin: auto;
+      }
+    }
+
+    /* Shared helpers */
+    .navrow{display:flex;gap:10px;justify-content:center;flex-wrap:wrap;margin-top:14px}
+    .pill{display:inline-block;padding:6px 12px;border-radius:999px;background:#33241b;border:1px solid #4e3624;font-size:12px}
+    a.pill:hover{text-decoration:none;filter:brightness(1.1)}
+    .avatarRow{display:flex;gap:12px;justify-content:center;flex-wrap:wrap;margin-top:14px}
+    .avatarRow img{width:64px;height:64px;border-radius:16px;border:1px solid #4e3624;object-fit:cover;background:#130b08}
+    .pageTitle{margin-top:10px}
+    .ctaRow{display:flex;gap:10px;justify-content:center;flex-wrap:wrap;margin:18px 0 0}
+    .btn{display:inline-flex;align-items:center;gap:8px;padding:10px 14px;border-radius:14px;background:rgba(255,255,255,.06);border:1px solid #4e3624;font-weight:850;text-decoration:none}
+    .btn.primary{background:linear-gradient(90deg, rgba(214,168,102,.20), rgba(125,88,55,.22))}
+    .btn:hover{text-decoration:none;filter:brightness(1.08)}
+  </style>
+</head>
+<body>
+<header>
+  <img class="banner" src="/images/600x200-WinLewBanner.jpg" alt="WinLEW banner" />
+
+        <div class="ctaRow">
+          <a class="btn primary" href="https://pump.fun/coin/DnrcdQVH7fdbmm4EyD7LjT9mNNozF5HuWMeKcpvjpump" target="_blank" rel="noreferrer">🧑‍🚀 Buy on pump.fun</a>
+          <a class="btn" href="https://raydium.io/swap/?inputMint=sol&outputMint=DnrcdQVH7fdbmm4EyD7LjT9mNNozF5HuWMeKcpvjpump" target="_blank" rel="noreferrer">💱 Buy on Raydium</a>
+          <a class="btn" href="https://dexscreener.com/solana/h3hoytv5tg6a2uzqsjhncidgwcwx4h3kdnewfjmlmgfg" target="_blank" rel="noreferrer">💱 Add Liquidity</a>
+
+          <a class="btn" href="https://dexscreener.com/solana/h3hoytv5tg6a2uzqsjhncidgwcwx4h3kdnewfjmlmgfg" target="_blank" rel="noreferrer">📈 DexScreener A</a>
+          <a class="btn" href="https://dexscreener.com/solana/5nTz6Cq7U54TArLEFMgFUatcZXh5NG9BVrecqMrJ92Lx" target="_blank" rel="noreferrer">📊 DexScreener B</a>
+          <a class="btn" href="https://www.geckoterminal.com/solana/pools/5nTz6Cq7U54TArLEFMgFUatcZXh5NG9BVrecqMrJ92Lx" target="_blank" rel="noreferrer">🦎 GeckoTerminal</a>
+          <br>
+          <a class="btn" href="https://rugcheck.xyz/tokens/DnrcdQVH7fdbmm4EyD7LjT9mNNozF5HuWMeKcpvjpump" target="_blank" rel="noreferrer">🛡️ RugCheck.xyz</a>
+          <a class="btn" href="https://solscan.io/account/EX5nxVKgRKaJVZLfDUinXie6HQ5GPhKwkZ419pRGaZ74" target="_blank" rel="noreferrer">🔥 The Burn Wallet</a>
+          <a class="btn" href="https://discord.gg/7mZ2JP87JS" target="_blank" rel="noreferrer">⚡ The Discord App </a>
+
+          <a class="btn" href="/discord-bots/" target="_blank" rel="noreferrer">🔗 Bot Services</a>
+          <a class="btn" href="/verify/" target="_blank" rel="noreferrer">✪ Bot Verify</a>
+          <a class="btn" href="/health/" target="_blank" rel="noreferrer">🩺 Bot Health</a>
+          <a class="btn" href="/" rel="noreferrer">🏠 Home</a>
+        </div>
+
+  <div class="avatarRow"><img src="/images/The_Mole_Gaurd.png" alt="The Mole Guard profile" /><img src="/images/WinLEW-Utility-Bot.png" alt="WinLEW Utility Bot profile" /><img src="/images/WinLEW-Watch Dog.png" alt="WinLEW Watch Dog profile" /></div>
+  <h1 class="pageTitle">WinLEW • Discord Bots & Policies</h1>
+    <p class="muted">
+      Everything official in one place: public bot pages, policies, verification access, and health links.
+    </p>
+
+  
+
+
+
+
+
+
+
+
+
+
+
+
+  </header>
+
+  <!-- Mole Guard -->
+  <div class="box">
+    <img src="/images/MoleGuardLogo.png" alt="The Mole Guard" />
+    <div>
+      <div class="pill">Linked Roles</div>
+      <div class="pill">Wallet Verification</div>
+
+      <h2>The Mole Guard</h2>
+      <p class="muted">
+        The official WinLEW wallet verification system.  
+        One-time signature, role metadata sync, no custody — clean and simple.
+      </p>
+
+      <ul>
+        <li><a href="terms-mole.html">Terms of Service</a></li>
+        <li><a href="privacy-mole.html">Privacy Policy</a></li>
+      </ul>
+    </div>
+  </div>
+
+  <!-- Utility Bot -->
+  <div class="box">
+    <img src="/images/WinLEW-Utility-Bot.png" alt="WinLEW Utility Bot" />
+    <div>
+      <div class="pill">Faucet</div>
+      <div class="pill">Quizzes</div>
+      <div class="pill">Community Tools</div>
+
+      <h2>WinLEW Utility Bot</h2>
+      <p class="muted">
+        Your day-to-day WinLEW companion — faucets, quizzes, announcements,
+        and community interactions.
+      </p>
+
+      <ul>
+        <li><a href="terms-utility.html">Terms of Service</a></li>
+        <li><a href="privacy-utility.html">Privacy Policy</a></li>
+      </ul>
+    </div>
+  </div>
+
+  <!-- Watch Dog -->
+  <div class="box">
+    <img src="/images/WinLEW-Watch Dog.png" alt="WinLEW Watch Dog" />
+    <div>
+      <div class="pill">Monitoring</div>
+      <div class="pill">Alerts</div>
+      <div class="pill">Infrastructure</div>
+
+      <h2>WinLEW Watch Dog</h2>
+      <p class="muted">
+        A protective layer for the ecosystem.  
+        The Watch Dog barks when services go offline, metrics drift, or issues arise.
+      </p>
+
+      <ul>
+        <li><a href="terms-watchdog.html">Terms of Service</a></li>
+        <li><a href="privacy-watchdog.html">Privacy Policy</a></li>
+      </ul>
+    </div>
+  </div>
+
+  <footer>
+    <div>© WinLEW • Built with transparency</div>
+    <div>Last updated: January 30, 2026</div>
+  </footer>
+
+</body>
+</html>

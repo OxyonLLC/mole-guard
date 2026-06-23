@@ -1,0 +1,27 @@
+{
+  "name": "winlew-faucet",
+  "version": "2.0.0",
+  "license": "UNLICENSED",
+  "private": true,
+  "type": "module",
+  "main": "bot.js",
+  "scripts": {
+    "start": "node bot.js",
+    "dev": "nodemon bot.js",
+    "doctor": "node doctor.js",
+    "tracker": "node priceTracker.js"
+  },
+  "dependencies": {
+    "@bonfida/spl-name-service": "^3.0.16",
+    "@solana/spl-token": "^0.4.14",
+    "@solana/web3.js": "^1.98.4",
+    "discord.js": "^14.25.1",
+    "dotenv": "^16.4.5",
+    "node-cron": "^3.0.3",
+    "node-fetch": "^3.3.2",
+    "twitter-api-v2": "^1.20.0"
+  },
+  "devDependencies": {
+    "nodemon": "^3.1.14"
+  }
+}

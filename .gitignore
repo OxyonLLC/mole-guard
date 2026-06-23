@@ -1,0 +1,53 @@
+# ─── Secrets — NEVER commit ──────────────────────────────────────────────────
+# All env files (real values). Templates (*.example) are kept.
+.env
+.env*
+!.env*.example
+# Keypairs / private keys / wallets (e.g. src/faucet/bot-keypair.json).
+**/*keypair*
+**/*secret*
+*.pem
+*.key
+id_rsa*
+**/wallet*.json
+
+# ─── Dependencies / build ────────────────────────────────────────────────────
+node_modules/
+dist/
+build/
+.yarn/
+*.tsbuildinfo
+
+# ─── Runtime data (regenerable; large; may hold sensitive content) ───────────
+data/
+src/data/
+data-watchdog/
+**/snapshots/
+backups/
+**/backups/
+*.sqlite
+*.sqlite-*
+*.db
+*.db-*
+exports/
+reports/runtime/
+
+# ─── Archives / backups ──────────────────────────────────────────────────────
+*.zip
+*.tar
+*.tar.gz
+*.tgz
+*.7z
+*.rar
+
+# ─── Logs / OS / editor ──────────────────────────────────────────────────────
+*.log
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/*
+!.vscode/extensions.json
+
+# Bare legacy env (real secrets — no dot prefix)
+src/faucet/_legacy/env
+**/_legacy/env

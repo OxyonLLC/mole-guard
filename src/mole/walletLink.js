@@ -1,0 +1,481 @@
+import crypto from "crypto";
+import fs from "fs";
+import path from "path";
+import { fileURLToPath } from "url";
+import nacl from "tweetnacl";
+import bs58 from "bs58";
+import { PublicKey } from "@solana/web3.js";
+import { readJson, writeJson } from "./storage.js";
+
+const BASE58_RE = /^[1-9A-HJ-NP-Za-km-z]+$/;
+const CHALLENGES = "wallet_challenges.json";
+const LINKS = "linked_wallets.json";
+const ACTION_CHALLENGES = "wallet_action_challenges.json";
+const PROFILE_EDIT_GRANTS = "profile_edit_grants.json";
+
+const __filename = fileURLToPath(import.meta.url);
+const __dirname = path.dirname(__filename);
+const PROJECT_ROOT = path.resolve(__dirname, '..', '..');
+const ROOT_LINKED_WALLETS_PATH = path.resolve(PROJECT_ROOT, 'data', 'linked_wallets.json');
+const SRC_LINKED_WALLETS_PATH = path.resolve(PROJECT_ROOT, 'src', 'data', 'linked_wallets.json');
+const FAUCET_WALLET_LINKS_PATH = path.resolve(PROJECT_ROOT, 'src', 'faucet', 'wallet_links.json');
+
+function normalizeMsg(s) {
+  return String(s || "").replace(/\r\n/g, "\n").trim();
+}
+
+function toMsgBytes(message) {
+  return new TextEncoder().encode(String(message || "").replace(/\r\n/g, "\n"));
+}
+
+function createIntentWallet(address, input, source, nowIso, nowSec) {
+  return {
+    input: input || address,
+    address,
+    updatedAt: nowIso,
+    linked_at: nowSec,
+    source,
+  };
+}
+
+function normalizeLinkedWalletRecord(record) {
+  if (!record) return null;
+  if (typeof record === "string") {
+    return {
+      wallet: record,
+      linked_at: 0,
+      wallets: {
+        verified: createIntentWallet(record, record, "legacy-string", new Date(0).toISOString(), 0),
+      },
+      wallet_history: [record],
+    };
+  }
+  if (typeof record !== "object" || Array.isArray(record)) return null;
+
+  const normalized = { ...record };
+  const wallets = normalized.wallets && typeof normalized.wallets === "object" && !Array.isArray(normalized.wallets)
+    ? { ...normalized.wallets }
+    : {};
+
+  if (normalized.wallet && !wallets.verified?.address) {
+    wallets.verified = {
+      address: normalized.wallet,
+      input: normalized.input || normalized.wallet,
+      updatedAt: normalized.updatedAt || normalized.linked_at || 0,
+      linked_at: normalized.linked_at || 0,
+      source: normalized.source || "legacy-top-level",
+    };
+  }
+
+  const historySet = new Set(
+    Array.isArray(normalized.wallet_history) ? normalized.wallet_history.map((v) => String(v || "").trim()).filter(Boolean) : []
+  );
+  [normalized.wallet, normalized.last_verified_wallet, wallets.verified?.address, wallets.faucet?.address, wallets.payout?.address]
+    .filter(Boolean)
+    .forEach((v) => historySet.add(String(v).trim()));
+
+  normalized.wallets = wallets;
+  normalized.wallet_history = Array.from(historySet);
+  if (!normalized.wallet && wallets.faucet?.address) normalized.wallet = wallets.faucet.address;
+  if (!normalized.wallet && wallets.payout?.address) normalized.wallet = wallets.payout.address;
+  if (!normalized.wallet && wallets.verified?.address) normalized.wallet = wallets.verified.address;
+  if (!normalized.linked_at && wallets.verified?.linked_at) normalized.linked_at = wallets.verified.linked_at;
+  return normalized;
+}
+
+function shouldReplaceIntent(current, previousVerified) {
+  if (!current || typeof current !== "object" || !current.address) return true;
+  const source = String(current.source || "");
+  if (["verified-default", "mole-verification", "legacy-top-level", "legacy-string"].includes(source)) return true;
+  if (previousVerified && current.address === previousVerified) return true;
+  if (previousVerified && current.input === previousVerified) return true;
+  return false;
+}
+
+function setIntentWallet(wallets, intent, entry, previousVerified) {
+  const current = wallets[intent];
+  if (!shouldReplaceIntent(current, previousVerified)) return wallets;
+  return { ...wallets, [intent]: entry };
+}
+
+function buildVerifiedWalletRecord(previous, walletStr) {
+  const nowSec = Math.floor(Date.now() / 1000);
+  const nowIso = new Date().toISOString();
+  const normalized = normalizeLinkedWalletRecord(previous) || {};
+  let wallets = normalized.wallets || {};
+  const previousVerified = wallets.verified?.address || normalized.last_verified_wallet || normalized.wallet || null;
+
+  const verifiedEntry = createIntentWallet(walletStr, walletStr, "mole-verification", nowIso, nowSec);
+  const defaultEntry = createIntentWallet(walletStr, walletStr, "verified-default", nowIso, nowSec);
+
+  wallets = { ...wallets, verified: verifiedEntry };
+  wallets = setIntentWallet(wallets, "faucet", defaultEntry, previousVerified);
+  wallets = setIntentWallet(wallets, "payout", defaultEntry, previousVerified);
+
+  const historySet = new Set(Array.isArray(normalized.wallet_history) ? normalized.wallet_history : []);
+  [walletStr, previousVerified, wallets.faucet?.address, wallets.payout?.address].filter(Boolean).forEach((v) => historySet.add(String(v).trim()));
+
+  const preferredDefault = wallets.faucet?.address || wallets.payout?.address || walletStr;
+  return {
+    ...normalized,
+    wallet: preferredDefault,
+    input: walletStr,
+    linked_at: nowSec,
+    updatedAt: nowIso,
+    last_verified_wallet: walletStr,
+    wallets,
+    wallet_history: Array.from(historySet),
+  };
+}
+
+
+function readJsonFile(filePath, fallback) {
+  try {
+    if (!fs.existsSync(filePath)) return fallback;
+    return JSON.parse(fs.readFileSync(filePath, 'utf8'));
+  } catch {
+    return fallback;
+  }
+}
+
+function writeJsonFile(filePath, value) {
+  fs.mkdirSync(path.dirname(filePath), { recursive: true });
+  const tmp = `${filePath}.tmp`;
+  fs.writeFileSync(tmp, JSON.stringify(value, null, 2));
+  fs.renameSync(tmp, filePath);
+}
+
+function syncLinkedWalletMirrors(discordUserId, record) {
+  const userId = String(discordUserId);
+  for (const filePath of [ROOT_LINKED_WALLETS_PATH, SRC_LINKED_WALLETS_PATH]) {
+    const db = readJsonFile(filePath, {});
+    db[userId] = record;
+    writeJsonFile(filePath, db);
+  }
+
+  const faucetDb = readJsonFile(FAUCET_WALLET_LINKS_PATH, { version: 1, links: {} });
+  if (!faucetDb.version) faucetDb.version = 1;
+  if (!faucetDb.links || typeof faucetDb.links !== 'object' || Array.isArray(faucetDb.links)) faucetDb.links = {};
+  const faucetWallet = record?.wallets?.faucet?.address || record?.wallets?.verified?.address || record?.wallet || null;
+  if (faucetWallet) {
+    faucetDb.links[userId] = {
+      input: record?.wallets?.faucet?.input || faucetWallet,
+      address: faucetWallet,
+      updatedAt: record?.wallets?.faucet?.updatedAt || record?.updatedAt || new Date().toISOString(),
+      source: record?.wallets?.faucet?.source || 'verified-default',
+    };
+    writeJsonFile(FAUCET_WALLET_LINKS_PATH, faucetDb);
+  }
+}
+
+function decodeSignature(sig) {
+  if (sig == null) throw new Error("missing_signature");
+  if (sig instanceof Uint8Array) return sig;
+  if (Array.isArray(sig)) return Uint8Array.from(sig);
+  if (typeof sig === "object" && Array.isArray(sig.data)) return Uint8Array.from(sig.data);
+
+  let s = String(sig).trim().replace(/\s+/g, "");
+
+  if (s.startsWith("[") && s.endsWith("]")) {
+    try {
+      const arr = JSON.parse(s);
+      if (Array.isArray(arr)) return Uint8Array.from(arr);
+    } catch {}
+  }
+
+  if (/^[0-9a-fA-F]+$/.test(s) && s.length % 2 === 0) {
+    try { return Uint8Array.from(Buffer.from(s, "hex")); } catch {}
+  }
+
+  if (/^[A-Za-z0-9+/=]+$/.test(s) && s.length % 4 === 0) {
+    try {
+      const b = Buffer.from(s, "base64");
+      if (b.length) return Uint8Array.from(b);
+    } catch {}
+  }
+
+  try {
+    return Uint8Array.from(bs58.decode(s));
+  } catch {
+    throw new Error("signature_decode_failed");
+  }
+}
+
+function challengesDb() { return readJson(CHALLENGES, {}); }
+function saveChallenges(d) { writeJson(CHALLENGES, d); }
+function linksDb() { return readJson(LINKS, {}); }
+function saveLinks(d) { writeJson(LINKS, d); }
+function actionChallengesDb() { return readJson(ACTION_CHALLENGES, {}); }
+function saveActionChallenges(d) { writeJson(ACTION_CHALLENGES, d); }
+function profileEditGrantsDb() { return readJson(PROFILE_EDIT_GRANTS, {}); }
+function saveProfileEditGrants(d) { writeJson(PROFILE_EDIT_GRANTS, d); }
+
+function hashGrantToken(token) {
+  return crypto.createHash("sha256").update(String(token || "")).digest("hex");
+}
+
+export function issueProfileEditGrant({ wallet, discordUserId, ttlSec = 91 * 24 * 60 * 60 }) {
+  const walletStr = String(wallet || "").trim();
+  const userStr = String(discordUserId || "").trim();
+  if (!walletStr) throw new Error("wallet_required");
+  if (!userStr) throw new Error("discord_user_required");
+  const now = Math.floor(Date.now() / 1000);
+  const expires_at = now + Math.max(3600, Number(ttlSec || 0));
+  const token = crypto.randomBytes(24).toString("hex");
+  const db = profileEditGrantsDb();
+  db[walletStr] = {
+    wallet: walletStr,
+    discordUserId: userStr,
+    tokenHash: hashGrantToken(token),
+    created_at: now,
+    last_used_at: now,
+    expires_at,
+  };
+  saveProfileEditGrants(db);
+  return { token, expires_at };
+}
+
+export function verifyProfileEditGrant({ wallet, token, discordUserId }) {
+  const walletStr = String(wallet || "").trim();
+  const tokenStr = String(token || "").trim();
+  const userStr = discordUserId == null ? "" : String(discordUserId).trim();
+  if (!walletStr) throw new Error("wallet_required");
+  if (!tokenStr) throw new Error("edit_token_required");
+
+  const db = profileEditGrantsDb();
+  const row = db[walletStr];
+  if (!row) throw new Error("edit_grant_missing");
+  const now = Math.floor(Date.now() / 1000);
+  if (Number(row.expires_at || 0) < now) throw new Error("edit_grant_expired");
+  if (userStr && String(row.discordUserId || "") !== userStr) throw new Error("edit_grant_user_mismatch");
+  if (String(row.tokenHash || "") !== hashGrantToken(tokenStr)) throw new Error("edit_grant_invalid");
+
+  row.last_used_at = now;
+  db[walletStr] = row;
+  saveProfileEditGrants(db);
+
+  return { ok: true, wallet: walletStr, discordUserId: String(row.discordUserId || ""), expires_at: Number(row.expires_at || 0) };
+}
+
+
+function stableStringify(value) {
+  if (value === null || typeof value !== "object") return JSON.stringify(value);
+  if (Array.isArray(value)) return `[${value.map((item) => stableStringify(item)).join(",")}]`;
+  const keys = Object.keys(value).sort();
+  return `{${keys.map((key) => `${JSON.stringify(key)}:${stableStringify(value[key])}`).join(",")}}`;
+}
+
+export function hashActionPayload(payload) {
+  return crypto.createHash("sha256").update(stableStringify(payload || {})).digest("hex");
+}
+
+export function issueWalletActionChallenge({ wallet, action, payload, ttlSec = 300 }) {
+  const walletStr = String(wallet || "").trim();
+  const actionStr = String(action || "").trim();
+  if (!walletStr) throw new Error("wallet_required");
+  if (!actionStr) throw new Error("action_required");
+  if (!BASE58_RE.test(walletStr)) throw new Error("wallet_not_base58");
+
+  const payloadHash = hashActionPayload(payload || {});
+  const nonce = crypto.randomBytes(16).toString("hex");
+  const now = Math.floor(Date.now() / 1000);
+  const expires_at = now + Math.max(60, Number(ttlSec || 300));
+
+  const db = actionChallengesDb();
+  db[`${walletStr}:${nonce}`] = {
+    wallet: walletStr,
+    action: actionStr,
+    payloadHash,
+    nonce,
+    created_at: now,
+    expires_at,
+    used: false,
+  };
+  saveActionChallenges(db);
+
+  const message =
+`WinLEW Profile Update Authorization
+Wallet: ${walletStr}
+Action: ${actionStr}
+Payload Hash: ${payloadHash}
+Nonce: ${nonce}
+Expires: ${expires_at}
+
+Only sign this message if you are approving this WinLEW profile update.`;
+
+  return { wallet: walletStr, action: actionStr, payloadHash, nonce, expires_at, message };
+}
+
+export function verifyWalletAction({ wallet, action, payload, signature, message }) {
+  const walletStr = String(wallet || "").trim();
+  const actionStr = String(action || "").trim();
+  if (!walletStr) throw new Error("wallet_required");
+  if (!actionStr) throw new Error("action_required");
+  if (!BASE58_RE.test(walletStr)) throw new Error("wallet_not_base58");
+
+  const norm = normalizeMsg(String(message || ""));
+  const nonceMatch = norm.match(/Nonce:\s*([a-f0-9]+)/i);
+  const expiresMatch = norm.match(/Expires:\s*(\d+)/i);
+  const hashMatch = norm.match(/Payload Hash:\s*([a-f0-9]+)/i);
+  if (!nonceMatch) throw new Error("nonce_missing_in_message");
+  if (!expiresMatch) throw new Error("expires_missing_in_message");
+  if (!hashMatch) throw new Error("payload_hash_missing_in_message");
+
+  const nonce = String(nonceMatch[1] || "");
+  const expiresAt = Number(expiresMatch[1] || 0);
+  const messageHash = String(hashMatch[1] || "");
+  const expectedHash = hashActionPayload(payload || {});
+  if (messageHash !== expectedHash) throw new Error("payload_hash_mismatch");
+  if (!norm.includes(`Wallet: ${walletStr}`)) throw new Error("wallet_missing_in_message");
+  if (!norm.includes(`Action: ${actionStr}`)) throw new Error("action_missing_in_message");
+  if (!norm.includes(`Payload Hash: ${expectedHash}`)) throw new Error("payload_hash_missing_in_message");
+  if (!norm.includes(`Nonce: ${nonce}`)) throw new Error("nonce_missing_in_message");
+  if (!norm.includes(`Expires: ${expiresAt}`)) throw new Error("expires_missing_in_message");
+
+  const db = actionChallengesDb();
+  const row = db[`${walletStr}:${nonce}`];
+  if (!row) throw new Error("challenge_missing");
+  const now = Math.floor(Date.now() / 1000);
+  if (row.used) throw new Error("challenge_used");
+  if (Number(row.expires_at || 0) < now) throw new Error("challenge_expired");
+  if (String(row.action || "") !== actionStr) throw new Error("challenge_action_mismatch");
+  if (String(row.payloadHash || "") !== expectedHash) throw new Error("challenge_hash_mismatch");
+
+  const sigBytes = decodeSignature(signature);
+  if (sigBytes.length !== 64) throw new Error(`bad_signature_size:${sigBytes.length}`);
+  const pubBytes = new PublicKey(walletStr).toBytes();
+  if (pubBytes.length !== 32) throw new Error(`bad_pubkey_size:${pubBytes.length}`);
+
+  const ok = nacl.sign.detached.verify(toMsgBytes(norm), sigBytes, pubBytes);
+  if (!ok) throw new Error("bad_signature");
+
+  row.used = true;
+  row.used_at = now;
+  db[`${walletStr}:${nonce}`] = row;
+  saveActionChallenges(db);
+
+  return { ok: true, wallet: walletStr, action: actionStr, payloadHash: expectedHash, nonce };
+}
+
+
+export function getLinkedWallet(discordUserId) {
+  const d = linksDb();
+  const record = normalizeLinkedWalletRecord(d[String(discordUserId)]);
+  return record?.wallet || record?.wallets?.verified?.address || null;
+}
+
+export function getLinkedWalletRecord(discordUserId) {
+  const d = linksDb();
+  return normalizeLinkedWalletRecord(d[String(discordUserId)]) || null;
+}
+
+export function findLinkedProfileByWallet(inputWallet) {
+  const wallet = String(inputWallet || "").trim();
+  if (!wallet) return null;
+  const d = linksDb();
+  for (const [discordUserId, raw] of Object.entries(d)) {
+    const record = normalizeLinkedWalletRecord(raw);
+    if (!record) continue;
+    const candidates = new Set([
+      record.wallet,
+      record.last_verified_wallet,
+      record.wallets?.verified?.address,
+      record.wallets?.faucet?.address,
+      record.wallets?.payout?.address,
+      ...(Array.isArray(record.wallet_history) ? record.wallet_history : []),
+    ].filter(Boolean).map((v) => String(v).trim()));
+    if (candidates.has(wallet)) {
+      return { discordUserId: String(discordUserId), record };
+    }
+  }
+  return null;
+}
+
+export function issueChallenge(discordUserId) {
+  const d = challengesDb();
+  const nonce = crypto.randomBytes(16).toString("hex");
+  const now = Math.floor(Date.now() / 1000);
+  const expires_at = now + 5 * 60;
+  d[String(discordUserId)] = { nonce, created_at: now, expires_at, used: false };
+  saveChallenges(d);
+
+  const message =
+`WinLEW Wallet Link Verification
+Discord: ${discordUserId}
+Nonce: ${nonce}
+Expires: ${expires_at}
+
+Only sign this message if you are linking your wallet to The WinLEW Discord.`;
+  return { nonce, expires_at, message };
+}
+
+export function getActiveChallenge(discordUserId) {
+  const d = challengesDb();
+  const c = d[String(discordUserId)];
+  if (!c) return null;
+  const now = Math.floor(Date.now() / 1000);
+  if (c.used || c.expires_at < now) return null;
+  return c;
+}
+
+export function completeLink({ discordUserId, wallet, signature, message }) {
+  const walletStr = String(wallet || "").trim();
+  const c = getActiveChallenge(discordUserId);
+  if (!c) throw new Error("no_active_challenge");
+
+  const msg = String(message || "");
+  if (!msg.includes(c.nonce)) throw new Error("nonce_missing_in_message");
+  const norm = normalizeMsg(msg);
+  if (!norm.includes(`Discord: ${discordUserId}`)) throw new Error("discord_id_missing_in_message");
+  if (!norm.includes(`Nonce: ${c.nonce}`)) throw new Error("nonce_missing_in_message");
+  if (!norm.includes(`Expires: ${c.expires_at}`)) throw new Error("expires_missing_in_message");
+  if (!BASE58_RE.test(walletStr)) throw new Error("wallet_not_base58");
+
+  const sigBytes = decodeSignature(signature);
+  if (sigBytes.length !== 64) throw new Error(`bad_signature_size:${sigBytes.length}`);
+  const pubBytes = new PublicKey(walletStr).toBytes();
+  if (pubBytes.length !== 32) throw new Error(`bad_pubkey_size:${pubBytes.length}`);
+
+  const ok = nacl.sign.detached.verify(toMsgBytes(norm), sigBytes, pubBytes);
+  if (!ok) throw new Error("bad_signature");
+
+  const dch = challengesDb();
+  if (!dch[String(discordUserId)]) throw new Error("challenge_missing");
+  dch[String(discordUserId)].used = true;
+  saveChallenges(dch);
+
+  const dl = linksDb();
+  const record = buildVerifiedWalletRecord(dl[String(discordUserId)], walletStr);
+  dl[String(discordUserId)] = record;
+  saveLinks(dl);
+  syncLinkedWalletMirrors(discordUserId, record);
+
+  return walletStr;
+}
+
+
+export function syncAllLinkedWalletMirrors() {
+  const db = linksDb();
+  const normalizedDb = {};
+  const faucetDb = { version: 1, links: {} };
+
+  for (const [discordUserId, raw] of Object.entries(db || {})) {
+    const record = normalizeLinkedWalletRecord(raw);
+    if (!record) continue;
+    normalizedDb[String(discordUserId)] = record;
+
+    const faucetWallet = record?.wallets?.faucet?.address || record?.wallets?.verified?.address || record?.wallet || null;
+    if (faucetWallet) {
+      faucetDb.links[String(discordUserId)] = {
+        input: record?.wallets?.faucet?.input || faucetWallet,
+        address: faucetWallet,
+        updatedAt: record?.wallets?.faucet?.updatedAt || record?.updatedAt || new Date().toISOString(),
+        source: record?.wallets?.faucet?.source || 'verified-default',
+      };
+    }
+  }
+
+  writeJsonFile(ROOT_LINKED_WALLETS_PATH, normalizedDb);
+  writeJsonFile(SRC_LINKED_WALLETS_PATH, normalizedDb);
+  writeJsonFile(FAUCET_WALLET_LINKS_PATH, faucetDb);
+}

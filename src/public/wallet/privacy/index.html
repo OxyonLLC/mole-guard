@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>GeoWallet — Privacy Policy</title>
+<meta name="robots" content="index,follow">
+<meta name="description" content="GeoWallet privacy policy for local storage, self-custody wallet data, browser permissions, and blockchain network requests.">
+<style>
+:root{color-scheme:dark;--bg:#070312;--panel:rgba(15,8,39,.74);--panel2:rgba(255,255,255,.055);--line:rgba(195,122,255,.28);--line2:rgba(255,255,255,.11);--text:#fff;--muted:#d9c8ff;--soft:#a99ac9;--a:#8d3dff;--b:#d85cff;--c:#29e3bd}
+*{box-sizing:border-box}html{scroll-behavior:smooth}
+body{margin:0;min-height:100vh;font-family:Inter,ui-sans-serif,system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Arial,sans-serif;color:var(--text);background:radial-gradient(circle at 80% 8%,rgba(165,64,255,.34),transparent 34%),radial-gradient(circle at 18% 82%,rgba(45,116,255,.20),transparent 34%),linear-gradient(135deg,#05020f,#150633 48%,#05020f)}
+a{color:#c7a7ff;text-decoration:none}a:hover{text-decoration:underline}
+.nav{position:sticky;top:0;z-index:20;border-bottom:1px solid var(--line2);background:rgba(7,3,18,.72);backdrop-filter:blur(14px)}
+.nav-inner{width:min(1180px,calc(100% - 32px));margin:auto;display:flex;align-items:center;justify-content:space-between;min-height:72px;gap:18px}
+.brand{display:flex;align-items:center;gap:12px;font-weight:900;letter-spacing:-.03em;color:white}
+.brand-mark{width:38px;height:38px;border-radius:12px;display:grid;place-items:center;background:linear-gradient(135deg,var(--a),var(--b));box-shadow:0 0 34px rgba(141,61,255,.42);font-weight:950}
+.nav-links{display:flex;flex-wrap:wrap;align-items:center;justify-content:flex-end;gap:14px}.nav-links a{color:#eadfff;font-weight:700;font-size:14px}
+.wrap{width:min(1180px,calc(100% - 32px));margin:auto}.hero{padding:42px 0 22px}.hero-card{overflow:hidden;border:1px solid var(--line);border-radius:34px;background:var(--panel);box-shadow:0 28px 110px rgba(0,0,0,.44)}.hero-card img{display:block;width:100%;height:auto}
+.section{padding:28px 0}.grid{display:grid;grid-template-columns:repeat(3,1fr);gap:18px}.grid.two{grid-template-columns:1.05fr .95fr}
+.card{border:1px solid var(--line);border-radius:26px;padding:24px;background:var(--panel);box-shadow:0 18px 70px rgba(0,0,0,.22)}.card.soft{background:var(--panel2)}
+h1,h2,h3,p{margin-top:0}h1{font-size:clamp(42px,8vw,86px);line-height:.92;letter-spacing:-.07em;margin-bottom:18px}h2{font-size:clamp(28px,4vw,48px);line-height:1;letter-spacing:-.045em;margin-bottom:14px}h3{font-size:21px;letter-spacing:-.02em;margin-bottom:10px}
+p{color:var(--muted);line-height:1.68}.lead{font-size:clamp(18px,2.2vw,24px);line-height:1.5;max-width:860px}
+.badges{display:flex;flex-wrap:wrap;gap:10px;margin:20px 0 0}.badge{display:inline-flex;align-items:center;gap:8px;border:1px solid var(--line);border-radius:999px;padding:10px 14px;color:#fff;background:rgba(255,255,255,.06);font-weight:800}
+.btns{display:flex;flex-wrap:wrap;gap:12px;margin-top:24px}.btn{min-height:48px;display:inline-flex;align-items:center;justify-content:center;padding:0 20px;border-radius:999px;font-weight:900;color:#fff;background:linear-gradient(135deg,var(--a),var(--b));box-shadow:0 14px 34px rgba(141,61,255,.35)}.btn.secondary{background:rgba(255,255,255,.07);border:1px solid var(--line);box-shadow:none}.btn:hover{text-decoration:none;filter:brightness(1.08)}
+.preview{width:100%;height:auto;border-radius:26px;border:1px solid var(--line);box-shadow:0 24px 90px rgba(0,0,0,.4)}
+.note{border-left:4px solid var(--b);border-radius:18px;background:rgba(255,255,255,.06);padding:18px 20px;color:var(--muted);line-height:1.65}.list{margin:0;padding-left:20px;color:var(--muted);line-height:1.75}
+footer{margin-top:34px;padding:34px 0 46px;border-top:1px solid var(--line2);color:rgba(255,255,255,.62)}.footer-inner{width:min(1180px,calc(100% - 32px));margin:auto;display:flex;justify-content:space-between;gap:20px;flex-wrap:wrap}
+.policy main{max-width:860px}.policy h1{font-size:42px;letter-spacing:-.04em}.policy h2{font-size:24px;margin-top:32px;color:#d7b8ff}.policy code{background:rgba(255,255,255,.08);padding:2px 6px;border-radius:6px}.meta{color:var(--soft);font-size:14px;margin-bottom:16px}
+
+.announcement{border-bottom:1px solid var(--line2);background:rgba(141,61,255,.10)}
+.announcement-inner{width:min(1180px,calc(100% - 32px));margin:auto;min-height:54px;display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap;color:var(--muted);font-weight:700}
+.announcement strong{color:#fff}.announcement-actions{display:flex;gap:10px;flex-wrap:wrap}.mini-btn{display:inline-flex;align-items:center;justify-content:center;min-height:34px;padding:0 13px;border-radius:999px;color:#fff;background:linear-gradient(135deg,var(--a),var(--b));font-weight:900;font-size:13px}.mini-btn.secondary{background:rgba(255,255,255,.08);border:1px solid var(--line)}
+.brand img{width:38px;height:38px;border-radius:12px;box-shadow:0 0 34px rgba(141,61,255,.42)}
+.link-list{display:grid;gap:10px;margin-top:12px}.link-row{display:flex;align-items:center;justify-content:space-between;gap:12px;border:1px solid var(--line);border-radius:16px;padding:13px 15px;background:rgba(255,255,255,.045);color:#fff;font-weight:800}.link-row span{color:var(--muted);font-weight:600;font-size:14px}.wallet-warning{margin-top:22px;color:var(--muted);font-size:14px;line-height:1.6}
+@media(max-width:850px){.nav-inner{align-items:flex-start;flex-direction:column;padding:15px 0}.nav-links{justify-content:flex-start}.grid,.grid.two{grid-template-columns:1fr}.hero{padding-top:24px}}
+</style>
+</head>
+<body class="policy">
+<header class="nav"><div class="nav-inner"><a class="brand" href="https://aesthetic-pastelito-8546f6.netlify.app/"><img src="../assets/icon48.png"><span>GeoWallet</span></a><nav class="nav-links"><a href="../">Wallet Home</a><a href="../support/">Support</a><a href="https://x.com/GeoWallet" rel="noopener">Updates</a><a href="https://x.com/LewSales" rel="noopener">Developer</a></nav></div></header>
+<div class="announcement"><div class="announcement-inner"><span><strong>Privacy first:</strong> GeoWallet is self-custody. Keys and recovery phrases stay on your device.</span><div class="announcement-actions"><a class="mini-btn secondary" href="../support/">Support</a><a class="mini-btn" href="https://aesthetic-pastelito-8546f6.netlify.app/">Launch Wallet</a></div></div></div>
+
+
+
+<main class="wrap section"><div class="card">
+<h1>GeoWallet Privacy Policy</h1><p class="meta">Last updated: 19 June 2026</p>
+<div class="note">GeoWallet is a <strong>self-custodial</strong> wallet. It does not have user accounts, does not run analytics, and does not collect, sell, or share personal information. Your keys and recovery phrase are generated and stored <strong>only on your own device</strong>.</div>
+<h2>What we store, and where</h2><ul class="list"><li><strong>Your recovery phrase and private keys</strong> are encrypted with your password and stored locally in your browser. They are <strong>never</strong> transmitted to us or anyone else. We cannot see, recover, or reset them.</li><li><strong>Local preferences</strong> such as selected networks, custom RPC URLs, address book labels, and optional API keys are stored locally in your browser only.</li><li>Optional <strong>fingerprint unlock</strong> uses your device's WebAuthn authenticator to wrap your password locally; no biometric data leaves your device.</li></ul>
+<h2>Network requests</h2><p>Like any wallet, GeoWallet must talk to public infrastructure to function. These requests may expose your public wallet address and IP address to the endpoint you are contacting.</p><ul class="list"><li><strong>Blockchain RPC endpoints</strong> — to read balances and broadcast transactions that you approve.</li><li><strong>CoinGecko</strong> — to display token prices in USD.</li><li><strong>Alchemy / Etherscan</strong> — only if enabled or configured, to show NFTs and transaction history.</li><li><strong>WalletConnect / Reown relay</strong> — only if enabled, to connect to mobile dApps.</li></ul><p>We do not add tracking parameters, identifiers, or analytics to these requests.</p>
+<h2>Permissions</h2><ul class="list"><li><code>storage</code> — to keep your encrypted vault and local settings on your device.</li><li><code>tabs</code> — to identify which site is making a connection or signing request so approvals and responses go to the correct page.</li><li>Host permissions / content scripts — to inject the wallet provider so decentralized apps can request a connection. You approve every connection and signature.</li></ul>
+<h2>What we never do</h2><ul class="list"><li>We never collect or transmit your recovery phrase, private keys, or password.</li><li>We never run third-party analytics, advertising, or trackers.</li><li>We never sell or share your data.</li></ul>
+<h2>Data deletion</h2><p>Using <strong>Reset</strong> in the wallet, removing the extension, or clearing browser data permanently deletes locally stored GeoWallet data from your device. Because nothing is stored on our servers, there is nothing for us to delete on your behalf.</p>
+<h2>Children</h2><p>GeoWallet is not directed to children under 13.</p>
+<h2>Changes</h2><p>We may update this policy; material changes will be reflected by the “Last updated” date above.</p>
+<h2>Contact</h2><p>Questions or requests: <a href="https://github.com/LewSales/GeoWallet/issues" rel="noopener">github.com/LewSales/GeoWallet/issues</a></p>
+</div></main>
+<footer><div class="footer-inner"><span>GeoWallet Privacy Policy</span><span><a href="../">Wallet Home</a> · <a href="../support/">Support</a> · <a href="https://x.com/GeoWallet" rel="noopener">Updates</a> · <a href="https://x.com/LewSales" rel="noopener">Developer</a></span></div></footer>
+</body>
+</html>

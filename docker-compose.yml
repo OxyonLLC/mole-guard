@@ -1,0 +1,45 @@
+services:
+  moleguard:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    image: moleguard-winlew:dev
+    container_name: moleguard-winlew-dev
+    working_dir: /app
+    command: yarn dev:all
+    env_file:
+      - .env
+      - ./src/faucet/.env
+      - ./src/quiz/.env
+    environment:
+      NODE_ENV: development
+      # Docker must bind servers to all container interfaces so host port mapping works.
+      HOST: 0.0.0.0
+      WEB_HOST: 0.0.0.0
+      PUBLIC_HOST: 0.0.0.0
+      WATCHDOG_HOST: 0.0.0.0
+      PORT: ${PORT:-8787}
+      PUBLIC_PORT: ${PUBLIC_PORT:-8788}
+      WATCHDOG_PORT: ${WATCHDOG_PORT:-8790}
+      # Keep ngrok on by default because yarn dev:all currently expects it.
+      # Run with NGROK_ENABLED=false docker compose up --build for local-only mode.
+      NGROK_ENABLED: ${NGROK_ENABLED:-true}
+    ports:
+      - "${PORT:-8787}:${PORT:-8787}"
+      - "${PUBLIC_PORT:-8788}:${PUBLIC_PORT:-8788}"
+      - "${WATCHDOG_PORT:-8790}:${WATCHDOG_PORT:-8790}"
+    volumes:
+      - .:/app
+      - moleguard_node_modules:/app/node_modules
+      - ./data:/app/data
+      - ./data-watchdog:/app/data-watchdog
+      - ./src/data:/app/src/data
+      - ./src/quiz/data:/app/src/quiz/data
+      - ./src/watchdog/data-watchdog:/app/src/watchdog/data-watchdog
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    stdin_open: true
+    tty: true
+
+volumes:
+  moleguard_node_modules:
