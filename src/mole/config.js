@@ -58,7 +58,7 @@ const schema = z.object({
   // ─────────────────────────────
   // Solana / WinLEW
   // ─────────────────────────────
-  SOLANA_RPC: z.string().url().default("https://api.mainnet-beta.solana.com"),
+  SOLANA_RPC: z.string().url().default("https://solana-rpc.publicnode.com"),
   WINLEW_MINT: z.string().min(1),
 
   THRESHOLD_1M: z.coerce.number().default(1_000_000),

@@ -1110,6 +1110,7 @@ export async function startWeb() {
             "'self'",
             "https://discord.com",
             "https://*.discord.com",
+            "https://solana-rpc.publicnode.com",
             "https://api.mainnet-beta.solana.com",
             "https://api.devnet.solana.com",
             // allow whatever RPC you set in env (best effort)

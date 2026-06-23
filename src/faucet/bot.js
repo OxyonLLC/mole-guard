@@ -20,7 +20,7 @@ import { fetchPumpFunPrice, POOL_ID as PUMPFUN_POOL_ID } from './pumpfun.js';
 import { fetchRaydiumPrice, POOL_ID as RAYDIUM_POOL_ID } from './raydium.js';
 import { fetchSolScanPrice, POOL_ID as SOLSCAN_POOL_ID } from './solscan.js';
 import { fetchBestPrice } from './priceTracker.js';
-import { Connection, clusterApiUrl, PublicKey, Keypair } from '@solana/web3.js';
+import { Connection, PublicKey, Keypair } from '@solana/web3.js';
 import { buildHelpOverview, buildCommandsCatalog, buildNavigationMessage } from '../shared/command-inventory.js';
 import { initFaucetStorage, loadManagedJson, writeManagedJson } from './storage.js';
 
@@ -90,7 +90,7 @@ for (const [name, val] of optionalChecks) {
 const missing = requiredChecks.filter(([, val]) => !val).map(([name]) => name);
 if (missing.length) throw new Error(`Missing required env vars: ${missing.join(', ')}`);
 
-const connection = new Connection(RPC_URL || clusterApiUrl('mainnet-beta'));
+const connection = new Connection(RPC_URL || 'https://solana-rpc.publicnode.com');
 console.log('RPC_URL loaded:', RPC_URL);
 
 if (!WINLEW_MINT || WINLEW_MINT.length < 32) {
@@ -418,7 +418,7 @@ function formatRemaining(ms) {
 }
 
 function redactRpcUrl(value) {
-  const raw = String(value || clusterApiUrl('mainnet-beta'));
+  const raw = String(value || 'https://solana-rpc.publicnode.com');
   try {
     const parsed = new URL(raw);
     const path = parsed.pathname && parsed.pathname !== '/' ? '/…' : '';
@@ -1149,7 +1149,7 @@ client.on('messageCreate', async (message) => {
         break;
       }
       case 'rpc': {
-        const rpcDisplay = redactRpcUrl(RPC_URL || connection.rpcEndpoint || clusterApiUrl('mainnet-beta'));
+        const rpcDisplay = redactRpcUrl(RPC_URL || connection.rpcEndpoint || 'https://solana-rpc.publicnode.com');
         await message.reply(
           `🛰️ **Active Solana RPC**
 ` +

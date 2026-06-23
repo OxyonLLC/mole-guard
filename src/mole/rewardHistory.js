@@ -53,49 +53,61 @@ export async function recordRewardClaim(input) {
     return { ok: false, error: "invalid_reward_claim" };
   }
 
-  try {
-    const db = await getMongoDb();
-    const coll = db.collection(collName());
-    const existing = await coll.findOne({
-      discordUserId: row.discordUserId,
-      app: row.app,
-      game: row.game,
-      roundKey: row.roundKey,
-    });
-    if (existing) return { ok: true, duplicate: true, row: existing };
-
-    await coll.insertOne(row);
-    return { ok: true, row };
-  } catch {
-    const rows = readFileDb();
-    const exists = rows.find((r) =>
-      String(r.discordUserId) === row.discordUserId &&
-      String(r.app) === row.app &&
-      String(r.game) === row.game &&
-      String(r.roundKey) === row.roundKey
-    );
-    if (exists) return { ok: true, duplicate: true, row: exists };
-    rows.push(row);
-    writeFileDb(rows);
-    return { ok: true, row };
+  // Mongo path (only when enabled + reachable). Falls back to the JSON file when
+  // Mongo is disabled (db === null) or a query fails — and logs real failures
+  // instead of silently masking them.
+  const db = await getMongoDb().catch((e) => {
+    console.warn("[rewardHistory] mongo unavailable, using file:", e?.message || e);
+    return null;
+  });
+  if (db) {
+    try {
+      const coll = db.collection(collName());
+      const existing = await coll.findOne({
+        discordUserId: row.discordUserId,
+        app: row.app,
+        game: row.game,
+        roundKey: row.roundKey,
+      });
+      if (existing) return { ok: true, duplicate: true, row: existing };
+      await coll.insertOne(row);
+      return { ok: true, row };
+    } catch (e) {
+      console.warn("[rewardHistory] mongo write failed, using file:", e?.message || e);
+    }
   }
+
+  const rows = readFileDb();
+  const exists = rows.find((r) =>
+    String(r.discordUserId) === row.discordUserId &&
+    String(r.app) === row.app &&
+    String(r.game) === row.game &&
+    String(r.roundKey) === row.roundKey
+  );
+  if (exists) return { ok: true, duplicate: true, row: exists };
+  rows.push(row);
+  writeFileDb(rows);
+  return { ok: true, row };
 }
 
 export async function listRewardClaims(discordUserId, limit = 25) {
   const safeLimit = Math.max(1, Math.min(100, Number(limit || 25)));
-  try {
-    const db = await getMongoDb();
-    const coll = db.collection(collName());
-    return await coll.find({ discordUserId: String(discordUserId) })
-      .sort({ claimedAt: -1 })
-      .limit(safeLimit)
-      .toArray();
-  } catch {
-    return readFileDb()
-      .filter((r) => String(r.discordUserId) === String(discordUserId))
-      .sort((a, b) => String(b.claimedAt).localeCompare(String(a.claimedAt)))
-      .slice(0, safeLimit);
+  const db = await getMongoDb().catch(() => null);
+  if (db) {
+    try {
+      const coll = db.collection(collName());
+      return await coll.find({ discordUserId: String(discordUserId) })
+        .sort({ claimedAt: -1 })
+        .limit(safeLimit)
+        .toArray();
+    } catch (e) {
+      console.warn("[rewardHistory] mongo read failed, using file:", e?.message || e);
+    }
   }
+  return readFileDb()
+    .filter((r) => String(r.discordUserId) === String(discordUserId))
+    .sort((a, b) => String(b.claimedAt).localeCompare(String(a.claimedAt)))
+    .slice(0, safeLimit);
 }
 
 export async function getRewardSummary(discordUserId) {

@@ -2,7 +2,7 @@ require('dotenv').config({ path: require('path').join(__dirname, '.env') });
 
 const fs = require('fs');
 const path = require('path');
-const { Connection, PublicKey, Keypair, clusterApiUrl } = require('@solana/web3.js');
+const { Connection, PublicKey, Keypair } = require('@solana/web3.js');
 const { getMint, getOrCreateAssociatedTokenAccount, transfer } = require('@solana/spl-token');
 const db = require('./db');
 const { getLinkedWallet } = require('./wallets');
@@ -29,7 +29,7 @@ function resolveRuntimePath(targetPath) {
 
 function getConnection() {
   if (connection) return connection;
-  const rpcUrl = config.rpcUrl || clusterApiUrl('mainnet-beta');
+  const rpcUrl = config.rpcUrl || 'https://solana-rpc.publicnode.com';
   connection = new Connection(rpcUrl, 'confirmed');
   return connection;
 }
