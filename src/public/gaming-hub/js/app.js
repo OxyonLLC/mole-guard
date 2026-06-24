@@ -506,6 +506,7 @@ async function walletLogin() {
     if (!liRes.ok || !li || !li.session) {
       if (li && li.error === 'wallet_not_linked') {
         alert(li.message || "This wallet isn't linked to a Discord account yet. Verify it on Discord (/verify) first, then reconnect.");
+        if (btn && restore) btn.textContent = restore;
         return;
       }
       throw new Error((li && li.error) || 'wallet_login_failed');

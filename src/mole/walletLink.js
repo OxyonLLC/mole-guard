@@ -269,6 +269,23 @@ export function hashActionPayload(payload) {
   return crypto.createHash("sha256").update(stableStringify(payload || {})).digest("hex");
 }
 
+// Per-action heading + footer for the message a user signs. Defaults to the
+// original profile-update wording so existing flows sign byte-identical messages.
+function walletActionCopy(action) {
+  switch (String(action || "").trim()) {
+    case "gaming-hub-login":
+      return {
+        heading: "WinLEW Gaming Hub Login",
+        footer: "Only sign this to log in to the WinLEW Gaming Hub. Signing proves you own this wallet — it cannot move funds or spend anything.",
+      };
+    default:
+      return {
+        heading: "WinLEW Profile Update Authorization",
+        footer: "Only sign this message if you are approving this WinLEW profile update.",
+      };
+  }
+}
+
 export function issueWalletActionChallenge({ wallet, action, payload, ttlSec = 300 }) {
   const walletStr = String(wallet || "").trim();
   const actionStr = String(action || "").trim();
@@ -293,15 +310,19 @@ export function issueWalletActionChallenge({ wallet, action, payload, ttlSec = 3
   };
   saveActionChallenges(db);
 
+  // Heading/footer are action-aware so the wallet prompt reads like what the
+  // user is actually doing. Only the field lines below (Wallet/Action/Payload
+  // Hash/Nonce/Expires) are parsed/verified — the prose around them is free.
+  const copy = walletActionCopy(actionStr);
   const message =
-`WinLEW Profile Update Authorization
+`${copy.heading}
 Wallet: ${walletStr}
 Action: ${actionStr}
 Payload Hash: ${payloadHash}
 Nonce: ${nonce}
 Expires: ${expires_at}
 
-Only sign this message if you are approving this WinLEW profile update.`;
+${copy.footer}`;
 
   return { wallet: walletStr, action: actionStr, payloadHash, nonce, expires_at, message };
 }
