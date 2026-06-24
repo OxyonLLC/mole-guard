@@ -1,0 +1,48 @@
+/* Quiz-page extras layered on top of the shared Gaming-Hub theme (styles.css).
+   Keep this small — reuse hub variables/classes (.card, .pill, .muted, .wrap). */
+
+.hidden { display: none !important; }
+
+.cycleCountdown {
+  font-size: clamp(28px, 5vw, 44px);
+  font-weight: 900;
+  letter-spacing: 0.5px;
+  line-height: 1.05;
+  margin: 6px 0 10px;
+}
+.cycleMeta { display: flex; flex-direction: column; gap: 4px; font-size: 13px; }
+
+.cardHead {
+  display: flex; align-items: center; justify-content: space-between;
+  gap: 12px; flex-wrap: wrap; margin-bottom: 14px;
+}
+.cardHead h2 { margin: 0; font-size: clamp(20px, 3vw, 28px); }
+
+.tabRow { display: flex; gap: 8px; flex-wrap: wrap; }
+.tab { cursor: pointer; opacity: 0.7; }
+.tab.active { opacity: 1; }
+
+.statGrid {
+  display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px;
+}
+@media (max-width: 720px) { .statGrid { grid-template-columns: repeat(2, 1fr); } }
+.statBox {
+  background: rgba(255, 255, 255, 0.05);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-radius: 14px; padding: 14px; text-align: center;
+}
+.statVal { font-size: clamp(20px, 3vw, 28px); font-weight: 900; }
+.statLbl { font-size: 12px; opacity: 0.8; margin-top: 4px; }
+
+.lbWrap { overflow-x: auto; }
+.lbTable { width: 100%; border-collapse: collapse; font-size: 14px; }
+.lbTable th, .lbTable td {
+  text-align: left; padding: 10px 12px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+}
+.lbTable th { font-size: 12px; text-transform: uppercase; letter-spacing: 0.4px; opacity: 0.7; }
+.lbTable td.num, .lbTable th.num { text-align: right; font-variant-numeric: tabular-nums; }
+.lbTable tr.you { background: rgba(124, 92, 255, 0.18); }
+.lbRank { font-weight: 900; width: 48px; }
+.lbName .badge { font-size: 11px; opacity: 0.6; margin-left: 6px; }
+.fine { font-size: 12px; margin-top: 12px; }

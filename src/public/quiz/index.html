@@ -1,0 +1,101 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1.0" />
+  <title>WinLEW Quiz</title>
+  <meta name="description" content="WinLEW Quiz — live leaderboards, cycle countdown, and your standings. Play the quiz in Discord, track everything here." />
+  <meta property="og:title" content="WinLEW Quiz" />
+  <meta property="og:description" content="Live WinLEW quiz leaderboards, cycle countdown, and payout estimates." />
+  <meta property="og:type" content="website" />
+  <meta property="og:url" content="https://winlew.co/quiz/" />
+  <meta property="og:image" content="https://winlew.co/images/mole-dirt-hero.png" />
+  <link rel="icon" type="image/x-icon" href="https://winlew.co/images/favicon.ico" />
+  <!-- Shared Gaming-Hub theme so /quiz/ is visually identical to /gaming-hub/ -->
+  <link rel="stylesheet" href="/gaming-hub/css/styles.css" />
+  <link rel="stylesheet" href="./css/quiz.css" />
+</head>
+<body>
+  <div class="nav">
+    <div class="navInner navArcade">
+      <a class="brandMark arcadeBrand" href="https://winlew.co/">
+        <img class="brandAvatar" src="/gaming-hub/assets/brand-avatar.png" alt="WinLEW Arcade" />
+        <span class="brandCopy">
+          <span class="brandTitle">WinLEW</span>
+          <span class="brandSub">QUIZ • LEARN • WIN</span>
+        </span>
+      </a>
+      <div class="navLinks arcadeLinks">
+        <a class="pill active" href="https://winlew.co/quiz/">Quiz</a>
+        <a class="pill" href="https://winlew.co/gaming-hub/">Games</a>
+        <a class="pill" href="#leaderboardCard">Leaderboards</a>
+        <a class="pill" href="https://winlew.co/verify/">Verify</a>
+        <a class="pill" href="https://winlew.co/#what">About</a>
+      </div>
+      <div class="walletPill" id="navPointsChip" aria-label="Your quiz points">
+        <span class="walletIcon">🧠</span>
+        <span id="navPointsAmount">—</span>
+        <span class="walletTicker">PTS</span>
+      </div>
+      <button id="navWalletConnect" class="pill" type="button" title="Connect your wallet to see your quiz standings (links to your Discord-verified wallet)">Connect wallet</button>
+    </div>
+  </div>
+
+  <div id="app" class="wrap">
+    <main>
+      <section class="catalog-shell">
+        <div class="catalog-top">
+          <div class="catalog-copy">
+            <div class="catalog-kicker">WinLEW Quiz • played in Discord • tracked here</div>
+            <h1 class="catalog-title">Answer. Climb. Earn.</h1>
+            <p class="catalog-sub">The WinLEW quiz runs in Discord — answer questions to bank points, and points pay out in WinLEW each cycle. This board is your live scoreboard: where you rank, how the current cycle is trending, and what's on the line.</p>
+          </div>
+          <div class="catalog-utility card">
+            <div class="catalog-utility-label">Current Cycle</div>
+            <div id="cycleCountdown" class="cycleCountdown">Loading…</div>
+            <div class="cycleMeta">
+              <span id="cycleRange" class="muted">—</span>
+              <span id="cycleRate" class="muted">—</span>
+            </div>
+            <div class="catalog-cta-row">
+              <a class="pill" href="https://winlew.co/modules/games-trivia.html">How to play</a>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section id="meCard" class="card hidden">
+        <div class="cardHead">
+          <h2>Your standings</h2>
+          <span id="meName" class="muted"></span>
+        </div>
+        <div class="statGrid">
+          <div class="statBox"><div class="statVal" id="mePoints">—</div><div class="statLbl">Cycle points</div></div>
+          <div class="statBox"><div class="statVal" id="meRank">—</div><div class="statLbl">Cycle rank</div></div>
+          <div class="statBox"><div class="statVal" id="mePayout">—</div><div class="statLbl">Est. payout (WinLEW)</div></div>
+          <div class="statBox"><div class="statVal" id="meLifetime">—</div><div class="statLbl">Lifetime points</div></div>
+        </div>
+      </section>
+
+      <section id="leaderboardCard" class="card">
+        <div class="cardHead">
+          <h2>Leaderboard</h2>
+          <div class="tabRow">
+            <button class="pill tab active" data-scope="cycle" type="button">This cycle</button>
+            <button class="pill tab" data-scope="alltime" type="button">All-time</button>
+          </div>
+        </div>
+        <div class="lbWrap">
+          <table class="lbTable">
+            <thead id="lbHead"></thead>
+            <tbody id="lbBody"><tr><td>Loading…</td></tr></tbody>
+          </table>
+        </div>
+        <p class="muted fine">Names show as you set them on your WinLEW profile; otherwise a masked handle. Play in Discord with <code>/quiz</code> commands to appear here.</p>
+      </section>
+    </main>
+  </div>
+
+  <script src="./js/app.js"></script>
+</body>
+</html>

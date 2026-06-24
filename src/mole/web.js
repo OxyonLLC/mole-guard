@@ -1808,6 +1808,91 @@ app.post("/api/profile/update", simpleRateLimit({ windowMs: 10_000, max: 30 }), 
   });
 
 
+  // ── Quiz dashboard (read-only) ─────────────────────────────────────────
+  // Surfaces the Discord quiz's existing data layer (src/quiz/db.js) to the web
+  // /quiz/ page. Read-only; the quiz is still played in Discord. Other players'
+  // Discord IDs are never returned — names come from profile prefs or a masked
+  // handle.
+  function quizDisplayName(userId) {
+    const prefs = getProfilePrefsByUser(userId) || {};
+    const name = String(prefs.displayName || "").trim();
+    if (name) return { name: name.slice(0, 32), masked: false };
+    return { name: `Player ••${String(userId).slice(-4)}`, masked: true };
+  }
+
+  function buildQuizLeaderboard(scope, limit) {
+    const lim = Math.max(1, Math.min(100, Number(limit) || 25));
+    if (scope === "alltime") {
+      return quizDb.topUsers(lim).map((u, i) => ({
+        rank: i + 1,
+        ...quizDisplayName(u.userId),
+        lifetimePoints: Number(u.lifetimePoints || 0),
+        questions: Number(u.questions || 0),
+        cyclesPlayed: Number(u.cyclesPlayed || 0),
+      }));
+    }
+    // default: current cycle
+    return quizDb.topCycleUsers(null, lim).map((u, i) => ({
+      rank: i + 1,
+      ...quizDisplayName(u.userId),
+      points: Number(u.points || 0),
+      unpaidPoints: Number(u.unpaidPoints || 0),
+      questions: Number(u.questions || 0),
+      estimatedPayout: Number(quizDb.estimateWinlewForPoints(u.unpaidPoints || 0) || 0),
+    }));
+  }
+
+  app.get("/api/quiz/cycle", simpleRateLimit({ windowMs: 10_000, max: 60 }), (_req, res) => {
+    try {
+      const cycle = quizDb.getCurrentCycle() || {};
+      const startMs = Number(cycle.startMs || 0);
+      const endMs = Number(cycle.endMs || 0);
+      return res.json({
+        ok: true,
+        cycle: {
+          id: cycle.id || null,
+          startMs, endMs,
+          startAt: startMs ? new Date(startMs).toISOString() : null,
+          endAt: endMs ? new Date(endMs).toISOString() : null,
+          msRemaining: endMs ? Math.max(0, endMs - Date.now()) : null,
+        },
+        payoutRate: Number(quizDb.getPayoutRate() || 0),
+      });
+    } catch (error) {
+      return res.status(500).json({ error: error?.message || "cycle_failed" });
+    }
+  });
+
+  app.get("/api/quiz/leaderboard", simpleRateLimit({ windowMs: 10_000, max: 60 }), (req, res) => {
+    try {
+      const scope = String(req.query.scope || "cycle") === "alltime" ? "alltime" : "cycle";
+      const entries = buildQuizLeaderboard(scope, req.query.limit);
+      return res.json({ ok: true, scope, entries });
+    } catch (error) {
+      return res.status(500).json({ error: error?.message || "leaderboard_failed" });
+    }
+  });
+
+  app.get("/api/quiz/me", simpleRateLimit({ windowMs: 10_000, max: 60 }), (req, res) => {
+    const s = getSession(String(req.query.session || ""));
+    if (!s) return res.status(401).json({ error: "session_expired" });
+    try {
+      const quiz = buildQuizSnapshot(s.discordUserId);
+      const cycleRank = quizDb.topCycleUsers(null, 1000).findIndex((u) => String(u.userId) === String(s.discordUserId));
+      const alltimeRank = quizDb.topUsers(1000).findIndex((u) => String(u.userId) === String(s.discordUserId));
+      return res.json({
+        ok: true,
+        quiz,
+        ranks: {
+          cycle: cycleRank >= 0 ? cycleRank + 1 : null,
+          alltime: alltimeRank >= 0 ? alltimeRank + 1 : null,
+        },
+      });
+    } catch (error) {
+      return res.status(500).json({ error: error?.message || "quiz_me_failed" });
+    }
+  });
+
   /** Nice 404 */
   app.use((req, res) => {
     if (req.path.startsWith("/api/")) return res.status(404).json({ error: "not_found" });
