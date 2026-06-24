@@ -167,3 +167,68 @@ export async function getRewardSummary(discordUserId) {
     byGame: Object.values(byGame).sort((a, b) => b.payout - a.payout),
   };
 }
+
+// ── Payout bookkeeping (for the daily game-payout worker) ──────────────────
+// A claim is "unpaid" until the worker sends its WinLEW and marks it paid.
+// Marking paid does NOT change getRewardSummary totals (winnings stay counted);
+// it only stops the worker from paying the same rows twice.
+
+function parseRowKey(key) {
+  const parts = String(key || "").split("|");
+  return {
+    discordUserId: parts[0] || "",
+    app: parts[1] || "mole",
+    game: parts[2] || "",
+    roundKey: parts.slice(3).join("|"),
+  };
+}
+
+export async function listUnpaidClaims(limit = 5000) {
+  const safeLimit = Math.max(1, Math.min(50000, Number(limit || 5000)));
+  const db = await getMongoDb().catch(() => null);
+  if (db) {
+    try {
+      const coll = db.collection(collName());
+      return await coll.find({ paid: { $ne: true } }).limit(safeLimit).toArray();
+    } catch (e) {
+      console.warn("[rewardHistory] mongo unpaid read failed, using file:", e?.message || e);
+    }
+  }
+  return readFileDb().filter((r) => r.paid !== true).slice(0, safeLimit);
+}
+
+export async function markClaimsPaid(rowKeys = [], meta = {}) {
+  const ids = (Array.isArray(rowKeys) ? rowKeys : [])
+    .map(parseRowKey)
+    .filter((p) => p.discordUserId && p.game && p.roundKey);
+  if (!ids.length) return { ok: true, updated: 0 };
+
+  const set = {
+    paid: true,
+    paidAt: meta.paidAt || new Date().toISOString(),
+    paidTx: meta.tx || null,
+    paidBatch: meta.batchId || null,
+  };
+
+  const db = await getMongoDb().catch(() => null);
+  if (db) {
+    try {
+      const coll = db.collection(collName());
+      const or = ids.map((p) => ({ discordUserId: p.discordUserId, app: p.app, game: p.game, roundKey: p.roundKey }));
+      const res = await coll.updateMany({ $or: or, paid: { $ne: true } }, { $set: set });
+      return { ok: true, updated: res.modifiedCount || 0 };
+    } catch (e) {
+      console.warn("[rewardHistory] mongo markPaid failed, using file:", e?.message || e);
+    }
+  }
+
+  const rows = readFileDb();
+  const idSet = new Set(ids.map((p) => `${p.discordUserId}|${p.app}|${p.game}|${p.roundKey}`));
+  let updated = 0;
+  for (const r of rows) {
+    const k = `${r.discordUserId}|${r.app || "mole"}|${r.game}|${r.roundKey}`;
+    if (idSet.has(k) && r.paid !== true) { Object.assign(r, set); updated += 1; }
+  }
+  if (updated) writeFileDb(rows);
+  return { ok: true, updated };
+}

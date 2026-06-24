@@ -1,0 +1,204 @@
+// Daily game-payout worker.
+//
+// Fires once a day at 00:00:01 UTC, sums each player's UNPAID validated game
+// winnings, and sends WinLEW in BUNDLED transactions (multiple recipients per
+// tx) to save gas. Idempotent: paid claims are marked so a re-run never double
+// pays; dust (< min) and wallet-less users carry forward to a future night.
+//
+// The faucet is unrelated and stays automatic/immediate — this only moves the
+// in-app game winnings that accrue through /api/rewards/claim.
+//
+// Ships defaulting to DRY RUN (GAME_PAYOUTS_DRY_RUN=true): it computes + logs the
+// exact batch but sends nothing until you flip the flag.
+
+import "dotenv/config";
+import fs from "fs";
+import path from "path";
+import { fileURLToPath } from "url";
+import cron from "node-cron";
+import {
+  Connection,
+  Keypair,
+  PublicKey,
+  Transaction,
+  sendAndConfirmTransaction,
+} from "@solana/web3.js";
+import {
+  getMint,
+  getAssociatedTokenAddress,
+  getOrCreateAssociatedTokenAccount,
+  createTransferInstruction,
+} from "@solana/spl-token";
+
+import { listUnpaidClaims, markClaimsPaid } from "../mole/rewardHistory.js";
+import { getLinkedWalletRecord } from "../mole/walletLink.js";
+import { buildPayoutPlan, chunkBundles } from "./payoutPlanner.js";
+
+const __filename = fileURLToPath(import.meta.url);
+const __dirname = path.dirname(__filename);
+
+function bool(v, dflt) {
+  if (v === undefined || v === null || v === "") return dflt;
+  return ["1", "true", "yes", "on"].includes(String(v).trim().toLowerCase());
+}
+function num(v, dflt) {
+  const n = Number(v);
+  return Number.isFinite(n) ? n : dflt;
+}
+
+const config = {
+  dryRun: bool(process.env.GAME_PAYOUTS_DRY_RUN, true), // default: send nothing
+  minPayout: num(process.env.GAME_PAYOUT_MIN, 100),
+  bundleSize: num(process.env.GAME_PAYOUT_BUNDLE_SIZE, 6),
+  cronExpr: process.env.GAME_PAYOUT_CRON || "1 0 0 * * *", // 00:00:01
+  timezone: process.env.GAME_PAYOUT_TZ || "UTC",
+  rpcUrl: process.env.GAME_PAYOUT_RPC_URL || process.env.SOLANA_RPC || process.env.RPC_URL || "https://solana-rpc.publicnode.com",
+  mint: String(process.env.WINLEW_MINT || "").trim(),
+  keypairPath: process.env.GAME_PAYOUT_KEYPAIR_PATH || path.resolve(__dirname, "..", "faucet", "bot-keypair.json"),
+};
+
+let _conn = null;
+let _signer = null;
+let _decimals = null;
+
+function getConnection() {
+  if (!_conn) _conn = new Connection(config.rpcUrl, "confirmed");
+  return _conn;
+}
+function getSigner() {
+  if (!_signer) {
+    const bytes = JSON.parse(fs.readFileSync(config.keypairPath, "utf8"));
+    _signer = Keypair.fromSecretKey(Uint8Array.from(bytes));
+  }
+  return _signer;
+}
+async function getDecimals() {
+  if (_decimals === null) {
+    const info = await getMint(getConnection(), new PublicKey(config.mint));
+    _decimals = info.decimals;
+  }
+  return _decimals;
+}
+
+/** WinLEW (2dp) → base units, precision-safe. */
+function toBaseUnits(amount, decimals) {
+  const cents = BigInt(Math.round(Number(amount) * 100));
+  if (decimals >= 2) return cents * 10n ** BigInt(decimals - 2);
+  return cents / 10n ** BigInt(2 - decimals);
+}
+
+/** Map a Discord user to the wallet that should receive winnings. */
+function resolveWallet(discordUserId) {
+  const rec = getLinkedWalletRecord(discordUserId);
+  return (
+    rec?.wallets?.payout?.address ||
+    rec?.wallets?.verified?.address ||
+    rec?.wallet ||
+    rec?.last_verified_wallet ||
+    null
+  );
+}
+
+async function sendBundle(entries, decimals, batchId) {
+  const conn = getConnection();
+  const signer = getSigner();
+  const mint = new PublicKey(config.mint);
+  const sourceAta = await getAssociatedTokenAddress(mint, signer.publicKey);
+
+  const tx = new Transaction();
+  for (const e of entries) {
+    // Ensure the recipient ATA exists (idempotent; only sends if missing).
+    const destAcc = await getOrCreateAssociatedTokenAccount(conn, signer, mint, new PublicKey(e.wallet));
+    tx.add(
+      createTransferInstruction(
+        sourceAta,
+        destAcc.address,
+        signer.publicKey,
+        toBaseUnits(e.amount, decimals),
+      ),
+    );
+  }
+  const sig = await sendAndConfirmTransaction(conn, tx, [signer], { commitment: "confirmed" });
+  return sig;
+}
+
+function writeLedger(record) {
+  try {
+    const dir = path.resolve(__dirname, "..", "data");
+    fs.mkdirSync(dir, { recursive: true });
+    const file = path.join(dir, "game_payouts.json");
+    const rows = fs.existsSync(file) ? JSON.parse(fs.readFileSync(file, "utf8")) : [];
+    rows.push(record);
+    fs.writeFileSync(file, JSON.stringify(rows, null, 2));
+  } catch (e) {
+    console.warn("[game-payout] ledger write failed:", e?.message || e);
+  }
+}
+
+/** One payout run. Returns the plan + per-bundle results. Safe in dry run. */
+export async function runPayoutBatch() {
+  const batchId = `gp-${new Date().toISOString().slice(0, 19).replace(/[:T]/g, "")}`;
+  const rows = await listUnpaidClaims();
+  const plan = buildPayoutPlan(rows, resolveWallet, { minPayout: config.minPayout });
+
+  console.log(
+    `[game-payout] ${config.dryRun ? "DRY RUN" : "LIVE"} batch=${batchId} ` +
+    `unpaidClaims=${rows.length} payable=${plan.userCount} total=${plan.totalToPay} WinLEW ` +
+    `skipped=${plan.skipped.length} (min=${config.minPayout})`,
+  );
+  for (const e of plan.entries) {
+    console.log(`[game-payout]   → ${e.discordUserId} ${e.amount} WinLEW (${e.claimCount} claims) ${e.wallet}`);
+  }
+  for (const s of plan.skipped) {
+    console.log(`[game-payout]   · skip ${s.discordUserId} ${s.amount} WinLEW — ${s.reason}`);
+  }
+
+  if (config.dryRun || plan.userCount === 0) {
+    writeLedger({ batchId, at: new Date().toISOString(), dryRun: config.dryRun, total: plan.totalToPay, userCount: plan.userCount, entries: plan.entries, skipped: plan.skipped, results: [] });
+    return { batchId, dryRun: true, plan, results: [] };
+  }
+
+  const decimals = await getDecimals();
+  const bundles = chunkBundles(plan.entries, config.bundleSize);
+  const results = [];
+  for (let i = 0; i < bundles.length; i++) {
+    const bundle = bundles[i];
+    try {
+      const tx = await sendBundle(bundle, decimals, batchId);
+      const rowKeys = bundle.flatMap((e) => e.rowKeys);
+      await markClaimsPaid(rowKeys, { tx, batchId });
+      results.push({ bundle: i, ok: true, tx, users: bundle.map((e) => e.discordUserId), amount: bundle.reduce((s, e) => s + e.amount, 0) });
+      console.log(`[game-payout]   ✓ bundle ${i + 1}/${bundles.length} tx=${tx} (${bundle.length} users)`);
+    } catch (err) {
+      // Leave these rows unpaid — they retry on the next nightly run.
+      results.push({ bundle: i, ok: false, error: err?.message || String(err), users: bundle.map((e) => e.discordUserId) });
+      console.error(`[game-payout]   ✗ bundle ${i + 1}/${bundles.length} failed:`, err?.message || err);
+    }
+  }
+  writeLedger({ batchId, at: new Date().toISOString(), dryRun: false, total: plan.totalToPay, userCount: plan.userCount, entries: plan.entries, skipped: plan.skipped, results });
+  return { batchId, dryRun: false, plan, results };
+}
+
+function start() {
+  if (!config.mint) {
+    console.error("[game-payout] WINLEW_MINT not set — refusing to start.");
+    process.exit(1);
+  }
+  console.log(
+    `[game-payout] scheduled '${config.cronExpr}' ${config.timezone} | mode=${config.dryRun ? "DRY RUN" : "LIVE"} ` +
+    `min=${config.minPayout} bundle=${config.bundleSize} rpc=${config.rpcUrl}`,
+  );
+  cron.schedule(config.cronExpr, () => {
+    runPayoutBatch().catch((e) => console.error("[game-payout] batch error:", e?.message || e));
+  }, { timezone: config.timezone });
+
+  // Optional: run immediately once on boot (handy for ops/testing).
+  if (bool(process.env.GAME_PAYOUT_RUN_NOW, false)) {
+    runPayoutBatch().catch((e) => console.error("[game-payout] run-now error:", e?.message || e));
+  }
+}
+
+// Only auto-start when run as a service entry (not when imported by tests).
+if (process.argv[1] && path.resolve(process.argv[1]) === __filename) {
+  start();
+}

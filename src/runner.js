@@ -7,6 +7,7 @@ const SERVICES = {
   faucet: { label: 'faucet', entry: 'src/faucet/bot.js', envFile: 'src/faucet/.env' },
   quiz: { label: 'quiz', entry: 'src/quiz/index.js', envFile: 'src/quiz/.env' },
   quizpayouts: { label: 'quiz-payouts', entry: 'src/quiz/payout-worker.js', envFile: 'src/quiz/.env' },
+  gamepayouts: { label: 'game-payouts', entry: 'src/games/payout-worker.js', envFile: '.env' },
   watchdog: { label: 'watchdog', entry: 'src/watchdog/index.js', envFile: '.env' },
   public: { label: 'public', entry: 'src/public-server.js', envFile: '.env' },
   geoagora: { label: 'geoagora', entry: 'src/geoagora/index.js', envFile: '.env' },
