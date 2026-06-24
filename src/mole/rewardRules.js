@@ -51,9 +51,10 @@ function nearestAllowed(allowed, value) {
 
 export function getRewardRulesConfig(env = process.env) {
   // Defaults are grounded in the real economy: faucet drips ~1500/day, so games
-  // are allowed a 3000/day (2x faucet) per-user ceiling. pacmole is the only
-  // unbounded scaler (base = 100 + (level-1)*50); a 1250 base cap * 2x box = the
-  // 2500 per-claim ceiling, i.e. honest play up to ~level 24 stays unflagged.
+  // are allowed a 4500/day (3x faucet) per-user ceiling — a user who also uses
+  // the faucet can earn ~6000/day total. pacmole is the only unbounded scaler
+  // (base = 100 + (level-1)*50); a 1250 base cap * 2x box = the 2500 per-claim
+  // ceiling, i.e. honest play up to ~level 24 stays unflagged.
   const mode = String(env.REWARD_VALIDATION_MODE || "shadow").trim().toLowerCase();
   const allowedMultipliers = csvNumbers(env.REWARD_ALLOWED_MULTIPLIERS, [0.5, 1, 1.5, 2]);
   const globalMaxBase = num(env.REWARD_MAX_BASE_REWARD, 1250);
@@ -68,7 +69,7 @@ export function getRewardRulesConfig(env = process.env) {
     allowedMultipliers,
     perGameMaxBase,
     perClaimMaxPayout: num(env.REWARD_PER_CLAIM_MAX_PAYOUT, 2500),
-    dailyMaxPayout: num(env.REWARD_DAILY_MAX_PAYOUT, 3000),
+    dailyMaxPayout: num(env.REWARD_DAILY_MAX_PAYOUT, 4500),
     hourlyMaxClaims: num(env.REWARD_HOURLY_MAX_CLAIMS, 60),
   };
 }
