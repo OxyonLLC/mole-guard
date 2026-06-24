@@ -20,7 +20,8 @@ import {
 import { issueChallenge, completeLink, getLinkedWallet, getLinkedWalletRecord, findLinkedProfileByWallet, issueWalletActionChallenge, verifyWalletAction, issueProfileEditGrant, verifyProfileEditGrant } from "./walletLink.js";
 import { getSplBalance, computeLewcrewFlags } from "./solana.js";
 import { syncGuildRolesForUser } from "./guildRoles.js";
-import { recordRewardClaim, listRewardClaims, getRewardSummary } from "./rewardHistory.js";
+import { recordRewardClaim, listRewardClaims, getRewardSummary, getRecentClaimStats } from "./rewardHistory.js";
+import { validateRewardClaim, getRewardRulesConfig } from "./rewardRules.js";
 import { getProfilePrefsByUser, saveProfilePrefs } from "./profilePrefs.js";
 
 /** Robust paths (Windows-safe, cwd-agnostic) */
@@ -1753,6 +1754,31 @@ app.post("/api/profile/update", simpleRateLimit({ windowMs: 10_000, max: 30 }), 
     const s = getSession(String(session || ""));
     if (!s) return res.status(401).json({ error: "session_expired" });
     try {
+      // Server-side payout validation: never trust the client's `payout`.
+      // Recompute it from baseReward * (validated multiplier) and apply caps
+      // according to REWARD_VALIDATION_MODE (shadow | clamp | reject).
+      const rules = getRewardRulesConfig();
+      const recentStats = await getRecentClaimStats(s.discordUserId).catch(() => ({ dailyPayout: 0, hourlyClaims: 0 }));
+      const verdict = validateRewardClaim(
+        { game, baseReward, multiplier, payout, recentStats },
+        rules,
+      );
+
+      if (!verdict.ok) {
+        console.warn("[rewards] claim flagged:", JSON.stringify({
+          discordUserId: String(s.discordUserId),
+          game: String(game || ""),
+          roundKey: String(roundKey || ""),
+          mode: verdict.mode,
+          flags: verdict.flags,
+          clientPayout: verdict.clientPayout,
+          bankedPayout: verdict.bankedPayout,
+        }));
+        if (verdict.mode === "reject") {
+          return res.status(400).json({ error: "reward_rejected", flags: verdict.flags });
+        }
+      }
+
       const linked = getLinkedWalletRecord(s.discordUserId);
       const result = await recordRewardClaim({
         discordUserId: s.discordUserId,
@@ -1760,14 +1786,22 @@ app.post("/api/profile/update", simpleRateLimit({ windowMs: 10_000, max: 30 }), 
         game: String(game || ""),
         roundKey: String(roundKey || ""),
         roundLabel: String(roundLabel || ""),
-        baseReward: Number(baseReward || 0),
-        multiplier: Number(multiplier || 1),
-        payout: Number(payout || 0),
+        baseReward: verdict.baseReward,
+        multiplier: verdict.multiplier,
+        payout: verdict.bankedPayout, // server-authoritative amount
         wallet: linked?.wallet || linked?.wallets?.verified?.address || null,
-        meta: meta && typeof meta === "object" ? meta : {},
+        meta: {
+          ...(meta && typeof meta === "object" ? meta : {}),
+          validation: {
+            mode: verdict.mode,
+            flags: verdict.flags,
+            clientPayout: verdict.clientPayout,
+            serverMultiplier: verdict.serverMultiplier,
+          },
+        },
       });
       if (!result.ok) return res.status(400).json({ error: result.error || "claim_failed" });
-      return res.json({ ok: true, duplicate: !!result.duplicate, row: result.row });
+      return res.json({ ok: true, duplicate: !!result.duplicate, payout: verdict.bankedPayout, flags: verdict.flags, row: result.row });
     } catch (error) {
       return res.status(500).json({ error: error?.message || "claim_failed" });
     }

@@ -110,6 +110,46 @@ export async function listRewardClaims(discordUserId, limit = 25) {
     .slice(0, safeLimit);
 }
 
+/**
+ * Rolling per-user totals for throughput caps:
+ *   { dailyPayout }  — sum of banked payouts in the last 24h
+ *   { hourlyClaims } — number of claims in the last 1h
+ * Reads the same store the claims are written to (Mongo, falling back to file).
+ */
+export async function getRecentClaimStats(discordUserId, now = Date.now()) {
+  const dayAgo = new Date(now - 24 * 60 * 60 * 1000).toISOString();
+  const hourAgo = new Date(now - 60 * 60 * 1000).toISOString();
+  const userId = String(discordUserId);
+
+  const db = await getMongoDb().catch(() => null);
+  if (db) {
+    try {
+      const coll = db.collection(collName());
+      const rows = await coll
+        .find({ discordUserId: userId, claimedAt: { $gte: dayAgo } })
+        .project({ payout: 1, claimedAt: 1 })
+        .toArray();
+      return tallyStats(rows, hourAgo);
+    } catch (e) {
+      console.warn("[rewardHistory] mongo stats read failed, using file:", e?.message || e);
+    }
+  }
+  const rows = readFileDb().filter(
+    (r) => String(r.discordUserId) === userId && String(r.claimedAt) >= dayAgo,
+  );
+  return tallyStats(rows, hourAgo);
+}
+
+function tallyStats(rows, hourAgo) {
+  let dailyPayout = 0;
+  let hourlyClaims = 0;
+  for (const r of rows) {
+    dailyPayout += Number(r.payout || 0);
+    if (String(r.claimedAt) >= hourAgo) hourlyClaims += 1;
+  }
+  return { dailyPayout: Number(dailyPayout.toFixed(2)), hourlyClaims };
+}
+
 export async function getRewardSummary(discordUserId) {
   const rows = await listRewardClaims(discordUserId, 250);
   const byGame = {};

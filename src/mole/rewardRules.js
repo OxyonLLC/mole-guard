@@ -1,0 +1,138 @@
+// Server-side reward-claim validation for the gaming hub.
+//
+// Reality check: the hub games are client-authoritative (score/wave/level math
+// runs in the browser), so the server cannot independently prove a run happened.
+// What it CAN do — and what this module does — is stop trusting the client's
+// `payout` number outright:
+//
+//   1. Always recompute  payout = round(baseReward * multiplier, 2)  server-side.
+//      Legit clients already send exactly this, so honest claims are unchanged
+//      (zero false positives) while a forged `payout` is simply ignored.
+//   2. Constrain `multiplier` to the known reward-box set {0.5,1,1.5,2}.
+//   3. Cap baseReward / per-claim payout per game, and per-user throughput
+//      (rolling daily WinLEW + hourly claim count) as coarse anti-farm guards.
+//
+// Enforcement mode (REWARD_VALIDATION_MODE):
+//   shadow (default) — recompute payout (so injection is closed), but treat the
+//                      CAPS as log-only: bank baseReward*multiplier, just flag
+//                      cap breaches so we can watch real traffic first.
+//   clamp            — additionally clamp banked amount to the base/per-claim/
+//                      daily caps. No error shown to the player.
+//   reject           — any flag → the claim is refused (caller returns 400).
+
+function num(value, fallback = 0) {
+  const n = Number(value);
+  return Number.isFinite(n) ? n : fallback;
+}
+
+function round2(value) {
+  return Math.round((num(value) + Number.EPSILON) * 100) / 100;
+}
+
+function csvNumbers(raw, fallback) {
+  const parts = String(raw || "")
+    .split(",")
+    .map((s) => s.trim())
+    .filter((s) => s !== "")
+    .map((s) => Number(s))
+    .filter((n) => Number.isFinite(n) && n >= 0);
+  return parts.length ? parts : fallback;
+}
+
+function nearestAllowed(allowed, value) {
+  let best = allowed[0];
+  let bestDist = Math.abs(value - best);
+  for (const m of allowed) {
+    const d = Math.abs(value - m);
+    if (d < bestDist) { best = m; bestDist = d; }
+  }
+  return best;
+}
+
+export function getRewardRulesConfig(env = process.env) {
+  const mode = String(env.REWARD_VALIDATION_MODE || "shadow").trim().toLowerCase();
+  const allowedMultipliers = csvNumbers(env.REWARD_ALLOWED_MULTIPLIERS, [0.5, 1, 1.5, 2]);
+  const globalMaxBase = num(env.REWARD_MAX_BASE_REWARD, 10000);
+
+  const perGameMaxBase = (game) => {
+    const key = `REWARD_MAX_BASE_REWARD_${String(game || "").toUpperCase()}`;
+    return num(env[key], globalMaxBase);
+  };
+
+  return {
+    mode: ["shadow", "clamp", "reject"].includes(mode) ? mode : "shadow",
+    allowedMultipliers,
+    perGameMaxBase,
+    perClaimMaxPayout: num(env.REWARD_PER_CLAIM_MAX_PAYOUT, 25000),
+    dailyMaxPayout: num(env.REWARD_DAILY_MAX_PAYOUT, 500000),
+    hourlyMaxClaims: num(env.REWARD_HOURLY_MAX_CLAIMS, 240),
+  };
+}
+
+/**
+ * Validate one claim. `recentStats` = { dailyPayout, hourlyClaims } for this user
+ * (already-banked totals in the rolling windows), used for throughput caps.
+ *
+ * Returns:
+ *   {
+ *     ok,            // no flags raised
+ *     mode,
+ *     flags: [...],  // machine-readable reasons
+ *     clientPayout,  // what the browser claimed
+ *     bankedPayout,  // what the server will record (depends on mode)
+ *     baseReward, multiplier, serverMultiplier,
+ *   }
+ */
+export function validateRewardClaim({ game, baseReward, multiplier, payout, recentStats } = {}, config = getRewardRulesConfig()) {
+  const flags = [];
+  const base = Math.max(0, num(baseReward, 0));
+  const claimedMult = num(multiplier, 1);
+  const clientPayout = round2(payout);
+  const stats = recentStats || {};
+  const dailyPayout = Math.max(0, num(stats.dailyPayout, 0));
+  const hourlyClaims = Math.max(0, num(stats.hourlyClaims, 0));
+
+  // (2) Multiplier must be a known reward-box value.
+  let serverMultiplier = claimedMult;
+  if (!config.allowedMultipliers.includes(claimedMult)) {
+    flags.push("bad_multiplier");
+    serverMultiplier = nearestAllowed(config.allowedMultipliers, claimedMult);
+  }
+
+  // (1) Recompute payout. This is what an honest client also computed.
+  const recomputed = round2(base * serverMultiplier);
+  if (Math.abs(clientPayout - recomputed) > 0.01) flags.push("payout_mismatch");
+
+  // (3) Coarse caps — flagged always; enforced per mode below.
+  const maxBase = config.perGameMaxBase(game);
+  if (base > maxBase) flags.push("base_over_cap");
+  if (recomputed > config.perClaimMaxPayout) flags.push("payout_over_cap");
+
+  // Throughput (rolling per-user windows).
+  if (hourlyClaims + 1 > config.hourlyMaxClaims) flags.push("hourly_cap");
+  if (dailyPayout + recomputed > config.dailyMaxPayout) flags.push("daily_cap");
+
+  // Decide the banked amount.
+  let bankedPayout = recomputed;
+  if (config.mode === "clamp") {
+    const cappedBase = Math.min(base, maxBase);
+    let amount = Math.min(round2(cappedBase * serverMultiplier), config.perClaimMaxPayout);
+    const remainingDaily = Math.max(0, config.dailyMaxPayout - dailyPayout);
+    amount = Math.min(amount, remainingDaily);
+    if (hourlyClaims + 1 > config.hourlyMaxClaims) amount = 0; // over hourly cap → no new winnings
+    bankedPayout = round2(amount);
+  }
+  // shadow + reject both bank the pure recomputed amount (reject is gated by the
+  // caller on `ok` before we ever get here for an accepted claim).
+
+  return {
+    ok: flags.length === 0,
+    mode: config.mode,
+    flags,
+    clientPayout,
+    bankedPayout,
+    baseReward: base,
+    multiplier: claimedMult,
+    serverMultiplier,
+  };
+}
