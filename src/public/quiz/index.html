@@ -77,6 +77,27 @@
         </div>
       </section>
 
+      <section id="playCard" class="card hidden">
+        <div class="cardHead">
+          <h2>Daily Quiz</h2>
+          <span id="playRemaining" class="muted"></span>
+        </div>
+        <div id="playIdle">
+          <p class="muted">Answer crypto questions to bank cycle points — paid in WinLEW each cycle. You have <strong id="playRemainingInline">—</strong> scored answers left today.</p>
+          <button id="playStart" class="pill tab active" type="button">Start question →</button>
+        </div>
+        <div id="playQuestion" class="hidden">
+          <div class="qTimerBar"><div id="qTimerFill" class="qTimerFill"></div></div>
+          <div id="qMeta" class="muted fine"></div>
+          <h3 id="qText" class="qText"></h3>
+          <div id="qChoices" class="qChoices"></div>
+        </div>
+        <div id="playResult" class="hidden">
+          <div id="qResultText" class="qResult"></div>
+          <button id="playNext" class="pill tab active" type="button">Next question →</button>
+        </div>
+      </section>
+
       <section id="leaderboardCard" class="card">
         <div class="cardHead">
           <h2>Leaderboard</h2>

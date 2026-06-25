@@ -737,6 +737,39 @@ function estimateWinlewForPoints(points) {
   return Number(points || 0) * WINLEW_PER_POINT;
 }
 
+// ── Web-play bookkeeping (anti-farm for winlew.co/quiz/) ────────────────────
+// Tracks which questions a user has already scored this cycle (answer-once) and
+// how many web questions they've scored today (UTC daily cap). Awarding itself
+// reuses addPoints() — web points are identical to Discord points.
+function webDayKeyUTC(now = Date.now()) {
+  return new Date(now).toISOString().slice(0, 10); // YYYY-MM-DD (UTC)
+}
+function ensureWebBucket(user) {
+  if (!user.web || typeof user.web !== 'object') user.web = {};
+  if (!user.web.answeredByCycle || typeof user.web.answeredByCycle !== 'object') user.web.answeredByCycle = {};
+  if (!user.web.daily || typeof user.web.daily !== 'object') user.web.daily = {};
+  return user.web;
+}
+function getWebDailyCount(userId, date = webDayKeyUTC()) {
+  const db = readDb();
+  return Number(db.users[String(userId)]?.web?.daily?.[date] || 0);
+}
+function getWebAnsweredThisCycle(userId, cycleId) {
+  const db = readDb();
+  const list = db.users[String(userId)]?.web?.answeredByCycle?.[cycleId];
+  return Array.isArray(list) ? list.slice() : [];
+}
+function recordWebAnswer(userId, cycleId, questionId, date = webDayKeyUTC()) {
+  return mutateDb((db) => {
+    ensureUser(db, String(userId));
+    const web = ensureWebBucket(db.users[String(userId)]);
+    if (!Array.isArray(web.answeredByCycle[cycleId])) web.answeredByCycle[cycleId] = [];
+    if (!web.answeredByCycle[cycleId].includes(questionId)) web.answeredByCycle[cycleId].push(questionId);
+    web.daily[date] = Number(web.daily[date] || 0) + 1;
+    return { dailyCount: web.daily[date], answeredCount: web.answeredByCycle[cycleId].length };
+  });
+}
+
 module.exports = {
   readDb, writeDb, getUser, addPoints, addSponsorPoints, redeemPoints,
   topUsers, topSponsorUsers, listRedemptions,
@@ -754,4 +787,5 @@ module.exports = {
   listAutoSettlementCandidates, noteSettlementAttempt, requeueRedemptionById,
   getSettlementStats, getLeaderboardEligiblePoints, createLeaderboardPayouts,
   listLeaderboardPayouts, summarizeLeaderboardPayouts,
+  getWebDailyCount, getWebAnsweredThisCycle, recordWebAnswer,
 };

@@ -46,3 +46,24 @@
 .lbRank { font-weight: 900; width: 48px; }
 .lbName .badge { font-size: 11px; opacity: 0.6; margin-left: 6px; }
 .fine { font-size: 12px; margin-top: 12px; }
+
+/* Web-play quiz card */
+.qTimerBar { height: 6px; border-radius: 999px; background: rgba(255,255,255,0.1); overflow: hidden; margin-bottom: 12px; }
+.qTimerFill { height: 100%; width: 100%; background: linear-gradient(90deg, #7c5cff, #55f0a5); transition: width 1s linear; }
+.qTimerFill.warn { background: linear-gradient(90deg, #ff6b8a, #ffb347); }
+.qText { font-size: clamp(18px, 2.6vw, 24px); margin: 6px 0 16px; line-height: 1.3; }
+.qChoices { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+@media (max-width: 560px) { .qChoices { grid-template-columns: 1fr; } }
+.qChoice {
+  text-align: left; padding: 14px 16px; border-radius: 14px;
+  background: rgba(255,255,255,0.05); border: 1px solid rgba(255,255,255,0.14);
+  color: inherit; font: inherit; font-weight: 700; cursor: pointer; transition: filter .1s, background .1s;
+}
+.qChoice:hover:not(:disabled) { filter: brightness(1.15); }
+.qChoice:disabled { cursor: default; opacity: 0.9; }
+.qChoice.correct { background: rgba(85,240,165,0.22); border-color: #55f0a5; }
+.qChoice.wrong { background: rgba(255,107,138,0.22); border-color: #ff6b8a; }
+.qChoice .key { display: inline-block; width: 22px; font-weight: 900; opacity: 0.7; }
+.qResult { font-size: clamp(18px, 2.6vw, 22px); font-weight: 900; margin-bottom: 14px; }
+.qResult .ok { color: #55f0a5; }
+.qResult .bad { color: #ff6b8a; }

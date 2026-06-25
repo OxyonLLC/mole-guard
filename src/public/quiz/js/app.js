@@ -121,6 +121,11 @@ async function loadMe() {
     setText('navPointsAmount', fmtInt(cyclePoints));
     document.getElementById('meCard')?.classList.remove('hidden');
     setConnectedUi(localStorage.getItem(HubWalletKey) || 'connected');
+    if (data.quizWeb) {
+      setPlayRemaining(data.quizWeb.remainingToday, data.quizWeb.capPerDay);
+      document.getElementById('playCard')?.classList.remove('hidden');
+      showPlay('idle');
+    }
     renderLeaderboard(currentScope, lastEntries); // re-highlight "you"
   } catch (e) {
     console.warn('[quiz] me load failed:', e);
@@ -181,6 +186,109 @@ async function walletLogin() {
   }
 }
 
+// ── Web-play (per-user on-demand quiz) ───────────────────────────────────────
+const play = { instanceId: null, expiresAt: 0, timer: null, capPerDay: 20 };
+
+function showPlay(state) {
+  document.getElementById('playIdle')?.classList.toggle('hidden', state !== 'idle');
+  document.getElementById('playQuestion')?.classList.toggle('hidden', state === 'idle');
+  document.getElementById('playResult')?.classList.toggle('hidden', state !== 'result');
+}
+function setPlayRemaining(n, cap) {
+  if (cap) play.capPerDay = cap;
+  setText('playRemaining', `${fmtInt(n)}/${fmtInt(play.capPerDay)} left today`);
+  setText('playRemainingInline', fmtInt(n));
+}
+function clearPlayTimer() { if (play.timer) { clearInterval(play.timer); play.timer = null; } }
+
+function startTimer(seconds) {
+  clearPlayTimer();
+  const fill = document.getElementById('qTimerFill');
+  if (fill) {
+    fill.classList.remove('warn');
+    fill.style.transition = 'none'; fill.style.width = '100%';
+    requestAnimationFrame(() => { fill.style.transition = `width ${seconds}s linear`; fill.style.width = '0%'; });
+  }
+  play.timer = setInterval(() => {
+    const left = Math.max(0, Math.ceil((play.expiresAt - Date.now()) / 1000));
+    if (left <= 5 && fill) fill.classList.add('warn');
+    if (Date.now() > play.expiresAt) { clearPlayTimer(); submitAnswer(-1); }
+  }, 250);
+}
+
+async function startQuestion() {
+  const auth = getAuth();
+  if (!auth.session) return;
+  try {
+    const res = await fetch('/api/quiz/play/next', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ session: auth.session }),
+    });
+    const data = await res.json();
+    if (!res.ok) { if (res.status === 401) alert('Session expired — reconnect your wallet.'); return; }
+    if (data.done) {
+      const idle = document.getElementById('playIdle');
+      if (idle) idle.innerHTML = `<p class="muted">${data.reason === 'exhausted'
+        ? "You've answered every question this cycle — legend. Check back next cycle."
+        : "Daily limit reached — come back tomorrow for more."}</p>`;
+      setPlayRemaining(data.remainingToday || 0, data.capPerDay);
+      showPlay('idle');
+      return;
+    }
+    play.instanceId = data.instanceId;
+    play.expiresAt = data.expiresAt;
+    setPlayRemaining(data.remainingToday, data.capPerDay);
+    setText('qMeta', `${String(data.level || '').toUpperCase()} • ${fmtInt(data.points)} pts • ${data.timeLimitSec || 30}s`);
+    setText('qText', data.q);
+    const wrap = document.getElementById('qChoices');
+    if (wrap) {
+      wrap.innerHTML = '';
+      (data.choices || []).forEach((c, i) => {
+        const b = document.createElement('button');
+        b.className = 'qChoice'; b.type = 'button';
+        b.innerHTML = `<span class="key">${'ABCD'[i]}</span>${escapeHtml(c)}`;
+        b.addEventListener('click', () => submitAnswer(i));
+        wrap.appendChild(b);
+      });
+    }
+    showPlay('question');
+    startTimer(data.timeLimitSec || 30);
+  } catch (e) { console.warn('[quiz] start failed:', e); }
+}
+
+async function submitAnswer(choice) {
+  if (!play.instanceId) return;
+  const instanceId = play.instanceId;
+  play.instanceId = null;
+  clearPlayTimer();
+  document.querySelectorAll('.qChoice').forEach((b) => { b.disabled = true; });
+  let data = null;
+  try {
+    const res = await fetch('/api/quiz/play/answer', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ session: getAuth().session, instanceId, choice }),
+    });
+    data = await res.json();
+  } catch (e) { console.warn('[quiz] answer failed:', e); }
+
+  const btns = document.querySelectorAll('.qChoice');
+  if (data && Number.isInteger(data.correctIndex)) {
+    btns[data.correctIndex]?.classList.add('correct');
+    if (!data.correct && choice >= 0) btns[choice]?.classList.add('wrong');
+  }
+  const resultEl = document.getElementById('qResultText');
+  if (resultEl) {
+    if (data?.expired) resultEl.innerHTML = `<span class="bad">⏱ Time's up</span> — no points this one.`;
+    else if (data?.correct) resultEl.innerHTML = data.awarded > 0
+      ? `<span class="ok">✓ Correct!</span> +${fmtInt(data.awarded)} points`
+      : `<span class="ok">✓ Correct!</span> <span class="muted">(already counted this cycle)</span>`;
+    else resultEl.innerHTML = `<span class="bad">✗ Not quite.</span>`;
+  }
+  if (data && typeof data.remainingToday === 'number') setPlayRemaining(data.remainingToday, play.capPerDay);
+  showPlay('result');
+  loadMe();
+  loadLeaderboard(currentScope);
+}
+
 // ── helpers + boot ───────────────────────────────────────────────────────────
 function setText(id, text) { const el = document.getElementById(id); if (el) el.textContent = text; }
 function escapeHtml(s) { return String(s || '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])); }
@@ -194,6 +302,8 @@ function init() {
     });
   });
   document.getElementById('navWalletConnect')?.addEventListener('click', () => void walletLogin());
+  document.getElementById('playStart')?.addEventListener('click', () => void startQuestion());
+  document.getElementById('playNext')?.addEventListener('click', () => void startQuestion());
   if (getAuth().session) setConnectedUi(localStorage.getItem(HubWalletKey) || 'connected');
 
   loadCycle();

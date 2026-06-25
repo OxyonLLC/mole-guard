@@ -32,6 +32,47 @@ const __dirname = path.dirname(__filename);
 const PUBLIC_DIR = path.resolve(__dirname, "..", "public");
 const require = createRequire(import.meta.url);
 const quizDb = require("../quiz/db.js");
+const quizQuestions = require("../quiz/questions.js");
+
+// Web-play question pool: every quiz question tagged with a stable id (hash of
+// the prompt, for answer-once) and points by difficulty — mirrors the POINTS
+// map in src/quiz/index.js (BASE_POINTS * {easy:1, medium:1.5, hard:2.25}).
+const QUIZ_BASE_POINTS = Number(process.env.BASE_POINTS || 100);
+const QUIZ_LEVEL_MULT = { easy: 1, medium: 1.5, hard: 2.25 };
+function quizPointsForLevel(level) {
+  return Math.round(QUIZ_BASE_POINTS * (QUIZ_LEVEL_MULT[level] || 1));
+}
+function quizQuestionId(q) {
+  return crypto.createHash("sha1").update(String(q?.q || "")).digest("hex").slice(0, 12);
+}
+let _quizWebPool = null;
+function quizWebPool() {
+  if (_quizWebPool) return _quizWebPool;
+  const levels = [["easy", quizQuestions.EASY], ["medium", quizQuestions.MEDIUM], ["hard", quizQuestions.HARD]];
+  const pool = [];
+  for (const [level, arr] of levels) {
+    for (const raw of Array.isArray(arr) ? arr : []) {
+      if (!raw || !Array.isArray(raw.choices) || raw.choices.length !== 4) continue;
+      if (!Number.isInteger(raw.answerIndex)) continue;
+      pool.push({ id: quizQuestionId(raw), level, points: quizPointsForLevel(level), raw });
+    }
+  }
+  _quizWebPool = pool;
+  return pool;
+}
+// Fisher-Yates over the choices, recomputing the correct index (server-only).
+function quizShuffle(raw) {
+  const zipped = raw.choices.map((choice, idx) => ({ choice, idx }));
+  for (let i = zipped.length - 1; i > 0; i -= 1) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [zipped[i], zipped[j]] = [zipped[j], zipped[i]];
+  }
+  return {
+    q: String(raw.q || ""),
+    choices: zipped.map((x) => x.choice),
+    answerIndex: zipped.findIndex((x) => x.idx === raw.answerIndex),
+  };
+}
 
 const PROJECT_ROOT = path.resolve(__dirname, "..", "..");
 const SRC_DATA_DIR = path.resolve(PROJECT_ROOT, "src", "data");
@@ -1880,6 +1921,7 @@ app.post("/api/profile/update", simpleRateLimit({ windowMs: 10_000, max: 30 }), 
       const quiz = buildQuizSnapshot(s.discordUserId);
       const cycleRank = quizDb.topCycleUsers(null, 1000).findIndex((u) => String(u.userId) === String(s.discordUserId));
       const alltimeRank = quizDb.topUsers(1000).findIndex((u) => String(u.userId) === String(s.discordUserId));
+      const webCap = Math.max(1, Number(process.env.QUIZ_WEB_DAILY_CAP || 20));
       return res.json({
         ok: true,
         quiz,
@@ -1887,9 +1929,102 @@ app.post("/api/profile/update", simpleRateLimit({ windowMs: 10_000, max: 30 }), 
           cycle: cycleRank >= 0 ? cycleRank + 1 : null,
           alltime: alltimeRank >= 0 ? alltimeRank + 1 : null,
         },
+        quizWeb: {
+          capPerDay: webCap,
+          remainingToday: Math.max(0, webCap - quizDb.getWebDailyCount(s.discordUserId)),
+        },
       });
     } catch (error) {
       return res.status(500).json({ error: error?.message || "quiz_me_failed" });
+    }
+  });
+
+  // ── Quiz web-play (per-user on-demand; awards real cycle points) ──────────
+  // Server-authoritative: the correct (shuffled) index lives only in the
+  // in-memory instance; the client gets { q, choices } and submits an index.
+  // Anti-farm: 30s timer, one submit per instance, answer-once per cycle, and a
+  // daily scored cap. Awards reuse quizDb.addPoints (parity with Discord).
+  const quizInstances = new Map();    // instanceId -> instance
+  const quizActiveByUser = new Map(); // userId -> instanceId
+  const QUIZ_WEB_CAP = Math.max(1, Number(process.env.QUIZ_WEB_DAILY_CAP || 20));
+  const QUIZ_WEB_TTL_SEC = Math.max(5, Number(process.env.QUIZ_WEB_TIME_LIMIT_SEC || 30));
+
+  function sweepQuizInstances() {
+    const now = Date.now();
+    for (const [id, inst] of quizInstances) {
+      if (inst.consumed || inst.expiresAt < now - 60_000) {
+        quizInstances.delete(id);
+        if (quizActiveByUser.get(inst.userId) === id) quizActiveByUser.delete(inst.userId);
+      }
+    }
+  }
+
+  app.post("/api/quiz/play/next", simpleRateLimit({ windowMs: 10_000, max: 40 }), (req, res) => {
+    const s = getSession(String(req.body?.session || ""));
+    if (!s) return res.status(401).json({ error: "session_expired" });
+    try {
+      sweepQuizInstances();
+      const userId = String(s.discordUserId);
+      const remainingToday = Math.max(0, QUIZ_WEB_CAP - quizDb.getWebDailyCount(userId));
+      if (remainingToday <= 0) {
+        return res.json({ ok: true, done: true, reason: "daily_cap", remainingToday: 0, capPerDay: QUIZ_WEB_CAP });
+      }
+      // Idempotent: hand back the live instance if one is still open.
+      const active = quizInstances.get(quizActiveByUser.get(userId));
+      if (active && !active.consumed && active.expiresAt > Date.now()) {
+        return res.json({ ok: true, instanceId: active.id, q: active.q, choices: active.choices, points: active.points, level: active.level, expiresAt: active.expiresAt, timeLimitSec: QUIZ_WEB_TTL_SEC, remainingToday });
+      }
+      const cycle = quizDb.getCurrentCycle();
+      const answered = new Set(quizDb.getWebAnsweredThisCycle(userId, cycle.id));
+      const pool = quizWebPool().filter((item) => !answered.has(item.id));
+      if (!pool.length) {
+        return res.json({ ok: true, done: true, reason: "exhausted", remainingToday, capPerDay: QUIZ_WEB_CAP });
+      }
+      const pick = pool[Math.floor(Math.random() * pool.length)];
+      const shuffled = quizShuffle(pick.raw);
+      const id = crypto.randomBytes(12).toString("hex");
+      const inst = {
+        id, userId, questionId: pick.id, level: pick.level, points: pick.points,
+        correctIndex: shuffled.answerIndex, q: shuffled.q, choices: shuffled.choices,
+        cycleId: cycle.id, expiresAt: Date.now() + QUIZ_WEB_TTL_SEC * 1000, consumed: false,
+      };
+      quizInstances.set(id, inst);
+      quizActiveByUser.set(userId, id);
+      return res.json({ ok: true, instanceId: id, q: inst.q, choices: inst.choices, points: inst.points, level: inst.level, expiresAt: inst.expiresAt, timeLimitSec: QUIZ_WEB_TTL_SEC, remainingToday });
+    } catch (error) {
+      return res.status(500).json({ error: error?.message || "quiz_next_failed" });
+    }
+  });
+
+  app.post("/api/quiz/play/answer", simpleRateLimit({ windowMs: 10_000, max: 60 }), (req, res) => {
+    const s = getSession(String(req.body?.session || ""));
+    if (!s) return res.status(401).json({ error: "session_expired" });
+    try {
+      const userId = String(s.discordUserId);
+      const inst = quizInstances.get(String(req.body?.instanceId || ""));
+      if (!inst || inst.userId !== userId) return res.status(404).json({ error: "instance_not_found" });
+      if (inst.consumed) return res.status(400).json({ error: "already_answered" });
+      inst.consumed = true; // one submit per instance — no brute force
+      if (quizActiveByUser.get(userId) === inst.id) quizActiveByUser.delete(userId);
+
+      const expired = Date.now() > inst.expiresAt;
+      const correct = !expired && Number(req.body?.choice) === inst.correctIndex;
+
+      let awarded = 0;
+      let dailyCount = quizDb.getWebDailyCount(userId);
+      if (correct) {
+        // Re-check answer-once + cap at award time (defends against races).
+        const answered = new Set(quizDb.getWebAnsweredThisCycle(userId, inst.cycleId));
+        if (!answered.has(inst.questionId) && dailyCount < QUIZ_WEB_CAP) {
+          quizDb.addPoints(userId, inst.points);
+          dailyCount = quizDb.recordWebAnswer(userId, inst.cycleId, inst.questionId).dailyCount;
+          awarded = inst.points;
+        }
+      }
+      console.log("[quiz-web] answer", JSON.stringify({ userId, questionId: inst.questionId, level: inst.level, correct, expired, awarded }));
+      return res.json({ ok: true, correct, expired, awarded, correctIndex: inst.correctIndex, remainingToday: Math.max(0, QUIZ_WEB_CAP - dailyCount) });
+    } catch (error) {
+      return res.status(500).json({ error: error?.message || "quiz_answer_failed" });
     }
   });
 
