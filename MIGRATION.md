@@ -62,10 +62,15 @@ yarn start:all
 In `.env`, then restart the affected service:
 - `MAINTENANCE_MODE=true → false` (currently on with reason "Migration") — takes the
   site out of maintenance.
+- **Payout logs to Discord** (do this *during* the dry-run trial): create a webhook
+  in the **the-logs** channel (Channel Settings → Integrations → Webhooks → New
+  Webhook) and set `GAME_PAYOUT_LOG_WEBHOOK_URL=<url>`. Each nightly run then posts a
+  summary there — `🧪 DRY RUN … would pay N players, total X WinLEW` (and `💸 sent …`
+  once live). Leave unset = console + JSON ledger only, no Discord message.
 - `GAME_PAYOUTS_DRY_RUN=true → false` — **only after** you've watched a night of
-  `[game-payout] DRY RUN` log lines and the batch amounts look right. Then restart
-  `gamepayouts`. (It pays at 00:00:01 UTC; set `GAME_PAYOUT_RUN_NOW=true` once to
-  fire a batch immediately for a test, then set it back to false.)
+  those `🧪 DRY RUN` summaries and the amounts look right. Then restart `gamepayouts`.
+  (It pays at 00:00:01 UTC; set `GAME_PAYOUT_RUN_NOW=true` once to fire a batch
+  immediately for a test, then set it back to false.)
 
 ## 8. Post-cutover checks
 - Discord: only the v3 bots online; `!wd-ping`, `!faucetstatus`, a `/verify` flow,
