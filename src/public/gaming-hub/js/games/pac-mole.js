@@ -681,6 +681,10 @@ function normalizeTemplate(rows) {
     if (!state) return;
     const dt = Math.min(40, ts - last || 16);
     last = ts;
+    // Don't run the game (or repaint) while the hub/another view is showing —
+    // otherwise it keeps progressing in the background and can pop a reward
+    // overlay over the hub. Mirrors the guard in root-glide / burrow-blaster.
+    if (views.pac.classList.contains('hidden')) return;
     if (!state.paused && !state.cleared && !state.over) update(dt / 1000);
     draw();
   }

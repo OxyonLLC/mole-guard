@@ -697,9 +697,14 @@
             if (!lastTs) lastTs = ts;
             const dt = Math.min(0.033, Math.max(0.001, (ts - lastTs) / 1000));
             lastTs = ts;
-            update(dt);
-            renderAll();
-            draw();
+            // Idle the run while the hub/another view is showing — keep the frame
+            // timer + re-arm alive, but don't progress or repaint in the
+            // background (prevents a checkpoint reward popping over the hub).
+            if (!views.diglew.classList.contains('hidden')) {
+              update(dt);
+              renderAll();
+              draw();
+            }
           } catch (error) {
             console.error('[WinLEW][DigLEW] render/update guard paused the run instead of freezing.', error);
             if (run && !run.over) {

@@ -773,7 +773,7 @@ function scrollGameIntoView(key) {
     catch { target.scrollIntoView(); }
   });
 }
-homeBtn.addEventListener('click', () => { showView('hub'); renderHubBoards();
+homeBtn.addEventListener('click', () => { hideRewardOverlay(); showView('hub'); renderHubBoards();
 wireLaunchModalEvents(); renderWalletDisplays(); window.scrollTo({ top: 0, behavior: 'smooth' }); });
 window.__catalogUi = initCatalogUi({ games: catalogGames, loadWallet });
 renderWalletDisplays();
