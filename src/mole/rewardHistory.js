@@ -197,6 +197,34 @@ export async function listUnpaidClaims(limit = 5000) {
   return readFileDb().filter((r) => r.paid !== true).slice(0, safeLimit);
 }
 
+// Move every claim row from one identity to another (guest -> Discord user on
+// connect). Idempotent: once moved, a re-run matches nothing. roundKeys carry
+// random tokens so guest/user collisions are effectively impossible.
+export async function reassignClaims(fromId, toId) {
+  const from = String(fromId || "");
+  const to = String(toId || "");
+  if (!from || !to || from === to) return { ok: true, moved: 0 };
+  const set = { discordUserId: to, reassignedFrom: from, reassignedAt: new Date().toISOString() };
+
+  const db = await getMongoDb().catch(() => null);
+  if (db) {
+    try {
+      const coll = db.collection(collName());
+      const res = await coll.updateMany({ discordUserId: from }, { $set: set });
+      return { ok: true, moved: res.modifiedCount || 0 };
+    } catch (e) {
+      console.warn("[rewardHistory] mongo reassign failed, using file:", e?.message || e);
+    }
+  }
+  const rows = readFileDb();
+  let moved = 0;
+  for (const r of rows) {
+    if (String(r.discordUserId) === from) { Object.assign(r, set); moved += 1; }
+  }
+  if (moved) writeFileDb(rows);
+  return { ok: true, moved };
+}
+
 export async function markClaimsPaid(rowKeys = [], meta = {}) {
   const ids = (Array.isArray(rowKeys) ? rowKeys : [])
     .map(parseRowKey)

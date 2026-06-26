@@ -393,16 +393,35 @@ function getAuthContext() {
   }
 }
 
+// ── Identity: Discord session OR anonymous guest ─────────────────────────────
+// Everyone can play. Anonymous play is saved server-side under a persistent
+// guest id, then merged into the player's Discord account when they connect —
+// so winnings are never lost just because they haven't verified yet.
+const HubGuestKey = 'winlew.hub.guest';
+const HubReconciledKey = 'winlew.hub.reconciled';
+
+function getGuestId() {
+  let g = localStorage.getItem(HubGuestKey);
+  if (!g || !/^[a-zA-Z0-9_-]{8,64}$/.test(g)) {
+    const raw = (window.crypto?.randomUUID?.() || (Date.now().toString(36) + Math.random().toString(36).slice(2)));
+    g = ('g' + raw.replace(/[^a-zA-Z0-9_-]/g, '')).slice(0, 40);
+    localStorage.setItem(HubGuestKey, g);
+  }
+  return g;
+}
+
 // ── Server-authoritative winnings ────────────────────────────────────────
-// The durable winnings total lives server-side (rewardHistory, keyed to the
-// player's Discord id via their session). localStorage is only an offline
+// The durable winnings total lives server-side (rewardHistory), keyed to the
+// player's Discord id (session) or their guest id. localStorage is an offline
 // mirror — so winnings no longer "reset" on cache-clear / new device.
 
 async function getServerWalletTotal() {
   const auth = getAuthContext();
-  if (!auth.session) return null; // anonymous → no server identity yet
+  const url = auth.session
+    ? `/api/rewards/history?session=${encodeURIComponent(auth.session)}&app=${encodeURIComponent(auth.app)}`
+    : `/api/rewards/history?guest=${encodeURIComponent(getGuestId())}`;
   try {
-    const res = await fetch(`/api/rewards/history?session=${encodeURIComponent(auth.session)}&app=${encodeURIComponent(auth.app)}`);
+    const res = await fetch(url);
     if (!res.ok) return null;
     const data = await res.json();
     const total = Number(data?.summary?.totalPayout);
@@ -412,23 +431,31 @@ async function getServerWalletTotal() {
   }
 }
 
-/** Reconcile the displayed wallet to the server total (source of truth for
- *  identified players). No-ops for anonymous/offline so local play still shows. */
+/** Reconcile the displayed wallet to the server total. For identified players
+ *  the server is authoritative. For guests we only sync UP — never wipe local
+ *  winnings that predate guest-id recording (they get credited on connect). */
 async function syncServerWallet() {
   const total = await getServerWalletTotal();
   if (total === null) return false;
-  saveWallet(total); // server wins; also mirrors to localStorage + re-renders
+  if (getAuthContext().session) {
+    saveWallet(total); // identified: server wins
+  } else if (total > loadWallet()) {
+    saveWallet(total); // guest: bump up only, preserve un-migrated local total
+  }
   return true;
 }
 
 async function postRewardClaim(payload) {
   const auth = getAuthContext();
-  if (!auth.session) return { ok: false, skipped: true, reason: 'no_session' };
+  // Identified → session; anonymous → guest id (still recorded + validated).
+  const body = auth.session
+    ? { session: auth.session, app: auth.app, ...payload }
+    : { guestId: getGuestId(), ...payload };
   try {
     const res = await fetch('/api/rewards/claim', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ session: auth.session, app: auth.app, ...payload }),
+      body: JSON.stringify(body),
     });
     const data = await res.json();
     // After a round is durably recorded, refresh the display from the server total.
@@ -436,6 +463,30 @@ async function postRewardClaim(payload) {
     return data;
   } catch (error) {
     return { ok: false, error: error?.message || 'claim_failed' };
+  }
+}
+
+/** On connect: merge this browser's guest winnings into the Discord account and
+ *  credit any pre-guest-id local total (capped, server-side). Runs once per guest. */
+async function reconcileGuest() {
+  const auth = getAuthContext();
+  if (!auth.session) return;
+  const guestId = localStorage.getItem(HubGuestKey);
+  if (!guestId) return;
+  if (localStorage.getItem(HubReconciledKey) === guestId) return; // already merged
+  try {
+    const res = await fetch('/api/rewards/reconcile', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ session: auth.session, guestId, localTotal: loadWallet() }),
+    });
+    const data = await res.json();
+    if (res.ok && data && data.ok) {
+      localStorage.setItem(HubReconciledKey, guestId);
+      await syncServerWallet();
+    }
+  } catch (error) {
+    console.warn('[reconcile] failed:', error);
   }
 }
 
@@ -516,7 +567,9 @@ async function walletLogin() {
     localStorage.setItem(AuthKeys.app, li.app || 'mole');
     localStorage.setItem(HubWalletKey, wallet);
     setWalletConnectedUi(wallet);
+    await reconcileGuest();   // merge guest winnings + credit pre-existing local total
     await syncServerWallet();
+    updateGuestNudge();
   } catch (error) {
     console.warn('[wallet-login] failed:', error);
     if (btn && restore) btn.textContent = restore;
@@ -526,13 +579,22 @@ async function walletLogin() {
   }
 }
 
+function updateGuestNudge() {
+  const el = document.getElementById('guestNudge');
+  if (el) el.classList.toggle('hidden', !!getAuthContext().session);
+}
+
 function initWalletConnect() {
   const btn = document.getElementById('navWalletConnect');
   if (btn) btn.addEventListener('click', () => void walletLogin());
+  const nudgeBtn = document.getElementById('guestNudgeBtn');
+  if (nudgeBtn) nudgeBtn.addEventListener('click', () => void walletLogin());
   // Reflect existing identity (Discord session or a prior wallet connect).
   if (getAuthContext().session) {
     setWalletConnectedUi(localStorage.getItem(HubWalletKey) || 'connected');
+    void reconcileGuest(); // arrivals via Discord verify link may have guest winnings
   }
+  updateGuestNudge();
 }
 
 syncAuthFromUrl();

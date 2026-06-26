@@ -20,7 +20,7 @@ import {
 import { issueChallenge, completeLink, getLinkedWallet, getLinkedWalletRecord, findLinkedProfileByWallet, issueWalletActionChallenge, verifyWalletAction, issueProfileEditGrant, verifyProfileEditGrant } from "./walletLink.js";
 import { getSplBalance, computeLewcrewFlags } from "./solana.js";
 import { syncGuildRolesForUser } from "./guildRoles.js";
-import { recordRewardClaim, listRewardClaims, getRewardSummary, getRecentClaimStats } from "./rewardHistory.js";
+import { recordRewardClaim, listRewardClaims, getRewardSummary, getRecentClaimStats, reassignClaims } from "./rewardHistory.js";
 import { validateRewardClaim, getRewardRulesConfig } from "./rewardRules.js";
 import { getProfilePrefsByUser, saveProfilePrefs } from "./profilePrefs.js";
 
@@ -44,6 +44,14 @@ function quizPointsForLevel(level) {
 }
 function quizQuestionId(q) {
   return crypto.createHash("sha1").update(String(q?.q || "")).digest("hex").slice(0, 12);
+}
+
+// Anonymous hub players identify by a persistent guest id (localStorage). Their
+// winnings are recorded under `guest:<id>` and merged into a Discord account on
+// connect. Validate the shape so it can't be used to forge another namespace.
+function sanitizeGuestId(raw) {
+  const s = String(raw || "").trim();
+  return /^[a-zA-Z0-9_-]{8,64}$/.test(s) ? s : null;
 }
 let _quizWebPool = null;
 function quizWebPool() {
@@ -1781,6 +1789,18 @@ app.post("/api/profile/update", simpleRateLimit({ windowMs: 10_000, max: 30 }), 
     const session = String(req.query.session || "");
     const appKey = String(req.query.app || "mole");
     const s = getSession(session);
+    // Anonymous: read the guest's server-side game totals directly (no heavy
+    // profile build — guests have no Discord/wallet to resolve).
+    const guest = s ? null : sanitizeGuestId(req.query.guest);
+    if (!s && guest) {
+      try {
+        const guestId = `guest:${guest}`;
+        const [history, summary] = await Promise.all([listRewardClaims(guestId, 50), getRewardSummary(guestId)]);
+        return res.json({ history, summary });
+      } catch (error) {
+        return res.status(500).json({ error: error?.message || "history_failed" });
+      }
+    }
     if (!s) return res.status(401).json({ error: "session_expired" });
     try {
       const payload = await buildProfilePayload(appKey, s.discordUserId);
@@ -1791,15 +1811,19 @@ app.post("/api/profile/update", simpleRateLimit({ windowMs: 10_000, max: 30 }), 
   });
 
   app.post("/api/rewards/claim", simpleRateLimit({ windowMs: 10_000, max: 60 }), async (req, res) => {
-    const { session, app: appParam, game, roundKey, roundLabel, baseReward, multiplier, payout, meta } = req.body || {};
+    const { session, app: appParam, game, roundKey, roundLabel, baseReward, multiplier, payout, meta, guestId } = req.body || {};
     const s = getSession(String(session || ""));
-    if (!s) return res.status(401).json({ error: "session_expired" });
+    // Identity: a logged-in Discord user, or an anonymous guest (saved server-side
+    // and merged into a Discord account when they connect). Same validation path.
+    const guest = s ? null : sanitizeGuestId(guestId);
+    const identityId = s ? String(s.discordUserId) : (guest ? `guest:${guest}` : null);
+    if (!identityId) return res.status(401).json({ error: "session_or_guest_required" });
     try {
       // Server-side payout validation: never trust the client's `payout`.
       // Recompute it from baseReward * (validated multiplier) and apply caps
       // according to REWARD_VALIDATION_MODE (shadow | clamp | reject).
       const rules = getRewardRulesConfig();
-      const recentStats = await getRecentClaimStats(s.discordUserId).catch(() => ({ dailyPayout: 0, hourlyClaims: 0 }));
+      const recentStats = await getRecentClaimStats(identityId).catch(() => ({ dailyPayout: 0, hourlyClaims: 0 }));
       const verdict = validateRewardClaim(
         { game, baseReward, multiplier, payout, recentStats },
         rules,
@@ -1807,7 +1831,7 @@ app.post("/api/profile/update", simpleRateLimit({ windowMs: 10_000, max: 30 }), 
 
       if (!verdict.ok) {
         console.warn("[rewards] claim flagged:", JSON.stringify({
-          discordUserId: String(s.discordUserId),
+          identityId,
           game: String(game || ""),
           roundKey: String(roundKey || ""),
           mode: verdict.mode,
@@ -1820,9 +1844,9 @@ app.post("/api/profile/update", simpleRateLimit({ windowMs: 10_000, max: 30 }), 
         }
       }
 
-      const linked = getLinkedWalletRecord(s.discordUserId);
+      const linked = s ? getLinkedWalletRecord(identityId) : null;
       const result = await recordRewardClaim({
-        discordUserId: s.discordUserId,
+        discordUserId: identityId,
         app: String(appParam || "mole"),
         game: String(game || ""),
         roundKey: String(roundKey || ""),
@@ -1845,6 +1869,48 @@ app.post("/api/profile/update", simpleRateLimit({ windowMs: 10_000, max: 30 }), 
       return res.json({ ok: true, duplicate: !!result.duplicate, payout: verdict.bankedPayout, flags: verdict.flags, row: result.row });
     } catch (error) {
       return res.status(500).json({ error: error?.message || "claim_failed" });
+    }
+  });
+
+  // Merge a guest's saved winnings into the connected Discord account, and apply
+  // a one-time capped credit for pre-guest-id local winnings. Idempotent.
+  app.post("/api/rewards/reconcile", simpleRateLimit({ windowMs: 15_000, max: 10 }), async (req, res) => {
+    const s = getSession(String(req.body?.session || ""));
+    if (!s) return res.status(401).json({ error: "session_expired" });
+    const guest = sanitizeGuestId(req.body?.guestId);
+    if (!guest) return res.status(400).json({ error: "invalid_guest" });
+    try {
+      const userId = String(s.discordUserId);
+      const guestId = `guest:${guest}`;
+
+      // What the guest already has server-side (validated claims).
+      const guestServerTotal = Number((await getRewardSummary(guestId)).totalPayout || 0);
+      const moved = await reassignClaims(guestId, userId);
+
+      // One-time migration credit for local winnings that predate guest-id
+      // recording (e.g. the 374.40). Capped + flagged; dedups on roundKey.
+      const localTotal = Math.max(0, Number(req.body?.localTotal || 0));
+      const cap = Math.max(0, Number(process.env.REWARD_MIGRATION_CAP || process.env.REWARD_DAILY_MAX_PAYOUT || 4500));
+      const gap = Math.max(0, localTotal - guestServerTotal);
+      let migrationCredit = 0;
+      if (gap > 0) {
+        const credit = Math.round(Math.min(gap, cap) * 100) / 100;
+        const linked = getLinkedWalletRecord(userId);
+        const result = await recordRewardClaim({
+          discordUserId: userId, app: "mole", game: "migration",
+          roundKey: `migrate:${guest}`, roundLabel: "Local winnings migration",
+          baseReward: credit, multiplier: 1, payout: credit,
+          wallet: linked?.wallet || linked?.wallets?.verified?.address || null,
+          meta: { migration: { guestId: guest, localTotal, guestServerTotal, requestedGap: gap, credited: credit, capped: gap > cap, flagged: true } },
+        });
+        if (result.ok && !result.duplicate) migrationCredit = credit;
+      }
+
+      console.log("[rewards] reconcile", JSON.stringify({ userId, guestId, movedRows: moved.moved, guestServerTotal, localTotal, migrationCredit }));
+      const total = Number((await getRewardSummary(userId)).totalPayout || 0);
+      return res.json({ ok: true, movedRows: moved.moved, migrationCredit, total });
+    } catch (error) {
+      return res.status(500).json({ error: error?.message || "reconcile_failed" });
     }
   });
 
