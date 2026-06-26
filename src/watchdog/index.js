@@ -604,6 +604,78 @@ function touchUserState(state, message, member) {
   };
 }
 
+// Detects the "I buy aged/used SOL wallets" scam (and seed-phrase solicitation),
+// which is pure text and slips past the URL/image heuristics. High precision:
+// normal wallet chat must NOT trip it, so buy-intent + a wallet target + a scam
+// tell are all required together.
+function detectWalletBuyScam(content = '') {
+  const t = String(content).toLowerCase().replace(/\s+/g, ' ').trim();
+  if (!t) return null;
+
+  // Rule 1: soliciting a seed phrase / private key — never legitimate.
+  // Negation guard so good advice ("never share your seed phrase") isn't flagged.
+  const credMention = /\b(seed\s?phrase|secret\s?phrase|recovery\s?phrase|private\s?key|mnemonic|12[-\s]?word|24[-\s]?word)\b/.test(t);
+  const credSolicit = /\b(send|share|give|dm|provide|enter|paste|verify|confirm|need|drop|hand\s?over)\b/.test(t);
+  const negatedAdvice = /\b(never|do\s?n['’]?t|don['’]?t|dont|nobody|no\s?one|won['’]?t|wont|should\s?n['’]?t|avoid|scam|phish)\b/.test(t);
+  if (credMention && credSolicit && !negatedAdvice) return { category: 'seed-solicitation' };
+
+  // Rule 2: buying aged/used wallets.
+  const buyIntent = /\b(buy(ing)?|purchas\w+|wtb|want\s+to\s+buy|looking\s+(for|to\s+buy)|paying|i\s*['’]?ll?\s+pay|i\s+pay)\b/.test(t);
+  const walletTarget = /\b(wallets?|accounts?|phantom|solflare|metamask|trust\s?wallet|sol|solana)\b/.test(t);
+  const tells = [
+    /\b(aged|used|old|pre[-\s]?owned|second[-\s]?hand)\b/,
+    /\bairdrop\s+(history|eligib\w+)\b/,
+    /\btransactions?\b[^.]*\b20\d\d\b/,
+    /\bdm\b/,
+    /\bpay\w*\s*\$?\d/,
+    /\b\$\d/,
+    /\busdc\b/,
+    /\bvolume\s+trading\b/,
+    /\brent\s?bak\w+\b/,
+    /\bverification\s+check\b/,
+    /\bupfront\b/,
+  ];
+  const tellHits = tells.reduce((n, re) => n + (re.test(t) ? 1 : 0), 0);
+  const wtbExplicit = /\bwtb\b/.test(t) && walletTarget;
+  if (wtbExplicit || (buyIntent && walletTarget && tellHits >= 1)) {
+    return { category: 'wallet-buy-scam' };
+  }
+  return null;
+}
+
+function buildScamWarning() {
+  return [
+    '⚠️ **Heads up — that looked like a wallet-buying / seed-phrase scam.**',
+    'WinLEW (and any legit platform) will **never** ask you to sell a wallet or share your **seed phrase / private key**.',
+    'Handing over a recovery phrase can drain **every** wallet linked to it. Never sell "aged" wallets — reclaim unused SOL rent yourself with **Sol Incinerator** or Solflare.',
+    'Type `!scaminfo` for the full breakdown.',
+  ].join('\n');
+}
+
+function buildScamPsa() {
+  return [
+    '🛡️ **WinLEW Security — "I buy aged/used SOL wallets" scams**',
+    '',
+    'Offers to **buy your old/used Solana wallet** ("aged wallets", "airdrop history", "WTB old accounts, paid upfront in USDC after a verification check") are phishing. The goal is to drain your crypto or harvest your data.',
+    '',
+    '**Why they want your wallet**',
+    '• **Seed-phrase harvesting** — they ask for your private key / recovery phrase to "verify" or "transfer ownership".',
+    '• **Linked wallets** — many accounts share one seed phrase, so one key can expose all of them.',
+    '• **No payment** — they take control first; the promised payment never arrives.',
+    '',
+    '**How Solana drains work**',
+    '• A single Solana **approve** signature can execute instantly — one wrong click clears your assets.',
+    '• `setAuthority` phishing transfers **ownership** of your token accounts; you then cannot move funds or revoke.',
+    '• Malicious airdropped tokens/NFTs link to drainer sites.',
+    '',
+    '**Protect yourself**',
+    '• **Never** share your seed phrase or private key — no real buyer or platform asks for it.',
+    '• Use a **burner wallet** for unfamiliar dApps; keep savings separate.',
+    '• Don\'t sell "old" wallets — **reclaim the SOL rent yourself** with **Sol Incinerator** or Solflare\'s close-account tool.',
+    '• Verify browser extensions (look for the `chrome-extension` prefix) to avoid fake update overlays.',
+  ].join('\n');
+}
+
 function analyzeSecurityRisk(message, member, userHistory, allowedDomains) {
   const urls = extractUrls(message.content);
   const attachments = [...message.attachments.values()];
@@ -684,6 +756,15 @@ function analyzeSecurityRisk(message, member, userHistory, allowedDomains) {
     reasons.push('young account posted risky content');
   }
 
+  // Pure-text "buying aged wallets" / seed-phrase scams (no link/image needed).
+  const walletScamHit = detectWalletBuyScam(message.content);
+  if (walletScamHit) {
+    score += 7; // crosses the flag threshold on its own
+    reasons.push(walletScamHit.category === 'seed-solicitation'
+      ? 'seed phrase / private key solicitation'
+      : 'buying aged/used wallets scam pattern');
+  }
+
   return {
     flagged: score >= 6,
     score,
@@ -692,6 +773,8 @@ function analyzeSecurityRisk(message, member, userHistory, allowedDomains) {
     attachments,
     unknownDomains,
     keywordHits,
+    walletScam: !!walletScamHit,
+    scamCategory: walletScamHit ? walletScamHit.category : null,
   };
 }
 
@@ -894,6 +977,7 @@ When debugging logs, focus on likely cause, safest fix, and next command to run.
 
     if (
       cfg.WATCHDOG_SECURITY_TIMEOUT_MINUTES > 0
+      && !verdict.walletScam // wallet-buy / seed scams: delete + alert only, no auto-timeout
       && message.member?.moderatable
       && !message.member.permissions?.has(PermissionFlagsBits.Administrator)
     ) {
@@ -903,6 +987,11 @@ When debugging logs, focus on likely cause, safest fix, and next command to run.
       ).then(() => {
         timedOut = true;
       }).catch(() => {});
+    }
+
+    // Public education warning for wallet-buying / seed-phrase scams.
+    if (verdict.walletScam) {
+      await message.channel.send(buildScamWarning()).catch(() => {});
     }
 
     const preview = cleanPreview(redactSecrets(message.content || ''), 260) || '[no text]';
@@ -1245,9 +1334,14 @@ When debugging logs, focus on likely cause, safest fix, and next command to run.
         '`!wd-last [optional instruction]` — review the replied-to post or previous user message, including images when possible',
         '`@Watchdog <question>` — mention the bot to chat directly (approved users only)',
         '`!debug <error/log>` — explains likely cause + safest fix',
+        '`!scaminfo` — explains the "buying aged wallets" / seed-phrase scam and how to stay safe',
         '`!wd-ping` / `!watchdog-ping` — confirms watchdog can see the Claude config without spending tokens',
         '`!wd-test` / `!watchdog-test` — makes a tiny live Claude API call',
       ].join('\n'));
+    }
+
+    if (content === '!scaminfo' || content === '!scam' || content === '!scam-info') {
+      return message.channel.send(buildScamPsa());
     }
 
     if (content === '!wd-ping' || content === '!watchdog-ping') {
