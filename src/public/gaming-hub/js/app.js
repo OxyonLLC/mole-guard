@@ -759,6 +759,20 @@ function showView(key) {
   homeBtn.classList.toggle('hidden', key === 'hub');
   updateRouteForView(key);
 }
+
+// After a game actually starts, bring its play area to the top of the screen so
+// players don't have to scroll down past the view header to see the canvas.
+function scrollGameIntoView(key) {
+  const viewIdMap = { diglew: 'diglewView', pac: 'pacmoleView', rootglide: 'rootglideView', blaster: 'burrowblasterView' };
+  const view = document.getElementById(viewIdMap[key]);
+  if (!view) return;
+  const target = view.querySelector('.play-area') || view;
+  // Wait a frame so the canvas has been sized by the game before we scroll.
+  requestAnimationFrame(() => {
+    try { target.scrollIntoView({ behavior: 'smooth', block: 'start' }); }
+    catch { target.scrollIntoView(); }
+  });
+}
 homeBtn.addEventListener('click', () => { showView('hub'); renderHubBoards();
 wireLaunchModalEvents(); renderWalletDisplays(); window.scrollTo({ top: 0, behavior: 'smooth' }); });
 window.__catalogUi = initCatalogUi({ games: catalogGames, loadWallet });
@@ -1020,6 +1034,7 @@ async function runPendingLaunch(){
     const ok = await startGameFromLaunchKey(key);
     if (ok) {
       hideLaunchModal({ clearPending: true });
+      scrollGameIntoView(key); // bring the canvas into view instead of the view header
     } else if (key) {
       pendingLaunchKey = key;
     }

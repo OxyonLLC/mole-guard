@@ -228,7 +228,9 @@ canvas{display:block;width:100%;height:auto;min-height:680px;border-radius:22px;
   display:flex;
   align-items:flex-start;
   justify-content:center;
-  padding:96px 18px 24px;
+  padding:64px 18px 24px;
+  overflow-y:auto;                 /* scroll if the modal is taller than the viewport */
+  -webkit-overflow-scrolling:touch;
   background:rgba(5,6,10,.62);
   backdrop-filter:blur(8px);
 }
@@ -295,7 +297,7 @@ canvas{display:block;width:100%;height:auto;min-height:680px;border-radius:22px;
   opacity:.45;
 }
 .rewardModal{
-  max-height:min(82vh, 760px);
+  max-height:min(82dvh, calc(100dvh - 96px), 760px);
   overflow:auto;
 }
 
@@ -655,9 +657,11 @@ body::after{
   inset:0 !important;
   z-index:9999 !important;
   display:flex;
-  align-items:center;
+  align-items:flex-start;        /* top-align so a tall panel can scroll, not clip */
   justify-content:center;
-  padding:24px;
+  padding:24px 16px;
+  overflow-y:auto;               /* scroll the whole modal if the panel is taller than the screen */
+  -webkit-overflow-scrolling:touch;
 }
 .game-launch-modal.hidden{
   display:none !important;
@@ -673,6 +677,9 @@ body::after{
   position:relative !important;
   z-index:2 !important;
   width:min(980px, calc(100vw - 32px));
+  max-height:calc(100dvh - 48px);   /* never taller than the screen */
+  overflow-y:auto;                  /* the Go button stays reachable on small screens */
+  margin:auto 0;                    /* center when it fits, top-anchored when it doesn't */
   display:grid;
   grid-template-columns:minmax(320px, 46%) minmax(0, 1fr);
   gap:22px;
@@ -733,13 +740,22 @@ body::after{
   background:rgba(255,255,255,.10);
 }
 @media (max-width: 860px){
+  .game-launch-modal{ padding:16px 12px; }
   .game-launch-panel{
     grid-template-columns:1fr;
     width:min(760px, calc(100vw - 20px));
+    max-height:calc(100dvh - 32px);
+    padding:16px;
+    gap:14px;
   }
   .game-launch-copy h2{
-    font-size:28px;
+    font-size:26px;
+    margin:4px 0 8px;
   }
+  /* keep the hero image from eating the screen so the Go button is in reach */
+  .game-launch-thumb{ max-height:30vh; }
+  /* tips can be long — keep them tidy rather than pushing the actions off-screen */
+  .game-launch-list{ max-height:34vh; overflow:auto; }
 }
 
 
