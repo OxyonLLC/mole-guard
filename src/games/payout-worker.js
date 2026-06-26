@@ -55,7 +55,23 @@ const config = {
   rpcUrl: process.env.GAME_PAYOUT_RPC_URL || process.env.SOLANA_RPC || process.env.RPC_URL || "https://solana-rpc.publicnode.com",
   mint: String(process.env.WINLEW_MINT || "").trim(),
   keypairPath: process.env.GAME_PAYOUT_KEYPAIR_PATH || path.resolve(__dirname, "..", "faucet", "bot-keypair.json"),
+  logWebhook: String(process.env.GAME_PAYOUT_LOG_WEBHOOK_URL || "").trim(), // Discord webhook for the-logs channel
 };
+
+// Post a summary to the-logs channel via a Discord webhook (no bot client needed).
+// No-op if GAME_PAYOUT_LOG_WEBHOOK_URL is unset.
+async function postLog(content) {
+  if (!config.logWebhook || !content) return;
+  try {
+    await fetch(config.logWebhook, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ content: String(content).slice(0, 1900), allowed_mentions: { parse: [] } }),
+    });
+  } catch (e) {
+    console.warn("[game-payout] log webhook post failed:", e?.message || e);
+  }
+}
 
 let _conn = null;
 let _signer = null;
@@ -155,6 +171,13 @@ export async function runPayoutBatch() {
 
   if (config.dryRun || plan.userCount === 0) {
     writeLedger({ batchId, at: new Date().toISOString(), dryRun: config.dryRun, total: plan.totalToPay, userCount: plan.userCount, entries: plan.entries, skipped: plan.skipped, results: [] });
+    await postLog(
+      `${config.dryRun ? "🧪 **Game payouts — DRY RUN**" : "ℹ️ **Game payouts**"} \`${batchId}\`\n` +
+      (plan.userCount === 0
+        ? "No eligible winnings to pay out this run."
+        : `Would pay **${plan.userCount}** player(s), total **${plan.totalToPay} WinLEW** (${plan.skipped.length} skipped). ` +
+          `${config.dryRun ? "No funds sent — set `GAME_PAYOUTS_DRY_RUN=false` to go live." : ""}`),
+    );
     return { batchId, dryRun: true, plan, results: [] };
   }
 
@@ -176,6 +199,18 @@ export async function runPayoutBatch() {
     }
   }
   writeLedger({ batchId, at: new Date().toISOString(), dryRun: false, total: plan.totalToPay, userCount: plan.userCount, entries: plan.entries, skipped: plan.skipped, results });
+
+  const okBundles = results.filter((r) => r.ok);
+  const paidUsers = okBundles.reduce((n, r) => n + (r.users?.length || 0), 0);
+  const paidTotal = Math.round(okBundles.reduce((s, r) => s + (r.amount || 0), 0) * 100) / 100;
+  const failed = results.length - okBundles.length;
+  const txList = okBundles.map((r) => r.tx).filter(Boolean).slice(0, 5).join(", ") || "none";
+  await postLog(
+    `💸 **Game payouts sent** \`${batchId}\`\n` +
+    `Paid **${paidUsers}** player(s), total **${paidTotal} WinLEW** across ${okBundles.length}/${bundles.length} bundle(s)` +
+    `${failed ? ` — ⚠️ ${failed} bundle(s) failed, will retry next run` : ""}.\n` +
+    `Tx: ${txList}`,
+  );
   return { batchId, dryRun: false, plan, results };
 }
 
