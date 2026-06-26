@@ -17,7 +17,9 @@ faucet + mole + quiz + geoagora + watchdog on 2026-06-26 — these conditions ar
   marks a wallet for airdrops, stored in `src/faucet/airdrops.json` /
   `AIRDROPS_FILE`), but there is **no distribution command**.
 - **Unlock condition:** 500 followers on X.
-- **Estimate:** could take ~6 months — target roughly **Dec 2026** (set ~2026-06-26).
+- **Target date:** **Dec 7, 2026** — the **2-year token anniversary** (token launched
+  Dec 7, 2024). Plan: activate `!airdrop` + a social-media push to mark it (assuming
+  the 500-follower milestone is met by then).
 - **When activating:** add the `!airdrop` handler to `src/faucet/bot.js`, register it
   in `src/shared/command-inventory.js` (Wallet/Faucet section), and it'll auto-appear
   in `!commands` / `!help`. Pays from `bot-keypair.json` to the registered airdrop
