@@ -93,18 +93,18 @@ const catalogGames = [
   {
     id: 'grubdrop',
     title: 'Grub Drop',
-    launch: '',
+    launch: 'grubdrop',
     platform: 'mobile',
     subtitle: 'Mobile / Puzzle Tap',
     description: 'Tap groups to drop grubs, clear the board, and chain bigger combos for quick-score sessions built for thumb play.',
-    stats: [['Difficulty', '2/5'], ['Time', '30 sec'], ['Reward', '1,680 pts']],
-    tags: ['mobile', 'planned'],
-    status: 'planned',
-    featuredOrder: 6,
+    stats: [['🎚️ Difficulty', '2/5'], ['⏰ Round', 'Quick'], ['💰 Reward', 'Score-based payout']],
+    tags: ['mobile', 'new', 'live'],
+    status: 'live',
+    featuredOrder: 3,
     thumb: './assets/grubdrop-card.png',
-    badge: 'SOON',
+    badge: 'NEW',
     pill: 'Puzzle lane',
-    shareText: 'Grub Drop is a planned WinLEW puzzle-tap concept for the mobile lane.',
+    shareText: 'Grub Drop is the WinLEW mole-themed tap puzzle — pop grub clumps, chain combos, and bank a reward box.',
     primary: false,
   },
 ];
@@ -320,6 +320,7 @@ const Storage = {
   glideState: 'winlew.glide.state',
   blasterBoard: 'winlew.blaster.board',
   blasterState: 'winlew.blaster.state',
+  grubState: 'winlew.grub.state',
   wallet: 'winlew.wallet'
 };
 
@@ -328,7 +329,8 @@ const views = {
   diglew: document.getElementById('diglewView'),
   pac: document.getElementById('pacmoleView'),
   rootglide: document.getElementById('rootglideView'),
-  blaster: document.getElementById('burrowblasterView')
+  blaster: document.getElementById('burrowblasterView'),
+  grubdrop: document.getElementById('grubdropView')
 };
 const soundToggle = document.getElementById('soundToggle');
 const homeBtn = document.getElementById('homeBtn');
@@ -763,7 +765,7 @@ function showView(key) {
 // After a game actually starts, bring its play area to the top of the screen so
 // players don't have to scroll down past the view header to see the canvas.
 function scrollGameIntoView(key) {
-  const viewIdMap = { diglew: 'diglewView', pac: 'pacmoleView', rootglide: 'rootglideView', blaster: 'burrowblasterView' };
+  const viewIdMap = { diglew: 'diglewView', pac: 'pacmoleView', rootglide: 'rootglideView', blaster: 'burrowblasterView', grubdrop: 'grubdropView' };
   const view = document.getElementById(viewIdMap[key]);
   if (!view) return;
   const target = view.querySelector('.play-area') || view;
@@ -798,6 +800,11 @@ document.querySelectorAll('[data-launch]').forEach((btn) => btn.addEventListener
   if (game === 'burrowblaster') {
     showView('blaster');
     showLaunchModal('blaster');
+    window.scrollTo({ top: 0, behavior: 'auto' });
+  }
+  if (game === 'grubdrop') {
+    showView('grubdrop');
+    showLaunchModal('grubdrop');
     window.scrollTo({ top: 0, behavior: 'auto' });
   }
 }));
@@ -863,6 +870,20 @@ const gameLaunchCopy = {
       '🛡️ Shield absorbs hits, Burst clears danger, and Spread/Laser change your shot pattern for a short time',
       '🏆 Clear all waves in a round to claim a reward box; rank, combo, shards, bosses, and damage taken affect payout'
     ]
+  },
+  grubdrop: {
+    eyebrow: 'Mobile / Puzzle Tap',
+    title: 'Grub Drop',
+    desc: 'A mole-themed tap puzzle. Tap any clump of matching grubs to pop them, watch the rest tumble down, and chain fast clears for combo multipliers. Quick thumb-friendly sessions that pay out a reward box at the end.',
+    image: './assets/grubdrop-card.png',
+    tips: [
+      '👆 Tap a group of 2 or more touching same-colored grubs to pop the whole clump',
+      '🧩 Bigger clumps score way more — hold out for 4, 5, 6+ matching grubs',
+      '🔥 Pop again quickly to build a combo multiplier before it cools down',
+      '⬇️ Grubs above fall to fill gaps and empty columns slide together',
+      '🏁 The session ends when no group of 2+ is left — clearing the whole board earns a bonus',
+      '🎁 Your final score sets the base payout, then you pick a reward box'
+    ]
   }
 };
 
@@ -873,6 +894,7 @@ const launchChunkConfig = {
   pac: { instance: 'pac', factory: 'pac', script: './js/games/pac-mole.js' },
   rootglide: { instance: 'rootglide', factory: 'glide', script: './js/games/root-glide.js' },
   blaster: { instance: 'blaster', factory: 'blaster', script: './js/games/burrow-blaster.js' },
+  grubdrop: { instance: 'grubdrop', factory: 'grubdrop', script: './js/games/grub-drop.js' },
 };
 function getLaunchModalParts() {
   return {
@@ -911,6 +933,7 @@ function getGameInstanceForLaunch(key) {
   if (key === 'pac') return pac;
   if (key === 'rootglide') return glide;
   if (key === 'blaster') return blaster;
+  if (key === 'grubdrop') return grubdrop;
   return null;
 }
 function setGameInstanceForLaunch(key, instance) {
@@ -918,6 +941,7 @@ function setGameInstanceForLaunch(key, instance) {
   if (key === 'pac') pac = instance;
   if (key === 'rootglide') glide = instance;
   if (key === 'blaster') blaster = instance;
+  if (key === 'grubdrop') grubdrop = instance;
 }
 function setLaunchStatus(message, { keepTips = true } = {}) {
   const ui = getLaunchModalParts();
@@ -996,7 +1020,7 @@ async function startGameFromLaunchKey(key) {
   }
 
   const game = await ensureGameInstanceForLaunch(key);
-  const launchViewMap = { diglew: 'diglew', pac: 'pac', rootglide: 'rootglide', blaster: 'blaster' };
+  const launchViewMap = { diglew: 'diglew', pac: 'pac', rootglide: 'rootglide', blaster: 'blaster', grubdrop: 'grubdrop' };
   const targetView = launchViewMap[key];
   if (targetView && views?.[targetView]?.classList?.contains('hidden')) {
     showView(targetView);
@@ -1262,6 +1286,7 @@ let diglew = createGameInstance('diglew');
 let pac = createGameInstance('pac');
 let glide = createGameInstance('rootglide', 'glide');
 let blaster = createGameInstance('burrowblaster', 'blaster');
+let grubdrop = createGameInstance('grubdrop', 'grubdrop');
 
 
 renderHubBoards();

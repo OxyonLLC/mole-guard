@@ -798,11 +798,14 @@
         renderAll();
         const remote = await Promise.resolve(postRewardClaim({
           game: 'burrowblaster',
-          source: 'gaming-hub',
-          rewardType: 'round-clear',
-          points: Math.round(state.totalScore + state.score),
-          amount: payout,
-          details: {
+          // Server-validated claim shape (recomputes payout = baseReward * multiplier);
+          // without roundKey/baseReward/multiplier the claim was rejected + never saved.
+          roundKey: `round-${state.round}-${Date.now()}-${Math.random().toString(16).slice(2)}`,
+          roundLabel: `Burrow Blaster round ${state.round} clear`,
+          baseReward,
+          multiplier: box.multiplier,
+          payout,
+          meta: {
             round: state.round,
             wave: state.wave,
             kills: state.totalKills + state.kills,

@@ -366,6 +366,50 @@
         </div>
       </section>
 
+      <section id="grubdropView" class="view hidden">
+        <div class="game-shell mobile-game-shell">
+          <aside class="sidebar card mobile-side">
+            <div class="panelTitle"><div>Grub Drop</div><div class="muted" style="font-size:13px;">Mobile / Puzzle Tap</div></div>
+            <p class="muted">Tap clumps of matching grubs to pop them, drop the rest, and chain combos for a bigger reward box.</p>
+            <div id="grubStats" class="stats-grid">
+              <div class="stat"><div class="stat-label">Score</div><div class="stat-value" id="grubScore">0</div></div>
+              <div class="stat"><div class="stat-label">Best</div><div class="stat-value" id="grubBest">0</div></div>
+              <div class="stat"><div class="stat-label">Combo</div><div class="stat-value" id="grubCombo">—</div></div>
+              <div class="stat"><div class="stat-label">Pops</div><div class="stat-value" id="grubMoves">0</div></div>
+            </div>
+            <div class="stack compact">
+              <button id="grubStartBtn" class="btn primary">Start / Resume</button>
+              <button id="grubResetBtn" class="btn ghost">New Board</button>
+            </div>
+            <div class="howto">
+              <h4>How it works</h4>
+              <p>Tap any group of 2 or more touching same-colored grubs to clear them. Grubs above fall to fill the gaps and empty columns slide together. Bigger clumps score exponentially, and popping quickly chains a combo multiplier.</p>
+              <p><strong>Goal:</strong> keep clearing until no group of 2+ is left. Clear the whole board for a bonus, then pick your reward box.</p>
+            </div>
+          </aside>
+          <section class="play-area mobile-play-area">
+            <div class="floating-panel card slim gameHeader">
+              <div>
+                <div class="eyebrow">Tap puzzle</div>
+                <h3 id="grubBanner">Pop the grub clumps</h3>
+                <p id="grubSub">Tap 2+ matching grubs — bigger clumps and fast combos pay more.</p>
+              </div>
+              <div class="headerActions">
+                <button id="grubStartTop" class="btn primary">Start / Resume</button>
+                <button id="grubResetTop" class="btn ghost">New Board</button>
+                <button id="grubHomeTop" class="btn ghost">Back to Hub</button>
+                <div class="turn-pill" id="grubMode">Ready</div>
+              </div>
+            </div>
+            <canvas id="grubDropCanvas" width="900" height="1280"></canvas>
+            <div class="touch-callout">Tap a clump of 2+ matching grubs to pop them. Works with touch or mouse.</div>
+            <div class="hud-strip card slim">
+              <div id="grubHint">Tap a clump of 2+ matching grubs to pop them. Chain fast for combo bonuses!</div>
+            </div>
+          </section>
+        </div>
+      </section>
+
       <div id="rewardOverlay" class="rewardOverlay hidden" aria-hidden="true">
         <div class="rewardModal card">
           <div class="panelTitle">
@@ -407,6 +451,7 @@
   <script defer src="./js/games/pac-mole.js?v=pacmole-v48-step6-strict-corridors"></script>
   <script defer src="./js/games/root-glide.js?v=v47-diglew-road-items-step1"></script>
   <script defer src="./js/games/burrow-blaster.js?v=v47-diglew-road-items-step1"></script>
+  <script defer src="./js/games/grub-drop.js?v=grubdrop-v1"></script>
   <script defer src="./js/app.js?v=v47-step8-polish"></script>
 </body>
 </html>

@@ -413,11 +413,14 @@
         renderAll();
         const remote = await Promise.resolve(postRewardClaim({
           game: 'rootglide',
-          source: 'gaming-hub',
-          rewardType: 'round-clear',
-          points: Math.round(state.sessionScore + state.score),
-          amount: payout,
-          details: {
+          // Server-validated claim shape (recomputes payout = baseReward * multiplier);
+          // without roundKey/baseReward/multiplier the claim was rejected + never saved.
+          roundKey: `round-${state.round}-${Date.now()}-${Math.random().toString(16).slice(2)}`,
+          roundLabel: `Root Glide round ${state.round} beacon`,
+          baseReward,
+          multiplier: box.multiplier,
+          payout,
+          meta: {
             round: state.round,
             distance: Math.round(state.distance),
             totalDistance: Math.round(state.totalDistance + state.distance),
