@@ -39,11 +39,11 @@ export const commandInventory = [
 export const commandData = [
   new SlashCommandBuilder()
     .setName("mole")
-    .setDescription("The Mole Guard commands")
+    .setDescription("Mole Guard verification and status commands")
     .addSubcommand((sc) =>
       sc
         .setName("link")
-        .setDescription("Open the Linked Roles + wallet verification flow")
+        .setDescription("Open the linked roles and wallet verification flow")
         .addStringOption((opt) =>
           opt
             .setName("app")
@@ -58,7 +58,7 @@ export const commandData = [
     .addSubcommand((sc) =>
       sc
         .setName("sync")
-        .setDescription("Re-sync linked roles (works inside Discord)")
+        .setDescription("Re-sync roles from the saved wallet link")
         .addStringOption((opt) =>
           opt
             .setName("app")
@@ -70,7 +70,7 @@ export const commandData = [
             .setRequired(false)
         )
     )
-    .addSubcommand((sc) => sc.setName("status").setDescription("Show endpoints"))
+    .addSubcommand((sc) => sc.setName("status").setDescription("Show Mole Guard endpoints and health links"))
     .toJSON(),
   new SlashCommandBuilder()
     .setName("game")

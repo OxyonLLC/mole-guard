@@ -1,4 +1,4 @@
-# WinLEW Quiz Bot (Crypto Quiz) — Ship README
+# WinLEW Quiz Bot (Crypto Quiz) — Ship README v3.3.3
 
 This folder is the **Quiz** service for the WinLEW project.
 
@@ -58,7 +58,10 @@ Users can view their history:
 - `/sponsorquiz sponsor:<xyo|winlew>`
 - `/leaderboard`
 - `/sponsorboard sponsor:<xyo|winlew>`
+- `/cycleboard`
 - `/mypoints` (ephemeral)
+- `/cycleinfo [user]` (ephemeral for self; viewing another user requires Manage Server)
+- `/redeem amount:<points>` (ephemeral)
 - `/pastredeems` (ephemeral)
 - `/quizstatus` (ephemeral)
 - `/quizhelp` (ephemeral)
@@ -66,9 +69,13 @@ Users can view their history:
 ### Admin (requires **Manage Server**)
 - `/redeemspending` (ephemeral)
 - `/markredeempaid id:<redeemId> winlew:<amount> [tx]`
+- `/requeueredeem id:<redeemId>`
+- `/payoutstatus`
 - `/rejectredeem id:<redeemId> [reason]`
 - `/quizcancel` (cancels active quiz in channel)
 - `/cycleclose`
+- `/leaderboardpayout [minimum]`
+- `/leaderboardpayouts`
 - `/cyclepayouts [cycle]` (ephemeral)
 
 ---

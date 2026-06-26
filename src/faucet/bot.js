@@ -21,7 +21,7 @@ import { fetchRaydiumPrice, POOL_ID as RAYDIUM_POOL_ID } from './raydium.js';
 import { fetchSolScanPrice, POOL_ID as SOLSCAN_POOL_ID } from './solscan.js';
 import { fetchBestPrice } from './priceTracker.js';
 import { Connection, PublicKey, Keypair } from '@solana/web3.js';
-import { buildHelpOverview, buildCommandsCatalog, buildNavigationMessage } from '../shared/command-inventory.js';
+import { buildHelpOverview, buildCommandsCatalog, buildModHelp, buildNavigationMessage } from '../shared/command-inventory.js';
 import { initFaucetStorage, loadManagedJson, writeManagedJson } from './storage.js';
 
 process.on('unhandledRejection', (err) => {
@@ -139,6 +139,85 @@ const client = new Client({
 client.once('clientReady', () => {
   console.log(`🤖 Logged in as ${client.user.tag}`);
 });
+
+async function replyInChunks(message, content, maxLength = 1900) {
+  const text = String(content || '');
+  if (text.length <= maxLength) {
+    await message.reply(text);
+    return;
+  }
+
+  const sections = text.split('\n\n');
+  const chunks = [];
+  let current = '';
+
+  const pushChunk = () => {
+    if (!current) return;
+    chunks.push(current);
+    current = '';
+  };
+
+  const appendBlock = (block) => {
+    if (!block) return;
+    if (!current) {
+      current = block;
+      return;
+    }
+    if (current.length + 2 + block.length <= maxLength) {
+      current += `\n\n${block}`;
+      return;
+    }
+    pushChunk();
+    current = block;
+  };
+
+  const appendLines = (block) => {
+    const lines = String(block || '').split('\n');
+    let section = '';
+
+    const flushSection = () => {
+      if (!section) return;
+      appendBlock(section);
+      section = '';
+    };
+
+    for (const line of lines) {
+      let remaining = line;
+      while (remaining.length > maxLength) {
+        flushSection();
+        appendBlock(remaining.slice(0, maxLength));
+        remaining = remaining.slice(maxLength);
+      }
+      const next = section ? `${section}\n${remaining}` : remaining;
+      if (next.length > maxLength) {
+        flushSection();
+        section = remaining;
+      } else {
+        section = next;
+      }
+    }
+
+    flushSection();
+  };
+
+  for (const section of sections) {
+    if (section.length > maxLength) {
+      appendLines(section);
+      continue;
+    }
+    appendBlock(section);
+  }
+
+  pushChunk();
+
+  for (let i = 0; i < chunks.length; i += 1) {
+    if (i === 0) {
+      await message.reply(chunks[i]);
+    } else {
+      await message.channel.send(chunks[i]);
+    }
+  }
+}
 
 const voiceWebhook = VOICE_WEBHOOK_URL ? new WebhookClient({ url: VOICE_WEBHOOK_URL }) : null;
 const priceWebhook = PRICE_WEBHOOK_URL ? new WebhookClient({ url: PRICE_WEBHOOK_URL }) : null;
@@ -561,15 +640,7 @@ client.on('messageCreate', async (message) => {
           await message.reply('❌ This command is restricted.');
           break;
         }
-        await message.reply(
-          '🛠️ **Moderator/Admin Commands:**\n' +
-            '• `!restart` — ♻️ Restart the bot (admin only)\n' +
-            "• `!wallet` — 🤖 Show bot's public Solana address\n" +
-            '• `!debugprice` — 🧩 Show all price source diagnostics\n' +
-            '• `!modhelp` — 🛠️ Show this mod/admin help menu\n' +
-            '\n' +
-            '🔒 *All regular user commands are also available to mods. Use with caution!*',
-        );
+        await message.reply(buildModHelp({ prefix: PREFIX }));
         break;
       }
       case 'reverse': {
@@ -1167,7 +1238,10 @@ client.on('messageCreate', async (message) => {
       }
       case 'commands':
       case 'fhelp': {
-        await message.reply(buildCommandsCatalog({ prefix: PREFIX, tokenSymbol: EFFECTIVE_TOKEN_SYMBOL, dripAmount: DRIP }));
+        await replyInChunks(
+          message,
+          buildCommandsCatalog({ prefix: PREFIX, tokenSymbol: EFFECTIVE_TOKEN_SYMBOL, dripAmount: DRIP }),
+        );
         break;
       }
       case 'navigation': {

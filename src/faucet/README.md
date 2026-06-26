@@ -1,4 +1,4 @@
-# 💰 WinLEW Discord Bot
+# 💰 WinLEW Discord Bot v3.3.3
 
 Your all-in-one, self-hosted Discord bot for the $WinLEW Solana token.  
 This bot brings **price data from multiple sources**, **faucet automation**, **community engagement tools**, and **admin features** to your Discord server—fully open, transparent, and extensible.
@@ -71,32 +71,96 @@ npm start
 
 ## 🕹️ Commands
 
-**User Commands**
-- `!balance <address|.sol>` — Check your $WinLEW balance
-- `!faucet <address|.sol>` — Claim free $WinLEW (once per 24h)
-- `!register <address|.sol>` — Save wallet for faucet + airdrops
-- `!mywallet` / `!whoami` — Show your saved Discord wallet identity
-- `!faucetstatus` — Show faucet cooldown + holder eligibility
-- `!price` — Current $WinLEW price (best source)
-- `!data` — Price from ALL sources (detailed)
-- `!gdata` — GeckoTerminal stats  
-- `!ddata` — DexScreener stats  
-- `!rdata` — Raydium stats  
-- `!pdata` — Pump.fun stats  
-- `!supply` — Total token supply
-- `!uptime` — Bot uptime
-- `!help` / `!commands` — Command list
-- `!navigation` — Grouped command shortcuts
-- `!links` — All project + social links (including direct X links)
-- `!quicklinks` / `!buylinks` — Fast access buy/swap/chart links
-- `!buy` / `!dexscreener` / `!swap` / `!rugcheck` / `!geckoterminal` / `!cmc` / `!website` — Direct links
-- `!rpc` — Active Solana RPC endpoint (redacted for safety)
+This build exposes both prefix commands and slash commands. `!help`, `!commands`, and `!navigation` are the in-Discord guides for the `v3.3.3` release.
 
-**Moderator/Admin Commands**
-- `!restart` — Restart the bot (mod only)
-- `!wallet` — Show bot wallet
-- `!modhelp` — Admin menu
-- `!debugprice` — Debug/fetch all price sources (mod only)
+### Prefix Commands
+
+**Quick Start**
+- `!help` / `!menu` — Show the quick-start overview
+- `!commands` / `!fhelp` — Show the full command catalog
+- `!navigation` / `!nav` — Show grouped shortcuts by area
+
+**Identity & Wallets**
+- `!register <wallet-or-domain>` — Save a wallet for faucet, airdrops, and manual fallback
+- `!mywallet` — Show your saved wallet and current balance
+- `!whoami` — Show Discord identity, linked wallet, and faucet cooldown
+- `!unlinkwallet` — Remove the saved wallet
+- `!reverse <solana-pubkey>` — Reverse-lookup an SNS name
+
+**Faucet & Token**
+- `!faucet <wallet-or-domain>` / `!drip` — Claim the configured faucet amount
+- `!faucetstatus` — Show cooldown and holder-floor readiness
+- `!balance <wallet-or-domain>` — Check a token balance
+- `!supply` — Show total token supply
+- `!uptime` — Show bot uptime
+
+**Market Data**
+- `!price`, `!data`, `!ddata`, `!gdata`, `!pdata`, `!rdata`, `!sdata`
+
+**Links & Public Wallets**
+- `!links` / `!socials`
+- `!quicklinks` / `!buylinks`
+- `!buy`, `!swap`, `!dexscreener`, `!geckoterminal`, `!cmc`, `!website`, `!rugcheck`
+- `!rpc` / `!rpcstatus` / `!endpoint`
+- `!wallet`, `!xwallet`, `!devwallet`
+
+**Moderator & Admin**
+- `!modhelp` — Moderator/admin command list
+- `!send <wallet-or-domain>` — Manual send helper
+- `!debugprice` — Raw diagnostics for price sources
+- `!restart` — Restart the faucet process
+
+### Slash Commands — Mole Guard / Gaming
+
+- `/mole link [app]`
+- `/mole sync [app]`
+- `/mole status`
+- `/game hub`
+
+### Slash Commands — Quiz / Utility
+
+- `/startquiz [level]`
+- `/sponsorquiz sponsor:<xyo|winlew>`
+- `/leaderboard`
+- `/sponsorboard sponsor:<xyo|winlew>`
+- `/cycleboard`
+- `/mypoints`
+- `/cycleinfo [user]`
+- `/quizstatus`
+- `/quizhelp`
+- `/redeem amount:<points>`
+- `/pastredeems`
+- `/quizcancel` — Manage Server
+- `/redeemspending` — Manage Server
+- `/markredeempaid id:<id> winlew:<amt> [tx]` — Manage Server
+- `/requeueredeem id:<id>` — Manage Server
+- `/payoutstatus` — Manage Server
+- `/rejectredeem id:<id> [reason]` — Manage Server
+- `/cycleclose` — Manage Server
+- `/leaderboardpayout [minimum]` — Manage Server
+- `/leaderboardpayouts` — Manage Server
+- `/cyclepayouts [cycle]` — Manage Server
+
+### Slash Commands — GeoAgora
+
+- `/geoagora health`
+- `/geoagora help`
+- `/geoagora listing`
+- `/geoagora marketplace`
+- `/geoagora offer`
+- `/geoagora profile`
+- `/geoagora recent`
+- `/geoagora status`
+- `/geoagora wallet`
+- `/geoagora watch list`
+- `/geoagora watch start` — Manage Channels/Admin
+- `/geoagora watch status`
+- `/geoagora watch stop` — Manage Channels/Admin
+
+### Watchdog / Ops
+
+- Watchdog is a service module in this build, not a Discord slash-command app.
+- Use watchdog web endpoints for health, heartbeat, and diagnostics.
 
 ---
 

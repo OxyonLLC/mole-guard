@@ -4,12 +4,12 @@ function buildCommandBuilders() {
   return [
     new SlashCommandBuilder()
       .setName('startquiz')
-      .setDescription('Start a multiple-choice crypto quiz')
+      .setDescription('Start a regular quiz')
       .addStringOption(o => o.setName('level').setDescription('easy | medium | hard (or xyo/winlew shortcut)').setRequired(false)),
 
     new SlashCommandBuilder()
       .setName('sponsorquiz')
-      .setDescription('Start a sponsored quiz (xyo | winlew)')
+      .setDescription('Start a sponsored XYO or WinLEW quiz')
       .addStringOption(o => o.setName('sponsor').setDescription('Sponsor key (xyo | winlew)').setRequired(true)),
 
     new SlashCommandBuilder()
@@ -18,21 +18,21 @@ function buildCommandBuilders() {
 
     new SlashCommandBuilder()
       .setName('sponsorboard')
-      .setDescription('Show the top players for a sponsor')
+      .setDescription('Show sponsor leaderboard')
       .addStringOption(o => o.setName('sponsor').setDescription('Sponsor key (xyo | winlew)').setRequired(true)),
 
     new SlashCommandBuilder()
       .setName('mypoints')
-      .setDescription('Check your current points and redemptions'),
+      .setDescription('Check points and sponsor totals'),
 
     new SlashCommandBuilder()
       .setName('redeem')
-      .setDescription('Redeem your points for crypto (pending approval)')
+      .setDescription('Create a manual redemption request')
       .addIntegerOption(o => o.setName('amount').setDescription('Points to redeem').setRequired(true)),
 
     new SlashCommandBuilder()
       .setName('pastredeems')
-      .setDescription('Show your redemption history (points + WinLEW sent if recorded)'),
+      .setDescription('Show recent redeems and payouts'),
 
     new SlashCommandBuilder()
       .setName('quizstatus')
@@ -40,7 +40,7 @@ function buildCommandBuilders() {
 
     new SlashCommandBuilder()
       .setName('quizhelp')
-      .setDescription('Show quiz command help (ephemeral)'),
+      .setDescription('Show the quiz command guide'),
 
     new SlashCommandBuilder()
       .setName('quizcancel')
@@ -49,7 +49,7 @@ function buildCommandBuilders() {
 
     new SlashCommandBuilder()
       .setName('redeemspending')
-      .setDescription('List pending redemption requests (Manage Server)')
+      .setDescription('List pending redeems and cycle payouts (Manage Server)')
       .setDefaultMemberPermissions(PermissionFlagsBits.ManageGuild),
 
     new SlashCommandBuilder()
@@ -80,7 +80,7 @@ function buildCommandBuilders() {
 
     new SlashCommandBuilder()
       .setName('cycleinfo')
-      .setDescription('Show current cycle window + your cycle points')
+      .setDescription('Show cycle points and estimated WinLEW payout')
       .addUserOption(o => o.setName('user').setDescription('Optional: view another user (Manage Server)').setRequired(false)),
 
     new SlashCommandBuilder()
@@ -94,7 +94,7 @@ function buildCommandBuilders() {
 
     new SlashCommandBuilder()
       .setName('leaderboardpayout')
-      .setDescription('Queue leaderboard residual payouts (500+ non-cycle points only) (Manage Server)')
+      .setDescription('Queue payouts for unpaid non-cycle leaderboard points (500+ only) (Manage Server)')
       .addIntegerOption(o => o.setName('minimum').setDescription('Minimum unpaid non-cycle points to include (floor 500)').setRequired(false))
       .setDefaultMemberPermissions(PermissionFlagsBits.ManageGuild),
 

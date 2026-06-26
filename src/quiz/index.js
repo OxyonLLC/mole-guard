@@ -27,6 +27,7 @@ const recentHistory = require('./recent-history');
 const { resolvePayoutConfig, payoutModeLabel } = require('./payout-config');
 const { commandInventory: quizCommandInventory } = require('./command-data.cjs');
 const { runQuizDiagnostics } = require('./diagnostics');
+const RELEASE_VERSION = 'v3.3.3';
 
 /* ───────────────────── CONFIG ───────────────────── */
 
@@ -235,7 +236,7 @@ const handlers = {
     const sections = [];
     const order = ['Quiz / Play', 'Leaderboards', 'Progress', 'Redeems', 'Admin / Cycle'];
 
-    sections.push('**Quiz Commands**');
+    sections.push(`**Quiz Commands — ${RELEASE_VERSION}**`);
     sections.push('');
 
     for (const category of order) {

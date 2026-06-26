@@ -18,6 +18,8 @@ const {
   ChannelType,
 } = pkg;
 
+const RELEASE_VERSION = 'v3.3.3';
+
 function trimSlash(url = '') {
   return String(url || '').replace(/\/+$/, '');
 }
@@ -172,17 +174,24 @@ function buildStatusEmbed(healthResult) {
 }
 
 export const commandInventory = [
-  { path: '/geoagora status', description: 'Show GeoAgora beta status and useful links.', audience: 'all', category: 'GeoAgora' },
+  { path: '/geoagora status', description: 'Show GeoAgora beta links and status.', audience: 'all', category: 'GeoAgora' },
   { path: '/geoagora health', description: 'Check the GeoAgora API health endpoint.', audience: 'all', category: 'GeoAgora' },
   { path: '/geoagora marketplace', description: 'Open the GeoAgora marketplace preview.', audience: 'all', category: 'GeoAgora' },
-  { path: '/geoagora wallet <address>', description: 'Open a wallet route on the live GeoAgora site.', audience: 'all', category: 'GeoAgora' },
-  { path: '/geoagora profile <target>', description: 'Open a public profile by ENS, handle, or wallet.', audience: 'all', category: 'GeoAgora' },
-  { path: '/geoagora listing <tokenid>', description: 'Open a listing detail route for a token ID.', audience: 'all', category: 'GeoAgora' },
-  { path: '/geoagora offer <tokenid>', description: 'Open an offer board route for a token ID.', audience: 'all', category: 'GeoAgora' },
+  { path: '/geoagora wallet <address>', description: 'Open a wallet route on the GeoAgora site.', audience: 'all', category: 'GeoAgora' },
+  { path: '/geoagora profile <target>', description: 'Open a public profile by name or wallet.', audience: 'all', category: 'GeoAgora' },
+  { path: '/geoagora listing <tokenid>', description: 'Open a listing detail route.', audience: 'all', category: 'GeoAgora' },
+  { path: '/geoagora offer <tokenid>', description: 'Open an offer board route.', audience: 'all', category: 'GeoAgora' },
   { path: '/geoagora recent [limit]', description: 'Show recent GeoAgora market events.', audience: 'all', category: 'GeoAgora' },
-  { path: '/geoagora watch start|stop|list|status', description: 'Manage GeoAgora alert subscriptions.', audience: 'mods', category: 'GeoAgora' },
+  { path: '/geoagora watch list', description: 'List subscribed GeoAgora alert channels.', audience: 'all', category: 'GeoAgora' },
+  { path: '/geoagora watch start', description: 'Subscribe a channel to GeoAgora alerts.', audience: 'mod', category: 'GeoAgora' },
+  { path: '/geoagora watch status', description: 'Check whether a channel is subscribed.', audience: 'all', category: 'GeoAgora' },
+  { path: '/geoagora watch stop', description: 'Unsubscribe a channel from GeoAgora alerts.', audience: 'mod', category: 'GeoAgora' },
   { path: '/geoagora help', description: 'Show GeoAgora command help.', audience: 'all', category: 'GeoAgora' },
 ];
+
+function helpAudienceSuffix(item) {
+  return item.audience === 'mod' ? ' (Manage Channels/Admin)' : '';
+}
 
 export const commandData = [
   new SlashCommandBuilder()
@@ -393,9 +402,9 @@ export async function handleGeoAgora(interaction) {
 
   if (sub === 'help') {
     const emb = new EmbedBuilder()
-      .setTitle('🧭 GeoAgora bot help')
+      .setTitle(`🧭 GeoAgora help — ${RELEASE_VERSION}`)
       .setColor(0x8b5cf6)
-      .setDescription(commandInventory.map((item) => `• **${item.path}** — ${item.description}`).join('\n'))
+      .setDescription(commandInventory.map((item) => `• **${item.path}** — ${item.description}${helpAudienceSuffix(item)}`).join('\n'))
       .setTimestamp(new Date());
     return interaction.editReply({ embeds: [emb] });
   }

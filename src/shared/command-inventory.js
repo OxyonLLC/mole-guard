@@ -1,7 +1,10 @@
 import quizCommandModule from '../quiz/command-data.cjs';
+import { commandInventory as geoAgoraSlashInventory } from '../geoagora/commands.js';
 import { commandInventory as moleSlashInventory } from '../mole/commands.js';
 
 const { commandInventory: quizSlashInventory = [] } = quizCommandModule;
+
+export const RELEASE_VERSION = 'v3.3.3';
 
 const PREFIX_GROUPS = [
   {
@@ -74,8 +77,9 @@ const PREFIX_GROUPS = [
 ];
 
 const SLASH_GROUPS = [
-  { title: 'Slash Commands — Mole Guard', app: 'Mole Guard', entries: moleSlashInventory },
-  { title: 'Slash Commands — Quiz / Utility', app: 'WinLEW Utility / Quiz', entries: quizSlashInventory },
+  { title: 'Slash Commands — Mole Guard / Gaming', app: 'Mole Guard / Gaming', entries: moleSlashInventory },
+  { title: 'Slash Commands — Quiz / Utility', app: 'Quiz / Utility', entries: quizSlashInventory },
+  { title: 'Slash Commands — GeoAgora', app: 'GeoAgora', entries: geoAgoraSlashInventory },
 ];
 
 const WATCHDOG_NOTES = [
@@ -99,18 +103,28 @@ function fmtAliases(prefix, aliases = []) {
   return ` (aliases: ${aliases.map((alias) => `\`${prefix}${alias}\``).join(', ')})`;
 }
 
+function prefixAudienceSuffix(entry) {
+  return entry.audience === 'admin' ? ' (Admin only)' : '';
+}
+
+function slashAudienceSuffix(entry) {
+  if (entry.audience === 'admin') return ' (Manage Server)';
+  if (entry.audience === 'mod') return ' (Manage Channels/Admin)';
+  return '';
+}
+
 function formatPrefixEntry(entry, vars) {
-  return `• ${fmtPrefix(vars.PREFIX, entry.usage)} — ${applyVars(entry.description, vars)}${fmtAliases(vars.PREFIX, entry.aliases)}`;
+  return `• ${fmtPrefix(vars.PREFIX, entry.usage)} — ${applyVars(entry.description, vars)}${fmtAliases(vars.PREFIX, entry.aliases)}${prefixAudienceSuffix(entry)}`;
 }
 
 function formatSlashEntry(entry) {
-  return `• \`${entry.path}\` — ${entry.description}${entry.audience === 'admin' ? ' (Manage Server)' : ''}`;
+  return `• \`${entry.path}\` — ${entry.description}${slashAudienceSuffix(entry)}`;
 }
 
 function groupedSlashPreview() {
   return SLASH_GROUPS.map((group) => {
-    const preview = group.entries.slice(0, 5).map((entry) => `\`${entry.path}\``).join(' • ');
-    const suffix = group.entries.length > 5 ? ' • …' : '';
+    const preview = group.entries.slice(0, 4).map((entry) => `\`${entry.path}\``).join(' • ');
+    const suffix = group.entries.length > 4 ? ' • …' : '';
     return `• **${group.app}** → ${preview}${suffix}`;
   }).join('\n');
 }
@@ -124,26 +138,26 @@ export function getCommandInventory() {
 }
 
 export function buildHelpOverview({ prefix = '!', tokenSymbol = 'WinLEW', dripAmount = 1000 } = {}) {
-  const vars = { PREFIX: prefix, TOKEN_SYMBOL: tokenSymbol, DRIP: dripAmount };
   return [
-    '👋 **Welcome to The WinLEW Utility BoT**',
+    `📘 **WinLEW Help — ${RELEASE_VERSION}**`,
+    `Use ${fmtPrefix(prefix, 'commands')} for the full catalog and ${fmtPrefix(prefix, 'navigation')} for grouped shortcuts.`,
     '',
-    'Use this bot to save your wallet once, then claim the faucet, check balances, explore project links, and jump into Mole Guard + Quiz flows.',
-    '',
-    '**Quick start**',
-    `1) Verify or save a wallet: ${'`/mole link`'} or ${fmtPrefix(prefix, 'save <sol. address>')}`,
-    `2) Register for airdrops: ${fmtPrefix(prefix, 'register <sol. address>')} (optional fallback)`,
-    `3) Claim the faucet: ${fmtPrefix(prefix, 'drip')} (${dripAmount} $${tokenSymbol} per claim, cooldown applies)`,
-    `4) Check balance: ${fmtPrefix(prefix, 'balance')} or ${fmtPrefix(prefix, 'balance <sol. address>')}`,
-    `5) Learn + earn: ${'`/startquiz`'} or ${'`/sponsorquiz sponsor:xyo`'}`,
+    '**Quick Start**',
+    `• Wallet verification / save wallet → ${'`/mole link [app]`'} • ${fmtPrefix(prefix, 'register <wallet-or-domain>')} • ${fmtPrefix(prefix, 'mywallet')}`,
+    `• Faucet claim → ${fmtPrefix(prefix, 'faucet <wallet-or-domain>')} • ${fmtPrefix(prefix, 'drip')} (${dripAmount} $${tokenSymbol}, cooldown applies)`,
+    `• Balance and status → ${fmtPrefix(prefix, 'balance <wallet-or-domain>')} • ${fmtPrefix(prefix, 'faucetstatus')} • ${fmtPrefix(prefix, 'whoami')}`,
+    `• Quiz / earn → ${'`/startquiz [level]`'} • ${'`/sponsorquiz sponsor:<xyo|winlew>`'} • ${'`/mypoints`'}`,
+    `• Gaming Hub → ${'`/game hub`'}`,
+    `• GeoAgora → ${'`/geoagora help`'} • ${'`/geoagora marketplace`'} • ${'`/geoagora recent`'}`,
     '',
     '**Explore**',
-    `💧 Faucet tools → ${fmtPrefix(prefix, 'faucetstatus')} • ${fmtPrefix(prefix, 'mywallet')} • ${fmtPrefix(prefix, 'whoami')}`,
+    `💧 Faucet tools → ${fmtPrefix(prefix, 'faucetstatus')} • ${fmtPrefix(prefix, 'mywallet')} • ${fmtPrefix(prefix, 'whoami')} • ${fmtPrefix(prefix, 'links')}`,
     `📊 Market & data → ${fmtPrefix(prefix, 'price')} • ${fmtPrefix(prefix, 'data')} • ${fmtPrefix(prefix, 'ddata')} • ${fmtPrefix(prefix, 'gdata')} • ${fmtPrefix(prefix, 'pdata')} • ${fmtPrefix(prefix, 'rdata')} • ${fmtPrefix(prefix, 'sdata')}`,
-    `🔗 Links & navigation → ${fmtPrefix(prefix, 'links')} • ${fmtPrefix(prefix, 'quicklinks')} • ${fmtPrefix(prefix, 'navigation')}`,
+    `🔗 Links & navigation → ${fmtPrefix(prefix, 'quicklinks')} • ${fmtPrefix(prefix, 'navigation')}`,
     `🛡️ Mole Guard → ${'`/mole link`'} • ${'`/mole sync`'} • ${'`/mole status`'}`,
     `🎮 Gaming Hub → ${'`/game hub`'} • browser-based WinLEW play space`,
     `🧠 Quiz → ${'`/leaderboard`'} • ${'`/mypoints`'} • ${'`/cycleinfo`'} • ${'`/quizhelp`'}`,
+    `🪐 GeoAgora → ${'`/geoagora status`'} • ${'`/geoagora marketplace`'} • ${'`/geoagora wallet`'} • ${'`/geoagora profile`'}`,
     `🛠️ Full command list → ${fmtPrefix(prefix, 'commands')}`,
   ].join('\n');
 }
@@ -152,7 +166,9 @@ export function buildCommandsCatalog({ prefix = '!', tokenSymbol = 'WinLEW', dri
   const vars = { PREFIX: prefix, TOKEN_SYMBOL: tokenSymbol, DRIP: dripAmount };
   const sections = [];
 
-  sections.push('📚 **Full Command Catalog**');
+  sections.push(`📚 **Full Command Catalog — ${RELEASE_VERSION}**`);
+  sections.push('');
+  sections.push('**Prefix Commands**');
   sections.push('');
 
   for (const group of PREFIX_GROUPS) {
@@ -174,17 +190,51 @@ export function buildCommandsCatalog({ prefix = '!', tokenSymbol = 'WinLEW', dri
 }
 
 export function buildNavigationMessage({ prefix = '!' } = {}) {
-  const lines = ['🧭 **Navigation**', ''];
-  for (const group of PREFIX_GROUPS) {
-    const preview = group.entries.map((entry) => fmtPrefix(prefix, entry.primary)).join(' • ');
-    lines.push(`**${group.title}**`);
-    lines.push(`• ${preview}`);
-    lines.push('');
-  }
+  const lines = [`🧭 **Navigation — ${RELEASE_VERSION}**`, ''];
+  lines.push('**Wallet**');
+  lines.push(`• ${fmtPrefix(prefix, 'register')} • ${fmtPrefix(prefix, 'mywallet')} • ${fmtPrefix(prefix, 'whoami')} • ${fmtPrefix(prefix, 'unlinkwallet')} • ${'`/mole link`'} • ${'`/mole sync`'}`);
+  lines.push('');
+  lines.push('**Faucet**');
+  lines.push(`• ${fmtPrefix(prefix, 'faucet')} • ${fmtPrefix(prefix, 'faucetstatus')} • ${fmtPrefix(prefix, 'balance')} • ${fmtPrefix(prefix, 'wallet')}`);
+  lines.push('');
+  lines.push('**Market**');
+  lines.push(`• ${fmtPrefix(prefix, 'price')} • ${fmtPrefix(prefix, 'data')} • ${fmtPrefix(prefix, 'ddata')} • ${fmtPrefix(prefix, 'gdata')} • ${fmtPrefix(prefix, 'pdata')} • ${fmtPrefix(prefix, 'rdata')} • ${fmtPrefix(prefix, 'sdata')}`);
+  lines.push('');
+  lines.push('**Gaming**');
+  lines.push(`• ${'`/game hub`'}`);
+  lines.push('');
+  lines.push('**Quiz**');
+  lines.push(`• ${'`/startquiz`'} • ${'`/sponsorquiz`'} • ${'`/leaderboard`'} • ${'`/mypoints`'} • ${'`/cycleinfo`'} • ${'`/quizhelp`'}`);
+  lines.push('');
+  lines.push('**GeoAgora**');
+  lines.push(`• ${'`/geoagora help`'} • ${'`/geoagora status`'} • ${'`/geoagora marketplace`'} • ${'`/geoagora recent`'}`);
+  lines.push('');
+  lines.push('**Mole Guard**');
+  lines.push(`• ${'`/mole link`'} • ${'`/mole sync`'} • ${'`/mole status`'}`);
+  lines.push('');
+  lines.push('**Admin / Ops**');
+  lines.push(`• ${fmtPrefix(prefix, 'modhelp')} • ${fmtPrefix(prefix, 'send')} • ${fmtPrefix(prefix, 'debugprice')} • ${fmtPrefix(prefix, 'restart')}`);
+  lines.push('');
   lines.push('**Slash command lanes**');
   lines.push(groupedSlashPreview());
   lines.push('');
   lines.push('**Watchdog / Ops**');
   lines.push(`• ${WATCHDOG_NOTES[0]}`);
+  return lines.join('\n').trim();
+}
+
+export function buildModHelp({ prefix = '!' } = {}) {
+  const vars = { PREFIX: prefix };
+  const adminGroup = PREFIX_GROUPS.find((group) => group.title === 'Moderator & Admin');
+  const lines = [`🛠️ **Moderator & Admin — ${RELEASE_VERSION}**`, ''];
+
+  if (adminGroup) {
+    lines.push(...adminGroup.entries.map((entry) => formatPrefixEntry(entry, vars)));
+    lines.push('');
+  }
+
+  lines.push(`• Quiz admin slash commands are listed under ${fmtPrefix(prefix, 'commands')} and marked \`Manage Server\`.`);
+  lines.push('• GeoAgora watch controls require Manage Channels or Administrator via `/geoagora watch ...`.');
+
   return lines.join('\n').trim();
 }

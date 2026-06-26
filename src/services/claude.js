@@ -23,7 +23,15 @@ export function isClaudeConfigured() {
   return Boolean(String(process.env.ANTHROPIC_API_KEY || "").trim());
 }
 
-export async function askClaude(prompt, options = {}) {
+export async function askClaude(promptOrContent, options = {}) {
+  const content = options.content ?? promptOrContent;
+  const messages = options.messages || [
+    {
+      role: "user",
+      content,
+    },
+  ];
+
   const res = await getAnthropicClient().messages.create({
     model: process.env.CLAUDE_MODEL || "claude-sonnet-4-5-20250929",
     max_tokens: options.max_tokens || 500,
@@ -31,12 +39,7 @@ export async function askClaude(prompt, options = {}) {
     system:
       options.system ||
       "You are Mole-Guard AI. Assist with WinLEW, GeoAgora, and bot logic.",
-    messages: [
-      {
-        role: "user",
-        content: prompt,
-      },
-    ],
+    messages,
   });
 
   return res.content
