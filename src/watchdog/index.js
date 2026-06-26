@@ -25,6 +25,9 @@ const schema = z.object({
   WATCHDOG_SECURITY_NEW_MEMBER_WINDOW_MINUTES: z.coerce.number().default(120),
   WATCHDOG_SECURITY_MIN_ACCOUNT_AGE_DAYS: z.coerce.number().default(21),
   WATCHDOG_SECURITY_TIMEOUT_MINUTES: z.coerce.number().default(0),
+  WATCHDOG_IMPERSONATION_ENABLED: z.coerce.boolean().default(true),
+  WATCHDOG_IMPERSONATION_BAN_NAMES: z.string().default('announcements,announcement,airdrop,partnership'),
+  WATCHDOG_IMPERSONATION_FLAG_NAMES: z.string().default('support'),
   WATCHDOG_CHAT_ALLOWED_USER_IDS: z.string().default(''),
   WATCHDOG_CHAT_ALLOWED_ROLE_IDS: z.string().default(''),
   WATCHDOG_PRESENCE_GUILD_ID: z.string().optional(),
@@ -676,6 +679,54 @@ function buildScamPsa() {
   ].join('\n');
 }
 
+// ── Impersonation-name detection ───────────────────────────────────────────
+// Catches accounts named to impersonate server fixtures ("📣announcements",
+// "AIRDROP", "partnership", "support"). Normalize away emoji / leetspeak / spacing
+// so variants collapse to the same core, but match precisely (full name or
+// decorator-stripped core) so "Airdrop Hunter" does NOT trip while "Official
+// Airdrop" / "📣 Announcements" do.
+const IMPERSONATION_DECORATORS = new Set([
+  'official', 'the', 'winlew', 'bot', 'team', 'server', 'mod', 'channel',
+  'real', 'your', 'daily', 'new', 'hub', 'community',
+]);
+
+function normalizeName(value = '') {
+  let s = String(value).toLowerCase();
+  s = s
+    .replace(/0/g, 'o').replace(/1/g, 'i').replace(/3/g, 'e').replace(/4/g, 'a')
+    .replace(/5/g, 's').replace(/7/g, 't').replace(/\$/g, 's').replace(/@/g, 'a');
+  s = s.normalize('NFKD').replace(/[̀-ͯ]/g, ''); // strip diacritics
+  return s.replace(/[^a-z]/g, ''); // emoji, spaces, punctuation gone
+}
+
+// Returns 'ban' | 'flag' | null for a single raw name against normalized sets.
+function classifyNameImpersonation(rawName, banSet, flagSet) {
+  if (!rawName) return null;
+  const full = normalizeName(rawName);
+  if (!full) return null;
+  if (banSet.has(full)) return 'ban';
+  if (flagSet.has(full)) return 'flag';
+  // decorator-stripped core (e.g. "Official Airdrop" -> "airdrop")
+  const tokens = String(rawName)
+    .split(/[^A-Za-z0-9]+/)
+    .map(normalizeName)
+    .filter((t) => t && !IMPERSONATION_DECORATORS.has(t));
+  const core = tokens.join('');
+  if (core && core !== full) {
+    if (banSet.has(core)) return 'ban';
+    if (flagSet.has(core)) return 'flag';
+  }
+  return null;
+}
+
+function buildImpersonationNote(name, isFlag = false) {
+  return [
+    `🚫 **Heads up:** an account using the name **"${name}"** ${isFlag ? 'was flagged' : 'was removed'} for impersonation.`,
+    'WinLEW staff will **never** DM you to claim, verify, or "sync" a wallet, and we don\'t run announcement/airdrop/support DMs.',
+    'Never share your seed phrase or private key. Type `!scaminfo` for the full breakdown.',
+  ].join('\n');
+}
+
 function analyzeSecurityRisk(message, member, userHistory, allowedDomains) {
   const urls = extractUrls(message.content);
   const attachments = [...message.attachments.values()];
@@ -798,6 +849,7 @@ async function main() {
       GatewayIntentBits.GuildMessages,
       GatewayIntentBits.GuildPresences,
       GatewayIntentBits.MessageContent,
+      GatewayIntentBits.GuildInvites,
     ],
   });
   await client.login(cfg.WATCHDOG_DISCORD_TOKEN);
@@ -1282,6 +1334,127 @@ When debugging logs, focus on likely cause, safest fix, and next command to run.
     });
   }
 
+  // ── Impersonation auto-ban / flag + invite tracking ──────────────────────
+  const impersonationBanSet = new Set([...parseCsvSet(cfg.WATCHDOG_IMPERSONATION_BAN_NAMES)].map(normalizeName).filter(Boolean));
+  const impersonationFlagSet = new Set([...parseCsvSet(cfg.WATCHDOG_IMPERSONATION_FLAG_NAMES)].map(normalizeName).filter(Boolean));
+  const inviteUseCache = new Map();        // guildId -> Map(code -> uses)
+  const memberJoinInvite = new Map();      // userId -> { code, inviter }
+  const impersonationThrottle = new Map(); // userId -> ts (flag warnings only)
+  const IMPERSONATION_THROTTLE_MS = 10 * 60 * 1000;
+
+  async function cacheGuildInvites(guild) {
+    try {
+      const invites = await guild.invites.fetch();
+      const m = new Map();
+      invites.forEach((inv) => m.set(inv.code, inv.uses || 0));
+      inviteUseCache.set(guild.id, m);
+    } catch (e) {
+      console.warn(`[watchdog] invite cache failed for ${guild?.name || guild?.id} (needs "Manage Server"):`, e?.message || e);
+    }
+  }
+
+  async function resolveJoinInvite(guild) {
+    const before = inviteUseCache.get(guild.id) || new Map();
+    try {
+      const invites = await guild.invites.fetch();
+      let used = null;
+      invites.forEach((inv) => { if (!used && (inv.uses || 0) > (before.get(inv.code) || 0)) used = inv; });
+      const after = new Map();
+      invites.forEach((inv) => after.set(inv.code, inv.uses || 0));
+      inviteUseCache.set(guild.id, after);
+      if (used) return { code: used.code, inviter: used.inviter?.tag || used.inviterId || 'unknown' };
+    } catch { /* missing perms / vanity URL */ }
+    return null;
+  }
+
+  function classifyMember(member) {
+    const candidates = [member?.nickname, member?.user?.globalName, member?.user?.username, member?.displayName];
+    let flagHit = null;
+    for (const name of candidates) {
+      const v = classifyNameImpersonation(name, impersonationBanSet, impersonationFlagSet);
+      if (v === 'ban') return { action: 'ban', name };
+      if (v === 'flag' && !flagHit) flagHit = { action: 'flag', name };
+    }
+    return flagHit;
+  }
+
+  // Returns 'ban' | 'flag' | false. Trusted roles, admins, and bots are excluded.
+  async function handleImpersonation(member, trigger, message = null) {
+    if (!cfg.WATCHDOG_IMPERSONATION_ENABLED || !member || member.user?.bot) return false;
+    if (canBypassModeration(member, trustedRoleIds)) return false;
+    if (member.permissions?.has?.(PermissionFlagsBits.Administrator)) return false;
+    const verdict = classifyMember(member);
+    if (!verdict) return false;
+
+    const inv = memberJoinInvite.get(member.id) || null;
+    const inviteLine = inv
+      ? `Joined via invite \`${inv.code}\`${inv.inviter ? ` (created by ${inv.inviter})` : ''} — a mod can delete this invite if it's a known bad-acting link.`
+      : 'Joined via invite: n/a (vanity URL, joined before watchdog start, or missing "Manage Server").';
+    const ageDays = member.user?.createdTimestamp
+      ? Math.floor((Date.now() - member.user.createdTimestamp) / 86_400_000) : '?';
+
+    if (verdict.action === 'ban') {
+      let banned = false;
+      try {
+        if (member.bannable) { await member.ban({ reason: `Watchdog impersonation: name "${verdict.name}"` }); banned = true; }
+      } catch (e) { console.warn('[watchdog] impersonation ban failed:', e?.message || e); }
+      await logAuditEvent('impersonation_ban', [
+        `🚫 **IMPERSONATION ${banned ? 'BAN' : 'DETECTED'}** — <@${member.id}> (${member.user?.tag || member.id}) [${trigger}]`,
+        `Name **"${verdict.name}"** matched the ban list.`,
+        `Account age: ${ageDays} day(s).`,
+        inviteLine,
+        banned ? 'Action: **banned**.' : '⚠️ Could NOT ban — check the watchdog has **Ban Members** and sits above this user in the role list. Manual action needed.',
+      ], { userId: member.id, name: verdict.name, trigger, invite: inv, banned });
+      if (message?.channel) {
+        if (message.deletable) await message.delete().catch(() => {});
+        await message.channel.send(buildImpersonationNote(verdict.name, false)).catch(() => {});
+      }
+      return 'ban';
+    }
+
+    // flag (e.g. "support"): never auto-ban; throttle repeat alerts/warnings.
+    const last = impersonationThrottle.get(member.id) || 0;
+    if (Date.now() - last >= IMPERSONATION_THROTTLE_MS) {
+      impersonationThrottle.set(member.id, Date.now());
+      await logAuditEvent('impersonation_flag', [
+        `⚠️ **IMPERSONATION FLAG** — <@${member.id}> (${member.user?.tag || member.id}) using **"${verdict.name}"** [${trigger}]`,
+        'Not auto-banned — could be legitimate cross-server support that did not rename. Please review.',
+        `Account age: ${ageDays} day(s).`,
+        inviteLine,
+      ], { userId: member.id, name: verdict.name, trigger, invite: inv });
+      if (message?.channel) await message.channel.send(buildImpersonationNote(verdict.name, true)).catch(() => {});
+    }
+    return 'flag';
+  }
+
+  // Prime the invite cache + wire impersonation events.
+  for (const guild of client.guilds.cache.values()) await cacheGuildInvites(guild);
+  client.on('inviteCreate', (inv) => {
+    if (!inv.guild?.id) return;
+    const m = inviteUseCache.get(inv.guild.id) || new Map();
+    m.set(inv.code, inv.uses || 0);
+    inviteUseCache.set(inv.guild.id, m);
+  });
+  client.on('inviteDelete', (inv) => { inviteUseCache.get(inv.guild?.id)?.delete(inv.code); });
+  client.on('guildMemberAdd', async (member) => {
+    try {
+      const inv = await resolveJoinInvite(member.guild);
+      if (inv) memberJoinInvite.set(member.id, inv);
+      await handleImpersonation(member, 'join');
+    } catch (e) { console.warn('[watchdog] guildMemberAdd error:', e?.message || e); }
+  });
+  client.on('guildMemberUpdate', async (oldM, newM) => {
+    if (oldM.nickname === newM.nickname && oldM.displayName === newM.displayName) return;
+    await handleImpersonation(newM, 'rename').catch(() => {});
+  });
+  client.on('userUpdate', async (oldU, newU) => {
+    if (oldU.username === newU.username && oldU.globalName === newU.globalName) return;
+    for (const guild of client.guilds.cache.values()) {
+      const m = guild.members.cache.get(newU.id);
+      if (m) await handleImpersonation(m, 'rename').catch(() => {});
+    }
+  });
+
   client.on('messageCreate', async (message) => {
     if (message.author?.bot) {
       await maybeAuditBotFailureMessage(message);
@@ -1310,6 +1483,14 @@ When debugging logs, focus on likely cause, safest fix, and next command to run.
       setTimeout(() => {
         runDuplicateWalletAudit('wallet-command').catch(console.error);
       }, 8_000);
+    }
+
+    // Name-impersonation: auto-ban announcements/airdrop/partnership names (+ public
+    // note), flag "support" names (warn + alert, no ban). A ban also deletes the
+    // message and stops further processing; a flag lets the message continue.
+    if (cfg.WATCHDOG_IMPERSONATION_ENABLED && member && !(canChat && isWatchdogChatMessage)) {
+      const action = await handleImpersonation(member, 'message', message).catch(() => false);
+      if (action === 'ban') return;
     }
 
     if (
