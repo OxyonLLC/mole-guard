@@ -368,6 +368,7 @@ function addWallet(amount) {
 const AuthKeys = {
   session: 'winlew.verify.session',
   app: 'winlew.verify.app',
+  verification: 'winlew.hub.verification',
 };
 
 function syncAuthFromUrl() {
@@ -393,6 +394,57 @@ function getAuthContext() {
       app: localStorage.getItem(AuthKeys.app) || 'mole',
     };
   }
+}
+
+function verificationDate(unixSeconds) {
+  const value = Number(unixSeconds || 0);
+  if (!value) return '';
+  return new Date(value * 1000).toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: 'numeric' });
+}
+
+function setWalletVerificationUi(verification, warning = '') {
+  const notice = document.getElementById('walletVerificationNotice');
+  const text = document.getElementById('walletVerificationText');
+  if (!notice || !text || !verification) return;
+
+  const expired = Number(verification.expires_at || 0) > 0 && Number(verification.expires_at) <= Math.floor(Date.now() / 1000);
+  const verified = !!verification.verified && !expired;
+  const status = expired ? 'expired' : verification.status;
+  const expires = verificationDate(verification.expires_at);
+  notice.classList.remove('hidden');
+  notice.classList.toggle('verified', verified);
+  text.textContent = verified
+    ? `Wallet verified. Your profile is connected and token access is unlocked${expires ? ` through ${expires}` : ' for this quiz cycle'}.`
+    : (warning || (status === 'expired'
+      ? 'Your profile is connected, but wallet verification expired for the new quiz cycle. Please verify on our Discord to unlock your tokens again.'
+      : 'Your profile is connected. Please verify your wallet on our Discord to unlock your tokens. Your play and rewards will stay saved.'));
+  try { localStorage.setItem(AuthKeys.verification, JSON.stringify({ ...verification, verified, status, warning })); } catch {}
+}
+
+function restoreWalletVerificationUi() {
+  try {
+    const saved = JSON.parse(localStorage.getItem(AuthKeys.verification) || 'null');
+    if (saved) setWalletVerificationUi(saved, saved.warning || '');
+  } catch {}
+}
+
+async function refreshWalletVerification() {
+  const auth = getAuthContext();
+  if (!auth.session) return;
+  try {
+    const res = await fetch(`/api/profile/me?session=${encodeURIComponent(auth.session)}&app=${encodeURIComponent(auth.app)}`);
+    if (res.status === 401) {
+      localStorage.removeItem(AuthKeys.session);
+      localStorage.removeItem(AuthKeys.verification);
+      document.getElementById('walletVerificationNotice')?.classList.add('hidden');
+      setWalletConnectedUi('');
+      updateGuestNudge();
+      return;
+    }
+    if (!res.ok) return;
+    const data = await res.json();
+    if (data?.verification) setWalletVerificationUi(data.verification);
+  } catch {}
 }
 
 // ── Identity: Discord session OR anonymous guest ─────────────────────────────
@@ -499,12 +551,51 @@ async function reconcileGuest() {
 // the canonical identity.
 const HubWalletKey = 'winlew.hub.wallet';
 
-function getHubWalletProvider() {
-  const g = window.geowallet && window.geowallet.solana;
-  if (g && typeof g.connect === 'function' && typeof g.signMessage === 'function') return g;
-  const s = window.solana;
-  if (s && typeof s.connect === 'function' && typeof s.signMessage === 'function') return s;
-  return null;
+function getHubWalletProviders() {
+  const candidates = [
+    window.phantom && window.phantom.solana,
+    window.solana,
+    window.solflare,
+    window.geowallet && window.geowallet.solana,
+  ];
+  return candidates.filter((provider, index) => (
+    provider
+    && typeof provider.connect === 'function'
+    && typeof provider.signMessage === 'function'
+    && candidates.indexOf(provider) === index
+  ));
+}
+
+function providerWalletAddress(provider, response) {
+  return String(
+    response?.publicKey?.toString?.()
+    || provider?.publicKey?.toString?.()
+    || response?.publicKey?.toBase58?.()
+    || provider?.publicKey?.toBase58?.()
+    || provider?.selectedAddress
+    || provider?.accounts?.[0]
+    || '',
+  ).trim();
+}
+
+async function connectHubWalletProvider() {
+  const providers = getHubWalletProviders();
+  if (!providers.length) return null;
+  let lastError = null;
+  for (const provider of providers) {
+    try {
+      const existingWallet = providerWalletAddress(provider);
+      const response = existingWallet ? null : await provider.connect({ onlyIfTrusted: false });
+      const wallet = providerWalletAddress(provider, response);
+      if (!wallet) throw new Error('No wallet address from provider');
+      return { provider, wallet };
+    } catch (error) {
+      lastError = error;
+      const unsupportedGeoConnect = /unsupported method:\s*sol_connect/i.test(String(error?.message || error));
+      if (!unsupportedGeoConnect) throw error;
+    }
+  }
+  throw lastError || new Error('No compatible Solana wallet found');
 }
 
 function setWalletConnectedUi(walletOrLabel) {
@@ -524,8 +615,7 @@ function setWalletConnectedUi(walletOrLabel) {
 }
 
 async function walletLogin() {
-  const provider = getHubWalletProvider();
-  if (!provider) {
+  if (!getHubWalletProviders().length) {
     alert('No Solana wallet found. Install GeoWallet (or Phantom), then try again.');
     return;
   }
@@ -533,9 +623,10 @@ async function walletLogin() {
   const restore = btn ? btn.textContent : '';
   try {
     if (btn) { btn.disabled = true; btn.textContent = 'Connecting…'; }
-    const resp = await provider.connect({ onlyIfTrusted: false });
-    const wallet = String(resp?.publicKey?.toString?.() || provider.publicKey?.toString?.() || '').trim();
-    if (!wallet) throw new Error('No wallet address from provider');
+    const connected = await connectHubWalletProvider();
+    const provider = connected?.provider;
+    const wallet = connected?.wallet || '';
+    if (!provider || !wallet) throw new Error('No compatible Solana wallet found');
 
     const chRes = await fetch('/api/hub/wallet-login/challenge', {
       method: 'POST', headers: { 'Content-Type': 'application/json' },
@@ -557,11 +648,6 @@ async function walletLogin() {
     });
     const li = await liRes.json();
     if (!liRes.ok || !li || !li.session) {
-      if (li && li.error === 'wallet_not_linked') {
-        alert(li.message || "This wallet isn't linked to a Discord account yet. Verify it on Discord (/verify) first, then reconnect.");
-        if (btn && restore) btn.textContent = restore;
-        return;
-      }
       throw new Error((li && li.error) || 'wallet_login_failed');
     }
 
@@ -569,13 +655,17 @@ async function walletLogin() {
     localStorage.setItem(AuthKeys.app, li.app || 'mole');
     localStorage.setItem(HubWalletKey, wallet);
     setWalletConnectedUi(wallet);
+    setWalletVerificationUi(li.verification, li.warning || '');
     await reconcileGuest();   // merge guest winnings + credit pre-existing local total
     await syncServerWallet();
     updateGuestNudge();
   } catch (error) {
     console.warn('[wallet-login] failed:', error);
     if (btn && restore) btn.textContent = restore;
-    alert('Wallet connect failed: ' + (error?.message || error));
+    const message = /unsupported method:\s*sol_connect/i.test(String(error?.message || error))
+      ? 'GeoWallet\'s Solana connector is not available in this browser. Open the page with Phantom or Solflare, then connect the wallet you verified on Discord.'
+      : (error?.message || error);
+    alert('Wallet connect failed: ' + message);
   } finally {
     if (btn) btn.disabled = false;
   }
@@ -594,6 +684,8 @@ function initWalletConnect() {
   // Reflect existing identity (Discord session or a prior wallet connect).
   if (getAuthContext().session) {
     setWalletConnectedUi(localStorage.getItem(HubWalletKey) || 'connected');
+    restoreWalletVerificationUi();
+    void refreshWalletVerification();
     void reconcileGuest(); // arrivals via Discord verify link may have guest winnings
   }
   updateGuestNudge();

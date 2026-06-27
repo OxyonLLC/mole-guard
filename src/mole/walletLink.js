@@ -12,6 +12,11 @@ const CHALLENGES = "wallet_challenges.json";
 const LINKS = "linked_wallets.json";
 const ACTION_CHALLENGES = "wallet_action_challenges.json";
 const PROFILE_EDIT_GRANTS = "profile_edit_grants.json";
+export const WALLET_VERIFICATION_CYCLE_DAYS = Math.max(
+  1,
+  Number(process.env.WALLET_VERIFICATION_CYCLE_DAYS || 91),
+);
+export const WALLET_VERIFICATION_TTL_SEC = WALLET_VERIFICATION_CYCLE_DAYS * 24 * 60 * 60;
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -38,14 +43,18 @@ function createIntentWallet(address, input, source, nowIso, nowSec) {
   };
 }
 
-function normalizeLinkedWalletRecord(record) {
+function normalizeLinkedWalletRecord(record, { migrateLegacyVerification = false } = {}) {
   if (!record) return null;
   if (typeof record === "string") {
+    const nowSec = migrateLegacyVerification ? Math.floor(Date.now() / 1000) : 0;
+    const nowIso = nowSec ? new Date(nowSec * 1000).toISOString() : new Date(0).toISOString();
     return {
       wallet: record,
-      linked_at: 0,
+      linked_at: nowSec,
+      verified_at: nowSec,
+      verification_expires_at: nowSec ? nowSec + WALLET_VERIFICATION_TTL_SEC : 0,
       wallets: {
-        verified: createIntentWallet(record, record, "legacy-string", new Date(0).toISOString(), 0),
+        verified: createIntentWallet(record, record, "legacy-string", nowIso, nowSec),
       },
       wallet_history: [record],
     };
@@ -80,6 +89,14 @@ function normalizeLinkedWalletRecord(record) {
   if (!normalized.wallet && wallets.payout?.address) normalized.wallet = wallets.payout.address;
   if (!normalized.wallet && wallets.verified?.address) normalized.wallet = wallets.verified.address;
   if (!normalized.linked_at && wallets.verified?.linked_at) normalized.linked_at = wallets.verified.linked_at;
+  const hasVerifiedWallet = !!(wallets.verified?.address || normalized.last_verified_wallet || normalized.wallet);
+  const existingExpiresAt = Number(normalized.verification_expires_at || 0);
+  let verifiedAt = Number(normalized.verified_at || normalized.linked_at || wallets.verified?.linked_at || 0);
+  if (hasVerifiedWallet && migrateLegacyVerification && !existingExpiresAt) verifiedAt = Math.floor(Date.now() / 1000);
+  if (verifiedAt) {
+    normalized.verified_at = verifiedAt;
+    normalized.verification_expires_at = existingExpiresAt || (verifiedAt + WALLET_VERIFICATION_TTL_SEC);
+  }
   return normalized;
 }
 
@@ -121,6 +138,8 @@ function buildVerifiedWalletRecord(previous, walletStr) {
     wallet: preferredDefault,
     input: walletStr,
     linked_at: nowSec,
+    verified_at: nowSec,
+    verification_expires_at: nowSec + WALLET_VERIFICATION_TTL_SEC,
     updatedAt: nowIso,
     last_verified_wallet: walletStr,
     wallets,
@@ -412,6 +431,22 @@ export function findLinkedProfileByWallet(inputWallet) {
   return null;
 }
 
+export function getWalletVerificationStatus(record, nowSec = Math.floor(Date.now() / 1000)) {
+  const normalized = normalizeLinkedWalletRecord(record);
+  const wallet = normalized?.wallets?.verified?.address || normalized?.last_verified_wallet || normalized?.wallet || null;
+  const verifiedAt = Number(normalized?.verified_at || normalized?.linked_at || normalized?.wallets?.verified?.linked_at || 0);
+  const expiresAt = Number(normalized?.verification_expires_at || 0) || (verifiedAt ? verifiedAt + WALLET_VERIFICATION_TTL_SEC : 0);
+  const verified = !!wallet && verifiedAt > 0 && expiresAt > Number(nowSec || 0);
+  return {
+    status: verified ? "verified" : (wallet ? "expired" : "unverified"),
+    verified,
+    wallet,
+    verified_at: verifiedAt || null,
+    expires_at: expiresAt || null,
+    cycle_days: WALLET_VERIFICATION_CYCLE_DAYS,
+  };
+}
+
 export function issueChallenge(discordUserId) {
   const d = challengesDb();
   const nonce = crypto.randomBytes(16).toString("hex");
@@ -481,7 +516,9 @@ export function syncAllLinkedWalletMirrors() {
   const faucetDb = { version: 1, links: {} };
 
   for (const [discordUserId, raw] of Object.entries(db || {})) {
-    const record = normalizeLinkedWalletRecord(raw);
+    // Existing installations predate cycle timestamps. Treat their saved link as
+    // verified for one fresh cycle, then persist the deadline so it cannot slide.
+    const record = normalizeLinkedWalletRecord(raw, { migrateLegacyVerification: true });
     if (!record) continue;
     normalizedDb[String(discordUserId)] = record;
 
@@ -496,6 +533,7 @@ export function syncAllLinkedWalletMirrors() {
     }
   }
 
+  saveLinks(normalizedDb);
   writeJsonFile(ROOT_LINKED_WALLETS_PATH, normalizedDb);
   writeJsonFile(SRC_LINKED_WALLETS_PATH, normalizedDb);
   writeJsonFile(FAUCET_WALLET_LINKS_PATH, faucetDb);

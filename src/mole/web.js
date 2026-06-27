@@ -17,7 +17,19 @@ import {
   putRoleConnection,
 } from "./discordApi.js";
 
-import { issueChallenge, completeLink, getLinkedWallet, getLinkedWalletRecord, findLinkedProfileByWallet, issueWalletActionChallenge, verifyWalletAction, issueProfileEditGrant, verifyProfileEditGrant } from "./walletLink.js";
+import {
+  issueChallenge,
+  completeLink,
+  getLinkedWallet,
+  getLinkedWalletRecord,
+  findLinkedProfileByWallet,
+  getWalletVerificationStatus,
+  WALLET_VERIFICATION_TTL_SEC,
+  issueWalletActionChallenge,
+  verifyWalletAction,
+  issueProfileEditGrant,
+  verifyProfileEditGrant,
+} from "./walletLink.js";
 import { getSplBalance, computeLewcrewFlags } from "./solana.js";
 import { syncGuildRolesForUser } from "./guildRoles.js";
 import { recordRewardClaim, listRewardClaims, getRewardSummary, getRecentClaimStats, reassignClaims } from "./rewardHistory.js";
@@ -52,6 +64,19 @@ function quizQuestionId(q) {
 function sanitizeGuestId(raw) {
   const s = String(raw || "").trim();
   return /^[a-zA-Z0-9_-]{8,64}$/.test(s) ? s : null;
+}
+
+function walletProfileId(wallet) {
+  const digest = crypto.createHash("sha256").update(String(wallet || "").trim()).digest("hex").slice(0, 32);
+  return `wallet:${digest}`;
+}
+
+function walletVerificationWarning(verification) {
+  if (verification?.verified) return null;
+  if (verification?.status === "expired") {
+    return "Your wallet profile is connected, but its verification expired for the new quiz cycle. Please verify your wallet on our Discord to unlock token payouts again.";
+  }
+  return "Your wallet profile is connected. Please verify your wallet on our Discord to unlock your tokens; play history and rewards will stay saved in the meantime.";
 }
 let _quizWebPool = null;
 function quizWebPool() {
@@ -1068,6 +1093,8 @@ async function buildProfilePayload(appKey, discordUserId) {
   const provisionalWallets = buildWalletSnapshot(linked, prefs, null);
   const faucet = buildFaucetSnapshot(discordUserId, provisionalWallets.knownWallets);
   const wallets = buildWalletSnapshot(linked, prefs, faucet);
+  const verification = getWalletVerificationStatus(linked);
+  if (!verification.wallet && wallets.primaryWallet) verification.wallet = wallets.primaryWallet;
   const holdings = await getLiveHoldingsSnapshot(wallets.verifiedWallet || wallets.primaryWallet);
   const gameHistory = await listRewardClaims(discordUserId, 50);
   const gameSummary = await getRewardSummary(discordUserId);
@@ -1090,6 +1117,7 @@ async function buildProfilePayload(appKey, discordUserId) {
 
   return {
     profile,
+    verification,
     wallets,
     holdings,
     discord: {
@@ -1469,11 +1497,9 @@ export async function startWeb() {
   app.post("/api/wallet/challenge", simpleRateLimit({ windowMs: 10_000, max: 25 }), challengeHandler);
 
   /**
-   * Gaming-hub wallet login. Lets a web-only player (who didn't arrive from a
-   * Discord verify link) identify by signing a challenge with their wallet
-   * (GeoWallet/Phantom). If the wallet is verify-linked to a Discord account,
-   * we mint a session so their winnings persist to the same per-Discord ledger.
-   * Discord stays the canonical identity; the wallet just resolves to it.
+   * Every valid wallet gets a durable profile and a cycle-length session.
+   * Discord verification upgrades the profile to unlock token payouts; it is
+   * not a prerequisite for connecting or saving play.
    */
   app.post("/api/hub/wallet-login/challenge", simpleRateLimit({ windowMs: 10_000, max: 25 }), (req, res) => {
     try {
@@ -1491,13 +1517,26 @@ export async function startWeb() {
       const { signature, message } = req.body || {};
       verifyWalletAction({ wallet, action: "gaming-hub-login", payload: {}, signature, message });
       const hit = findLinkedProfileByWallet(wallet);
-      if (!hit) {
-        return res.status(404).json({ error: "wallet_not_linked", message: "This wallet isn't linked to a Discord account yet. Verify it on Discord (/verify) first, then reconnect here." });
-      }
-      // 7-day session so a gaming session doesn't expire mid-play (this token only
-      // accrues/reads game winnings — it cannot move funds).
-      const session = createSession(hit.discordUserId, 7 * 24 * 60 * 60);
-      return res.json({ ok: true, session, app: "mole", discordUserId: hit.discordUserId, wallet });
+      const discordUserId = hit?.discordUserId || walletProfileId(wallet);
+      const profileCreated = !hit && !getProfilePrefsByUser(discordUserId);
+      if (profileCreated) saveProfilePrefs({ discordUserId, wallet });
+      const verification = hit
+        ? getWalletVerificationStatus(hit.record)
+        : { ...getWalletVerificationStatus(null), wallet };
+      // Keep the wallet identity for one quiz cycle. This session only
+      // accrues/reads game winnings; it cannot move funds.
+      const session = createSession(discordUserId, WALLET_VERIFICATION_TTL_SEC);
+      return res.json({
+        ok: true,
+        session,
+        app: "mole",
+        discordUserId,
+        wallet,
+        profileCreated,
+        verified: verification.verified,
+        verification,
+        warning: walletVerificationWarning(verification),
+      });
     } catch (error) {
       return res.status(400).json({ error: error?.message || "wallet_login_failed" });
     }
@@ -1510,8 +1549,26 @@ export async function startWeb() {
     if (!s) return res.status(401).json({ error: "session_expired" });
 
     try {
+      const provisionalId = walletProfileId(wallet);
+      const provisionalPrefs = getProfilePrefsByUser(provisionalId);
       const linked = completeLink({ discordUserId: s.discordUserId, wallet, signature, message });
       const appKey = String(req.body?.app || req.body?.appKey || req.query?.app || "mole");
+
+      if (provisionalId !== String(s.discordUserId)) {
+        await reassignClaims(provisionalId, s.discordUserId).catch((error) => {
+          console.warn("provisional wallet reward merge failed:", error?.message || error);
+        });
+        const currentPrefs = getProfilePrefsByUser(s.discordUserId) || {};
+        if (provisionalPrefs && !currentPrefs.displayName && !currentPrefs.bio && !currentPrefs.avatarUrl) {
+          saveProfilePrefs({
+            discordUserId: s.discordUserId,
+            wallet,
+            displayName: provisionalPrefs.displayName,
+            bio: provisionalPrefs.bio,
+            avatarUrl: provisionalPrefs.avatarUrl,
+          });
+        }
+      }
 
       const pushed = await pushRoleConnection(appKey, s.discordUserId);
       if (!pushed.ok) return res.status(400).json({ error: pushed.error });
@@ -1570,6 +1627,7 @@ try {
       res.json({
   ok: true,
   wallet: linked,
+  verification: getWalletVerificationStatus(getLinkedWalletRecord(s.discordUserId)),
   balance: pushed.balance,
   flags: pushed.flags,
   last_verified: pushed.last_verified,
