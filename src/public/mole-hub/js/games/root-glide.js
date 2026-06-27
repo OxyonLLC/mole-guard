@@ -397,7 +397,8 @@
     state.cleared = true;
     renderAll();
     const rankInfo = glideRoundRank();
-    const baseReward = (state.config.baseReward + state.checkpoints * 2 + Math.floor(state.distance / 120)) * (1 + rankInfo.bonus);
+    const rawBaseReward = (state.config.baseReward + state.checkpoints * 2 + Math.floor(state.distance / 120)) * (1 + rankInfo.bonus);
+    const baseReward = balanceGameReward('rootglide', rawBaseReward);
     const boxes = buildRewardBoxes();
     showRewardOverlay({
       title: `Root Glide — Round ${state.round} Clear`,
@@ -417,7 +418,7 @@
           // without roundKey/baseReward/multiplier the claim was rejected + never saved.
           roundKey: `round-${state.round}-${Date.now()}-${Math.random().toString(16).slice(2)}`,
           roundLabel: `Root Glide round ${state.round} beacon`,
-          baseReward,
+          baseReward: rawBaseReward,
           multiplier: box.multiplier,
           payout,
           meta: {
@@ -427,6 +428,7 @@
             checkpoints: state.totalCheckpoints + state.checkpoints,
             obstacles: state.totalObstacles + state.obstaclesPassed,
             worms: state.totalWorms + state.wormsCollected,
+            rawBaseReward,
           },
         }));
         if (remote?.ok) {

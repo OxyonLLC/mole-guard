@@ -5,9 +5,9 @@
 // What it CAN do — and what this module does — is stop trusting the client's
 // `payout` number outright:
 //
-//   1. Always recompute  payout = round(baseReward * multiplier, 2)  server-side.
-//      Legit clients already send exactly this, so honest claims are unchanged
-//      (zero false positives) while a forged `payout` is simply ignored.
+//   1. Always apply the per-game economy scale and recompute
+//      payout = round(balancedBaseReward * multiplier, 2) server-side.
+//      A forged or stale client-side `payout` is simply ignored.
 //   2. Constrain `multiplier` to the known reward-box set {0.5,1,1.5,2}.
 //   3. Cap baseReward / per-claim payout per game, and per-user throughput
 //      (rolling daily WinLEW + hourly claim count) as coarse anti-farm guards.
@@ -49,6 +49,14 @@ function nearestAllowed(allowed, value) {
   return best;
 }
 
+export const GAME_REWARD_SCALES = Object.freeze({
+  grubdrop: 0.08,
+  pacmole: 0.20,
+  burrowblaster: 0.35,
+  rootglide: 0.60,
+  diglew: 0.75,
+});
+
 export function getRewardRulesConfig(env = process.env) {
   // Defaults are grounded in the real economy: faucet drips ~1500/day, so games
   // are allowed a 4500/day (3x faucet) per-user ceiling — a user who also uses
@@ -64,9 +72,16 @@ export function getRewardRulesConfig(env = process.env) {
     return num(env[key], globalMaxBase);
   };
 
+  const rewardScale = (game) => {
+    const gameKey = String(game || "").toLowerCase();
+    const envKey = `REWARD_SCALE_${gameKey.toUpperCase()}`;
+    return Math.max(0, num(env[envKey], GAME_REWARD_SCALES[gameKey] ?? 1));
+  };
+
   return {
     mode: ["shadow", "clamp", "reject"].includes(mode) ? mode : "shadow",
     allowedMultipliers,
+    rewardScale,
     perGameMaxBase,
     perClaimMaxPayout: num(env.REWARD_PER_CLAIM_MAX_PAYOUT, 2500),
     dailyMaxPayout: num(env.REWARD_DAILY_MAX_PAYOUT, 4500),
@@ -90,7 +105,9 @@ export function getRewardRulesConfig(env = process.env) {
  */
 export function validateRewardClaim({ game, baseReward, multiplier, payout, recentStats } = {}, config = getRewardRulesConfig()) {
   const flags = [];
-  const base = Math.max(0, num(baseReward, 0));
+  const rawBase = Math.max(0, num(baseReward, 0));
+  const scale = typeof config.rewardScale === "function" ? config.rewardScale(game) : 1;
+  const base = round2(rawBase * scale);
   const claimedMult = num(multiplier, 1);
   const clientPayout = round2(payout);
   const stats = recentStats || {};
@@ -136,6 +153,7 @@ export function validateRewardClaim({ game, baseReward, multiplier, payout, rece
     flags,
     clientPayout,
     bankedPayout,
+    rawBaseReward: rawBase,
     baseReward: base,
     multiplier: claimedMult,
     serverMultiplier,

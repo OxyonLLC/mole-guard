@@ -492,9 +492,10 @@ function renderGameHistory(rows = []) {
         <div class="muted" style="margin-top:4px;">${fmtIso(row.claimedAt)}</div>
       </div>
       <div style="text-align:right;">
-        <div class="badge">${esc(row.game)}</div>
+        <div class="badge">${row.paid === true ? 'Paid' : 'Pending'} · ${esc(row.game)}</div>
         <div style="margin-top:8px;font-weight:900;">${fmt(row.payout)} WinLEW</div>
         <div class="muted" style="margin-top:4px;">${fmt(row.baseReward)} × ${row.multiplier}x</div>
+        ${row.paidTx ? `<div class="muted" style="margin-top:4px;">Tx ${esc(String(row.paidTx).slice(0, 8))}…</div>` : ''}
       </div>
     </div>
   `).join("");
@@ -610,6 +611,8 @@ function applyProfilePayload(payload) {
 
   $("claimCount").textContent = fmt(games.summary?.totalClaims || 0);
   $("totalPayout").textContent = fmt(games.summary?.totalPayout || 0);
+  if ($("pendingPayout")) $("pendingPayout").textContent = fmt(games.summary?.pendingPayout || 0);
+  if ($("paidPayout")) $("paidPayout").textContent = fmt(games.summary?.paidPayout || 0);
   $("quizLifetime").textContent = fmt(quiz.lifetimePoints || 0);
   $("quizCyclePoints").textContent = fmt(quiz.currentCycle?.points || 0);
   $("holdingsBalance").textContent = holdings.balance === null || holdings.balance === undefined ? "—" : `${fmt(holdings.balance)} WinLEW`;

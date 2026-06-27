@@ -783,7 +783,8 @@
     state.over = true;
     const rankInfo = getRoundRank();
     const rawReward = state.config.baseReward + state.wave * 5 + state.shardsRecovered * 2 + Math.floor(state.kills / 3);
-    const baseReward = Number((rawReward * (1 + rankInfo.bonus)).toFixed(2));
+    const rawBaseReward = Number((rawReward * (1 + rankInfo.bonus)).toFixed(2));
+    const baseReward = balanceGameReward('burrowblaster', rawBaseReward);
     const boxes = buildRewardBoxes();
     showRewardOverlay({
       title: `Burrow Blaster — Round ${state.round} Clear`,
@@ -802,7 +803,7 @@
           // without roundKey/baseReward/multiplier the claim was rejected + never saved.
           roundKey: `round-${state.round}-${Date.now()}-${Math.random().toString(16).slice(2)}`,
           roundLabel: `Burrow Blaster round ${state.round} clear`,
-          baseReward,
+          baseReward: rawBaseReward,
           multiplier: box.multiplier,
           payout,
           meta: {
@@ -813,6 +814,7 @@
             rank: getRoundRank().rank,
             bestCombo: state.bestCombo,
             damageTaken: state.damageTaken,
+            rawBaseReward,
           },
         }));
         if (remote?.ok) {

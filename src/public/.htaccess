@@ -17,8 +17,8 @@ RewriteRule ^discord-bots(?:\.html)?$ /discord-bots/ [R=302,L,NC]
 
 RewriteCond %{THE_REQUEST} \s/+health(?:\.html)?[\s?] [NC]
 RewriteRule ^health(?:\.html)?$ /health/ [R=302,L,NC]
-RewriteCond %{THE_REQUEST} \s/+gaming-hub(?:\.html)?[\s?] [NC]
-RewriteRule ^gaming-hub(?:\.html)?$ /gaming-hub/ [R=302,L,NC]
+RewriteCond %{THE_REQUEST} \s/+gaming-hub(?:/|\.html)?[\s?] [NC]
+RewriteRule ^gaming-hub(?:\.html)?/?$ /mole-hub/ [R=302,L,NC]
 
 RewriteCond %{THE_REQUEST} \s/+geoagora(?:\.html)?[\s?] [NC]
 RewriteRule ^geoagora(?:\.html)?$ /geoagora/ [R=302,L,NC]

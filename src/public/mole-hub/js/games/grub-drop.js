@@ -32,7 +32,7 @@
         const BOARD_H = CELL * ROWS;
         const OX = Math.floor((W - BOARD_W) / 2);               // board origin x
         const OY = H - BOARD_H - PAD;                           // board sits at the bottom (thumb reach)
-        const SCORE_PER_LEW = 6;                                // score -> baseReward divisor
+        const SCORE_PER_LEW = 6;                                // score -> raw base divisor; hub economy scale applies below
         const CLEAR_BONUS = 500;                                // full board clear bonus
         const COMBO_WINDOW_MS = 2600;
 
@@ -193,7 +193,8 @@
           if (Sound) { cleared ? Sound.win() : Sound.coin(); }
           renderHud();
 
-          const baseReward = clamp(Math.round(state.score / SCORE_PER_LEW), 60, 1000);
+          const rawBaseReward = clamp(Math.round(state.score / SCORE_PER_LEW), 60, 1000);
+          const baseReward = balanceGameReward('grubdrop', rawBaseReward);
           const token = Date.now() + '-' + Math.random().toString(16).slice(2);
           const boxes = buildRewardBoxes();
           state.rewardOpen = true;
@@ -210,10 +211,10 @@
                 game: 'grubdrop',
                 roundKey: `session-${token}`,
                 roundLabel: `Grub Drop session — ${state.score} pts`,
-                baseReward,
+                baseReward: rawBaseReward,
                 multiplier: box.multiplier,
                 payout,
-                meta: { score: state.score, bestCombo: state.bestCombo, moves: state.moves, cleared },
+                meta: { score: state.score, bestCombo: state.bestCombo, moves: state.moves, cleared, rawBaseReward },
               }));
               const saved = remote && remote.ok ? '<br><span class="muted">Saved to your profile history.</span>' : '';
               return `Multiplier revealed: <strong>${box.multiplier}x</strong><br>You earned <strong>${payout.toFixed(2)} WinLEW</strong>.<br>Wallet total: <strong>${walletTotal.toFixed(2)} WinLEW</strong>.${saved}`;

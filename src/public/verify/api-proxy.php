@@ -10,7 +10,7 @@
  * verification API calls to your live Mole Guard backend (ngrok or future API domain).
  */
 
-$WINLEW_API_BASE = 'https://orthomorphic-laevorotatory-trista.ngrok-free.dev';
+$WINLEW_API_BASE = getenv('WINLEW_API_BASE') ?: 'https://orthomorphic-laevorotatory-trista.ngrok-free.dev';
 
 $pathInfo = $_SERVER['PATH_INFO'] ?? '';
 $requestUri = $_SERVER['REQUEST_URI'] ?? '';
@@ -31,9 +31,19 @@ if ($pathInfo === '' || $pathInfo === '/') {
     exit;
 }
 
+$pathInfo = '/' . ltrim(parse_url($pathInfo, PHP_URL_PATH) ?: '', '/');
+if (!preg_match('#^/(?:api|health)(?:/|$)#', $pathInfo)) {
+    http_response_code(400);
+    header('Content-Type: application/json');
+    echo json_encode(['ok' => false, 'error' => 'invalid_proxy_path']);
+    exit;
+}
+
 $target = rtrim($WINLEW_API_BASE, '/') . $pathInfo;
-if (!empty($_SERVER['QUERY_STRING'])) {
-    $target .= (strpos($target, '?') === false ? '?' : '&') . $_SERVER['QUERY_STRING'];
+$forwardQuery = $_GET;
+unset($forwardQuery['path']);
+if (!empty($forwardQuery)) {
+    $target .= '?' . http_build_query($forwardQuery);
 }
 
 $method = $_SERVER['REQUEST_METHOD'] ?? 'GET';

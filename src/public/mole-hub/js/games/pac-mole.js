@@ -972,7 +972,8 @@ function normalizeTemplate(rows) {
     saveState.highLevel = Math.max(saveState.highLevel, state.num);
     save(Storage.pacState, saveState);
     modeEl.textContent = 'Level cleared';
-    const baseReward = 100 + (state.num - 1) * 50;
+    const rawBaseReward = 100 + (state.num - 1) * 50;
+    const baseReward = balanceGameReward('pacmole', rawBaseReward);
     const claimKey = String(state.num);
     const lastClaim = Number(claimState[claimKey] || 0);
     const now = Date.now();
@@ -1032,7 +1033,7 @@ function normalizeTemplate(rows) {
           game: 'pacmole',
           roundKey: `level-${state.num}-${claimToken}`,
           roundLabel: `Pac-Mole Level ${state.num}`,
-          baseReward,
+          baseReward: rawBaseReward,
           multiplier: box.multiplier,
           payout,
           meta: {
@@ -1041,6 +1042,7 @@ function normalizeTemplate(rows) {
             worms: state.worms.length + state.powers.length,
             beetles: state.beetlesEaten,
             dashes: state.dashUsed,
+            rawBaseReward,
           },
         });
 

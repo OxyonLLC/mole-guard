@@ -1,4 +1,45 @@
 
+const HUB_API_BASE = (() => {
+  const configured = window.WINLEW_API_BASE || document.documentElement.getAttribute('data-api-base') || '';
+  const onSharedHost = /^(?:www\.)?winlew\.co$/i.test(window.location.hostname || '');
+  // The Node service owns /api directly. Only winlew.co shared hosting needs
+  // the PHP bridge unless an explicit runtime override is supplied.
+  if (!window.WINLEW_API_BASE && !onSharedHost) return '';
+  return String(configured).replace(/\/$/, '');
+})();
+
+function hubApiUrl(path) {
+  const rawPath = String(path || '');
+  if (!HUB_API_BASE) return rawPath;
+  if (!/api-proxy\.php(?:$|\?)/i.test(HUB_API_BASE)) return `${HUB_API_BASE}${rawPath}`;
+
+  const [pathnamePart, queryPart = ''] = rawPath.split('?');
+  const cleanPath = pathnamePart.startsWith('/') ? pathnamePart : `/${pathnamePart}`;
+  const url = new URL(HUB_API_BASE, window.location.origin);
+  url.searchParams.set('path', cleanPath);
+  const extra = new URLSearchParams(queryPart);
+  for (const [key, value] of extra.entries()) url.searchParams.append(key, value);
+  return url.toString();
+}
+
+function hubApiFetch(path, options) {
+  return fetch(hubApiUrl(path), options);
+}
+
+async function readHubApiJson(response, fallback = 'api_request_failed') {
+  const text = await response.text();
+  let data;
+  try {
+    data = JSON.parse(text);
+  } catch {
+    throw new Error(/^\s*</.test(text)
+      ? 'The WinLEW API bridge returned a web page. Refresh the Mole Hub and try again.'
+      : `${fallback}:invalid_response`);
+  }
+  if (!response.ok) throw new Error(data?.error || fallback);
+  return data || {};
+}
+
 function resolveCatalogImage(src) {
   if (!src || typeof src !== 'string') return src;
   if (!src.endsWith('.svg')) return src;
@@ -14,7 +55,7 @@ const catalogGames = [
     platform: 'mobile',
     subtitle: 'Mobile / Tap Runner',
     description: 'Glide through connected cave routes, dodge solid dirt and protruding hazards, snag golden worms, and reach the beacon reward box.',
-    stats: [['Difficulty', '1/5'], ['Time', '30 sec'], ['Reward', '1,824 pts']],
+    stats: [['Difficulty', '1/5'], ['Time', '30 sec'], ['Payout', '8–35 LEW']],
     tags: ['mobile', 'new', 'popular', 'live'],
     status: 'live',
     featuredOrder: 1,
@@ -31,7 +72,7 @@ const catalogGames = [
     platform: 'mobile',
     subtitle: 'Mobile / Arcade Shooter',
     description: 'Pilot Lew’s drill-ship through waves, blast raiders, dodge hazards, collect shards and power cores, and break boss rounds.',
-    stats: [['Difficulty', '2/5'], ['Time', '40 sec'], ['Reward', '6,552 pts']],
+    stats: [['Difficulty', '2/5'], ['Time', '40 sec'], ['Payout', '20–90 LEW']],
     tags: ['mobile', 'new', 'popular', 'live'],
     status: 'live',
     featuredOrder: 2,
@@ -48,7 +89,7 @@ const catalogGames = [
     platform: 'web',
     subtitle: 'Mobile / Arcade Maze',
     description: 'Flow-loop maze rebuild with fewer dead ends, less rim repetition, smoother enemy pressure, rotating beetle dens, and useful Burrow routes.',
-    stats: [['Difficulty', '2/5'], ['Levels', '20'], ['Reward', '2,320 pts']],
+    stats: [['Difficulty', '2/5'], ['Levels', '20'], ['Payout', '10–420 LEW']],
     tags: ['web', 'popular', 'live'],
     status: 'live',
     featuredOrder: 3,
@@ -64,7 +105,7 @@ const catalogGames = [
     platform: 'web',
     subtitle: 'Web / 3-Road Runner',
     description: 'Switch roads through balanced tunnel gates, chase top-road treasure, grab blue dash charges, smash cracked rocks, and reach checkpoint reward boxes.',
-    stats: [['Difficulty', '2/5'], ['Time', '45 sec'], ['Reward', '3,210 pts']],
+    stats: [['Difficulty', '2/5'], ['Time', '45 sec'], ['Payout', '2–30 LEW']],
     tags: ['web', 'popular', 'live'],
     status: 'live',
     featuredOrder: 4,
@@ -80,7 +121,7 @@ const catalogGames = [
     platform: 'mobile',
     subtitle: 'Mobile / Tap Survival',
     description: 'Tap to dodge spikes and falling rocks. Survive as long as you can while racing toward the next safe burrow pocket.',
-    stats: [['Difficulty', '1/5'], ['Time', '30 sec'], ['Reward', '1,320 pts']],
+    stats: [['Difficulty', '1/5'], ['Time', '30 sec'], ['Payout', 'Planned']],
     tags: ['mobile', 'planned'],
     status: 'planned',
     featuredOrder: 5,
@@ -97,7 +138,7 @@ const catalogGames = [
     platform: 'mobile',
     subtitle: 'Mobile / Puzzle Tap',
     description: 'Tap groups to drop grubs, clear the board, and chain bigger combos for quick-score sessions built for thumb play.',
-    stats: [['🎚️ Difficulty', '2/5'], ['⏰ Round', 'Quick'], ['💰 Reward', 'Score-based payout']],
+    stats: [['🎚️ Difficulty', '2/5'], ['⏰ Round', 'Quick'], ['💰 Payout', '2–160 LEW']],
     tags: ['mobile', 'new', 'live'],
     status: 'live',
     featuredOrder: 3,
@@ -368,6 +409,7 @@ function addWallet(amount) {
 const AuthKeys = {
   session: 'winlew.verify.session',
   app: 'winlew.verify.app',
+  wallet: 'winlew.verify.wallet',
   verification: 'winlew.hub.verification',
 };
 
@@ -432,7 +474,7 @@ async function refreshWalletVerification() {
   const auth = getAuthContext();
   if (!auth.session) return;
   try {
-    const res = await fetch(`/api/profile/me?session=${encodeURIComponent(auth.session)}&app=${encodeURIComponent(auth.app)}`);
+    const res = await hubApiFetch(`/api/profile/me?session=${encodeURIComponent(auth.session)}&app=${encodeURIComponent(auth.app)}`);
     if (res.status === 401) {
       localStorage.removeItem(AuthKeys.session);
       localStorage.removeItem(AuthKeys.verification);
@@ -442,7 +484,7 @@ async function refreshWalletVerification() {
       return;
     }
     if (!res.ok) return;
-    const data = await res.json();
+    const data = await readHubApiJson(res, 'profile_failed');
     if (data?.verification) setWalletVerificationUi(data.verification);
   } catch {}
 }
@@ -475,9 +517,9 @@ async function getServerWalletTotal() {
     ? `/api/rewards/history?session=${encodeURIComponent(auth.session)}&app=${encodeURIComponent(auth.app)}`
     : `/api/rewards/history?guest=${encodeURIComponent(getGuestId())}`;
   try {
-    const res = await fetch(url);
+    const res = await hubApiFetch(url);
     if (!res.ok) return null;
-    const data = await res.json();
+    const data = await readHubApiJson(res, 'history_failed');
     const total = Number(data?.summary?.totalPayout);
     return Number.isFinite(total) ? total : null;
   } catch {
@@ -506,12 +548,12 @@ async function postRewardClaim(payload) {
     ? { session: auth.session, app: auth.app, ...payload }
     : { guestId: getGuestId(), ...payload };
   try {
-    const res = await fetch('/api/rewards/claim', {
+    const res = await hubApiFetch('/api/rewards/claim', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(body),
     });
-    const data = await res.json();
+    const data = await readHubApiJson(res, 'claim_failed');
     // After a round is durably recorded, refresh the display from the server total.
     if (data && data.ok) void syncServerWallet();
     return data;
@@ -529,12 +571,12 @@ async function reconcileGuest() {
   if (!guestId) return;
   if (localStorage.getItem(HubReconciledKey) === guestId) return; // already merged
   try {
-    const res = await fetch('/api/rewards/reconcile', {
+    const res = await hubApiFetch('/api/rewards/reconcile', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ session: auth.session, guestId, localTotal: loadWallet() }),
     });
-    const data = await res.json();
+    const data = await readHubApiJson(res, 'reconcile_failed');
     if (res.ok && data && data.ok) {
       localStorage.setItem(HubReconciledKey, guestId);
       await syncServerWallet();
@@ -564,6 +606,14 @@ function getHubWalletProviders() {
     && typeof provider.signMessage === 'function'
     && candidates.indexOf(provider) === index
   ));
+}
+
+function walletProviderHelp() {
+  const geo = window.geowallet;
+  if (geo && !geo.solana) {
+    return 'GeoWallet is installed, but this version does not include Solana website connections. Update GeoWallet to version 1.1.4 or newer, then reload this page.';
+  }
+  return 'No compatible Solana wallet was injected. If you are using Incognito, open chrome://extensions, choose GeoWallet, enable “Allow in Incognito,” then reload. You can also use Phantom or Solflare.';
 }
 
 function providerWalletAddress(provider, response) {
@@ -616,7 +666,7 @@ function setWalletConnectedUi(walletOrLabel) {
 
 async function walletLogin() {
   if (!getHubWalletProviders().length) {
-    alert('No Solana wallet found. Install GeoWallet (or Phantom), then try again.');
+    alert(walletProviderHelp());
     return;
   }
   const btn = document.getElementById('navWalletConnect');
@@ -628,12 +678,12 @@ async function walletLogin() {
     const wallet = connected?.wallet || '';
     if (!provider || !wallet) throw new Error('No compatible Solana wallet found');
 
-    const chRes = await fetch('/api/hub/wallet-login/challenge', {
+    const chRes = await hubApiFetch('/api/hub/wallet-login/challenge', {
       method: 'POST', headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ wallet }),
     });
-    const ch = await chRes.json();
-    if (!chRes.ok || !ch || !ch.message) throw new Error((ch && ch.error) || 'challenge_failed');
+    const ch = await readHubApiJson(chRes, 'challenge_failed');
+    if (!ch || !ch.message) throw new Error((ch && ch.error) || 'challenge_failed');
 
     const encoded = new TextEncoder().encode(ch.message);
     const signed = await provider.signMessage(encoded, 'utf8');
@@ -642,17 +692,18 @@ async function walletLogin() {
     if (sigBytes.length !== 64) throw new Error(`unexpected_signature_length:${sigBytes.length}`);
     const signature = JSON.stringify(Array.from(sigBytes));
 
-    const liRes = await fetch('/api/hub/wallet-login', {
+    const liRes = await hubApiFetch('/api/hub/wallet-login', {
       method: 'POST', headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ wallet, signature, message: ch.message }),
     });
-    const li = await liRes.json();
-    if (!liRes.ok || !li || !li.session) {
+    const li = await readHubApiJson(liRes, 'wallet_login_failed');
+    if (!li || !li.session) {
       throw new Error((li && li.error) || 'wallet_login_failed');
     }
 
     localStorage.setItem(AuthKeys.session, li.session);
     localStorage.setItem(AuthKeys.app, li.app || 'mole');
+    localStorage.setItem(AuthKeys.wallet, wallet);
     localStorage.setItem(HubWalletKey, wallet);
     setWalletConnectedUi(wallet);
     setWalletVerificationUi(li.verification, li.warning || '');
@@ -779,6 +830,22 @@ function buildRewardBoxes() {
   }));
 }
 
+// Economy balance is centralized so every game can keep its own scoring curve
+// without drifting into a much faster token faucet than the others.
+const GAME_REWARD_SCALES = Object.freeze({
+  grubdrop: 0.08,
+  pacmole: 0.20,
+  burrowblaster: 0.35,
+  rootglide: 0.60,
+  diglew: 0.75,
+});
+
+function balanceGameReward(game, rawBaseReward) {
+  const raw = Math.max(0, Number(rawBaseReward || 0));
+  const scale = Number(GAME_REWARD_SCALES[String(game || '').toLowerCase()] ?? 1);
+  return Number((raw * scale).toFixed(2));
+}
+
 const Sound = {
   enabled: load(Storage.sound, true),
   ctx: null,
@@ -831,6 +898,9 @@ function updateRouteForView(key) {
   } else if (key === 'blaster') {
     url.searchParams.set('game', 'burrowblaster');
     url.hash = 'burrowblaster';
+  } else if (key === 'grubdrop') {
+    url.searchParams.set('game', 'grubdrop');
+    url.hash = 'grubdrop';
   } else {
     url.searchParams.delete('game');
     url.hash = '';
@@ -845,6 +915,7 @@ function routeToInitialView() {
   if (game === 'pacmole' || game === 'pac') return 'pac';
   if (game === 'rootglide' || game === 'glide') return 'rootglide';
   if (game === 'burrowblaster' || game === 'blaster') return 'blaster';
+  if (game === 'grubdrop' || game === 'grub') return 'grubdrop';
   return 'hub';
 }
 
@@ -1337,6 +1408,7 @@ function makeGameDeps() {
     getAuthContext, postRewardClaim, getServerWalletTotal, syncServerWallet,
     rewardOverlay, rewardTitle, rewardBadge, rewardText, rewardBoxes,
     rewardResult, rewardContinueBtn, hideRewardOverlay, showRewardOverlay, buildRewardBoxes,
+    GAME_REWARD_SCALES, balanceGameReward,
     Sound, updateGatewayHint, updateRouteForView, routeToInitialView, showView, gameLaunchCopy,
     getLaunchModalParts, showLaunchModal, hideLaunchModal, runPendingLaunch, wireLaunchModalEvents,
     renderBoardList, renderHubBoards, nextGridStep, pathDistance, window, document, localStorage,

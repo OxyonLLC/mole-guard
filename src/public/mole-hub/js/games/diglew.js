@@ -477,7 +477,8 @@
           const cleanBonus = run.stats.hits === 0 ? 0.5 : 0;
           const perfectBonus = run.stats.hits === 0 ? Number((0.5 + Math.min(run.stage, 5) * 0.12).toFixed(2)) : 0;
           const rockBonus = run.stats.rocksBroken * 0.2;
-          const baseReward = Number(((checkpointReward + wormBonus + gemBonus + coinBonus + distanceBonus + cleanBonus + perfectBonus + rockBonus) * effects.rewardScale * gradeBonus).toFixed(2));
+          const rawBaseReward = Number(((checkpointReward + wormBonus + gemBonus + coinBonus + distanceBonus + cleanBonus + perfectBonus + rockBonus) * effects.rewardScale * gradeBonus).toFixed(2));
+          const baseReward = balanceGameReward('diglew', rawBaseReward);
           const boxes = buildRewardBoxes(); pendingDiglewReward = true;
           showRewardOverlay({
             title: 'DigLEW ✨ Road Checkpoint Reward', badge: `${run.checkpoint}m reached`,
@@ -493,8 +494,8 @@
               board.sort((a, b) => b.score - a.score); board = board.slice(0, 12); saveAll(); renderHubBoards(); renderAll(); draw();
               const claimResponse = await postRewardClaim({
                 game: 'diglew', roundKey: `road-${claimToken}`, roundLabel: `DigLEW road ${run.stage} ${run.checkpoint}m checkpoint ${progress.totalRuns}`,
-                baseReward, multiplier: box.multiplier, payout,
-                meta: { round: run.stage, distance, checkpoint: run.checkpoint, coins: run.stats.coins, worms: run.stats.worms, gems: run.stats.gems, hits: run.stats.hits, dashes: run.stats.dashes, rocksBroken: run.stats.rocksBroken, score },
+                baseReward: rawBaseReward, multiplier: box.multiplier, payout,
+                meta: { round: run.stage, distance, checkpoint: run.checkpoint, coins: run.stats.coins, worms: run.stats.worms, gems: run.stats.gems, hits: run.stats.hits, dashes: run.stats.dashes, rocksBroken: run.stats.rocksBroken, score, rawBaseReward },
               });
               if (claimResponse?.ok) return `Multiplier revealed: <strong>${box.multiplier}x</strong><br>You earned <strong>${payout.toFixed(2)} WinLEW</strong> in-app.<br>Wallet total: <strong>${walletTotal.toFixed(2)} WinLEW</strong>.<br><span class="muted">Saved to your profile history.</span>`;
               return `Multiplier revealed: <strong>${box.multiplier}x</strong><br>You earned <strong>${payout.toFixed(2)} WinLEW</strong> in-app.<br>Wallet total: <strong>${walletTotal.toFixed(2)} WinLEW</strong>.`;

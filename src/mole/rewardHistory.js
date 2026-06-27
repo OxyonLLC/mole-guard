@@ -154,16 +154,31 @@ export async function getRewardSummary(discordUserId) {
   const rows = await listRewardClaims(discordUserId, 250);
   const byGame = {};
   let total = 0;
+  let paidPayout = 0;
+  let pendingPayout = 0;
+  let paidClaims = 0;
+  let pendingClaims = 0;
   for (const row of rows) {
     const game = String(row.game || "unknown");
     byGame[game] ||= { game, claims: 0, payout: 0 };
     byGame[game].claims += 1;
     byGame[game].payout += Number(row.payout || 0);
     total += Number(row.payout || 0);
+    if (row.paid === true) {
+      paidPayout += Number(row.payout || 0);
+      paidClaims += 1;
+    } else {
+      pendingPayout += Number(row.payout || 0);
+      pendingClaims += 1;
+    }
   }
   return {
     totalClaims: rows.length,
     totalPayout: Number(total.toFixed(2)),
+    paidClaims,
+    paidPayout: Number(paidPayout.toFixed(2)),
+    pendingClaims,
+    pendingPayout: Number(pendingPayout.toFixed(2)),
     byGame: Object.values(byGame).sort((a, b) => b.payout - a.payout),
   };
 }

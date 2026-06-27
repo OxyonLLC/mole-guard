@@ -13,7 +13,10 @@ function rolesFromFlags(flags = {}) {
 }
 
 function getGamingHubUrl(cfg) {
-  return cfg.GAMING_HUB_URL || `${cfg.SITE_BASE_URL.replace(/\/$/, "")}/gaming-hub/`;
+  const configured = cfg.GAMING_HUB_URL || `${cfg.SITE_BASE_URL.replace(/\/$/, "")}/mole-hub/`;
+  // Existing deployments may still carry the previous value in an untracked
+  // .env file. Migrate that value in memory so a git pull is enough.
+  return String(configured).replace(/\/gaming-hub\/?$/i, "/mole-hub/");
 }
 
 async function apiJson(url, body) {
