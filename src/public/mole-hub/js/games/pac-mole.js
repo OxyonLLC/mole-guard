@@ -1017,7 +1017,7 @@ function normalizeTemplate(rows) {
       text: `Pick one reward box and reveal your bonus.<br><br>Level ${state.num} base reward is <strong>${baseReward} WinLEW</strong>. Choose one box to reveal your bonus multiplier.`,
       boxes,
       continueLabel: state.num < 20 ? '➡️ Next Round' : 'Restart Campaign',
-      onPick: async (box) => {
+      onPick: (box) => {
         const payout = Number((baseReward * box.multiplier).toFixed(2));
         const walletTotal = addWallet(payout);
         claimState[claimKey] = Date.now();
@@ -1029,7 +1029,7 @@ function normalizeTemplate(rows) {
         renderHubBoards();
         renderAll();
 
-        const claimResponse = await postRewardClaim({
+        const sync = postRewardClaim({
           game: 'pacmole',
           roundKey: `level-${state.num}-${claimToken}`,
           roundLabel: `Pac-Mole Level ${state.num}`,
@@ -1046,11 +1046,10 @@ function normalizeTemplate(rows) {
           },
         });
 
-        if (claimResponse?.ok) {
-          return `Multiplier revealed: <strong>${box.multiplier}x</strong><br>You earned <strong>${payout.toFixed(2)} WinLEW</strong> in-app.<br>Wallet total: <strong>${walletTotal.toFixed(2)} WinLEW</strong>.<br><span class="muted">Saved to your profile history.</span>`;
-        }
-
-        return `Multiplier revealed: <strong>${box.multiplier}x</strong><br>You earned <strong>${payout.toFixed(2)} WinLEW</strong> in-app.<br>Wallet total: <strong>${walletTotal.toFixed(2)} WinLEW</strong>.`;
+        return {
+          immediate: `Multiplier revealed: <strong>${box.multiplier}x</strong><br>You earned <strong>${payout.toFixed(2)} WinLEW</strong> in-app.<br>Wallet total: <strong>${walletTotal.toFixed(2)} WinLEW</strong>.`,
+          sync,
+        };
       },
       onContinue: advance
     });

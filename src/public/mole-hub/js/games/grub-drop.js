@@ -204,10 +204,10 @@
             text: `You scored <strong>${state.score}</strong>${cleared ? ` <span class="muted">(+${CLEAR_BONUS} clear bonus)</span>` : ''}.<br>Best combo: <strong>x${state.bestCombo}</strong> over ${state.moves} pops.<br><br>Base payout: <strong>${baseReward.toFixed(2)} WinLEW</strong>. Pick a reward box.`,
             boxes,
             continueLabel: 'Play again',
-            onPick: async (box) => {
+            onPick: (box) => {
               const payout = Number((baseReward * Number(box.multiplier || 1)).toFixed(2));
               const walletTotal = addWallet(payout);
-              const remote = await Promise.resolve(postRewardClaim({
+              const sync = postRewardClaim({
                 game: 'grubdrop',
                 roundKey: `session-${token}`,
                 roundLabel: `Grub Drop session — ${state.score} pts`,
@@ -215,9 +215,11 @@
                 multiplier: box.multiplier,
                 payout,
                 meta: { score: state.score, bestCombo: state.bestCombo, moves: state.moves, cleared, rawBaseReward },
-              }));
-              const saved = remote && remote.ok ? '<br><span class="muted">Saved to your profile history.</span>' : '';
-              return `Multiplier revealed: <strong>${box.multiplier}x</strong><br>You earned <strong>${payout.toFixed(2)} WinLEW</strong>.<br>Wallet total: <strong>${walletTotal.toFixed(2)} WinLEW</strong>.${saved}`;
+              });
+              return {
+                immediate: `Multiplier revealed: <strong>${box.multiplier}x</strong><br>You earned <strong>${payout.toFixed(2)} WinLEW</strong>.<br>Wallet total: <strong>${walletTotal.toFixed(2)} WinLEW</strong>.`,
+                sync,
+              };
             },
             onContinue: () => { start(); },
           });

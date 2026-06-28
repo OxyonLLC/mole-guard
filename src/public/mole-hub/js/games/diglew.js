@@ -484,7 +484,7 @@
             title: 'DigLEW ✨ Road Checkpoint Reward', badge: `${run.checkpoint}m reached`,
             text: `You reached the <strong>Round ${run.stage} • ${run.checkpoint}m checkpoint</strong> with <strong>Grade ${grade}</strong>.<br><br>Base reward: <strong>${baseReward.toFixed(2)} WinLEW</strong>${perfectBonus ? `<br><strong>Perfect Road Bonus:</strong> +${perfectBonus.toFixed(2)} base` : ''}<br><span class="muted">Coins ${run.stats.coins} • Worms ${run.stats.worms} • Gems ${run.stats.gems} • Rocks ${run.stats.rocksBroken} • Hits ${run.stats.hits} • Best combo ${run.bestCombo || run.combo || 0}</span>`,
             boxes, continueLabel: '➡️ Start Next Run',
-            onPick: async (box) => {
+            onPick: (box) => {
               const payout = Number((baseReward * box.multiplier).toFixed(2));
               const walletTotal = addWallet(payout); renderWalletDisplays();
               const wormGain = run.stats.worms + Math.max(2, Math.floor(run.stats.coins / 8)) + run.stats.gems;
@@ -492,13 +492,15 @@
               progress.bestDistance = Math.max(progress.bestDistance, distance); progress.bestScore = Math.max(progress.bestScore, score);
               board.push({ score, distance, checkpoint: run.checkpoint, round: run.stage, coins: run.stats.coins, worms: run.stats.worms, gems: run.stats.gems, hits: run.stats.hits, dashes: run.stats.dashes, rocks: run.stats.rocksBroken, payout, multiplier: box.multiplier });
               board.sort((a, b) => b.score - a.score); board = board.slice(0, 12); saveAll(); renderHubBoards(); renderAll(); draw();
-              const claimResponse = await postRewardClaim({
+              const sync = postRewardClaim({
                 game: 'diglew', roundKey: `road-${claimToken}`, roundLabel: `DigLEW road ${run.stage} ${run.checkpoint}m checkpoint ${progress.totalRuns}`,
                 baseReward: rawBaseReward, multiplier: box.multiplier, payout,
                 meta: { round: run.stage, distance, checkpoint: run.checkpoint, coins: run.stats.coins, worms: run.stats.worms, gems: run.stats.gems, hits: run.stats.hits, dashes: run.stats.dashes, rocksBroken: run.stats.rocksBroken, score, rawBaseReward },
               });
-              if (claimResponse?.ok) return `Multiplier revealed: <strong>${box.multiplier}x</strong><br>You earned <strong>${payout.toFixed(2)} WinLEW</strong> in-app.<br>Wallet total: <strong>${walletTotal.toFixed(2)} WinLEW</strong>.<br><span class="muted">Saved to your profile history.</span>`;
-              return `Multiplier revealed: <strong>${box.multiplier}x</strong><br>You earned <strong>${payout.toFixed(2)} WinLEW</strong> in-app.<br>Wallet total: <strong>${walletTotal.toFixed(2)} WinLEW</strong>.`;
+              return {
+                immediate: `Multiplier revealed: <strong>${box.multiplier}x</strong><br>You earned <strong>${payout.toFixed(2)} WinLEW</strong> in-app.<br>Wallet total: <strong>${walletTotal.toFixed(2)} WinLEW</strong>.`,
+                sync,
+              };
             },
             onContinue: () => { pendingDiglewReward = null; startRun(); },
           });

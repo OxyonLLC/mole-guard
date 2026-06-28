@@ -792,12 +792,12 @@
       text: `Lew cleared all 6 waves and recovered the stash.<br><br>Round Rank: <strong>${rankInfo.rank}</strong>${rankInfo.bonus ? ` • Rank bonus +${Math.round(rankInfo.bonus * 100)}%` : ''}<br>Best combo: <strong>${state.bestCombo}</strong> • Damage taken: <strong>${state.damageTaken}</strong>${state.bossDefeated ? `<br>Bosses defeated: <strong>${state.bossDefeated}</strong>` : ''}<br><br>Base payout: <strong>${baseReward.toFixed(2)} WinLEW</strong>. Pick a reward box, then continue into Round ${state.round + 1}.`,
       boxes,
       continueLabel: `Continue to Round ${state.round + 1}`,
-      onPick: async (box) => {
+      onPick: (box) => {
         const payout = Number((baseReward * Number(box.multiplier || 1)).toFixed(2));
         state.totalPayout = Number((state.totalPayout + payout).toFixed(2));
         const walletTotal = addWallet(payout);
         renderAll();
-        const remote = await Promise.resolve(postRewardClaim({
+        const sync = postRewardClaim({
           game: 'burrowblaster',
           // Server-validated claim shape (recomputes payout = baseReward * multiplier);
           // without roundKey/baseReward/multiplier the claim was rejected + never saved.
@@ -816,11 +816,11 @@
             damageTaken: state.damageTaken,
             rawBaseReward,
           },
-        }));
-        if (remote?.ok) {
-          return `Multiplier revealed: <strong>${box.multiplier}x</strong><br>You earned <strong>${payout.toFixed(2)} WinLEW</strong> for clearing Round ${state.round}.<br>Wallet total: <strong>${walletTotal.toFixed(2)} WinLEW</strong>.<br><span class="muted">Saved to your profile history.</span>`;
-        }
-        return `Multiplier revealed: <strong>${box.multiplier}x</strong><br>You earned <strong>${payout.toFixed(2)} WinLEW</strong> for clearing Round ${state.round}.<br>Wallet total: <strong>${walletTotal.toFixed(2)} WinLEW</strong>.`;
+        });
+        return {
+          immediate: `Multiplier revealed: <strong>${box.multiplier}x</strong><br>You earned <strong>${payout.toFixed(2)} WinLEW</strong> for clearing Round ${state.round}.<br>Wallet total: <strong>${walletTotal.toFixed(2)} WinLEW</strong>.`,
+          sync,
+        };
       },
       onContinue: continueToNextRound,
     });

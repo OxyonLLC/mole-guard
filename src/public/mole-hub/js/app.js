@@ -1,7 +1,9 @@
 
 const HUB_API_BASE = (() => {
-  const configured = window.WINLEW_API_BASE || document.documentElement.getAttribute('data-api-base') || '';
   const onSharedHost = /^(?:www\.)?winlew\.co$/i.test(window.location.hostname || '');
+  const configured = window.WINLEW_API_BASE
+    || document.documentElement.getAttribute('data-api-base')
+    || (onSharedHost ? '/verify/api-proxy.php' : '');
   // The Node service owns /api directly. Only winlew.co shared hosting needs
   // the PHP bridge unless an explicit runtime override is supplied.
   if (!window.WINLEW_API_BASE && !onSharedHost) return '';
@@ -760,7 +762,10 @@ function hideRewardOverlay() {
   rewardContinueBtn.classList.add('hidden');
   rewardContinueBtn.onclick = null;
 }
+let rewardOverlayVersion = 0;
+
 function showRewardOverlay({ title, badge = 'Reward reveal', text, boxes = [], onPick, continueLabel = 'Continue', onContinue }) {
+  const overlayVersion = ++rewardOverlayVersion;
   rewardTitle.textContent = title;
   rewardBadge.textContent = badge;
   rewardText.innerHTML = text;
@@ -797,6 +802,21 @@ function showRewardOverlay({ title, badge = 'Reward reveal', text, boxes = [], o
     };
   };
 
+  const finishProfileSync = (syncPromise) => {
+    Promise.resolve(syncPromise).then((remote) => {
+      if (overlayVersion !== rewardOverlayVersion) return;
+      const syncStatus = rewardResult.querySelector('[data-reward-sync]');
+      if (!syncStatus) return;
+      syncStatus.textContent = remote?.ok
+        ? 'Saved to your profile history.'
+        : 'Saved locally. Profile sync is pending.';
+    }).catch(() => {
+      if (overlayVersion !== rewardOverlayVersion) return;
+      const syncStatus = rewardResult.querySelector('[data-reward-sync]');
+      if (syncStatus) syncStatus.textContent = 'Saved locally. Profile sync is pending.';
+    });
+  };
+
   if (!boxes.length) {
     reveal(text);
     return;
@@ -813,8 +833,13 @@ function showRewardOverlay({ title, badge = 'Reward reveal', text, boxes = [], o
       rewardResult.innerHTML = '✨ Revealing your reward...';
       rewardResult.classList.remove('hidden');
       try {
-        const resultText = onPick ? await Promise.resolve(onPick(box, idx)) : `${box.multiplier || 1}x`;
-        reveal(resultText);
+        const picked = onPick ? onPick(box, idx) : `${box.multiplier || 1}x`;
+        if (picked && typeof picked === 'object' && 'immediate' in picked) {
+          reveal(`${picked.immediate}<br><span class="muted" data-reward-sync>Saving to your profile...</span>`);
+          if (picked.sync) finishProfileSync(picked.sync);
+          return;
+        }
+        reveal(await Promise.resolve(picked));
       } catch (error) {
         reveal(`⚠️ Reward reveal failed.<br><span class="muted">${String(error?.message || 'Please try the next round.')}</span>`);
       }
