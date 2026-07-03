@@ -3,10 +3,8 @@ import path from 'path';
 
 const checks = [
   ['root env', '.env'],
-  ['faucet env', 'src/faucet/.env'],
   ['quiz env', 'src/quiz/.env'],
   ['mole entry', 'src/index.js'],
-  ['faucet entry', 'src/faucet/bot.js'],
   ['quiz entry', 'src/quiz/index.js'],
   ['watchdog entry', 'src/watchdog/index.js'],
   ['public entry', 'src/public-server.js'],
@@ -33,4 +31,4 @@ if (failed) {
   console.log('\nAll core files are present.');
 }
 
-console.log('ℹ️ start:all launches Mole + Faucet + Quiz + Watchdog. Public server stays separate on port 8788 by default.');
+console.log('ℹ️ start:all launches only WinLEW-owned services. GeoAgora and GeoHackers run from their own repositories.');

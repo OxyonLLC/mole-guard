@@ -1219,6 +1219,32 @@ export async function startWeb() {
     })
   );
 
+  // GeoHackers runs as its own stack on the same PC. WinLEW remains the only
+  // ngrok owner and publishes narrow routes to GeoHackers' distinct local ports.
+  // These proxies must run before express.json so POST bodies remain streamable.
+  const geoHackersApiTarget = String(process.env.GEOHACKERS_API_LOCAL_URL || 'http://127.0.0.1:8791').trim();
+  const geoHackersVerifyTarget = String(process.env.GEOHACKERS_VERIFY_LOCAL_URL || 'http://127.0.0.1:8793').trim();
+  app.use(
+    '/geohackers-api',
+    createProxyMiddleware({
+      target: geoHackersApiTarget,
+      changeOrigin: false,
+      pathRewrite: { '^/geohackers-api': '' },
+      ws: true,
+      logLevel: 'warn',
+    }),
+  );
+  app.use(
+    '/geohackers-verify',
+    createProxyMiddleware({
+      target: geoHackersVerifyTarget,
+      changeOrigin: false,
+      pathRewrite: { '^/geohackers-verify': '' },
+      ws: true,
+      logLevel: 'warn',
+    }),
+  );
+
   app.use(express.json({ limit: "250kb" }));
 
   const geoAgoraApiTarget = String(process.env.GEOAGORA_API_LOCAL_URL || 'http://127.0.0.1:3001').trim();
@@ -1234,6 +1260,49 @@ export async function startWeb() {
         proxyReq.setHeader('ngrok-skip-browser-warning', 'true');
       },
     })
+  );
+
+  // Keep one ngrok owner. Remote services (including the GeoAgora Discord bot)
+  // reach Watchdog through the existing public web tunnel instead of launching
+  // a competing ngrok session for port 8790.
+  const watchdogLocalUrl = String(process.env.WATCHDOG_LOCAL_URL || 'http://127.0.0.1:8790')
+    .trim()
+    .replace(/\/+$/, '');
+
+  async function relayWatchdogRequest(req, res, pathname) {
+    const controller = new AbortController();
+    const timeout = setTimeout(() => controller.abort(), 8_000);
+    try {
+      const upstream = await fetch(`${watchdogLocalUrl}${pathname}`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: String(req.headers.authorization || ''),
+        },
+        body: JSON.stringify(req.body || {}),
+        signal: controller.signal,
+      });
+      const body = await upstream.text();
+      const contentType = upstream.headers.get('content-type');
+      if (contentType) res.setHeader('Content-Type', contentType);
+      return res.status(upstream.status).send(body);
+    } catch (error) {
+      const reason = error?.name === 'AbortError' ? 'watchdog_timeout' : 'watchdog_unavailable';
+      return res.status(502).json({ error: reason });
+    } finally {
+      clearTimeout(timeout);
+    }
+  }
+
+  app.post(
+    '/watchdog/heartbeat',
+    simpleRateLimit({ windowMs: 10_000, max: 120 }),
+    (req, res) => relayWatchdogRequest(req, res, '/heartbeat'),
+  );
+  app.post(
+    '/watchdog/event',
+    simpleRateLimit({ windowMs: 10_000, max: 60 }),
+    (req, res) => relayWatchdogRequest(req, res, '/event'),
   );
 
 
@@ -2172,5 +2241,8 @@ app.post("/api/profile/update", simpleRateLimit({ windowMs: 10_000, max: 30 }), 
   console.log(`📚 Configured bot services URL: ${cfg.BOT_SERVICES_URL}`);
   console.log(`📁 Serving static from: ${PUBLIC_DIR}`);
   console.log(`🧭 GeoAgora API proxy path: /geoagora-api -> ${geoAgoraApiTarget}`);
+  console.log(`🧭 GeoHackers API proxy path: /geohackers-api -> ${geoHackersApiTarget}`);
+  console.log(`🧭 GeoHackers verify proxy path: /geohackers-verify -> ${geoHackersVerifyTarget}`);
+  console.log(`🐕 Watchdog relay path: /watchdog -> ${watchdogLocalUrl}`);
 });
 }

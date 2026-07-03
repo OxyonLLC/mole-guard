@@ -43,7 +43,9 @@ yarn install
 ngrok http 8787 --domain=orthomorphic-laevorotatory-trista.ngrok-free.dev
 ```
 (The `NGROK_AUTHTOKEN` is already in `.env`.) Make sure **only one** tunnel points
-at that domain — kill the old PC's tunnel.
+at that domain — kill the old PC's tunnel. WinLEW owns this tunnel. GeoAgora must
+not start ngrok; it sends Watchdog heartbeats through
+`https://orthomorphic-laevorotatory-trista.ngrok-free.dev/watchdog`.
 
 ## 5. CUT OVER — stop v2 first
 On the old PC, stop every v2 process (bots + web + workers). Confirm the old
@@ -53,9 +55,9 @@ Discord bots show **offline** before continuing.
 ```
 yarn start:all
 ```
-`start:all` runs `node src/runner.js all`, which spawns **every** service:
-`mole, faucet, quiz, quizpayouts, gamepayouts, watchdog, public, geoagora`
-(geoagora only if `GEOAGORA_BOT_ENABLED=true` + token). Run individual ones with
+`start:all` runs `node src/runner.js all`, which spawns the WinLEW services:
+`mole, quiz, quizpayouts, gamepayouts, watchdog, public`. GeoAgora and GeoHackers
+are started only from their own repositories. Run individual WinLEW services with
 `node src/runner.js <name>` (e.g. `node src/runner.js gamepayouts`).
 
 ## 7. Go live (flip the switches when ready)
@@ -85,10 +87,8 @@ In `.env`, then restart the affected service:
 | service       | entry                          | env file        |
 |---------------|--------------------------------|-----------------|
 | mole          | src/index.js                   | .env            |
-| faucet        | src/faucet/bot.js              | src/faucet/.env |
 | quiz          | src/quiz/index.js              | src/quiz/.env   |
 | quizpayouts   | src/quiz/payout-worker.js      | src/quiz/.env   |
 | gamepayouts   | src/games/payout-worker.js     | .env            |
 | watchdog      | src/watchdog/index.js          | .env            |
 | public        | src/public-server.js           | .env            |
-| geoagora      | src/geoagora/index.js          | .env            |

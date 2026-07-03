@@ -33,6 +33,8 @@ const schema = z.object({
   WATCHDOG_PRESENCE_GUILD_ID: z.string().optional(),
   WATCHDOG_PRESENCE_USER_ID: z.string().optional(),
   WATCHDOG_PRESENCE_USER_TAG: z.string().optional(),
+  WATCHDOG_PRESENCE_USER_IDS: z.string().default(''),
+  WATCHDOG_PRESENCE_USER_TAGS: z.string().default(''),
   WATCHDOG_PRESENCE_LOG_CHANNEL_ID: z.string().optional(),
   WATCHDOG_AUDIT_ENABLED: z.coerce.boolean().default(true),
   WATCHDOG_AUDIT_CHANNEL_ID: z.string().optional(),
@@ -87,6 +89,7 @@ function defaultState() {
       userId: null,
       status: 'unknown',
     },
+    watchedPresences: {},
     audit: {
       duplicate_wallet_fingerprint: '',
       duplicate_wallet_count: 0,
@@ -109,6 +112,16 @@ function normalizeState(raw) {
           ...raw.watchedPresence,
         }
       : { userId: null, status: 'unknown' },
+    watchedPresences: raw?.watchedPresences && typeof raw.watchedPresences === 'object'
+      ? raw.watchedPresences
+      : raw?.watchedPresence?.userId
+        ? {
+            [raw.watchedPresence.userId]: {
+              status: raw.watchedPresence.status || 'unknown',
+              label: raw.watchedPresence.userId,
+            },
+          }
+        : {},
     audit: raw?.audit && typeof raw.audit === 'object'
       ? {
           duplicate_wallet_fingerprint: '',
@@ -838,7 +851,12 @@ async function main() {
   const trustedRoleIds = parseCsvSet(cfg.WATCHDOG_SECURITY_TRUSTED_ROLE_IDS);
   const watchedAuditBotTags = parseCsvSet(cfg.WATCHDOG_AUDIT_BOT_TAGS);
   const watchedAuditBotUserIds = parseCsvSet(cfg.WATCHDOG_AUDIT_BOT_USER_IDS);
-  let watchedPresenceUserId = String(cfg.WATCHDOG_PRESENCE_USER_ID || '').trim() || null;
+  const watchedPresenceUserIds = parseCsvSet(cfg.WATCHDOG_PRESENCE_USER_IDS);
+  const watchedPresenceTags = parseCsvSet(cfg.WATCHDOG_PRESENCE_USER_TAGS);
+  const legacyPresenceUserId = String(cfg.WATCHDOG_PRESENCE_USER_ID || '').trim();
+  const legacyPresenceUserTag = String(cfg.WATCHDOG_PRESENCE_USER_TAG || '').trim();
+  if (legacyPresenceUserId) watchedPresenceUserIds.add(legacyPresenceUserId);
+  if (legacyPresenceUserTag) watchedPresenceTags.add(legacyPresenceUserTag);
   let duplicateAuditRunning = false;
   let auditConnection = null;
 
@@ -1081,41 +1099,50 @@ When debugging logs, focus on likely cause, safest fix, and next command to run.
     }
   }
 
-  async function resolveWatchedPresenceMember() {
+  async function resolveWatchedPresenceMembers() {
     const guildId = String(cfg.WATCHDOG_PRESENCE_GUILD_ID || process.env.DISCORD_GUILD_ID || '').trim();
-    if (!guildId) return null;
+    if (!guildId) return [];
 
     const guild = await client.guilds.fetch(guildId).catch(() => null);
-    if (!guild) return null;
+    if (!guild) return [];
 
-    if (watchedPresenceUserId) {
-      return guild.members.fetch(watchedPresenceUserId).catch(() => null);
+    const membersById = new Map();
+
+    for (const userId of watchedPresenceUserIds) {
+      const member = await guild.members.fetch(userId).catch(() => null);
+      if (member) membersById.set(member.id, member);
     }
 
-    const targetTag = String(cfg.WATCHDOG_PRESENCE_USER_TAG || '').trim();
-    if (!targetTag) return null;
+    for (const targetTag of watchedPresenceTags) {
+      const query = targetTag.split('#')[0];
+      const matches = await guild.members.search({ query, limit: 10 }).catch(() => null);
+      const member = matches?.find((item) => item.user?.tag === targetTag || item.user?.username === targetTag);
+      if (member) {
+        watchedPresenceUserIds.add(member.id);
+        membersById.set(member.id, member);
+      }
+    }
 
-    const query = targetTag.split('#')[0];
-    const matches = await guild.members.search({ query, limit: 10 }).catch(() => null);
-    const member = matches?.find((item) => item.user?.tag === targetTag);
-    if (member) watchedPresenceUserId = member.id;
-    return member || null;
+    return [...membersById.values()];
   }
 
-  async function primeWatchedPresence() {
-    const member = await resolveWatchedPresenceMember();
-    if (!member) {
-      if (cfg.WATCHDOG_PRESENCE_USER_ID || cfg.WATCHDOG_PRESENCE_USER_TAG) {
-        console.warn('[WATCHDOG][PRESENCE] Could not resolve watched member.');
+  async function primeWatchedPresences() {
+    const members = await resolveWatchedPresenceMembers();
+    if (!members.length) {
+      if (watchedPresenceUserIds.size || watchedPresenceTags.size) {
+        console.warn('[WATCHDOG][PRESENCE] Could not resolve any watched members.');
       }
       return;
     }
 
-    watchedPresenceUserId = member.id;
-    state.watchedPresence.userId = member.id;
-    state.watchedPresence.status = bucketPresenceStatus(member.presence?.status);
+    for (const member of members) {
+      state.watchedPresences[member.id] = {
+        label: member.user.tag,
+        status: bucketPresenceStatus(member.presence?.status),
+      };
+      console.log(`[WATCHDOG][PRESENCE] Watching ${member.user.tag} (${member.id})`);
+    }
     saveState(state);
-    console.log(`[WATCHDOG][PRESENCE] Watching ${member.user.tag} (${member.id})`);
   }
 
   async function resolveTargetMessage(commandMessage) {
@@ -1573,17 +1600,22 @@ When debugging logs, focus on likely cause, safest fix, and next command to run.
 
   client.on('presenceUpdate', async (oldPresence, newPresence) => {
     const candidateUserId = newPresence?.userId || oldPresence?.userId;
-    if (!candidateUserId || !watchedPresenceUserId || candidateUserId !== watchedPresenceUserId) return;
+    if (!candidateUserId || !watchedPresenceUserIds.has(candidateUserId)) return;
 
-    const before = bucketPresenceStatus(oldPresence?.status || state.watchedPresence.status);
+    const current = state.watchedPresences[candidateUserId] || {};
+    const before = bucketPresenceStatus(oldPresence?.status || current.status);
     const after = bucketPresenceStatus(newPresence?.status);
     if (before === after) return;
 
-    state.watchedPresence.userId = watchedPresenceUserId;
-    state.watchedPresence.status = after;
+    const label = String(
+      newPresence?.user?.tag
+      || oldPresence?.user?.tag
+      || current.label
+      || candidateUserId,
+    );
+    state.watchedPresences[candidateUserId] = { label, status: after };
     saveState(state);
 
-    const label = String(cfg.WATCHDOG_PRESENCE_USER_TAG || newPresence?.user?.tag || oldPresence?.user?.tag || watchedPresenceUserId);
     const detail = newPresence?.status && after === 'online' ? ` (${newPresence.status})` : '';
     const text = after === 'online'
       ? `🟢 **PRESENCE** — \`${label}\` came online${detail}.`
@@ -1591,7 +1623,7 @@ When debugging logs, focus on likely cause, safest fix, and next command to run.
     await presenceLogChannel?.send(text).catch(console.error);
   });
 
-  await primeWatchedPresence();
+  await primeWatchedPresences();
   await runDuplicateWalletAudit('startup');
 
   async function sendAlert(type, service, rec, extra) {

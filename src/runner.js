@@ -4,24 +4,12 @@ import fs from 'fs';
 
 const SERVICES = {
   mole: { label: 'mole', entry: 'src/index.js', envFile: '.env' },
-  faucet: { label: 'faucet', entry: 'src/faucet/bot.js', envFile: 'src/faucet/.env' },
   quiz: { label: 'quiz', entry: 'src/quiz/index.js', envFile: 'src/quiz/.env' },
   quizpayouts: { label: 'quiz-payouts', entry: 'src/quiz/payout-worker.js', envFile: 'src/quiz/.env' },
   gamepayouts: { label: 'game-payouts', entry: 'src/games/payout-worker.js', envFile: '.env' },
   watchdog: { label: 'watchdog', entry: 'src/watchdog/index.js', envFile: '.env' },
   public: { label: 'public', entry: 'src/public-server.js', envFile: '.env' },
-  geoagora: { label: 'geoagora', entry: 'src/geoagora/index.js', envFile: '.env' },
 };
-
-
-function isTruthy(value) {
-  return ['1', 'true', 'yes', 'on'].includes(String(value || '').trim().toLowerCase())
-}
-
-function shouldSpawnService(key, env) {
-  if (key !== 'geoagora') return true
-  return isTruthy(env.GEOAGORA_BOT_ENABLED) && Boolean(String(env.GEOAGORA_DISCORD_BOT_TOKEN || '').trim())
-}
 function parseDotEnv(contents) {
   const out = {};
   for (const line of contents.split(/\r?\n/)) {
@@ -63,11 +51,6 @@ function spawnService(key) {
   const fileEnv = loadEnvFile(absEnvFile);
   const childEnv = { ...process.env, ...rootEnv, ...fileEnv };
 
-  if (!shouldSpawnService(key, childEnv)) {
-    console.log(`[runner] skipping ${svc.label} (disabled or missing token)`);
-    return null;
-  }
-
   const child = spawn(process.execPath, [relEntry], {
     cwd,
     stdio: 'inherit',
@@ -90,12 +73,10 @@ function usage() {
   console.log(`Usage:
   node src/runner.js all
   node src/runner.js mole
-  node src/runner.js faucet
   node src/runner.js quiz
   node src/runner.js quizpayouts
   node src/runner.js watchdog
   node src/runner.js public
-  node src/runner.js geoagora
 `);
 }
 

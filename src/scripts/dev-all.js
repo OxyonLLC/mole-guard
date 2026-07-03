@@ -83,12 +83,12 @@ if (NGROK_ENABLED) {
     ngrok.on('error', (err) => {
       console.error(`[dev:all] failed to start ngrok: ${err.message}`);
       console.error('[dev:all] install ngrok and/or add it to PATH, then retry, or set NGROK_ENABLED=false.');
-      shutdown(1);
+      console.error('[dev:all] WinLEW services are still running; only public tunnel access is unavailable.');
     });
     ngrok.on('exit', (code) => {
       if (!shuttingDown && code && code !== 0) {
         console.error(`[dev:all] ngrok exited with code ${code}`);
-        shutdown(code);
+        console.error('[dev:all] WinLEW services remain online. Restart only ngrok after fixing the tunnel issue.');
       }
     });
     children.push(ngrok);

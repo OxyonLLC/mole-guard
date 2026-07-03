@@ -5,7 +5,6 @@ import dotenv from 'dotenv';
 import { REST, Routes } from 'discord.js';
 import { commandData as moleCommandData } from './mole/commands.js';
 import quizCommandModule from './quiz/command-data.cjs';
-import { commandData as geoAgoraCommandData } from './geoagora/commands.js';
 
 const { commandData: quizCommandData = [] } = quizCommandModule;
 
@@ -77,19 +76,8 @@ async function main() {
     commandData: quizCommandData,
   });
 
-  if (rootEnv.GEOAGORA_DISCORD_BOT_TOKEN && rootEnv.GEOAGORA_DISCORD_CLIENT_ID) {
-    await registerTarget({
-      label: 'GeoAgora',
-      token: rootEnv.GEOAGORA_DISCORD_BOT_TOKEN,
-      clientId: rootEnv.GEOAGORA_DISCORD_CLIENT_ID,
-      guildId: rootEnv.GEOAGORA_DISCORD_GUILD_ID,
-      commandData: geoAgoraCommandData,
-    });
-  } else {
-    console.log('ℹ️ GeoAgora: skipping slash-command registration (missing GEOAGORA_DISCORD_BOT_TOKEN or GEOAGORA_DISCORD_CLIENT_ID).');
-  }
-
-  console.log('🎯 register-all complete. Mole Guard, Quiz / Utility, and GeoAgora are aligned with the current code.');
+  console.log('🎯 register-all complete. Mole Guard and Quiz / Utility are aligned with the current code.');
+  console.log('ℹ️ GeoAgora commands are owned and registered by the GeoAgora repository.');
 }
 
 main().catch((error) => {
