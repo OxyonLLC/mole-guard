@@ -4,7 +4,9 @@ import path from 'path';
 const checks = [
   ['root env', '.env'],
   ['quiz env', 'src/quiz/.env'],
+  ['faucet env', 'src/faucet/.env'],
   ['mole entry', 'src/index.js'],
+  ['faucet entry', 'src/faucet/bot.js'],
   ['quiz entry', 'src/quiz/index.js'],
   ['watchdog entry', 'src/watchdog/index.js'],
   ['public entry', 'src/public-server.js'],

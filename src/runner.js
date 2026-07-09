@@ -4,6 +4,7 @@ import fs from 'fs';
 
 const SERVICES = {
   mole: { label: 'mole', entry: 'src/index.js', envFile: '.env' },
+  faucet: { label: 'faucet', entry: 'src/faucet/bot.js', envFile: 'src/faucet/.env' },
   quiz: { label: 'quiz', entry: 'src/quiz/index.js', envFile: 'src/quiz/.env' },
   quizpayouts: { label: 'quiz-payouts', entry: 'src/quiz/payout-worker.js', envFile: 'src/quiz/.env' },
   gamepayouts: { label: 'game-payouts', entry: 'src/games/payout-worker.js', envFile: '.env' },
@@ -73,6 +74,7 @@ function usage() {
   console.log(`Usage:
   node src/runner.js all
   node src/runner.js mole
+  node src/runner.js faucet
   node src/runner.js quiz
   node src/runner.js quizpayouts
   node src/runner.js watchdog

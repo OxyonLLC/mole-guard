@@ -12,6 +12,7 @@
     "watchdog": "node src/watchdog/index.js",
     "start:all": "node src/runner.js all",
     "start:mole": "node src/runner.js mole",
+    "start:faucet": "node src/runner.js faucet",
     "dev:all": "node src/scripts/dev-all.js",
     "start:public": "node src/runner.js public",
     "start:quiz": "node src/runner.js quiz",
