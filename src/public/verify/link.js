@@ -160,7 +160,13 @@ function providerLabel(provider) {
 }
 
 function isMobileDevice() {
-  return /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent || "");
+  const ua = navigator.userAgent || "";
+  if (/Android|iPhone|iPad|iPod|Mobile/i.test(ua)) return true;
+  // iOS "Request Desktop Website" rewrites the UA to look like macOS Safari but
+  // can't fake touch hardware — a real Mac reports 0 touch points, a disguised
+  // iPhone/iPad still reports several.
+  if (/Macintosh/i.test(ua) && navigator.maxTouchPoints > 1) return true;
+  return false;
 }
 
 function currentBrowseUrl() {
@@ -185,6 +191,12 @@ function buildSolflareBrowseUrl(url = currentBrowseUrl()) {
   return `https://solflare.com/ul/v1/browse/${encodeURIComponent(url)}?ref=${encodeURIComponent(currentRefUrl())}`;
 }
 
+function buildGeoWalletBrowseUrl(url = currentBrowseUrl()) {
+  // Custom scheme registered by the GeoWallet mobile app; opens the URL inside
+  // GeoWallet's own in-app browser, which injects window.geowallet there.
+  return `geowallet://browse?url=${encodeURIComponent(url)}`;
+}
+
 async function copyText(value) {
   try {
     await navigator.clipboard.writeText(value);
@@ -205,6 +217,10 @@ async function copyText(value) {
 
 function openWalletBrowser(key) {
   const k = String(key || SELECTED_WALLET || "phantom").toLowerCase();
+  if (k === "geowallet") {
+    window.location.href = buildGeoWalletBrowseUrl();
+    return;
+  }
   if (k === "solflare") {
     window.location.href = buildSolflareBrowseUrl();
     return;
@@ -223,6 +239,9 @@ function openWalletBrowser(key) {
 }
 
 function wireMobileButtons() {
+  const geoWalletBtn = $("btnOpenGeoWallet");
+  if (geoWalletBtn) geoWalletBtn.addEventListener("click", () => openWalletBrowser("geowallet"));
+
   const phantomBtn = $("btnOpenPhantom");
   if (phantomBtn) phantomBtn.addEventListener("click", () => openWalletBrowser("phantom"));
 
@@ -250,7 +269,7 @@ let SELECTED_WALLET = "auto"; // default path favors the active wallet on this d
 
 function getInstructionHtml(key) {
   const k = String(key || "phantom").toLowerCase();
-  if (k === "geowallet") return "<strong>GeoWallet</strong><br/>Install the GeoWallet extension, then click <em>Connect</em>. GeoWallet will ask you to approve the connection and sign the verification message with your Solana address.";
+  if (k === "geowallet") return "<strong>GeoWallet</strong><br/>Desktop: use the GeoWallet extension if installed.<br/>Mobile: tap <em>Open in GeoWallet</em> so this verify page opens in GeoWallet's in-app browser.";
   if (k === "solflare") return "<strong>Solflare</strong><br/>Desktop: use the Solflare extension if installed.<br/>Mobile: tap <em>Open in Solflare</em> so this verify page opens in Solflare's in-app browser.";
   if (k === "jupiter") return "<strong>Jupiter Mobile</strong><br/>Use the desktop-to-phone QR or copy the verify link into Jupiter Mobile's browser/search, then connect and sign there.";
   if (k === "auto") return "<strong>Auto-detect</strong><br/>Best when you already have one wallet extension/browser provider active on this device.";
