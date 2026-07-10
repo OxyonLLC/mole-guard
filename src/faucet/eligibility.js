@@ -1,0 +1,144 @@
+// Shared faucet eligibility service — both the Discord adapter and the web
+// adapter call this through src/faucet/service.js so eligibility rules can
+// never drift between the two interfaces.
+
+import { PublicKey } from '@solana/web3.js';
+import { createRequire } from 'node:module';
+import { getSplBalance } from '../mole/solana.js';
+import { getFaucetConfig } from './config.js';
+import { getStatusForUser, getStatusForWallet } from './claimStore.js';
+
+const require = createRequire(import.meta.url);
+// src/quiz/wallets.js is CommonJS and already resolves the same wallet-link
+// files (wallet_links.json, linked_wallets.json, legacy registrations/
+// airdrops) with the same intent-priority fallback the old faucet used —
+// reused as-is rather than re-implementing wallet resolution a third time.
+const { getLinkedWallet } = require('../quiz/wallets.js');
+
+export const ELIGIBILITY_REASONS = Object.freeze({
+  NOT_ENABLED: 'not_enabled',
+  NO_WALLET: 'no_wallet',
+  INVALID_WALLET: 'invalid_wallet',
+  TREASURY_WALLET: 'treasury_wallet',
+  BELOW_HOLDER_MINIMUM: 'below_holder_minimum',
+  HOLDER_CHECK_UNAVAILABLE: 'holder_check_unavailable',
+  COOLDOWN: 'cooldown',
+  TREASURY_UNAVAILABLE: 'treasury_unavailable',
+});
+
+/**
+ * Validate and normalize a candidate wallet address. Never lowercases —
+ * base58 Solana addresses are case-sensitive. Returns the base58 string or
+ * throws.
+ */
+export function normalizeWalletAddress(candidate) {
+  const trimmed = String(candidate || '').trim();
+  if (!trimmed) throw new Error('wallet_empty');
+  let pk;
+  try {
+    pk = new PublicKey(trimmed);
+  } catch {
+    throw new Error('wallet_not_base58');
+  }
+  return pk.toBase58();
+}
+
+/**
+ * Resolve the canonical faucet payout wallet for a Discord user. Does NOT
+ * accept a wallet from the caller — always the saved `faucet`-intent
+ * wallet (falling back through the same priority chain the old standalone
+ * faucet used). Returns `{address, source, updatedAt} | null`.
+ */
+export function resolveCanonicalFaucetWallet(discordUserId) {
+  const linked = getLinkedWallet(discordUserId, 'faucet');
+  if (!linked?.address) return null;
+  try {
+    return { address: normalizeWalletAddress(linked.address), source: linked.source, updatedAt: linked.updatedAt };
+  } catch {
+    return null; // saved record is malformed/unresolved — treated as "no wallet"
+  }
+}
+
+/**
+ * Full eligibility check for one identity. Self-send rejection uses
+ * `FAUCET_TREASURY_PUBKEY` (optional, see config.js) so this module never
+ * needs to load the treasury keypair itself — key material stays out of it
+ * entirely.
+ */
+export async function checkEligibility({ discordUserId, wallet }) {
+  const cfg = getFaucetConfig();
+
+  if (!cfg.enabled) {
+    return { eligible: false, reason: ELIGIBILITY_REASONS.NOT_ENABLED, wallet: null, balance: null, config: cfg, cooldown: null };
+  }
+
+  const resolved = wallet ? { address: wallet, source: 'provided', updatedAt: null } : resolveCanonicalFaucetWallet(discordUserId);
+  if (!resolved) {
+    return { eligible: false, reason: ELIGIBILITY_REASONS.NO_WALLET, wallet: null, balance: null, config: cfg, cooldown: null };
+  }
+
+  let normalizedAddress;
+  try {
+    normalizedAddress = normalizeWalletAddress(resolved.address);
+  } catch {
+    return { eligible: false, reason: ELIGIBILITY_REASONS.INVALID_WALLET, wallet: resolved, balance: null, config: cfg, cooldown: null };
+  }
+
+  if (cfg.treasuryPubkey && normalizedAddress === cfg.treasuryPubkey) {
+    return { eligible: false, reason: ELIGIBILITY_REASONS.TREASURY_WALLET, wallet: { ...resolved, address: normalizedAddress }, balance: null, config: cfg, cooldown: null };
+  }
+
+  if (!cfg.botKeypairPath) {
+    return { eligible: false, reason: ELIGIBILITY_REASONS.TREASURY_UNAVAILABLE, wallet: { ...resolved, address: normalizedAddress }, balance: null, config: cfg, cooldown: null };
+  }
+
+  let balance = null;
+  if (cfg.holderCheckEnabled) {
+    try {
+      balance = await getSplBalance(normalizedAddress, cfg.winlewMint);
+    } catch (err) {
+      // Fail closed: an RPC error is NOT the same as a zero balance.
+      return {
+        eligible: false,
+        reason: ELIGIBILITY_REASONS.HOLDER_CHECK_UNAVAILABLE,
+        wallet: { ...resolved, address: normalizedAddress },
+        balance: null,
+        config: cfg,
+        cooldown: null,
+        error: err?.message || 'rpc_error',
+      };
+    }
+    if (balance < cfg.minHolderBalance) {
+      return { eligible: false, reason: ELIGIBILITY_REASONS.BELOW_HOLDER_MINIMUM, wallet: { ...resolved, address: normalizedAddress }, balance, config: cfg, cooldown: null };
+    }
+  }
+
+  const [userStatus, walletStatus] = await Promise.all([
+    getStatusForUser(discordUserId),
+    getStatusForWallet(normalizedAddress),
+  ]);
+  const blockedStatus = userStatus.blocked ? userStatus : (walletStatus.blocked ? walletStatus : null);
+  if (blockedStatus) {
+    return {
+      eligible: false,
+      reason: ELIGIBILITY_REASONS.COOLDOWN,
+      wallet: { ...resolved, address: normalizedAddress },
+      balance,
+      config: cfg,
+      cooldown: {
+        blocked: true,
+        nextEligibleAt: blockedStatus.nextEligibleAt,
+        lastClaimSource: blockedStatus.lastClaim?.source || null,
+      },
+    };
+  }
+
+  return {
+    eligible: true,
+    reason: null,
+    wallet: { ...resolved, address: normalizedAddress },
+    balance,
+    config: cfg,
+    cooldown: { blocked: false, nextEligibleAt: null, lastClaimSource: null },
+  };
+}

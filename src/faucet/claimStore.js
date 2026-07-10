@@ -1,0 +1,588 @@
+// Atomic faucet claim reservation + ledger, shared by the Discord adapter
+// (src/faucet/bot.js) and the web adapter (src/mole/web.js's /api/faucet/*
+// routes) through src/faucet/service.js.
+//
+// The core invariant: before any token transfer, atomically reserve BOTH the
+// Discord user's cooldown entitlement and the normalized wallet's cooldown
+// entitlement. Exactly one of two concurrent competing requests may succeed,
+// regardless of whether they came from Discord, the website, or both at
+// once, and regardless of whether the Discord bot and the web server are
+// running as separate OS processes (they are — see src/runner.js).
+//
+// Two backends, same async interface:
+//   - Mongo (when MONGO_ENABLED/MONGO_URI is set): a `faucet_locks`
+//     collection with a unique index on `key`, reserved via a session
+//     transaction so a block on either key rolls back both. Safe across
+//     multiple hosts/processes.
+//   - File (local dev fallback): a single JSON file behind an
+//     exclusive-create lockfile (fs.openSync(path, 'wx')), the same pattern
+//     already proven in production by src/quiz/db.js's acquireLock/
+//     mutateDb. Safe across multiple processes on the SAME host/filesystem
+//     — NOT safe across multiple hosts. This is a real limitation, not a
+//     pretend one; see docs/faucet-web-expansion.md.
+
+import fs from 'node:fs';
+import path from 'node:path';
+import crypto from 'node:crypto';
+import { fileURLToPath } from 'node:url';
+import { isMongoEnabled, getMongoDb } from '../lib/mongo.js';
+
+const __dirname = path.dirname(fileURLToPath(import.meta.url));
+const DATA_DIR = path.join(__dirname, 'data');
+const STORE_FILE = path.join(DATA_DIR, 'claims_v3.json');
+const LOCK_FILE = `${STORE_FILE}.lock`;
+
+export const CLAIM_STATUSES = Object.freeze({
+  RESERVED: 'reserved',
+  PROCESSING: 'processing',
+  SUBMITTED: 'submitted',
+  CONFIRMED: 'confirmed',
+  KNOWN_FAILED: 'known_failed',
+  RECONCILING: 'reconciling',
+  ADMIN_RELEASED: 'administratively_released',
+});
+
+function sleepMs(ms) {
+  const sab = new SharedArrayBuffer(4);
+  Atomics.wait(new Int32Array(sab), 0, 0, ms);
+}
+
+function userKey(discordUserId) {
+  return `user:${String(discordUserId)}`;
+}
+function walletKey(wallet) {
+  return `wallet:${String(wallet)}`;
+}
+
+// ─────────────────────────── File-mode backend ─────────────────────────────
+
+function ensureDataDir() {
+  if (!fs.existsSync(DATA_DIR)) fs.mkdirSync(DATA_DIR, { recursive: true });
+}
+
+function acquireFileLock(timeoutMs = 5000) {
+  ensureDataDir();
+  const started = Date.now();
+  while (true) {
+    try {
+      return fs.openSync(LOCK_FILE, 'wx');
+    } catch (err) {
+      if (err.code !== 'EEXIST') throw err;
+      if (Date.now() - started > timeoutMs) throw new Error('faucet_claim_lock_timeout');
+      sleepMs(25);
+    }
+  }
+}
+
+function releaseFileLock(fd) {
+  try { if (typeof fd === 'number') fs.closeSync(fd); } catch {}
+  try { if (fs.existsSync(LOCK_FILE)) fs.unlinkSync(LOCK_FILE); } catch {}
+}
+
+function emptyStore() {
+  return { version: 3, claims: {}, locks: {}, requestIndex: {}, meta: { migratedV2At: null, migratedV2Counts: null } };
+}
+
+function readStoreUnlocked() {
+  ensureDataDir();
+  if (!fs.existsSync(STORE_FILE)) return emptyStore();
+  try {
+    const raw = JSON.parse(fs.readFileSync(STORE_FILE, 'utf8'));
+    return {
+      version: 3,
+      claims: raw.claims && typeof raw.claims === 'object' ? raw.claims : {},
+      locks: raw.locks && typeof raw.locks === 'object' ? raw.locks : {},
+      requestIndex: raw.requestIndex && typeof raw.requestIndex === 'object' ? raw.requestIndex : {},
+      meta: raw.meta && typeof raw.meta === 'object' ? raw.meta : { migratedV2At: null, migratedV2Counts: null },
+    };
+  } catch {
+    return emptyStore();
+  }
+}
+
+function writeStoreAtomic(store) {
+  ensureDataDir();
+  const tmp = `${STORE_FILE}.tmp-${process.pid}-${Date.now()}`;
+  fs.writeFileSync(tmp, JSON.stringify(store, null, 2));
+  fs.renameSync(tmp, STORE_FILE);
+}
+
+function mutateFileStore(mutator) {
+  const fd = acquireFileLock();
+  try {
+    const store = readStoreUnlocked();
+    const result = mutator(store);
+    writeStoreAtomic(store);
+    return result;
+  } finally {
+    releaseFileLock(fd);
+  }
+}
+
+function fileReserveClaim(params) {
+  return mutateFileStore((store) => {
+    const now = Date.now();
+
+    if (params.requestId && store.requestIndex[params.requestId]) {
+      const existingId = store.requestIndex[params.requestId];
+      const existing = store.claims[existingId];
+      if (existing) return { ok: true, replay: true, claim: { ...existing } };
+    }
+
+    const uKey = userKey(params.discordUserId);
+    const wKey = walletKey(params.wallet);
+
+    const userLock = store.locks[uKey];
+    if (userLock && Number(userLock.expiresAt) > now) {
+      const blockingClaim = store.claims[userLock.claimId];
+      return {
+        ok: false,
+        reason: 'cooldown',
+        blockedBy: 'user',
+        nextEligibleAt: Number(userLock.expiresAt),
+        lastClaimSource: blockingClaim?.source || null,
+      };
+    }
+    const walletLock = store.locks[wKey];
+    if (walletLock && Number(walletLock.expiresAt) > now) {
+      const blockingClaim = store.claims[walletLock.claimId];
+      return {
+        ok: false,
+        reason: 'cooldown',
+        blockedBy: 'wallet',
+        nextEligibleAt: Number(walletLock.expiresAt),
+        lastClaimSource: blockingClaim?.source || null,
+      };
+    }
+
+    const id = crypto.randomUUID();
+    const claim = {
+      id,
+      discordUserId: String(params.discordUserId),
+      wallet: params.wallet,
+      source: params.source,
+      amountBaseUnits: String(params.amountBaseUnits),
+      amountDisplay: params.amountDisplay,
+      mint: params.mint,
+      cooldownMs: params.cooldownMs,
+      createdAt: now,
+      reservedAt: now,
+      status: CLAIM_STATUSES.RESERVED,
+      signature: null,
+      lastUpdateAt: now,
+      failureCategory: null,
+      requestId: params.requestId || null,
+    };
+
+    store.claims[id] = claim;
+    const expiresAt = now + params.cooldownMs;
+    store.locks[uKey] = { claimId: id, expiresAt };
+    store.locks[wKey] = { claimId: id, expiresAt };
+    if (params.requestId) store.requestIndex[params.requestId] = id;
+
+    return { ok: true, replay: false, claim: { ...claim } };
+  });
+}
+
+function fileUpdateClaim(claimId, patch) {
+  return mutateFileStore((store) => {
+    const claim = store.claims[claimId];
+    if (!claim) return null;
+    Object.assign(claim, patch, { lastUpdateAt: Date.now() });
+    return { ...claim };
+  });
+}
+
+function fileGetClaimById(claimId) {
+  const store = readStoreUnlocked();
+  const claim = store.claims[claimId];
+  return claim ? { ...claim } : null;
+}
+
+function fileListClaimsByStatus(status, limit = 50) {
+  const store = readStoreUnlocked();
+  return Object.values(store.claims)
+    .filter((c) => c.status === status)
+    .sort((a, b) => a.reservedAt - b.reservedAt)
+    .slice(0, limit)
+    .map((c) => ({ ...c }));
+}
+
+function fileGetStatusForKey(key) {
+  const store = readStoreUnlocked();
+  const lock = store.locks[key];
+  if (!lock) return { blocked: false, nextEligibleAt: null, lastClaim: null };
+  const claim = store.claims[lock.claimId] || null;
+  const now = Date.now();
+  return {
+    blocked: Number(lock.expiresAt) > now,
+    nextEligibleAt: Number(lock.expiresAt),
+    lastClaim: claim,
+  };
+}
+
+function fileReleaseAdministratively(claimId, reason) {
+  return mutateFileStore((store) => {
+    const claim = store.claims[claimId];
+    if (!claim) return { ok: false, error: 'claim_not_found' };
+    claim.status = CLAIM_STATUSES.ADMIN_RELEASED;
+    claim.failureCategory = reason || 'administrative_release';
+    claim.lastUpdateAt = Date.now();
+    for (const [key, lock] of Object.entries(store.locks)) {
+      if (lock.claimId === claimId) delete store.locks[key];
+    }
+    return { ok: true, claim: { ...claim } };
+  });
+}
+
+function fileMigrateLegacyV2({ legacyClaims, cooldownMs, sourceLabel }) {
+  return mutateFileStore((store) => {
+    if (store.meta.migratedV2At) {
+      return { ok: true, alreadyMigrated: true, migratedAt: store.meta.migratedV2At, counts: store.meta.migratedV2Counts };
+    }
+
+    const counts = { wallets: 0, users: 0 };
+    const legacyWallets = legacyClaims?.wallets && typeof legacyClaims.wallets === 'object' ? legacyClaims.wallets : {};
+    const legacyUsers = legacyClaims?.users && typeof legacyClaims.users === 'object' ? legacyClaims.users : {};
+
+    const toMs = (t) => {
+      const n = Number(t);
+      if (!Number.isFinite(n) || n <= 0) return 0;
+      // Legacy timestamps under ~13 digits are almost certainly seconds, not ms.
+      return n < 1e12 ? Math.round(n * 1000) : Math.round(n);
+    };
+
+    for (const [wallet, ts] of Object.entries(legacyWallets)) {
+      const ms = toMs(ts);
+      if (!ms) continue;
+      const key = walletKey(wallet);
+      const expiresAt = ms + cooldownMs;
+      const existing = store.locks[key];
+      if (existing && Number(existing.expiresAt) >= expiresAt) continue; // never move a lock earlier
+      const id = crypto.randomUUID();
+      store.claims[id] = {
+        id, discordUserId: null, wallet, source: sourceLabel, amountBaseUnits: null,
+        amountDisplay: null, mint: null, cooldownMs, createdAt: ms, reservedAt: ms,
+        status: CLAIM_STATUSES.CONFIRMED, signature: null, lastUpdateAt: ms,
+        failureCategory: null, requestId: null,
+      };
+      store.locks[key] = { claimId: id, expiresAt };
+      counts.wallets += 1;
+    }
+
+    for (const [discordUserId, ts] of Object.entries(legacyUsers)) {
+      const ms = toMs(ts);
+      if (!ms) continue;
+      const key = userKey(discordUserId);
+      const expiresAt = ms + cooldownMs;
+      const existing = store.locks[key];
+      if (existing && Number(existing.expiresAt) >= expiresAt) continue;
+      const id = crypto.randomUUID();
+      store.claims[id] = {
+        id, discordUserId, wallet: null, source: sourceLabel, amountBaseUnits: null,
+        amountDisplay: null, mint: null, cooldownMs, createdAt: ms, reservedAt: ms,
+        status: CLAIM_STATUSES.CONFIRMED, signature: null, lastUpdateAt: ms,
+        failureCategory: null, requestId: null,
+      };
+      store.locks[key] = { claimId: id, expiresAt };
+      counts.users += 1;
+    }
+
+    store.meta.migratedV2At = Date.now();
+    store.meta.migratedV2Counts = counts;
+    return { ok: true, alreadyMigrated: false, migratedAt: store.meta.migratedV2At, counts };
+  });
+}
+
+// ─────────────────────────── Mongo-mode backend ────────────────────────────
+
+let mongoIndexesEnsured = false;
+async function getMongoCollections() {
+  const db = await getMongoDb();
+  if (!db) return null;
+  const locks = db.collection('faucet_locks');
+  const claims = db.collection('faucet_claims');
+  if (!mongoIndexesEnsured) {
+    await Promise.all([
+      locks.createIndex({ key: 1 }, { unique: true }),
+      claims.createIndex({ id: 1 }, { unique: true }),
+      claims.createIndex({ requestId: 1 }, { unique: true, sparse: true }),
+    ]).catch((err) => {
+      // Index creation racing with another process is fine — just log once.
+      console.warn('[faucet] index ensure warning:', err?.message || err);
+    });
+    mongoIndexesEnsured = true;
+  }
+  return { db, locks, claims };
+}
+
+async function mongoReserveClaim(params) {
+  const cols = await getMongoCollections();
+  const now = Date.now();
+
+  if (params.requestId) {
+    const existing = await cols.claims.findOne({ requestId: params.requestId });
+    if (existing) return { ok: true, replay: true, claim: existing };
+  }
+
+  const id = crypto.randomUUID();
+  const expiresAt = now + params.cooldownMs;
+  const uKey = userKey(params.discordUserId);
+  const wKey = walletKey(params.wallet);
+
+  const claim = {
+    id,
+    discordUserId: String(params.discordUserId),
+    wallet: params.wallet,
+    source: params.source,
+    amountBaseUnits: String(params.amountBaseUnits),
+    amountDisplay: params.amountDisplay,
+    mint: params.mint,
+    cooldownMs: params.cooldownMs,
+    createdAt: now,
+    reservedAt: now,
+    status: CLAIM_STATUSES.RESERVED,
+    signature: null,
+    lastUpdateAt: now,
+    failureCategory: null,
+    requestId: params.requestId || null,
+  };
+
+  const client = cols.db.client ?? (await (await import('../lib/mongo.js')).getMongoClient());
+  const session = client.startSession();
+  let blocked = null;
+  try {
+    await session.withTransaction(async () => {
+      try {
+        await cols.locks.updateOne(
+          { key: uKey, expiresAt: { $lte: now } },
+          { $set: { key: uKey, claimId: id, expiresAt, updatedAt: now } },
+          { upsert: true, session }
+        );
+      } catch (err) {
+        if (isDuplicateKeyError(err)) { blocked = { key: 'user', keyValue: uKey }; throw new AbortReservation(); }
+        throw err;
+      }
+      try {
+        await cols.locks.updateOne(
+          { key: wKey, expiresAt: { $lte: now } },
+          { $set: { key: wKey, claimId: id, expiresAt, updatedAt: now } },
+          { upsert: true, session }
+        );
+      } catch (err) {
+        if (isDuplicateKeyError(err)) { blocked = { key: 'wallet', keyValue: wKey }; throw new AbortReservation(); }
+        throw err;
+      }
+      await cols.claims.insertOne(claim, { session });
+    });
+  } catch (err) {
+    if (!(err instanceof AbortReservation)) throw err;
+  } finally {
+    await session.endSession();
+  }
+
+  if (blocked) {
+    const lock = await cols.locks.findOne({ key: blocked.keyValue });
+    const blockingClaim = lock ? await cols.claims.findOne({ id: lock.claimId }) : null;
+    return {
+      ok: false,
+      reason: 'cooldown',
+      blockedBy: blocked.key,
+      nextEligibleAt: lock ? Number(lock.expiresAt) : null,
+      lastClaimSource: blockingClaim?.source || null,
+    };
+  }
+
+  return { ok: true, replay: false, claim };
+}
+
+class AbortReservation extends Error {}
+function isDuplicateKeyError(err) {
+  return err && (err.code === 11000 || /E11000/.test(String(err.message || '')));
+}
+
+async function mongoUpdateClaim(claimId, patch) {
+  const cols = await getMongoCollections();
+  const res = await cols.claims.findOneAndUpdate(
+    { id: claimId },
+    { $set: { ...patch, lastUpdateAt: Date.now() } },
+    { returnDocument: 'after' }
+  );
+  return res?.value || res || null;
+}
+
+async function mongoGetClaimById(claimId) {
+  const cols = await getMongoCollections();
+  return cols.claims.findOne({ id: claimId });
+}
+
+async function mongoListClaimsByStatus(status, limit = 50) {
+  const cols = await getMongoCollections();
+  return cols.claims.find({ status }).sort({ reservedAt: 1 }).limit(limit).toArray();
+}
+
+async function mongoGetStatusForKey(key) {
+  const cols = await getMongoCollections();
+  const lock = await cols.locks.findOne({ key });
+  if (!lock) return { blocked: false, nextEligibleAt: null, lastClaim: null };
+  const claim = await cols.claims.findOne({ id: lock.claimId });
+  const now = Date.now();
+  return { blocked: Number(lock.expiresAt) > now, nextEligibleAt: Number(lock.expiresAt), lastClaim: claim || null };
+}
+
+async function mongoReleaseAdministratively(claimId, reason) {
+  const cols = await getMongoCollections();
+  const claim = await cols.claims.findOne({ id: claimId });
+  if (!claim) return { ok: false, error: 'claim_not_found' };
+  await cols.claims.updateOne(
+    { id: claimId },
+    { $set: { status: CLAIM_STATUSES.ADMIN_RELEASED, failureCategory: reason || 'administrative_release', lastUpdateAt: Date.now() } }
+  );
+  await cols.locks.deleteMany({ claimId });
+  const updated = await cols.claims.findOne({ id: claimId });
+  return { ok: true, claim: updated };
+}
+
+async function mongoMigrateLegacyV2({ legacyClaims, cooldownMs, sourceLabel }) {
+  const cols = await getMongoCollections();
+  const marker = await cols.claims.findOne({ id: '__migration_marker_v2__' });
+  if (marker) return { ok: true, alreadyMigrated: true, migratedAt: marker.createdAt, counts: marker.counts };
+
+  const counts = { wallets: 0, users: 0 };
+  const toMs = (t) => {
+    const n = Number(t);
+    if (!Number.isFinite(n) || n <= 0) return 0;
+    return n < 1e12 ? Math.round(n * 1000) : Math.round(n);
+  };
+
+  const legacyWallets = legacyClaims?.wallets && typeof legacyClaims.wallets === 'object' ? legacyClaims.wallets : {};
+  const legacyUsers = legacyClaims?.users && typeof legacyClaims.users === 'object' ? legacyClaims.users : {};
+
+  for (const [wallet, ts] of Object.entries(legacyWallets)) {
+    const ms = toMs(ts);
+    if (!ms) continue;
+    const key = walletKey(wallet);
+    const expiresAt = ms + cooldownMs;
+    const id = crypto.randomUUID();
+    await cols.claims.insertOne({
+      id, discordUserId: null, wallet, source: sourceLabel, amountBaseUnits: null,
+      amountDisplay: null, mint: null, cooldownMs, createdAt: ms, reservedAt: ms,
+      status: CLAIM_STATUSES.CONFIRMED, signature: null, lastUpdateAt: ms,
+      failureCategory: null, requestId: null,
+    });
+    await cols.locks.updateOne(
+      { key, expiresAt: { $lt: expiresAt } },
+      { $set: { key, claimId: id, expiresAt, updatedAt: Date.now() } },
+      { upsert: true }
+    ).catch(() => {}); // a newer lock already covering this key wins; ignore duplicate races here
+    counts.wallets += 1;
+  }
+
+  for (const [discordUserId, ts] of Object.entries(legacyUsers)) {
+    const ms = toMs(ts);
+    if (!ms) continue;
+    const key = userKey(discordUserId);
+    const expiresAt = ms + cooldownMs;
+    const id = crypto.randomUUID();
+    await cols.claims.insertOne({
+      id, discordUserId, wallet: null, source: sourceLabel, amountBaseUnits: null,
+      amountDisplay: null, mint: null, cooldownMs, createdAt: ms, reservedAt: ms,
+      status: CLAIM_STATUSES.CONFIRMED, signature: null, lastUpdateAt: ms,
+      failureCategory: null, requestId: null,
+    });
+    await cols.locks.updateOne(
+      { key, expiresAt: { $lt: expiresAt } },
+      { $set: { key, claimId: id, expiresAt, updatedAt: Date.now() } },
+      { upsert: true }
+    ).catch(() => {});
+    counts.users += 1;
+  }
+
+  const migratedAt = Date.now();
+  await cols.claims.insertOne({ id: '__migration_marker_v2__', createdAt: migratedAt, counts, status: 'marker' });
+  return { ok: true, alreadyMigrated: false, migratedAt, counts };
+}
+
+// ───────────────────────────── Public interface ─────────────────────────────
+
+/**
+ * Atomically reserve a faucet claim for (discordUserId, wallet). Returns
+ * `{ok:true, claim, replay}` on success (replay=true means this exact
+ * requestId was already accepted — the existing claim is returned, no new
+ * reservation made), or `{ok:false, reason:'cooldown', blockedBy, nextEligibleAt,
+ * lastClaimSource}` if either key already has a live reservation.
+ */
+export async function reserveClaim(params) {
+  if (!params?.discordUserId) throw new Error('discordUserId_required');
+  if (!params?.wallet) throw new Error('wallet_required');
+  if (!params?.source) throw new Error('source_required');
+  if (!params?.cooldownMs || params.cooldownMs <= 0) throw new Error('cooldownMs_required');
+
+  return isMongoEnabled() ? mongoReserveClaim(params) : fileReserveClaim(params);
+}
+
+export async function markProcessing(claimId) {
+  const patch = { status: CLAIM_STATUSES.PROCESSING };
+  return isMongoEnabled() ? mongoUpdateClaim(claimId, patch) : fileUpdateClaim(claimId, patch);
+}
+
+export async function markSubmitted(claimId, signature) {
+  const patch = { status: CLAIM_STATUSES.SUBMITTED, signature };
+  return isMongoEnabled() ? mongoUpdateClaim(claimId, patch) : fileUpdateClaim(claimId, patch);
+}
+
+export async function markConfirmed(claimId) {
+  const patch = { status: CLAIM_STATUSES.CONFIRMED };
+  return isMongoEnabled() ? mongoUpdateClaim(claimId, patch) : fileUpdateClaim(claimId, patch);
+}
+
+export async function markFailed(claimId, failureCategory) {
+  const patch = { status: CLAIM_STATUSES.KNOWN_FAILED, failureCategory: failureCategory || 'unknown' };
+  return isMongoEnabled() ? mongoUpdateClaim(claimId, patch) : fileUpdateClaim(claimId, patch);
+}
+
+export async function markReconciling(claimId) {
+  const patch = { status: CLAIM_STATUSES.RECONCILING };
+  return isMongoEnabled() ? mongoUpdateClaim(claimId, patch) : fileUpdateClaim(claimId, patch);
+}
+
+export async function getClaimById(claimId) {
+  return isMongoEnabled() ? mongoGetClaimById(claimId) : fileGetClaimById(claimId);
+}
+
+/** Used by the payout worker to find claims awaiting execution/retry. */
+export async function listClaimsByStatus(status, limit = 50) {
+  return isMongoEnabled() ? mongoListClaimsByStatus(status, limit) : fileListClaimsByStatus(status, limit);
+}
+
+export async function getStatusForUser(discordUserId) {
+  const key = userKey(discordUserId);
+  return isMongoEnabled() ? mongoGetStatusForKey(key) : fileGetStatusForKey(key);
+}
+
+export async function getStatusForWallet(wallet) {
+  const key = walletKey(wallet);
+  return isMongoEnabled() ? mongoGetStatusForKey(key) : fileGetStatusForKey(key);
+}
+
+/** Admin recovery: force-clears both locks for a claim and marks it released. */
+export async function releaseReservationAdministratively(claimId, reason) {
+  return isMongoEnabled() ? mongoReleaseAdministratively(claimId, reason) : fileReleaseAdministratively(claimId, reason);
+}
+
+/**
+ * Idempotent one-time import of the legacy version-2 `faucet_claims.json`
+ * shape ({version:2, wallets:{addr:ms}, users:{id:ms}}) into this store, so
+ * historical cooldowns keep being enforced. Safe to call on every boot —
+ * a no-op after the first successful run.
+ */
+export async function migrateLegacyV2IfNeeded({ legacyClaims, cooldownMs, sourceLabel = 'discord-legacy' }) {
+  return isMongoEnabled()
+    ? mongoMigrateLegacyV2({ legacyClaims, cooldownMs, sourceLabel })
+    : fileMigrateLegacyV2({ legacyClaims, cooldownMs, sourceLabel });
+}
+
+// File-mode store path — exposed so tests/ops scripts know exactly what to
+// back up or clean up without duplicating path-construction logic.
+export const FILE_STORE_PATH = STORE_FILE;
+export const FILE_LOCK_PATH = LOCK_FILE;

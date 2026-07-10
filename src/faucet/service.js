@@ -1,0 +1,132 @@
+// The single entry point both the Discord adapter (src/faucet/bot.js) and
+// the web adapter (src/mole/web.js's /api/faucet/* routes) call. Neither
+// adapter talks to claimStore.js, eligibility.js, or the treasury directly —
+// everything goes through claimFaucet() so the two platforms cannot
+// silently diverge on eligibility, cooldown, or payout behavior.
+//
+// IMPORTANT: this file must never statically `import` payoutExecutor.js (or
+// anything that imports it) at the top level. That module's chain pulls in
+// src/faucet/faucet.js, which loads src/faucet/.env (containing the faucet
+// Discord bot's own secrets) as an import-time side effect — loading that
+// into the web process's process.env would leak unrelated secrets into a
+// process with a public HTTP surface. The dynamic `import()` inside the
+// 'discord' branch below is deliberate, not a style choice: it's what keeps
+// that whole chain out of the web process's memory entirely, since that
+// branch is never reached when source === 'web'.
+
+import { Connection } from '@solana/web3.js';
+import { checkEligibility, normalizeWalletAddress } from './eligibility.js';
+import {
+  reserveClaim,
+  markProcessing,
+  markSubmitted,
+  markConfirmed,
+  markFailed,
+  markReconciling,
+  releaseReservationAdministratively,
+} from './claimStore.js';
+import { getMintDecimals } from './mintInfo.js';
+import { parseDecimalAmountToBaseUnits } from './amount.js';
+
+let cachedReadConnection = null;
+function getReadConnection(rpcUrl) {
+  if (!cachedReadConnection) cachedReadConnection = new Connection(rpcUrl, 'confirmed');
+  return cachedReadConnection;
+}
+
+/**
+ * claimFaucet({discordUserId, source, requestId, requestedWallet})
+ *
+ * - discordUserId: from the authenticated session (web) or message.author.id
+ *   (Discord) — never trust a value the caller says came from elsewhere.
+ * - source: 'discord' | 'web', forced by the adapter, never client input.
+ * - requestId: optional idempotency key; a retried request with the same
+ *   requestId returns the original claim instead of reserving again.
+ * - requestedWallet: Discord-only compatibility for `!faucet <address>`.
+ *   Must be omitted/null for source==='web' — the web wallet is ALWAYS the
+ *   caller's canonical saved `faucet` wallet, resolved server-side.
+ *
+ * Returns `{ok:true, claim, replay}` or `{ok:false, reason, ...}`. `reason`
+ * is one of eligibility.js's ELIGIBILITY_REASONS, or 'cooldown',
+ * 'invalid_wallet', 'reconciling', 'payout_failed'.
+ */
+export async function claimFaucet({ discordUserId, source, requestId = null, requestedWallet = null }) {
+  if (!discordUserId) throw new Error('discordUserId_required');
+  if (source !== 'discord' && source !== 'web') throw new Error(`invalid_source:${source}`);
+  if (source === 'web' && requestedWallet) throw new Error('web_source_cannot_specify_wallet');
+
+  let walletOverride = null;
+  if (source === 'discord' && requestedWallet) {
+    try {
+      walletOverride = normalizeWalletAddress(requestedWallet);
+    } catch {
+      return { ok: false, reason: 'invalid_wallet' };
+    }
+  }
+
+  const eligibility = await checkEligibility({ discordUserId, wallet: walletOverride });
+  if (!eligibility.eligible) {
+    return { ok: false, reason: eligibility.reason, eligibility };
+  }
+
+  const cfg = eligibility.config;
+  const connection = getReadConnection(cfg.rpcUrl);
+  const decimals = await getMintDecimals(connection, cfg.winlewMint);
+  const amountBaseUnits = parseDecimalAmountToBaseUnits(cfg.dripAmountDecimal, decimals);
+
+  const reservation = await reserveClaim({
+    discordUserId,
+    wallet: eligibility.wallet.address,
+    source,
+    amountBaseUnits,
+    amountDisplay: cfg.dripAmountDecimal,
+    mint: cfg.winlewMint,
+    cooldownMs: cfg.cooldownMs,
+    requestId,
+  });
+
+  if (!reservation.ok) {
+    return {
+      ok: false,
+      reason: 'cooldown',
+      blockedBy: reservation.blockedBy,
+      nextEligibleAt: reservation.nextEligibleAt,
+      lastClaimSource: reservation.lastClaimSource,
+    };
+  }
+
+  if (reservation.replay) {
+    return { ok: true, claim: reservation.claim, replay: true };
+  }
+
+  const claim = reservation.claim;
+
+  if (source === 'discord') {
+    // bot.js already legitimately holds the treasury key for other admin
+    // commands (!send) — executing inline here preserves the existing
+    // immediate "Sent X WinLEW! Tx: ..." Discord reply. See the file-level
+    // comment above for why this MUST be a dynamic import.
+    const { executeFaucetPayout, categorizeTransferError } = await import('./payoutExecutor.js');
+    await markProcessing(claim.id);
+    try {
+      const { signature } = await executeFaucetPayout({ recipientAddress: eligibility.wallet.address });
+      await markSubmitted(claim.id, signature);
+      const confirmed = await markConfirmed(claim.id);
+      return { ok: true, claim: confirmed, replay: false };
+    } catch (err) {
+      const category = categorizeTransferError(err);
+      if (category === 'uncertain') {
+        const reconciling = await markReconciling(claim.id);
+        return { ok: false, reason: 'reconciling', claim: reconciling, error: err?.message };
+      }
+      await markFailed(claim.id, category);
+      await releaseReservationAdministratively(claim.id, 'payout_failed_pre_submission');
+      return { ok: false, reason: 'payout_failed', error: err?.message };
+    }
+  }
+
+  // Web: reservation only. src/faucet/payout-worker.js (a separate process)
+  // picks up this 'reserved' claim and executes it — the web process never
+  // touches the treasury key. The frontend polls /api/faucet/status.
+  return { ok: true, claim, replay: false, pending: true };
+}

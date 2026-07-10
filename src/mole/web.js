@@ -46,6 +46,15 @@ const require = createRequire(import.meta.url);
 const quizDb = require("../quiz/db.js");
 const quizQuestions = require("../quiz/questions.js");
 
+// Faucet: deliberately only importing eligibility.js/service.js (which never
+// touch the treasury keypair) — NOT payoutExecutor.js/keypair.js/faucet.js,
+// and service.js's own dynamic import of payoutExecutor.js only ever fires
+// for source:'discord', which this process never passes. See
+// src/faucet/service.js's file-level comment for why that matters.
+import { checkEligibility } from "../faucet/eligibility.js";
+import { claimFaucet } from "../faucet/service.js";
+import { getClaimById as getFaucetClaimById } from "../faucet/claimStore.js";
+
 // Web-play question pool: every quiz question tagged with a stable id (hash of
 // the prompt, for answer-once) and points by difficulty — mirrors the POINTS
 // map in src/quiz/index.js (BASE_POINTS * {easy:1, medium:1.5, hard:2.25}).
@@ -2254,6 +2263,122 @@ app.post("/api/profile/update", simpleRateLimit({ windowMs: 10_000, max: 30 }), 
       return res.json({ ok: true, correct, expired, awarded, correctIndex: inst.correctIndex, remainingToday: Math.max(0, QUIZ_WEB_CAP - dailyCount) });
     } catch (error) {
       return res.status(500).json({ error: error?.message || "quiz_answer_failed" });
+    }
+  });
+
+  // ── Faucet (shared claim/cooldown with the Discord !faucet/!drip command) ──
+  // Reservation-only from this process — the actual token transfer for
+  // web-originated claims is executed by the separate faucetpayouts worker
+  // (src/faucet/payout-worker-main.js), which is the only process besides
+  // the Discord bot that ever touches the treasury keypair. See
+  // docs/faucet-web-expansion.md.
+  function maskWalletAddress(address) {
+    const s = String(address || "");
+    return s.length > 10 ? `${s.slice(0, 4)}…${s.slice(-4)}` : s;
+  }
+
+  function faucetDiscordName(discordUserId) {
+    const prefs = getProfilePrefsByUser(discordUserId) || {};
+    const name = String(prefs.displayName || "").trim();
+    return name ? name.slice(0, 32) : `Player ••${String(discordUserId).slice(-4)}`;
+  }
+
+  app.get("/api/faucet/status", simpleRateLimit({ windowMs: 10_000, max: 60 }), async (req, res) => {
+    const s = getSession(String(req.query.session || ""));
+    if (!s) return res.status(401).json({ authenticated: false, error: "session_expired" });
+    try {
+      const eligibility = await checkEligibility({ discordUserId: s.discordUserId });
+      const cfg = eligibility.config;
+      return res.json({
+        authenticated: true,
+        discord: { displayName: faucetDiscordName(s.discordUserId) },
+        wallet: eligibility.wallet
+          ? { masked: maskWalletAddress(eligibility.wallet.address), source: eligibility.wallet.source, verified: true }
+          : null,
+        faucet: {
+          enabled: cfg.enabled,
+          tokenSymbol: cfg.tokenSymbol,
+          amount: cfg.dripAmountDecimal,
+          cooldownHours: cfg.cooldownHours,
+          minimumHolderBalance: cfg.minHolderBalance,
+          holderCheckEnabled: cfg.holderCheckEnabled,
+        },
+        eligibility: {
+          eligible: eligibility.eligible,
+          reason: eligibility.reason,
+          currentBalance: eligibility.balance,
+          nextEligibleAt: eligibility.cooldown?.nextEligibleAt ? new Date(eligibility.cooldown.nextEligibleAt).toISOString() : null,
+          lastClaimSource: eligibility.cooldown?.lastClaimSource || null,
+        },
+      });
+    } catch (error) {
+      return res.status(500).json({ error: error?.message || "faucet_status_failed" });
+    }
+  });
+
+  app.post("/api/faucet/claim", simpleRateLimit({ windowMs: 15_000, max: 6 }), async (req, res) => {
+    const s = getSession(String(req.body?.session || ""));
+    if (!s) return res.status(401).json({ error: "session_expired" });
+    try {
+      // Only session-derived identity and an optional client idempotency
+      // key are honored. wallet/amount/mint/source are never read from the
+      // request body — claimFaucet() resolves/derives all of them
+      // server-side, and source is hardcoded to "web" here regardless of
+      // anything the client sends.
+      const requestId = req.body?.requestId ? String(req.body.requestId).slice(0, 128) : `web:${s.discordUserId}:${Date.now()}`;
+      const result = await claimFaucet({
+        discordUserId: s.discordUserId,
+        source: "web",
+        requestId,
+      });
+
+      if (!result.ok) {
+        const status = result.reason === "cooldown" ? 409 : 400;
+        return res.status(status).json({
+          ok: false,
+          reason: result.reason,
+          nextEligibleAt: result.nextEligibleAt ? new Date(result.nextEligibleAt).toISOString() : null,
+          lastClaimSource: result.lastClaimSource || null,
+        });
+      }
+
+      return res.json({
+        ok: true,
+        claim: {
+          id: result.claim.id,
+          status: result.claim.status,
+          amount: result.claim.amountDisplay,
+        },
+        pending: !!result.pending,
+      });
+    } catch (error) {
+      return res.status(500).json({ error: error?.message || "faucet_claim_failed" });
+    }
+  });
+
+  // Poll a specific claim's progress while the separate faucetpayouts worker
+  // processes it. Ownership-checked so a claim ID can never expose another
+  // user's record.
+  app.get("/api/faucet/claim/:id", simpleRateLimit({ windowMs: 10_000, max: 60 }), async (req, res) => {
+    const s = getSession(String(req.query.session || ""));
+    if (!s) return res.status(401).json({ error: "session_expired" });
+    try {
+      const claim = await getFaucetClaimById(String(req.params.id || ""));
+      if (!claim || String(claim.discordUserId) !== String(s.discordUserId)) {
+        return res.status(404).json({ error: "claim_not_found" });
+      }
+      return res.json({
+        ok: true,
+        claim: {
+          id: claim.id,
+          status: claim.status,
+          amount: claim.amountDisplay,
+          signature: claim.signature || null,
+          explorerUrl: claim.signature ? `https://solscan.io/tx/${claim.signature}` : null,
+        },
+      });
+    } catch (error) {
+      return res.status(500).json({ error: error?.message || "faucet_claim_status_failed" });
     }
   });
 

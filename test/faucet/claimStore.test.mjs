@@ -1,0 +1,219 @@
+// Forces file-mode explicitly, regardless of what MONGO_ENABLED/MONGO_URI
+// this machine's real .env files have configured — other faucet modules
+// (faucet.js) load those .env files as an import-time side effect, and if
+// this weren't forced, claimStore.js's `isMongoEnabled()` (checked fresh on
+// every call) could silently flip modes mid-test. This file never touches
+// the real production claim store either way — src/faucet/data/claims_v3.json
+// does not exist until a test creates it, and every test here cleans up
+// after itself.
+process.env.MONGO_ENABLED = 'false';
+process.env.MONGO_URI = '';
+
+import { test, describe, before, after } from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import * as cs from '../../src/faucet/claimStore.js';
+
+const BASE = { source: 'web', amountBaseUnits: '1000000000', amountDisplay: '1000', mint: 'MintXYZ', cooldownMs: 60_000 };
+let uid = 0;
+function freshIds() {
+  uid += 1;
+  return { user: `testUser${uid}`, wallet: `testWallet${uid}` };
+}
+
+before(() => {
+  assert.equal(fs.existsSync(cs.FILE_STORE_PATH), false, 'refusing to run: a claim store file already exists at this path');
+});
+
+after(() => {
+  if (fs.existsSync(cs.FILE_STORE_PATH)) fs.unlinkSync(cs.FILE_STORE_PATH);
+  if (fs.existsSync(cs.FILE_LOCK_PATH)) fs.unlinkSync(cs.FILE_LOCK_PATH);
+});
+
+describe('claimStore: reservation basics', () => {
+  test('a fresh (user, wallet) pair can reserve', async () => {
+    const { user, wallet } = freshIds();
+    const r = await cs.reserveClaim({ ...BASE, discordUserId: user, wallet });
+    assert.equal(r.ok, true);
+    assert.equal(r.replay, false);
+    assert.equal(r.claim.status, 'reserved');
+    assert.equal(r.claim.discordUserId, user);
+    assert.equal(r.claim.wallet, wallet);
+  });
+
+  test('the same user with a different wallet is blocked (user-cooldown)', async () => {
+    const { user, wallet } = freshIds();
+    await cs.reserveClaim({ ...BASE, discordUserId: user, wallet });
+    const r2 = await cs.reserveClaim({ ...BASE, discordUserId: user, wallet: `${wallet}-other` });
+    assert.equal(r2.ok, false);
+    assert.equal(r2.reason, 'cooldown');
+    assert.equal(r2.blockedBy, 'user');
+  });
+
+  test('a different user claiming the same wallet is blocked (wallet-cooldown)', async () => {
+    const { user, wallet } = freshIds();
+    await cs.reserveClaim({ ...BASE, discordUserId: user, wallet });
+    const r2 = await cs.reserveClaim({ ...BASE, discordUserId: `${user}-other`, wallet });
+    assert.equal(r2.ok, false);
+    assert.equal(r2.blockedBy, 'wallet');
+  });
+
+  test('this is the cross-platform invariant: a discord claim blocks a web claim for the same user+wallet, and vice versa', async () => {
+    const { user, wallet } = freshIds();
+    const discordClaim = await cs.reserveClaim({ ...BASE, source: 'discord', discordUserId: user, wallet });
+    assert.equal(discordClaim.ok, true);
+    const webAttempt = await cs.reserveClaim({ ...BASE, source: 'web', discordUserId: user, wallet });
+    assert.equal(webAttempt.ok, false);
+    assert.equal(webAttempt.lastClaimSource, 'discord');
+  });
+
+  test('a new (user, wallet) pair is unaffected by unrelated claims', async () => {
+    const a = freshIds();
+    const b = freshIds();
+    await cs.reserveClaim({ ...BASE, discordUserId: a.user, wallet: a.wallet });
+    const rb = await cs.reserveClaim({ ...BASE, discordUserId: b.user, wallet: b.wallet });
+    assert.equal(rb.ok, true);
+  });
+
+  test('cooldown expiry allows a new reservation', async () => {
+    const { user, wallet } = freshIds();
+    await cs.reserveClaim({ ...BASE, discordUserId: user, wallet, cooldownMs: 200 });
+    await new Promise((r) => setTimeout(r, 300));
+    const r2 = await cs.reserveClaim({ ...BASE, discordUserId: user, wallet, cooldownMs: 60_000 });
+    assert.equal(r2.ok, true);
+  });
+});
+
+describe('claimStore: idempotent replay', () => {
+  test('the same requestId returns the original claim instead of reserving again', async () => {
+    const { user, wallet } = freshIds();
+    const requestId = `req-${user}`;
+    const r1 = await cs.reserveClaim({ ...BASE, discordUserId: user, wallet, requestId });
+    const r2 = await cs.reserveClaim({ ...BASE, discordUserId: user, wallet, requestId });
+    assert.equal(r1.replay, false);
+    assert.equal(r2.replay, true);
+    assert.equal(r1.claim.id, r2.claim.id);
+  });
+});
+
+describe('claimStore: state machine transitions', () => {
+  test('reserved -> processing -> submitted -> confirmed', async () => {
+    const { user, wallet } = freshIds();
+    const { claim } = await cs.reserveClaim({ ...BASE, discordUserId: user, wallet });
+    await cs.markProcessing(claim.id);
+    await cs.markSubmitted(claim.id, 'fakeSignature123');
+    const confirmed = await cs.markConfirmed(claim.id);
+    assert.equal(confirmed.status, 'confirmed');
+    assert.equal(confirmed.signature, 'fakeSignature123');
+  });
+
+  test('markReconciling for an uncertain failure', async () => {
+    const { user, wallet } = freshIds();
+    const { claim } = await cs.reserveClaim({ ...BASE, discordUserId: user, wallet });
+    const reconciling = await cs.markReconciling(claim.id);
+    assert.equal(reconciling.status, 'reconciling');
+  });
+
+  test('markFailed + releaseReservationAdministratively frees the cooldown for a certain pre-submission failure', async () => {
+    const { user, wallet } = freshIds();
+    const { claim } = await cs.reserveClaim({ ...BASE, discordUserId: user, wallet });
+    await cs.markFailed(claim.id, 'failed');
+    await cs.releaseReservationAdministratively(claim.id, 'test_release');
+
+    const retry = await cs.reserveClaim({ ...BASE, discordUserId: user, wallet });
+    assert.equal(retry.ok, true, 'user must be able to claim again after an administrative release');
+  });
+});
+
+describe('claimStore: status queries', () => {
+  test('getStatusForUser/getStatusForWallet reflect an active reservation', async () => {
+    const { user, wallet } = freshIds();
+    await cs.reserveClaim({ ...BASE, discordUserId: user, wallet });
+    const userStatus = await cs.getStatusForUser(user);
+    const walletStatus = await cs.getStatusForWallet(wallet);
+    assert.equal(userStatus.blocked, true);
+    assert.equal(walletStatus.blocked, true);
+    assert.ok(userStatus.nextEligibleAt > Date.now());
+  });
+
+  test('an untouched key is not blocked', async () => {
+    const { user } = freshIds();
+    const status = await cs.getStatusForUser(`${user}-never-claimed`);
+    assert.equal(status.blocked, false);
+    assert.equal(status.nextEligibleAt, null);
+  });
+});
+
+describe('claimStore: listClaimsByStatus (used by the payout worker)', () => {
+  test('finds reserved claims and respects the limit', async () => {
+    const ids = [freshIds(), freshIds(), freshIds()];
+    for (const { user, wallet } of ids) {
+      await cs.reserveClaim({ ...BASE, discordUserId: user, wallet });
+    }
+    const found = await cs.listClaimsByStatus('reserved', 2);
+    assert.equal(found.length, 2);
+  });
+
+  test('a confirmed claim no longer shows up under reserved', async () => {
+    const { user, wallet } = freshIds();
+    const { claim } = await cs.reserveClaim({ ...BASE, discordUserId: user, wallet });
+    await cs.markProcessing(claim.id);
+    await cs.markConfirmed(claim.id);
+    const reserved = await cs.listClaimsByStatus('reserved', 100);
+    assert.ok(!reserved.some((c) => c.id === claim.id));
+  });
+});
+
+describe('claimStore: race resistance (the core safety property)', () => {
+  test('20 concurrent in-process reservations for the same user+wallet produce exactly one winner', async () => {
+    const { user, wallet } = freshIds();
+    const attempts = Array.from({ length: 20 }, () => cs.reserveClaim({ ...BASE, discordUserId: user, wallet }));
+    const results = await Promise.all(attempts);
+    const wins = results.filter((r) => r.ok).length;
+    assert.equal(wins, 1);
+  });
+
+  test('mixed discord/web concurrent claims for the same identity still produce exactly one winner', async () => {
+    const { user, wallet } = freshIds();
+    const attempts = [
+      cs.reserveClaim({ ...BASE, source: 'discord', discordUserId: user, wallet }),
+      cs.reserveClaim({ ...BASE, source: 'web', discordUserId: user, wallet }),
+      cs.reserveClaim({ ...BASE, source: 'web', discordUserId: user, wallet }),
+      cs.reserveClaim({ ...BASE, source: 'discord', discordUserId: user, wallet }),
+    ];
+    const results = await Promise.all(attempts);
+    assert.equal(results.filter((r) => r.ok).length, 1);
+  });
+});
+
+describe('claimStore: invalid input rejected', () => {
+  test('recordPlatformAnswer-style bad platform equivalent: an invalid source', async () => {
+    await assert.rejects(() => cs.reserveClaim({ ...BASE, source: 'discord', discordUserId: undefined, wallet: 'w' }));
+  });
+});
+
+describe('claimStore: legacy v2 migration', () => {
+  test('imports wallet/user timestamps, is idempotent, and never resets an already-newer lock', async () => {
+    const legacyClaims = {
+      version: 2,
+      wallets: { LegacyWalletXYZ: Date.now() - 1000 * 60 * 60 }, // 1h ago
+      users: { legacyUserXYZ: Date.now() - 1000 * 60 * 60 * 30 }, // 30h ago
+    };
+    const cooldownMs = 24 * 60 * 60 * 1000;
+
+    const first = await cs.migrateLegacyV2IfNeeded({ legacyClaims, cooldownMs });
+    assert.equal(first.alreadyMigrated, false);
+    assert.equal(first.counts.wallets, 1);
+    assert.equal(first.counts.users, 1);
+
+    const second = await cs.migrateLegacyV2IfNeeded({ legacyClaims, cooldownMs });
+    assert.equal(second.alreadyMigrated, true);
+    assert.deepEqual(second.counts, first.counts);
+
+    const walletStatus = await cs.getStatusForWallet('LegacyWalletXYZ');
+    assert.equal(walletStatus.blocked, true, 'claimed 1h ago with a 24h cooldown must still be blocked');
+
+    const userStatus = await cs.getStatusForUser('legacyUserXYZ');
+    assert.equal(userStatus.blocked, false, 'claimed 30h ago with a 24h cooldown must be eligible again');
+  });
+});

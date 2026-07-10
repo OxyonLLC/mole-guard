@@ -9,17 +9,18 @@ dotenv.config({ path: path.resolve(process.cwd(), '.env'), override: false });
 
 import { PublicKey } from '@solana/web3.js';
 import { getMint, getOrCreateAssociatedTokenAccount, transfer } from '@solana/spl-token';
+import { parseDecimalAmountToBaseUnits, assertSafeDecimalAmount } from './amount.js';
 
 if (!process.env.WINLEW_MINT) {
   throw new Error('Missing WINLEW_MINT in .env!');
 }
 
 const TOKEN_MINT = new PublicKey(process.env.WINLEW_MINT);
-const DRIP_AMOUNT = Number(process.env.DRIP_AMOUNT) || 1000;
-
-if (Number.isNaN(DRIP_AMOUNT) || DRIP_AMOUNT <= 0) {
-  throw new Error('Invalid DRIP_AMOUNT in .env! It must be a positive number.');
-}
+// Kept as the raw decimal string — the base-unit conversion below is exact
+// string/BigInt arithmetic (src/faucet/amount.js), not floating point, so
+// DRIP_AMOUNT must not be coerced through Number() before that conversion.
+const DRIP_AMOUNT = String(process.env.DRIP_AMOUNT ?? '1000').trim() || '1000';
+assertSafeDecimalAmount(DRIP_AMOUNT); // throws on a catastrophic misconfiguration
 
 let cachedDecimals = null;
 
@@ -32,7 +33,10 @@ async function getMintDecimals(connection) {
 
 export async function dripTokens(connection, payerKeypair, recipientPubkey) {
   const decimals = await getMintDecimals(connection);
-  const rawAmount = BigInt(Math.round(DRIP_AMOUNT * (10 ** decimals)));
+  // Was: BigInt(Math.round(DRIP_AMOUNT * (10 ** decimals))) — floating-point
+  // multiplication before the BigInt conversion, which silently loses
+  // precision for many amount/decimals combinations. This is now exact.
+  const rawAmount = parseDecimalAmountToBaseUnits(DRIP_AMOUNT, decimals);
 
   const fromAta = await getOrCreateAssociatedTokenAccount(
     connection,

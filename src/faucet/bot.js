@@ -11,7 +11,6 @@ import fs from 'fs';
 import cron from 'node-cron';
 import { Client, GatewayIntentBits, Partials, WebhookClient } from 'discord.js';
 import { TwitterApi } from 'twitter-api-v2';
-import { dripTokens } from './faucet.js';
 import * as splTokenPkg from '@solana/spl-token';
 import { resolve, reverseLookup, getPrimaryDomain } from '@bonfida/spl-name-service';
 import { fetchGeckoTerminalPrice, POOL_ID as GECKO_POOL_ID } from './gecko.js';
@@ -23,6 +22,9 @@ import { fetchBestPrice } from './priceTracker.js';
 import { Connection, PublicKey, Keypair } from '@solana/web3.js';
 import { buildHelpOverview, buildCommandsCatalog, buildModHelp, buildNavigationMessage } from '../shared/command-inventory.js';
 import { initFaucetStorage, loadManagedJson, writeManagedJson } from './storage.js';
+import { claimFaucet } from './service.js';
+import { getStatusForUser, getStatusForWallet, migrateLegacyV2IfNeeded } from './claimStore.js';
+import { getFaucetConfig } from './config.js';
 
 process.on('unhandledRejection', (err) => {
   console.error('Unhandled promise rejection:', err);
@@ -496,6 +498,23 @@ function formatRemaining(ms) {
   return `~${minutes}m`;
 }
 
+// Shared with the website (src/faucet/claimStore.js) — reads the SAME
+// atomic claim/cooldown store the !faucet command reserves against, so
+// !whoami / !faucetstatus always agree with what a live claim attempt
+// would see, including claims made through the website.
+async function getSharedCooldownStatus(discordUserId, walletAddress) {
+  const [userStatus, walletStatus] = await Promise.all([
+    getStatusForUser(discordUserId),
+    walletAddress ? getStatusForWallet(walletAddress) : Promise.resolve({ blocked: false, nextEligibleAt: null, lastClaim: null }),
+  ]);
+  const blocking = userStatus.blocked ? userStatus : (walletStatus.blocked ? walletStatus : null);
+  return {
+    blocked: !!blocking,
+    nextEligibleAt: blocking ? blocking.nextEligibleAt : null,
+    lastClaimSource: blocking?.lastClaim?.source || null,
+  };
+}
+
 function redactRpcUrl(value) {
   const raw = String(value || 'https://solana-rpc.publicnode.com');
   try {
@@ -683,58 +702,97 @@ client.on('messageCreate', async (message) => {
         break;
       }
       case 'faucet': {
-        const resolved = await getResolvedWalletFromArgs(message, args);
-        if (!resolved) {
-          await message.reply(
-            'Usage: !drip <wallet-or-domain>\nTip: verify through Mole Guard or save your wallet once with `!register <wallet-or-domain>`, then `!drip` works without arguments.',
-          );
+        // Resolve a direct argument (address or .sol domain) the same way
+        // the original command always did — preserved for compatibility.
+        // Everything past this point (wallet fallback, holder check,
+        // cooldown, atomic reservation, payout) goes through the shared
+        // claim service so Discord and the website can never disagree —
+        // see src/faucet/service.js.
+        const rawArg = String(args?.[0] || '').trim();
+        let requestedWallet = null;
+        if (rawArg) {
+          let pubkey;
+          try {
+            pubkey = await resolveSolanaAddress(rawArg);
+          } catch {
+            await message.reply(`❌ Could not resolve wallet/domain: ${rawArg}`);
+            break;
+          }
+          requestedWallet = pubkey.toBase58();
+        }
+
+        const result = await claimFaucet({
+          discordUserId: message.author.id,
+          source: 'discord',
+          requestId: message.id,
+          requestedWallet,
+        });
+
+        if (!result.ok) {
+          switch (result.reason) {
+            case 'not_enabled':
+              await message.reply('🚧 The faucet is currently disabled.');
+              break;
+            case 'no_wallet':
+              await message.reply(
+                'Usage: !drip <wallet-or-domain>\nTip: verify through Mole Guard or save your wallet once with `!register <wallet-or-domain>`, then `!drip` works without arguments.',
+              );
+              break;
+            case 'invalid_wallet':
+              await message.reply('❌ That saved wallet is invalid. Re-link it with `!register <wallet-or-domain>`.');
+              break;
+            case 'treasury_wallet':
+              await message.reply('❌ That address belongs to the faucet treasury — it cannot claim from itself.');
+              break;
+            case 'below_holder_minimum': {
+              const e = result.eligibility;
+              await message.reply(
+                `❌ Holder-only faucet: your saved wallet must already hold at least ${e.config.minHolderBalance} $${e.config.tokenSymbol}.\n` +
+                  `Wallet: \`${e.wallet.address}\`\nCurrent balance: ${e.balance}`,
+              );
+              break;
+            }
+            case 'holder_check_unavailable':
+              await message.reply('⚠️ Could not verify your holder balance right now (RPC issue). Try again shortly.');
+              break;
+            case 'treasury_unavailable':
+              await message.reply('⚠️ The faucet treasury is not configured. Please contact an admin.');
+              break;
+            case 'cooldown': {
+              const sourceLabel = result.lastClaimSource === 'web' ? 'the website' : result.lastClaimSource === 'discord' ? 'Discord' : 'a previous claim';
+              await message.reply(
+                `⏳ You already claimed via ${sourceLabel}. Try again in ${formatRemaining(result.nextEligibleAt - Date.now())}.\n` +
+                  '_The Discord faucet and website faucet share one cooldown._',
+              );
+              break;
+            }
+            case 'reconciling':
+              await message.reply('⚠️ Your last claim is still being verified on-chain — check `!faucetstatus` shortly before trying again.');
+              break;
+            case 'payout_failed':
+              await message.reply(`❌ ${result.error || 'Faucet claim failed.'}`);
+              break;
+            default:
+              await message.reply(`❌ Faucet claim failed (${result.reason || 'unknown'}).`);
+          }
           break;
         }
 
-        const recipient = resolved.pubkey;
-        const recipientAddress = recipient.toBase58();
-        const balance = await getWinlewBalance(recipient);
-
-        if (!DISABLE_HOLDER_CHECK && balance < MIN_HOLDER_BALANCE) {
-          await message.reply(
-            `❌ Holder-only faucet: your saved wallet must already hold at least ${MIN_HOLDER_BALANCE} $${EFFECTIVE_TOKEN_SYMBOL}.\n` +
-              `Wallet: \`${recipientAddress}\`\nCurrent balance: ${balance}`,
-          );
-          break;
-        }
-
-        const claims = getClaimState();
-        const walletLastClaim = Number(claims.wallets[recipientAddress] || 0);
-        const userLastClaim = Number(claims.users[message.author.id] || 0);
-        const nextWalletAt = walletLastClaim + COOLDOWN_MS;
-        const nextUserAt = userLastClaim + COOLDOWN_MS;
-        const nextClaimAt = Math.max(nextWalletAt, nextUserAt);
-
-        if (nextClaimAt > now) {
-          const source = nextWalletAt >= nextUserAt ? 'wallet' : 'account';
-          await message.reply(
-            `⏳ You already claimed in the past ${Math.round(COOLDOWN_MS / 3600000)}h. ` +
-              `Try again in ${formatRemaining(nextClaimAt - now)}.\n` +
-              `Cooldown source: ${source}\nWallet: \`${recipientAddress}\``,
-          );
+        const claim = result.claim;
+        if (result.replay && claim.status !== 'confirmed') {
+          await message.reply('⏳ Your claim is already being processed — one moment.');
           break;
         }
 
         try {
-          const sig = await dripTokens(connection, BOT_KEYPAIR, recipient);
-          claims.wallets[recipientAddress] = now;
-          claims.users[message.author.id] = now;
-          saveClaimState(claims);
-
-          const primaryName = await resolveSolanaName(recipientAddress);
+          const primaryName = await resolveSolanaName(claim.wallet);
           await message.reply(
-            `💧 Dripped ${DRIP} ${EFFECTIVE_TOKEN_SYMBOL} to \`${recipientAddress}\`${primaryName ? ` (${primaryName})` : ''}.\n` +
-              `Tx: <https://solscan.io/tx/${sig}>\n` +
-              `_Holder faucet confirmed. Current holder balance: ${balance} ${EFFECTIVE_TOKEN_SYMBOL}_`,
+            `💧 Dripped ${claim.amountDisplay} ${EFFECTIVE_TOKEN_SYMBOL} to \`${claim.wallet}\`${primaryName ? ` (${primaryName})` : ''}.\n` +
+              `Tx: <https://solscan.io/tx/${claim.signature}>\n` +
+              '_Holder faucet confirmed._',
           );
         } catch (err) {
-          console.error(`[${new Date().toISOString()}] Faucet ERROR for ${recipientAddress}:`, err);
-          await message.reply(`❌ ${err.message || err}`);
+          console.error(`[${new Date().toISOString()}] Faucet reply ERROR for ${claim.wallet}:`, err);
         }
         break;
       }
@@ -872,10 +930,7 @@ client.on('messageCreate', async (message) => {
 
         const balance = await getWinlewBalance(new PublicKey(linked.address)).catch(() => 0);
         const primaryName = await resolveSolanaName(linked.address);
-        const claims = getClaimState();
-        const walletAt = Number(claims.wallets[linked.address] || 0);
-        const userAt = Number(claims.users[message.author.id] || 0);
-        const nextClaimAt = Math.max(walletAt, userAt) + COOLDOWN_MS;
+        const status = await getSharedCooldownStatus(message.author.id, linked.address);
 
         await message.reply(
           `👤 ${message.author.username}
@@ -888,7 +943,7 @@ client.on('messageCreate', async (message) => {
 ` +
             `Current $${EFFECTIVE_TOKEN_SYMBOL} balance: ${balance}
 ` +
-            `${nextClaimAt > now ? `Faucet cooldown: ${formatRemaining(nextClaimAt - now)}` : 'Faucet cooldown: ready now'}`,
+            `${status.blocked ? `Faucet cooldown: ${formatRemaining(status.nextEligibleAt - Date.now())} (last claimed via ${status.lastClaimSource || 'unknown'})` : 'Faucet cooldown: ready now'}`,
         );
         break;
       }
@@ -909,16 +964,14 @@ client.on('messageCreate', async (message) => {
           await message.reply('ℹ️ No faucet wallet found. Use `!register <wallet-or-domain>` / `!save <wallet-or-domain>` or verify through Mole Guard first.');
           break;
         }
-        const claims = getClaimState();
-        const walletAt = Number(claims.wallets[linked.address] || 0);
-        const userAt = Number(claims.users[message.author.id] || 0);
-        const nextClaimAt = Math.max(walletAt, userAt) + COOLDOWN_MS;
+        const status = await getSharedCooldownStatus(message.author.id, linked.address);
         const balance = await getWinlewBalance(new PublicKey(linked.address)).catch(() => 0);
         await message.reply(
           `📋 Faucet status for \`${linked.address}\`\n` +
             `Holder balance: ${balance} $${EFFECTIVE_TOKEN_SYMBOL}\n` +
             `Eligibility floor: ${MIN_HOLDER_BALANCE} $${EFFECTIVE_TOKEN_SYMBOL}\n` +
-            `${nextClaimAt > now ? `Next claim in ${formatRemaining(nextClaimAt - now)}` : 'You can claim now.'}`,
+            `${status.blocked ? `Next claim in ${formatRemaining(status.nextEligibleAt - Date.now())} (last claimed via ${status.lastClaimSource || 'unknown'})` : 'You can claim now.'}\n` +
+            '_Discord and website share one faucet cooldown._',
         );
         break;
       }
@@ -1329,6 +1382,23 @@ function loadLastTweetId() {
   await initFaucetStorage().catch((error) => {
     console.warn('[faucet-storage] bootstrap failed:', error?.message || error);
   });
+
+  // One-time, idempotent import of the legacy version-2 claim timestamps
+  // (faucet_claims.json: {wallets:{addr:ms}, users:{id:ms}}) into the new
+  // atomic claim store, so historical cooldowns keep being enforced after
+  // this deploy. Safe to run on every boot — a no-op after the first
+  // successful run. See docs/faucet-web-expansion.md for the rollback
+  // procedure if this ever needs to be undone.
+  try {
+    const legacyClaims = getClaimState();
+    const { cooldownMs } = getFaucetConfig();
+    const migration = await migrateLegacyV2IfNeeded({ legacyClaims, cooldownMs });
+    if (!migration.alreadyMigrated) {
+      console.log(`[faucet-migration] imported ${migration.counts.wallets} wallet + ${migration.counts.users} user legacy cooldowns at ${new Date(migration.migratedAt).toISOString()}`);
+    }
+  } catch (error) {
+    console.warn('[faucet-migration] legacy v2 import failed (faucet will still run; new claims are unaffected):', error?.message || error);
+  }
 
   if (twitterClient && GENERAL_WEBHOOK_URL) {
     await loadTwitterUserId();
