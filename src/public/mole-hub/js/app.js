@@ -595,6 +595,20 @@ async function reconcileGuest() {
 // the canonical identity.
 const HubWalletKey = 'winlew.hub.wallet';
 
+function isMobileDevice() {
+  const ua = navigator.userAgent || '';
+  if (/Android|iPhone|iPad|iPod|Mobile/i.test(ua)) return true;
+  // iOS "Request Desktop Website" rewrites the UA to look like macOS Safari but
+  // can't fake touch hardware — a real Mac reports 0 touch points, a disguised
+  // iPhone/iPad still reports several.
+  if (/Macintosh/i.test(ua) && navigator.maxTouchPoints > 1) return true;
+  return false;
+}
+
+function buildPhantomBrowseUrl(url = window.location.href) {
+  return `https://phantom.app/ul/browse/${encodeURIComponent(url)}?ref=${encodeURIComponent(window.location.origin)}`;
+}
+
 function getHubWalletProviders() {
   const candidates = [
     window.phantom && window.phantom.solana,
@@ -668,6 +682,13 @@ function setWalletConnectedUi(walletOrLabel) {
 
 async function walletLogin() {
   if (!getHubWalletProviders().length) {
+    if (isMobileDevice()) {
+      // No wallet is injected into a plain mobile browser tab. Hand off to
+      // Phantom's in-app browser on this same URL so the whole connect/sign
+      // flow finishes here instead of forcing a detour through /verify/.
+      window.location.href = buildPhantomBrowseUrl();
+      return;
+    }
     alert(walletProviderHelp());
     return;
   }
