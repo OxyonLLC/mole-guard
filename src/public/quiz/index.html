@@ -120,6 +120,37 @@
         <p class="muted fine">Names show as you set them on your WinLEW profile; otherwise a masked handle. Play in Discord with <code>/quiz</code> commands to appear here.</p>
       </section>
 
+      <section id="platformCard" class="card">
+        <div class="cardHead">
+          <h2>Web vs Discord</h2>
+          <div class="tabRow" id="platformTabs">
+            <button class="pill platformTab active" data-platform="web" type="button">Web</button>
+            <button class="pill platformTab" data-platform="discord" type="button">Discord</button>
+            <button class="pill platformTab" data-platform="compare" type="button">Web vs Discord</button>
+          </div>
+        </div>
+        <p class="muted fine">Informational — separate from the cycle/all-time leaderboard above, which is what determines WinLEW payouts. Tracks accuracy and streaks per platform since this feature launched.</p>
+
+        <div id="platformTableWrap" class="lbWrap">
+          <table class="lbTable">
+            <thead id="platformLbHead"></thead>
+            <tbody id="platformLbBody"><tr><td>Loading…</td></tr></tbody>
+          </table>
+        </div>
+
+        <div id="platformCompareWrap" class="statGrid hidden">
+          <div class="statBox"><div class="statVal" id="cmpWebParticipants">—</div><div class="statLbl">Web participants</div></div>
+          <div class="statBox"><div class="statVal" id="cmpDiscordParticipants">—</div><div class="statLbl">Discord participants</div></div>
+          <div class="statBox"><div class="statVal" id="cmpWebAnswers">—</div><div class="statLbl">Web answers</div></div>
+          <div class="statBox"><div class="statVal" id="cmpDiscordAnswers">—</div><div class="statLbl">Discord answers</div></div>
+          <div class="statBox"><div class="statVal" id="cmpWebAccuracy">—</div><div class="statLbl">Web correct rate</div></div>
+          <div class="statBox"><div class="statVal" id="cmpDiscordAccuracy">—</div><div class="statLbl">Discord correct rate</div></div>
+          <div class="statBox"><div class="statVal" id="cmpWebPoints">—</div><div class="statLbl">Web points</div></div>
+          <div class="statBox"><div class="statVal" id="cmpDiscordPoints">—</div><div class="statLbl">Discord points</div></div>
+        </div>
+        <p id="platformLeaderNote" class="muted fine hidden"></p>
+      </section>
+
       <p class="muted fine" style="text-align:center;margin-top:20px;">
         🔜 <strong>Coming soon:</strong> quiz actions will be recorded on the XYO Layer One Network — <strong>XL1</strong> (<code>$XL1</code>).
       </p>

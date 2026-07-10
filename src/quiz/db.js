@@ -1,6 +1,7 @@
 const fs = require('fs');
 const path = require('path');
 const { ensureQuizDataDir, readManagedQuizJson, writeManagedQuizJson } = require('./storage');
+const platformStats = require('./platform-stats');
 
 const DATA_DIR = path.join(__dirname, 'data');
 const DB_FILE = path.join(DATA_DIR, 'db.json');
@@ -135,6 +136,7 @@ function ensureUser(db, userId) {
       questionWins: null,
       sponsorQuestionWins: null,
       regularQuestionWins: null,
+      platforms: platformStats.emptyPlatformStats(),
     };
   } else {
     if (!db.users[userId].sponsor) db.users[userId].sponsor = {};
@@ -142,6 +144,12 @@ function ensureUser(db, userId) {
     if (!db.users[userId].cycleQuestions) db.users[userId].cycleQuestions = {};
     if (typeof db.users[userId].points !== 'number') db.users[userId].points = 0;
     if (typeof db.users[userId].redeemed !== 'number') db.users[userId].redeemed = 0;
+    if (!db.users[userId].platforms || typeof db.users[userId].platforms !== 'object') {
+      db.users[userId].platforms = platformStats.emptyPlatformStats();
+    } else {
+      if (!db.users[userId].platforms.discord) db.users[userId].platforms.discord = platformStats.emptyPlatformBucket();
+      if (!db.users[userId].platforms.web) db.users[userId].platforms.web = platformStats.emptyPlatformBucket();
+    }
   }
 }
 
@@ -770,6 +778,45 @@ function recordWebAnswer(userId, cycleId, questionId, date = webDayKeyUTC()) {
   });
 }
 
+// ── Platform-attributed stats (Discord vs Web leaderboards) ────────────────
+// Purely informational: tracks per-platform points/accuracy/streaks so the
+// Discord and Web leaderboards can be shown separately, and so a Web vs
+// Discord comparison can be built. Deliberately does NOT touch `points` /
+// `cycles` / `lifetimePoints` — those remain the single, unchanged
+// payout-eligible pool exactly as before this feature existed. See
+// docs/quiz-web-expansion.md for why the two are kept separate.
+//
+// Pre-existing users have no history of *which* platform earned their past
+// points (no per-answer platform tag was ever recorded), so platform stats
+// intentionally start at zero for everyone as of this feature shipping,
+// rather than guessing/backfilling. Documented in docs/quiz-web-expansion.md.
+function recordPlatformAnswer(userId, platform, { correct, points = 0 } = {}) {
+  const p = platformStats.normalizePlatform(platform);
+  return mutateDb((db) => {
+    ensureUser(db, String(userId));
+    const user = db.users[String(userId)];
+    user.platforms[p] = platformStats.applyAnswerToBucket(user.platforms[p], { correct, points });
+    return { ...user.platforms[p] };
+  });
+}
+
+function getUserPlatformStats(userId) {
+  const db = readDb();
+  ensureUser(db, String(userId));
+  const user = db.users[String(userId)];
+  return { discord: { ...user.platforms.discord }, web: { ...user.platforms.web } };
+}
+
+function topUsersByPlatform(platform, limit = 25) {
+  const db = readDb();
+  return platformStats.rankUsersByPlatform(db.users, platform, limit);
+}
+
+function getPlatformComparisonStats() {
+  const db = readDb();
+  return platformStats.buildPlatformComparison(db.users);
+}
+
 module.exports = {
   readDb, writeDb, getUser, addPoints, addSponsorPoints, redeemPoints,
   topUsers, topSponsorUsers, listRedemptions,
@@ -788,4 +835,5 @@ module.exports = {
   getSettlementStats, getLeaderboardEligiblePoints, createLeaderboardPayouts,
   listLeaderboardPayouts, summarizeLeaderboardPayouts,
   getWebDailyCount, getWebAnsweredThisCycle, recordWebAnswer,
+  recordPlatformAnswer, getUserPlatformStats, topUsersByPlatform, getPlatformComparisonStats,
 };

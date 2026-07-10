@@ -21,6 +21,8 @@
 .tabRow { display: flex; gap: 8px; flex-wrap: wrap; }
 .tab { cursor: pointer; opacity: 0.7; }
 .tab.active { opacity: 1; }
+.platformTab { cursor: pointer; opacity: 0.7; }
+.platformTab.active { opacity: 1; }
 
 .statGrid {
   display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px;

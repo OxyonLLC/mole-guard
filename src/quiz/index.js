@@ -876,12 +876,17 @@ async function endQuestion(channel, quiz) {
   const winners = [];
 
   for (const [userId, answer] of quiz.answered.entries()) {
-    if (answer === quiz.correct) {
+    const correct = answer === quiz.correct;
+    if (correct) {
       quiz.mode === 'sponsor'
         ? db.addSponsorPoints(userId, quiz.sponsor, quiz.points)
         : db.addPoints(userId, quiz.points);
       winners.push(userId);
     }
+    // Informational only — separate from the addPoints/addSponsorPoints call
+    // above, which remains the sole source of truth for payout-eligible
+    // points. See src/quiz/platform-stats.js.
+    db.recordPlatformAnswer(userId, 'discord', { correct, points: correct ? quiz.points : 0 });
   }
 
   try {

@@ -2107,6 +2107,36 @@ app.post("/api/profile/update", simpleRateLimit({ windowMs: 10_000, max: 30 }), 
     }
   });
 
+  // ── Web vs Discord platform leaderboards (informational, not payout-linked) ─
+  // These rank users by the new per-platform `points` bucket in quiz db.js —
+  // separate from (and never merged into) the cycle/all-time leaderboard
+  // above, which stays tied to real WinLEW payouts exactly as before.
+  app.get("/api/quiz/leaderboard/platform", simpleRateLimit({ windowMs: 10_000, max: 60 }), (req, res) => {
+    try {
+      const platform = String(req.query.platform || "").toLowerCase();
+      if (platform !== "web" && platform !== "discord") {
+        return res.status(400).json({ error: "platform_must_be_web_or_discord" });
+      }
+      const rows = quizDb.topUsersByPlatform(platform, req.query.limit);
+      const entries = rows.map((row) => ({
+        ...row,
+        ...quizDisplayName(row.userId),
+        userId: undefined,
+      }));
+      return res.json({ ok: true, platform, entries });
+    } catch (error) {
+      return res.status(500).json({ error: error?.message || "platform_leaderboard_failed" });
+    }
+  });
+
+  app.get("/api/quiz/compare", simpleRateLimit({ windowMs: 10_000, max: 60 }), (_req, res) => {
+    try {
+      return res.json({ ok: true, comparison: quizDb.getPlatformComparisonStats() });
+    } catch (error) {
+      return res.status(500).json({ error: error?.message || "compare_failed" });
+    }
+  });
+
   app.get("/api/quiz/me", simpleRateLimit({ windowMs: 10_000, max: 60 }), (req, res) => {
     const s = getSession(String(req.query.session || ""));
     if (!s) return res.status(401).json({ error: "session_expired" });
@@ -2126,6 +2156,7 @@ app.post("/api/profile/update", simpleRateLimit({ windowMs: 10_000, max: 30 }), 
           capPerDay: webCap,
           remainingToday: Math.max(0, webCap - quizDb.getWebDailyCount(s.discordUserId)),
         },
+        platformStats: quizDb.getUserPlatformStats(s.discordUserId),
       });
     } catch (error) {
       return res.status(500).json({ error: error?.message || "quiz_me_failed" });
@@ -2214,6 +2245,11 @@ app.post("/api/profile/update", simpleRateLimit({ windowMs: 10_000, max: 30 }), 
           awarded = inst.points;
         }
       }
+      // Informational only — separate from the addPoints call above, which
+      // remains the sole source of truth for payout-eligible points. Uses the
+      // same `correct`/`awarded` the player actually saw (expired => false).
+      quizDb.recordPlatformAnswer(userId, "web", { correct, points: awarded });
+
       console.log("[quiz-web] answer", JSON.stringify({ userId, questionId: inst.questionId, level: inst.level, correct, expired, awarded }));
       return res.json({ ok: true, correct, expired, awarded, correctIndex: inst.correctIndex, remainingToday: Math.max(0, QUIZ_WEB_CAP - dailyCount) });
     } catch (error) {

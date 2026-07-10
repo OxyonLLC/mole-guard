@@ -101,6 +101,84 @@ async function loadLeaderboard(scope) {
   }
 }
 
+// ── Web vs Discord (informational — separate from the payout leaderboard) ────
+let currentPlatform = 'web';
+const fmtPct = (n) => `${Math.round(Number(n || 0) * 100)}%`;
+function fmtAgo(ms) {
+  if (!ms) return 'never';
+  const diff = Math.max(0, Date.now() - Number(ms));
+  const mins = Math.floor(diff / 60000);
+  if (mins < 1) return 'just now';
+  if (mins < 60) return `${mins}m ago`;
+  const hours = Math.floor(mins / 60);
+  if (hours < 24) return `${hours}h ago`;
+  return `${Math.floor(hours / 24)}d ago`;
+}
+
+function renderPlatformLeaderboard(entries) {
+  const head = document.getElementById('platformLbHead');
+  const body = document.getElementById('platformLbBody');
+  if (!head || !body) return;
+  const cols = ['#', 'Player', 'Points', 'Correct', 'Accuracy', 'Streak', 'Best', 'Last active'];
+  head.innerHTML = `<tr>${cols.map((c, i) => `<th class="${i >= 2 ? 'num' : ''}">${c}</th>`).join('')}</tr>`;
+
+  if (!entries.length) {
+    body.innerHTML = `<tr><td colspan="${cols.length}" class="muted">No players yet on this platform.</td></tr>`;
+    return;
+  }
+  body.innerHTML = entries.map((e) => {
+    const name = `<span class="lbName">${escapeHtml(e.name)}${e.masked ? '<span class="badge">·masked</span>' : ''}</span>`;
+    const cells = [
+      e.rank, name, fmtInt(e.points), `${fmtInt(e.correct)}/${fmtInt(e.total)}`,
+      fmtPct(e.accuracy), fmtInt(e.currentStreak), fmtInt(e.bestStreak), fmtAgo(e.lastActiveTs),
+    ];
+    return `<tr>${cells.map((c, i) => `<td class="${i === 0 ? 'lbRank' : ''}${i >= 2 ? ' num' : ''}">${c}</td>`).join('')}</tr>`;
+  }).join('');
+}
+
+async function loadPlatformLeaderboard(platform) {
+  try {
+    const data = await getJson(`/api/quiz/leaderboard/platform?platform=${encodeURIComponent(platform)}&limit=25`);
+    renderPlatformLeaderboard(data.entries || []);
+  } catch (e) {
+    console.warn('[quiz] platform leaderboard load failed:', e);
+  }
+}
+
+async function loadCompare() {
+  try {
+    const data = await getJson('/api/quiz/compare');
+    const c = data.comparison || {};
+    setText('cmpWebParticipants', fmtInt(c.web?.participants));
+    setText('cmpDiscordParticipants', fmtInt(c.discord?.participants));
+    setText('cmpWebAnswers', fmtInt(c.web?.totalAnswers));
+    setText('cmpDiscordAnswers', fmtInt(c.discord?.totalAnswers));
+    setText('cmpWebAccuracy', fmtPct(c.web?.correctRate));
+    setText('cmpDiscordAccuracy', fmtPct(c.discord?.correctRate));
+    setText('cmpWebPoints', fmtInt(c.web?.totalPoints));
+    setText('cmpDiscordPoints', fmtInt(c.discord?.totalPoints));
+    const note = document.getElementById('platformLeaderNote');
+    if (note) {
+      note.classList.remove('hidden');
+      note.textContent = c.leader === 'tied'
+        ? "It's currently tied between Web and Discord."
+        : `${c.leader === 'web' ? 'Web' : 'Discord'} is currently ahead on total points.`;
+    }
+  } catch (e) {
+    console.warn('[quiz] compare load failed:', e);
+  }
+}
+
+function setPlatformView(platform) {
+  currentPlatform = platform;
+  const isCompare = platform === 'compare';
+  document.getElementById('platformTableWrap')?.classList.toggle('hidden', isCompare);
+  document.getElementById('platformCompareWrap')?.classList.toggle('hidden', !isCompare);
+  document.getElementById('platformLeaderNote')?.classList.toggle('hidden', !isCompare);
+  if (isCompare) loadCompare();
+  else loadPlatformLeaderboard(platform);
+}
+
 // ── Your standings ───────────────────────────────────────────────────────────
 async function loadMe() {
   const auth = getAuth();
@@ -287,6 +365,7 @@ async function submitAnswer(choice) {
   showPlay('result');
   loadMe();
   loadLeaderboard(currentScope);
+  setPlatformView(currentPlatform);
 }
 
 // ── helpers + boot ───────────────────────────────────────────────────────────
@@ -301,6 +380,13 @@ function init() {
       loadLeaderboard(btn.getAttribute('data-scope'));
     });
   });
+  document.querySelectorAll('.platformTab').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      document.querySelectorAll('.platformTab').forEach((b) => b.classList.remove('active'));
+      btn.classList.add('active');
+      setPlatformView(btn.getAttribute('data-platform'));
+    });
+  });
   document.getElementById('navWalletConnect')?.addEventListener('click', () => void walletLogin());
   document.getElementById('playStart')?.addEventListener('click', () => void startQuestion());
   document.getElementById('playNext')?.addEventListener('click', () => void startQuestion());
@@ -308,9 +394,11 @@ function init() {
 
   loadCycle();
   loadLeaderboard('cycle');
+  loadPlatformLeaderboard('web');
   loadMe();
   setInterval(renderCountdown, 1000);
   setInterval(loadCycle, 60000);
   setInterval(() => loadLeaderboard(currentScope), 30000);
+  setInterval(() => setPlatformView(currentPlatform), 30000);
 }
 document.addEventListener('DOMContentLoaded', init);
