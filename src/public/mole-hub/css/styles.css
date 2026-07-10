@@ -72,6 +72,20 @@ code{font-family:ui-monospace,SFMono-Regular,Menlo,Monaco,Consolas,monospace}
 .pill:focus,.copyBtn:focus,.btn:focus{outline:none;box-shadow:var(--ring)}
 .mutedChip{color:var(--muted)}
 
+.walletPickerMenu{
+  position:fixed;z-index:2000;display:flex;flex-direction:column;gap:6px;
+  padding:10px;min-width:200px;border-radius:16px;
+  background:#150d09;border:1px solid var(--line);box-shadow:var(--shadow);
+}
+.walletPickerMenu button{
+  display:flex;align-items:center;gap:8px;width:100%;text-align:left;
+  padding:10px 12px;border-radius:12px;border:1px solid transparent;
+  background:transparent;color:var(--text);font-weight:750;font-size:13px;cursor:pointer;
+}
+.walletPickerMenu button:hover,.walletPickerMenu button:focus{
+  background:rgba(255,255,255,.08);border-color:var(--line);outline:none;
+}
+
 .card{
   background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);
   box-shadow:var(--shadow);overflow:hidden;position:relative;

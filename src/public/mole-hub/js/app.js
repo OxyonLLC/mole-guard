@@ -609,6 +609,55 @@ function buildPhantomBrowseUrl(url = window.location.href) {
   return `https://phantom.app/ul/browse/${encodeURIComponent(url)}?ref=${encodeURIComponent(window.location.origin)}`;
 }
 
+function buildSolflareBrowseUrl(url = window.location.href) {
+  return `https://solflare.com/ul/v1/browse/${encodeURIComponent(url)}?ref=${encodeURIComponent(window.location.origin)}`;
+}
+
+function buildGeoWalletBrowseUrl(url = window.location.href) {
+  // Custom scheme registered by the GeoWallet mobile app; opens the URL inside
+  // GeoWallet's own in-app browser, which injects window.geowallet there.
+  return `geowallet://browse?url=${encodeURIComponent(url)}`;
+}
+
+function openMobileWalletBrowser(key) {
+  if (key === 'solflare') { window.location.href = buildSolflareBrowseUrl(); return; }
+  if (key === 'geowallet') { window.location.href = buildGeoWalletBrowseUrl(); return; }
+  window.location.href = buildPhantomBrowseUrl();
+}
+
+function closeMobileWalletPicker() {
+  document.getElementById('mobileWalletPicker')?.remove();
+  document.removeEventListener('click', closeMobileWalletPickerOnOutsideClick, true);
+}
+
+function closeMobileWalletPickerOnOutsideClick(event) {
+  const menu = document.getElementById('mobileWalletPicker');
+  if (menu && !menu.contains(event.target)) closeMobileWalletPicker();
+}
+
+function showMobileWalletPicker(anchorBtn) {
+  closeMobileWalletPicker();
+  const menu = document.createElement('div');
+  menu.id = 'mobileWalletPicker';
+  menu.className = 'walletPickerMenu';
+  menu.innerHTML = `
+    <button type="button" data-wallet="phantom">👻 Open in Phantom</button>
+    <button type="button" data-wallet="solflare">☀️ Open in Solflare</button>
+    <button type="button" data-wallet="geowallet">🌍 Open in GeoWallet</button>
+  `;
+  document.body.appendChild(menu);
+
+  const rect = anchorBtn.getBoundingClientRect();
+  menu.style.top = `${Math.round(rect.bottom + 8)}px`;
+  menu.style.left = `${Math.round(Math.min(rect.left, window.innerWidth - menu.offsetWidth - 12))}px`;
+
+  menu.querySelectorAll('button[data-wallet]').forEach((btn) => {
+    btn.addEventListener('click', () => openMobileWalletBrowser(btn.dataset.wallet));
+  });
+
+  window.setTimeout(() => document.addEventListener('click', closeMobileWalletPickerOnOutsideClick, true), 0);
+}
+
 function getHubWalletProviders() {
   const candidates = [
     window.phantom && window.phantom.solana,
@@ -680,13 +729,14 @@ function setWalletConnectedUi(walletOrLabel) {
   }
 }
 
-async function walletLogin() {
+async function walletLogin(triggerBtn) {
   if (!getHubWalletProviders().length) {
     if (isMobileDevice()) {
-      // No wallet is injected into a plain mobile browser tab. Hand off to
-      // Phantom's in-app browser on this same URL so the whole connect/sign
-      // flow finishes here instead of forcing a detour through /verify/.
-      window.location.href = buildPhantomBrowseUrl();
+      // No wallet is injected into a plain mobile browser tab. Let the user
+      // pick which wallet app to hand off to on this same URL, so the whole
+      // connect/sign flow finishes here instead of forcing a detour through
+      // /verify/.
+      showMobileWalletPicker(triggerBtn || document.getElementById('navWalletConnect'));
       return;
     }
     alert(walletProviderHelp());
@@ -752,9 +802,9 @@ function updateGuestNudge() {
 
 function initWalletConnect() {
   const btn = document.getElementById('navWalletConnect');
-  if (btn) btn.addEventListener('click', () => void walletLogin());
+  if (btn) btn.addEventListener('click', () => void walletLogin(btn));
   const nudgeBtn = document.getElementById('guestNudgeBtn');
-  if (nudgeBtn) nudgeBtn.addEventListener('click', () => void walletLogin());
+  if (nudgeBtn) nudgeBtn.addEventListener('click', () => void walletLogin(nudgeBtn));
   // Reflect existing identity (Discord session or a prior wallet connect).
   if (getAuthContext().session) {
     setWalletConnectedUi(localStorage.getItem(HubWalletKey) || 'connected');
