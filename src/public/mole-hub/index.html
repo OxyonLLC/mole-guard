@@ -13,6 +13,7 @@
   <meta property="og:image" content="https://winlew.co/images/mole-dirt-hero.png" />
   <link rel="icon" type="image/x-icon" href="https://winlew.co/images/favicon.ico" />
   <link rel="stylesheet" href="./css/styles.css?v=v50-mobile-reward-panel" />
+  <link rel="stylesheet" href="/assets/nav.css" />
 </head>
 <body>
   <div class="nav">
@@ -24,9 +25,8 @@
           <span class="brandSub">ARCADE • PLAY • WIN</span>
         </span>
       </a>
-      <div class="navLinks arcadeLinks">
+      <div class="navLinks arcadeLinks" id="siteNavLinks">
         <a class="pill active" href="https://winlew.co/mole-hub/">Home</a>
-        <a class="pill" id="hubProfileLink" href="/verify/profile.html">Profile</a>
         <a class="pill" href="https://winlew.co/quiz/">Quiz</a>
         <a class="pill" href="#catalogGrid">Arcade</a>
         <a class="pill" href="#catalogBoards">Leaderboards</a>
@@ -34,12 +34,16 @@
         <a class="pill" href="#catalogFooter">Rewards</a>
         <a class="pill" href="https://winlew.co/#what">About</a>
       </div>
-      <div class="walletPill" id="navWalletChip" aria-label="WinLEW wallet balance">
-        <span class="walletIcon">◎</span>
-        <span id="navWalletAmount">0.00</span>
-        <span class="walletTicker">LEW</span>
+      <div class="navRight">
+        <a class="pill navProfile" id="hubProfileLink" href="/verify/profile.html">👤 Profile</a>
+        <div class="walletPill" id="navWalletChip" aria-label="WinLEW wallet balance">
+          <span class="walletIcon">◎</span>
+          <span id="navWalletAmount">0.00</span>
+          <span class="walletTicker">LEW</span>
+        </div>
+        <button id="navWalletConnect" class="pill" type="button" title="Connect your wallet so your winnings save (links to your Discord-verified wallet)">Connect wallet</button>
+        <button class="navToggle" type="button" aria-expanded="false" aria-controls="siteNavLinks" aria-label="Toggle navigation">☰</button>
       </div>
-      <button id="navWalletConnect" class="pill" type="button" title="Connect your wallet so your winnings save (links to your Discord-verified wallet)">Connect wallet</button>
     </div>
   </div>
 
@@ -462,5 +466,6 @@
   <script defer src="./js/games/burrow-blaster.js?v=v51-instant-reward"></script>
   <script defer src="./js/games/grub-drop.js?v=v51-instant-reward"></script>
   <script defer src="./js/app.js?v=v51-wallet-reward-sync"></script>
+  <script defer src="/assets/nav.js"></script>
 </body>
 </html>

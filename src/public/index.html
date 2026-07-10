@@ -6,6 +6,7 @@
   <title>$WinLEW — Proof of Value on Solana</title>
   <meta name="description" content="$WinLEW is a community project on Solana introducing Proof of Value — rewarding knowledge and skills through trivia, games, and engagement." />
   <link rel="icon" type="image/x-icon" href="images/favicon.ico" />
+  <link rel="stylesheet" href="/assets/nav.css" />
 
   <!-- Open Graph -->
   <meta property="og:title" content="$WinLEW — Proof of Value" />
@@ -22,8 +23,8 @@
       --text:#e9eefc;
       --muted:rgba(233,238,252,.72);
       --line:rgba(255,255,255,.12);
-      --brand:#67e8f9;
-      --brand2:#a78bfa;
+      --brand:#d6a866;
+      --brand2:#7d5837;
       --gold:#fbbf24;
 
       --shadow: 0 22px 80px rgba(0,0,0,.60);
@@ -793,16 +794,19 @@
         <span class="chip">MemeFi • Proof of Value</span>
         <span class="glow">$WinLEW</span>
       </a>
-      <div class="navLinks">
+      <div class="navLinks" id="siteNavLinks">
         <a class="pill" href="#what">What</a>
         <a class="pill" href="/verify/">Verify</a>
-        <a class="pill" href="/verify/profile.html">Profile</a>
         <a class="pill" href="/mole-hub/">The Mole Hub</a>
         <a class="pill" href="/quiz/">Quiz</a>
         <a class="pill" href="/discord-bots/">Our Discord Bots</a>
         <a class="pill" href="#links">Links</a>
         <a class="pill" href="https://discord.gg/7mZ2JP87JS" target="_blank" rel="noreferrer">Discord ↗</a>
         <a class="pill" href="https://x.com/WinLewToken" target="_blank" rel="noreferrer">𝕏 ↗</a>
+      </div>
+      <div class="navRight">
+        <a class="pill navProfile" href="/verify/profile.html">👤 Profile</a>
+        <button class="navToggle" type="button" aria-expanded="false" aria-controls="siteNavLinks" aria-label="Toggle navigation">☰</button>
       </div>
     </div>
   </div>
@@ -1812,6 +1816,7 @@
 
 </script>
 
+<script defer src="/assets/nav.js"></script>
 
 </body>
 </html>

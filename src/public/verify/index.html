@@ -6,6 +6,7 @@
   <title>WinLEW Verify • Wallet Link</title>
   <meta name="description" content="Link your Solana wallet to your Discord profile for WinLEW verification." />
   <link rel="icon" type="image/x-icon" href="/images/favicon.ico" />
+  <link rel="stylesheet" href="/assets/nav.css" />
   <style>
     :root{
       --bg:#130b08;
@@ -211,12 +212,17 @@
         <span class="chip">Wallet verification • mobile-first</span>
         <span class="glow">$WinLEW Verify</span>
       </a>
-      <div class="navLinks">
+      <div class="navLinks" id="siteNavLinks">
         <a class="pill" href="/">Home</a>
+        <a class="pill" href="/mole-hub/">The Mole Hub</a>
+        <a class="pill" href="/quiz/">Quiz</a>
         <a class="pill" href="/discord-bots/">Discord Bots</a>
-        <a class="pill" id="profileNavLink" href="/verify/profile.html">Profile</a>
         <a class="pill" href="/health/">Health</a>
         <a class="pill" href="https://discord.gg/7mZ2JP87JS" target="_blank" rel="noreferrer">Discord ↗</a>
+      </div>
+      <div class="navRight">
+        <a class="pill navProfile" id="profileNavLink" href="/verify/profile.html">👤 Profile</a>
+        <button class="navToggle" type="button" aria-expanded="false" aria-controls="siteNavLinks" aria-label="Toggle navigation">☰</button>
       </div>
     </div>
   </div>
@@ -233,7 +239,7 @@
         </p>
         <div class="miniRow">
           <span>📱 Mobile-first wallet flow</span>
-          <span>🧩 Phantom • Solflare • Jupiter</span>
+          <span>🧩 GeoWallet • Phantom • Solflare • Jupiter</span>
           <span>🛡️ Signature only — no transaction</span>
         </div>
         <div class="sectionTitle" style="margin-top:22px;">How it works</div>
@@ -341,7 +347,8 @@
       <div id="mobileWalletActions" class="helpBox" style="display:none;">
         <div style="font-weight:950;margin-bottom:8px;">Open this page inside a wallet app</div>
         <div class="actions">
-          <button class="btn primary" type="button" id="btnOpenPhantom">Open in Phantom</button>
+          <button class="btn primary" type="button" id="btnOpenGeoWallet">Open in GeoWallet</button>
+          <button class="btn" type="button" id="btnOpenPhantom">Open in Phantom</button>
           <button class="btn" type="button" id="btnOpenSolflare">Open in Solflare</button>
           <button class="btn ghost" type="button" id="btnOpenJupiter">Copy for Jupiter</button>
         </div>
@@ -462,5 +469,6 @@
   </script>
 
   <script src="/verify/link.js"></script>
+  <script defer src="/assets/nav.js"></script>
 </body>
 </html>

@@ -1,0 +1,56 @@
+/* Shared site nav: hamburger collapse + persistent Profile chip.
+   Loads on every page ALONGSIDE that page's own .nav/.navInner/.navLinks/.pill
+   rules (root, verify, health, winlew-forge, discord-bots, mole-hub, quiz all
+   already define those with the same class names and color tokens). This file
+   only adds what none of them have: a mobile toggle, an always-visible Profile
+   chip, and active-link highlighting, so the pattern stays consistent site-wide
+   without duplicating each page's base nav styling. */
+
+/* .navInner now has three flex children on standard pages (brand, links,
+   navRight) instead of two — grow .navLinks to fill the middle so the pills
+   stay anchored against navRight instead of floating with even gaps from
+   justify-content:space-between. Arcade pages (mole-hub/quiz) already use a
+   3-column grid, so this has no effect there. */
+.nav .navInner > .navLinks{flex:1 1 auto}
+
+.navRight{display:flex;align-items:center;gap:10px;flex-shrink:0;flex-wrap:wrap;justify-content:flex-end}
+
+.navProfile{
+  display:inline-flex;align-items:center;gap:6px;
+  background:linear-gradient(90deg, rgba(214,168,102,.20), rgba(125,88,55,.22));
+  font-weight:850;white-space:nowrap;
+}
+
+.navToggle{
+  display:none;
+  align-items:center;justify-content:center;
+  width:40px;height:40px;padding:0;flex-shrink:0;
+  border-radius:12px;
+  background:rgba(255,255,255,.06);border:1px solid var(--line);
+  color:var(--text);font-size:18px;line-height:1;cursor:pointer;
+}
+.navToggle:hover{background:rgba(255,255,255,.10)}
+.navToggle:focus{outline:none;box-shadow:var(--ring)}
+
+.navLinks .pill.active,
+.arcadeLinks .pill.active{
+  background:linear-gradient(90deg, rgba(214,168,102,.22), rgba(125,88,55,.20));
+  border-color:rgba(214,168,102,.34);
+}
+
+@media (max-width:860px){
+  .navToggle{display:inline-flex}
+  .navLinks{
+    display:none;
+    position:fixed;
+    top:calc(var(--nav-h, 64px) + 8px);
+    left:12px;right:12px;z-index:60;
+    flex-direction:column;align-items:stretch;gap:6px;
+    padding:12px;border-radius:16px;
+    background:#150d09;border:1px solid var(--line);
+    box-shadow:var(--shadow);
+    max-height:calc(100vh - var(--nav-h, 64px) - 24px);overflow-y:auto;
+  }
+  .navLinks.navOpen{display:flex}
+  .navLinks .pill{width:100%}
+}

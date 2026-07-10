@@ -6,6 +6,7 @@
   <title>WinLEW Profile</title>
   <meta name="description" content="Your WinLEW linked profile, wallet map, faucet status, quiz stats, and game reward history." />
   <link rel="icon" type="image/x-icon" href="/images/favicon.ico" />
+  <link rel="stylesheet" href="/assets/nav.css" />
   <style>
     :root{
       --bg:#130b08; --bg2:#24150d; --panel:rgba(255,255,255,.05); --line:rgba(255,255,255,.12);
@@ -82,11 +83,15 @@
         <span class="chip">Linked profile • faucet • quiz • games</span>
         <span>$WinLEW Profile</span>
       </a>
-      <div class="navLinks">
+      <div class="navLinks" id="siteNavLinks">
         <a class="pill" href="/">Home</a>
         <a class="pill" href="/verify/">Verify</a>
         <a class="pill" href="/mole-hub/">Mole Hub</a>
+        <a class="pill" href="/quiz/">Quiz</a>
         <a class="pill" href="/discord-bots/">Discord Bots</a>
+      </div>
+      <div class="navRight">
+        <button class="navToggle" type="button" aria-expanded="false" aria-controls="siteNavLinks" aria-label="Toggle navigation">☰</button>
       </div>
     </div>
   </div>
@@ -266,5 +271,6 @@
     </footer>
   </div>
   <script src="/verify/profile.js"></script>
+  <script defer src="/assets/nav.js"></script>
 </body>
 </html>

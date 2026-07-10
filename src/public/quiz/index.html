@@ -14,6 +14,7 @@
   <!-- Shared Mole Hub theme so /quiz/ is visually identical to /mole-hub/ -->
   <link rel="stylesheet" href="/mole-hub/css/styles.css" />
   <link rel="stylesheet" href="./css/quiz.css" />
+  <link rel="stylesheet" href="/assets/nav.css" />
 </head>
 <body>
   <div class="nav">
@@ -25,19 +26,23 @@
           <span class="brandSub">QUIZ • LEARN • WIN</span>
         </span>
       </a>
-      <div class="navLinks arcadeLinks">
+      <div class="navLinks arcadeLinks" id="siteNavLinks">
         <a class="pill active" href="https://winlew.co/quiz/">Quiz</a>
         <a class="pill" href="https://winlew.co/mole-hub/">Games</a>
         <a class="pill" href="#leaderboardCard">Leaderboards</a>
         <a class="pill" href="https://winlew.co/verify/">Verify</a>
         <a class="pill" href="https://winlew.co/#what">About</a>
       </div>
-      <div class="walletPill" id="navPointsChip" aria-label="Your quiz points">
-        <span class="walletIcon">🧠</span>
-        <span id="navPointsAmount">—</span>
-        <span class="walletTicker">PTS</span>
+      <div class="navRight">
+        <a class="pill navProfile" href="/verify/profile.html">👤 Profile</a>
+        <div class="walletPill" id="navPointsChip" aria-label="Your quiz points">
+          <span class="walletIcon">🧠</span>
+          <span id="navPointsAmount">—</span>
+          <span class="walletTicker">PTS</span>
+        </div>
+        <button id="navWalletConnect" class="pill" type="button" title="Connect your wallet to see your quiz standings (links to your Discord-verified wallet)">Connect wallet</button>
+        <button class="navToggle" type="button" aria-expanded="false" aria-controls="siteNavLinks" aria-label="Toggle navigation">☰</button>
       </div>
-      <button id="navWalletConnect" class="pill" type="button" title="Connect your wallet to see your quiz standings (links to your Discord-verified wallet)">Connect wallet</button>
     </div>
   </div>
 
@@ -122,5 +127,6 @@
   </div>
 
   <script src="./js/app.js"></script>
+  <script defer src="/assets/nav.js"></script>
 </body>
 </html>

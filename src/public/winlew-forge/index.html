@@ -11,6 +11,7 @@
   <meta property="og:url" content="https://winlew.co/winlew-forge/" />
   <meta property="og:image" content="https://winlew.co/images/mole-dirt-hero.png" />
   <link rel="icon" type="image/x-icon" href="/images/favicon.ico" />
+  <link rel="stylesheet" href="/assets/nav.css" />
   <style>
     :root{
       --bg:#130b08;
@@ -101,11 +102,16 @@
         <span class="chip">Multi-AI • Game systems • Web3</span>
         <span class="glow">$WinLEW Forge</span>
       </a>
-      <div class="navLinks">
+      <div class="navLinks" id="siteNavLinks">
         <a class="pill" href="/">Main Site</a>
         <a class="pill" href="/verify/">Verify</a>
-        <a class="pill" href="/discord-bots/">Discord Bots</a>
         <a class="pill" href="/mole-hub/">Mole Hub</a>
+        <a class="pill" href="/quiz/">Quiz</a>
+        <a class="pill" href="/discord-bots/">Discord Bots</a>
+      </div>
+      <div class="navRight">
+        <a class="pill navProfile" href="/verify/profile.html">👤 Profile</a>
+        <button class="navToggle" type="button" aria-expanded="false" aria-controls="siteNavLinks" aria-label="Toggle navigation">☰</button>
       </div>
     </div>
   </div>
@@ -294,5 +300,6 @@
       }
     });
   </script>
+  <script defer src="/assets/nav.js"></script>
 </body>
 </html>

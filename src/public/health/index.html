@@ -6,6 +6,7 @@
   <title>WinLEW Health</title>
   <meta name="description" content="WinLEW service health and routing status." />
   <link rel="icon" type="image/x-icon" href="/images/favicon.ico" />
+  <link rel="stylesheet" href="/assets/nav.css" />
   <style>
     :root{--bg:#130b08;--bg2:#24150d;--panel:rgba(255,255,255,.05);--line:rgba(255,255,255,.12);--text:#f6efe8;--muted:rgba(246,239,232,.72);--brand:#d6a866;--shadow:0 28px 80px rgba(0,0,0,.42);--radius:24px}
     *{box-sizing:border-box}
@@ -14,6 +15,7 @@
     .nav{position:sticky;top:0;background:rgba(19,11,8,.86);backdrop-filter:blur(10px);border-bottom:1px solid rgba(255,255,255,.08)}
     .navInner{max-width:1080px;margin:0 auto;padding:14px 22px;display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
     .brand{text-decoration:none;color:inherit;font-weight:950}
+    .navLinks{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
     .pill,.btn{display:inline-flex;align-items:center;gap:8px;padding:10px 13px;border-radius:999px;text-decoration:none;background:rgba(255,255,255,.06);border:1px solid var(--line);color:inherit;font-weight:850}
     .btn{border-radius:14px}
     .pill:hover,.btn:hover{background:rgba(255,255,255,.10)}
@@ -34,10 +36,16 @@
   <div class="nav">
     <div class="navInner">
       <a class="brand" href="/">$WinLEW Health</a>
-      <div style="display:flex;gap:10px;flex-wrap:wrap;">
+      <div class="navLinks" id="siteNavLinks">
         <a class="pill" href="/">Home</a>
         <a class="pill" href="/verify/">Verify</a>
+        <a class="pill" href="/mole-hub/">The Mole Hub</a>
+        <a class="pill" href="/quiz/">Quiz</a>
         <a class="pill" href="/discord-bots/">Discord Bots</a>
+      </div>
+      <div class="navRight">
+        <a class="pill navProfile" href="/verify/profile.html">👤 Profile</a>
+        <button class="navToggle" type="button" aria-expanded="false" aria-controls="siteNavLinks" aria-label="Toggle navigation">☰</button>
       </div>
     </div>
   </div>
@@ -85,5 +93,6 @@
       </ul>
     </section>
   </div>
+  <script defer src="/assets/nav.js"></script>
 </body>
 </html>
