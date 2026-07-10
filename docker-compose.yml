@@ -35,6 +35,7 @@ services:
       - ./data-watchdog:/app/data-watchdog
       - ./src/data:/app/src/data
       - ./src/quiz/data:/app/src/quiz/data
+      - ./src/faucet/data:/app/src/faucet/data
       - ./src/watchdog/data-watchdog:/app/src/watchdog/data-watchdog
     extra_hosts:
       - "host.docker.internal:host-gateway"
