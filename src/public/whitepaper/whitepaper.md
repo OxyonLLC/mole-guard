@@ -1,0 +1,150 @@
+# The WinLEW Whitepaper
+
+**$WinLEW — "Let's EveryOne Win"**
+Version 1.0 · Built on Solana
+
+---
+
+## 1. Why WinLEW Exists
+
+WinLEW did not start as a token with a community bolted on afterward. It started as a Discord server and a simple idea: **participation should create value.** Knowledge should have value. Showing up, contributing, and learning should be rewarded — not just holding a large wallet.
+
+Most token projects launch a chart first and a community second, if at all. WinLEW built in the opposite direction: community and utility first, token mechanics layered on top of things people were already doing — answering trivia, playing games, helping each other verify wallets, showing up daily.
+
+This document exists because that history matters, and because a project built on transparency should be willing to write down exactly how it works, including the parts that are still incomplete.
+
+## 2. Project History and Evolution
+
+WinLEW's features were not planned in a single design document and then built in order. They grew in response to what the community was already doing, roughly in this sequence:
+
+1. **Community** — a Discord server organized around the $WinLEW token and its holders.
+2. **Discord Utility Bot** — market data commands (price, supply, DexScreener/GeckoTerminal/Pump.fun/Raydium/Solscan lookups), wallet tools, and general server utility.
+3. **Daily Faucet** — a way for holders to claim a small amount of $WinLEW directly in Discord (`!faucet` / `!drip`), with a cooldown to keep it sustainable.
+4. **Educational Quiz** — trivia questions about crypto, Solana, and the ecosystem, rewarding correct answers with points that convert to $WinLEW each payout cycle.
+5. **Games** — browser-based mini-games (DigLEW, Pac-Mole, Root Glide, Burrow Blaster, Grub Drop) at the Mole Hub, extending "play to earn small amounts" beyond trivia.
+6. **Wallet Verification** — a linked-roles flow (`/mole link`) so a Discord identity and a Solana wallet can be cryptographically tied together, unlocking holder-tier roles and letting the faucet/quiz/games pay the right person.
+7. **Web Platform** — the same faucet and quiz mechanics, rebuilt as first-party website pages (`/faucet/`, `/quiz/`) sharing the exact same cooldowns, points, and eligibility rules as their Discord counterparts, so a claim or a quiz answer counts the same regardless of where it happened.
+8. **Dashboard (in progress)** — today, "your stats" is spread across a profile page, the quiz leaderboard's "your standings" card, and a wallet balance chip in the nav. A single unified dashboard view is a known gap, not a finished feature — see §11 and the Roadmap.
+9. **Proof of Value** — the philosophy that ties all of the above together: rewards should track participation, consistency, and contribution — not wallet size. This is described honestly as a direction the project is building *toward*, with guardrails (anti-farm checks, reward throttles, holder-balance floors) already in place and a dedicated "Proof of Value Engine" still in active calibration (see Roadmap, Phase 2).
+
+This whitepaper is being published at a point where most of the above is live and working, one piece (the treasury, see §5) is in the process of becoming publicly visible, and the unified dashboard/authentication experience is under active development.
+
+## 3. Tokenomics
+
+| Property | Value |
+|---|---|
+| Token | $WinLEW |
+| Network | Solana (SPL Token) |
+| Mint address | `DnrcdQVH7fdbmm4EyD7LjT9mNNozF5HuWMeKcpvjpump` |
+| Decimals | 6 |
+| Total supply | 987,799,895.13425 $WinLEW |
+| Mint authority | None (renounced — no further tokens can ever be minted) |
+| Freeze authority | None |
+
+These figures are read directly from the mint account on Solana mainnet, not asserted here as static text. Anyone can verify them independently: [Solscan](https://solscan.io/token/DnrcdQVH7fdbmm4EyD7LjT9mNNozF5HuWMeKcpvjpump), [DexScreener](https://dexscreener.com/solana/h3hoytv5tg6a2uzqsjhncidgwcwx4h3kdnewfjmlmgfg), [RugCheck](https://rugcheck.xyz/tokens/DnrcdQVH7fdbmm4EyD7LjT9mNNozF5HuWMeKcpvjpump).
+
+Because mint authority is renounced, the total supply figure above is a hard ceiling — it can only go down (via burns, §4), never up.
+
+### Where tokens go
+
+$WinLEW moves through the ecosystem in a few ways:
+
+- **Circulating supply** — held by the community, traded on Raydium/Pump.fun.
+- **Locked treasury** — a long-term reserve, discussed in §5.
+- **Burn wallet** — tokens permanently removed from supply, discussed in §4.
+- **Reward payouts** — a day-to-day operational wallet (separate from the locked treasury) funds faucet claims, quiz cycle payouts, and daily game-winnings batches. This wallet is the signer the bot uses to actually send tokens; it is deliberately kept out of the reach of the public web process (see §10, Security).
+
+## 4. Burn History
+
+WinLEW maintains a public burn wallet used to permanently remove tokens from circulating supply:
+
+- **Address:** `EX5nxVKgRKaJVZLfDUinXie6HQ5GPhKwkZ419pRGaZ74` (`burn.winlew.sol`)
+- **Verify independently:** [Solscan](https://solscan.io/account/EX5nxVKgRKaJVZLfDUinXie6HQ5GPhKwkZ419pRGaZ74)
+
+At the time of writing, this wallet holds **6,624,510.33 $WinLEW** — tokens that have been sent there and are treated as permanently out of circulation. This number changes over time as more tokens are burned; check the address directly for the current figure rather than relying on the snapshot above, which will go stale.
+
+## 5. Treasury and Locked Tokens
+
+WinLEW set aside 100,000,000 $WinLEW as a long-term treasury reserve — separate from the day-to-day reward wallet described in §3. The intent behind locking a large allocation rather than keeping it liquid is straightforward: it removes a large supply overhang from circulating markets, and it signals that a meaningful share of supply is reserved for the project's future rather than available to be sold at any time.
+
+**A dedicated Treasury page (`/treasury/`) is in progress**, intended to show this reserve's on-chain status directly from the blockchain rather than as static claims in a document like this one — current balance, lock status, and transaction history, sourced live rather than hardcoded. At the time of writing, the specific on-chain address for this reserve is being confirmed before that page goes live with real numbers; publishing unverified figures here would work against the transparency this section is meant to provide. Once confirmed, this section and the Treasury page will be updated together.
+
+## 6. Faucet
+
+The faucet lets eligible holders claim a small amount of $WinLEW on a rolling cooldown (default 24 hours, configurable), either through Discord (`!faucet` / `!drip`) or the website (`/faucet/`).
+
+The important design point: **both surfaces share one cooldown.** A claim from Discord blocks a claim from the website for the same identity and wallet, and vice versa — there is one claim record per person per cooldown window, not two independent systems that could be played against each other. Claims are reserved atomically (a claim is either fully reserved or not reserved at all, with no window where two simultaneous claims could both succeed), and token amounts are computed with exact decimal arithmetic rather than floating-point math, to avoid rounding drift in either direction.
+
+Eligibility can require a minimum holder balance (configurable, default enabled at a low floor) so the faucet is a benefit for people who actually hold the token, not an open tap for outside wallets.
+
+## 7. Quiz Platform
+
+The quiz rewards correct answers to crypto/Solana/ecosystem trivia with points, which convert to $WinLEW at the end of each payout cycle. Like the faucet, it exists in two places that share the same underlying state:
+
+- **Discord**: `/startquiz [level]`, `/sponsorquiz sponsor:<xyo|winlew>`, `/leaderboard`, `/mypoints`, `/cycleinfo`.
+- **Website** (`/quiz/`): the same question pools, presented as four tiles — Easy, Medium, Hard, and Sponsor — each showing your own accuracy for that tier.
+
+Sponsor questions (currently XYO- and WinLEW-branded pools) are playable from either surface and credit the same per-sponsor breakdown either way. The website additionally shows a Web-vs-Discord comparison — informational only, and never a factor in payout-eligible points, which are tracked once regardless of platform.
+
+Anti-farm measures include a per-question timer, one submission per question instance, answer-once-per-cycle enforcement, and a daily cap on scored answers.
+
+## 8. Games
+
+The Mole Hub (`/mole-hub/`) hosts a small catalog of browser games — DigLEW, Pac-Mole, Root Glide, Burrow Blaster, and Grub Drop — built around short, skill-based sessions rather than passive holding. Winnings are earned in-session and paid out in a daily batch, with reward caps and anti-farm guardrails in place to keep payouts sustainable and resistant to scripted play. Guest play is supported (winnings save locally) and reconciled into your account once you connect a wallet, so trying a game doesn't require signing anything up front.
+
+## 9. Wallet Verification
+
+Verification (`/verify/`, or `/mole link` in Discord) ties a Discord identity to a Solana wallet through a signed-message challenge — the wallet proves ownership by signing a message, not by sharing a private key or seed phrase. Once linked, that wallet becomes the identity the faucet, quiz, and games all pay out to, and it unlocks Discord roles:
+
+- **Verified Wallet** — base role for anyone with a linked wallet.
+- **Verified Holders** — for wallets holding $WinLEW.
+- **LewCREW 1 Million Club / 10 Million Club / 100 Million Club** — holder-tier roles at increasing balance thresholds.
+
+`.sol` domain names (SNS) are supported as an alternative to pasting a raw address, on the faucet, quiz, and verification flows alike.
+
+## 10. Security
+
+A few concrete measures, described honestly rather than as generic reassurance:
+
+- **Treasury key isolation.** The keypair that actually signs and sends tokens is loaded only by the Discord bot process and the dedicated payout-worker process — never by the public-facing web server. Website faucet claims are *reserved* by the web process and *executed* by a separate worker that is the only other process with access to the signing key.
+- **Atomic claim reservation.** Faucet claims use a locking mechanism (file-lock or database transaction, depending on deployment) so two simultaneous claim attempts for the same identity can't both succeed — one wins, the other is correctly told "already claimed."
+- **Exact decimal math.** Token amounts are computed with exact base-unit arithmetic, not floating-point numbers, to eliminate a class of rounding bugs that have caused real problems for other projects' payout systems.
+- **Watchdog.** A separate bot service monitors the server for impersonation attempts (auto-flag/auto-ban on suspicious display-name patterns), common scam text patterns (e.g. "buying aged wallets" / seed-phrase-harvesting messages), and sends heartbeat/health signals so downtime is noticed quickly.
+- **Anti-farm guardrails.** Present throughout the reward systems described above — cooldowns, daily caps, answer-once enforcement, holder-balance floors — because a rewards system that can be trivially scripted stops being a rewards system for the community that plays fair.
+
+Security is an ongoing practice, not a one-time claim. This section will be updated as the system evolves.
+
+## 11. Proof of Value — The Community Philosophy
+
+Everything above is in service of one idea: **rewards should track participation, consistency, and contribution — not the size of your wallet.** A large holder and a small holder answering the same quiz question correctly earn the same points for that answer. A faucet claim is the same claim whether it comes from Discord or the website. This is why WinLEW is not organized around trading mechanics — it's organized around things people actually do.
+
+This is also, honestly, a work in progress. The dedicated "Proof of Value Engine" (contribution-signal tracking, calibrated reward logic, more sophisticated anti-farm detection) is still in active development — see the Roadmap below. What exists today is the foundation it will build on: the faucet, quiz, and games already track participation and already resist trivial farming, but the more advanced scoring and progression systems (quests, streaks, seasonal ladders) are not live yet.
+
+## 12. Community-First Development
+
+WinLEW's feature history (§2) reflects how it's actually built: in response to what the Discord community was already doing, not from a roadmap decided in isolation. Development priorities have consistently favored things that make the existing community's experience better and more trustworthy — fixing a broken mobile menu, unifying a faucet cooldown so it can't be gamed across platforms, adding a wallet picker so mobile users aren't stuck — over adding entirely new surface area. This whitepaper itself, and the Treasury page described in §5, exist because the community and project maintainers agreed that visibility and transparency were overdue, not because either was required by any external party.
+
+## 13. Roadmap
+
+WinLEW's public roadmap (visible at [winlew.co/#roadmap](https://winlew.co/#what)) is organized into four phases:
+
+| Phase | Focus | Status |
+|---|---|---|
+| **Phase 1 — Foundation & Tokenomics** | Core site, link hub, live market stats, verified contract/pool references | **Live** |
+| **Phase 2 — Core Infrastructure / Proof of Value Engine** | Contribution-signal tracking, reward-logic calibration, anti-farm guardrails, transparency logs | **In build** |
+| **Phase 3 — Engagement & Mechanism Rollout** | Games & Trivia Layer (**live**); Quests, streaks, seasonal ladders, skill brackets (**locked / staged rollout**) | **Partially live** |
+| **Phase 4 — Expansion & Sustainability** | Utility Expansion (dashboards, automation, integrations); Community Ops (events, coordination tooling) | **Coming soon** |
+
+Separately, this document and the accompanying engineering work track three additional near-term milestones that don't change token mechanics but materially affect the platform experience:
+
+1. **This whitepaper** — the definitive public description of the project (this document).
+2. **A dedicated Treasury page** — live on-chain visibility into the locked reserve described in §5.
+3. **Unified authentication** — one wallet-connect flow, one session, and one profile shared across Verify, Mole Hub, Faucet, and Quiz, so connecting once means staying connected everywhere. Today, each of those surfaces implements its own wallet-connect and session logic independently; consolidating them is active, in-progress engineering work.
+
+## 14. A Note on Transparency
+
+Parts of this document describe things that are still incomplete — the treasury's on-chain visibility, the unified dashboard, the Proof of Value Engine's more advanced scoring. That's intentional. A whitepaper that only describes finished, polished features isn't transparent, it's marketing. This one will be updated as those pieces ship, and the update history will be visible in this project's public GitHub repository rather than silently edited.
+
+---
+
+*This whitepaper is a living document. For the most current on-chain figures, verify directly against the addresses listed above rather than relying on any number printed here.*

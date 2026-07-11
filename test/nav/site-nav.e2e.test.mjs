@@ -25,6 +25,7 @@ const PAGES = [
   { path: '/mole-hub/', label: 'Mole Hub (reference implementation)' },
   { path: '/quiz/', label: 'Quiz' },
   { path: '/faucet/', label: 'Faucet' },
+  { path: '/whitepaper/', label: 'Whitepaper' },
   { path: '/verify/', label: 'Verify' },
   { path: '/verify/profile.html', label: 'Profile' },
   { path: '/discord-bots/', label: 'Discord Bots hub' },
