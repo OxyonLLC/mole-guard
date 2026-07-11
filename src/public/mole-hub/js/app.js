@@ -1,33 +1,13 @@
 
-const HUB_API_BASE = (() => {
-  const onSharedHost = /^(?:www\.)?winlew\.co$/i.test(window.location.hostname || '');
-  const configured = window.WINLEW_API_BASE
-    || document.documentElement.getAttribute('data-api-base')
-    || (onSharedHost ? '/verify/api-proxy.php' : '');
-  // The Node service owns /api directly. Only winlew.co shared hosting needs
-  // the PHP bridge unless an explicit runtime override is supplied.
-  if (!window.WINLEW_API_BASE && !onSharedHost) return '';
-  return String(configured).replace(/\/$/, '');
-})();
+// API-base bridging is a shared platform primitive now (/assets/wallet-auth.js,
+// loaded before this file) — see that file's own comment for why winlew.co
+// shared hosting needs the /verify/api-proxy.php bridge at all.
+const { hubApiFetch } = window.WinLEWAuth;
 
-function hubApiUrl(path) {
-  const rawPath = String(path || '');
-  if (!HUB_API_BASE) return rawPath;
-  if (!/api-proxy\.php(?:$|\?)/i.test(HUB_API_BASE)) return `${HUB_API_BASE}${rawPath}`;
-
-  const [pathnamePart, queryPart = ''] = rawPath.split('?');
-  const cleanPath = pathnamePart.startsWith('/') ? pathnamePart : `/${pathnamePart}`;
-  const url = new URL(HUB_API_BASE, window.location.origin);
-  url.searchParams.set('path', cleanPath);
-  const extra = new URLSearchParams(queryPart);
-  for (const [key, value] of extra.entries()) url.searchParams.append(key, value);
-  return url.toString();
-}
-
-function hubApiFetch(path, options) {
-  return fetch(hubApiUrl(path), options);
-}
-
+// Kept local (not the shared readHubApiJson): this version also throws on a
+// non-OK HTTP status, which several other calls in this file (profile,
+// history, claim, reconcile) rely on — the shared version leaves that check
+// to the caller, matching Faucet/Quiz's simpler original contract instead.
 async function readHubApiJson(response, fallback = 'api_request_failed') {
   const text = await response.text();
   let data;
@@ -595,123 +575,22 @@ async function reconcileGuest() {
 // the canonical identity.
 const HubWalletKey = 'winlew.hub.wallet';
 
-function isMobileDevice() {
-  const ua = navigator.userAgent || '';
-  if (/Android|iPhone|iPad|iPod|Mobile/i.test(ua)) return true;
-  // iOS "Request Desktop Website" rewrites the UA to look like macOS Safari but
-  // can't fake touch hardware — a real Mac reports 0 touch points, a disguised
-  // iPhone/iPad still reports several.
-  if (/Macintosh/i.test(ua) && navigator.maxTouchPoints > 1) return true;
-  return false;
-}
-
-function buildPhantomBrowseUrl(url = window.location.href) {
-  return `https://phantom.app/ul/browse/${encodeURIComponent(url)}?ref=${encodeURIComponent(window.location.origin)}`;
-}
-
-function buildSolflareBrowseUrl(url = window.location.href) {
-  return `https://solflare.com/ul/v1/browse/${encodeURIComponent(url)}?ref=${encodeURIComponent(window.location.origin)}`;
-}
-
-function buildGeoWalletBrowseUrl(url = window.location.href) {
-  // Custom scheme registered by the GeoWallet mobile app; opens the URL inside
-  // GeoWallet's own in-app browser, which injects window.geowallet there.
-  return `geowallet://browse?url=${encodeURIComponent(url)}`;
-}
-
-function openMobileWalletBrowser(key) {
-  if (key === 'solflare') { window.location.href = buildSolflareBrowseUrl(); return; }
-  if (key === 'geowallet') { window.location.href = buildGeoWalletBrowseUrl(); return; }
-  window.location.href = buildPhantomBrowseUrl();
-}
-
-function closeMobileWalletPicker() {
-  document.getElementById('mobileWalletPicker')?.remove();
-  document.removeEventListener('click', closeMobileWalletPickerOnOutsideClick, true);
-}
-
-function closeMobileWalletPickerOnOutsideClick(event) {
-  const menu = document.getElementById('mobileWalletPicker');
-  if (menu && !menu.contains(event.target)) closeMobileWalletPicker();
-}
-
-function showMobileWalletPicker(anchorBtn) {
-  closeMobileWalletPicker();
-  const menu = document.createElement('div');
-  menu.id = 'mobileWalletPicker';
-  menu.className = 'walletPickerMenu';
-  menu.innerHTML = `
-    <button type="button" data-wallet="phantom">👻 Open in Phantom</button>
-    <button type="button" data-wallet="solflare">☀️ Open in Solflare</button>
-    <button type="button" data-wallet="geowallet">🌍 Open in GeoWallet</button>
-  `;
-  document.body.appendChild(menu);
-
-  const rect = anchorBtn.getBoundingClientRect();
-  menu.style.top = `${Math.round(rect.bottom + 8)}px`;
-  menu.style.left = `${Math.round(Math.min(rect.left, window.innerWidth - menu.offsetWidth - 12))}px`;
-
-  menu.querySelectorAll('button[data-wallet]').forEach((btn) => {
-    btn.addEventListener('click', () => openMobileWalletBrowser(btn.dataset.wallet));
-  });
-
-  window.setTimeout(() => document.addEventListener('click', closeMobileWalletPickerOnOutsideClick, true), 0);
-}
-
-function getHubWalletProviders() {
-  const candidates = [
-    window.phantom && window.phantom.solana,
-    window.solana,
-    window.solflare,
-    window.geowallet && window.geowallet.solana,
-  ];
-  return candidates.filter((provider, index) => (
-    provider
-    && typeof provider.connect === 'function'
-    && typeof provider.signMessage === 'function'
-    && candidates.indexOf(provider) === index
-  ));
-}
-
-function walletProviderHelp() {
-  const geo = window.geowallet;
-  if (geo && !geo.solana) {
-    return 'GeoWallet is installed, but this version does not include Solana website connections. Update GeoWallet to version 1.1.4 or newer, then reload this page.';
-  }
-  return 'No compatible Solana wallet was injected. If you are using Incognito, open chrome://extensions, choose GeoWallet, enable “Allow in Incognito,” then reload. You can also use Phantom or Solflare.';
-}
-
-function providerWalletAddress(provider, response) {
-  return String(
-    response?.publicKey?.toString?.()
-    || provider?.publicKey?.toString?.()
-    || response?.publicKey?.toBase58?.()
-    || provider?.publicKey?.toBase58?.()
-    || provider?.selectedAddress
-    || provider?.accounts?.[0]
-    || '',
-  ).trim();
-}
-
-async function connectHubWalletProvider() {
-  const providers = getHubWalletProviders();
-  if (!providers.length) return null;
-  let lastError = null;
-  for (const provider of providers) {
-    try {
-      const existingWallet = providerWalletAddress(provider);
-      const response = existingWallet ? null : await provider.connect({ onlyIfTrusted: false });
-      const wallet = providerWalletAddress(provider, response);
-      if (!wallet) throw new Error('No wallet address from provider');
-      return { provider, wallet };
-    } catch (error) {
-      lastError = error;
-      const unsupportedGeoConnect = /unsupported method:\s*sol_connect/i.test(String(error?.message || error));
-      if (!unsupportedGeoConnect) throw error;
-    }
-  }
-  throw lastError || new Error('No compatible Solana wallet found');
-}
+// Provider detection, the mobile deep-link picker, and the API-base bridge
+// are shared platform primitives now (/assets/wallet-auth.js, loaded before
+// this file) — Mole Hub was the original, most complete implementation of
+// all of this, and Faucet/Quiz/Verify's profile signing were ported from it
+// earlier. This file keeps its own walletLogin() below rather than the
+// shared generic one, because it has real extra steps (wallet-verification
+// UI, guest-winnings reconciliation, server wallet sync) tightly interleaved
+// with the login flow — but the low-level building blocks it calls are the
+// same ones every other app uses, not a second copy of them.
+const {
+  isMobileDevice,
+  getHubWalletProviders,
+  walletProviderHelp,
+  connectHubWalletProvider,
+  showMobileWalletPicker,
+} = window.WinLEWAuth;
 
 function setWalletConnectedUi(walletOrLabel) {
   const btn = document.getElementById('navWalletConnect');

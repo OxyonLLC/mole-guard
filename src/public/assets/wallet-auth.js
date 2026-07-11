@@ -1,0 +1,347 @@
+// Shared wallet-connect + session layer for winlew.co. Loaded as a plain
+// classic <script> (no bundler/module system on this static site — same
+// constraint nav.js already works within), so everything is exposed on
+// window.WinLEWAuth rather than via ES `export`.
+//
+// This consolidates what were four to five near-duplicate copies of the same
+// logic (Mole Hub, Faucet, Quiz, Verify's profile signing, and an orphaned
+// unreferenced copy at /link.js) into one source of truth: which wallet
+// providers are installed, how to open a mobile deep-link picker when none
+// are, how to reach the API on both Node-direct and winlew.co shared-hosting
+// deployments, and where the shared session lives.
+//
+// What this file deliberately does NOT do: the /verify/ page's own
+// OAuth-style linked-roles flow (link.js) solves a different problem —
+// establishing a brand-new Discord<->wallet link, with SNS resolution and a
+// desktop-to-phone QR handoff — and keeps its own flow. It still uses the
+// shared provider-detection/picker primitives below for wallet *selection*,
+// just not the shared walletLogin()/session flow, since it isn't signing
+// into an existing session.
+(function () {
+  'use strict';
+
+  // ── Shared localStorage keys ────────────────────────────────────────────
+  // Standardized on the winlew.verify.* namespace, which /verify/ and Mole
+  // Hub already used — Faucet and Quiz previously wrote the wallet display
+  // cache under a separate winlew.hub.wallet key. Read both during the
+  // migration window so a session established before this change still
+  // shows a wallet label instead of just "Connected ✓" on first load.
+  const AuthKeys = {
+    session: 'winlew.verify.session',
+    app: 'winlew.verify.app',
+    wallet: 'winlew.verify.wallet',
+  };
+  const LEGACY_WALLET_KEY = 'winlew.hub.wallet';
+
+  function getAuth() {
+    const url = new URL(window.location.href);
+    const s = url.searchParams.get('session');
+    const a = url.searchParams.get('app');
+    if (s) localStorage.setItem(AuthKeys.session, s);
+    if (a) localStorage.setItem(AuthKeys.app, a);
+    return {
+      session: s || localStorage.getItem(AuthKeys.session) || '',
+      app: a || localStorage.getItem(AuthKeys.app) || 'mole',
+    };
+  }
+
+  function getCachedWallet() {
+    return localStorage.getItem(AuthKeys.wallet) || localStorage.getItem(LEGACY_WALLET_KEY) || '';
+  }
+
+  function setCachedWallet(wallet) {
+    localStorage.setItem(AuthKeys.wallet, wallet);
+    localStorage.removeItem(LEGACY_WALLET_KEY);
+  }
+
+  function clearSession() {
+    localStorage.removeItem(AuthKeys.session);
+    localStorage.removeItem(AuthKeys.app);
+    localStorage.removeItem(AuthKeys.wallet);
+    localStorage.removeItem(LEGACY_WALLET_KEY);
+  }
+
+  // ── API base ─────────────────────────────────────────────────────────────
+  // On the winlew.co shared-hosting domain there is no direct route to the
+  // Node backend at /api/* — only /verify/api-proxy.php (forwarding to the
+  // active ngrok tunnel) is reachable. Direct fetch('/api/...') works in
+  // local/Docker testing (Node serves /api itself there) but 404s in
+  // production; every app must route through hubApiFetch() instead.
+  const HUB_API_BASE = (function () {
+    const onSharedHost = /^(?:www\.)?winlew\.co$/i.test(window.location.hostname || '');
+    const configured = window.WINLEW_API_BASE
+      || document.documentElement.getAttribute('data-api-base')
+      || (onSharedHost ? '/verify/api-proxy.php' : '');
+    if (!window.WINLEW_API_BASE && !onSharedHost) return '';
+    return String(configured).replace(/\/$/, '');
+  })();
+
+  function hubApiUrl(path) {
+    const rawPath = String(path || '');
+    if (!HUB_API_BASE) return rawPath;
+    if (!/api-proxy\.php(?:$|\?)/i.test(HUB_API_BASE)) return `${HUB_API_BASE}${rawPath}`;
+
+    const [pathnamePart, queryPart = ''] = rawPath.split('?');
+    const cleanPath = pathnamePart.startsWith('/') ? pathnamePart : `/${pathnamePart}`;
+    const url = new URL(HUB_API_BASE, window.location.origin);
+    url.searchParams.set('path', cleanPath);
+    const extra = new URLSearchParams(queryPart);
+    for (const [key, value] of extra.entries()) url.searchParams.append(key, value);
+    return url.toString();
+  }
+
+  function hubApiFetch(path, options) {
+    return fetch(hubApiUrl(path), options);
+  }
+
+  async function readHubApiJson(response, fallback) {
+    const text = await response.text();
+    let data;
+    try {
+      data = JSON.parse(text);
+    } catch {
+      throw new Error(/^\s*</.test(text)
+        ? 'The WinLEW API bridge returned a web page. Refresh and try again.'
+        : `${fallback || 'api_request_failed'}:invalid_response`);
+    }
+    return data;
+  }
+
+  // ── Device / provider detection ─────────────────────────────────────────
+  function isMobileDevice() {
+    const ua = navigator.userAgent || '';
+    if (/Android|iPhone|iPad|iPod|Mobile/i.test(ua)) return true;
+    // iOS "Request Desktop Website" rewrites the UA to look like macOS Safari
+    // but can't fake touch hardware — a real Mac reports 0 touch points, a
+    // disguised iPhone/iPad still reports several.
+    if (/Macintosh/i.test(ua) && navigator.maxTouchPoints > 1) return true;
+    return false;
+  }
+
+  function getHubWalletProviders() {
+    const candidates = [
+      window.phantom && window.phantom.solana,
+      window.solana,
+      window.solflare,
+      window.geowallet && window.geowallet.solana,
+    ];
+    return candidates.filter((provider, index) => (
+      provider
+      && typeof provider.connect === 'function'
+      && typeof provider.signMessage === 'function'
+      && candidates.indexOf(provider) === index
+    ));
+  }
+
+  function walletProviderHelp() {
+    const geo = window.geowallet;
+    if (geo && !geo.solana) {
+      return 'GeoWallet is installed, but this version does not include Solana website connections. Update GeoWallet to version 1.1.4 or newer, then reload this page.';
+    }
+    return 'No compatible Solana wallet was injected. If you are using Incognito, open chrome://extensions, choose GeoWallet, enable "Allow in Incognito," then reload. You can also use Phantom or Solflare.';
+  }
+
+  function providerWalletAddress(provider, response) {
+    return String(
+      (response && response.publicKey && response.publicKey.toString && response.publicKey.toString())
+      || (provider && provider.publicKey && provider.publicKey.toString && provider.publicKey.toString())
+      || (response && response.publicKey && response.publicKey.toBase58 && response.publicKey.toBase58())
+      || (provider && provider.publicKey && provider.publicKey.toBase58 && provider.publicKey.toBase58())
+      || (provider && provider.selectedAddress)
+      || (provider && provider.accounts && provider.accounts[0])
+      || '',
+    ).trim();
+  }
+
+  async function connectHubWalletProvider() {
+    const providers = getHubWalletProviders();
+    if (!providers.length) return null;
+    let lastError = null;
+    for (const provider of providers) {
+      try {
+        const existingWallet = providerWalletAddress(provider);
+        const response = existingWallet ? null : await provider.connect({ onlyIfTrusted: false });
+        const wallet = providerWalletAddress(provider, response);
+        if (!wallet) throw new Error('No wallet address from provider');
+        return { provider, wallet };
+      } catch (error) {
+        lastError = error;
+        const unsupportedGeoConnect = /unsupported method:\s*sol_connect/i.test(String((error && error.message) || error));
+        if (!unsupportedGeoConnect) throw error;
+      }
+    }
+    throw lastError || new Error('No compatible Solana wallet found');
+  }
+
+  // ── Mobile deep-link handoff ─────────────────────────────────────────────
+  function buildPhantomBrowseUrl(url) {
+    const target = url || window.location.href;
+    return `https://phantom.app/ul/browse/${encodeURIComponent(target)}?ref=${encodeURIComponent(window.location.origin)}`;
+  }
+  function buildSolflareBrowseUrl(url) {
+    const target = url || window.location.href;
+    return `https://solflare.com/ul/v1/browse/${encodeURIComponent(target)}?ref=${encodeURIComponent(window.location.origin)}`;
+  }
+  function buildGeoWalletBrowseUrl(url) {
+    // Custom scheme registered by the GeoWallet mobile app; opens the URL
+    // inside GeoWallet's own in-app browser, which injects window.geowallet.
+    const target = url || window.location.href;
+    return `geowallet://browse?url=${encodeURIComponent(target)}`;
+  }
+  function openMobileWalletBrowser(key) {
+    if (key === 'solflare') { window.location.href = buildSolflareBrowseUrl(); return; }
+    if (key === 'geowallet') { window.location.href = buildGeoWalletBrowseUrl(); return; }
+    window.location.href = buildPhantomBrowseUrl();
+  }
+
+  function closeMobileWalletPicker() {
+    const el = document.getElementById('mobileWalletPicker');
+    if (el) el.remove();
+    document.removeEventListener('click', closeMobileWalletPickerOnOutsideClick, true);
+  }
+  function closeMobileWalletPickerOnOutsideClick(event) {
+    const menu = document.getElementById('mobileWalletPicker');
+    if (menu && !menu.contains(event.target)) closeMobileWalletPicker();
+  }
+  function showMobileWalletPicker(anchorBtn) {
+    closeMobileWalletPicker();
+    const menu = document.createElement('div');
+    menu.id = 'mobileWalletPicker';
+    menu.className = 'walletPickerMenu';
+    menu.innerHTML = `
+      <button type="button" data-wallet="phantom">\u{1F47B} Open in Phantom</button>
+      <button type="button" data-wallet="solflare">☀️ Open in Solflare</button>
+      <button type="button" data-wallet="geowallet">\u{1F30D} Open in GeoWallet</button>
+    `;
+    document.body.appendChild(menu);
+
+    if (anchorBtn) {
+      const rect = anchorBtn.getBoundingClientRect();
+      menu.style.top = `${Math.round(rect.bottom + 8)}px`;
+      menu.style.left = `${Math.round(Math.min(rect.left, window.innerWidth - menu.offsetWidth - 12))}px`;
+    }
+
+    menu.querySelectorAll('button[data-wallet]').forEach((btn) => {
+      btn.addEventListener('click', () => openMobileWalletBrowser(btn.dataset.wallet));
+    });
+
+    window.setTimeout(() => document.addEventListener('click', closeMobileWalletPickerOnOutsideClick, true), 0);
+  }
+
+  // ── Nav wallet-button label ──────────────────────────────────────────────
+  function setConnectedUi(label, btnId) {
+    const btn = document.getElementById(btnId || 'navWalletConnect');
+    if (!btn) return;
+    const w = String(label || '');
+    if (!w) {
+      btn.textContent = 'Connect wallet';
+      btn.classList.remove('active');
+      return;
+    }
+    const short = w.length > 10 ? `${w.slice(0, 4)}…${w.slice(-4)}` : w;
+    btn.textContent = w === 'connected' ? 'Connected ✓' : `◎ ${short}`;
+    btn.classList.add('active');
+  }
+
+  // ── High-level: challenge/sign/session-store wallet login ───────────────
+  // Every app (Mole Hub, Faucet, Quiz) does the exact same challenge/sign/
+  // store-session dance against /api/hub/wallet-login[/challenge] — only
+  // what happens *after* success differs (Mole Hub reconciles guest
+  // winnings, Faucet/Quiz just reload their status). onSuccess receives the
+  // wallet address and the parsed login response.
+  async function walletLogin({ triggerBtn, btnId, onSuccess, onError } = {}) {
+    const btn = document.getElementById(btnId || 'navWalletConnect');
+    if (!getHubWalletProviders().length) {
+      if (isMobileDevice()) {
+        showMobileWalletPicker(triggerBtn || btn);
+        return;
+      }
+      alert(walletProviderHelp());
+      return;
+    }
+
+    const restore = btn ? btn.textContent : '';
+    try {
+      if (btn) { btn.disabled = true; btn.textContent = 'Connecting…'; }
+      const connected = await connectHubWalletProvider();
+      const provider = connected && connected.provider;
+      const wallet = (connected && connected.wallet) || '';
+      if (!provider || !wallet) throw new Error('No compatible Solana wallet found');
+
+      const chRes = await hubApiFetch('/api/hub/wallet-login/challenge', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ wallet }),
+      });
+      const ch = await readHubApiJson(chRes, 'challenge_failed');
+      if (!ch || !ch.message) throw new Error((ch && ch.error) || 'challenge_failed');
+
+      const encoded = new TextEncoder().encode(ch.message);
+      const signed = await provider.signMessage(encoded, 'utf8');
+      const raw = signed && signed.signature;
+      const sigBytes = raw instanceof Uint8Array ? raw : Uint8Array.from(raw || []);
+      if (sigBytes.length !== 64) throw new Error(`unexpected_signature_length:${sigBytes.length}`);
+      const signature = JSON.stringify(Array.from(sigBytes));
+
+      const liRes = await hubApiFetch('/api/hub/wallet-login', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ wallet, signature, message: ch.message }),
+      });
+      const li = await readHubApiJson(liRes, 'wallet_login_failed');
+      if (!li || !li.session) {
+        if (li && li.error === 'wallet_not_linked') {
+          const message = li.message || "This wallet isn't linked to a Discord account yet. Verify it on Discord (/verify) first, then reconnect.";
+          alert(message);
+          if (btn && restore) btn.textContent = restore;
+          if (onError) onError({ reason: 'wallet_not_linked', message });
+          return;
+        }
+        throw new Error((li && li.error) || 'wallet_login_failed');
+      }
+
+      localStorage.setItem(AuthKeys.session, li.session);
+      localStorage.setItem(AuthKeys.app, li.app || 'mole');
+      setCachedWallet(wallet);
+      if (onSuccess) await onSuccess(wallet, li);
+    } catch (error) {
+      console.warn('[wallet-auth] wallet-login failed:', error);
+      if (btn && restore) btn.textContent = restore;
+      const message = /unsupported method:\s*sol_connect/i.test(String((error && error.message) || error))
+        ? "GeoWallet's Solana connector is not available in this browser. Open the page with Phantom or Solflare, then connect the wallet you verified on Discord."
+        : ((error && error.message) || error);
+      if (onError) onError({ reason: 'error', message, error });
+      else alert('Wallet connect failed: ' + message);
+    } finally {
+      if (btn) btn.disabled = false;
+    }
+  }
+
+  function logout() {
+    clearSession();
+    setConnectedUi('');
+  }
+
+  window.WinLEWAuth = {
+    AuthKeys,
+    getAuth,
+    getCachedWallet,
+    setCachedWallet,
+    clearSession,
+    logout,
+    hubApiUrl,
+    hubApiFetch,
+    readHubApiJson,
+    isMobileDevice,
+    getHubWalletProviders,
+    walletProviderHelp,
+    providerWalletAddress,
+    connectHubWalletProvider,
+    buildPhantomBrowseUrl,
+    buildSolflareBrowseUrl,
+    buildGeoWalletBrowseUrl,
+    openMobileWalletBrowser,
+    showMobileWalletPicker,
+    closeMobileWalletPicker,
+    setConnectedUi,
+    walletLogin,
+  };
+})();

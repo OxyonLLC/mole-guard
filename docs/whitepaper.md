@@ -139,7 +139,7 @@ Separately, this document and the accompanying engineering work track three addi
 
 1. **This whitepaper** — the definitive public description of the project (this document).
 2. **A dedicated Treasury page** — live on-chain visibility into the locked reserve described in §5.
-3. **Unified authentication** — one wallet-connect flow, one session, and one profile shared across Verify, Mole Hub, Faucet, and Quiz, so connecting once means staying connected everywhere. Today, each of those surfaces implements its own wallet-connect and session logic independently; consolidating them is active, in-progress engineering work.
+3. **Unified authentication** — one shared wallet-connect module ([`/assets/wallet-auth.js`](https://winlew.co/assets/wallet-auth.js)) now backs Mole Hub, Faucet, Quiz, and the profile editor, replacing what were several independent copies of the same logic. Connecting on any of those apps carries over to the others automatically — no reconnect required — via the same shared session already used by all of them. Full details, including the one deliberate exception (Verify's own first-time wallet-linking flow, which solves a different problem and keeps its own implementation), are in `docs/unified-authentication.md`.
 
 ## 14. A Note on Transparency
 

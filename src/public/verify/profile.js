@@ -289,38 +289,25 @@ function setEditStatus(message) {
   if (el) el.textContent = message;
 }
 
-function getPhantom() {
-  const p = window?.solana;
-  if (p && p.isPhantom && typeof p.connect === "function") return p;
-  return null;
-}
-
-function getSolflare() {
-  const p = window?.solflare;
-  if (p && (p.isSolflare || p.isSolflare === true) && typeof p.connect === "function") return p;
-  const s = window?.solana;
-  if (s && s.isSolflare && typeof s.connect === "function") return s;
-  return null;
-}
-
-function getAutoProvider() {
-  const s = window?.solana;
-  if (s && typeof s.connect === "function" && typeof s.signMessage === "function") return s;
-  return getPhantom() || getSolflare() || null;
-}
+// Provider detection lives in /assets/wallet-auth.js now (loaded before this
+// file) — this used to be its own copy checking only Phantom/Solflare, with
+// no GeoWallet support and no mobile deep-link fallback. Reusing the shared
+// connectHubWalletProvider() here means profile-edit re-authorization gets
+// the same wallet coverage as every other app for free.
+const { connectHubWalletProvider } = window.WinLEWAuth;
 
 function providerLabel(provider) {
   if (!provider) return "wallet";
+  if (provider.isGeoWallet) return "GeoWallet";
   if (provider.isPhantom) return "Phantom";
   if (provider.isSolflare) return "Solflare";
   return "wallet";
 }
 
 async function connectForSigning(expectedWallet) {
-  const provider = getAutoProvider();
-  if (!provider) throw new Error("No supported Solana wallet with message signing was detected on this device.");
-  const connected = await provider.connect({ onlyIfTrusted: false }).catch(() => provider.connect());
-  const actualWallet = String(connected?.publicKey?.toString?.() || provider?.publicKey?.toString?.() || "").trim();
+  const connected = await connectHubWalletProvider();
+  if (!connected) throw new Error("No supported Solana wallet with message signing was detected on this device.");
+  const { provider, wallet: actualWallet } = connected;
   const expected = String(expectedWallet || "").trim();
   if (!actualWallet) throw new Error("Wallet connection failed.");
   if (expected && actualWallet !== expected) {
