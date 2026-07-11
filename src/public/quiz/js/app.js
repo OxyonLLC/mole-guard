@@ -234,9 +234,18 @@ async function loadMe() {
     setConnectedUi(localStorage.getItem(HubWalletKey) || 'connected');
     if (data.quizWeb) {
       setPlayRemaining(data.quizWeb.remainingToday, data.quizWeb.capPerDay);
-      document.getElementById('playCard')?.classList.remove('hidden');
-      showPlay('idle');
+      const playCard = document.getElementById('playCard');
+      const isFirstReveal = playCard?.classList.contains('hidden');
+      playCard?.classList.remove('hidden');
+      // submitAnswer() calls loadMe() (unawaited) right after showPlay('result')
+      // so the result screen updates its points/rank — but loadMe() used to
+      // force showPlay('idle') every time, which raced with that and yanked
+      // the result screen away before the player could see it (worse now that
+      // tier-tile accuracy also updates here — that's the whole point of
+      // seeing this screen). Only reset to idle on the card's first reveal.
+      if (isFirstReveal) showPlay('idle');
     }
+    renderTierGrid(data.tierStats);
     renderLeaderboard(currentScope, lastEntries); // re-highlight "you"
   } catch (e) {
     console.warn('[quiz] me load failed:', e);
@@ -443,12 +452,27 @@ async function walletLogin(triggerBtn) {
 }
 
 // ── Web-play (per-user on-demand quiz) ───────────────────────────────────────
-const play = { instanceId: null, expiresAt: 0, timer: null, capPerDay: 20 };
+const play = { instanceId: null, expiresAt: 0, timer: null, capPerDay: 20, currentLevel: null };
+const TIER_LABELS = { sponsor: 'Sponsor', hard: 'Hard', medium: 'Medium', easy: 'Easy' };
 
 function showPlay(state) {
   document.getElementById('playIdle')?.classList.toggle('hidden', state !== 'idle');
   document.getElementById('playQuestion')?.classList.toggle('hidden', state === 'idle');
   document.getElementById('playResult')?.classList.toggle('hidden', state !== 'result');
+}
+
+// Renders each tile's own accuracy so a player can see where they're strong
+// before picking a tier — informational only (tierStats never affects payout
+// points; see src/quiz/platform-stats.js and db.js's recordTierAnswer).
+function renderTierGrid(tierStats) {
+  for (const tier of Object.keys(TIER_LABELS)) {
+    const el = document.querySelector(`[data-tier-stat="${tier}"]`);
+    if (!el) continue;
+    const b = tierStats?.[tier];
+    if (!b || !b.total) { el.textContent = 'Not played yet'; continue; }
+    const pct = Math.round((b.correct / b.total) * 100);
+    el.textContent = `${pct}% correct (${b.correct}/${b.total})`;
+  }
 }
 function setPlayRemaining(n, cap) {
   if (cap) play.capPerDay = cap;
@@ -472,28 +496,38 @@ function startTimer(seconds) {
   }, 250);
 }
 
-async function startQuestion() {
+async function startQuestion(level) {
   const auth = getAuth();
   if (!auth.session) return;
+  // A tile click passes its own level explicitly; "Next question →" calls
+  // this with no argument, so it keeps playing the tier already in progress.
+  const requestedLevel = level || play.currentLevel;
+  if (!requestedLevel) return; // idle screen with no tier chosen yet — nothing to do
   try {
     const res = await hubApiFetch('/api/quiz/play/next', {
-      method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ session: auth.session }),
+      method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ session: auth.session, level: requestedLevel }),
     });
     const data = await res.json();
     if (!res.ok) { if (res.status === 401) alert('Session expired — reconnect your wallet.'); return; }
     if (data.done) {
-      const idle = document.getElementById('playIdle');
-      if (idle) idle.innerHTML = `<p class="muted">${data.reason === 'exhausted'
-        ? "You've answered every question this cycle — legend. Check back next cycle."
-        : "Daily limit reached — come back tomorrow for more."}</p>`;
+      const tierLabel = TIER_LABELS[data.level || requestedLevel] || 'that tier';
+      const msg = document.getElementById('playIdleMessage');
+      if (msg) {
+        msg.textContent = data.reason === 'exhausted'
+          ? `You've answered every ${tierLabel} question this cycle — pick a different tier, or check back next cycle.`
+          : "Daily limit reached — come back tomorrow for more.";
+        msg.classList.remove('hidden');
+      }
       setPlayRemaining(data.remainingToday || 0, data.capPerDay);
       showPlay('idle');
       return;
     }
     play.instanceId = data.instanceId;
     play.expiresAt = data.expiresAt;
+    play.currentLevel = data.level || requestedLevel;
+    document.getElementById('playIdleMessage')?.classList.add('hidden');
     setPlayRemaining(data.remainingToday, data.capPerDay);
-    setText('qMeta', `${String(data.level || '').toUpperCase()} • ${fmtInt(data.points)} pts • ${data.timeLimitSec || 30}s`);
+    setText('qMeta', `${TIER_LABELS[data.level] || String(data.level || '').toUpperCase()} • ${fmtInt(data.points)} pts • ${data.timeLimitSec || 30}s`);
     setText('qText', data.q);
     const wrap = document.getElementById('qChoices');
     if (wrap) {
@@ -566,8 +600,14 @@ function init() {
     });
   });
   document.getElementById('navWalletConnect')?.addEventListener('click', (e) => void walletLogin(e.currentTarget));
-  document.getElementById('playStart')?.addEventListener('click', () => void startQuestion());
+  document.querySelectorAll('.tierTile').forEach((btn) => {
+    btn.addEventListener('click', () => void startQuestion(btn.getAttribute('data-level')));
+  });
   document.getElementById('playNext')?.addEventListener('click', () => void startQuestion());
+  document.getElementById('playChangeTier')?.addEventListener('click', () => {
+    play.currentLevel = null;
+    showPlay('idle');
+  });
   if (getAuth().session) setConnectedUi(localStorage.getItem(HubWalletKey) || 'connected');
 
   loadCycle();

@@ -81,6 +81,48 @@ test('recordPlatformAnswer never touches the payout-eligible points/cycles field
   assert.equal(before1.lifetimePoints, after1.lifetimePoints);
 });
 
+test('recordTierAnswer persists and accumulates correctly for one tier', () => {
+  const first = db.recordTierAnswer(TEST_USER, 'easy', { correct: true, points: 100 });
+  assert.equal(first.points, 100);
+  assert.equal(first.total, 1);
+  assert.equal(first.currentStreak, 1);
+
+  const second = db.recordTierAnswer(TEST_USER, 'easy', { correct: false });
+  assert.equal(second.points, 100, 'wrong answer must not add points');
+  assert.equal(second.total, 2);
+  assert.equal(second.currentStreak, 0);
+});
+
+test('each tier bucket is tracked independently for the same user', () => {
+  db.recordTierAnswer(TEST_USER, 'hard', { correct: true, points: 225 });
+  db.recordTierAnswer(TEST_USER, 'sponsor', { correct: true, points: 125 });
+  const stats = db.getUserTierStats(TEST_USER);
+  assert.equal(stats.easy.total, 2, 'from the previous test');
+  assert.equal(stats.hard.points, 225);
+  assert.equal(stats.sponsor.points, 125);
+  assert.equal(stats.medium.total, 0, 'never answered — must stay zeroed, not undefined');
+});
+
+test('recordTierAnswer rejects an invalid tier name', () => {
+  assert.throws(() => db.recordTierAnswer(TEST_USER, 'impossible', { correct: true }));
+});
+
+test('recordTierAnswer never touches the payout-eligible points/cycles fields', () => {
+  const before1 = db.getUser(TEST_USER);
+  db.recordTierAnswer(TEST_USER, 'easy', { correct: true, points: 999 });
+  const after1 = db.getUser(TEST_USER);
+  assert.equal(before1.points, after1.points, 'payout-eligible points must be unaffected by tier tracking');
+  assert.equal(before1.lifetimePoints, after1.lifetimePoints);
+});
+
+test('addSponsorPoints still credits the same payout-eligible points pool as addPoints', () => {
+  const before1 = db.getUser(TEST_USER);
+  db.addSponsorPoints(TEST_USER, 'xyo', 125);
+  const after1 = db.getUser(TEST_USER);
+  assert.equal(after1.points, before1.points + 125, 'sponsor points must count toward the same payout pool');
+  assert.equal(after1.sponsor.xyo, 125, 'and also keep the per-sponsor breakdown');
+});
+
 test('the real db.json file is restored to its original contents after this suite', () => {
   // Sanity check that the backup mechanism itself is wired correctly — the
   // actual restore happens in the after() hook above.

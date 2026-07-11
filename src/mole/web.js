@@ -45,6 +45,7 @@ const PUBLIC_DIR = path.resolve(__dirname, "..", "public");
 const require = createRequire(import.meta.url);
 const quizDb = require("../quiz/db.js");
 const quizQuestions = require("../quiz/questions.js");
+const quizSponsor = require("../quiz/sponsor.js");
 
 // Faucet: deliberately only importing eligibility.js/service.js (which never
 // touch the treasury keypair) — NOT payoutExecutor.js/keypair.js/faucet.js,
@@ -60,9 +61,14 @@ import { getClaimById as getFaucetClaimById } from "../faucet/claimStore.js";
 // map in src/quiz/index.js (BASE_POINTS * {easy:1, medium:1.5, hard:2.25}).
 const QUIZ_BASE_POINTS = Number(process.env.BASE_POINTS || 100);
 const QUIZ_LEVEL_MULT = { easy: 1, medium: 1.5, hard: 2.25 };
+// Sponsor questions use their own base (mirrors SPONSOR_BASE_POINTS in
+// src/quiz/index.js), not the easy/medium/hard multiplier ladder.
+const QUIZ_SPONSOR_BASE_POINTS = Number(process.env.SPONSOR_BASE_POINTS || 125);
 function quizPointsForLevel(level) {
+  if (level === "sponsor") return QUIZ_SPONSOR_BASE_POINTS;
   return Math.round(QUIZ_BASE_POINTS * (QUIZ_LEVEL_MULT[level] || 1));
 }
+const QUIZ_TIERS = ["easy", "medium", "hard", "sponsor"];
 function quizQuestionId(q) {
   return crypto.createHash("sha1").update(String(q?.q || "")).digest("hex").slice(0, 12);
 }
@@ -97,6 +103,17 @@ function quizWebPool() {
       if (!raw || !Array.isArray(raw.choices) || raw.choices.length !== 4) continue;
       if (!Number.isInteger(raw.answerIndex)) continue;
       pool.push({ id: quizQuestionId(raw), level, points: quizPointsForLevel(level), raw });
+    }
+  }
+  // Sponsor tile: every sponsor pool (xyo, winlew, ...) combined under one
+  // "sponsor" level for tile-selection purposes, but each question keeps its
+  // own sponsorKey so an answer still credits the right sponsor's breakdown
+  // via addSponsorPoints (parity with Discord's !sponsorquiz).
+  for (const [sponsorKey, arr] of Object.entries(quizSponsor.SPONSOR_POOLS)) {
+    for (const raw of Array.isArray(arr) ? arr : []) {
+      if (!raw || !Array.isArray(raw.choices) || raw.choices.length !== 4) continue;
+      if (!Number.isInteger(raw.answerIndex)) continue;
+      pool.push({ id: quizQuestionId(raw), level: "sponsor", sponsorKey, points: quizPointsForLevel("sponsor"), raw });
     }
   }
   _quizWebPool = pool;
@@ -2166,6 +2183,7 @@ app.post("/api/profile/update", simpleRateLimit({ windowMs: 10_000, max: 30 }), 
           remainingToday: Math.max(0, webCap - quizDb.getWebDailyCount(s.discordUserId)),
         },
         platformStats: quizDb.getUserPlatformStats(s.discordUserId),
+        tierStats: quizDb.getUserTierStats(s.discordUserId),
       });
     } catch (error) {
       return res.status(500).json({ error: error?.message || "quiz_me_failed" });
@@ -2202,22 +2220,31 @@ app.post("/api/profile/update", simpleRateLimit({ windowMs: 10_000, max: 30 }), 
       if (remainingToday <= 0) {
         return res.json({ ok: true, done: true, reason: "daily_cap", remainingToday: 0, capPerDay: QUIZ_WEB_CAP });
       }
-      // Idempotent: hand back the live instance if one is still open.
+      const requestedLevel = String(req.body?.level || "").trim().toLowerCase();
+      if (requestedLevel && !QUIZ_TIERS.includes(requestedLevel)) {
+        return res.status(400).json({ error: "invalid_level" });
+      }
+      // Idempotent: hand back the live instance if one is still open FOR THE
+      // SAME TIER the user just picked. A stale instance from a different
+      // tier (left over from switching tiles mid-question) is never returned
+      // — it just expires on its own via sweepQuizInstances; nothing was at
+      // risk since it was never consumed.
       const active = quizInstances.get(quizActiveByUser.get(userId));
-      if (active && !active.consumed && active.expiresAt > Date.now()) {
+      if (active && !active.consumed && active.expiresAt > Date.now() && (!requestedLevel || active.level === requestedLevel)) {
         return res.json({ ok: true, instanceId: active.id, q: active.q, choices: active.choices, points: active.points, level: active.level, expiresAt: active.expiresAt, timeLimitSec: QUIZ_WEB_TTL_SEC, remainingToday });
       }
       const cycle = quizDb.getCurrentCycle();
       const answered = new Set(quizDb.getWebAnsweredThisCycle(userId, cycle.id));
-      const pool = quizWebPool().filter((item) => !answered.has(item.id));
+      let pool = quizWebPool().filter((item) => !answered.has(item.id));
+      if (requestedLevel) pool = pool.filter((item) => item.level === requestedLevel);
       if (!pool.length) {
-        return res.json({ ok: true, done: true, reason: "exhausted", remainingToday, capPerDay: QUIZ_WEB_CAP });
+        return res.json({ ok: true, done: true, reason: "exhausted", level: requestedLevel || null, remainingToday, capPerDay: QUIZ_WEB_CAP });
       }
       const pick = pool[Math.floor(Math.random() * pool.length)];
       const shuffled = quizShuffle(pick.raw);
       const id = crypto.randomBytes(12).toString("hex");
       const inst = {
-        id, userId, questionId: pick.id, level: pick.level, points: pick.points,
+        id, userId, questionId: pick.id, level: pick.level, sponsorKey: pick.sponsorKey || null, points: pick.points,
         correctIndex: shuffled.answerIndex, q: shuffled.q, choices: shuffled.choices,
         cycleId: cycle.id, expiresAt: Date.now() + QUIZ_WEB_TTL_SEC * 1000, consumed: false,
       };
@@ -2249,15 +2276,24 @@ app.post("/api/profile/update", simpleRateLimit({ windowMs: 10_000, max: 30 }), 
         // Re-check answer-once + cap at award time (defends against races).
         const answered = new Set(quizDb.getWebAnsweredThisCycle(userId, inst.cycleId));
         if (!answered.has(inst.questionId) && dailyCount < QUIZ_WEB_CAP) {
-          quizDb.addPoints(userId, inst.points);
+          // Sponsor questions credit the same payout-eligible points pool as
+          // addPoints, but also keep the per-sponsor breakdown Discord's
+          // !sponsorquiz already tracks (db.js's addSponsorPoints does both).
+          if (inst.level === "sponsor" && inst.sponsorKey) {
+            quizDb.addSponsorPoints(userId, inst.sponsorKey, inst.points);
+          } else {
+            quizDb.addPoints(userId, inst.points);
+          }
           dailyCount = quizDb.recordWebAnswer(userId, inst.cycleId, inst.questionId).dailyCount;
           awarded = inst.points;
         }
       }
-      // Informational only — separate from the addPoints call above, which
-      // remains the sole source of truth for payout-eligible points. Uses the
+      // Informational only — separate from the addPoints/addSponsorPoints
+      // calls above, which remain the sole source of truth for payout-
+      // eligible points. Uses the
       // same `correct`/`awarded` the player actually saw (expired => false).
       quizDb.recordPlatformAnswer(userId, "web", { correct, points: awarded });
+      quizDb.recordTierAnswer(userId, inst.level, { correct, points: awarded });
 
       console.log("[quiz-web] answer", JSON.stringify({ userId, questionId: inst.questionId, level: inst.level, correct, expired, awarded }));
       return res.json({ ok: true, correct, expired, awarded, correctIndex: inst.correctIndex, remainingToday: Math.max(0, QUIZ_WEB_CAP - dailyCount) });

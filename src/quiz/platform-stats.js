@@ -12,6 +12,27 @@
 
 const PLATFORMS = ['discord', 'web'];
 
+// Same informational-only pattern as platform stats, one dimension over:
+// per-difficulty-tier accuracy for the web quiz's tile picker (Easy/Medium/
+// Hard/Sponsor). Reuses emptyPlatformBucket/applyAnswerToBucket/accuracyOf
+// as-is below — a tier bucket and a platform bucket are the same shape.
+const TIERS = ['easy', 'medium', 'hard', 'sponsor'];
+
+function emptyTierStats() {
+  return {
+    easy: emptyPlatformBucket(),
+    medium: emptyPlatformBucket(),
+    hard: emptyPlatformBucket(),
+    sponsor: emptyPlatformBucket(),
+  };
+}
+
+function normalizeTier(tier) {
+  const t = String(tier || '').trim().toLowerCase();
+  if (!TIERS.includes(t)) throw new Error(`invalid_tier:${tier}`);
+  return t;
+}
+
 function emptyPlatformBucket() {
   return {
     points: 0,
@@ -127,4 +148,7 @@ module.exports = {
   accuracyOf,
   rankUsersByPlatform,
   buildPlatformComparison,
+  TIERS,
+  emptyTierStats,
+  normalizeTier,
 };

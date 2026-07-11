@@ -138,3 +138,33 @@ describe('platform-stats: buildPlatformComparison', () => {
     assert.equal(cmp.leader, 'tied');
   });
 });
+
+describe('platform-stats: tiers (easy/medium/hard/sponsor)', () => {
+  test('emptyTierStats has exactly the four tiers, each a zeroed bucket', () => {
+    const stats = platformStats.emptyTierStats();
+    assert.deepEqual(Object.keys(stats).sort(), ['easy', 'hard', 'medium', 'sponsor']);
+    for (const tier of platformStats.TIERS) {
+      assert.equal(stats[tier].total, 0);
+      assert.equal(stats[tier].correct, 0);
+    }
+  });
+
+  test('normalizeTier accepts the four known tiers (case-insensitive)', () => {
+    assert.equal(platformStats.normalizeTier('Easy'), 'easy');
+    assert.equal(platformStats.normalizeTier('SPONSOR'), 'sponsor');
+  });
+
+  test('normalizeTier rejects anything else', () => {
+    assert.throws(() => platformStats.normalizeTier('impossible'));
+    assert.throws(() => platformStats.normalizeTier(''));
+  });
+
+  test('applyAnswerToBucket works identically for tier buckets (same shape as platform buckets)', () => {
+    let b = platformStats.emptyTierStats().hard;
+    b = platformStats.applyAnswerToBucket(b, { correct: true, points: 225, atMs: 1 });
+    b = platformStats.applyAnswerToBucket(b, { correct: false, atMs: 2 });
+    assert.equal(b.total, 2);
+    assert.equal(b.correct, 1);
+    assert.equal(platformStats.accuracyOf(b), 0.5);
+  });
+});

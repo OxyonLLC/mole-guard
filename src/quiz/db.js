@@ -137,6 +137,7 @@ function ensureUser(db, userId) {
       sponsorQuestionWins: null,
       regularQuestionWins: null,
       platforms: platformStats.emptyPlatformStats(),
+      tiers: platformStats.emptyTierStats(),
     };
   } else {
     if (!db.users[userId].sponsor) db.users[userId].sponsor = {};
@@ -149,6 +150,13 @@ function ensureUser(db, userId) {
     } else {
       if (!db.users[userId].platforms.discord) db.users[userId].platforms.discord = platformStats.emptyPlatformBucket();
       if (!db.users[userId].platforms.web) db.users[userId].platforms.web = platformStats.emptyPlatformBucket();
+    }
+    if (!db.users[userId].tiers || typeof db.users[userId].tiers !== 'object') {
+      db.users[userId].tiers = platformStats.emptyTierStats();
+    } else {
+      for (const tier of platformStats.TIERS) {
+        if (!db.users[userId].tiers[tier]) db.users[userId].tiers[tier] = platformStats.emptyPlatformBucket();
+      }
     }
   }
 }
@@ -807,6 +815,30 @@ function getUserPlatformStats(userId) {
   return { discord: { ...user.platforms.discord }, web: { ...user.platforms.web } };
 }
 
+// Per-tier (easy/medium/hard/sponsor) accuracy — same informational-only
+// contract as recordPlatformAnswer: never touches payout-eligible points,
+// purely for the web quiz's "your accuracy per tier" display. New users (and
+// pre-existing users answering their first web question after this feature
+// shipped) start at zero for every tier, same rationale as platform stats.
+function recordTierAnswer(userId, tier, { correct, points = 0 } = {}) {
+  const t = platformStats.normalizeTier(tier);
+  return mutateDb((db) => {
+    ensureUser(db, String(userId));
+    const user = db.users[String(userId)];
+    user.tiers[t] = platformStats.applyAnswerToBucket(user.tiers[t], { correct, points });
+    return { ...user.tiers[t] };
+  });
+}
+
+function getUserTierStats(userId) {
+  const db = readDb();
+  ensureUser(db, String(userId));
+  const user = db.users[String(userId)];
+  const out = {};
+  for (const tier of platformStats.TIERS) out[tier] = { ...user.tiers[tier] };
+  return out;
+}
+
 function topUsersByPlatform(platform, limit = 25) {
   const db = readDb();
   return platformStats.rankUsersByPlatform(db.users, platform, limit);
@@ -836,4 +868,5 @@ module.exports = {
   listLeaderboardPayouts, summarizeLeaderboardPayouts,
   getWebDailyCount, getWebAnsweredThisCycle, recordWebAnswer,
   recordPlatformAnswer, getUserPlatformStats, topUsersByPlatform, getPlatformComparisonStats,
+  recordTierAnswer, getUserTierStats,
 };

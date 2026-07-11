@@ -90,7 +90,25 @@
         </div>
         <div id="playIdle">
           <p class="muted">Answer crypto questions to bank cycle points — paid in WinLEW each cycle. You have <strong id="playRemainingInline">—</strong> scored answers left today.</p>
-          <button id="playStart" class="pill tab active" type="button">Start question →</button>
+          <p id="playIdleMessage" class="muted hidden"></p>
+          <div id="tierGrid" class="tierGrid">
+            <button class="tierTile" type="button" data-level="sponsor">
+              <span class="tierName">💠 Sponsor Quiz</span>
+              <span class="tierStat" data-tier-stat="sponsor">—</span>
+            </button>
+            <button class="tierTile" type="button" data-level="hard">
+              <span class="tierName">🔥 Hard Quiz</span>
+              <span class="tierStat" data-tier-stat="hard">—</span>
+            </button>
+            <button class="tierTile" type="button" data-level="medium">
+              <span class="tierName">⚡ Medium Quiz</span>
+              <span class="tierStat" data-tier-stat="medium">—</span>
+            </button>
+            <button class="tierTile" type="button" data-level="easy">
+              <span class="tierName">🌱 Easy Quiz</span>
+              <span class="tierStat" data-tier-stat="easy">—</span>
+            </button>
+          </div>
         </div>
         <div id="playQuestion" class="hidden">
           <div class="qTimerBar"><div id="qTimerFill" class="qTimerFill"></div></div>
@@ -100,7 +118,10 @@
         </div>
         <div id="playResult" class="hidden">
           <div id="qResultText" class="qResult"></div>
-          <button id="playNext" class="pill tab active" type="button">Next question →</button>
+          <div class="actions">
+            <button id="playNext" class="pill tab active" type="button">Next question →</button>
+            <button id="playChangeTier" class="pill tab" type="button">Choose a different tier</button>
+          </div>
         </div>
       </section>
 
