@@ -30,6 +30,35 @@ export async function getSplBalance(ownerAddress, mintAddress) {
   return total;
 }
 
+// Read-only, on-chain snapshot for the Treasury page — SOL balance, WINLEW
+// token balance, and the most recent confirmed transaction signatures for a
+// wallet address. No secrets involved (public reads only); safe to call from
+// the public web process, unlike anything touching the payout signer.
+export async function getWalletTreasurySnapshot(address, { signatureLimit = 10 } = {}) {
+  const { SOLANA_RPC, WINLEW_MINT } = getConfig();
+  const conn = new Connection(String(SOLANA_RPC || '').trim(), 'confirmed');
+  const addressStr = assertBase58('address', address);
+  const owner = new PublicKey(addressStr);
+
+  const [lamports, winlewBalance, signatures] = await Promise.all([
+    conn.getBalance(owner),
+    getSplBalance(addressStr, WINLEW_MINT).catch(() => 0),
+    conn.getSignaturesForAddress(owner, { limit: signatureLimit }).catch(() => []),
+  ]);
+
+  return {
+    address: addressStr,
+    solBalance: lamports / 1_000_000_000,
+    winlewBalance,
+    recentTransactions: signatures.map((s) => ({
+      signature: s.signature,
+      slot: s.slot,
+      blockTime: s.blockTime ? new Date(s.blockTime * 1000).toISOString() : null,
+      err: s.err ? true : false,
+    })),
+  };
+}
+
 export function computeLewcrewFlags(balance) {
   const cfg = getConfig();
   return {

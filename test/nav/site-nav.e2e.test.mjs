@@ -26,6 +26,7 @@ const PAGES = [
   { path: '/quiz/', label: 'Quiz' },
   { path: '/faucet/', label: 'Faucet' },
   { path: '/whitepaper/', label: 'Whitepaper' },
+  { path: '/treasury/', label: 'Treasury (not yet linked from nav — direct-access coverage only)' },
   { path: '/verify/', label: 'Verify' },
   { path: '/verify/profile.html', label: 'Profile' },
   { path: '/discord-bots/', label: 'Discord Bots hub' },

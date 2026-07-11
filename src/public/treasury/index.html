@@ -1,0 +1,152 @@
+<!DOCTYPE html>
+<html lang="en" data-api-base="/verify/api-proxy.php">
+<head>
+  <meta charset="UTF-8" />
+  <title>WinLEW Treasury</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="description" content="The WinLEW treasury — why 100M tokens were set aside, live on-chain balance, and transparency into the reserve." />
+  <meta property="og:title" content="WinLEW Treasury" />
+  <meta property="og:description" content="Live on-chain visibility into the WinLEW treasury reserve." />
+  <meta property="og:type" content="website" />
+  <meta property="og:url" content="https://winlew.co/treasury/" />
+  <link rel="icon" type="image/x-icon" href="/images/favicon.ico" />
+  <link rel="stylesheet" href="/assets/nav.css" />
+  <style>
+    .hidden { display: none !important; }
+    body {
+      font-family: system-ui, -apple-system, Segoe UI, Roboto, Arial, sans-serif;
+      background: radial-gradient(circle at top, #20120c, #130b08 70%);
+      color: #f6efe8;
+      padding: 32px;
+      max-width: 900px;
+      margin: auto;
+      line-height: 1.7;
+    }
+    h1, h2, h3 { color: #e7c18f; margin-bottom: 8px; }
+    h1 { font-size: clamp(30px, 5vw, 44px); margin-top: 0; }
+    h2 { font-size: clamp(20px, 3vw, 26px); margin-top: 0; }
+    a { color: #d6a866; text-decoration: none; }
+    a:hover { text-decoration: underline; }
+    header { text-align: center; margin-bottom: 32px; }
+    header p { opacity: 0.9; max-width: 720px; margin: 8px auto 0; }
+    .box {
+      background: #1b120e;
+      border: 1px solid #4e3624;
+      border-radius: 16px;
+      padding: 24px;
+      margin: 18px 0;
+    }
+    .muted { opacity: 0.85; }
+    ul { margin-top: 10px; padding-left: 20px; }
+    code { background: #2e1f16; padding: 2px 6px; border-radius: 6px; font-size: 0.92em; word-break: break-all; }
+    .statGrid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 14px; margin-top: 8px; }
+    @media (max-width: 560px) { .statGrid { grid-template-columns: 1fr; } }
+    .statBox { background: rgba(255,255,255,.05); border: 1px solid #4e3624; border-radius: 14px; padding: 16px; text-align: center; }
+    .statVal { font-size: clamp(20px, 3vw, 28px); font-weight: 900; color: #e7c18f; }
+    .statLbl { font-size: 12px; opacity: 0.8; margin-top: 4px; }
+    .addrRow { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-top: 10px; }
+    .btn { display: inline-flex; align-items: center; gap: 8px; padding: 10px 14px; border-radius: 14px; background: rgba(255,255,255,.06); border: 1px solid #4e3624; font-weight: 850; text-decoration: none; cursor: pointer; color: inherit; font: inherit; }
+    .btn.primary { background: linear-gradient(90deg, rgba(214,168,102,.20), rgba(125,88,55,.22)); }
+    .btn:hover { text-decoration: none; filter: brightness(1.08); }
+    .ctaRow { display: flex; gap: 10px; justify-content: center; flex-wrap: wrap; margin: 18px 0 0; }
+    .status-note { border-left: 3px solid #d6a866; padding: 10px 14px; background: rgba(214,168,102,.08); border-radius: 0 10px 10px 0; margin-top: 14px; font-size: 14px; }
+    .status-note.pending { border-left-color: #ffb347; background: rgba(255,179,71,.10); }
+    .status-note.error { border-left-color: #ff6b8a; background: rgba(255,107,138,.10); }
+    .txList { list-style: none; margin: 12px 0 0; padding: 0; }
+    .txList li { display: flex; justify-content: space-between; gap: 10px; padding: 8px 0; border-bottom: 1px solid #4e3624; font-size: 13px; flex-wrap: wrap; }
+    .txList a { font-family: ui-monospace, monospace; }
+    footer { margin-top: 40px; font-size: 12px; opacity: 0.75; text-align: center; }
+
+    :root{--line:rgba(255,255,255,.12);--brand:#d6a866;--text:#f6efe8;--ring:0 0 0 3px rgba(214,168,102,.18);--shadow:0 22px 80px rgba(0,0,0,.42)}
+    .nav{position:sticky;top:0;z-index:50;margin:-32px -32px 0;backdrop-filter:blur(10px);background:linear-gradient(180deg, rgba(19,11,8,.88), rgba(19,11,8,.58));border-bottom:1px solid rgba(255,255,255,.08)}
+    .navInner{max-width:900px;margin:0 auto;padding:14px 22px;display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+    .navLinks{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+    .navBrand{text-decoration:none;color:#f6efe8;font-weight:950}
+    .nav .pill{display:inline-flex;align-items:center;gap:6px;padding:10px 13px;border-radius:999px;background:rgba(255,255,255,.06);border:1px solid var(--line);font-size:13px;font-weight:850;text-decoration:none;margin:0}
+    .nav .pill:hover{background:rgba(255,255,255,.10);text-decoration:none}
+  </style>
+</head>
+<body>
+<div class="nav">
+  <div class="navInner">
+    <a class="navBrand" href="/">$WinLEW</a>
+    <div class="navLinks" id="siteNavLinks">
+      <a class="pill" href="/">Home</a>
+      <a class="pill" href="/verify/">Verify</a>
+      <a class="pill" href="/mole-hub/">The Mole Hub</a>
+      <a class="pill" href="/quiz/">Quiz</a>
+      <a class="pill" href="/faucet/">Faucet</a>
+      <a class="pill" href="/whitepaper/">Whitepaper</a>
+      <a class="pill active" href="/treasury/">Treasury</a>
+    </div>
+    <div class="navRight">
+      <a class="pill navProfile" href="/verify/profile.html">👤 Profile</a>
+      <button class="navToggle" type="button" aria-expanded="false" aria-controls="siteNavLinks" aria-label="Toggle navigation">☰</button>
+    </div>
+  </div>
+</div>
+
+<header>
+  <h1>The WinLEW Treasury</h1>
+  <p>A long-term reserve, not a hidden wallet — this page reads its status directly from Solana, live.</p>
+</header>
+
+<div class="box">
+  <h2>Why a treasury exists</h2>
+  <p>WinLEW set aside 100,000,000 $WinLEW as a long-term reserve, separate from the wallet that funds day-to-day faucet, quiz, and game payouts. Locking a large allocation rather than keeping it liquid does two things: it removes a large supply overhang from circulating markets, and it signals that a meaningful share of supply is reserved for the project's future rather than available to be sold at any time.</p>
+  <p class="muted">This page exists so that claim can be checked, not just read. Every figure below (aside from the explanatory text) is fetched live from the blockchain when you load this page — nothing here is typed in as a static number.</p>
+</div>
+
+<div class="box" id="statusBox">
+  <h2>On-chain status</h2>
+  <div id="loadingState" class="muted">Loading live on-chain data…</div>
+  <div id="notConfiguredState" class="status-note pending hidden">
+    <strong>This page isn't fully live yet.</strong> The specific on-chain address for the treasury reserve is still being confirmed before real balances are published here — see the <a href="/whitepaper/#treasury">whitepaper, §5</a> for why. Once confirmed, this page updates automatically; no code changes are needed on our end to go live.
+  </div>
+  <div id="errorState" class="status-note error hidden">
+    <strong>Couldn't reach the on-chain data right now.</strong> This is a live RPC call, not cached static data — try refreshing in a moment.
+  </div>
+  <div id="dataState" class="hidden">
+    <div class="statGrid">
+      <div class="statBox">
+        <div class="statVal" id="statSol">—</div>
+        <div class="statLbl">SOL balance</div>
+      </div>
+      <div class="statBox">
+        <div class="statVal" id="statWinlew">—</div>
+        <div class="statLbl">$WinLEW balance</div>
+      </div>
+    </div>
+    <div class="addrRow">
+      <code id="treasuryAddress">—</code>
+      <button class="btn" type="button" id="copyAddrBtn">📋 Copy address</button>
+      <a class="btn" id="solscanLink" href="#" target="_blank" rel="noreferrer">Solscan ↗</a>
+      <a class="btn" id="dexscreenerLink" href="#" target="_blank" rel="noreferrer">Explorer ↗</a>
+    </div>
+    <h3 style="margin-top:22px;">Recent activity</h3>
+    <ul class="txList" id="txList"><li class="muted">No recent transactions to show.</li></ul>
+  </div>
+</div>
+
+<div class="box">
+  <h2>What the treasury is for</h2>
+  <ul>
+    <li><strong>Protects circulating supply.</strong> A large allocation held long-term rather than traded reduces the amount of supply that could otherwise move against the market at once.</li>
+    <li><strong>Funds the project's future, not today's payouts.</strong> The faucet, quiz, and game rewards described in the <a href="/whitepaper/">whitepaper</a> are funded from a separate, smaller operational wallet — the treasury is not that wallet, and mixing the two would defeat the point of having a distinct long-term reserve.</li>
+    <li><strong>A visible commitment, not a promise.</strong> Anyone can independently verify the address, balance, and transaction history above rather than take a claim on faith.</li>
+  </ul>
+</div>
+
+<div class="box">
+  <h2>Future intended usage</h2>
+  <p class="muted">Specific future-use decisions for the treasury (ecosystem grants, liquidity support, community initiatives, etc.) have not been finalized publicly as of this page's publication. This section will be updated with concrete plans as those decisions are made — in keeping with the same transparency principle as the rest of this page, we'd rather say "not decided yet" than invent a roadmap that doesn't exist.</p>
+</div>
+
+<footer>
+  <a href="/">← Back to WinLEW</a> · <a href="/whitepaper/">Whitepaper</a> · <a href="https://discord.gg/dJ7rPhy333" target="_blank" rel="noreferrer">Discord</a>
+</footer>
+
+<script src="./js/app.js"></script>
+<script defer src="/assets/nav.js"></script>
+</body>
+</html>

@@ -30,7 +30,7 @@ import {
   issueProfileEditGrant,
   verifyProfileEditGrant,
 } from "./walletLink.js";
-import { getSplBalance, computeLewcrewFlags } from "./solana.js";
+import { getSplBalance, computeLewcrewFlags, getWalletTreasurySnapshot } from "./solana.js";
 import { syncGuildRolesForUser } from "./guildRoles.js";
 import { recordRewardClaim, listRewardClaims, getRewardSummary, getRecentClaimStats, reassignClaims } from "./rewardHistory.js";
 import { validateRewardClaim, getRewardRulesConfig } from "./rewardRules.js";
@@ -2160,6 +2160,30 @@ app.post("/api/profile/update", simpleRateLimit({ windowMs: 10_000, max: 30 }), 
       return res.json({ ok: true, comparison: quizDb.getPlatformComparisonStats() });
     } catch (error) {
       return res.status(500).json({ error: error?.message || "compare_failed" });
+    }
+  });
+
+  // ── Treasury (public, read-only on-chain snapshot) ────────────────────────
+  // No session required — this is public blockchain data. Deliberately
+  // returns { configured: false } rather than fabricated numbers when
+  // TREASURY_WALLET_ADDRESS isn't set — see docs/whitepaper.md §5 for why.
+  let _treasuryCache = null; // { at, data } — avoid hammering the RPC on every page load
+  const TREASURY_CACHE_MS = 60_000;
+  app.get("/api/treasury/status", simpleRateLimit({ windowMs: 10_000, max: 30 }), async (_req, res) => {
+    try {
+      const cfg = getConfig();
+      const address = String(cfg.TREASURY_WALLET_ADDRESS || "").trim();
+      if (!address) {
+        return res.json({ ok: true, configured: false });
+      }
+      if (_treasuryCache && Date.now() - _treasuryCache.at < TREASURY_CACHE_MS) {
+        return res.json({ ok: true, configured: true, ...( _treasuryCache.data) });
+      }
+      const snapshot = await getWalletTreasurySnapshot(address);
+      _treasuryCache = { at: Date.now(), data: snapshot };
+      return res.json({ ok: true, configured: true, ...snapshot });
+    } catch (error) {
+      return res.status(500).json({ ok: false, error: error?.message || "treasury_status_failed" });
     }
   });
 
