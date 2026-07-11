@@ -30,7 +30,7 @@ import {
   issueProfileEditGrant,
   verifyProfileEditGrant,
 } from "./walletLink.js";
-import { getSplBalance, computeLewcrewFlags, getWalletTreasurySnapshot } from "./solana.js";
+import { getSplBalance, computeLewcrewFlags, getOwnerTokenSnapshot, getTokenAccountSnapshot, getProgramAccountSnapshot, getMintSnapshot } from "./solana.js";
 import { syncGuildRolesForUser } from "./guildRoles.js";
 import { recordRewardClaim, listRewardClaims, getRewardSummary, getRecentClaimStats, reassignClaims } from "./rewardHistory.js";
 import { validateRewardClaim, getRewardRulesConfig } from "./rewardRules.js";
@@ -2163,27 +2163,118 @@ app.post("/api/profile/update", simpleRateLimit({ windowMs: 10_000, max: 30 }), 
     }
   });
 
-  // ── Treasury (public, read-only on-chain snapshot) ────────────────────────
-  // No session required — this is public blockchain data. Deliberately
-  // returns { configured: false } rather than fabricated numbers when
-  // TREASURY_WALLET_ADDRESS isn't set — see docs/whitepaper.md §5 for why.
-  let _treasuryCache = null; // { at, data } — avoid hammering the RPC on every page load
-  const TREASURY_CACHE_MS = 60_000;
-  app.get("/api/treasury/status", simpleRateLimit({ windowMs: 10_000, max: 30 }), async (_req, res) => {
+  // ── Transparency Center (public, read-only on-chain snapshots) ────────────
+  // No session required — every figure here is public blockchain data.
+  // Every address below was independently verified on-chain (two RPC
+  // providers) before being added — see docs/roadmap-sprint-1-3.md and
+  // docs/whitepaper.md §5. Each component declares how its balance is
+  // actually held on-chain (an owner-of-token-account address, a token
+  // account address directly, or a program account we only prove exists):
+  // getting this wrong for a given address returns a zero/empty balance
+  // rather than a wrong one, but it would still be misleading, so each
+  // "kind" below was chosen from a real getAccountInfo lookup, not assumed.
+  const TRANSPARENCY_COMPONENTS = [
+    {
+      id: "liquidity",
+      label: "Primary Raydium Pool",
+      icon: "💧",
+      purpose: "Liquidity that lets anyone buy or sell $WinLEW on-chain without a centralized order book.",
+      kind: "program",
+      address: "5nTz6Cq7U54TArLEFMgFUatcZXh5NG9BVrecqMrJ92Lx",
+      links: {
+        raydium: "https://raydium.io/liquidity/increase/?mode=add&pool_id=5nTz6Cq7U54TArLEFMgFUatcZXh5NG9BVrecqMrJ92Lx",
+        dexscreener: "https://dexscreener.com/solana/5nTz6Cq7U54TArLEFMgFUatcZXh5NG9BVrecqMrJ92Lx",
+      },
+    },
+    {
+      id: "lock50m",
+      label: "50M Token Lock",
+      icon: "🔒",
+      purpose: "Long-term supply lock via Jupiter Lock — vests 10M tokens/year, Apr 25 2025 → Apr 24 2030.",
+      kind: "owner",
+      address: "E8Pu1WNFqnAPbA9HDqxwgHz6xLvwBXQpekeNLRoiKzSo",
+    },
+    {
+      id: "lock15mTeam",
+      label: "15M Team Lock",
+      icon: "🔒",
+      purpose: "Team allocation lock via Jupiter Lock — vests 7.5M tokens/year, Mar 1 2025 → Mar 1 2027.",
+      kind: "owner",
+      address: "zLHYYpKtXFnrwQ52PVxwSU7X87955i14RtgaGsE8SWA",
+    },
+    {
+      id: "streamflow",
+      label: "Streamflow Lock",
+      icon: "🔒",
+      purpose: "Additional supply locked via Streamflow's on-chain vesting contract.",
+      kind: "tokenAccount",
+      address: "4XnVM4G2xLiKSTfmLeRXTcS1HBnSZPewv1aQcgtpYwv9",
+    },
+    {
+      id: "burn",
+      label: "Burn Wallet",
+      icon: "🔥",
+      purpose: "Permanent removal of supply — tokens sent here can never be recovered or sold.",
+      kind: "owner",
+      address: "EX5nxVKgRKaJVZLfDUinXie6HQ5GPhKwkZ419pRGaZ74",
+    },
+    {
+      id: "faucetReserveWeb",
+      label: "Faucet Reserve",
+      icon: "🚰",
+      purpose: "Funds daily website faucet claims (winlew.sol).",
+      kind: "owner",
+      address: "GFxz42bib3o6kxmPgK95fMtBxRk16yaTvt5UBwC7EhAp",
+    },
+    {
+      id: "faucetReserveDiscord",
+      label: "Discord Faucet Reserve",
+      icon: "🚰",
+      purpose: "Funds rewards distributed through the Discord Faucet Bot (diglew.sol) — a separate reserve from the website faucet, documented independently for full transparency. This is also the signer that currently pays out quiz and game rewards.",
+      kind: "owner",
+      address: "FcEtZqVowuhF2hdysy7qxJYRhu1eNZ8ws2JqHUDmPPjE",
+    },
+    {
+      id: "developer",
+      label: "Developer Reserve",
+      icon: "🛠️",
+      purpose: "Development and ecosystem funding.",
+      kind: "owner",
+      address: "D6d5byBxBcddovgQ2UPUMpPDpJukjyC7C4Hcg3v4FRkZ",
+    },
+  ];
+
+  let _transparencyCache = null; // { at, data } — avoid hammering the RPC on every page load
+  const TRANSPARENCY_CACHE_MS = 60_000;
+
+  async function buildTransparencySnapshot() {
+    const mint = await getMintSnapshot().catch((error) => ({ error: error?.message || "mint_failed" }));
+    const components = await Promise.all(
+      TRANSPARENCY_COMPONENTS.map(async (component) => {
+        try {
+          let data;
+          if (component.kind === "tokenAccount") data = await getTokenAccountSnapshot(component.address);
+          else if (component.kind === "program") data = await getProgramAccountSnapshot(component.address);
+          else data = await getOwnerTokenSnapshot(component.address, { signatureLimit: 5 });
+          return { ...component, ...data, ok: true };
+        } catch (error) {
+          return { ...component, ok: false, error: error?.message || "lookup_failed" };
+        }
+      }),
+    );
+    return { mint, components };
+  }
+
+  app.get("/api/transparency/status", simpleRateLimit({ windowMs: 10_000, max: 30 }), async (_req, res) => {
     try {
-      const cfg = getConfig();
-      const address = String(cfg.TREASURY_WALLET_ADDRESS || "").trim();
-      if (!address) {
-        return res.json({ ok: true, configured: false });
+      if (_transparencyCache && Date.now() - _transparencyCache.at < TRANSPARENCY_CACHE_MS) {
+        return res.json({ ok: true, ..._transparencyCache.data });
       }
-      if (_treasuryCache && Date.now() - _treasuryCache.at < TREASURY_CACHE_MS) {
-        return res.json({ ok: true, configured: true, ...( _treasuryCache.data) });
-      }
-      const snapshot = await getWalletTreasurySnapshot(address);
-      _treasuryCache = { at: Date.now(), data: snapshot };
-      return res.json({ ok: true, configured: true, ...snapshot });
+      const snapshot = await buildTransparencySnapshot();
+      _transparencyCache = { at: Date.now(), data: snapshot };
+      return res.json({ ok: true, ...snapshot });
     } catch (error) {
-      return res.status(500).json({ ok: false, error: error?.message || "treasury_status_failed" });
+      return res.status(500).json({ ok: false, error: error?.message || "transparency_status_failed" });
     }
   });
 

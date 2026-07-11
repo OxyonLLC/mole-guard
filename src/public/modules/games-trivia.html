@@ -148,6 +148,7 @@
     .footerNote{margin-top:16px}
     footer{padding:22px 0 42px;color:var(--muted);font-size:13px}
   </style>
+  <link rel="stylesheet" href="/assets/nav.css" />
 </head>
 <body>
   <div class="nav">
@@ -156,13 +157,20 @@
         <span class="chip">Roadmap module • main site theme</span>
         <span class="glow">$WinLEW</span>
       </a>
-      <div class="navLinks">
+      <div class="navLinks" id="siteNavLinks">
         <a class="pill" href="/">Home</a>
         <a class="pill" href="/#roadmap">Roadmap</a>
-        <a class="pill" href="/quiz/">Quiz</a>
-        <a class="pill" href="/mole-hub/">Mole Hub</a>
         <a class="pill" href="/verify/">Verify</a>
+        <a class="pill" href="/mole-hub/">Mole Hub</a>
+        <a class="pill" href="/quiz/">Quiz</a>
+        <a class="pill" href="/faucet/">Faucet</a>
+        <a class="pill" href="/whitepaper/">Whitepaper</a>
+        <a class="pill" href="/transparency/">Transparency</a>
         <a class="pill" href="/discord-bots/">Discord Bots</a>
+      </div>
+      <div class="navRight">
+        <a class="pill navProfile" href="/verify/profile.html">👤 Profile</a>
+        <button class="navToggle" type="button" aria-expanded="false" aria-controls="siteNavLinks" aria-label="Toggle navigation">☰</button>
       </div>
     </div>
   </div>
@@ -244,5 +252,6 @@
   const y = document.getElementById("year");
   if (y) y.textContent = new Date().getFullYear();
 </script>
+<script defer src="/assets/nav.js"></script>
 </body>
 </html>

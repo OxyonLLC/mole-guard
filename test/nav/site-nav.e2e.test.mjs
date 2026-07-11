@@ -26,13 +26,14 @@ const PAGES = [
   { path: '/quiz/', label: 'Quiz' },
   { path: '/faucet/', label: 'Faucet' },
   { path: '/whitepaper/', label: 'Whitepaper' },
-  { path: '/treasury/', label: 'Treasury (not yet linked from nav — direct-access coverage only)' },
+  { path: '/transparency/', label: 'Transparency Center' },
   { path: '/verify/', label: 'Verify' },
   { path: '/verify/profile.html', label: 'Profile' },
   { path: '/discord-bots/', label: 'Discord Bots hub' },
   { path: '/discord-bots/terms-mole.html', label: 'Discord Bots policy page (representative)' },
   { path: '/health/', label: 'Health' },
   { path: '/winlew-forge/', label: 'WinLEW Forge' },
+  { path: '/modules/core-infrastructure.html', label: 'Module: Core Infrastructure (representative)' },
 ];
 
 const VIEWPORTS = [

@@ -60,10 +60,6 @@ const schema = z.object({
   // ─────────────────────────────
   SOLANA_RPC: z.string().url().default("https://solana-rpc.publicnode.com"),
   WINLEW_MINT: z.string().min(1),
-  // Optional on purpose: the locked-treasury address is still being confirmed
-  // (see docs/whitepaper.md §5). /api/treasury/status returns an honest
-  // "not configured" response rather than a fabricated balance when unset.
-  TREASURY_WALLET_ADDRESS: z.string().optional(),
 
   THRESHOLD_1M: z.coerce.number().default(1_000_000),
   THRESHOLD_10M: z.coerce.number().default(10_000_000),

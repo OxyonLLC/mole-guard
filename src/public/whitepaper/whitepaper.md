@@ -50,7 +50,7 @@ Because mint authority is renounced, the total supply figure above is a hard cei
 $WinLEW moves through the ecosystem in a few ways:
 
 - **Circulating supply** — held by the community, traded on Raydium/Pump.fun.
-- **Locked treasury** — a long-term reserve, discussed in §5.
+- **Liquidity, locks, and reserves** — several distinct components, not one wallet, discussed in §5.
 - **Burn wallet** — tokens permanently removed from supply, discussed in §4.
 - **Reward payouts** — a day-to-day operational wallet (separate from the locked treasury) funds faucet claims, quiz cycle payouts, and daily game-winnings batches. This wallet is the signer the bot uses to actually send tokens; it is deliberately kept out of the reach of the public web process (see §10, Security).
 
@@ -63,11 +63,26 @@ WinLEW maintains a public burn wallet used to permanently remove tokens from cir
 
 At the time of writing, this wallet holds **6,624,510.33 $WinLEW** — tokens that have been sent there and are treated as permanently out of circulation. This number changes over time as more tokens are burned; check the address directly for the current figure rather than relying on the snapshot above, which will go stale.
 
-## 5. Treasury and Locked Tokens
+## 5. Ecosystem Architecture: Liquidity, Locks, and Reserves
 
-WinLEW set aside 100,000,000 $WinLEW as a long-term treasury reserve — separate from the day-to-day reward wallet described in §3. The intent behind locking a large allocation rather than keeping it liquid is straightforward: it removes a large supply overhang from circulating markets, and it signals that a meaningful share of supply is reserved for the project's future rather than available to be sold at any time.
+WinLEW is not held in one wallet. Earlier drafts of this document described a single "treasury" — that framing was inaccurate and has been corrected. In reality, supply is distributed across several distinct, independently-verifiable on-chain components, each with a different job. All of them are documented — with live balances read directly from Solana, not typed in as static numbers — at **[`/transparency/`](https://winlew.co/transparency/)**, this project's Transparency Center.
 
-**A dedicated Treasury page ([`/treasury/`](https://winlew.co/treasury/)) is live**, showing this reserve's on-chain status read directly from the blockchain rather than as static claims in a document like this one — current balance, address, explorer links, and recent transaction history, fetched live rather than hardcoded. At the time of writing, the specific on-chain address for this reserve is still being confirmed, so the page honestly displays a "not yet configured" state rather than a fabricated balance — publishing unverified figures here or there would work against the transparency this section is meant to provide. The page (and this section) will update automatically the moment that address is confirmed; no republishing required.
+| Component | Purpose | Mechanism |
+|---|---|---|
+| **Liquidity** (Raydium pool `5nTz6…92Lx`) | Lets anyone buy or sell $WinLEW on-chain, no centralized order book | Standard Raydium CPMM pool |
+| **50M Token Lock** | Long-term supply lock | Jupiter Lock — vests 10M/year, Apr 25 2025 → Apr 24 2030 |
+| **15M Team Lock** | Team allocation, locked rather than liquid at launch | Jupiter Lock — vests 7.5M/year, Mar 1 2025 → Mar 1 2027 |
+| **Streamflow Lock** | Additional supply under vesting | Streamflow on-chain vesting contract, ~22M locked |
+| **Burn Wallet** (`EX5nx…aZ74`) | Permanent removal of supply | Standard wallet — tokens sent here are irrecoverable (§4) |
+| **Faucet Reserve (Web)** (`GFxz4…EhAp`, `winlew.sol`) | Funds daily website faucet claims (§6) | Standard wallet |
+| **Discord Faucet Reserve** (`FcEtZ…PPjE`, `diglew.sol`) | Funds rewards distributed through the Discord Faucet Bot — a separate reserve from the website faucet, documented independently. Currently also the signer that pays out quiz and game rewards. | Standard wallet |
+| **Developer Reserve** (`D6d5b…FRkZ`) | Development and ecosystem funding | Standard wallet |
+
+Every address above was independently verified against Solana mainnet (two RPC providers) before being published here or on the Transparency Center — including confirming each lock's actual on-chain balance matches its stated amount (the 50M and 15M locks resolve to token accounts holding exactly 50,000,000 and 15,000,000 $WinLEW respectively; the Streamflow contract resolves to ~22.07M).
+
+**Public accountability.** The point of documenting all of this by address, not just by category, is that none of it has to be taken on faith. Every row in the table above links to Solscan on the Transparency Center; anyone can independently confirm balances, lock schedules, and transaction history themselves.
+
+**On historical figures.** The tokenomics graphic communicated at launch represents the original allocation and is preserved as historical documentation rather than edited retroactively (§3, §13). Allocations have evolved since — the components above reflect the current, real state. Where the two differ, this document says so rather than quietly reconciling them.
 
 ## 6. Faucet
 
@@ -122,7 +137,7 @@ This is also, honestly, a work in progress. The dedicated "Proof of Value Engine
 
 ## 12. Community-First Development
 
-WinLEW's feature history (§2) reflects how it's actually built: in response to what the Discord community was already doing, not from a roadmap decided in isolation. Development priorities have consistently favored things that make the existing community's experience better and more trustworthy — fixing a broken mobile menu, unifying a faucet cooldown so it can't be gamed across platforms, adding a wallet picker so mobile users aren't stuck — over adding entirely new surface area. This whitepaper itself, and the Treasury page described in §5, exist because the community and project maintainers agreed that visibility and transparency were overdue, not because either was required by any external party.
+WinLEW's feature history (§2) reflects how it's actually built: in response to what the Discord community was already doing, not from a roadmap decided in isolation. Development priorities have consistently favored things that make the existing community's experience better and more trustworthy — fixing a broken mobile menu, unifying a faucet cooldown so it can't be gamed across platforms, adding a wallet picker so mobile users aren't stuck — over adding entirely new surface area. This whitepaper itself, and the Transparency Center described in §5, exist because the community and project maintainers agreed that visibility and transparency were overdue, not because either was required by any external party.
 
 ## 13. Roadmap
 
@@ -138,7 +153,7 @@ WinLEW's public roadmap (visible at [winlew.co/#roadmap](https://winlew.co/#what
 Separately, this document and the accompanying engineering work track three additional near-term milestones that don't change token mechanics but materially affect the platform experience:
 
 1. **This whitepaper** — the definitive public description of the project (this document).
-2. **A dedicated Treasury page** — live on-chain visibility into the locked reserve described in §5.
+2. **A Transparency Center** — live on-chain visibility into every liquidity, lock, and reserve component described in §5, not a single wallet.
 3. **Unified authentication** — one shared wallet-connect module ([`/assets/wallet-auth.js`](https://winlew.co/assets/wallet-auth.js)) now backs Mole Hub, Faucet, Quiz, and the profile editor, replacing what were several independent copies of the same logic. Connecting on any of those apps carries over to the others automatically — no reconnect required — via the same shared session already used by all of them. Full details, including the one deliberate exception (Verify's own first-time wallet-linking flow, which solves a different problem and keeps its own implementation), are in `docs/unified-authentication.md`.
 
 ## 14. A Note on Transparency

@@ -1,0 +1,139 @@
+<!DOCTYPE html>
+<html lang="en" data-api-base="/verify/api-proxy.php">
+<head>
+  <meta charset="UTF-8" />
+  <title>WinLEW Transparency Center</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="description" content="Every major on-chain component of the WinLEW ecosystem — token, liquidity, locks, burn wallet, and reserves — with live balances read directly from Solana." />
+  <meta property="og:title" content="WinLEW Transparency Center" />
+  <meta property="og:description" content="No rugs, no hidden wallets — inspect every on-chain component yourself." />
+  <meta property="og:type" content="website" />
+  <meta property="og:url" content="https://winlew.co/transparency/" />
+  <link rel="icon" type="image/x-icon" href="/images/favicon.ico" />
+  <link rel="stylesheet" href="/assets/nav.css" />
+  <style>
+    .hidden { display: none !important; }
+    body {
+      font-family: system-ui, -apple-system, Segoe UI, Roboto, Arial, sans-serif;
+      background: radial-gradient(circle at top, #20120c, #130b08 70%);
+      color: #f6efe8;
+      padding: 32px;
+      max-width: 1000px;
+      margin: auto;
+      line-height: 1.7;
+    }
+    h1, h2, h3 { color: #e7c18f; margin-bottom: 8px; }
+    h1 { font-size: clamp(30px, 5vw, 44px); margin-top: 0; }
+    h2 { font-size: clamp(18px, 2.6vw, 22px); margin-top: 0; }
+    a { color: #d6a866; text-decoration: none; }
+    a:hover { text-decoration: underline; }
+    header { text-align: center; margin-bottom: 32px; }
+    header p { opacity: 0.9; max-width: 720px; margin: 8px auto 0; }
+    .box {
+      background: #1b120e;
+      border: 1px solid #4e3624;
+      border-radius: 16px;
+      padding: 24px;
+      margin: 18px 0;
+    }
+    .muted { opacity: 0.85; }
+    code { background: #2e1f16; padding: 2px 6px; border-radius: 6px; font-size: 0.9em; word-break: break-all; }
+    .btn { display: inline-flex; align-items: center; gap: 8px; padding: 9px 13px; border-radius: 14px; background: rgba(255,255,255,.06); border: 1px solid #4e3624; font-weight: 850; font-size: 13px; text-decoration: none; cursor: pointer; color: inherit; font-family: inherit; }
+    .btn.primary { background: linear-gradient(90deg, rgba(214,168,102,.20), rgba(125,88,55,.22)); }
+    .btn:hover { text-decoration: none; filter: brightness(1.08); }
+    .ctaRow { display: flex; gap: 10px; justify-content: center; flex-wrap: wrap; margin: 18px 0 0; }
+    .status-note { border-left: 3px solid #d6a866; padding: 10px 14px; background: rgba(214,168,102,.08); border-radius: 0 10px 10px 0; margin-top: 14px; font-size: 14px; }
+    .status-note.pending { border-left-color: #ffb347; background: rgba(255,179,71,.10); }
+
+    .componentGrid { display: grid; grid-template-columns: 1fr; gap: 16px; margin-top: 8px; }
+    .component {
+      background: #1b120e; border: 1px solid #4e3624; border-radius: 16px; padding: 20px;
+    }
+    .component .compHead { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; justify-content: space-between; }
+    .component h3 { margin: 0; font-size: 17px; }
+    .compIcon { font-size: 20px; }
+    .compPurpose { margin: 6px 0 14px; }
+    .compStats { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; }
+    @media (max-width: 480px) { .compStats { grid-template-columns: 1fr; } }
+    .statBox { background: rgba(255,255,255,.05); border: 1px solid #4e3624; border-radius: 12px; padding: 12px; text-align: center; }
+    .statVal { font-size: 18px; font-weight: 900; color: #e7c18f; }
+    .statLbl { font-size: 11px; opacity: 0.8; margin-top: 2px; }
+    .addrRow { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-top: 12px; }
+    .compLinks { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 10px; }
+    .compError { color: #ffb347; font-size: 13px; margin-top: 10px; }
+
+    footer { margin-top: 40px; font-size: 12px; opacity: 0.75; text-align: center; }
+
+    :root{--line:rgba(255,255,255,.12);--brand:#d6a866;--text:#f6efe8;--ring:0 0 0 3px rgba(214,168,102,.18);--shadow:0 22px 80px rgba(0,0,0,.42)}
+    .nav{position:sticky;top:0;z-index:50;margin:-32px -32px 0;backdrop-filter:blur(10px);background:linear-gradient(180deg, rgba(19,11,8,.88), rgba(19,11,8,.58));border-bottom:1px solid rgba(255,255,255,.08)}
+    .navInner{max-width:1000px;margin:0 auto;padding:14px 22px;display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+    .navLinks{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+    .navBrand{text-decoration:none;color:#f6efe8;font-weight:950}
+    .nav .pill{display:inline-flex;align-items:center;gap:6px;padding:10px 13px;border-radius:999px;background:rgba(255,255,255,.06);border:1px solid var(--line);font-size:13px;font-weight:850;text-decoration:none;margin:0}
+    .nav .pill:hover{background:rgba(255,255,255,.10);text-decoration:none}
+  </style>
+</head>
+<body>
+<div class="nav">
+  <div class="navInner">
+    <a class="navBrand" href="/">$WinLEW</a>
+    <div class="navLinks" id="siteNavLinks">
+      <a class="pill" href="/">Home</a>
+      <a class="pill" href="/verify/">Verify</a>
+      <a class="pill" href="/mole-hub/">The Mole Hub</a>
+      <a class="pill" href="/quiz/">Quiz</a>
+      <a class="pill" href="/faucet/">Faucet</a>
+      <a class="pill" href="/whitepaper/">Whitepaper</a>
+      <a class="pill active" href="/transparency/">Transparency</a>
+    </div>
+    <div class="navRight">
+      <a class="pill navProfile" href="/verify/profile.html">👤 Profile</a>
+      <button class="navToggle" type="button" aria-expanded="false" aria-controls="siteNavLinks" aria-label="Toggle navigation">☰</button>
+    </div>
+  </div>
+</div>
+
+<header>
+  <h1>WinLEW Transparency Center</h1>
+  <p>Every major on-chain component of the WinLEW ecosystem, in one place — 🪙 token, 💧 liquidity, 🔒 locks, 🔥 burn wallet, and 🚰🛠️ reserves. Anyone — community member, investor, or skeptic — can inspect each one directly. This page reads live from Solana; nothing below is typed in as a static number.</p>
+  <div class="ctaRow">
+    <a class="btn primary" href="/whitepaper/">📜 Whitepaper</a>
+    <a class="btn" href="#" onclick="window.print(); return false;">🖨 Print</a>
+  </div>
+</header>
+
+<div class="box">
+  <h2>🪙 Token</h2>
+  <div id="mintLoading" class="muted">Loading live supply data…</div>
+  <div id="mintData" class="hidden">
+    <div class="compStats">
+      <div class="statBox"><div class="statVal" id="mintSupply">—</div><div class="statLbl">Total supply</div></div>
+      <div class="statBox"><div class="statVal" id="mintAuthorityStat">—</div><div class="statLbl">Mint authority</div></div>
+    </div>
+    <div class="addrRow">
+      <code id="mintAddress">DnrcdQVH7fdbmm4EyD7LjT9mNNozF5HuWMeKcpvjpump</code>
+      <button class="btn" type="button" data-copy="DnrcdQVH7fdbmm4EyD7LjT9mNNozF5HuWMeKcpvjpump">📋 Copy</button>
+    </div>
+    <div class="compLinks">
+      <a class="btn" href="https://solscan.io/token/DnrcdQVH7fdbmm4EyD7LjT9mNNozF5HuWMeKcpvjpump" target="_blank" rel="noreferrer">Solscan ↗</a>
+      <a class="btn" href="https://rugcheck.xyz/tokens/DnrcdQVH7fdbmm4EyD7LjT9mNNozF5HuWMeKcpvjpump" target="_blank" rel="noreferrer">RugCheck ↗</a>
+    </div>
+  </div>
+</div>
+
+<div id="componentGrid" class="componentGrid"></div>
+
+<div class="box">
+  <h2>📈 Tokenomics</h2>
+  <p class="muted">The tokenomics figures communicated at launch represent the original allocation and are preserved here as historical documentation, not edited retroactively. Since then, allocations have moved as described above: a 50M lock and a 15M team lock were placed via Jupiter Lock, 22M+ was placed in a Streamflow vesting contract, and dedicated reserve wallets fund the faucet (both Discord and website) and ongoing development. Cross-reference any historical figure against the live components above — that's the actual current state, not the original plan.</p>
+</div>
+
+<footer>
+  <a href="/">← Back to WinLEW</a> · <a href="/whitepaper/">Whitepaper</a> · <a href="https://discord.gg/dJ7rPhy333" target="_blank" rel="noreferrer">Discord</a>
+</footer>
+
+<script src="/assets/wallet-auth.js"></script>
+<script src="./js/app.js"></script>
+<script defer src="/assets/nav.js"></script>
+</body>
+</html>

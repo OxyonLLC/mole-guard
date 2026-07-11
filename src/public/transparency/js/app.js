@@ -1,0 +1,109 @@
+// WinLEW Transparency Center — fetches /api/transparency/status and renders
+// exactly what the backend returns, per-component. If one component's RPC
+// lookup failed, that one card shows "temporarily unavailable" — it never
+// falls back to a hardcoded or zeroed number. See src/mole/solana.js and
+// the /api/transparency/status route in src/mole/web.js for where every
+// figure actually comes from.
+const { hubApiFetch } = window.WinLEWAuth;
+
+function fmtNumber(n, opts) {
+  return Number(n || 0).toLocaleString('en-US', opts || { maximumFractionDigits: 2 });
+}
+
+function short(addr) {
+  const s = String(addr || '');
+  return s.length > 12 ? `${s.slice(0, 6)}…${s.slice(-6)}` : s;
+}
+
+function renderComponent(component) {
+  const el = document.createElement('div');
+  el.className = 'component';
+  el.id = `component-${component.id}`;
+
+  const explorerLinks = [`<a class="btn" href="https://solscan.io/account/${encodeURIComponent(component.address)}" target="_blank" rel="noreferrer">Solscan ↗</a>`];
+  if (component.links) {
+    if (component.links.raydium) explorerLinks.push(`<a class="btn" href="${component.links.raydium}" target="_blank" rel="noreferrer">Raydium ↗</a>`);
+    if (component.links.dexscreener) explorerLinks.push(`<a class="btn" href="${component.links.dexscreener}" target="_blank" rel="noreferrer">DexScreener ↗</a>`);
+  }
+
+  let statsHtml = '';
+  if (component.ok === false) {
+    statsHtml = `<p class="compError">⚠️ Couldn't load live data for this component right now (a Solana RPC call didn't respond in time). This is a transient lookup issue, not a claim the component doesn't exist — try refreshing.</p>`;
+  } else if (component.kind === 'program') {
+    statsHtml = `
+      <div class="compStats">
+        <div class="statBox"><div class="statVal">${component.exists ? '✅ Confirmed' : '❌ Not found'}</div><div class="statLbl">On-chain account</div></div>
+        <div class="statBox"><div class="statVal">${fmtNumber(component.solBalance, { maximumFractionDigits: 4 })}</div><div class="statLbl">SOL balance</div></div>
+      </div>
+      <p class="muted" style="margin-top:10px;font-size:13px;">Full liquidity composition (WinLEW + SOL reserves) is parsed correctly by DexScreener already — linked below — rather than re-implemented here.</p>`;
+  } else {
+    statsHtml = `
+      <div class="compStats">
+        <div class="statBox"><div class="statVal">${fmtNumber(component.winlewBalance)}</div><div class="statLbl">$WinLEW</div></div>
+        <div class="statBox"><div class="statVal">${fmtNumber(component.solBalance, { maximumFractionDigits: 4 })}</div><div class="statLbl">SOL</div></div>
+      </div>`;
+  }
+
+  el.innerHTML = `
+    <div class="compHead">
+      <h3><span class="compIcon">${component.icon || ''}</span> ${component.label}</h3>
+    </div>
+    <p class="compPurpose muted">${component.purpose}</p>
+    ${statsHtml}
+    <div class="addrRow">
+      <code title="${component.address}">${short(component.address)}</code>
+      <button class="btn" type="button" data-copy="${component.address}">📋 Copy</button>
+    </div>
+    <div class="compLinks">${explorerLinks.join('')}</div>
+  `;
+  return el;
+}
+
+function wireCopyButtons(root) {
+  root.querySelectorAll('button[data-copy]').forEach((btn) => {
+    btn.addEventListener('click', async () => {
+      try {
+        await navigator.clipboard.writeText(btn.dataset.copy);
+        const original = btn.textContent;
+        btn.textContent = '✅ Copied';
+        setTimeout(() => { btn.textContent = original; }, 1500);
+      } catch (e) {
+        console.warn('[transparency] copy failed:', e);
+      }
+    });
+  });
+}
+
+async function loadTransparencyStatus() {
+  try {
+    const res = await hubApiFetch('/api/transparency/status');
+    const data = await res.json();
+    if (!res.ok || !data.ok) throw new Error(data.error || 'transparency_status_failed');
+
+    // Token / mint card
+    document.getElementById('mintLoading')?.classList.add('hidden');
+    if (data.mint && !data.mint.error) {
+      document.getElementById('mintData')?.classList.remove('hidden');
+      document.getElementById('mintSupply').textContent = fmtNumber(data.mint.supply);
+      document.getElementById('mintAuthorityStat').textContent = data.mint.mintAuthority ? short(data.mint.mintAuthority) : 'Renounced';
+    } else {
+      const loading = document.getElementById('mintLoading');
+      if (loading) { loading.textContent = "⚠️ Couldn't load live supply data right now — try refreshing."; loading.classList.remove('hidden'); }
+    }
+
+    // One card per ecosystem component
+    const grid = document.getElementById('componentGrid');
+    if (grid) {
+      grid.innerHTML = '';
+      (data.components || []).forEach((component) => grid.appendChild(renderComponent(component)));
+      wireCopyButtons(grid);
+    }
+    wireCopyButtons(document);
+  } catch (e) {
+    console.warn('[transparency] status load failed:', e);
+    const grid = document.getElementById('componentGrid');
+    if (grid) grid.innerHTML = '<div class="box"><p class="compError">⚠️ Couldn\'t reach the transparency data right now. Try refreshing in a moment.</p></div>';
+  }
+}
+
+document.addEventListener('DOMContentLoaded', loadTransparencyStatus);
