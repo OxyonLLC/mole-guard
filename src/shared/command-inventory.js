@@ -144,21 +144,23 @@ export function buildHelpOverview({ prefix = '!', tokenSymbol = 'WinLEW', dripAm
     '',
     '**Quick Start**',
     `• Wallet verification / save wallet → ${'`/mole link [app]`'} • ${fmtPrefix(prefix, 'register <wallet-or-domain>')} • ${fmtPrefix(prefix, 'mywallet')}`,
-    `• Faucet claim → ${fmtPrefix(prefix, 'faucet <wallet-or-domain>')} • ${fmtPrefix(prefix, 'drip')} (${dripAmount} $${tokenSymbol}, cooldown applies)`,
+    `• Faucet claim → ${fmtPrefix(prefix, 'faucet <wallet-or-domain>')} • ${fmtPrefix(prefix, 'drip')} (${dripAmount} $${tokenSymbol}, cooldown applies) • or claim on the website: winlew.co/faucet/`,
     `• Balance and status → ${fmtPrefix(prefix, 'balance <wallet-or-domain>')} • ${fmtPrefix(prefix, 'faucetstatus')} • ${fmtPrefix(prefix, 'whoami')}`,
-    `• Quiz / earn → ${'`/startquiz [level]`'} • ${'`/sponsorquiz sponsor:<xyo|winlew>`'} • ${'`/mypoints`'}`,
+    `• Quiz / earn → ${'`/startquiz [level]`'} • ${'`/sponsorquiz sponsor:<xyo|winlew>`'} • ${'`/mypoints`'} • or play on the website: winlew.co/quiz/`,
     `• Gaming Hub → ${'`/game hub`'}`,
     `• GeoAgora → ${'`/geoagora help`'} • ${'`/geoagora marketplace`'} • ${'`/geoagora recent`'}`,
     '',
     '**Explore**',
-    `💧 Faucet tools → ${fmtPrefix(prefix, 'faucetstatus')} • ${fmtPrefix(prefix, 'mywallet')} • ${fmtPrefix(prefix, 'whoami')} • ${fmtPrefix(prefix, 'links')}`,
+    `💧 Faucet tools → ${fmtPrefix(prefix, 'faucetstatus')} • ${fmtPrefix(prefix, 'mywallet')} • ${fmtPrefix(prefix, 'whoami')} • ${fmtPrefix(prefix, 'links')} • winlew.co/faucet/`,
     `📊 Market & data → ${fmtPrefix(prefix, 'price')} • ${fmtPrefix(prefix, 'data')} • ${fmtPrefix(prefix, 'ddata')} • ${fmtPrefix(prefix, 'gdata')} • ${fmtPrefix(prefix, 'pdata')} • ${fmtPrefix(prefix, 'rdata')} • ${fmtPrefix(prefix, 'sdata')}`,
     `🔗 Links & navigation → ${fmtPrefix(prefix, 'quicklinks')} • ${fmtPrefix(prefix, 'navigation')}`,
     `🛡️ Mole Guard → ${'`/mole link`'} • ${'`/mole sync`'} • ${'`/mole status`'}`,
     `🎮 Gaming Hub → ${'`/game hub`'} • browser-based WinLEW play space`,
-    `🧠 Quiz → ${'`/leaderboard`'} • ${'`/mypoints`'} • ${'`/cycleinfo`'} • ${'`/quizhelp`'}`,
+    `🧠 Quiz → ${'`/leaderboard`'} • ${'`/mypoints`'} • ${'`/cycleinfo`'} • ${'`/quizhelp`'} • winlew.co/quiz/ (pick your tier: Easy/Medium/Hard/Sponsor)`,
     `🪐 GeoAgora → ${'`/geoagora status`'} • ${'`/geoagora marketplace`'} • ${'`/geoagora wallet`'} • ${'`/geoagora profile`'}`,
     `🛠️ Full command list → ${fmtPrefix(prefix, 'commands')}`,
+    '',
+    'Tip: Discord commands accept exact arguments (a specific wallet, quiz tier, or sponsor) for more precise control — the website is the point-and-click version of the same system, and both share the same cooldowns and points.',
   ].join('\n');
 }
 
@@ -195,7 +197,7 @@ export function buildNavigationMessage({ prefix = '!' } = {}) {
   lines.push(`• ${fmtPrefix(prefix, 'register')} • ${fmtPrefix(prefix, 'mywallet')} • ${fmtPrefix(prefix, 'whoami')} • ${fmtPrefix(prefix, 'unlinkwallet')} • ${'`/mole link`'} • ${'`/mole sync`'}`);
   lines.push('');
   lines.push('**Faucet**');
-  lines.push(`• ${fmtPrefix(prefix, 'faucet')} • ${fmtPrefix(prefix, 'faucetstatus')} • ${fmtPrefix(prefix, 'balance')} • ${fmtPrefix(prefix, 'wallet')}`);
+  lines.push(`• ${fmtPrefix(prefix, 'faucet')} • ${fmtPrefix(prefix, 'faucetstatus')} • ${fmtPrefix(prefix, 'balance')} • ${fmtPrefix(prefix, 'wallet')} • or winlew.co/faucet/`);
   lines.push('');
   lines.push('**Market**');
   lines.push(`• ${fmtPrefix(prefix, 'price')} • ${fmtPrefix(prefix, 'data')} • ${fmtPrefix(prefix, 'ddata')} • ${fmtPrefix(prefix, 'gdata')} • ${fmtPrefix(prefix, 'pdata')} • ${fmtPrefix(prefix, 'rdata')} • ${fmtPrefix(prefix, 'sdata')}`);
@@ -204,7 +206,7 @@ export function buildNavigationMessage({ prefix = '!' } = {}) {
   lines.push(`• ${'`/game hub`'}`);
   lines.push('');
   lines.push('**Quiz**');
-  lines.push(`• ${'`/startquiz`'} • ${'`/sponsorquiz`'} • ${'`/leaderboard`'} • ${'`/mypoints`'} • ${'`/cycleinfo`'} • ${'`/quizhelp`'}`);
+  lines.push(`• ${'`/startquiz`'} • ${'`/sponsorquiz`'} • ${'`/leaderboard`'} • ${'`/mypoints`'} • ${'`/cycleinfo`'} • ${'`/quizhelp`'} • or winlew.co/quiz/`);
   lines.push('');
   lines.push('**GeoAgora**');
   lines.push(`• ${'`/geoagora help`'} • ${'`/geoagora status`'} • ${'`/geoagora marketplace`'} • ${'`/geoagora recent`'}`);
