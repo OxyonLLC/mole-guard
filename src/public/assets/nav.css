@@ -40,7 +40,15 @@
 
 @media (max-width:860px){
   .navToggle{display:inline-flex}
-  .navLinks{
+  /* .nav .navLinks (two classes) instead of .navLinks (one class): several
+     pages define their own unconditional, unscoped ".navLinks{display:flex}"
+     rule for desktop layout in an inline <style> block that loads AFTER this
+     stylesheet. With equal specificity, source order decides ties, so that
+     later page-local rule was silently winning and the menu never collapsed
+     on mobile. Raising specificity here — rather than patching every page's
+     local rule — makes the shared collapse behavior win everywhere,
+     regardless of load order or what each page's own CSS declares. */
+  .nav .navLinks{
     display:none;
     position:fixed;
     top:calc(var(--nav-h, 64px) + 8px);
@@ -51,6 +59,16 @@
     box-shadow:var(--shadow);
     max-height:calc(100vh - var(--nav-h, 64px) - 24px);overflow-y:auto;
   }
-  .navLinks.navOpen{display:flex}
-  .navLinks .pill{width:100%}
+  .nav .navLinks.navOpen{display:flex}
+  .nav .navLinks .pill{width:100%}
+
+  /* On pages that put a nowrap tagline chip inside the brand link (root,
+     verify, verify/profile, winlew-forge), that chip's own natural text
+     width can exceed what's left after the Profile pill + toggle claim
+     their space in a nowrap navInner row — flex items don't shrink below
+     their content's natural width by default, so the row (and the toggle
+     with it) got pushed wider than the viewport. Cap the tagline instead
+     of letting it dictate the row's minimum width. */
+  .nav .brandMark{min-width:0}
+  .nav .brandMark .chip{max-width:150px;overflow:hidden;text-overflow:ellipsis}
 }
