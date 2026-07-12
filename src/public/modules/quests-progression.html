@@ -124,6 +124,7 @@
     .statusBadge.warming .dot{background:var(--warn)}
     .statusBadge.locked .dot{background:rgba(255,255,255,.55)}
     .statusBadge.coming .dot{background:#c7b1ff}
+    .statusBadge.partial .dot{background:var(--warn)}
     .heroPanel .panelTitle{display:flex;align-items:center;justify-content:space-between;gap:10px;font-weight:950;margin:2px 0 10px}
     .muted{color:var(--muted)}
     .note{
@@ -182,14 +183,14 @@
   <div class="wrap">
     <section class="grid">
       <div class="card heroCopy">
-        <div class="kicker">🎯 Staged rollout • Phase 3 — Engagement &amp; Mechanism Rollout • Q3 2026</div>
+        <div class="kicker">🎯 Partially shipped • 2 of 5 sub-items complete</div>
         <h1><span class="glow">MODULE-03</span><br/>Quests &amp; Progression</h1>
-        <p class="sub">This is where WinLEW starts to feel like a real game loop: complete quests, build streaks, climb seasonal ladders, and unlock access based on consistency and skill — not wallet size. Designed to be fun, trackable, and resistant to low-effort farming. Basic milestones and streak visibility already shipped as part of the Dashboard (see <a href="/verify/profile.html">/verify/profile.html</a>) — the broader system below (seasonal leagues, skill brackets, access tiers, levels/badges) is what remains locked.</p>
+        <p class="sub">This is where WinLEW starts to feel like a real game loop: complete quests, build streaks, climb seasonal ladders, and unlock access based on consistency and skill — not wallet size. Streak-based rewards and milestone badges already shipped as part of the Dashboard (see <a href="/verify/profile.html">/verify/profile.html</a>) and feed directly into <a href="/modules/proof-of-value-engine.html">Proof of Value</a>'s streak multiplier — the broader system below (seasonal leagues, skill brackets, access tiers) has not been built yet.</p>
 
         <div class="statusRow">
-          <span class="statusBadge locked"><span class="dot"></span><strong>Status:</strong> LOCKED</span>
-          <span class="statusBadge"><strong>Phase:</strong> Phase 3 — Engagement &amp; Mechanism Rollout</span>
-          <span class="statusBadge"><strong>Target:</strong> Q3 2026</span>
+          <span class="statusBadge partial"><span class="dot"></span><strong>Status:</strong> PARTIAL (40%)</span>
+          <span class="statusBadge"><strong>Phase:</strong> Phase 3 — Platform Launch</span>
+          <span class="statusBadge"><strong>Done:</strong> Streaks, Milestone badges</span>
         </div>
 
         <div class="miniRow">
@@ -210,17 +211,16 @@
 
       <div class="card heroPanel">
         <div class="panelTitle">
-          <div>What this module covers</div>
-          <div class="muted" style="font-size:13px;">LOCKED</div>
+          <div>What's done vs. not</div>
+          <div class="muted" style="font-size:13px;">2 of 5 done</div>
         </div>
 
         <div class="shipList">
-          <div class="shipItem"><div class="shipDot"></div><div>Basic milestones (live on the Dashboard) — the full quest/objective system below is still locked</div></div>
-<div class="shipItem"><div class="shipDot"></div><div>Streak visibility (live on the Dashboard) — dedicated streak rewards/tuning below is still locked</div></div>
-<div class="shipItem"><div class="shipDot"></div><div>Seasonal leagues + ladders (fresh competition cycles)</div></div>
-<div class="shipItem"><div class="shipDot"></div><div>Skill brackets for fair matchups</div></div>
-<div class="shipItem"><div class="shipDot"></div><div>Access tiers + role gates tied to contribution</div></div>
-<div class="shipItem"><div class="shipDot"></div><div>Visible progression: levels, badges, and earned status</div></div>
+          <div class="shipItem"><div class="shipDot" style="background:var(--good);"></div><div>Streak-based rewards — DONE, feeds Proof of Value's streak multiplier</div></div>
+<div class="shipItem"><div class="shipDot" style="background:var(--good);"></div><div>Milestone badges — DONE, live on the Dashboard</div></div>
+<div class="shipItem"><div class="shipDot"></div><div>Seasonal leagues + ladders — not started</div></div>
+<div class="shipItem"><div class="shipDot"></div><div>Skill brackets for fair matchups — not started</div></div>
+<div class="shipItem"><div class="shipDot"></div><div>Access tiers + role gates tied to contribution — not started</div></div>
         </div>
 
         <div class="overview">

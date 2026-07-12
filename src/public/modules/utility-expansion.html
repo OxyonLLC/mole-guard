@@ -124,6 +124,7 @@
     .statusBadge.warming .dot{background:var(--warn)}
     .statusBadge.locked .dot{background:rgba(255,255,255,.55)}
     .statusBadge.coming .dot{background:#c7b1ff}
+    .statusBadge.historical .dot{background:rgba(255,255,255,.35)}
     .heroPanel .panelTitle{display:flex;align-items:center;justify-content:space-between;gap:10px;font-weight:950;margin:2px 0 10px}
     .muted{color:var(--muted)}
     .note{
@@ -182,14 +183,13 @@
   <div class="wrap">
     <section class="grid">
       <div class="card heroCopy">
-        <div class="kicker">🧰 Future expansion • Phase 4 — Expansion &amp; Sustainability • 2027+</div>
-        <h1><span class="glow">MODULE-05</span><br/>Utility Expansion</h1>
-        <p class="sub">This module is about real utility: tools people actually use. Think dashboards, automated notifications, contribution tools, and integrations that make participation easier — while keeping the project transparent, verifiable, and sustainable long-term.</p>
+        <div class="kicker">🧰 Historical concept • superseded by shipped modules</div>
+        <h1><span class="glow">MODULE-05</span><br/>Utility Expansion <small style="font-size:0.5em;opacity:.7;">(original concept)</small></h1>
+        <p class="sub">This was an early, abstract module concept from before WinLEW's real feature set existed. What it described — dashboards, transparency tooling, integrations — has since shipped as concrete, individually verified systems: the <a href="/transparency/">Transparency Center</a>, <a href="/burn/">Burn Center</a>, <a href="/events/">Community Events</a>, and <a href="/partners/">Sponsors &amp; Partners</a>. This page is kept as a historical record, not an active roadmap item — see the current, accurate status for all of these at <a href="/modules/">/modules/</a>.</p>
 
         <div class="statusRow">
-          <span class="statusBadge coming"><span class="dot"></span><strong>Status:</strong> COMING</span>
-          <span class="statusBadge"><strong>Phase:</strong> Phase 4 — Expansion &amp; Sustainability</span>
-          <span class="statusBadge"><strong>Target:</strong> 2027+</span>
+          <span class="statusBadge historical"><span class="dot"></span><strong>Status:</strong> HISTORICAL</span>
+          <span class="statusBadge"><strong>Superseded by:</strong> Transparency, Burn, Events, Partners</span>
         </div>
 
         <div class="miniRow">
@@ -210,39 +210,38 @@
 
       <div class="card heroPanel">
         <div class="panelTitle">
-          <div>What this module covers</div>
-          <div class="muted" style="font-size:13px;">COMING</div>
+          <div>What actually shipped instead</div>
+          <div class="muted" style="font-size:13px;">HISTORICAL</div>
         </div>
 
         <div class="shipList">
-          <div class="shipItem"><div class="shipDot"></div><div>Dashboard features: stats, history, participation insights</div></div>
-<div class="shipItem"><div class="shipDot"></div><div>Automation + notifications (Discord/𝕏 alerts, pings, summaries)</div></div>
-<div class="shipItem"><div class="shipDot"></div><div>Ecosystem integrations (tools that plug into WinLEW)</div></div>
-<div class="shipItem"><div class="shipDot"></div><div>Sustainability levers: caps, limits, seasonal resets, protections</div></div>
-<div class="shipItem"><div class="shipDot"></div><div>Optional partner modules (sponsored challenges, collabs)</div></div>
-<div class="shipItem"><div class="shipDot"></div><div>Better UX for newcomers (guided onboarding flows)</div></div>
+          <div class="shipItem"><div class="shipDot"></div><div><a href="/transparency/">Transparency Center</a> — live, verifiable holdings/wallet data</div></div>
+<div class="shipItem"><div class="shipDot"></div><div><a href="/burn/">Burn Center</a> — verified, on-chain-evidenced burn records</div></div>
+<div class="shipItem"><div class="shipDot"></div><div><a href="/events/">Community Events</a> — live events platform, ongoing program</div></div>
+<div class="shipItem"><div class="shipDot"></div><div><a href="/partners/">Sponsors &amp; Partners</a> — structured, evidence-backed partner directory</div></div>
+<div class="shipItem"><div class="shipDot"></div><div><a href="/verify/profile.html">Dashboard</a> — stats, history, and participation insights, live today</div></div>
         </div>
 
         <div class="overview">
           <strong>Quick summary</strong>
-          <div class="muted">Utility tools that expand the ecosystem: dashboards, bots, integrations.</div>
+          <div class="muted">Superseded — see <a href="/modules/">/modules/</a> for the current, accurate status of everything WinLEW has built.</div>
         </div>
       </div>
     </section>
 
-    <div class="sectionTitle">Module details</div>
+    <div class="sectionTitle">Why this page is kept</div>
     <section class="detailGrid">
       <div class="card detailCard">
-              <h3>Tools people keep open</h3>
-              <p>The goal is sticky utility: dashboards and automations that help users track progress, find opportunities, and stay informed.</p>
+              <h3>Preserving roadmap history</h3>
+              <p>This concept predates the real platform and used vague statuses ("coming soon") the current Modules system deliberately avoids. It's kept as a record of what was originally imagined, not deleted.</p>
             </div>
 <div class="card detailCard">
-              <h3>Sustainability systems</h3>
-              <p>As the ecosystem grows, levers like throttles, seasons, and caps keep rewards fair and the treasury healthy.</p>
+              <h3>No longer an active roadmap item</h3>
+              <p>Nothing here is being built under this name. The real systems it envisioned are already shipped and individually tracked at <a href="/modules/">/modules/</a>.</p>
             </div>
 <div class="card detailCard">
-              <h3>Integrations</h3>
-              <p>WinLEW can connect outward: community tools, analytics, and partner experiences — without sacrificing verification.</p>
+              <h3>One canonical source of truth</h3>
+              <p>Current module status lives in one validated registry, not duplicated across pages like this one — see docs/modules-system.md.</p>
             </div>
     </section>
 

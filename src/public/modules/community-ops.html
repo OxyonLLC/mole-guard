@@ -124,6 +124,7 @@
     .statusBadge.warming .dot{background:var(--warn)}
     .statusBadge.locked .dot{background:rgba(255,255,255,.55)}
     .statusBadge.coming .dot{background:#c7b1ff}
+    .statusBadge.historical .dot{background:rgba(255,255,255,.35)}
     .heroPanel .panelTitle{display:flex;align-items:center;justify-content:space-between;gap:10px;font-weight:950;margin:2px 0 10px}
     .muted{color:var(--muted)}
     .note{
@@ -182,14 +183,13 @@
   <div class="wrap">
     <section class="grid">
       <div class="card heroCopy">
-        <div class="kicker">🧩 Future expansion • Phase 4 — Expansion &amp; Sustainability • 2027+</div>
-        <h1><span class="glow">MODULE-06</span><br/>Community Ops</h1>
-        <p class="sub">This is the coordination layer: structured events, verification systems, role gates, and community operations that keep WinLEW organized as it grows. The goal is scalable community-first growth — not chaos.</p>
+        <div class="kicker">🧩 Historical concept • superseded by shipped modules</div>
+        <h1><span class="glow">MODULE-06</span><br/>Community Ops <small style="font-size:0.5em;opacity:.7;">(original concept)</small></h1>
+        <p class="sub">This was an early, abstract module concept covering roles, verification, and community coordination. Its scope has since shipped concretely as <a href="/governance/">Governance</a> (structured decision-making) and <a href="/events/">Community Events</a> (organized, scheduled activity). Kept as a historical record, not an active roadmap item — see the current, accurate status at <a href="/modules/">/modules/</a>.</p>
 
         <div class="statusRow">
-          <span class="statusBadge coming"><span class="dot"></span><strong>Status:</strong> COMING</span>
-          <span class="statusBadge"><strong>Phase:</strong> Phase 4 — Expansion &amp; Sustainability</span>
-          <span class="statusBadge"><strong>Target:</strong> 2027+</span>
+          <span class="statusBadge historical"><span class="dot"></span><strong>Status:</strong> HISTORICAL</span>
+          <span class="statusBadge"><strong>Superseded by:</strong> Governance, Community Events</span>
         </div>
 
         <div class="miniRow">
@@ -210,39 +210,37 @@
 
       <div class="card heroPanel">
         <div class="panelTitle">
-          <div>What this module covers</div>
-          <div class="muted" style="font-size:13px;">COMING</div>
+          <div>What actually shipped instead</div>
+          <div class="muted" style="font-size:13px;">HISTORICAL</div>
         </div>
 
         <div class="shipList">
-          <div class="shipItem"><div class="shipDot"></div><div>Verification + role gates (earn access through activity)</div></div>
-<div class="shipItem"><div class="shipDot"></div><div>Events + seasonal formats (organized community cadence)</div></div>
-<div class="shipItem"><div class="shipDot"></div><div>Contributor recognition (badges, highlights, roles)</div></div>
-<div class="shipItem"><div class="shipDot"></div><div>Community coordination tooling (mods, reports, workflows)</div></div>
-<div class="shipItem"><div class="shipDot"></div><div>Partner/community ops playbooks for expansion</div></div>
-<div class="shipItem"><div class="shipDot"></div><div>Culture protection: reduce spam, protect quality</div></div>
+          <div class="shipItem"><div class="shipDot"></div><div><a href="/governance/">Governance</a> — verified voting, eligibility snapshot, proposal-submission queue</div></div>
+<div class="shipItem"><div class="shipDot"></div><div><a href="/events/">Community Events</a> — live events platform, organized cadence</div></div>
+<div class="shipItem"><div class="shipDot"></div><div><a href="/verify/">Wallet Verification</a> — role gates via signed, verified linking</div></div>
+<div class="shipItem"><div class="shipDot"></div><div><a href="/verify/profile.html">Dashboard</a> — milestones and contributor recognition, live today</div></div>
         </div>
 
         <div class="overview">
           <strong>Quick summary</strong>
-          <div class="muted">Ops layer: roles, verification, events, and organized community growth.</div>
+          <div class="muted">Superseded — see <a href="/modules/">/modules/</a> for the current, accurate status of everything WinLEW has built.</div>
         </div>
       </div>
     </section>
 
-    <div class="sectionTitle">Module details</div>
+    <div class="sectionTitle">Why this page is kept</div>
     <section class="detailGrid">
       <div class="card detailCard">
-              <h3>Structure beats noise</h3>
-              <p>Community ops keeps growth clean: roles, verification, and systems that protect signal-to-noise as numbers increase.</p>
+              <h3>Preserving roadmap history</h3>
+              <p>This concept predates the real platform and used a vague "coming soon" status the current Modules system deliberately avoids. It's kept as a record of what was originally imagined, not deleted.</p>
             </div>
 <div class="card detailCard">
-              <h3>Events with purpose</h3>
-              <p>Organized formats turn participation into momentum: scheduled games, leagues, challenges, and community milestones.</p>
+              <h3>No longer an active roadmap item</h3>
+              <p>Nothing is being built under this name. The real systems it envisioned are already shipped and individually tracked at <a href="/modules/">/modules/</a>.</p>
             </div>
 <div class="card detailCard">
-              <h3>Contributor-first recognition</h3>
-              <p>People who show up get recognized. That creates retention and a culture where building is rewarded.</p>
+              <h3>One canonical source of truth</h3>
+              <p>Current module status lives in one validated registry, not duplicated across pages like this one — see docs/modules-system.md.</p>
             </div>
     </section>
 
