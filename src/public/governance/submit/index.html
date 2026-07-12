@@ -1,0 +1,190 @@
+<!DOCTYPE html>
+<html lang="en" data-api-base="/verify/api-proxy.php">
+<head>
+  <meta charset="UTF-8" />
+  <title>Submit a Proposal — WinLEW Governance</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0,viewport-fit=cover" />
+  <meta name="description" content="Submit a WinLEW governance proposal idea for maintainer review. Submitting creates a reviewable draft only — it never publishes or activates a vote." />
+  <link rel="icon" type="image/x-icon" href="/images/favicon.ico" />
+  <link rel="stylesheet" href="/assets/nav.css" />
+  <style>
+    .hidden { display: none !important; }
+    body {
+      font-family: system-ui, -apple-system, Segoe UI, Roboto, Arial, sans-serif;
+      background: radial-gradient(circle at top, #20120c, #130b08 70%);
+      color: #f6efe8;
+      padding: 32px;
+      max-width: 860px;
+      margin: auto;
+      line-height: 1.7;
+      overflow-x: hidden;
+    }
+    html { overflow-x: hidden; }
+    h1, h2, h3 { color: #e7c18f; margin-bottom: 8px; }
+    h1 { font-size: clamp(26px, 5vw, 38px); margin-top: 0; }
+    h2 { font-size: clamp(16px, 2.4vw, 19px); margin-top: 0; }
+    a { color: #d6a866; text-decoration: none; }
+    a:hover { text-decoration: underline; }
+    header { text-align: center; margin-bottom: 28px; }
+    header p { opacity: 0.9; max-width: 680px; margin: 8px auto 0; }
+    .box { background: #1b120e; border: 1px solid #4e3624; border-radius: 16px; padding: 24px; margin: 18px 0; }
+    .muted { opacity: 0.85; }
+    .btn { display: inline-flex; align-items: center; gap: 8px; padding: 10px 16px; border-radius: 14px; background: rgba(255,255,255,.06); border: 1px solid #4e3624; font-weight: 850; font-size: 13.5px; text-decoration: none; cursor: pointer; color: inherit; font-family: inherit; }
+    .btn.primary { background: linear-gradient(90deg, rgba(214,168,102,.20), rgba(125,88,55,.22)); }
+    .btn:hover { text-decoration: none; filter: brightness(1.08); }
+    .btn:disabled { opacity: .5; cursor: not-allowed; filter: none; }
+    .noticeStrong { border-left: 3px solid #d6a866; padding: 12px 16px; background: rgba(214,168,102,.10); border-radius: 0 10px 10px 0; font-size: 14px; }
+    .noticeWarn { border-left: 3px solid #ff8fa3; padding: 10px 14px; background: rgba(255,107,138,.08); border-radius: 0 10px 10px 0; font-size: 13.5px; margin-top: 10px; }
+
+    label { display: block; font-size: 12.5px; text-transform: uppercase; letter-spacing: .4px; color: #e7c18f; margin: 16px 0 6px; }
+    label:first-of-type { margin-top: 4px; }
+    label .req { color: #ff8fa3; }
+    label .limit { text-transform: none; letter-spacing: 0; color: rgba(246,239,232,.5); font-size: 11.5px; }
+    input[type=text], textarea, select {
+      width: 100%; box-sizing: border-box; padding: 10px 12px; border-radius: 10px;
+      background: rgba(255,255,255,.04); border: 1px solid #4e3624; color: #f6efe8;
+      font-family: inherit; font-size: 14px;
+    }
+    textarea { resize: vertical; min-height: 70px; }
+    input:focus, textarea:focus, select:focus { outline: none; border-color: rgba(214,168,102,.5); }
+    .charCount { font-size: 11px; opacity: .6; text-align: right; margin-top: 2px; }
+
+    .signedOutBlock, .verifyBlock { text-align: center; padding: 20px 0; }
+    .formStatus { margin-top: 14px; font-size: 13.5px; }
+    .formStatus.error { color: #ff8fa3; }
+    .formStatus.ok { color: #7de8a8; }
+
+    .draftList { display: grid; gap: 10px; margin-top: 10px; }
+    .draftRow { background: rgba(255,255,255,.04); border: 1px solid #4e3624; border-radius: 12px; padding: 12px 14px; }
+    .draftHead { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
+    .draftTitle { font-weight: 800; }
+    .statusPill { display: inline-flex; align-items: center; gap: 6px; padding: 3px 10px; border-radius: 999px; font-size: 11px; font-weight: 800; border: 1px solid #4e3624; white-space: nowrap; }
+    .statusPill.submitted, .statusPill.under-review { background: rgba(85,150,240,.14); color: #86b8ff; border-color: rgba(85,150,240,.3); }
+    .statusPill.revision-requested { background: rgba(255,196,102,.14); color: #ffc466; border-color: rgba(255,196,102,.3); }
+    .statusPill.approved-for-drafting { background: rgba(85,240,165,.14); color: #55f0a5; border-color: rgba(85,240,165,.3); }
+    .statusPill.rejected, .statusPill.withdrawn, .statusPill.archived { background: rgba(255,255,255,.06); color: #f6efe8; }
+    .draftMeta { font-size: 12px; opacity: .7; margin-top: 4px; }
+    .draftReason { font-size: 13px; margin-top: 8px; background: rgba(255,255,255,.03); border-radius: 8px; padding: 8px 10px; }
+
+    :root{--line:rgba(255,255,255,.12);--brand:#d6a866;--text:#f6efe8;--ring:0 0 0 3px rgba(214,168,102,.18);--shadow:0 22px 80px rgba(0,0,0,.42)}
+    .nav{position:sticky;top:0;z-index:50;margin:-32px -32px 0;backdrop-filter:blur(10px);background:linear-gradient(180deg, rgba(19,11,8,.88), rgba(19,11,8,.58));border-bottom:1px solid rgba(255,255,255,.08)}
+    .navInner{max-width:860px;margin:0 auto;padding:14px 22px;display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+    .navLinks{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+    .navBrand{text-decoration:none;color:#f6efe8;font-weight:950}
+    .nav .pill{display:inline-flex;align-items:center;gap:6px;padding:10px 13px;border-radius:999px;background:rgba(255,255,255,.06);border:1px solid var(--line);font-size:13px;font-weight:850;text-decoration:none;margin:0}
+    .nav .pill:hover{background:rgba(255,255,255,.10);text-decoration:none}
+  </style>
+</head>
+<body>
+<div class="nav">
+  <div class="navInner">
+    <a class="navBrand" href="/">$WinLEW</a>
+    <div class="navLinks" id="siteNavLinks">
+      <a class="pill" href="/">Home</a>
+      <a class="pill" href="/verify/">Verify</a>
+      <a class="pill" href="/mole-hub/">The Mole Hub</a>
+      <a class="pill" href="/quiz/">Quiz</a>
+      <a class="pill" href="/faucet/">Faucet</a>
+      <a class="pill" href="/whitepaper/">Whitepaper</a>
+      <a class="pill" href="/transparency/">Transparency</a>
+      <a class="pill" href="/burn/">Burn</a>
+      <a class="pill" href="/partners/">Partners</a>
+      <a class="pill" href="/events/">Events</a>
+      <a class="pill active" href="/governance/">Governance</a>
+    </div>
+    <div class="navRight">
+      <a class="pill navProfile" href="/verify/profile.html">📊 Dashboard</a>
+      <button class="navToggle" type="button" aria-expanded="false" aria-controls="siteNavLinks" aria-label="Toggle navigation">☰</button>
+    </div>
+  </div>
+</div>
+
+<header>
+  <h1>📝 Submit a Proposal</h1>
+  <p>Share an idea for the community to consider. <a href="/governance/">← Back to Governance</a></p>
+</header>
+
+<div class="box">
+  <div class="noticeStrong">
+    <strong>Submitting is not publishing.</strong> This creates a reviewable draft in a maintainer queue only.
+    It never becomes a real, votable proposal by itself — no vote is scheduled or activated automatically.
+    A maintainer reviews every submission and, if it's approved, hand-drafts and separately publishes the
+    real proposal. You'll see the review status here the whole way through.
+  </div>
+</div>
+
+<div id="signedOutBlock" class="box signedOutBlock hidden">
+  <h2>Sign in to submit</h2>
+  <p class="muted">Submitting a proposal needs your WinLEW session and a verified linked wallet, so every submission has a real, accountable author.</p>
+  <p><a class="btn primary" href="/verify/">Go to Verify →</a></p>
+</div>
+
+<div id="unverifiedBlock" class="box verifyBlock hidden">
+  <h2>Verify a wallet to submit</h2>
+  <p class="muted">You're signed in, but submitting a proposal needs a verified linked wallet first.</p>
+  <p><a class="btn primary" href="/verify/">Verify a wallet →</a></p>
+</div>
+
+<div id="formBlock" class="box hidden">
+  <h2>Proposal details</h2>
+  <form id="submitForm">
+    <label>Title <span class="req">*</span> <span class="limit" id="limitTitle"></span></label>
+    <input type="text" id="fTitle" maxlength="200" required />
+
+    <label>Category <span class="req">*</span></label>
+    <select id="fCategory" required></select>
+
+    <label>Requested governance mode <span class="req">*</span></label>
+    <select id="fMode" required></select>
+
+    <label>Summary <span class="req">*</span> <span class="limit" id="limitSummary"></span></label>
+    <textarea id="fSummary" maxlength="1000" required></textarea>
+
+    <label>What problem does this address? <span class="req">*</span> <span class="limit" id="limitProblem"></span></label>
+    <textarea id="fProblem" maxlength="3000" required></textarea>
+
+    <label>What's the proposed outcome? <span class="req">*</span> <span class="limit" id="limitProposedOutcome"></span></label>
+    <textarea id="fProposedOutcome" maxlength="3000" required></textarea>
+
+    <label>Community benefit <span class="limit" id="limitCommunityBenefit"></span></label>
+    <textarea id="fCommunityBenefit" maxlength="1500"></textarea>
+
+    <label>Affected systems <span class="limit" id="limitAffectedSystems"></span></label>
+    <textarea id="fAffectedSystems" maxlength="1000" placeholder="e.g. Quiz, Faucet, Burn Program"></textarea>
+
+    <label>Risks <span class="limit" id="limitRisks"></span></label>
+    <textarea id="fRisks" maxlength="1500"></textarea>
+
+    <label>Alternatives considered <span class="limit" id="limitAlternatives"></span></label>
+    <textarea id="fAlternatives" maxlength="1500"></textarea>
+
+    <label>Supporting evidence <span class="limit" id="limitSupportingEvidence"></span></label>
+    <textarea id="fSupportingEvidence" maxlength="2000" placeholder="Links to Discord discussion, polls, data, etc."></textarea>
+
+    <div class="noticeWarn">
+      Don't include private keys, seed phrases, API secrets, raw HTML/links designed to execute, or
+      instructions to move treasury funds or trigger a burn — submissions containing any of that are
+      rejected automatically and never stored as written.
+    </div>
+
+    <p style="margin-top:18px;">
+      <button type="submit" class="btn primary" id="submitBtn">Submit for review</button>
+    </p>
+    <div id="formStatus" class="formStatus"></div>
+  </form>
+</div>
+
+<div class="box" id="myDraftsBox">
+  <h2>My submissions</h2>
+  <div id="draftList" class="draftList"><p class="muted">Sign in to see your submitted drafts.</p></div>
+</div>
+
+<footer style="margin-top:40px;font-size:12px;opacity:.75;text-align:center;">
+  <a href="/governance/">← Back to Governance</a>
+</footer>
+
+<script src="/assets/wallet-auth.js"></script>
+<script src="./js/app.js"></script>
+<script defer src="/assets/nav.js"></script>
+</body>
+</html>

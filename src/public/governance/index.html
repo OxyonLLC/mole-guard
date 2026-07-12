@@ -152,6 +152,12 @@
 </div>
 
 <div class="box">
+  <h2>Have an idea?</h2>
+  <p class="muted">Anyone with a verified wallet can submit a proposal idea for maintainer review. <strong>Submitting is not publishing</strong> — it creates a reviewable draft only; nothing here can schedule or activate a vote by itself.</p>
+  <p><a class="btn primary" href="/governance/submit/">📝 Submit a Proposal →</a></p>
+</div>
+
+<div class="box">
   <h2>Proposals</h2>
   <div class="tabRow" id="proposalTabs">
     <button class="pill tab active" data-bucket="active" type="button">Active</button>
@@ -171,7 +177,7 @@
     <li>Signed in with the shared WinLEW session (same login as Dashboard/Quiz/Faucet).</li>
     <li>A verified, linked Solana wallet (the same verification the Dashboard already shows).</li>
     <li>That wallet currently holds at least <strong id="eligMin">1</strong> WinLEW.</li>
-    <li>One verified wallet = one vote. No historical-balance snapshot or token-weighting in v1 — see <a href="/governance/#rules">the rules doc</a> for why.</li>
+    <li>One verified wallet = one vote, no token-weighting. Since v1.1, your eligibility for a specific proposal is locked in the first time it's checked at or after that proposal's snapshot boundary — later balance changes don't change it. This is <strong>not</strong> a full historical chain snapshot; see <a href="/governance/#rules">the rules doc</a> for exactly what it does and doesn't guarantee.</li>
   </ul>
 </div>
 

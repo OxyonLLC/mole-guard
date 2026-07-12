@@ -51,6 +51,16 @@ import { PARTNERS, ECOSYSTEM_SUPPORT } from "./partnersData.js";
 import { EVENTS, groupEventsByBucket, getEventsForPartner } from "./eventsData.js";
 import { PROPOSALS, GOVERNANCE_CONFIG, VOTABLE_STATUSES, getProposalById } from "./governanceData.js";
 import { castVote, getWalletVote, computeResults } from "./governanceStore.js";
+import { resolveSnapshotEligibility, getRecordedSnapshot } from "./governanceSnapshot.js";
+import {
+  SUBMISSION_STATUSES,
+  createSubmission,
+  getSubmissionById,
+  listSubmissionsByOwner,
+  listAllSubmissions,
+  reviewSubmission,
+  withdrawSubmission,
+} from "./governanceSubmissions.js";
 import { validateRewardClaim, getRewardRulesConfig } from "./rewardRules.js";
 import { getProfilePrefsByUser, saveProfilePrefs } from "./profilePrefs.js";
 
@@ -1195,7 +1205,7 @@ function buildWalletSnapshot(linked, prefs = {}, faucetSnapshot = null) {
   };
 }
 
-// ── Governance Module v1 eligibility ──────────────────────────────────────
+// ── Governance Module v1/v1.1 eligibility ─────────────────────────────────
 // Top-level (not route-scoped) so both the /api/governance/* routes and
 // buildProfilePayload()'s Dashboard governance section share this exact
 // function — one eligibility implementation, not two. Mirrors the pattern
@@ -1206,35 +1216,75 @@ function buildWalletSnapshot(linked, prefs = {}, faucetSnapshot = null) {
 // 60s per-wallet cache avoids hammering RPC on every proposal-list /
 // eligibility / vote / dashboard-load request, matching the Burn Center's
 // own _burnCache pattern.
+//
+// v1.1: `getBalance` is accepted as an injectable override (defaulting to
+// the real getOwnerTokenSnapshot import) purely so tests and the
+// fault-injection walkthrough can force a deterministic RPC failure without
+// touching real Solana RPC or pointing production at a fake endpoint — see
+// test/mole/governanceRpcFailure.test.mjs. It is never overridden outside
+// tests; every real request uses the default.
 const _governanceEligibilityCache = new Map(); // wallet -> { expiresAt, result }
 const GOVERNANCE_ELIGIBILITY_CACHE_MS = 60_000;
 
-async function resolveGovernanceEligibility(discordUserId) {
-  const linked = getLinkedWalletRecord(discordUserId);
-  const verification = getWalletVerificationStatus(linked);
-  if (!verification.verified || !verification.wallet) {
-    return { eligible: false, reason: "wallet_not_verified", wallet: verification.wallet || null, balance: null, balanceCheckOk: true };
-  }
-
-  const wallet = verification.wallet;
-  const cached = _governanceEligibilityCache.get(wallet);
+export async function checkLiveWinlewEligibility(walletAddress, { getBalance = getOwnerTokenSnapshot } = {}) {
+  const cached = _governanceEligibilityCache.get(walletAddress);
   if (cached && cached.expiresAt > Date.now()) return cached.result;
 
   let result;
   try {
-    const snapshot = await getOwnerTokenSnapshot(wallet, { signatureLimit: 1 });
+    const snapshot = await getBalance(walletAddress, { signatureLimit: 1 });
     const balance = Number(snapshot.winlewBalance || 0);
     const eligible = balance >= GOVERNANCE_CONFIG.minWinlewToVote;
-    result = { eligible, reason: eligible ? "eligible" : "below_minimum_balance", wallet, balance, balanceCheckOk: true };
+    result = { eligible, reason: eligible ? "eligible" : "below_minimum_balance", wallet: walletAddress, balance, balanceCheckOk: true };
   } catch (error) {
     // A failed RPC lookup must never collapse into "not eligible" — that
     // would be a false negative indistinguishable from a real holder being
-    // excluded. Surface it as "temporarily unavailable" instead.
+    // excluded. Surface it as "temporarily unavailable" instead. The raw
+    // error is logged server-side only — never sent to the client (no
+    // stack trace, no RPC URL, no secret).
     console.warn("[governance] eligibility balance check failed:", error?.message || error);
-    result = { eligible: null, reason: "balance_check_unavailable", wallet, balance: null, balanceCheckOk: false };
+    // v1.1: never cache a failure. Caching it alongside successes for the
+    // full TTL would mean a retry shortly after a real outage clears still
+    // returns the stale "unavailable" result instead of a fresh check —
+    // undermining the "retry succeeds once the fault clears" guarantee.
+    return { eligible: null, reason: "balance_check_unavailable", wallet: walletAddress, balance: null, balanceCheckOk: false };
   }
-  _governanceEligibilityCache.set(wallet, { expiresAt: Date.now() + GOVERNANCE_ELIGIBILITY_CACHE_MS, result });
+  _governanceEligibilityCache.set(walletAddress, { expiresAt: Date.now() + GOVERNANCE_ELIGIBILITY_CACHE_MS, result });
   return result;
+}
+
+// `proposal` is optional — omitted (e.g. the Dashboard's generic summary,
+// which isn't tied to one specific vote) this always returns a live,
+// non-binding preview. Provided, eligibility is resolved against that
+// proposal's snapshot boundary via governanceSnapshot.js — see
+// docs/governance-v1.1-hardening.md for exactly what that does and does
+// not guarantee.
+export async function resolveGovernanceEligibility(discordUserId, proposal = null, { getBalance } = {}) {
+  const linked = getLinkedWalletRecord(discordUserId);
+  const verification = getWalletVerificationStatus(linked);
+  if (!verification.verified || !verification.wallet) {
+    return { eligible: false, reason: "wallet_not_verified", wallet: verification.wallet || null, balance: null, balanceCheckOk: true, preview: true, snapshot: null };
+  }
+
+  const wallet = verification.wallet;
+  const checkLiveEligibility = (w) => checkLiveWinlewEligibility(w, { getBalance });
+
+  if (!proposal) {
+    const live = await checkLiveEligibility(wallet);
+    return { ...live, preview: true, snapshot: null };
+  }
+
+  return resolveSnapshotEligibility({ proposal, walletAddress: wallet, checkLiveEligibility });
+}
+
+// v1.1 — maintainer auth for the proposal-submission review queue. Reuses
+// MOD_IDS (.env), the exact same Discord-id allowlist src/faucet/bot.js's
+// MOD_ID_LIST already gates its own moderator-only commands with, rather
+// than inventing a second admin mechanism. This is Discord-identity-based,
+// not wallet-based — a maintainer reviews as themselves, not as a holder.
+function isGovernanceMaintainer(discordUserId) {
+  const ids = String(process.env.MOD_IDS || "").split(",").map((id) => id.trim()).filter(Boolean);
+  return ids.includes(String(discordUserId || ""));
 }
 
 function buildGovernanceSnapshot(votesByProposal) {
@@ -2672,7 +2722,7 @@ app.post("/api/profile/update", simpleRateLimit({ windowMs: 10_000, max: 30 }), 
     try {
       const proposal = getProposalById(String(req.params.id || ""), PROPOSALS);
       if (!proposal) return res.status(404).json({ ok: false, error: "proposal_not_found" });
-      const eligibility = await resolveGovernanceEligibility(s.discordUserId);
+      const eligibility = await resolveGovernanceEligibility(s.discordUserId, proposal);
       const votingOpen = VOTABLE_STATUSES.includes(proposal.status);
       return res.json({ ok: true, ...eligibility, votingOpen, minWinlewToVote: GOVERNANCE_CONFIG.minWinlewToVote });
     } catch (error) {
@@ -2707,7 +2757,7 @@ app.post("/api/profile/update", simpleRateLimit({ windowMs: 10_000, max: 30 }), 
       const proposal = getProposalById(String(req.body?.proposalId || ""), PROPOSALS);
       if (!proposal) return res.status(404).json({ ok: false, error: "proposal_not_found" });
 
-      const eligibility = await resolveGovernanceEligibility(s.discordUserId);
+      const eligibility = await resolveGovernanceEligibility(s.discordUserId, proposal);
       if (eligibility.eligible === null) {
         return res.status(503).json({ ok: false, error: "eligibility_check_unavailable" });
       }
@@ -2722,6 +2772,113 @@ app.post("/api/profile/update", simpleRateLimit({ windowMs: 10_000, max: 30 }), 
       return res.json({ ok: true, vote: result.vote, results: computeResults(proposal) });
     } catch (error) {
       return res.status(500).json({ ok: false, error: error?.message || "governance_vote_failed" });
+    }
+  });
+
+  // ── Governance v1.1 — community proposal submission review queue ────────
+  // Every route below resolves identity from the session server-side,
+  // exactly like /api/governance/vote — the client never supplies its own
+  // discordUserId or wallet. Nothing here can publish a submission into
+  // PROPOSALS; see src/mole/governanceSubmissions.js's module header and
+  // docs/governance-v1.1-hardening.md.
+  app.post("/api/governance/submissions", simpleRateLimit({ windowMs: 60_000, max: 6 }), async (req, res) => {
+    const s = getSession(String(req.body?.session || ""));
+    if (!s) return res.status(401).json({ ok: false, error: "session_expired" });
+    try {
+      const linked = getLinkedWalletRecord(s.discordUserId);
+      const verification = getWalletVerificationStatus(linked);
+      if (!verification.verified || !verification.wallet) {
+        return res.status(403).json({ ok: false, error: "verified_wallet_required" });
+      }
+      const result = createSubmission({ discordUserId: s.discordUserId, wallet: verification.wallet, fields: req.body?.fields });
+      if (!result.ok) return res.status(400).json({ ok: false, error: result.error, field: result.field, limit: result.limit });
+      return res.json({ ok: true, submission: result.submission });
+    } catch (error) {
+      return res.status(500).json({ ok: false, error: error?.message || "governance_submission_failed" });
+    }
+  });
+
+  app.get("/api/governance/submissions/mine", simpleRateLimit({ windowMs: 10_000, max: 30 }), (req, res) => {
+    const s = getSession(String(req.query.session || ""));
+    if (!s) return res.status(401).json({ ok: false, error: "session_expired" });
+    try {
+      return res.json({ ok: true, submissions: listSubmissionsByOwner(s.discordUserId) });
+    } catch (error) {
+      return res.status(500).json({ ok: false, error: error?.message || "governance_submissions_list_failed" });
+    }
+  });
+
+  // Maintainer-only list of every submission — must be registered before
+  // the /:id route below so "mine" never matches as a wildcard :id (it
+  // already doesn't, since it's a distinct literal path, but this route is
+  // ALSO a literal path with no :id, so ordering relative to /:id doesn't
+  // matter here — kept adjacent to /mine for readability).
+  app.get("/api/governance/submissions", simpleRateLimit({ windowMs: 10_000, max: 30 }), (req, res) => {
+    const s = getSession(String(req.query.session || ""));
+    if (!s) return res.status(401).json({ ok: false, error: "session_expired" });
+    if (!isGovernanceMaintainer(s.discordUserId)) return res.status(403).json({ ok: false, error: "maintainer_required" });
+    try {
+      return res.json({ ok: true, submissions: listAllSubmissions() });
+    } catch (error) {
+      return res.status(500).json({ ok: false, error: error?.message || "governance_submissions_list_failed" });
+    }
+  });
+
+  app.get("/api/governance/submissions/:id", simpleRateLimit({ windowMs: 10_000, max: 30 }), (req, res) => {
+    const s = getSession(String(req.query.session || ""));
+    if (!s) return res.status(401).json({ ok: false, error: "session_expired" });
+    try {
+      const submission = getSubmissionById(String(req.params.id || ""));
+      if (!submission) return res.status(404).json({ ok: false, error: "submission_not_found" });
+      const isOwner = String(submission.discordUserId) === String(s.discordUserId);
+      const isMaintainer = isGovernanceMaintainer(s.discordUserId);
+      if (!isOwner && !isMaintainer) {
+        // Never distinguish "exists but not yours" from "doesn't exist" —
+        // both return the same shape so a caller can't probe for other
+        // users' submission ids.
+        return res.status(404).json({ ok: false, error: "submission_not_found" });
+      }
+      return res.json({ ok: true, submission });
+    } catch (error) {
+      return res.status(500).json({ ok: false, error: error?.message || "governance_submission_lookup_failed" });
+    }
+  });
+
+  app.post("/api/governance/submissions/:id/withdraw", simpleRateLimit({ windowMs: 10_000, max: 15 }), (req, res) => {
+    const s = getSession(String(req.body?.session || ""));
+    if (!s) return res.status(401).json({ ok: false, error: "session_expired" });
+    try {
+      const result = withdrawSubmission({ id: String(req.params.id || ""), discordUserId: s.discordUserId });
+      if (!result.ok) {
+        const status = result.error === "not_owner" || result.error === "submission_not_found" ? 404 : 400;
+        return res.status(status).json({ ok: false, error: result.error === "not_owner" ? "submission_not_found" : result.error });
+      }
+      return res.json({ ok: true, submission: result.submission });
+    } catch (error) {
+      return res.status(500).json({ ok: false, error: error?.message || "governance_submission_withdraw_failed" });
+    }
+  });
+
+  // Maintainer moderation actions — approve-for-drafting/reject/
+  // request-revision/archive. Explicitly NOT a publish endpoint: even
+  // approved-for-drafting only marks review intent. Turning a submission
+  // into a real votable PROPOSALS entry is a separate maintainer action
+  // outside this API (editing governanceData.js), by design — see
+  // docs/governance-v1.1-hardening.md.
+  app.post("/api/governance/submissions/:id/review", simpleRateLimit({ windowMs: 10_000, max: 30 }), (req, res) => {
+    const s = getSession(String(req.body?.session || ""));
+    if (!s) return res.status(401).json({ ok: false, error: "session_expired" });
+    if (!isGovernanceMaintainer(s.discordUserId)) return res.status(403).json({ ok: false, error: "maintainer_required" });
+    try {
+      const toStatus = String(req.body?.toStatus || "");
+      if (!Object.values(SUBMISSION_STATUSES).includes(toStatus)) {
+        return res.status(400).json({ ok: false, error: "invalid_status" });
+      }
+      const result = reviewSubmission({ id: String(req.params.id || ""), toStatus, byDiscordUserId: s.discordUserId, reason: req.body?.reason || null });
+      if (!result.ok) return res.status(400).json({ ok: false, error: result.error });
+      return res.json({ ok: true, submission: result.submission });
+    } catch (error) {
+      return res.status(500).json({ ok: false, error: error?.message || "governance_submission_review_failed" });
     }
   });
 
