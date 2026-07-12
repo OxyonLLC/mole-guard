@@ -72,7 +72,8 @@ Verified after the fix: every one of the 10 tested pages renders at the correct 
 |---|---|---|---|
 | Standard | `/`, `/verify/`, `/verify/profile.html`, `/health/`, `/winlew-forge/`, `/discord-bots/*` (13 files) | `.nav > .navInner > .navLinks` + `.navRight` | Yes (17 files) |
 | Arcade | `/mole-hub/`, `/quiz/`, `/faucet/` | `.nav > .navInner.navArcade > .navLinks.arcadeLinks` + `.navRight` (wallet/points chip) | No |
-| Unreachable / stale | `src/public/discord-bots/bothub.html`, `src/public/gaming-hub/index.html` | Own pre-nav.js/nav.css markup, no hamburger at all | N/A — see §9 |
+| Unreachable / stale | `src/public/discord-bots/bothub.html` | Own pre-nav.js/nav.css markup, no hamburger at all | N/A — see §9 |
+| Intentional redirect (not stale) | `src/public/gaming-hub/index.html` | No nav markup at all by design — a tracked, minimal redirect stub to `/mole-hub/`, correctly excluded from the nav retrofit | N/A — see §9, corrected 2026-07-15 |
 
 All "Standard" and "Arcade" pages share the same `nav.js` and, after this fix, the same effective CSS collapse/open/close behavior — this is the "one shared implementation" the task asked for, expressed as one file (`nav.js`) plus one file (`nav.css`) that every page opts into, rather than a server-rendered partial (this is a static-file site with no templating layer; see §12 for the recommended next step).
 
@@ -117,7 +118,8 @@ Two `href="#"` anchors on `/verify/profile.html` (`🌍 Open public view`, `🌍
 ### 5.2 Pages that exist and work but are unreachable from any current link
 
 - `/faucet/` — see §9, the significant finding.
-- `src/public/discord-bots/bothub.html` and `src/public/gaming-hub/index.html` — see §9, stale duplicated markup.
+- `src/public/discord-bots/bothub.html` — see §9, stale duplicated markup.
+- `src/public/gaming-hub/index.html` — see §9; **not** stale duplicated markup, corrected 2026-07-15 — it's a tracked, intentional redirect stub to `/mole-hub/`, same category as `winlew-forge.html`'s redirect shim (§5.2).
 - `src/public/winlew-forge.html` (note: the flat file, not `/winlew-forge/`) — this one is fine as-is: it's a one-line meta-refresh + JS redirect shim to `/winlew-forge/`, for old bookmarks/links to the pre-directory URL. Not a bug.
 
 ## 6. External Link Inventory
@@ -163,10 +165,9 @@ These behaviors are now covered by the new automated tests (§7), so a future re
 ## 9. Significant Findings Beyond the Reported Bug
 
 1. **`/faucet/` has no discoverable entry point from anywhere else on the site.** Its own nav (Faucet/Games/Quiz/Verify/About) is correct and now uses root-relative links, but no other page — not the homepage, not Mole Hub, not Quiz, not Discord Bots — links to it. A user has to already know the URL. This is very likely worth fixing, but it's a content/IA decision (which page's nav gets a new "Faucet" pill, and where) rather than a pure bug fix, so it was **not** changed here without confirmation. Flagging as the top recommendation in §12.
-2. **Two orphaned, stale duplicate nav implementations exist and are unreachable from any current link:**
-   - `src/public/discord-bots/bothub.html` — an old draft of `discord-bots/index.html` ("WinLEW — Bot Services"), own pre-nav.js markup, two separate `.navLinks{}` rules, no hamburger, no `nav.css`/`nav.js` includes at all.
-   - `src/public/gaming-hub/index.html` — an old predecessor of `mole-hub/`; its own `<link rel="canonical" href="https://winlew.co/mole-hub/">` already signals it was superseded.
-   Neither was touched — they're unreachable, so they don't affect any real user's navigation, and deleting them wasn't asked for. Recommend removing both in a follow-up cleanup pass.
+2. **One orphaned, stale duplicate nav implementation was found and (in a later cleanup pass) removed; a second file flagged alongside it turned out to be an intentional redirect, not stale markup — corrected below (2026-07-15).**
+   - `src/public/discord-bots/bothub.html` — an old draft of `discord-bots/index.html` ("WinLEW — Bot Services"), own pre-nav.js markup, two separate `.navLinks{}` rules, no hamburger, no `nav.css`/`nav.js` includes at all. Confirmed unreachable and superseded; deleted in the `docs/platform-audit-2026-07.md` dead-code cleanup (commit `89ab5f8`).
+   - `src/public/gaming-hub/index.html` — **not** stale duplicate markup. Its `<link rel="canonical" href="https://winlew.co/mole-hub/">` was correctly read as a signal of supersession, but the conclusion drawn from it was wrong: this file isn't leftover pre-nav.js markup that needs replacing, it's a tracked, 11-line, intentional redirect stub (`location.replace("/mole-hub/" + location.search + location.hash)`) — there's no nav to retrofit because the page does nothing but redirect. `git show --stat` on commit `9592591` ("Connect Mole Hub wallets through shared hosting") confirms `mole-hub/` is `gaming-hub/`'s direct, renamed successor (`{gaming-hub => mole-hub}` renames for `js/games/*.js`, `css/styles.css`, `ROADMAP.md`, and more). `/gaming-hub/` correctly redirects to `/mole-hub/` today, both client-side (this stub) and server-side (`.htaccess`'s `gaming-hub(?:\.html)?/?$ → /mole-hub/` rewrite). The untracked leftover files that *were* genuinely stale (old `app.js` variants, superseded build/patch-note docs, unshipped-game assets) sat alongside this stub in the same directory and were removed in the same later cleanup pass — the redirect stub itself was correctly left in place throughout, and should remain.
 3. **GeckoTerminal 404 on the homepage** (§6) — external, not fixable from this repo.
 
 ## 10. Files Changed
@@ -178,7 +179,7 @@ These behaviors are now covered by the new automated tests (§7), so a future re
 - `test/nav/site-nav.e2e.test.mjs` (new) — 30 Playwright regression tests, §7.
 - `package.json` / `yarn.lock` — added `playwright` as a devDependency (test-only; not shipped to any running service).
 
-**Not touched**: `src/public/discord-bots/bothub.html`, `src/public/gaming-hub/index.html` (orphaned, see §9), all `<link rel="canonical">` / `<meta property="og:*">` / favicon absolute URLs (those are conventionally absolute regardless of navigation concerns), the GeckoTerminal link (§6), and every other file in the repo untouched by `git status` at the start of this task (working tree was clean before this change).
+**Not touched** (by this navigation audit itself): `src/public/discord-bots/bothub.html` (later deleted in a separate cleanup pass, see §9), `src/public/gaming-hub/index.html` (correctly left alone — it's an intentional redirect, not orphaned nav markup; see §9), all `<link rel="canonical">` / `<meta property="og:*">` / favicon absolute URLs (those are conventionally absolute regardless of navigation concerns), the GeckoTerminal link (§6), and every other file in the repo untouched by `git status` at the start of this task (working tree was clean before this change).
 
 ## 11. Verification Commands Run
 
@@ -193,7 +194,7 @@ No build step exists for this static site (`src/public` is served as-is by `src/
 ## 12. Recommended Next Steps
 
 1. **Add a `/faucet/` entry point** somewhere reachable — most natural fits are the homepage's main nav (next to Verify/Mole Hub/Quiz/Discord Bots) and/or Mole Hub & Quiz's arcade nav (they already cross-link to each other and to Verify). Needs a product decision on placement/wording, not just a code change.
-2. **Delete `src/public/discord-bots/bothub.html` and `src/public/gaming-hub/index.html`** — both are confirmed unreachable, superseded duplicates with pre-nav.js markup that would reintroduce this exact bug class if anyone ever linked to them again.
+2. ~~Delete `src/public/discord-bots/bothub.html` and `src/public/gaming-hub/index.html`~~ — **done for `bothub.html`** (removed in the `docs/platform-audit-2026-07.md` cleanup, commit `89ab5f8`); **not applicable to `gaming-hub/index.html`**, which turned out to be an intentional redirect stub, not stale duplicate markup — see the correction in §9. It should remain. The untracked cruft that genuinely was stale, sitting alongside it in the same directory, was removed instead.
 3. **Longer-term**: this is a static-HTML site with no templating layer, so the nav's HTML skeleton is still duplicated 21 times (only the CSS/JS behavior is centralized). If more nav changes are anticipated, consider a build-time include step (even a small Node script that stamps a shared `nav.html` fragment into each page at deploy time) so the markup itself — not just its styling and scripting — has one source of truth.
 
 ## 13. Status Legend Applied Above
