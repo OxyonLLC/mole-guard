@@ -1583,11 +1583,6 @@ export async function startWeb() {
 
 
   app.get("/health", (_req, res) => res.json({ ok: true }));
-  // Explicit route (helps debug + guarantees correct file)
-  app.get("/link.js", (req, res) => {
-    res.setHeader("Cache-Control", "no-store");
-    res.sendFile(path.join(PUBLIC_DIR, "link.js"));
-  });
 
   /** Linked Roles Verification URL entrypoint: starts OAuth */
   // Linked Roles "Connect account" entrypoint.
@@ -1674,118 +1669,20 @@ export async function startWeb() {
 });
 
 
-  /** Wallet link UI */
+  // /link was the original wallet-link UI, entirely superseded by /verify/
+  // (+ /verify/link.js) once that became the canonical flow — nothing in
+  // the codebase links to /link anymore (confirmed by search), and its
+  // <script src="/link.js"> dependency was itself deleted as dead code in
+  // the Version 1 Unified Authentication cleanup, leaving this route
+  // broken. Kept as a redirect rather than removed outright in case an old
+  // bookmark or shared link still points here — session/app query params
+  // are preserved so it lands in the same working state /verify/ already
+  // expects from every other entry point.
   app.get("/link", (req, res) => {
-    const appKey = String(req.query.app || "mole");
-    const sessionToken = String(req.query.session || "");
-    const s = getSession(sessionToken);
-
-    if (!s) {
-      return res
-        .status(401)
-        .send(htmlPage("Session expired", `<h2 class="bad">Session expired</h2><p>Restart from <code>/mole link</code>.</p>`));
-    }
-
-    const current = getLinkedWallet(s.discordUserId);
-
-    res.setHeader("Cache-Control", "no-store");
-    res.send(
-      htmlPage(
-        "WinLEW • Link Wallet",
-        `
-      <h2>WinLEW Role Verification</h2>
-      <p class="muted">Discord User ID: <code>${s.discordUserId}</code></p>
-      ${
-        current
-          ? `<div style="margin:0 0 12px 0;padding:12px;border:1px solid #2a2a44;border-radius:12px;background:#10101b;"><div style="font-weight:700;color:#55f0a5;margin-bottom:6px;">Saved wallet on file</div><div><code id="savedWalletValue">${current}</code></div><div class="muted" style="margin-top:8px;">Connecting and verifying a different wallet will replace your verified wallet for faucet and payout use, while <code>!register</code> can still be used later for airdrop intent.</div><div style="margin-top:10px;display:flex;gap:10px;flex-wrap:wrap;"><button id="btnUseSavedWallet" type="button" style="padding:8px 12px;">Use saved wallet</button><button id="btnClearWalletInput" type="button" style="padding:8px 12px;">Replace with another wallet</button></div></div>`
-          : `<p class="muted">No wallet linked yet.</p>`
-      }
-      <hr/>
-      <div class="row">
-        <div>
-          <h3>1) Choose wallet + get challenge</h3>
-          <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:12px;">
-            <button class="walletTile" type="button" data-provider="phantom" style="text-align:left;padding:12px;border-radius:12px;border:1px solid #2a2a44;background:#121225;color:#eaeaf2;">
-              <strong>Phantom</strong><br/><span class="muted" id="tag_phantom">Detecting…</span>
-            </button>
-            <button class="walletTile" type="button" data-provider="solflare" style="text-align:left;padding:12px;border-radius:12px;border:1px solid #2a2a44;background:#121225;color:#eaeaf2;">
-              <strong>Solflare</strong><br/><span class="muted" id="tag_solflare">Detecting…</span>
-            </button>
-            <button class="walletTile" type="button" data-provider="jupiter" style="text-align:left;padding:12px;border-radius:12px;border:1px solid #2a2a44;background:#121225;color:#eaeaf2;">
-              <strong>Jupiter</strong><br/><span class="muted" id="tag_jupiter">Handoff ready</span>
-            </button>
-            <button class="walletTile" type="button" data-provider="auto" style="text-align:left;padding:12px;border-radius:12px;border:1px solid #2a2a44;background:#121225;color:#eaeaf2;">
-              <strong>Auto-detect</strong><br/><span class="muted" id="tag_auto">Choose wallet</span>
-            </button>
-          </div>
-
-          <div id="walletInstructions" style="margin:0 0 12px 0;padding:12px;border:1px solid #2a2a44;border-radius:12px;background:#10101b;">
-            <div style="font-weight:700;margin-bottom:6px;">Wallet-specific instructions</div>
-            <div id="walletInstructionText" class="muted">Choose a wallet above to see the best path for desktop and mobile.</div>
-          </div>
-
-          <div id="mobileWalletActions" style="display:none;margin:0 0 12px 0;padding:12px;border:1px solid #2a2a44;border-radius:12px;background:#10101b;">
-            <div style="font-weight:700;margin-bottom:6px;">Mobile wallet launch</div>
-            <div class="muted" style="margin-bottom:10px;">Open this page inside your wallet app browser, then connect, sign, and verify there.</div>
-            <div class="row">
-              <button id="btnOpenPhantom" type="button">Open in Phantom</button>
-              <button id="btnOpenSolflare" type="button">Open in Solflare</button>
-              <button id="btnOpenJupiter" type="button">Copy for Jupiter</button>
-            </div>
-          </div>
-
-          <div id="desktopHandoff" style="display:none;margin:0 0 12px 0;padding:12px;border:1px solid #2a2a44;border-radius:12px;background:#10101b;">
-            <div style="font-weight:700;margin-bottom:6px;">Desktop-to-phone handoff</div>
-            <div class="muted" style="margin-bottom:10px;">Scan this QR on your phone or copy the verify link into your mobile wallet browser.</div>
-            <div style="display:flex;gap:14px;flex-wrap:wrap;align-items:flex-start;">
-              <img id="handoffQr" alt="Verify link QR" width="220" height="220" style="border-radius:12px;border:1px solid #2a2a44;background:#fff;" />
-              <div style="flex:1;min-width:220px;">
-                <label>Verify link</label>
-                <input id="handoffLink" readonly />
-                <div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:10px;">
-                  <button id="btnCopyHandoff" type="button">Copy link</button>
-                  <button id="btnOpenHandoffPhantom" type="button">Open in Phantom</button>
-                  <button id="btnOpenHandoffSolflare" type="button">Open in Solflare</button>
-                </div>
-                <div class="muted" style="margin-top:10px;">Jupiter Mobile users can paste this same verify link into Jupiter's browser/search as a fallback.</div>
-              </div>
-            </div>
-          </div>
-
-          <p><button id="btnChallenge">Generate challenge</button></p>
-          <div id="challengeBox" class="muted"></div>
-        </div>
-
-        <div>
-          <h3>2) Connect, sign + submit</h3>
-
-          <label>Wallet Address</label>
-          <input id="wallet" placeholder="Your Solana public key" />
-          <input id="appKey" type="hidden" value="${appKey}"/>
-
-          <div class="row">
-            <button id="btnConnect" type="button">Connect wallet</button>
-            <button id="btnSign" type="button">Sign message</button>
-          </div>
-
-          <div id="walletStatus" class="muted"></div>
-
-          <label>Signature (base58)</label>
-          <input id="signature" placeholder="Paste the signature" />
-
-          <label>Message (must match)</label>
-          <textarea id="message"></textarea>
-
-          <button id="btnVerify">Verify &amp; Sync Roles</button>
-
-          <div id="resultBox"></div>
-        </div>
-      </div>
-
-      <script src="/link.js?v=1" defer></script>
-    `
-      )
-    );
+    res.redirect(302, buildUiUrl(cfg.VERIFY_UI_URL || `${cfg.SITE_BASE_URL}/verify/`, {
+      session: req.query.session,
+      app: req.query.app,
+    }));
   });
 
   /** Challenge endpoint: support BOTH GET and POST so your frontend can do either */
