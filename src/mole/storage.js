@@ -22,6 +22,15 @@ const MANAGED_JSON = {
     collection: () => String(process.env.MOLE_WALLET_CHALLENGES_COLLECTION || 'mole_wallet_challenges').trim(),
     fallback: () => ({}),
   },
+  // Governance v1 votes — { [proposalId]: { [walletAddress]: { choice,
+  // discordUserId, castAtIso, updatedAtIso } } }. Keyed by wallet address so
+  // a second vote from the same wallet naturally overwrites the first
+  // (one-wallet-one-vote, "latest choice replaces prior" — see
+  // src/mole/governanceStore.js and docs/governance-v1.md).
+  'governance_votes.json': {
+    collection: () => String(process.env.MOLE_GOVERNANCE_VOTES_COLLECTION || 'mole_governance_votes').trim(),
+    fallback: () => ({}),
+  },
 };
 
 const caches = new Map();

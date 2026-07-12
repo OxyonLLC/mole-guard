@@ -49,6 +49,8 @@ import {
 import { baseUnitsToDecimalString } from "../faucet/amount.js";
 import { PARTNERS, ECOSYSTEM_SUPPORT } from "./partnersData.js";
 import { EVENTS, groupEventsByBucket, getEventsForPartner } from "./eventsData.js";
+import { PROPOSALS, GOVERNANCE_CONFIG, VOTABLE_STATUSES, getProposalById } from "./governanceData.js";
+import { castVote, getWalletVote, computeResults } from "./governanceStore.js";
 import { validateRewardClaim, getRewardRulesConfig } from "./rewardRules.js";
 import { getProfilePrefsByUser, saveProfilePrefs } from "./profilePrefs.js";
 
@@ -1193,6 +1195,75 @@ function buildWalletSnapshot(linked, prefs = {}, faucetSnapshot = null) {
   };
 }
 
+// ── Governance Module v1 eligibility ──────────────────────────────────────
+// Top-level (not route-scoped) so both the /api/governance/* routes and
+// buildProfilePayload()'s Dashboard governance section share this exact
+// function — one eligibility implementation, not two. Mirrors the pattern
+// already established for the Dashboard/Burn Center: a session resolves a
+// Discord user id, which resolves a verified-linked-wallet record (never a
+// client-supplied wallet), whose live balance is checked via the same
+// getOwnerTokenSnapshot() every other live-balance feature already uses. A
+// 60s per-wallet cache avoids hammering RPC on every proposal-list /
+// eligibility / vote / dashboard-load request, matching the Burn Center's
+// own _burnCache pattern.
+const _governanceEligibilityCache = new Map(); // wallet -> { expiresAt, result }
+const GOVERNANCE_ELIGIBILITY_CACHE_MS = 60_000;
+
+async function resolveGovernanceEligibility(discordUserId) {
+  const linked = getLinkedWalletRecord(discordUserId);
+  const verification = getWalletVerificationStatus(linked);
+  if (!verification.verified || !verification.wallet) {
+    return { eligible: false, reason: "wallet_not_verified", wallet: verification.wallet || null, balance: null, balanceCheckOk: true };
+  }
+
+  const wallet = verification.wallet;
+  const cached = _governanceEligibilityCache.get(wallet);
+  if (cached && cached.expiresAt > Date.now()) return cached.result;
+
+  let result;
+  try {
+    const snapshot = await getOwnerTokenSnapshot(wallet, { signatureLimit: 1 });
+    const balance = Number(snapshot.winlewBalance || 0);
+    const eligible = balance >= GOVERNANCE_CONFIG.minWinlewToVote;
+    result = { eligible, reason: eligible ? "eligible" : "below_minimum_balance", wallet, balance, balanceCheckOk: true };
+  } catch (error) {
+    // A failed RPC lookup must never collapse into "not eligible" — that
+    // would be a false negative indistinguishable from a real holder being
+    // excluded. Surface it as "temporarily unavailable" instead.
+    console.warn("[governance] eligibility balance check failed:", error?.message || error);
+    result = { eligible: null, reason: "balance_check_unavailable", wallet, balance: null, balanceCheckOk: false };
+  }
+  _governanceEligibilityCache.set(wallet, { expiresAt: Date.now() + GOVERNANCE_ELIGIBILITY_CACHE_MS, result });
+  return result;
+}
+
+function buildGovernanceSnapshot(votesByProposal) {
+  const now = Date.now();
+  const active = PROPOSALS.filter((p) => VOTABLE_STATUSES.includes(p.status));
+  const closingSoon = active
+    .filter((p) => p.votingEndIso)
+    .filter((p) => Date.parse(p.votingEndIso) - now < 3 * 24 * 60 * 60 * 1000)
+    .sort((a, b) => Date.parse(a.votingEndIso) - Date.parse(b.votingEndIso));
+  const recentlyCompleted = PROPOSALS
+    .filter((p) => !VOTABLE_STATUSES.includes(p.status))
+    .sort((a, b) => Date.parse(b.lastUpdatedIso || 0) - Date.parse(a.lastUpdatedIso || 0))
+    .slice(0, 5);
+
+  const myVotes = [];
+  for (const proposal of PROPOSALS) {
+    const vote = votesByProposal?.[proposal.id];
+    if (vote) myVotes.push({ proposalId: proposal.id, title: proposal.title, choice: vote.choice, updatedAtIso: vote.updatedAtIso });
+  }
+
+  return {
+    activeCount: active.length,
+    votableProposals: active.map((p) => ({ id: p.id, title: p.title, category: p.category, votingEndIso: p.votingEndIso })),
+    closingSoon: closingSoon.map((p) => ({ id: p.id, title: p.title, votingEndIso: p.votingEndIso })),
+    recentlyCompleted: recentlyCompleted.map((p) => ({ id: p.id, title: p.title, status: p.status, lastUpdatedIso: p.lastUpdatedIso })),
+    myVotes,
+  };
+}
+
 // Version 2.2 Unified Dashboard: buildProfilePayload() IS the dashboard
 // payload — /verify/profile.html was evolved into the dashboard rather than
 // building a second route/payload (see docs/unified-dashboard.md for why).
@@ -1233,6 +1304,31 @@ async function buildProfilePayload(appKey, discordUserId) {
   const holdings = await getLiveHoldingsSnapshot(wallets.verifiedWallet || wallets.primaryWallet);
   const quiz = buildQuizSnapshot(discordUserId);
   const geoAgora = emptyGeoAgoraSnapshot();
+
+  // Governance v1 — concise Dashboard summary only (never the full
+  // Governance page's worth of detail — see docs/governance-v1.md /
+  // Deliverable 12). Reuses the exact eligibility function the
+  // /api/governance/* routes use; never re-implements it.
+  let governance;
+  try {
+    const govEligibility = await resolveGovernanceEligibility(discordUserId);
+    const votesByProposal = {};
+    if (govEligibility.wallet) {
+      for (const proposal of PROPOSALS) {
+        const vote = getWalletVote(proposal.id, govEligibility.wallet);
+        if (vote) votesByProposal[proposal.id] = vote;
+      }
+    }
+    governance = {
+      ok: true,
+      eligible: govEligibility.eligible,
+      eligibilityReason: govEligibility.reason,
+      ...buildGovernanceSnapshot(votesByProposal),
+    };
+  } catch (err) {
+    console.warn("[dashboard] governance snapshot failed:", err?.message || err);
+    governance = { ok: false, error: err?.message || String(err) };
+  }
 
   // Version 2.1 Proof of Value — informational only, never touches any
   // payout-eligible field. Computed here via combineProofOfValue() directly
@@ -1383,6 +1479,7 @@ async function buildProfilePayload(appKey, discordUserId) {
     milestones,
     recentActivity,
     participation,
+    governance,
   };
 }
 
@@ -2504,6 +2601,127 @@ app.post("/api/profile/update", simpleRateLimit({ windowMs: 10_000, max: 30 }), 
       });
     } catch (error) {
       return res.status(500).json({ ok: false, error: error?.message || "events_status_failed" });
+    }
+  });
+
+  // ── Governance Module v1 ────────────────────────────────────────────────
+  // No signing, no treasury access, no burn-execution capability exists
+  // anywhere in this block. Every write path (castVote) only ever touches
+  // governance_votes.json (via governanceStore.js) — never a wallet, never
+  // a Solana transaction. See docs/governance-v1.md's Execution Boundaries.
+  // resolveGovernanceEligibility() itself is a top-level function (see
+  // above buildProfilePayload) so the Dashboard can share the exact same
+  // cached eligibility check these routes use, rather than a second
+  // implementation.
+  function publicProposalSummary(proposal) {
+    const results = computeResults(proposal);
+    return {
+      id: proposal.id,
+      title: proposal.title,
+      summary: proposal.summary,
+      category: proposal.category,
+      governanceMode: proposal.governanceMode,
+      status: proposal.status,
+      authorType: proposal.authorType,
+      createdIso: proposal.createdIso,
+      votingStartIso: proposal.votingStartIso,
+      votingEndIso: proposal.votingEndIso,
+      executionStatus: proposal.executionStatus,
+      lastUpdatedIso: proposal.lastUpdatedIso,
+      results,
+    };
+  }
+
+  function publicProposalDetail(proposal) {
+    const results = computeResults(proposal);
+    return {
+      ...proposal,
+      results,
+      // finalResults stays as authored (used for CLOSED archival records);
+      // `results` above is always the live, server-computed number so the
+      // two can never silently disagree during an active vote.
+    };
+  }
+
+  app.get("/api/governance/proposals", simpleRateLimit({ windowMs: 10_000, max: 40 }), (_req, res) => {
+    try {
+      return res.json({
+        ok: true,
+        generatedAt: new Date().toISOString(),
+        config: { minWinlewToVote: GOVERNANCE_CONFIG.minWinlewToVote, votingMethod: GOVERNANCE_CONFIG.votingMethod, version: GOVERNANCE_CONFIG.version },
+        proposals: PROPOSALS.map(publicProposalSummary),
+      });
+    } catch (error) {
+      return res.status(500).json({ ok: false, error: error?.message || "governance_proposals_failed" });
+    }
+  });
+
+  app.get("/api/governance/proposals/:id", simpleRateLimit({ windowMs: 10_000, max: 40 }), (req, res) => {
+    try {
+      const proposal = getProposalById(String(req.params.id || ""), PROPOSALS);
+      if (!proposal) return res.status(404).json({ ok: false, error: "proposal_not_found" });
+      return res.json({ ok: true, generatedAt: new Date().toISOString(), proposal: publicProposalDetail(proposal) });
+    } catch (error) {
+      return res.status(500).json({ ok: false, error: error?.message || "governance_proposal_failed" });
+    }
+  });
+
+  app.get("/api/governance/eligibility/:id", simpleRateLimit({ windowMs: 10_000, max: 30 }), async (req, res) => {
+    const s = getSession(String(req.query.session || ""));
+    if (!s) return res.status(401).json({ error: "session_expired" });
+    try {
+      const proposal = getProposalById(String(req.params.id || ""), PROPOSALS);
+      if (!proposal) return res.status(404).json({ ok: false, error: "proposal_not_found" });
+      const eligibility = await resolveGovernanceEligibility(s.discordUserId);
+      const votingOpen = VOTABLE_STATUSES.includes(proposal.status);
+      return res.json({ ok: true, ...eligibility, votingOpen, minWinlewToVote: GOVERNANCE_CONFIG.minWinlewToVote });
+    } catch (error) {
+      return res.status(500).json({ ok: false, error: error?.message || "governance_eligibility_failed" });
+    }
+  });
+
+  app.get("/api/governance/my-vote/:id", simpleRateLimit({ windowMs: 10_000, max: 30 }), (req, res) => {
+    const s = getSession(String(req.query.session || ""));
+    if (!s) return res.status(401).json({ error: "session_expired" });
+    try {
+      const proposal = getProposalById(String(req.params.id || ""), PROPOSALS);
+      if (!proposal) return res.status(404).json({ ok: false, error: "proposal_not_found" });
+      const linked = getLinkedWalletRecord(s.discordUserId);
+      const verification = getWalletVerificationStatus(linked);
+      if (!verification.verified || !verification.wallet) return res.json({ ok: true, hasVoted: false, vote: null });
+      const vote = getWalletVote(proposal.id, verification.wallet);
+      return res.json({ ok: true, hasVoted: !!vote, vote: vote ? { choice: vote.choice, castAtIso: vote.castAtIso, updatedAtIso: vote.updatedAtIso } : null });
+    } catch (error) {
+      return res.status(500).json({ ok: false, error: error?.message || "governance_my_vote_failed" });
+    }
+  });
+
+  // Session-authenticated only — identity and wallet are both resolved
+  // server-side from the session, exactly like /api/quiz/redeem. The
+  // client sends only { session, proposalId, choice }; it can never
+  // supply its own wallet address or eligibility claim.
+  app.post("/api/governance/vote", simpleRateLimit({ windowMs: 10_000, max: 15 }), async (req, res) => {
+    const s = getSession(String(req.body?.session || ""));
+    if (!s) return res.status(401).json({ error: "session_expired" });
+    try {
+      const proposal = getProposalById(String(req.body?.proposalId || ""), PROPOSALS);
+      if (!proposal) return res.status(404).json({ ok: false, error: "proposal_not_found" });
+
+      const eligibility = await resolveGovernanceEligibility(s.discordUserId);
+      if (eligibility.eligible === null) {
+        return res.status(503).json({ ok: false, error: "eligibility_check_unavailable" });
+      }
+      if (!eligibility.eligible) {
+        return res.status(403).json({ ok: false, error: eligibility.reason });
+      }
+
+      const choice = req.body?.choice;
+      const result = castVote({ proposal, walletAddress: eligibility.wallet, discordUserId: s.discordUserId, choice });
+      if (!result.ok) return res.status(400).json({ ok: false, error: result.error });
+
+      return res.json({ ok: true, vote: result.vote, results: computeResults(proposal) });
+    } catch (error) {
+      return res.status(500).json({ ok: false, error: error?.message || "governance_vote_failed" });
     }
   });
 
