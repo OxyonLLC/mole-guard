@@ -1,0 +1,96 @@
+# WinLEW Modules & Roadmap Status System
+
+Date: 2026-07-12
+Route: `/modules/`
+Canonical data: `src/mole/modulesData.js`. API: `GET /api/modules/status` (`src/mole/web.js`). Validator: `src/scripts/validate-modules.js` (`npm run modules:validate`).
+
+## Purpose
+
+Before this system, module/roadmap status was scattered across the homepage, an untracked `/modules/index.html` prototype, and six individually-authored `/modules/*.html` pages — several of which said `WARMING`, `LOCKED`, or `COMING SOON` for systems (Burn Center, Governance, Community Events, Transparency Center) that had since fully shipped. This system replaces all of that with **one validated registry** that every other surface reads from.
+
+## Canonical registry
+
+- **Location**: `src/mole/modulesData.js` — static data only (no live RPC/API/Mongo dependency, no executable functions serialized into records), matching the established pattern of `partnersData.js`/`eventsData.js`/`burnEvents.js`/`governanceData.js`.
+- **Format**: a plain `MODULES` array of records, plus a `ROADMAP_PHASES` array mapping every original roadmap phase/item to its real disposition.
+- **Versioning**: `getModulesStatusPayload()` stamps every response with a `registryVersion` string (bump it when the record *shape* changes, not on every status edit) and a live `generatedAt` timestamp.
+- **Validation**: `validateModulesRegistry(modules, roadmapPhases)` is pure (no I/O) and is run both by the test suite and by `npm run modules:validate` (which additionally checks that every module's `route` and internal `docs[].url` resolve to a real file under `src/public/`).
+
+## Status vocabulary
+
+Exactly ten controlled values (`MODULE_STATUSES` in modulesData.js) — never a vague word like "warming," "soon," "almost," or "in build":
+
+| Status | Meaning |
+|---|---|
+| `live` | Shipped, working, publicly reachable today. |
+| `beta` | Working but not fully validated/rolled out (e.g. Android beta, iOS build-unverified). |
+| `partial` | Some real, documented sub-items are done; others aren't — see `limitations` and `progress`. |
+| `ongoing` | Not itself a software deliverable — a recurring activity (used at the roadmap-item level; live modules that host ongoing activity instead set `ongoingOperation: true`, see below). |
+| `planned` | Named in the roadmap, not started. |
+| `deferred` | Named in the roadmap, intentionally not scheduled, no accepted "removed from scope" decision on record. |
+| `blocked` | Blocked on an external dependency (e.g. a build environment that doesn't exist yet). |
+| `retired` | Was live, deliberately taken down. |
+| `historical` | An early concept superseded by real, shipped modules — kept as a record, not an active roadmap item. |
+| `internal` | Real and live, but architecture rather than a separately-visitable public destination (no card is rendered for these). |
+
+**Platform availability vs. ongoing activity** — a module's `status` describes the *software*; a separate `ongoingOperation: true` flag marks that the *activity* it enables never reaches "100%" because it recurs. Example: Governance's `status` is `live` (the voting software is fully shipped) and its `ongoingOperation` is `true` (individual proposals/votes are an ongoing program). Never conflate the two — a `live` module with `ongoingOperation: true` is not "incomplete."
+
+## Progress rules
+
+- `progress: 100` for fully shipped modules with nothing left undone.
+- `progress: null` (omitted from the rendered card) for anything without a real, checklist-derived number — most `deferred`/`planned`/`beta` modules.
+- A non-100 number is only ever used when it's derived from an explicit, documented set of sub-items (see `quests-progression`'s `limitations` field: "2 of 5 documented sub-items complete" → `progress: 40`). Never an arbitrary/vibes-based percentage.
+
+## Roadmap mapping
+
+`ROADMAP_PHASES` is the phase-by-phase reconciliation of the *original* roadmap against what's real today. Each phase has its own `state` (one of `ROADMAP_ITEM_STATES`: `complete` / `live` / `ongoing` / `deferred` / `removed-from-scope` / `not-started`) and a list of `items`, each independently stated and optionally linked to a `moduleId`. **A phase is never flattened to "complete" while any of its items are not** — Phase 5 is deliberately `ongoing`, not `complete`, because Cross-Chain Bridge is `deferred` and Platform v2 enhancements are `not-started`, even though Governance Module v1 within that same phase is fully `complete`.
+
+`Cross-Chain Bridge` is `deferred`, not `removed-from-scope` — that stronger label is only ever used once an accepted Product Lead decision record explicitly says so. None exists as of this writing.
+
+## How to update module status
+
+1. Edit the record in `src/mole/modulesData.js` (or the relevant `ROADMAP_PHASES` item).
+2. Update any longer editorial content on that module's own detail page if it has one (registry owns title/status/progress/route/summary/roadmap mapping/last-verified date; **detail pages own their longer prose** — don't hand-duplicate the fields the registry already owns).
+3. Run `npm run modules:validate`.
+4. Run the full test suite (`npm test`).
+5. Commit and push.
+
+Never hand-edit the same status across multiple HTML files — that's exactly the drift this system exists to prevent.
+
+## How to add a module
+
+Add a record to `MODULES` with a unique `id` and (if `status: live`) a unique `route` that resolves to a real file under `src/public/`. Group related functionality into one module rather than one card per internal technical component — e.g. Governance's eligibility-snapshot and submission-queue subsystems are documented inside the single `governance` record's `fullDescription`/`limitations`/`meta` fields, not as separate cards.
+
+## How to retire a module
+
+Set `status: "retired"` (was live, deliberately taken down) or `status: "historical"` (an early concept superseded by something real — see `utility-expansion-legacy`/`community-ops-legacy` for the pattern). Never delete the record outright if real inbound links to its `route` might still exist elsewhere on the site — check with `grep -rn "your-route" src/public/` first, and repoint any real inbound links before removing the module from active navigation.
+
+## How to update a route
+
+Change the `route` field, then `npm run modules:validate` will fail loudly if the new path doesn't resolve to a real file under `src/public/`. Also check for and update any hardcoded inbound links elsewhere (`grep -rn "old-route" src/public/`).
+
+## How to record an accepted scope decision
+
+If a Product Lead / accepted decision formally removes something from WinLEW's scope (e.g. a future Cross-Chain Bridge decision), set that module's `status: "removed-from-scope"` equivalent roadmap-item state to `removed-from-scope` and link the decision record in its `docs` array. Do not use this state speculatively — it is reserved for a real, on-record decision.
+
+## How validation catches drift
+
+`npm run modules:validate` (`src/scripts/validate-modules.js`) fails the process (non-zero exit) when:
+- a module id or route is duplicated,
+- a status value isn't one of the ten controlled values,
+- `progress` is outside 0–100,
+- a `live` module has no `route`,
+- a `relatedModules` reference points at a nonexistent id,
+- a roadmap-phase item references a nonexistent `moduleId`,
+- a module's `route` (or an internal `docs[].url`) doesn't resolve to a real file under `src/public/`,
+- a `retired`/`historical` module's route collides with a currently-`live` module's route.
+
+`test/mole/modulesData.test.mjs` additionally locks in the specific "current expected truth" facts from this milestone (Governance/PoV/Dashboard/Burn/Events are `live`; Mobile is `beta`; Cross-Chain Bridge and Platform v2 enhancements are never `live`; ongoing programs render as `ongoingOperation`, not as incomplete) so a future edit can't silently regress one of these without a test failing.
+
+## Source-of-truth approach: API, not runtime file rewriting
+
+`/modules/` and its `js/app.js` fetch `GET /api/modules/status` at page-load time and render entirely from that response — the same pattern already used by `/governance/`, `/partners/`, and `/events/`. This was chosen over a purely static JSON file because the backend already has an established, tested pattern for exactly this (`src/mole/web.js`'s other `/api/*/status` routes), and it means the homepage, `/modules/`, and any future consumer all read the exact same computed payload with zero duplication. Nothing in this system rewrites any file at runtime — the registry is only ever edited by a human, in source control, the same way `governanceData.js`/`partnersData.js` already are.
+
+## What must never be duplicated manually
+
+- Status, progress, route, roadmap mapping, and last-verified date — these belong to the registry only. If you find yourself editing the same status string in a second HTML file, stop and fix the registry (and that page's fetch/render logic) instead.
+- Detail pages (the individual `/modules/*.html` explainer pages) may freely own their own longer prose, screenshots, and narrative — that content has no equivalent in the registry and isn't duplicated anywhere.
