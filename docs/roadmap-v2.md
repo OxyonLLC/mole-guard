@@ -1,0 +1,112 @@
+# WinLEW Product Roadmap — Version 2
+
+Status: **2.1 and 2.2 complete, tested, committed, and pushed.** Version 1.0 (Phases 1–3: Foundation & Tokenomics, Core Infrastructure, Platform Launch) is archived — see `docs/roadmap-sprint-1-3.md`, which is not being modified going forward.
+
+- **2.1 — Proof of Value**: `src/mole/proofOfValue.js` (commits `c240559`, `c0a3e81`). See its docs at `docs/proof-of-value.md`.
+- **2.2 — Unified User Dashboard**: `/verify/profile.html` evolved into the dashboard (commit `b8d6b7c`). See its docs at `docs/unified-dashboard.md`.
+- **2.3–2.5**: not started.
+
+This document preserves the Version 2 roadmap brief verbatim. It sets mission, principles, and five planned sub-releases (2.1–2.5); it does not by itself specify what to build first or how deep to go on any one item — that will be tracked as each sub-release is actually scoped and started.
+
+---
+
+## Original brief (verbatim)
+
+> ## Version 1.0 Complete
+>
+> The original WinLEW roadmap has now been fulfilled.
+>
+> - Phase 1 ✓ Foundation & Tokenomics
+> - Phase 2 ✓ Core Infrastructure
+> - Phase 3 ✓ Platform Launch
+>
+> These phases should now be considered complete and preserved as historical milestones. Do not modify or rewrite them. Archive them. Everything moving forward belongs to the next chapter of WinLEW.
+>
+> ## Mission
+>
+> The goal is no longer simply building features. The goal is building the best community-driven participation platform in Web3.
+>
+> Every feature should support one or more of the following: Education, Participation, Transparency, Community, Security, Sustainability.
+>
+> If a feature does not improve one of those pillars, question whether it belongs.
+>
+> ## Version 2 Roadmap
+>
+> ### Version 2.1 — Proof of Value
+>
+> Finish the Proof of Value engine. Move away from isolated rewards. Instead calculate participation from the entire ecosystem.
+>
+> Examples: Quiz activity, Faucet participation, Games, Community events, Wallet verification, Daily activity, Streaks, Future platform modules.
+>
+> Create a unified participation score. This should become the heart of WinLEW.
+>
+> ### Version 2.2 — Unified User Dashboard
+>
+> Every user should have one profile. One dashboard. One identity.
+>
+> The dashboard should include: Wallet, Token balance, Quiz statistics, Faucet history, Game history, Achievements, Streaks, Proof of Value score, XP, Reputation, Leaderboards, Badges, Community milestones.
+>
+> The dashboard should become the user's home.
+>
+> ### Version 2.3 — Community Platform
+>
+> Expand community interaction.
+>
+> Examples: Achievements, Collections, Seasonal challenges, Daily missions, Weekly missions, Community goals, Referral rewards, Event participation.
+>
+> Everything should reward meaningful contribution.
+>
+> ### Version 2.4 — Mobile Experience
+>
+> Bring the complete platform to mobile. Not simply responsive pages. A polished experience.
+>
+> Users should be able to Verify, Claim faucet, Play quiz, Play games, View dashboard, Manage profile — without losing functionality.
+>
+> ### Version 2.5 — Platform Polish
+>
+> Audit the entire platform again. Remove inconsistencies. Improve accessibility. Improve performance. Improve loading times. Improve animations. Improve responsiveness. Reduce technical debt.
+>
+> The goal is making the platform feel premium.
+>
+> ## Product Principles
+>
+> Every feature should be evaluated against these principles:
+>
+> 1. Participation should create value.
+> 2. Knowledge should be rewarded.
+> 3. Transparency builds trust.
+> 4. Community comes before hype.
+> 5. Security is a feature.
+> 6. Utility is more valuable than speculation.
+> 7. Simple experiences beat complicated systems.
+> 8. The blockchain should verify important actions whenever practical.
+>
+> ## Engineering Rules
+>
+> Before beginning any feature, ask: Does this improve the user experience? Does this reduce friction? Does this strengthen trust? Does this improve education? Does this encourage participation?
+>
+> If not, reconsider the feature.
+>
+> Always prefer polishing existing systems over creating new ones. Avoid duplicate logic. Avoid duplicate UI. Avoid duplicate APIs. Maintain one consistent design language. Maintain one authentication system. Maintain one platform.
+>
+> ## Success
+>
+> Users should no longer think "This is a meme token." Users should think "This is one of the most polished community platforms in Web3."
+>
+> When new users visit WinLEW they should immediately understand: what WinLEW is, why it exists, how to participate, how to earn, why transparency matters, why the community continues to grow.
+>
+> That is now the objective. Build toward that vision.
+
+---
+
+## Notes for scoping Version 2 work
+
+Each of 2.1–2.5 is, on its own, a substantial project — not a single milestone the way Phases 1–3 were:
+
+- **2.1 (Proof of Value)** needs a data model decision before any code: what feeds a "unified participation score," how it's weighted across quiz/faucet/games/verification/streaks, and whether it's computed on read or maintained incrementally. This is foundational to 2.2 (the dashboard would display it) and 2.3 (missions/achievements would likely key off it), so it's the natural dependency-order starting point if sequencing matters.
+- **2.2 (Unified Dashboard)** is effectively a new application surface (XP, reputation, badges, leaderboards, achievements, streaks, all in one place) — the engineering rules explicitly favor "polishing existing systems over creating new ones," so this should probably absorb and consolidate the existing scattered pieces (profile page, quiz standings, wallet chip — flagged as a gap in the Version 1 whitepaper, §2) rather than be built as a parallel new thing.
+- **2.3 (Community Platform)** — seasonal challenges, missions, referral rewards — has real economic implications (new reward flows) similar in weight to the faucet/quiz work already done; would need the same anti-farm/atomic-claim rigor already established for those.
+- **2.4 (Mobile Experience)** — "not simply responsive pages" implies a scope beyond CSS breakpoints (offline handling, app-like navigation, possibly a PWA manifest/service worker — both of which already exist as untracked files in `src/public/`, worth investigating before assuming a from-scratch build).
+- **2.5 (Platform Polish)** depends on 2.1–2.4 existing first — auditing systems that don't exist yet isn't meaningful.
+
+No sub-release is marked highest-priority the way Phase 3 was in the Version 1 brief. Starting point and depth for each is a product decision, not an engineering one — to be confirmed before implementation begins.
