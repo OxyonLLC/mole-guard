@@ -294,7 +294,7 @@ function setEditStatus(message) {
 // no GeoWallet support and no mobile deep-link fallback. Reusing the shared
 // connectHubWalletProvider() here means profile-edit re-authorization gets
 // the same wallet coverage as every other app for free.
-const { connectHubWalletProvider } = window.WinLEWAuth;
+const { connectHubWalletProvider, clearSession: clearSharedSession, walletLogin: sharedWalletLogin } = window.WinLEWAuth;
 
 function providerLabel(provider) {
   if (!provider) return "wallet";
@@ -391,9 +391,12 @@ function renderFaucet(faucet = {}) {
   const rows = [
     ["Linked faucet wallet", faucet.linkedWallet || "—"],
     ["Registered for airdrops", faucet.registeredForAirdrops ? "Yes" : "No"],
-    ["Last faucet claim (user)", faucet.lastClaimAtUser ? fmtIso(faucet.lastClaimAtUser) : "—"],
-    ["Last faucet claim (wallet)", faucet.lastClaimAtWallet ? fmtIso(faucet.lastClaimAtWallet) : "—"],
-    ["Cooldown", faucet.cooldownReady ? "Ready now" : `${Math.ceil(Number(faucet.readyInMs || 0) / 60000)} min remaining`],
+    ["Confirmed claims", faucet.historyOk ? fmt(faucet.confirmedClaims || 0) : "Unavailable right now"],
+    ["Total distributed", faucet.historyOk ? `${fmt(faucet.totalConfirmedAmount || 0)} WinLEW` : "Unavailable right now"],
+    ["Most recent successful claim", faucet.lastClaimAtUser ? fmtIso(faucet.lastClaimAtUser) : "—"],
+    ["Cooldown", faucet.cooldownStatusOk === false
+      ? "Unavailable right now"
+      : (faucet.cooldownReady ? "Ready now" : `${Math.ceil(Number(faucet.readyInMs || 0) / 60000)} min remaining`)],
   ];
   host.innerHTML = rows.map(([k, v]) => `
     <div class="kv"><div class="muted">${esc(k)}</div><div>${esc(String(v))}</div></div>
@@ -416,6 +419,13 @@ function renderQuizCurrentCycle(quiz = {}) {
 function renderQuizOverview(quiz = {}) {
   const host = $("quizOverview");
   if (!host) return;
+  // accuracy is null (not 0) when nothing has been tracked since the
+  // per-platform accuracy feature shipped — an honest "not enough tracked
+  // data" state instead of a fabricated 0%. See docs/unified-dashboard.md.
+  const accuracyText = quiz.accuracy === null || quiz.accuracy === undefined
+    ? `Not enough tracked data yet${quiz.trackedAnswers ? "" : " (0 tracked answers)"}`
+    : `${(quiz.accuracy * 100).toFixed(1)}% (${fmt(quiz.trackedCorrect || 0)}/${fmt(quiz.trackedAnswers || 0)} tracked)`;
+  const rankText = quiz.rank ? `#${fmt(quiz.rank.rank)} of ${fmt(quiz.rank.totalRankedPlayers)}` : "Not yet ranked";
   host.innerHTML = `
     <div class="kv"><div class="muted">Lifetime points</div><div>${fmt(quiz.lifetimePoints || 0)}</div></div>
     <div class="kv"><div class="muted">Unpaid points</div><div>${fmt(quiz.unpaidPoints || 0)}</div></div>
@@ -425,6 +435,10 @@ function renderQuizOverview(quiz = {}) {
     <div class="kv"><div class="muted">Sponsor wins</div><div>${fmt(quiz.sponsorQuestionWins || 0)}</div></div>
     <div class="kv"><div class="muted">Cycles played</div><div>${fmt(quiz.cyclesPlayed || 0)}</div></div>
     <div class="kv"><div class="muted">Questions this cycle</div><div>${fmt(quiz.questionsThisCycle || 0)}</div></div>
+    <div class="kv"><div class="muted">Accuracy (tracked answers)</div><div>${esc(accuracyText)}</div></div>
+    <div class="kv"><div class="muted">Current streak</div><div>${fmt(quiz.currentStreak || 0)}</div></div>
+    <div class="kv"><div class="muted">Best streak</div><div>${fmt(quiz.bestStreak || 0)}</div></div>
+    <div class="kv"><div class="muted">Leaderboard rank</div><div>${esc(rankText)}</div></div>
   `;
 }
 
@@ -561,6 +575,56 @@ function renderProofOfValue(pov = {}) {
   }
 }
 
+// Milestones are derived server-side (src/mole/milestones.js) — this just
+// renders whatever `items` the payload contains. No scoring/thresholds are
+// reimplemented here.
+function renderMilestones(milestones = {}) {
+  const host = $("milestonesList");
+  if (!host) return;
+  if (milestones.ok === false) {
+    host.innerHTML = '<div class="muted">Milestones could not be calculated right now. Try refreshing.</div>';
+    return;
+  }
+  const items = Array.isArray(milestones.items) ? milestones.items : [];
+  if (!items.length) {
+    host.innerHTML = '<div class="muted">No milestones available yet.</div>';
+    return;
+  }
+  host.innerHTML = items.map((m) => `
+    <span class="pillTag" style="opacity:${m.achieved ? 1 : 0.45};">${m.achieved ? "✅" : "⬜"} ${esc(m.label)}</span>
+  `).join("");
+}
+
+// Recent activity is a best-effort merge of existing records (faucet
+// claims, game rewards, quiz redemptions) built server-side
+// (src/mole/dashboardActivity.js) — not a full unified event log. See
+// docs/unified-dashboard.md.
+const ACTIVITY_ICONS = {
+  faucet_claim: "🚰",
+  game_reward: "🎮",
+  quiz_redemption: "🧠",
+};
+
+function renderRecentActivity(recentActivity = {}) {
+  const host = $("recentActivityList");
+  if (!host) return;
+  if (recentActivity.ok === false) {
+    host.innerHTML = '<div class="muted">Recent activity could not be loaded right now. Try refreshing.</div>';
+    return;
+  }
+  const items = Array.isArray(recentActivity.items) ? recentActivity.items : [];
+  if (!items.length) {
+    host.innerHTML = '<div class="muted">No recent activity yet. Play the quiz, claim the faucet, or earn a game reward to see it here.</div>';
+    return;
+  }
+  host.innerHTML = items.map((item) => `
+    <div class="row">
+      <div>${ACTIVITY_ICONS[item.type] || "•"} ${esc(item.label)}</div>
+      <div class="muted">${fmtTs(item.at)}</div>
+    </div>
+  `).join("");
+}
+
 function renderGeoAgora(geoAgora = {}) {
   const publicView = isPublicView();
   const heroBtn = $("geoAgoraHeroBtn");
@@ -668,6 +732,8 @@ function applyProfilePayload(payload) {
   renderGameHistory(games.history || []);
   renderGameSummary(games.summary || {});
   renderProofOfValue(payload?.proofOfValue || {});
+  renderMilestones(payload?.milestones || {});
+  renderRecentActivity(payload?.recentActivity || {});
   renderGeoAgora(payload?.geoAgora || {});
   persistWalletSnapshot(primaryWallet && primaryWallet !== "No linked wallet" ? primaryWallet : "");
   saveProfileCache(payload);
@@ -854,6 +920,46 @@ async function boot() {
     } catch (error) {
       setEditStatus(error?.message || "Profile save failed.");
     }
+  });
+
+  $("copyWalletBtn")?.addEventListener("click", async () => {
+    const wallet = getAuth().wallet || $("walletValue")?.textContent || "";
+    if (!wallet || wallet === "No linked wallet") return;
+    try {
+      await navigator.clipboard.writeText(wallet);
+      const btn = $("copyWalletBtn");
+      const original = btn.textContent;
+      btn.textContent = "✅ Copied";
+      setTimeout(() => { btn.textContent = original; }, 1500);
+    } catch {
+      // Clipboard permission denied or unavailable — the address is already
+      // visible in the wallet card, so this is a convenience feature only.
+    }
+  });
+
+  // Reuses the shared wallet-connect/session flow (window.WinLEWAuth) — no
+  // second wallet modal. On success, reload so boot() re-runs against the
+  // freshly stored session, the same pattern Faucet/Quiz already use.
+  $("switchWalletBtn")?.addEventListener("click", () => {
+    sharedWalletLogin({
+      btnId: "switchWalletBtn",
+      onSuccess: () => { window.location.reload(); },
+    });
+  });
+
+  $("disconnectBtn")?.addEventListener("click", () => {
+    // clearSharedSession() only clears localStorage. This page's own
+    // getAuth() also reads sessionStorage and a cookie as fallbacks (see
+    // parseSessionFromReferrer/setCookie above — populated by the /verify/
+    // link flow), so those are cleared explicitly too. Otherwise a stale
+    // copy in either place would silently resurrect the session on reload.
+    clearSharedSession();
+    for (const key of [ProfileStore.session, ProfileStore.app, ProfileStore.wallet]) {
+      try { sessionStorage.removeItem(key); } catch {}
+      setCookie(key, "", 0);
+    }
+    try { localStorage.removeItem(ProfileStore.cache); } catch {}
+    window.location.href = "/verify/";
   });
 }
 

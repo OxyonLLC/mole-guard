@@ -112,7 +112,7 @@ export function combineProofOfValue({ quiz, faucet, games, verification }) {
   };
 }
 
-function quizSignalsForUser(discordUserId) {
+export function quizSignalsForUser(discordUserId) {
   const userId = String(discordUserId);
   const user = quizDb.getUser(userId);
   const platforms = quizDb.getUserPlatformStats(userId);

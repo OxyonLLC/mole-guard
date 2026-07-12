@@ -613,6 +613,34 @@ function topUsers(limit = 10) {
   return entries.slice(0, limit);
 }
 
+// Global lifetime-points rank for one user, using the exact same sort order
+// as topUsers() so "rank #N" always agrees with the real leaderboard. Only
+// ranks users who have actually played (lifetimePoints > 0) — a user who
+// has never answered a question isn't meaningfully "ranked #4 of 4", so
+// this returns null for them instead of a technically-true but misleading
+// number. Cheap at this project's current user count (a full DB scan); if
+// the user base grows large enough for this to matter, that's a caching
+// decision for later, not a reason to change the ranking definition itself.
+function getUserRank(userId) {
+  const db = readDb();
+  const id = String(userId);
+  const entries = Object.entries(db.users)
+    .map(([uid]) => {
+      const user = seedDerivedUserStats(db, uid);
+      return {
+        userId: uid,
+        lifetimePoints: Number(user.lifetimePoints || 0),
+        unpaidPoints: Number(user.points || 0),
+        questions: Number(user.questionWins || 0),
+      };
+    })
+    .filter((entry) => entry.lifetimePoints > 0);
+  entries.sort((a, b) => b.lifetimePoints - a.lifetimePoints || b.unpaidPoints - a.unpaidPoints || b.questions - a.questions);
+  const idx = entries.findIndex((entry) => entry.userId === id);
+  if (idx === -1) return null;
+  return { rank: idx + 1, totalRankedPlayers: entries.length };
+}
+
 function topSponsorUsers(sponsor, limit = 10) {
   const db = readDb();
   const key = sponsor.toLowerCase();
@@ -853,7 +881,7 @@ module.exports = {
   readDb, writeDb, getUser, addPoints, addSponsorPoints, redeemPoints,
   topUsers, topSponsorUsers, listRedemptions,
   listPendingRedemptions, listFailedRedemptions, markRedemptionPaidById, rejectRedemptionById,
-  getCurrentCycle, setCycleEpochIfEmpty, getUserCyclePoints, topCycleUsers,
+  getCurrentCycle, setCycleEpochIfEmpty, getUserCyclePoints, topCycleUsers, getUserRank,
   closeCycle, listCyclePayouts, summarizeCyclePayouts, getPayoutRate, estimateWinlewForPoints,
   getCycleOutstandingPoints: (userId, cycleId) => {
     const db = readDb();

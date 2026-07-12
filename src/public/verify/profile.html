@@ -3,8 +3,8 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width,initial-scale=1" />
-  <title>WinLEW Profile</title>
-  <meta name="description" content="Your WinLEW linked profile, wallet map, faucet status, quiz stats, and game reward history." />
+  <title>WinLEW Dashboard</title>
+  <meta name="description" content="Your unified WinLEW dashboard: wallet identity, verification, Proof of Value, quiz, faucet, and game activity in one place." />
   <link rel="icon" type="image/x-icon" href="/images/favicon.ico" />
   <link rel="stylesheet" href="/assets/nav.css" />
   <style>
@@ -80,17 +80,21 @@
   <div class="nav">
     <div class="navInner">
       <a class="brandMark" href="/">
-        <span class="chip">Linked profile • faucet • quiz • games</span>
-        <span>$WinLEW Profile</span>
+        <span class="chip">Your unified WinLEW home</span>
+        <span>$WinLEW Dashboard</span>
       </a>
       <div class="navLinks" id="siteNavLinks">
         <a class="pill" href="/">Home</a>
         <a class="pill" href="/verify/">Verify</a>
         <a class="pill" href="/mole-hub/">Mole Hub</a>
         <a class="pill" href="/quiz/">Quiz</a>
+        <a class="pill" href="/faucet/">Faucet</a>
+        <a class="pill" href="/whitepaper/">Whitepaper</a>
+        <a class="pill" href="/transparency/">Transparency</a>
         <a class="pill" href="/discord-bots/">Discord Bots</a>
       </div>
       <div class="navRight">
+        <a class="pill navProfile active" href="/verify/profile.html">📊 Dashboard</a>
         <button class="navToggle" type="button" aria-expanded="false" aria-controls="siteNavLinks" aria-label="Toggle navigation">☰</button>
       </div>
     </div>
@@ -107,7 +111,7 @@
             <div id="profileMeta" class="metaRow"></div>
           </div>
         </div>
-        <div class="sub">Your WinLEW profile is becoming a real public identity layer: verified wallet status, live holdings, faucet progress, quiz stats, Gaming Hub rewards, and — when available — a linked GeoAgora presence for XL1-connected members.</div>
+        <div class="sub">This is your unified WinLEW home: verified wallet status, live holdings, Proof of Value, quiz stats, faucet progress, Gaming Hub rewards, and — when available — a linked GeoAgora presence for XL1-connected members.</div>
         <div class="ctaBar">
           <button class="btn primary" id="shareProfileBtn" type="button">🔗 Share profile</button>
           <a class="btn" id="publicProfileBtn" href="#" target="_blank" rel="noreferrer">🌍 Open public view</a>
@@ -121,6 +125,11 @@
           <div class="label">Linked wallet</div>
           <div id="walletValue" class="walletAddr">—</div>
           <div id="walletMeta" class="muted" style="margin-top:10px;">Waiting for profile data.</div>
+          <div class="actions ownerOnly" id="walletActionBar" style="margin-top:12px;">
+            <button class="btn ghost" id="copyWalletBtn" type="button">📋 Copy address</button>
+            <button class="btn ghost" id="switchWalletBtn" type="button">🔄 Reconnect / switch wallet</button>
+            <button class="btn ghost" id="disconnectBtn" type="button">🚪 Disconnect</button>
+          </div>
         </div>
         <div class="walletGrid" style="margin-top:14px;">
           <div class="miniCard">
@@ -185,6 +194,19 @@
       </div>
     </div>
 
+    <section class="card panel ownerOnly" style="margin-top:16px;" id="quickActionsSection">
+      <div class="sectionTitle">Quick actions</div>
+      <div class="ctaBar">
+        <a class="btn" href="/quiz/">🧠 Play Quiz</a>
+        <a class="btn" href="/faucet/">🚰 Claim Faucet</a>
+        <a class="btn" href="/mole-hub/">🎮 Open Mole Hub</a>
+        <a class="btn" href="/#roadmap">🧩 View Modules</a>
+        <a class="btn" href="/verify/">✅ Verify / Re-sync Wallet</a>
+        <a class="btn" href="/transparency/">📊 Transparency Center</a>
+        <a class="btn" href="/whitepaper/">📄 Whitepaper</a>
+      </div>
+    </section>
+
     <section class="grid2 ownerOnly" style="margin-top:16px;" id="ownerWalletSection">
       <div class="card panel">
         <div class="sectionTitle">Known wallets</div>
@@ -236,6 +258,19 @@
       <div class="card panel">
         <div class="sectionTitle">How it's weighted</div>
         <div id="povWeights" class="stack"><div class="muted">Loading weights…</div></div>
+      </div>
+    </section>
+
+    <section class="grid2" style="margin-top:16px;">
+      <div class="card panel">
+        <div class="sectionTitle">Milestones</div>
+        <div class="help" style="margin-bottom:14px;">Deterministic badges derived from your real activity — no separate achievements system, just honest thresholds already tracked by Quiz, Faucet, Games, Verification, and Proof of Value.</div>
+        <div id="milestonesList" class="pillList"><div class="muted">Loading milestones…</div></div>
+      </div>
+      <div class="card panel ownerOnly" id="recentActivitySection">
+        <div class="sectionTitle">Recent activity</div>
+        <div class="help" style="margin-bottom:14px;">A merged view of your most recent faucet claims, game rewards, and quiz redemptions. Wallet verification and profile edits aren't shown here yet — the platform doesn't keep a history of those events, only their current status.</div>
+        <div id="recentActivityList" class="list"><div class="muted">Loading recent activity…</div></div>
       </div>
     </section>
 

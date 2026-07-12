@@ -58,6 +58,11 @@ function walletKey(wallet) {
 // this user's claims only, ascending by createdAt.
 function summarizeClaimHistory(claims) {
   const confirmed = claims.filter((c) => c.status === CLAIM_STATUSES.CONFIRMED);
+  // amountDisplay is a decimal-string snapshot taken at claim time (see
+  // claimFaucet() in src/faucet/service.js) — summing the confirmed ones is
+  // an accurate "how much this user has actually received" total, distinct
+  // from confirmedCount (how many times).
+  const totalConfirmedAmount = confirmed.reduce((sum, c) => sum + (Number(c.amountDisplay) || 0), 0);
   return {
     claims,
     count: claims.length,
@@ -65,6 +70,7 @@ function summarizeClaimHistory(claims) {
     firstClaimAt: claims.length ? claims[0].createdAt : null,
     lastClaimAt: claims.length ? claims[claims.length - 1].createdAt : null,
     lastConfirmedAt: confirmed.length ? confirmed[confirmed.length - 1].createdAt : null,
+    totalConfirmedAmount: Number(totalConfirmedAmount.toFixed(4)),
   };
 }
 

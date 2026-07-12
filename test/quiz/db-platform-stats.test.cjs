@@ -128,3 +128,47 @@ test('the real db.json file is restored to its original contents after this suit
   // actual restore happens in the after() hook above.
   assert.ok(fs.existsSync(BACKUP_PATH), 'backup file must exist while suite runs');
 });
+
+// getUserRank (Version 2.2 dashboard) — kept in THIS file rather than a
+// separate one deliberately: node --test runs test files concurrently by
+// default, and a second file doing its own backup/restore dance against
+// this same real, non-configurable db.json path raced with this file's
+// sequence and corrupted it (proven while building this feature — the
+// symptom was "web points from the previous test must still be there"
+// failing intermittently). One file, one shared before/after lifecycle,
+// distinct synthetic user IDs — no race possible.
+const RANK_HIGH_USER = `__test_rank_high_${Date.now()}_${Math.random().toString(16).slice(2)}__`;
+const RANK_LOW_USER = `__test_rank_low_${Date.now()}_${Math.random().toString(16).slice(2)}__`;
+const RANK_NEVER_PLAYED_USER = `__test_rank_never_${Date.now()}_${Math.random().toString(16).slice(2)}__`;
+
+test('getUserRank: a user with no lifetime points is not ranked (null, not a misleading number)', () => {
+  assert.equal(db.getUserRank(RANK_NEVER_PLAYED_USER), null);
+});
+
+test('getUserRank: a real playing user gets a rank and a totalRankedPlayers count', () => {
+  db.addPoints(RANK_HIGH_USER, 5000);
+  const result = db.getUserRank(RANK_HIGH_USER);
+  assert.ok(result, 'a user with lifetime points must be ranked');
+  assert.ok(result.rank >= 1);
+  assert.ok(result.totalRankedPlayers >= 1);
+});
+
+test('getUserRank: higher lifetime points ranks better (lower rank number), matching topUsers order', () => {
+  db.addPoints(RANK_HIGH_USER, 10_000);
+  db.addPoints(RANK_LOW_USER, 10);
+
+  const high = db.getUserRank(RANK_HIGH_USER);
+  const low = db.getUserRank(RANK_LOW_USER);
+  assert.ok(high.rank < low.rank, 'the higher-scoring user must have a numerically better (lower) rank');
+
+  const top = db.topUsers(1);
+  assert.equal(top[0].userId, RANK_HIGH_USER, 'the #1 topUsers entry must agree with rank #1');
+});
+
+test('getUserRank: rank agrees exactly with topUsers ordering for both test users', () => {
+  const all = db.topUsers(1000);
+  const expectedHighRank = all.findIndex((u) => u.userId === RANK_HIGH_USER) + 1;
+  const expectedLowRank = all.findIndex((u) => u.userId === RANK_LOW_USER) + 1;
+  assert.equal(db.getUserRank(RANK_HIGH_USER).rank, expectedHighRank);
+  assert.equal(db.getUserRank(RANK_LOW_USER).rank, expectedLowRank);
+});

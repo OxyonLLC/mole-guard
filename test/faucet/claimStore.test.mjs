@@ -179,6 +179,30 @@ describe('claimStore: getClaimHistoryForUser (used by the Proof of Value engine)
     assert.ok(history.lastClaimAt >= history.firstClaimAt);
     assert.equal(history.lastConfirmedAt, first.claim.createdAt);
     assert.ok(!history.claims.some((c) => c.discordUserId === other.user));
+    // second claim (amountDisplay '1000') was never confirmed, so only the
+    // first confirmed claim's amount counts toward the total.
+    assert.equal(history.totalConfirmedAmount, 1000);
+  });
+
+  test('totalConfirmedAmount sums only confirmed claims, used by the dashboard "total distributed" figure', async () => {
+    const { user, wallet } = freshIds();
+
+    const a = await cs.reserveClaim({ ...BASE, discordUserId: user, wallet, amountDisplay: '25.5', cooldownMs: 50 });
+    await cs.markProcessing(a.claim.id);
+    await cs.markConfirmed(a.claim.id);
+    await new Promise((resolve) => setTimeout(resolve, 60));
+
+    const b = await cs.reserveClaim({ ...BASE, discordUserId: user, wallet: `${wallet}-2`, amountDisplay: '10.25', cooldownMs: 50 });
+    await cs.markProcessing(b.claim.id);
+    await cs.markConfirmed(b.claim.id);
+    await new Promise((resolve) => setTimeout(resolve, 60));
+
+    const c = await cs.reserveClaim({ ...BASE, discordUserId: user, wallet: `${wallet}-3`, amountDisplay: '1000', cooldownMs: 50 });
+    await cs.markFailed(c.claim.id, 'reconciliation_failed');
+
+    const history = await cs.getClaimHistoryForUser(user);
+    assert.equal(history.confirmedCount, 2);
+    assert.equal(history.totalConfirmedAmount, 35.75);
   });
 });
 

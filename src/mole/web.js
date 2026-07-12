@@ -33,7 +33,9 @@ import {
 import { getSplBalance, computeLewcrewFlags, getOwnerTokenSnapshot, getTokenAccountSnapshot, getProgramAccountSnapshot, getMintSnapshot } from "./solana.js";
 import { syncGuildRolesForUser } from "./guildRoles.js";
 import { recordRewardClaim, listRewardClaims, getRewardSummary, getRecentClaimStats, reassignClaims } from "./rewardHistory.js";
-import { getProofOfValueScore } from "./proofOfValue.js";
+import { combineProofOfValue, quizSignalsForUser } from "./proofOfValue.js";
+import { computeMilestones } from "./milestones.js";
+import { buildRecentActivity } from "./dashboardActivity.js";
 import { validateRewardClaim, getRewardRulesConfig } from "./rewardRules.js";
 import { getProfilePrefsByUser, saveProfilePrefs } from "./profilePrefs.js";
 
@@ -55,7 +57,11 @@ const quizSponsor = require("../quiz/sponsor.js");
 // src/faucet/service.js's file-level comment for why that matters.
 import { checkEligibility } from "../faucet/eligibility.js";
 import { claimFaucet } from "../faucet/service.js";
-import { getClaimById as getFaucetClaimById } from "../faucet/claimStore.js";
+import {
+  getClaimById as getFaucetClaimById,
+  getStatusForUser as getFaucetStatusForUser,
+  getClaimHistoryForUser,
+} from "../faucet/claimStore.js";
 
 // Web-play question pool: every quiz question tagged with a stable id (hash of
 // the prompt, for answer-once) and points by difficulty — mirrors the POINTS
@@ -138,7 +144,6 @@ const PROJECT_ROOT = path.resolve(__dirname, "..", "..");
 const SRC_DATA_DIR = path.resolve(PROJECT_ROOT, "src", "data");
 const FAUCET_DIR = path.resolve(PROJECT_ROOT, "src", "faucet");
 
-const FAUCET_CLAIMS_PATH = path.join(FAUCET_DIR, "faucet_claims.json");
 const FAUCET_WALLET_LINKS_PATH = path.join(FAUCET_DIR, "wallet_links.json");
 const FAUCET_REGISTRATIONS_PATH = path.join(FAUCET_DIR, "registrations.json");
 
@@ -289,9 +294,11 @@ function buildPublicProfilePayload(privatePayload = {}) {
   const games = privatePayload?.games || {};
   const geoAgora = privatePayload?.geoAgora || {};
   const faucet = privatePayload?.faucet || {};
+  const milestones = privatePayload?.milestones || {};
 
   return {
     publicView: true,
+    generatedAt: privatePayload.generatedAt || new Date().toISOString(),
     profile: {
       displayName: profile.displayName || profile.username || "WinLEW Member",
       username: profile.username || null,
@@ -318,9 +325,12 @@ function buildPublicProfilePayload(privatePayload = {}) {
     discord: {
       displayRoles: discord.displayRoles || [],
     },
+    // cooldownReady/nextClaimAt/etc. are deliberately NOT included here —
+    // faucet cooldown status is owner-only (see docs/unified-dashboard.md's
+    // owner/public boundary table). registeredForAirdrops is just an intent
+    // flag, not timing/activity detail, so it's safe to keep public.
     faucet: {
       registeredForAirdrops: !!faucet.registeredForAirdrops,
-      cooldownReady: !!faucet.cooldownReady,
     },
     quiz: {
       lifetimePoints: Number(quiz.lifetimePoints || 0),
@@ -329,6 +339,11 @@ function buildPublicProfilePayload(privatePayload = {}) {
       regularQuestionWins: Number(quiz.regularQuestionWins || 0),
       cyclesPlayed: Number(quiz.cyclesPlayed || 0),
       questionsThisCycle: Number(quiz.questionsThisCycle || 0),
+      accuracy: quiz.accuracy === null || quiz.accuracy === undefined ? null : Number(quiz.accuracy),
+      trackedAnswers: Number(quiz.trackedAnswers || 0),
+      currentStreak: Number(quiz.currentStreak || 0),
+      bestStreak: Number(quiz.bestStreak || 0),
+      rank: quiz.rank ? { rank: Number(quiz.rank.rank), totalRankedPlayers: Number(quiz.rank.totalRankedPlayers) } : null,
       currentCycle: {
         id: quiz?.currentCycle?.id || null,
         startAt: quiz?.currentCycle?.startAt || null,
@@ -356,6 +371,11 @@ function buildPublicProfilePayload(privatePayload = {}) {
     proofOfValue: privatePayload?.proofOfValue?.ok
       ? { ok: true, score: privatePayload.proofOfValue.score, tier: privatePayload.proofOfValue.tier }
       : { ok: false },
+    // Milestones are derived booleans, not activity detail — safe to share
+    // (that's the point of a badge). recentActivity is deliberately NOT
+    // included here: it's "recent private activity" per the owner/public
+    // boundary table in docs/unified-dashboard.md.
+    milestones: milestones.ok ? { ok: true, items: milestones.items } : { ok: false },
   };
 }
 
@@ -1016,37 +1036,56 @@ async function getLiveHoldingsSnapshot(wallet) {
   }
 }
 
-function buildFaucetSnapshot(discordUserId, walletRows = []) {
-  const claimDb = readJsonFileSafe(FAUCET_CLAIMS_PATH, { version: 2, wallets: {}, users: {} });
+// Cooldown/claim-timing comes from the v3 claim store (src/faucet/claimStore.js)
+// — the actual source of truth both the Discord and web faucet adapters
+// write to via claimFaucet() (see src/faucet/service.js). The old
+// faucet_claims.json (v2) is only read once at boot for a one-time migration
+// (see migrateLegacyV2IfNeeded in claimStore.js) and is never written to again after
+// that, so deriving live cooldown status from it would silently go stale
+// for any claim made since the migration — a real bug found and fixed while
+// building the Version 2.2 dashboard's faucet cooldown display, not a new
+// feature. linkedWallet/registeredForAirdrops are unrelated to claim timing
+// and still come from their existing sources.
+async function buildFaucetSnapshot(discordUserId, walletRows = []) {
   const walletLinks = readJsonFileSafe(FAUCET_WALLET_LINKS_PATH, { version: 1, links: {} });
   const registrations = readJsonFileSafe(FAUCET_REGISTRATIONS_PATH, []);
   const userId = String(discordUserId || "");
   const linked = walletLinks?.links?.[userId] || null;
   const knownWallets = Array.isArray(walletRows) ? walletRows.map((row) => row.address).filter(Boolean) : [];
-  const lastClaimUserMs = toMsTimestamp(claimDb?.users?.[userId]);
-  const walletClaimEntries = knownWallets
-    .map((address) => ({ address, ts: toMsTimestamp(claimDb?.wallets?.[address]) }))
-    .filter((row) => row.ts > 0)
-    .sort((a, b) => b.ts - a.ts);
-  const latestWalletClaim = walletClaimEntries[0] || null;
-  const cooldownMs = 24 * 60 * 60 * 1000;
-  const basisMs = Math.max(lastClaimUserMs, latestWalletClaim?.ts || 0);
-  const nextClaimMs = basisMs ? basisMs + cooldownMs : 0;
-  const readyInMs = nextClaimMs ? Math.max(0, nextClaimMs - Date.now()) : 0;
   const registeredWallets = Array.isArray(registrations)
     ? registrations.filter((address) => knownWallets.includes(String(address || "").trim()))
     : [];
 
+  // On a real getStatusForUser failure (e.g. a Mongo outage), reporting
+  // `blocked: false` here would silently claim the faucet is ready when we
+  // genuinely don't know — worse than reporting nothing, since it could
+  // lead someone to expect a claim to succeed. `cooldownStatusOk: false`
+  // lets the dashboard show an honest "unavailable" state for this one
+  // field instead (the actual claim endpoint re-checks eligibility
+  // authoritatively regardless, so this only affects what's displayed).
+  const statusResult = await getFaucetStatusForUser(userId)
+    .then((data) => ({ ok: true, data }))
+    .catch((err) => {
+      console.warn("[dashboard] faucet cooldown status unavailable:", err?.message || err);
+      return { ok: false, data: { blocked: false, nextEligibleAt: null, lastClaim: null } };
+    });
+  const status = statusResult.data;
+  const lastClaimMs = Number(status.lastClaim?.createdAt || 0);
+  const nextClaimMs = Number(status.nextEligibleAt || 0);
+  const cooldownMs = Number(status.lastClaim?.cooldownMs || 24 * 60 * 60 * 1000);
+  const readyInMs = status.blocked && nextClaimMs ? Math.max(0, nextClaimMs - Date.now()) : 0;
+
   return {
     linkedWallet: linked?.address || null,
     linkedSource: linked?.source || null,
-    lastClaimAtUser: formatIso(lastClaimUserMs),
-    lastClaimAtWallet: formatIso(latestWalletClaim?.ts || 0),
-    lastClaimWallet: latestWalletClaim?.address || null,
+    lastClaimAtUser: formatIso(lastClaimMs),
+    lastClaimAtWallet: formatIso(lastClaimMs),
+    lastClaimWallet: status.lastClaim?.wallet || null,
     nextClaimAt: nextClaimMs ? formatIso(nextClaimMs) : null,
     cooldownMs,
     readyInMs,
-    cooldownReady: readyInMs <= 0,
+    cooldownReady: !status.blocked,
+    cooldownStatusOk: statusResult.ok,
     registeredForAirdrops: registeredWallets.length > 0,
     registeredWallets,
   };
@@ -1068,6 +1107,21 @@ function buildQuizSnapshot(discordUserId) {
     .map(([sponsor, points]) => ({ sponsor, points: Number(points || 0) }))
     .sort((a, b) => b.points - a.points);
 
+  // Accuracy/streak come from the per-platform buckets (src/quiz/platform-stats.js),
+  // which only started tracking as of that feature shipping — see the
+  // "Pre-existing users..." comment in src/quiz/db.js. `trackedAnswers`
+  // being 0 for a long-time player is expected, not a bug: it means
+  // "nothing tracked since platform-stats shipped," not "never played."
+  // accuracy is null (not 0) in that case so the dashboard can render an
+  // honest "not enough tracked data" state instead of a fabricated 0%.
+  const platforms = quizDb.getUserPlatformStats(userId);
+  const trackedCorrect = Number(platforms?.discord?.correct || 0) + Number(platforms?.web?.correct || 0);
+  const trackedAnswers = Number(platforms?.discord?.total || 0) + Number(platforms?.web?.total || 0);
+  const accuracy = trackedAnswers > 0 ? trackedCorrect / trackedAnswers : null;
+  const currentStreak = Math.max(Number(platforms?.discord?.currentStreak || 0), Number(platforms?.web?.currentStreak || 0));
+  const bestStreak = Math.max(Number(platforms?.discord?.bestStreak || 0), Number(platforms?.web?.bestStreak || 0));
+  const rank = quizDb.getUserRank(userId);
+
   return {
     lifetimePoints: Number(user?.lifetimePoints || 0),
     unpaidPoints: Number(user?.unpaidPoints ?? user?.points ?? 0),
@@ -1078,6 +1132,12 @@ function buildQuizSnapshot(discordUserId) {
     cyclesPlayed: Number(user?.cyclesPlayed || 0),
     questionsThisCycle,
     sponsorBreakdown,
+    trackedAnswers,
+    trackedCorrect,
+    accuracy,
+    currentStreak,
+    bestStreak,
+    rank,
     currentCycle: {
       id: cycleId,
       startMs: Number(currentCycle?.startMs || 0),
@@ -1118,28 +1178,120 @@ function buildWalletSnapshot(linked, prefs = {}, faucetSnapshot = null) {
   };
 }
 
+// Version 2.2 Unified Dashboard: buildProfilePayload() IS the dashboard
+// payload — /verify/profile.html was evolved into the dashboard rather than
+// building a second route/payload (see docs/unified-dashboard.md for why).
+//
+// The independent subsystem reads below run concurrently via Promise.all
+// instead of one-at-a-time. This used to be five sequential awaits (Discord
+// profile, game history, game summary, then a Proof of Value call that
+// internally re-fetched faucet+game data all over again) — exactly the
+// latency problem the dashboard's performance requirements call out.
+// getDiscordProfileForUser/getLiveHoldingsSnapshot/listRewardClaims/
+// getRewardSummary already degrade safely on their own (never throw, never
+// fake a zero on failure — see their own definitions). getClaimHistoryForUser
+// is the one call here that can genuinely reject (a real Mongo failure), so
+// it's the only one wrapped in a .catch(), converting a rejection into an
+// honest {ok:false} instead of letting it take down every other section of
+// the dashboard with it.
 async function buildProfilePayload(appKey, discordUserId) {
   const linked = getLinkedWalletRecord(discordUserId);
   const prefs = getProfilePrefsByUser(discordUserId) || {};
-  const discord = await getDiscordProfileForUser(appKey, discordUserId);
-
   const provisionalWallets = buildWalletSnapshot(linked, prefs, null);
-  const faucet = buildFaucetSnapshot(discordUserId, provisionalWallets.knownWallets);
+
+  const [discord, faucet, gameHistory, gameSummary, faucetHistoryResult] = await Promise.all([
+    getDiscordProfileForUser(appKey, discordUserId),
+    buildFaucetSnapshot(discordUserId, provisionalWallets.knownWallets),
+    listRewardClaims(discordUserId, 50),
+    getRewardSummary(discordUserId),
+    getClaimHistoryForUser(discordUserId)
+      .then((data) => ({ ok: true, data }))
+      .catch((err) => {
+        console.warn("[dashboard] faucet claim history unavailable:", err?.message || err);
+        return { ok: false, error: err?.message || String(err) };
+      }),
+  ]);
+
   const wallets = buildWalletSnapshot(linked, prefs, faucet);
   const verification = getWalletVerificationStatus(linked);
   if (!verification.wallet && wallets.primaryWallet) verification.wallet = wallets.primaryWallet;
   const holdings = await getLiveHoldingsSnapshot(wallets.verifiedWallet || wallets.primaryWallet);
-  const gameHistory = await listRewardClaims(discordUserId, 50);
-  const gameSummary = await getRewardSummary(discordUserId);
   const quiz = buildQuizSnapshot(discordUserId);
   const geoAgora = emptyGeoAgoraSnapshot();
-  // Informational only (Version 2.1 Proof of Value) — never touches any
-  // payout-eligible field. Best-effort: a failure here must not break the
-  // rest of the profile page, so it degrades to `ok:false` instead of
-  // throwing (same honest-failure pattern as the Transparency Center).
-  const proofOfValue = await getProofOfValueScore(discordUserId)
-    .then((result) => ({ ok: true, ...result }))
-    .catch((err) => ({ ok: false, error: err?.message || String(err) }));
+
+  // Version 2.1 Proof of Value — informational only, never touches any
+  // payout-eligible field. Computed here via combineProofOfValue() directly
+  // (the same pure scoring function 2.1 shipped, untouched) instead of the
+  // getProofOfValueScore() convenience wrapper, so it can reuse the
+  // faucetHistory/gameSummary already fetched above rather than fetching
+  // them a second time. Best-effort: a failure degrades to `ok:false`
+  // instead of throwing (same honest pattern as the Transparency Center).
+  // If the faucet fetch failed, PoV and milestones report unavailable
+  // rather than silently scoring the faucet component as zero.
+  let proofOfValue;
+  let milestones;
+  if (!faucetHistoryResult.ok) {
+    proofOfValue = { ok: false, error: faucetHistoryResult.error };
+    milestones = { ok: false, error: faucetHistoryResult.error };
+  } else {
+    try {
+      const quizSignals = quizSignalsForUser(discordUserId);
+      const faucetSignals = {
+        confirmedClaims: faucetHistoryResult.data.confirmedCount,
+        totalClaims: faucetHistoryResult.data.count,
+        lastClaimAt: faucetHistoryResult.data.lastConfirmedAt,
+        totalConfirmedAmount: faucetHistoryResult.data.totalConfirmedAmount,
+      };
+      const verificationSignals = {
+        verified: verification.verified,
+        wallet: verification.wallet,
+        verifiedAt: verification.verified_at,
+        expiresAt: verification.expires_at,
+      };
+      const povResult = combineProofOfValue({
+        quiz: quizSignals,
+        faucet: faucetSignals,
+        games: { totalClaims: gameSummary.totalClaims, totalPayout: gameSummary.totalPayout },
+        verification: verificationSignals,
+      });
+      proofOfValue = { ok: true, ...povResult };
+      milestones = {
+        ok: true,
+        items: computeMilestones({
+          verified: verification.verified,
+          questionWins: quiz.questionWins,
+          quizLifetimePoints: quiz.lifetimePoints,
+          faucetConfirmedClaims: faucetSignals.confirmedClaims,
+          gameTotalClaims: gameSummary.totalClaims,
+          povTier: povResult.tier,
+        }),
+      };
+    } catch (err) {
+      console.warn("[dashboard] proof-of-value/milestones computation failed:", err?.message || err);
+      proofOfValue = { ok: false, error: err?.message || String(err) };
+      milestones = { ok: false, error: err?.message || String(err) };
+    }
+  }
+
+  // Recent activity is a best-effort merge of existing records (faucet
+  // claims, game rewards, quiz redemptions) — see docs/unified-dashboard.md
+  // for why this isn't a true unified event log. It degrades independently
+  // of PoV/milestones: a faucet outage just means faucet items are missing
+  // from the feed, not that the whole feed disappears.
+  let recentActivity;
+  try {
+    recentActivity = {
+      ok: true,
+      ...buildRecentActivity({
+        faucetClaims: faucetHistoryResult.ok ? faucetHistoryResult.data.claims : [],
+        gameHistory,
+        quizRedemptions: quiz.payouts.recent,
+      }),
+    };
+  } catch (err) {
+    console.warn("[dashboard] recent-activity build failed:", err?.message || err);
+    recentActivity = { ok: false, error: err?.message || String(err) };
+  }
 
   const profile = {
     discordUserId: String(discordUserId),
@@ -1156,6 +1308,7 @@ async function buildProfilePayload(appKey, discordUserId) {
   };
 
   return {
+    generatedAt: new Date().toISOString(),
     profile,
     verification,
     wallets,
@@ -1166,7 +1319,17 @@ async function buildProfilePayload(appKey, discordUserId) {
       linkedRoleFlags: holdings.flags,
       displayRoles: holdings.roles,
     },
-    faucet,
+    // confirmedClaims/totalConfirmedAmount come from the same claim-history
+    // fetch used for Proof of Value above — surfaced here too so the
+    // dashboard's faucet card can show "how many"/"how much" without a
+    // second fetch. historyOk is false only if that fetch itself failed
+    // (never silently shown as 0 in that case — see faucetHistoryResult).
+    faucet: {
+      ...faucet,
+      confirmedClaims: faucetHistoryResult.ok ? faucetHistoryResult.data.confirmedCount : null,
+      totalConfirmedAmount: faucetHistoryResult.ok ? faucetHistoryResult.data.totalConfirmedAmount : null,
+      historyOk: faucetHistoryResult.ok,
+    },
     quiz,
     games: {
       history: gameHistory,
@@ -1174,6 +1337,8 @@ async function buildProfilePayload(appKey, discordUserId) {
     },
     geoAgora,
     proofOfValue,
+    milestones,
+    recentActivity,
   };
 }
 
@@ -1815,7 +1980,7 @@ try {
         const linked = getLinkedWalletRecord(hit.discordUserId);
         const prefs = getProfilePrefsByUser(hit.discordUserId) || {};
         const provisionalWallets = buildWalletSnapshot(linked, prefs, null);
-        const faucet = buildFaucetSnapshot(hit.discordUserId, provisionalWallets.knownWallets);
+        const faucet = await buildFaucetSnapshot(hit.discordUserId, provisionalWallets.knownWallets);
         const wallets = buildWalletSnapshot(linked, prefs, faucet);
         const geoAgora = await buildGeoAgoraSnapshotFast(wallets);
         return res.json({ ok: true, geoAgora });

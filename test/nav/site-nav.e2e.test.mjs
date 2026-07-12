@@ -28,7 +28,7 @@ const PAGES = [
   { path: '/whitepaper/', label: 'Whitepaper' },
   { path: '/transparency/', label: 'Transparency Center' },
   { path: '/verify/', label: 'Verify' },
-  { path: '/verify/profile.html', label: 'Profile' },
+  { path: '/verify/profile.html', label: 'Dashboard (evolved from Profile, Version 2.2)' },
   { path: '/discord-bots/', label: 'Discord Bots hub' },
   { path: '/discord-bots/terms-mole.html', label: 'Discord Bots policy page (representative)' },
   { path: '/health/', label: 'Health' },
