@@ -49,6 +49,7 @@ import {
 import { baseUnitsToDecimalString } from "../faucet/amount.js";
 import { PARTNERS, ECOSYSTEM_SUPPORT } from "./partnersData.js";
 import { EVENTS, groupEventsByBucket, getEventsForPartner } from "./eventsData.js";
+import { getModulesStatusPayload } from "./modulesData.js";
 import { PROPOSALS, GOVERNANCE_CONFIG, VOTABLE_STATUSES, getProposalById } from "./governanceData.js";
 import { castVote, getWalletVote, computeResults } from "./governanceStore.js";
 import { resolveSnapshotEligibility } from "./governanceSnapshot.js";
@@ -2651,6 +2652,20 @@ app.post("/api/profile/update", simpleRateLimit({ windowMs: 10_000, max: 30 }), 
       });
     } catch (error) {
       return res.status(500).json({ ok: false, error: error?.message || "events_status_failed" });
+    }
+  });
+
+  // ── Modules & Roadmap Status ────────────────────────────────────────────
+  // Pure static data (src/mole/modulesData.js) — no live RPC/API/Mongo
+  // dependency, no secrets, no filesystem paths beyond the module ids/
+  // routes that are already public. Single source of truth for /modules/,
+  // the homepage roadmap section, and anywhere else module status is
+  // shown — see docs/modules-system.md.
+  app.get("/api/modules/status", simpleRateLimit({ windowMs: 10_000, max: 40 }), (_req, res) => {
+    try {
+      return res.json({ ok: true, ...getModulesStatusPayload() });
+    } catch (error) {
+      return res.status(500).json({ ok: false, error: error?.message || "modules_status_failed" });
     }
   });
 

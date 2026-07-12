@@ -22,6 +22,7 @@
     "register:all": "node src/register-all.js",
     "register:linkedroles": "node src/mole/register-role-metadata.js",
     "register:roles": "node src/mole/register-role-metadata.js",
+    "modules:validate": "node src/scripts/validate-modules.js",
     "test": "node --test test/**/*.test.cjs test/**/*.test.mjs",
     "docker:build": "docker compose build",
     "docker:dev": "docker compose up --build",

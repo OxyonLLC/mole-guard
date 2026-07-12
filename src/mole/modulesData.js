@@ -1,0 +1,839 @@
+// WinLEW Modules Registry — the single canonical source of truth for
+// public module/roadmap status, replacing scattered, manually-duplicated
+// status text across the homepage, /modules/, and individual feature
+// pages. See docs/modules-system.md for the full update workflow.
+//
+// Static data only (no live RPC/API dependency, no executable functions
+// serialized into records) — mirrors the established pattern of
+// partnersData.js/eventsData.js/burnEvents.js/governanceData.js. Status is
+// a human/editorial judgment updated here, in one place, then validated by
+// validateModulesRegistry() below (see also src/scripts/validate-modules.js
+// / `npm run modules:validate`).
+
+export const MODULE_STATUSES = Object.freeze({
+  LIVE: "live",
+  BETA: "beta",
+  PARTIAL: "partial",
+  ONGOING: "ongoing",
+  PLANNED: "planned",
+  DEFERRED: "deferred",
+  BLOCKED: "blocked",
+  RETIRED: "retired",
+  HISTORICAL: "historical",
+  INTERNAL: "internal",
+});
+
+// Public-facing label for each status — deliberately literal, never a vague
+// word like "warming"/"soon"/"almost"/"in build". See docs/modules-system.md.
+export const STATUS_LABELS = Object.freeze({
+  live: "LIVE",
+  beta: "BETA",
+  partial: "PARTIAL",
+  ongoing: "ONGOING",
+  planned: "PLANNED",
+  deferred: "DEFERRED",
+  blocked: "BLOCKED",
+  retired: "RETIRED",
+  historical: "HISTORICAL",
+  internal: "INTERNAL",
+});
+
+export const MODULE_CATEGORIES = Object.freeze({
+  FOUNDATION_TRANSPARENCY: "foundation-transparency",
+  COMMUNITY_PARTICIPATION: "community-participation",
+  PLATFORM_INFRASTRUCTURE: "platform-infrastructure",
+  GOVERNANCE: "governance",
+  DEFERRED_FUTURE: "deferred-future",
+  HISTORICAL: "historical",
+});
+
+const C = MODULE_CATEGORIES;
+const S = MODULE_STATUSES;
+
+// A single "last verified" pass date for every record touched during this
+// milestone's inventory audit — update per-record when a module's real
+// status changes, not on every unrelated commit.
+const VERIFIED_2026_07_12 = "2026-07-12";
+
+// ── Canonical module records ────────────────────────────────────────────
+// Grouped into understandable public modules, not one card per internal
+// technical component (e.g. Governance's snapshot/submission-queue/RPC-
+// hardening subsystems are evidence/limitations on ONE Governance record,
+// not four separate cards — see docs/governance-v1.1-hardening.md for
+// those specifics).
+export const MODULES = [
+  // ── Foundation & Transparency ──────────────────────────────────────────
+  {
+    id: "core-infrastructure",
+    title: "Core Infrastructure",
+    shortDescription: "The base layer WinLEW runs on: verified links, contract/pool references, live market stats, and consistent site-wide navigation.",
+    fullDescription: "A clean public home, a verified official-link hub, contract and pool references with one-click verification (Solscan, RugCheck, DexScreener), and a synced live market snapshot. Every other module shares this same navigation and design system.",
+    category: C.FOUNDATION_TRANSPARENCY,
+    status: S.LIVE,
+    progress: 100,
+    route: "/modules/core-infrastructure.html",
+    docs: [{ label: "Homepage", url: "/" }],
+    roadmapPhase: 1,
+    roadmapItem: "Website",
+    launchDate: "2026-01-01",
+    lastVerifiedIso: VERIFIED_2026_07_12,
+    publicVisibility: true,
+    mobileSupport: true,
+    discordEquivalent: null,
+    relatedModules: ["unified-authentication", "shared-navigation"],
+    evidence: ["src/public/index.html", "src/public/assets/nav.css", "src/public/assets/nav.js"],
+    limitations: null,
+    ongoingOperation: false,
+    sortOrder: 10,
+    icon: "⚙️",
+  },
+  {
+    id: "whitepaper",
+    title: "Whitepaper",
+    shortDescription: "The project's founding document: tokenomics, mechanics, and the original roadmap this registry reconciles against.",
+    fullDescription: "Published, versioned whitepaper covering tokenomics, mechanics, and the phase-by-phase roadmap. The single reference point for what WinLEW originally promised, kept separate from what has since actually shipped (see the Roadmap Reconciliation section of /modules/).",
+    category: C.FOUNDATION_TRANSPARENCY,
+    status: S.LIVE,
+    progress: 100,
+    route: "/whitepaper/",
+    docs: [],
+    roadmapPhase: 1,
+    roadmapItem: "Whitepaper",
+    launchDate: "2026-01-01",
+    lastVerifiedIso: VERIFIED_2026_07_12,
+    publicVisibility: true,
+    mobileSupport: true,
+    discordEquivalent: null,
+    relatedModules: [],
+    evidence: ["src/public/whitepaper/"],
+    limitations: null,
+    ongoingOperation: false,
+    sortOrder: 20,
+    icon: "📄",
+  },
+  {
+    id: "transparency-center",
+    title: "Transparency Center",
+    shortDescription: "Public, verifiable source-of-truth for holdings, wallet activity, and platform financial transparency.",
+    fullDescription: "A first-party page presenting verified wallet/contract data and transparency records, so claims about the project's finances can be checked directly rather than taken on faith.",
+    category: C.FOUNDATION_TRANSPARENCY,
+    status: S.LIVE,
+    progress: 100,
+    route: "/transparency/",
+    docs: [],
+    roadmapPhase: 4,
+    roadmapItem: "Partnerships",
+    launchDate: "2026-06-01",
+    lastVerifiedIso: VERIFIED_2026_07_12,
+    publicVisibility: true,
+    mobileSupport: true,
+    discordEquivalent: null,
+    relatedModules: ["burn-center"],
+    evidence: ["src/public/transparency/"],
+    limitations: null,
+    ongoingOperation: false,
+    sortOrder: 30,
+    icon: "🔍",
+  },
+  {
+    id: "burn-center",
+    title: "Burn Center",
+    shortDescription: "Verified, on-chain-evidenced record of every confirmed WinLEW burn — software is live, future burns are ongoing.",
+    fullDescription: "Publishes confirmed burn events with on-chain transaction evidence via BURN_EVENTS (src/mole/burnEvents.js), progress toward the public burn target, and staged/pending amounts. No burn executes automatically from this system or from a Governance vote — every burn is a manually authorized, separately verified transaction added here only after the fact. See docs/burn-program.md.",
+    category: C.FOUNDATION_TRANSPARENCY,
+    status: S.LIVE,
+    progress: 100,
+    route: "/burn/",
+    docs: [{ label: "docs/burn-program.md", url: "https://github.com/LewSales/mole-gaurd/blob/main/docs/burn-program.md" }],
+    roadmapPhase: 4,
+    roadmapItem: "Burn Program",
+    launchDate: "2026-06-15",
+    lastVerifiedIso: VERIFIED_2026_07_12,
+    publicVisibility: true,
+    mobileSupport: true,
+    discordEquivalent: null,
+    relatedModules: ["transparency-center", "governance"],
+    evidence: ["src/mole/burnEvents.js", "docs/burn-program.md"],
+    limitations: "No automated/scheduled recurring burns — each burn remains a manually authorized, individually verified event.",
+    ongoingOperation: true,
+    sortOrder: 40,
+    icon: "🔥",
+  },
+  {
+    id: "sponsors-partners",
+    title: "Sponsors & Partners",
+    shortDescription: "Structured, evidence-backed record of community partners, sponsors, and ecosystem collaborators.",
+    fullDescription: "Public partner directory (src/mole/partnersData.js) with defined partner types and status rules, cross-linked to related Community Events, so partnership claims are backed by the same evidence standard as everything else in this registry.",
+    category: C.FOUNDATION_TRANSPARENCY,
+    status: S.LIVE,
+    progress: 100,
+    route: "/partners/",
+    docs: [{ label: "docs/sponsors-and-partners.md", url: "https://github.com/LewSales/mole-gaurd/blob/main/docs/sponsors-and-partners.md" }],
+    roadmapPhase: 4,
+    roadmapItem: "Partnerships",
+    launchDate: "2026-06-20",
+    lastVerifiedIso: VERIFIED_2026_07_12,
+    publicVisibility: true,
+    mobileSupport: true,
+    discordEquivalent: null,
+    relatedModules: ["community-events"],
+    evidence: ["src/mole/partnersData.js"],
+    limitations: null,
+    ongoingOperation: false,
+    sortOrder: 50,
+    icon: "🤝",
+  },
+  {
+    id: "community-events",
+    title: "Community Events",
+    shortDescription: "The events platform is live; individual community events are an ongoing recurring program, not a one-time deliverable.",
+    fullDescription: "Publishes upcoming, live, and completed community events with real-time bucketing (src/mole/eventsData.js). The software that runs this page is fully shipped; specific events themselves are scheduled and hosted on an ongoing basis, not something that is ever \"100% done.\"",
+    category: C.FOUNDATION_TRANSPARENCY,
+    status: S.LIVE,
+    progress: 100,
+    route: "/events/",
+    docs: [{ label: "docs/community-events.md", url: "https://github.com/LewSales/mole-gaurd/blob/main/docs/community-events.md" }],
+    roadmapPhase: 4,
+    roadmapItem: "Community events",
+    launchDate: "2026-06-25",
+    lastVerifiedIso: VERIFIED_2026_07_12,
+    publicVisibility: true,
+    mobileSupport: true,
+    discordEquivalent: null,
+    relatedModules: ["sponsors-partners", "governance"],
+    evidence: ["src/mole/eventsData.js"],
+    limitations: null,
+    ongoingOperation: true,
+    sortOrder: 60,
+    icon: "🎪",
+  },
+
+  // ── Community Participation ────────────────────────────────────────────
+  {
+    id: "quiz",
+    title: "Quiz",
+    shortDescription: "Discord-played trivia with a live web leaderboard and web-based point redemption.",
+    fullDescription: "Runs in Discord (answer questions, bank points) with a live web scoreboard, cycle tracking, and web-vs-Discord platform comparison. Web Quiz Redemption lets banked points be redeemed directly from the web dashboard using the same settlement path Discord's /redeem command uses — one shared service, not two implementations.",
+    category: C.COMMUNITY_PARTICIPATION,
+    status: S.LIVE,
+    progress: 100,
+    route: "/quiz/",
+    docs: [{ label: "How to play", url: "/modules/games-trivia.html" }],
+    roadmapPhase: 3,
+    roadmapItem: "Trivia",
+    launchDate: "2026-02-01",
+    lastVerifiedIso: VERIFIED_2026_07_12,
+    publicVisibility: true,
+    mobileSupport: true,
+    discordEquivalent: "/quiz Discord commands",
+    relatedModules: ["mole-hub", "proof-of-value", "dashboard"],
+    evidence: ["src/quiz/", "src/mole/rewardHistory.js"],
+    limitations: null,
+    ongoingOperation: false,
+    sortOrder: 100,
+    icon: "🧠",
+  },
+  {
+    id: "faucet",
+    title: "Faucet",
+    shortDescription: "WinLEW token faucet, available on web and Discord with shared claim history.",
+    fullDescription: "Distributes WinLEW to verified participants with anti-abuse guardrails, a shared payout worker, and claim history visible on the Dashboard. Web and Discord are two entry points into the same underlying claim system, not separate implementations.",
+    category: C.COMMUNITY_PARTICIPATION,
+    status: S.LIVE,
+    progress: 100,
+    route: "/faucet/",
+    docs: [],
+    roadmapPhase: 2,
+    roadmapItem: "Liquidity pool",
+    launchDate: "2026-01-15",
+    lastVerifiedIso: VERIFIED_2026_07_12,
+    publicVisibility: true,
+    mobileSupport: true,
+    discordEquivalent: "/faucet Discord commands (src/faucet/bot.js)",
+    relatedModules: ["dashboard"],
+    evidence: ["src/faucet/"],
+    limitations: null,
+    ongoingOperation: false,
+    sortOrder: 110,
+    icon: "🚰",
+  },
+  {
+    id: "mole-hub",
+    title: "Mole Hub",
+    shortDescription: "Multi-game arcade gateway with desktop and mobile-optimized play lanes.",
+    fullDescription: "A premium arcade catalog (Burrow Blaster, DigLEW, Grub Drop, Pac-Mole, Root Glide, Tunnel Tap) with device-aware routing, local leaderboards, and wallet-linked rewards for connected players, guest play for everyone else.",
+    category: C.COMMUNITY_PARTICIPATION,
+    status: S.LIVE,
+    progress: 100,
+    route: "/mole-hub/",
+    docs: [{ label: "How to play", url: "/modules/games-trivia.html" }],
+    roadmapPhase: 3,
+    roadmapItem: "Trivia",
+    launchDate: "2026-03-01",
+    lastVerifiedIso: VERIFIED_2026_07_12,
+    publicVisibility: true,
+    mobileSupport: true,
+    discordEquivalent: null,
+    relatedModules: ["quiz", "proof-of-value"],
+    evidence: ["src/public/mole-hub/"],
+    limitations: null,
+    ongoingOperation: false,
+    sortOrder: 120,
+    icon: "🎮",
+  },
+  {
+    id: "wallet-verification",
+    title: "Wallet Verification",
+    shortDescription: "Mobile-first wallet linking and signature verification, with Discord role sync.",
+    fullDescription: "Links and verifies a Solana wallet (GeoWallet, Phantom, Solflare, Jupiter) via a signed, one-time challenge — never a transaction. Syncs Discord role-connection metadata once verified.",
+    category: C.COMMUNITY_PARTICIPATION,
+    status: S.LIVE,
+    progress: 100,
+    route: "/verify/",
+    docs: [],
+    roadmapPhase: 3,
+    roadmapItem: "Authentication",
+    launchDate: "2026-02-15",
+    lastVerifiedIso: VERIFIED_2026_07_12,
+    publicVisibility: true,
+    mobileSupport: true,
+    discordEquivalent: null,
+    relatedModules: ["dashboard", "unified-authentication"],
+    evidence: ["src/mole/walletLink.js"],
+    limitations: "Signature only — no transaction capability exists in this flow.",
+    ongoingOperation: false,
+    sortOrder: 130,
+    icon: "🔗",
+  },
+  {
+    id: "dashboard",
+    title: "Dashboard",
+    shortDescription: "The unified profile: wallets, rewards, quiz stats, milestones, and a Governance summary in one place.",
+    fullDescription: "Evolved from the original Profile page into the single home for a signed-in participant: linked wallets, faucet/quiz reward history, Proof of Value score, milestones, and a concise Governance summary — never the full Governance page's worth of detail (that stays at /governance/).",
+    category: C.COMMUNITY_PARTICIPATION,
+    status: S.LIVE,
+    progress: 100,
+    route: "/verify/profile.html",
+    docs: [{ label: "docs/unified-dashboard.md", url: "https://github.com/LewSales/mole-gaurd/blob/main/docs/unified-dashboard.md" }],
+    roadmapPhase: 3,
+    roadmapItem: "Dashboard",
+    launchDate: "2026-03-15",
+    lastVerifiedIso: VERIFIED_2026_07_12,
+    publicVisibility: true,
+    mobileSupport: true,
+    discordEquivalent: null,
+    relatedModules: ["wallet-verification", "proof-of-value", "governance"],
+    evidence: ["docs/unified-dashboard.md", "src/mole/milestones.js", "test/mole/milestones.test.mjs"],
+    limitations: null,
+    ongoingOperation: false,
+    sortOrder: 140,
+    icon: "📊",
+  },
+  {
+    id: "proof-of-value",
+    title: "Proof of Value",
+    shortDescription: "Unified contribution score across Quiz, Faucet, Games, and verification — with anti-farm guardrails.",
+    fullDescription: "Combines contribution signals from every participation surface into one score with a streak multiplier, tier progression, and documented anti-abuse guardrails — visible on the Dashboard, explained in full at its dedicated module page.",
+    category: C.COMMUNITY_PARTICIPATION,
+    status: S.LIVE,
+    progress: 100,
+    route: "/modules/proof-of-value-engine.html",
+    docs: [{ label: "Live on the Dashboard", url: "/verify/profile.html" }],
+    roadmapPhase: 4,
+    roadmapItem: "Proof of Value full integration",
+    launchDate: "2026-05-01",
+    lastVerifiedIso: VERIFIED_2026_07_12,
+    publicVisibility: true,
+    mobileSupport: true,
+    discordEquivalent: null,
+    relatedModules: ["dashboard", "quiz", "faucet", "mole-hub"],
+    evidence: ["src/mole/proofOfValue.js", "test/mole/proofOfValue.test.mjs"],
+    limitations: null,
+    ongoingOperation: false,
+    sortOrder: 150,
+    icon: "🧠",
+  },
+  {
+    id: "quests-progression",
+    title: "Quests & Progression",
+    shortDescription: "Streaks and milestone badges are live; seasonal ladders, skill brackets, and access tiers are not yet built.",
+    fullDescription: "The original \"game loop\" module concept. Streak-based rewards (feeding Proof of Value's streak multiplier) and milestone badges are real and shipped. Seasonal leagues/ladders, skill brackets, and dedicated access-tier gates described in the original module concept do not exist yet.",
+    category: C.COMMUNITY_PARTICIPATION,
+    status: S.PARTIAL,
+    progress: 40,
+    route: "/modules/quests-progression.html",
+    docs: [],
+    roadmapPhase: 3,
+    roadmapItem: "Leaderboards",
+    launchDate: null,
+    lastVerifiedIso: VERIFIED_2026_07_12,
+    publicVisibility: true,
+    mobileSupport: true,
+    discordEquivalent: null,
+    relatedModules: ["proof-of-value", "dashboard"],
+    evidence: ["src/mole/proofOfValue.js (streak multiplier)", "src/mole/milestones.js"],
+    limitations: "Sub-items: streaks (done), milestone badges (done), seasonal leagues/ladders (not started), skill brackets (not started), dedicated access tiers (not started) — 2 of 5 documented sub-items complete.",
+    ongoingOperation: false,
+    sortOrder: 170,
+    icon: "🎯",
+  },
+
+  // ── Platform Infrastructure ─────────────────────────────────────────────
+  {
+    id: "unified-authentication",
+    title: "Unified Authentication",
+    shortDescription: "One shared WinLEW session powers Dashboard, Quiz, Faucet, Mole Hub, and Governance — no second login flow.",
+    fullDescription: "A single Discord-OAuth-backed session, issued once, reused by every web surface. No feature on the site maintains its own separate identity/session system. Internal architecture, not a separately visitable page — see Wallet Verification (/verify/) for the actual user-facing entry point.",
+    category: C.PLATFORM_INFRASTRUCTURE,
+    status: S.INTERNAL,
+    progress: null,
+    route: null,
+    docs: [],
+    roadmapPhase: 3,
+    roadmapItem: "Authentication",
+    launchDate: "2026-02-15",
+    lastVerifiedIso: VERIFIED_2026_07_12,
+    publicVisibility: true,
+    mobileSupport: true,
+    discordEquivalent: null,
+    relatedModules: ["wallet-verification", "dashboard"],
+    evidence: ["src/mole/sessions.js"],
+    limitations: null,
+    ongoingOperation: false,
+    sortOrder: 200,
+    icon: "🔐",
+  },
+  {
+    id: "shared-navigation",
+    title: "Shared Navigation",
+    shortDescription: "One nav.css/nav.js pattern (hamburger collapse + persistent Dashboard chip) used site-wide.",
+    fullDescription: "Every page shares the same responsive nav bar: a mobile hamburger collapse, an always-visible Dashboard chip, and active-link highlighting — defined once (src/public/assets/nav.css, nav.js) rather than duplicated per page.",
+    category: C.PLATFORM_INFRASTRUCTURE,
+    status: S.LIVE,
+    progress: 100,
+    route: "/",
+    docs: [],
+    roadmapPhase: 4,
+    roadmapItem: "Platform v2 enhancements",
+    launchDate: "2026-07-09",
+    lastVerifiedIso: VERIFIED_2026_07_12,
+    publicVisibility: true,
+    mobileSupport: true,
+    discordEquivalent: null,
+    relatedModules: ["core-infrastructure"],
+    evidence: ["src/public/assets/nav.css", "src/public/assets/nav.js"],
+    limitations: null,
+    ongoingOperation: false,
+    sortOrder: 210,
+    icon: "🧭",
+  },
+  {
+    id: "discord-web-parity",
+    title: "Discord ↔ Web Parity",
+    shortDescription: "Discord bots and web surfaces share the same underlying data and settlement logic.",
+    fullDescription: "Quiz, Faucet, and reward redemption use one shared service layer regardless of whether the request came from Discord or the web — a Discord-only feature and its web equivalent are never two separate, potentially-diverging implementations.",
+    category: C.PLATFORM_INFRASTRUCTURE,
+    status: S.LIVE,
+    progress: 100,
+    route: "/discord-bots/",
+    docs: [],
+    roadmapPhase: 4,
+    roadmapItem: "Automated reward/redemption flow",
+    launchDate: "2026-05-15",
+    lastVerifiedIso: VERIFIED_2026_07_12,
+    publicVisibility: true,
+    mobileSupport: true,
+    discordEquivalent: "Discord bot commands",
+    relatedModules: ["quiz", "faucet"],
+    evidence: ["src/quiz/payout-worker.js", "src/faucet/bot.js"],
+    limitations: null,
+    ongoingOperation: false,
+    sortOrder: 220,
+    icon: "🤖",
+  },
+  {
+    id: "mobile-app-beta",
+    title: "Mobile App Beta",
+    shortDescription: "Android is built and validated; iOS is structurally complete but unbuilt/unverified (no macOS build environment available yet).",
+    fullDescription: "A Capacitor wrapper around the real web pages (no second frontend to keep in sync). Android has a real, installable debug APK, built and validated against the Android SDK. iOS is structurally scaffolded (a real Xcode project, generated icons/splash) but has never actually been compiled or run — this environment has no macOS/Xcode, so that step was skipped and remains blocked pending a real macOS build.",
+    category: C.PLATFORM_INFRASTRUCTURE,
+    status: S.BETA,
+    progress: null,
+    route: null,
+    docs: [{ label: "docs/mobile-beta.md", url: "https://github.com/LewSales/mole-gaurd/blob/main/docs/mobile-beta.md" }],
+    roadmapPhase: 4,
+    roadmapItem: "Mobile App Beta",
+    launchDate: "2026-07-01",
+    lastVerifiedIso: VERIFIED_2026_07_12,
+    publicVisibility: true,
+    mobileSupport: true,
+    discordEquivalent: null,
+    relatedModules: ["shared-navigation"],
+    evidence: ["docs/mobile-beta.md", "mobile/android/", "mobile/ios/"],
+    limitations: "Android: built and validated (BETA). iOS: structurally complete, build unverified/BLOCKED — requires a real macOS machine to compile and confirm.",
+    ongoingOperation: false,
+    sortOrder: 230,
+    icon: "📱",
+    meta: { androidStatus: "beta-validated", iosStatus: "blocked-unverified" },
+  },
+  {
+    id: "health-status",
+    title: "Health & Status",
+    shortDescription: "First-party destination for service health and routing status, replacing brittle subdomain references.",
+    fullDescription: "A clean, first-party page for current public routes and routing-migration status — no dependency on subdomain SSL or DNS state that the rest of the platform doesn't already control.",
+    category: C.PLATFORM_INFRASTRUCTURE,
+    status: S.LIVE,
+    progress: 100,
+    route: "/health/",
+    docs: [],
+    roadmapPhase: 4,
+    roadmapItem: "Platform v2 enhancements",
+    launchDate: "2026-06-01",
+    lastVerifiedIso: VERIFIED_2026_07_12,
+    publicVisibility: true,
+    mobileSupport: true,
+    discordEquivalent: null,
+    relatedModules: [],
+    evidence: ["src/public/health/"],
+    limitations: null,
+    ongoingOperation: false,
+    sortOrder: 240,
+    icon: "💚",
+  },
+  {
+    id: "modules-registry",
+    title: "Modules & Roadmap Status",
+    shortDescription: "This page — the canonical, registry-driven public status center replacing scattered/stale status text.",
+    fullDescription: "A single validated registry (src/mole/modulesData.js) drives this page, the homepage's roadmap section, and every other place module status is shown — so status can't silently drift out of sync across the site again.",
+    category: C.PLATFORM_INFRASTRUCTURE,
+    status: S.LIVE,
+    progress: 100,
+    route: "/modules/",
+    docs: [{ label: "docs/modules-system.md", url: "https://github.com/LewSales/mole-gaurd/blob/main/docs/modules-system.md" }],
+    roadmapPhase: 4,
+    roadmapItem: "Platform v2 enhancements",
+    launchDate: "2026-07-12",
+    lastVerifiedIso: VERIFIED_2026_07_12,
+    publicVisibility: true,
+    mobileSupport: true,
+    discordEquivalent: null,
+    relatedModules: [],
+    evidence: ["src/mole/modulesData.js", "docs/modules-system.md"],
+    limitations: null,
+    ongoingOperation: false,
+    sortOrder: 250,
+    icon: "🧩",
+  },
+
+  // ── Governance ───────────────────────────────────────────────────────────
+  {
+    id: "governance",
+    title: "Governance",
+    shortDescription: "Live, server-verified community voting with a point-in-time eligibility snapshot and a proposal-submission review queue. Governance proposals themselves are an ongoing program.",
+    fullDescription: "Verified $WinLEW holders vote on community/feature/reward/burn-program proposals — one verified wallet, one vote, private individual choice, public aggregate results. v1.1 hardening added: a per-proposal eligibility snapshot (locks in a wallet's eligibility at first check after a proposal's snapshot boundary — not a full chain-wide historical snapshot), and a community proposal-submission review queue (drafts only; a maintainer must explicitly publish anything into a real, votable proposal — submitting never auto-activates a vote). No signing, treasury access, or burn-execution capability exists anywhere in this module.",
+    category: C.GOVERNANCE,
+    status: S.LIVE,
+    progress: 100,
+    route: "/governance/",
+    docs: [
+      { label: "docs/governance-v1.md", url: "https://github.com/LewSales/mole-gaurd/blob/main/docs/governance-v1.md" },
+      { label: "docs/governance-v1.1-hardening.md", url: "https://github.com/LewSales/mole-gaurd/blob/main/docs/governance-v1.1-hardening.md" },
+      { label: "docs/governance-submission-review-workflow.md", url: "https://github.com/LewSales/mole-gaurd/blob/main/docs/governance-submission-review-workflow.md" },
+    ],
+    roadmapPhase: 5,
+    roadmapItem: "Governance Module v1",
+    launchDate: "2026-07-09",
+    lastVerifiedIso: VERIFIED_2026_07_12,
+    publicVisibility: true,
+    mobileSupport: true,
+    discordEquivalent: "Discussion in Discord before each vote opens",
+    relatedModules: ["dashboard", "burn-center", "community-events"],
+    evidence: [
+      "src/mole/governanceData.js", "src/mole/governanceStore.js", "src/mole/governanceSnapshot.js",
+      "src/mole/governanceSubmissions.js", "test/mole/governanceSnapshot.test.mjs",
+      "test/mole/governanceSubmissions.test.mjs", "test/mole/governanceSubmissionsRoutes.test.mjs",
+      "test/mole/governanceRpcFailure.test.mjs",
+    ],
+    limitations: "No full chain-wide historical holder snapshot (only a per-proposal first-check lock-in). No maintainer review UI yet for the submission queue (API-only). No on-chain execution automation, by design.",
+    ongoingOperation: true,
+    sortOrder: 300,
+    icon: "🗳️",
+    meta: {
+      eligibilitySnapshots: "live",
+      proposalSubmissionQueue: "live",
+      v11Hardening: "complete",
+    },
+  },
+
+  // ── Deferred / Future Work ──────────────────────────────────────────────
+  {
+    id: "cross-chain-bridge",
+    title: "Cross-Chain Bridge",
+    shortDescription: "Not built. Deferred — no accepted Product Lead decision has removed it from scope.",
+    fullDescription: "Named in the original Phase 5 roadmap alongside Governance. No implementation exists anywhere in this repository. Deferred pending a future scoping decision — this registry does not claim it is complete, in progress, or removed from scope, since no such decision has been recorded.",
+    category: C.DEFERRED_FUTURE,
+    status: S.DEFERRED,
+    progress: null,
+    route: null,
+    docs: [],
+    roadmapPhase: 5,
+    roadmapItem: "Cross-Chain Bridge",
+    launchDate: null,
+    lastVerifiedIso: VERIFIED_2026_07_12,
+    publicVisibility: true,
+    mobileSupport: false,
+    discordEquivalent: null,
+    relatedModules: [],
+    evidence: [],
+    limitations: "No implementation exists. Not started.",
+    ongoingOperation: false,
+    sortOrder: 400,
+    icon: "🌉",
+  },
+  {
+    id: "platform-v2-enhancements",
+    title: "Platform v2 Enhancements",
+    shortDescription: "Advanced analytics and multi-language support — not started. No repository evidence of implementation.",
+    fullDescription: "Grouped placeholder for post-v1 platform enhancements named in the original roadmap, specifically advanced analytics/heatmaps and multi-language support. Neither has any implementation in this repository as of the last verification date.",
+    category: C.DEFERRED_FUTURE,
+    status: S.PLANNED,
+    progress: null,
+    route: null,
+    docs: [],
+    roadmapPhase: 5,
+    roadmapItem: "Platform v2 enhancements",
+    launchDate: null,
+    lastVerifiedIso: VERIFIED_2026_07_12,
+    publicVisibility: true,
+    mobileSupport: false,
+    discordEquivalent: null,
+    relatedModules: [],
+    evidence: [],
+    limitations: "Advanced analytics/heatmaps: not started. Multi-language support: not started.",
+    ongoingOperation: false,
+    sortOrder: 410,
+    icon: "📈",
+  },
+
+  // ── Historical (superseded original module concepts) ───────────────────
+  {
+    id: "utility-expansion-legacy",
+    title: "Utility Expansion (original concept)",
+    shortDescription: "Superseded — the real utility tools this envisioned now ship as Transparency Center, Burn Center, Events, and Partners.",
+    fullDescription: "An early, abstract \"module\" concept from before the platform's real feature set existed. What it described — dashboards, transparency tooling, integrations — has since shipped as concrete, individually-registered modules. Kept as a historical record, not an active roadmap item.",
+    category: C.HISTORICAL,
+    status: S.HISTORICAL,
+    progress: null,
+    route: "/modules/utility-expansion.html",
+    docs: [],
+    roadmapPhase: 4,
+    roadmapItem: "Platform v2 enhancements",
+    launchDate: null,
+    lastVerifiedIso: VERIFIED_2026_07_12,
+    publicVisibility: true,
+    mobileSupport: true,
+    discordEquivalent: null,
+    relatedModules: ["transparency-center", "burn-center", "community-events", "sponsors-partners"],
+    evidence: [],
+    limitations: "Superseded — see relatedModules for the real, shipped equivalents.",
+    ongoingOperation: false,
+    sortOrder: 500,
+    icon: "🧰",
+  },
+  {
+    id: "community-ops-legacy",
+    title: "Community Ops (original concept)",
+    shortDescription: "Superseded — the real coordination layer this envisioned now ships as Governance and Community Events.",
+    fullDescription: "An early, abstract \"module\" concept covering roles, verification, and community coordination. Its scope has since shipped concretely as Governance (structured decision-making) and Community Events (organized, scheduled activity). Kept as a historical record, not an active roadmap item.",
+    category: C.HISTORICAL,
+    status: S.HISTORICAL,
+    progress: null,
+    route: "/modules/community-ops.html",
+    docs: [],
+    roadmapPhase: 4,
+    roadmapItem: "Platform v2 enhancements",
+    launchDate: null,
+    lastVerifiedIso: VERIFIED_2026_07_12,
+    publicVisibility: true,
+    mobileSupport: true,
+    discordEquivalent: null,
+    relatedModules: ["governance", "community-events"],
+    evidence: [],
+    limitations: "Superseded — see relatedModules for the real, shipped equivalents.",
+    ongoingOperation: false,
+    sortOrder: 510,
+    icon: "🧩",
+  },
+];
+
+// ── Original roadmap reconciliation ─────────────────────────────────────
+// Every phase from the original #LewCrew roadmap, mapped item-by-item to
+// its real disposition. Deliberately NOT flattened into "100% complete" —
+// see docs/modules-system.md's "roadmap mapping" section.
+export const ROADMAP_ITEM_STATES = Object.freeze({
+  COMPLETE: "complete",
+  LIVE: "live",
+  ONGOING: "ongoing",
+  DEFERRED: "deferred",
+  REMOVED_FROM_SCOPE: "removed-from-scope",
+  NOT_STARTED: "not-started",
+});
+
+const R = ROADMAP_ITEM_STATES;
+
+export const ROADMAP_PHASES = [
+  {
+    phase: 1,
+    title: "Foundation & Tokenomics",
+    state: R.COMPLETE,
+    items: [
+      { label: "Whitepaper", state: R.COMPLETE, moduleId: "whitepaper" },
+      { label: "Community channels", state: R.COMPLETE, moduleId: null },
+      { label: "Token launch", state: R.COMPLETE, moduleId: null },
+      { label: "Initial listings", state: R.COMPLETE, moduleId: null },
+    ],
+  },
+  {
+    phase: 2,
+    title: "Core Infrastructure",
+    state: R.COMPLETE,
+    items: [
+      { label: "Liquidity pool", state: R.COMPLETE, moduleId: "faucet" },
+      { label: "Liquidity farm", state: R.COMPLETE, moduleId: null },
+      { label: "Locked supply", state: R.COMPLETE, moduleId: null },
+      { label: "Website", state: R.COMPLETE, moduleId: "core-infrastructure" },
+    ],
+  },
+  {
+    phase: 3,
+    title: "Platform Launch",
+    state: R.COMPLETE,
+    items: [
+      { label: "Full web platform", state: R.COMPLETE, moduleId: "core-infrastructure" },
+      { label: "Authentication", state: R.COMPLETE, moduleId: "unified-authentication" },
+      { label: "Trivia", state: R.COMPLETE, moduleId: "quiz" },
+      { label: "Leaderboards", state: R.COMPLETE, moduleId: "quiz" },
+      { label: "Dashboard", state: R.COMPLETE, moduleId: "dashboard" },
+      { label: "Quiz scores", state: R.COMPLETE, moduleId: "quiz" },
+      { label: "Token balances", state: R.COMPLETE, moduleId: "dashboard" },
+      { label: "Proof of Value visibility", state: R.COMPLETE, moduleId: "proof-of-value" },
+      { label: "Goal/progress tracking", state: R.COMPLETE, moduleId: "dashboard" },
+    ],
+  },
+  {
+    phase: 4,
+    title: "Engagement & Mechanism Roll-out",
+    state: R.COMPLETE,
+    items: [
+      { label: "Proof of Value full integration", state: R.COMPLETE, moduleId: "proof-of-value" },
+      { label: "Automated reward/redemption flow", state: R.COMPLETE, moduleId: "discord-web-parity" },
+      { label: "Mobile App Beta", state: R.LIVE, moduleId: "mobile-app-beta" },
+      { label: "Burn Program", state: R.LIVE, moduleId: "burn-center" },
+      { label: "Community events", state: R.LIVE, moduleId: "community-events" },
+      { label: "Partnerships", state: R.LIVE, moduleId: "sponsors-partners" },
+    ],
+  },
+  {
+    phase: 5,
+    title: "Governance & Beyond",
+    // Deliberately NOT "complete" — see items below. This is the phase the
+    // closeout spec explicitly warns against flattening.
+    state: R.ONGOING,
+    items: [
+      { label: "Governance Module v1", state: R.COMPLETE, moduleId: "governance" },
+      { label: "Cross-Chain Bridge", state: R.DEFERRED, moduleId: "cross-chain-bridge" },
+      { label: "Platform v2 enhancements", state: R.NOT_STARTED, moduleId: "platform-v2-enhancements" },
+      { label: "Ongoing PoV cycles and burns", state: R.ONGOING, moduleId: "burn-center" },
+    ],
+  },
+];
+
+// ── Pure validation (no storage, no network) ────────────────────────────
+export function validateModulesRegistry(modules = MODULES, roadmapPhases = ROADMAP_PHASES) {
+  const errors = [];
+
+  const seenIds = new Map();
+  const seenRoutes = new Map();
+
+  for (const m of modules) {
+    if (!m.id) { errors.push(`Module missing id: ${JSON.stringify(m.title)}`); continue; }
+    if (seenIds.has(m.id)) errors.push(`Duplicate module id: ${m.id}`);
+    seenIds.set(m.id, (seenIds.get(m.id) || 0) + 1);
+
+    if (m.route) {
+      if (seenRoutes.has(m.route)) {
+        errors.push(`Duplicate route "${m.route}" used by both ${seenRoutes.get(m.route)} and ${m.id}`);
+      } else {
+        seenRoutes.set(m.route, m.id);
+      }
+    }
+
+    if (!Object.values(MODULE_STATUSES).includes(m.status)) {
+      errors.push(`${m.id}: unsupported status "${m.status}"`);
+    }
+
+    if (m.progress != null) {
+      if (typeof m.progress !== "number" || m.progress < 0 || m.progress > 100) {
+        errors.push(`${m.id}: progress out of 0-100 range: ${m.progress}`);
+      }
+    }
+
+    if (m.status === MODULE_STATUSES.LIVE && !m.route) {
+      errors.push(`${m.id}: status is live but has no route`);
+    }
+
+    if (m.roadmapPhase == null) {
+      errors.push(`${m.id}: missing roadmapPhase`);
+    }
+
+    if (typeof m.title !== "string" || !m.title.trim()) {
+      errors.push(`${m.id}: missing title`);
+    }
+  }
+
+  // relatedModules must reference real, existing ids — a dangling reference
+  // usually means a module was renamed/removed and its cross-links weren't
+  // updated (exactly the kind of drift this registry exists to prevent).
+  for (const m of modules) {
+    for (const relatedId of m.relatedModules || []) {
+      if (!seenIds.has(relatedId)) {
+        errors.push(`${m.id}: relatedModules references unknown id "${relatedId}"`);
+      }
+    }
+  }
+
+  // Every module referenced from roadmapPhases.items must exist.
+  for (const phase of roadmapPhases) {
+    for (const item of phase.items) {
+      if (item.moduleId && !seenIds.has(item.moduleId)) {
+        errors.push(`Roadmap phase ${phase.phase} item "${item.label}" references unknown moduleId "${item.moduleId}"`);
+      }
+      if (!Object.values(ROADMAP_ITEM_STATES).includes(item.state)) {
+        errors.push(`Roadmap phase ${phase.phase} item "${item.label}": unsupported state "${item.state}"`);
+      }
+    }
+  }
+
+  return { ok: errors.length === 0, errors };
+}
+
+export function getModuleById(id, modules = MODULES) {
+  return modules.find((m) => m.id === id) || null;
+}
+
+export function countsByStatus(modules = MODULES) {
+  const counts = {};
+  for (const status of Object.values(MODULE_STATUSES)) counts[status] = 0;
+  for (const m of modules) counts[m.status] = (counts[m.status] || 0) + 1;
+  return counts;
+}
+
+export function getModulesStatusPayload(modules = MODULES, roadmapPhases = ROADMAP_PHASES) {
+  return {
+    registryVersion: "1.0.0",
+    generatedAt: new Date().toISOString(),
+    modules: [...modules].sort((a, b) => (a.sortOrder ?? 0) - (b.sortOrder ?? 0)),
+    roadmapPhases,
+    countsByStatus: countsByStatus(modules),
+  };
+}
