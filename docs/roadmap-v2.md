@@ -40,6 +40,15 @@ Direct continuation of the completion sprint above, in the same session — clos
 
 This still does **not** touch the Whitepaper's own §13 Roadmap table (Utility Expansion/Community Ops remain "Coming soon" — unrelated Version 2.4/2.5 items, not started). Not part of, and not a step toward, Governance, Cross-Chain Bridge, Community Burn Contributions, advanced analytics, multi-language support, or "Phase 5" — none of that was started this sprint.
 
+## Original #LewCrew roadmap — Phase 5, Governance Module v1 (2026-07-20)
+
+The original roadmap's next item after Phase 4: **"$WinLEW holders vote on feature proposals" / "$WinLEW holders vote on token-burn schedules."**
+
+- **Governance Module v1** — `/governance/`, `/governance/proposal/?id=<id>`, `src/mole/governanceData.js` + `src/mole/governanceStore.js`. One verified wallet = one vote, private individual choice / public aggregate results, server-verified eligibility (verified linked wallet + ≥1 WinLEW), explicit governance modes (advisory / community-approved / maintainer-ratified / binding-within-defined-policy) on every proposal. **No vote executes a treasury or burn transaction by itself** — a passed proposal moves to maintainer safety review, then a separately, manually authorized action, with public execution evidence recorded afterward. See `docs/governance-v1.md` for the full rules and `docs/governance-proposal-template.md` for how to publish a new proposal.
+- Seeded with exactly one real record at launch (the Governance Launch milestone itself, informational) — no fabricated voting history.
+- Not added to `/modules/` — `src/public/modules/index.html` remains untracked/pre-existing dirty worktree state (consistent with every prior sprint this project), and no existing tracked module page (Core Infrastructure, Games & Trivia, Proof of Value Engine, Quests & Progression, Utility Expansion, Community Ops) is an honest fit for Governance's actual scope. Site-wide nav integration was done instead.
+- This does **not** touch the Whitepaper's own §13 Roadmap table, matching the precedent already set for Burn/Partners/Events.
+
 ---
 
 ## Original brief (verbatim)
