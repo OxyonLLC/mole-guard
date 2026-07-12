@@ -27,6 +27,8 @@ const PAGES = [
   { path: '/faucet/', label: 'Faucet' },
   { path: '/whitepaper/', label: 'Whitepaper' },
   { path: '/transparency/', label: 'Transparency Center' },
+  { path: '/burn/', label: 'Burn Center' },
+  { path: '/partners/', label: 'Sponsors & Partners' },
   { path: '/verify/', label: 'Verify' },
   { path: '/verify/profile.html', label: 'Dashboard (evolved from Profile, Version 2.2)' },
   { path: '/discord-bots/', label: 'Discord Bots hub' },
