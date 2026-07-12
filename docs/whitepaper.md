@@ -24,10 +24,10 @@ WinLEW's features were not planned in a single design document and then built in
 5. **Games** — browser-based mini-games (DigLEW, Pac-Mole, Root Glide, Burrow Blaster, Grub Drop) at the Mole Hub, extending "play to earn small amounts" beyond trivia.
 6. **Wallet Verification** — a linked-roles flow (`/mole link`) so a Discord identity and a Solana wallet can be cryptographically tied together, unlocking holder-tier roles and letting the faucet/quiz/games pay the right person.
 7. **Web Platform** — the same faucet and quiz mechanics, rebuilt as first-party website pages (`/faucet/`, `/quiz/`) sharing the exact same cooldowns, points, and eligibility rules as their Discord counterparts, so a claim or a quiz answer counts the same regardless of where it happened.
-8. **Dashboard (in progress)** — today, "your stats" is spread across a profile page, the quiz leaderboard's "your standings" card, and a wallet balance chip in the nav. A single unified dashboard view is a known gap, not a finished feature — see §11 and the Roadmap.
-9. **Proof of Value** — the philosophy that ties all of the above together: rewards should track participation, consistency, and contribution — not wallet size. This is described honestly as a direction the project is building *toward*, with guardrails (anti-farm checks, reward throttles, holder-balance floors) already in place and a dedicated "Proof of Value Engine" still in active calibration (see Roadmap, Phase 2).
+8. **Dashboard** — a single unified dashboard now exists at [/verify/profile.html](/verify/profile.html): wallet identity, verification, live holdings, Proof of Value, quiz, faucet, and game activity in one place, reusing the same shared authentication as everywhere else on the site rather than a second login. See §11.
+9. **Proof of Value** — the philosophy that ties all of the above together: rewards should track participation, consistency, and contribution — not wallet size. A Proof of Value engine is live: a single 0–100 score, balanced across Quiz, Faucet, Games, and Wallet Verification with a small streak bonus, shown on the Dashboard alongside real-data milestones and a weekly activity summary. See §11.
 
-This whitepaper is being published at a point where most of the above is live and working, one piece (the treasury, see §5) is in the process of becoming publicly visible, and the unified dashboard/authentication experience is under active development.
+This whitepaper is being published at a point where the great majority of the above is live and working: the Transparency Center (§5) is public, and the unified dashboard and Proof of Value engine described above are both live. What remains unbuilt is the broader quests/seasonal-ladder/skill-bracket layer described in the Roadmap (§13) — genuinely locked, not yet started.
 
 ## 3. Tokenomics
 
@@ -133,7 +133,7 @@ Security is an ongoing practice, not a one-time claim. This section will be upda
 
 Everything above is in service of one idea: **rewards should track participation, consistency, and contribution — not the size of your wallet.** A large holder and a small holder answering the same quiz question correctly earn the same points for that answer. A faucet claim is the same claim whether it comes from Discord or the website. This is why WinLEW is not organized around trading mechanics — it's organized around things people actually do.
 
-This is also, honestly, a work in progress. The dedicated "Proof of Value Engine" (contribution-signal tracking, calibrated reward logic, more sophisticated anti-farm detection) is still in active development — see the Roadmap below. What exists today is the foundation it will build on: the faucet, quiz, and games already track participation and already resist trivial farming, but the more advanced scoring and progression systems (quests, streaks, seasonal ladders) are not live yet.
+The "Proof of Value Engine" is live: a unified 0–100 score computed from Quiz, Faucet, Games, and Wallet Verification (balanced ~25% weight each, plus a small streak bonus), shown on the Dashboard with a full component breakdown, real-data milestones, a faucet claim streak, and a weekly activity summary — see [/verify/profile.html](/verify/profile.html). What's genuinely still unbuilt is the broader quests/seasonal-ladder/skill-bracket layer described in the Roadmap below — that remains locked, not staged or in progress.
 
 ## 12. Community-First Development
 
@@ -146,9 +146,9 @@ WinLEW's public roadmap (visible at [winlew.co/#roadmap](https://winlew.co/#what
 | Phase | Focus | Status |
 |---|---|---|
 | **Phase 1 — Foundation & Tokenomics** | Core site, link hub, live market stats, verified contract/pool references | **Live** |
-| **Phase 2 — Core Infrastructure / Proof of Value Engine** | Contribution-signal tracking, reward-logic calibration, anti-farm guardrails, transparency logs | **In build** |
-| **Phase 3 — Engagement & Mechanism Rollout** | Games & Trivia Layer (**live**); Quests, streaks, seasonal ladders, skill brackets (**locked / staged rollout**) | **Partially live** |
-| **Phase 4 — Expansion & Sustainability** | Utility Expansion (dashboards, automation, integrations); Community Ops (events, coordination tooling) | **Coming soon** |
+| **Phase 2 — Core Infrastructure / Proof of Value Engine** | Contribution-signal tracking, unified Proof of Value score, transparency logs, unified Dashboard | **Live** |
+| **Phase 3 — Engagement & Mechanism Rollout** | Games & Trivia Layer (**live**); milestone/streak/weekly-activity visibility (**live**); seasonal ladders, skill brackets (**locked / staged rollout**) | **Partially live** |
+| **Phase 4 — Expansion & Sustainability** | Utility Expansion (automation, integrations); Community Ops (events, coordination tooling) | **Coming soon** |
 
 Separately, this document and the accompanying engineering work track three additional near-term milestones that don't change token mechanics but materially affect the platform experience:
 

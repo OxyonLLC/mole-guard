@@ -139,6 +139,19 @@ for (const viewport of VIEWPORTS) {
         try {
           await page.goto(baseUrl + pagePath, { waitUntil: 'networkidle' });
 
+          // Catches the class of bug found in the platform completeness
+          // audit: a wide table (or any other unconstrained-width content)
+          // silently making the whole PAGE scroll sideways on mobile,
+          // rather than just the offending element scrolling within its
+          // own container. scrollWidth still reports pre-clip content size
+          // even once overflow-x:hidden is applied (that's how the DOM API
+          // works), so this only catches genuinely-unclipped overflow —
+          // exactly the case that's a real user-visible bug.
+          const overflowsHorizontally = await page.evaluate(
+            () => document.documentElement.scrollWidth > document.documentElement.clientWidth + 2
+          );
+          assert.equal(overflowsHorizontally, false, `${pagePath} must not cause horizontal page scroll at ${viewport.width}px (found scrollWidth > clientWidth)`);
+
           const toggleCount = await page.locator('.navToggle').count();
           assert.equal(toggleCount, 1, 'exactly one .navToggle button must exist');
           const toggle = page.locator('.navToggle').first();

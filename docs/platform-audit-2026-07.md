@@ -1,0 +1,42 @@
+# Platform Completeness Audit — July 2026
+
+Date: 2026-07-15
+Scope: a full inspection of every reachable page/module/feature on the live WinLEW platform, ahead of starting Version 2.4. Not a new roadmap item — no new features, no placeholders, no redesign. Only genuinely incomplete/inaccurate things on already-shipped pages were fixed; everything else is documented here for a deliberate decision later.
+
+## Method
+
+Every real, reachable HTML entry point under `src/public/` (`/`, `/verify/`, `/verify/profile.html`, `/mole-hub/`, `/quiz/`, `/faucet/`, `/whitepaper/`, `/transparency/`, all `/discord-bots/` pages, the 6 linked `/modules/*.html` pages, `/health/`, `/winlew-forge/`) was loaded with a real headless browser at both 1440px and 390px, checking console errors, unexpected 404s, nav consistency, and horizontal overflow. Every internal link was crawled. The Whitepaper's content was checked against what has actually shipped this session (2.1–2.3). The full `src/public/` tree was grepped for stale copy, `TODO`/`FIXME`/placeholder text, and duplicate wallet-connect implementations.
+
+## Fixed (genuine incomplete implementations / inaccuracies on live pages)
+
+1. **Whitepaper caused real horizontal page-scroll on mobile.** The §5 Ecosystem Architecture table (added this session) had no width constraint, forcing the whole page — not just the table — to scroll sideways at 390px (`scrollWidth` 527px against a 390px viewport). Fixed by wrapping all three whitepaper tables in a `.tableWrap` scroll container (table content stays fully accessible via its own horizontal scroll) plus `overflow-x:hidden` on `html`/`body` as the actual root-scroller safety net (`overflow-x:hidden` on `body` alone doesn't stop `<html>`-level page scroll — confirmed by testing, not assumed). Verified: the page can no longer be scrolled sideways at all, the table content remains fully reachable via internal scroll, zero console errors. A regression test was added to `test/nav/site-nav.e2e.test.mjs` (a `scrollWidth`-based check, now run for every page at every viewport) so this class of bug can't silently ship again.
+
+2. **The Whitepaper described Proof of Value and the Dashboard as unbuilt, though both fully shipped this session.** §2 items 8–9 called the Dashboard "in progress... a known gap, not a finished feature" and Proof of Value "a direction the project is building *toward*... still in active calibration." §11 called the Proof of Value Engine "still in active development." §13's Roadmap table listed Phase 2 as "In build" and Phase 4 as including "dashboards... Coming soon." All of these were factually wrong as of Version 2.2/2.3. Updated the specific passages (in `src/public/whitepaper/index.html`, `docs/whitepaper.md`, and `src/public/whitepaper/whitepaper.md` — kept in sync, as they already were) to describe what's actually live, while keeping the honest "quests/seasonal-ladders/skill-brackets are still genuinely locked" framing intact where it's still true.
+
+3. **The homepage's Proof of Value roadmap card, and the Proof of Value module page, both still showed "WARMING"/"IN BUILD"/46% progress.** Both are live, user-facing status indicators showing false information about a fully-shipped feature — not just stale prose, but an incorrect UI state. Updated both to "LIVE"/100%, using the exact same `statusBadge.online`/`module active` styling the platform already uses for its other shipped modules (Foundation, Games & Trivia) — no new visual pattern introduced. Updated the accompanying feature-list bullets to describe what actually shipped (unified score, Dashboard, milestones, weekly summary) rather than what was originally planned.
+
+4. **`/health/` and `/winlew-forge/` had a stale, incomplete nav pill list.** Both were missing Faucet, Whitepaper, and Transparency — three pills every other real page on the site carries (they simply weren't included in the earlier session-wide nav retrofit). Added the three missing pills to both, matching the exact standard list/order used everywhere else. The `📊 Dashboard` chip was already present and correct on both. **`/health/`'s fix is committed; `/winlew-forge/`'s is not** — that file has the exact same pre-existing, unrelated whole-file whitespace/line-ending diff already sitting in the working tree that `discord-bots/index.html` had in Version 2.2 (confirmed via `git diff`: ~305 lines changed for a 3-line pill addition). Per this project's staging rules, a fix tangled inside a large unrelated pre-existing diff isn't cleanly committable — the working-tree file has the correct nav, but it isn't part of this commit. Flagging this explicitly rather than silently dropping it.
+
+All four fixes were validated together: full test suite 191/191 passing (including the new overflow regression check across every page/viewport), and the nav e2e Playwright suite passing at 390/768/1440px with zero console errors.
+
+## Documented, not fixed (technical debt / dead code — a cleanup decision, not an "incomplete implementation")
+
+These are real findings, but none of them are reachable by a live user, and removing them is a destructive action (file deletion) that goes beyond "fix a genuine incomplete implementation" into a cleanup decision this document is deliberately leaving for you:
+
+- **Orphaned duplicate/legacy files under `verify/` and `discord-bots/`**, confirmed via exact-path grep to have zero inbound references from any live page: `src/public/discord-bots/link.js` (a duplicate of `verify/link.js`'s wallet-linking logic), `src/public/verify/verify.html`, `src/public/verify/terms.html`, `src/public/verify/link-old.js`, `src/public/verify/index-old.html`, `src/public/verify/index-New-OLD.html`. Same class of leftover the Version 1 Unified Authentication cleanup already removed one instance of (`src/public/link.js`) — these were missed at the time.
+- **`src/public/discord-bots/bothub.html`** — orphaned (zero inbound references) and contains a broken template artifact: the literal string `class="btn ".strip()` appears four times, a Python `.strip()` call that was never actually templated out. Also uses a different color scheme than the rest of the site. Not reachable by any real user, but it's a genuinely broken file sitting in the deployed tree.
+- **Three fully unlinked sub-trees**: `src/public/gaming-hub/`, `src/public/wallet/`, `src/public/trenchcraft/`. Not reachable from the homepage, nav, or any other real page — confirmed via full-site grep (the only inbound references found are from within the orphaned cluster itself, e.g. `modules/index.html` → `gaming-hub/`, neither of which is itself reachable). `gaming-hub/old-index.html`'s filename suggests abandoned/superseded build output rather than in-progress work.
+- **`/modules/quests-progression.html`** is mildly stale (not urgent): it's labeled "LOCKED," which is still accurate for its broad vision (seasonal ladders, XP, skill brackets), but a real subset of what it describes — milestone/streak visibility — did ship via 2.2/2.3. Worth a copy pass whenever that page is next touched; not worth a dedicated edit today.
+
+## Confirmed clean (checked, nothing found)
+
+- No third, undocumented wallet-connect implementation — only the two already-documented, deliberate exceptions from `docs/unified-authentication.md` (Mole Hub's local `walletLogin`, Verify's `link.js` OAuth-linking flow) plus the dead duplicate noted above (never live, not a parallel flow).
+- No orphaned backend API route in `src/mole/web.js` — every route has a real frontend caller.
+- Every other real, reachable page (`/`, `/verify/`, `/verify/profile.html`, `/mole-hub/`, `/quiz/`, `/faucet/`, `/transparency/`, all Discord Bots policy pages, `/modules/core-infrastructure.html`, `/modules/games-trivia.html`, `/modules/utility-expansion.html`, `/modules/community-ops.html`) — zero console errors, zero unexpected 404s, no overflow, correct nav and Dashboard chip, at both 1440px and 390px.
+- `src/public/modules/index.html` was not flagged — it's deliberately unlinked per explicit earlier instruction, not a defect.
+
+## Files changed
+
+Committed: `src/public/whitepaper/index.html`, `docs/whitepaper.md`, `src/public/whitepaper/whitepaper.md`, `src/public/modules/proof-of-value-engine.html`, `src/public/index.html`, `src/public/health/index.html`, `test/nav/site-nav.e2e.test.mjs`.
+
+Not committed (working tree only — see finding 4): `src/public/winlew-forge/index.html`.

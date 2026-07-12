@@ -12,6 +12,10 @@
   <link rel="icon" type="image/x-icon" href="/images/favicon.ico" />
   <link rel="stylesheet" href="/assets/nav.css" />
   <style>
+    /* The root scroller for the whole document is <html>, not <body> —
+       overflow-x:hidden on body alone doesn't stop the page itself from
+       being draggable/scrollable sideways on mobile, so both need it. */
+    html { overflow-x: hidden; }
     body {
       font-family: system-ui, -apple-system, Segoe UI, Roboto, Arial, sans-serif;
       background: radial-gradient(circle at top, #20120c, #130b08 70%);
@@ -20,6 +24,10 @@
       max-width: 900px;
       margin: auto;
       line-height: 1.7;
+      /* Wide tables scroll within their own .tableWrap container (see
+         above); this is the safety net so the PAGE itself never gains a
+         horizontal scrollbar on mobile even if something else runs wide. */
+      overflow-x: hidden;
     }
     h1, h2, h3 { color: #e7c18f; margin-bottom: 8px; }
     h1 { font-size: clamp(30px, 5vw, 44px); margin-top: 0; }
@@ -38,6 +46,11 @@
     }
     .muted { opacity: 0.85; }
     ul, ol { margin-top: 10px; padding-left: 20px; }
+    /* Wide tables (§3, §5, §13) were forcing the whole page to scroll
+       horizontally on mobile instead of just the table — the table itself
+       now scrolls within its own container. */
+    .tableWrap { overflow-x: auto; -webkit-overflow-scrolling: touch; margin-top: 12px; }
+    .tableWrap table { margin-top: 0; }
     table { width: 100%; border-collapse: collapse; margin-top: 12px; font-size: 14px; }
     th, td { text-align: left; padding: 8px 10px; border-bottom: 1px solid #4e3624; vertical-align: top; }
     th { color: #e7c18f; font-size: 12px; text-transform: uppercase; letter-spacing: 0.4px; }
@@ -141,15 +154,15 @@
     <li><strong>Games</strong> — browser-based mini-games (DigLEW, Pac-Mole, Root Glide, Burrow Blaster, Grub Drop) at the Mole Hub, extending "play to earn small amounts" beyond trivia.</li>
     <li><strong>Wallet Verification</strong> — a linked-roles flow (<code>/mole link</code>) so a Discord identity and a Solana wallet can be cryptographically tied together, unlocking holder-tier roles and letting the faucet/quiz/games pay the right person.</li>
     <li><strong>Web Platform</strong> — the same faucet and quiz mechanics, rebuilt as first-party website pages (<a href="/faucet/">/faucet/</a>, <a href="/quiz/">/quiz/</a>) sharing the exact same cooldowns, points, and eligibility rules as their Discord counterparts, so a claim or a quiz answer counts the same regardless of where it happened.</li>
-    <li><strong>Dashboard (in progress)</strong> — today, "your stats" is spread across a profile page, the quiz leaderboard's "your standings" card, and a wallet balance chip in the nav. A single unified dashboard view is a known gap, not a finished feature — see §11 and the Roadmap.</li>
-    <li><strong>Proof of Value</strong> — the philosophy that ties all of the above together: rewards should track participation, consistency, and contribution — not wallet size. This is described honestly as a direction the project is building <em>toward</em>, with guardrails (anti-farm checks, reward throttles, holder-balance floors) already in place and a dedicated "Proof of Value Engine" still in active calibration (see Roadmap, Phase 2).</li>
+    <li><strong>Dashboard</strong> — a single unified dashboard now exists at <a href="/verify/profile.html">/verify/profile.html</a>: wallet identity, verification, live holdings, Proof of Value, quiz, faucet, and game activity in one place, reusing the same shared authentication as everywhere else on the site rather than a second login. See §11.</li>
+    <li><strong>Proof of Value</strong> — the philosophy that ties all of the above together: rewards should track participation, consistency, and contribution — not wallet size. A Proof of Value engine is live: a single 0–100 score, balanced across Quiz, Faucet, Games, and Wallet Verification with a small streak bonus, shown on the Dashboard alongside real-data milestones and a weekly activity summary. See §11.</li>
   </ol>
-  <p class="muted">This whitepaper is being published at a point where most of the above is live and working, one piece (the treasury, §5) is in the process of becoming publicly visible, and the unified dashboard/authentication experience is under active development.</p>
+  <p class="muted">This whitepaper is being published at a point where the great majority of the above is live and working: the Transparency Center (§5) is public, and the unified dashboard and Proof of Value engine described above are both live. What remains unbuilt is the broader quests/seasonal-ladder/skill-bracket layer described in the Roadmap (§13) — genuinely locked, not yet started.</p>
 </div>
 
 <div class="box" id="tokenomics">
   <h2>3. Tokenomics</h2>
-  <table>
+  <div class="tableWrap"><table>
     <tr><th>Property</th><th>Value</th></tr>
     <tr><td>Token</td><td>$WinLEW</td></tr>
     <tr><td>Network</td><td>Solana (SPL Token)</td></tr>
@@ -158,7 +171,7 @@
     <tr><td>Total supply</td><td>987,799,895.13425 $WinLEW</td></tr>
     <tr><td>Mint authority</td><td>None (renounced — no further tokens can ever be minted)</td></tr>
     <tr><td>Freeze authority</td><td>None</td></tr>
-  </table>
+  </table></div>
   <p class="muted">These figures are read directly from the mint account on Solana mainnet, not asserted here as static text. Verify independently:
     <a href="https://solscan.io/token/DnrcdQVH7fdbmm4EyD7LjT9mNNozF5HuWMeKcpvjpump" target="_blank" rel="noreferrer">Solscan</a> ·
     <a href="https://dexscreener.com/solana/h3hoytv5tg6a2uzqsjhncidgwcwx4h3kdnewfjmlmgfg" target="_blank" rel="noreferrer">DexScreener</a> ·
@@ -188,7 +201,7 @@
 <div class="box" id="treasury">
   <h2>5. Ecosystem Architecture: Liquidity, Locks, and Reserves</h2>
   <p>WinLEW is not held in one wallet. Earlier drafts of this document described a single "treasury" — that framing was inaccurate and has been corrected. In reality, supply is distributed across several distinct, independently-verifiable on-chain components, each with a different job. All of them are documented — with live balances read directly from Solana, not typed in as static numbers — at <strong><a href="/transparency/">/transparency/</a></strong>, this project's Transparency Center.</p>
-  <table>
+  <div class="tableWrap"><table>
     <tr><th>Component</th><th>Purpose</th><th>Mechanism</th></tr>
     <tr><td><strong>Liquidity</strong> (Raydium pool <code>5nTz4…92Lx</code>)</td><td>Lets anyone buy or sell $WinLEW on-chain, no centralized order book</td><td>Standard Raydium CPMM pool</td></tr>
     <tr><td><strong>50M Token Lock</strong></td><td>Long-term supply lock</td><td>Jupiter Lock — vests 10M/year, Apr 25 2025 → Apr 24 2030</td></tr>
@@ -198,7 +211,7 @@
     <tr><td><strong>Faucet Reserve (Web)</strong> (<code>GFxz4…EhAp</code>, <code>winlew.sol</code>)</td><td>Funds daily website faucet claims (§6)</td><td>Standard wallet</td></tr>
     <tr><td><strong>Discord Faucet Reserve</strong> (<code>FcEtZ…PPjE</code>, <code>diglew.sol</code>)</td><td>Funds rewards distributed through the Discord Faucet Bot — a separate reserve from the website faucet. Currently also the signer that pays out quiz and game rewards.</td><td>Standard wallet</td></tr>
     <tr><td><strong>Developer Reserve</strong> (<code>D6d5b…FRkZ</code>)</td><td>Development and ecosystem funding</td><td>Standard wallet</td></tr>
-  </table>
+  </table></div>
   <p class="muted" style="margin-top:12px;">Every address above was independently verified against Solana mainnet (two RPC providers) before being published here or on the Transparency Center — including confirming each lock's actual on-chain balance matches its stated amount (the 50M and 15M locks resolve to token accounts holding exactly 50,000,000 and 15,000,000 $WinLEW respectively; the Streamflow contract resolves to ~22.07M).</p>
   <div class="status-note"><strong>Public accountability.</strong> The point of documenting all of this by address, not just by category, is that none of it has to be taken on faith. Every row above links to Solscan on the Transparency Center; anyone can independently confirm balances, lock schedules, and transaction history themselves.</div>
   <p class="muted" style="margin-top:12px;"><strong>On historical figures.</strong> The tokenomics graphic communicated at launch represents the original allocation and is preserved as historical documentation rather than edited retroactively (§3, §13). Allocations have evolved since — the components above reflect the current, real state. Where the two differ, this document says so rather than quietly reconciling them.</p>
@@ -254,7 +267,7 @@
 <div class="box" id="pov">
   <h2>11. Proof of Value — The Community Philosophy</h2>
   <p>Everything above is in service of one idea: <strong>rewards should track participation, consistency, and contribution — not the size of your wallet.</strong> A large holder and a small holder answering the same quiz question correctly earn the same points for that answer. A faucet claim is the same claim whether it comes from Discord or the website. This is why WinLEW is not organized around trading mechanics — it's organized around things people actually do.</p>
-  <p>This is also, honestly, a work in progress. The dedicated "Proof of Value Engine" (contribution-signal tracking, calibrated reward logic, more sophisticated anti-farm detection) is still in active development — see the Roadmap below. What exists today is the foundation it will build on: the faucet, quiz, and games already track participation and already resist trivial farming, but the more advanced scoring and progression systems (quests, streaks, seasonal ladders) are not live yet.</p>
+  <p>The "Proof of Value Engine" is live: a unified 0–100 score computed from Quiz, Faucet, Games, and Wallet Verification (balanced ~25% weight each, plus a small streak bonus), shown on the Dashboard with a full component breakdown, real-data milestones, a faucet claim streak, and a weekly activity summary — see <a href="/verify/profile.html">/verify/profile.html</a>. What's genuinely still unbuilt is the broader quests/seasonal-ladder/skill-bracket layer described in the Roadmap below — that remains locked, not staged or in progress.</p>
 </div>
 
 <div class="box" id="community">
@@ -265,13 +278,13 @@
 <div class="box" id="roadmap">
   <h2>13. Roadmap</h2>
   <p>WinLEW's public roadmap (visible on the <a href="/#roadmap">homepage</a>) is organized into four phases:</p>
-  <table>
+  <div class="tableWrap"><table>
     <tr><th>Phase</th><th>Focus</th><th>Status</th></tr>
     <tr><td><strong>Phase 1 — Foundation &amp; Tokenomics</strong></td><td>Core site, link hub, live market stats, verified contract/pool references</td><td>Live</td></tr>
-    <tr><td><strong>Phase 2 — Core Infrastructure / Proof of Value Engine</strong></td><td>Contribution-signal tracking, reward-logic calibration, anti-farm guardrails, transparency logs</td><td>In build</td></tr>
-    <tr><td><strong>Phase 3 — Engagement &amp; Mechanism Rollout</strong></td><td>Games &amp; Trivia Layer (live); Quests, streaks, seasonal ladders, skill brackets (locked / staged rollout)</td><td>Partially live</td></tr>
-    <tr><td><strong>Phase 4 — Expansion &amp; Sustainability</strong></td><td>Utility Expansion (dashboards, automation, integrations); Community Ops (events, coordination tooling)</td><td>Coming soon</td></tr>
-  </table>
+    <tr><td><strong>Phase 2 — Core Infrastructure / Proof of Value Engine</strong></td><td>Contribution-signal tracking, unified Proof of Value score, transparency logs, unified Dashboard</td><td>Live</td></tr>
+    <tr><td><strong>Phase 3 — Engagement &amp; Mechanism Rollout</strong></td><td>Games &amp; Trivia Layer (live); milestone/streak/weekly-activity visibility (live); seasonal ladders, skill brackets (locked / staged rollout)</td><td>Partially live</td></tr>
+    <tr><td><strong>Phase 4 — Expansion &amp; Sustainability</strong></td><td>Utility Expansion (automation, integrations); Community Ops (events, coordination tooling)</td><td>Coming soon</td></tr>
+  </table></div>
   <p>Separately, this document and the accompanying engineering work track three additional near-term milestones that don't change token mechanics but materially affect the platform experience:</p>
   <ol>
     <li><strong>This whitepaper</strong> — the definitive public description of the project (this document).</li>
