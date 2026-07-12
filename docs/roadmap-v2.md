@@ -9,6 +9,19 @@ Status: **2.1, 2.2, and 2.3 complete, tested, committed, and pushed.** Version 1
 
 This document preserves the Version 2 roadmap brief verbatim. It sets mission, principles, and five planned sub-releases (2.1–2.5); it does not by itself specify what to build first or how deep to go on any one item — that will be tracked as each sub-release is actually scoped and started.
 
+## Original #LewCrew roadmap — Phase 4 completion sprint (2026-07-16)
+
+Separate from the Version 2 sub-releases above — this work belongs to the **original roadmap's Phase 4 wording** ("bring information that exists across Discord, X posts, blockchain explorers, and old announcements onto WinLEW.co as a permanent, verifiable record"), not to Version 2.4/2.5, which remain not started and are unrelated to this sprint.
+
+Completed, tested, committed, and pushed:
+
+- **Burn Program / Burn Center** — `/burn/`, `src/mole/burnEvents.js` (commit `f5bae5d`). Both known burn transactions independently re-verified on-chain; the burn wallet's complete transaction history was reconstructed to confirm no additional burn exists beyond the two known ones. See `docs/burn-program.md`.
+- **Sponsors & Partners** — `/partners/` (`/sponsors/` redirects here), `src/mole/partnersData.js` (commit `50cb4ea`). Initial 2BRZ record, evidence-based, deliberately not marked active. See `docs/sponsors-and-partners.md`.
+- **Discord-to-Web migration matrix** — a complete inventory of every Discord bot command/workflow cross-referenced against the website (commit `29afea4`). One confirmed gap (quiz point redemption) documented, not implemented — see `docs/discord-to-web-migration.md` for why.
+- **Navigation integration** — Burn + Partners added to the standard site nav (commit `5b4cb85`).
+
+This does **not** change the Whitepaper's own §13 Roadmap table's Phase 4 definition (Utility Expansion, Community Ops — both still genuinely "Coming soon"); burn/partners/migration-parity are historical-transparency and participation-completeness work that sits alongside the phase structure, not inside it. Not part of, and not a step toward, Governance, Cross-Chain Bridge, Mobile App Beta, or "Phase 5" — none of that was started.
+
 ---
 
 ## Original brief (verbatim)
