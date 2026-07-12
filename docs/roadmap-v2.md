@@ -1,10 +1,11 @@
 # WinLEW Product Roadmap — Version 2
 
-Status: **2.1 and 2.2 complete, tested, committed, and pushed.** Version 1.0 (Phases 1–3: Foundation & Tokenomics, Core Infrastructure, Platform Launch) is archived — see `docs/roadmap-sprint-1-3.md`, which is not being modified going forward.
+Status: **2.1, 2.2, and 2.3 complete, tested, committed, and pushed.** Version 1.0 (Phases 1–3: Foundation & Tokenomics, Core Infrastructure, Platform Launch) is archived — see `docs/roadmap-sprint-1-3.md`, which is not being modified going forward.
 
 - **2.1 — Proof of Value**: `src/mole/proofOfValue.js` (commits `c240559`, `c0a3e81`). See its docs at `docs/proof-of-value.md`.
 - **2.2 — Unified User Dashboard**: `/verify/profile.html` evolved into the dashboard (commit `b8d6b7c`). See its docs at `docs/unified-dashboard.md`.
-- **2.3–2.5**: not started.
+- **2.3 — Participation Platform**: streak/weekly/tier-progress signals added to the Dashboard, reusing Proof of Value and milestone data (commit `649ec7b`). See its docs at `docs/participation-platform.md`.
+- **2.4–2.5**: not started.
 
 This document preserves the Version 2 roadmap brief verbatim. It sets mission, principles, and five planned sub-releases (2.1–2.5); it does not by itself specify what to build first or how deep to go on any one item — that will be tracked as each sub-release is actually scoped and started.
 
