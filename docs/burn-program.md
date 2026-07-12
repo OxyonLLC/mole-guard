@@ -82,6 +82,10 @@ Both supplied transaction signatures were independently fetched via `getTransact
 
 If a burn is announced but not yet executed, add it with `status: QUEUED` or `TRANSFERRED_TO_BURN_WALLET` instead — it will correctly show as "staged," not count toward verified progress, and not be presented as a completed burn.
 
+### 8a. Governance cross-link (added 2026-07-20)
+
+Governance Module v1 (`/governance/`, `docs/governance-v1.md`) can host `burn-program`-category proposals — the community can vote to recommend a burn's amount, source, and timing. **A passed vote never adds an entry to `BURN_EVENTS` by itself.** The process above (steps 1–4) still applies unchanged after a passed proposal: a maintainer independently verifies the real on-chain transaction and adds the event, exactly as before. A governance proposal's `executionEvidence` should link back to the resulting `BURN_EVENTS` entry / Burn Center record once that happens, closing the loop between the vote and the verified outcome.
+
 ## 9. August 1 benchmark
 
 Modeled as `BURN_BENCHMARK` in `src/mole/burnEvents.js` — an **annual project benchmark**, explicitly not a scheduled transaction with a committed amount. The Burn Center's timeline renders it in a visually distinct "Planned / Benchmark" category, separate from "Completed" events, so it can never be mistaken for a guaranteed transaction.

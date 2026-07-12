@@ -64,8 +64,13 @@ The page's framing was updated to reflect its new role — `<title>`, hero copy,
 | `faucet.registeredForAirdrops` | ✅ | ✅ | An intent flag, not timing/activity detail |
 | `milestones.items` | ✅ | ✅ | Derived booleans — badges are meant to be seen |
 | `recentActivity.items` | ✅ | ❌ | Explicitly listed as owner-only ("recent private activity") |
+| `governance` (added 2026-07-20, Governance Module v1) | ✅ | ❌ | `myVotes` inside it carries the owner's own private vote choices — `buildPublicProfilePayload()` never copies this key at all (omission, same pattern as `recentActivity`), not just a filtered subset |
 
 Nothing new exposes session tokens, Discord OAuth internals, challenge records, IPs, device identifiers, or internal error stack traces — `proofOfValue.error`/`milestones.error`/`recentActivity.error` (owner-only) carry only `err.message`, matching the pattern already established and accepted in Version 2.1.
+
+## 10. Governance summary (added 2026-07-20)
+
+`buildProfilePayload()` now also returns a `governance` field: `{ ok, eligible, eligibilityReason, activeCount, votableProposals, closingSoon, recentlyCompleted, myVotes }`. It's built by `buildGovernanceSnapshot()` plus a call to the shared `resolveGovernanceEligibility()` — the exact same function `/api/governance/*` uses, not a second implementation. Only a summary is shown on the Dashboard (per `docs/governance-v1.md`'s Deliverable 12 — "do not turn the Dashboard into the full Governance page"); the full proposal list, detail, and voting UI live at `/governance/`.
 
 ## 5. Failure handling
 
