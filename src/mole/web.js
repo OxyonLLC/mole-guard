@@ -33,6 +33,7 @@ import {
 import { getSplBalance, computeLewcrewFlags, getOwnerTokenSnapshot, getTokenAccountSnapshot, getProgramAccountSnapshot, getMintSnapshot } from "./solana.js";
 import { syncGuildRolesForUser } from "./guildRoles.js";
 import { recordRewardClaim, listRewardClaims, getRewardSummary, getRecentClaimStats, reassignClaims } from "./rewardHistory.js";
+import { getProofOfValueScore } from "./proofOfValue.js";
 import { validateRewardClaim, getRewardRulesConfig } from "./rewardRules.js";
 import { getProfilePrefsByUser, saveProfilePrefs } from "./profilePrefs.js";
 
@@ -349,6 +350,12 @@ function buildPublicProfilePayload(privatePayload = {}) {
       summary: games?.summary || { totalClaims: 0, totalPayout: 0, byGame: [] },
     },
     geoAgora,
+    // Score + tier only — the full per-component breakdown stays owner-only,
+    // same pattern as everything else on this public payload (aggregate
+    // numbers are fine to share, the underlying detail is not).
+    proofOfValue: privatePayload?.proofOfValue?.ok
+      ? { ok: true, score: privatePayload.proofOfValue.score, tier: privatePayload.proofOfValue.tier }
+      : { ok: false },
   };
 }
 
@@ -1126,6 +1133,13 @@ async function buildProfilePayload(appKey, discordUserId) {
   const gameSummary = await getRewardSummary(discordUserId);
   const quiz = buildQuizSnapshot(discordUserId);
   const geoAgora = emptyGeoAgoraSnapshot();
+  // Informational only (Version 2.1 Proof of Value) — never touches any
+  // payout-eligible field. Best-effort: a failure here must not break the
+  // rest of the profile page, so it degrades to `ok:false` instead of
+  // throwing (same honest-failure pattern as the Transparency Center).
+  const proofOfValue = await getProofOfValueScore(discordUserId)
+    .then((result) => ({ ok: true, ...result }))
+    .catch((err) => ({ ok: false, error: err?.message || String(err) }));
 
   const profile = {
     discordUserId: String(discordUserId),
@@ -1159,6 +1173,7 @@ async function buildProfilePayload(appKey, discordUserId) {
       summary: gameSummary,
     },
     geoAgora,
+    proofOfValue,
   };
 }
 

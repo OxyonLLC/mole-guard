@@ -54,6 +54,20 @@ function walletKey(wallet) {
   return `wallet:${String(wallet)}`;
 }
 
+// Shared by both backends' getClaimHistoryForUser — `claims` must already be
+// this user's claims only, ascending by createdAt.
+function summarizeClaimHistory(claims) {
+  const confirmed = claims.filter((c) => c.status === CLAIM_STATUSES.CONFIRMED);
+  return {
+    claims,
+    count: claims.length,
+    confirmedCount: confirmed.length,
+    firstClaimAt: claims.length ? claims[0].createdAt : null,
+    lastClaimAt: claims.length ? claims[claims.length - 1].createdAt : null,
+    lastConfirmedAt: confirmed.length ? confirmed[confirmed.length - 1].createdAt : null,
+  };
+}
+
 // ─────────────────────────── File-mode backend ─────────────────────────────
 
 function ensureDataDir() {
@@ -219,6 +233,17 @@ function fileGetStatusForKey(key) {
     nextEligibleAt: Number(lock.expiresAt),
     lastClaim: claim,
   };
+}
+
+function fileGetClaimHistoryForUser(discordUserId, limit = 500) {
+  const store = readStoreUnlocked();
+  const id = String(discordUserId);
+  const claims = Object.values(store.claims)
+    .filter((c) => String(c.discordUserId) === id)
+    .sort((a, b) => a.createdAt - b.createdAt)
+    .slice(-limit)
+    .map((c) => ({ ...c }));
+  return summarizeClaimHistory(claims);
 }
 
 function fileReleaseAdministratively(claimId, reason) {
@@ -430,6 +455,16 @@ async function mongoGetStatusForKey(key) {
   return { blocked: Number(lock.expiresAt) > now, nextEligibleAt: Number(lock.expiresAt), lastClaim: claim || null };
 }
 
+async function mongoGetClaimHistoryForUser(discordUserId, limit = 500) {
+  const cols = await getMongoCollections();
+  const claims = await cols.claims
+    .find({ discordUserId: String(discordUserId) })
+    .sort({ createdAt: 1 })
+    .limit(limit)
+    .toArray();
+  return summarizeClaimHistory(claims);
+}
+
 async function mongoReleaseAdministratively(claimId, reason) {
   const cols = await getMongoCollections();
   const claim = await cols.claims.findOne({ id: claimId });
@@ -563,6 +598,18 @@ export async function getStatusForUser(discordUserId) {
 export async function getStatusForWallet(wallet) {
   const key = walletKey(wallet);
   return isMongoEnabled() ? mongoGetStatusForKey(key) : fileGetStatusForKey(key);
+}
+
+/**
+ * Full claim history for one user, oldest-first (capped at `limit`), plus a
+ * summary (count, confirmedCount, first/last claim timestamps). Used by the
+ * Proof of Value engine to score faucet participation — no such aggregate
+ * existed before (the store only indexed by claim id and status).
+ */
+export async function getClaimHistoryForUser(discordUserId, limit = 500) {
+  return isMongoEnabled()
+    ? mongoGetClaimHistoryForUser(discordUserId, limit)
+    : fileGetClaimHistoryForUser(discordUserId, limit);
 }
 
 /** Admin recovery: force-clears both locks for a claim and marks it released. */

@@ -509,6 +509,58 @@ function renderGameSummary(summary = {}) {
 }
 
 
+const POV_COMPONENT_LABELS = {
+  quiz: "Quiz",
+  faucet: "Faucet",
+  games: "Games",
+  verification: "Wallet verification",
+};
+
+function renderProofOfValue(pov = {}) {
+  const scoreEl = $("povScore");
+  const tierEl = $("povTier");
+  const breakdownHost = $("povBreakdown");
+  const weightsHost = $("povWeights");
+
+  if (pov.ok === false) {
+    if (scoreEl) scoreEl.textContent = "—";
+    if (tierEl) tierEl.textContent = "Unavailable right now";
+    if (breakdownHost) breakdownHost.innerHTML = `<div class="muted">Proof of Value could not be calculated right now (${esc(pov.error || "unknown error")}). Try refreshing.</div>`;
+    if (weightsHost) weightsHost.innerHTML = "";
+    return;
+  }
+
+  if (scoreEl) scoreEl.textContent = fmt(pov.score ?? 0);
+  if (tierEl) tierEl.textContent = pov.tier || "—";
+
+  const breakdown = pov.breakdown || {};
+  if (breakdownHost) {
+    const rows = Object.keys(POV_COMPONENT_LABELS).map((key) => {
+      const part = breakdown[key] || {};
+      return `
+        <div class="kv">
+          <div class="muted">${esc(POV_COMPONENT_LABELS[key])}</div>
+          <div>${fmt(Math.round(part.subScore || 0))} / 100</div>
+        </div>
+      `;
+    }).join("");
+    const streakNote = pov.streakMultiplier && pov.streakMultiplier > 1
+      ? `<div class="help" style="margin-top:10px;">Streak bonus: ×${esc(String(pov.streakMultiplier))} from your current quiz answer streak.</div>`
+      : "";
+    breakdownHost.innerHTML = rows + streakNote;
+  }
+
+  if (weightsHost) {
+    const weights = pov.weights || {};
+    weightsHost.innerHTML = Object.keys(POV_COMPONENT_LABELS).map((key) => `
+      <div class="kv">
+        <div class="muted">${esc(POV_COMPONENT_LABELS[key])}</div>
+        <div>${Math.round((weights[key] || 0) * 100)}%</div>
+      </div>
+    `).join("");
+  }
+}
+
 function renderGeoAgora(geoAgora = {}) {
   const publicView = isPublicView();
   const heroBtn = $("geoAgoraHeroBtn");
@@ -615,6 +667,7 @@ function applyProfilePayload(payload) {
   renderQuizRecent(quiz);
   renderGameHistory(games.history || []);
   renderGameSummary(games.summary || {});
+  renderProofOfValue(payload?.proofOfValue || {});
   renderGeoAgora(payload?.geoAgora || {});
   persistWalletSnapshot(primaryWallet && primaryWallet !== "No linked wallet" ? primaryWallet : "");
   saveProfileCache(payload);

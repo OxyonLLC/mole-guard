@@ -1,0 +1,169 @@
+import { createRequire } from "module";
+import { getRewardSummary } from "./rewardHistory.js";
+import { getClaimHistoryForUser } from "../faucet/claimStore.js";
+import { getLinkedWalletRecord, getWalletVerificationStatus } from "./walletLink.js";
+
+const require = createRequire(import.meta.url);
+const quizDb = require("../quiz/db.js");
+
+// Version 2.1 — Proof of Value: a single, unified, INFORMATIONAL participation
+// score across Quiz, Faucet, Games, and Wallet Verification. Never touches any
+// payout-eligible field (quiz points/cycles, faucet claims, game payouts) —
+// it only reads them. Computed on read (no persisted/synced score field), so
+// it can never drift out of sync with the systems that feed it.
+//
+// Weighting confirmed balanced across all four inputs (~25% each), with a
+// small streak-based multiplier layered on top. Both are tunable constants
+// below, not hardcoded into the scoring logic itself.
+export const POV_WEIGHTS = Object.freeze({
+  quiz: 0.25,
+  faucet: 0.25,
+  games: 0.25,
+  verification: 0.25,
+});
+
+// Diminishing-returns caps: the value at which a component's sub-score hits
+// 100. Chosen from what "strong, sustained participation" looks like for
+// each system (faucet/games are cooldown- or round-gated, so their caps are
+// much smaller numbers than quiz points). Sqrt scaling means the first units
+// of participation matter most, and no one is hard-capped out of the score.
+const CAPS = Object.freeze({
+  quizLifetimePoints: 5000,
+  faucetConfirmedClaims: 30,
+  gameClaims: 50,
+});
+
+// Max bonus a streak can add on top of the base score, and how much streak
+// "credit" each consecutive correct answer is worth toward that cap.
+const STREAK_MAX_BONUS = 0.15;
+const STREAK_PER_POINT = 0.01;
+
+const TIERS = [
+  { min: 80, label: "Legend" },
+  { min: 60, label: "Pillar" },
+  { min: 40, label: "Contributor" },
+  { min: 20, label: "Participant" },
+  { min: 0, label: "Newcomer" },
+];
+
+export function sqrtScale(value, cap) {
+  const v = Math.max(0, Number(value) || 0);
+  if (!(cap > 0)) return 0;
+  return Math.min(100, 100 * Math.sqrt(v / cap));
+}
+
+export function tierForScore(score) {
+  return TIERS.find((t) => score >= t.min)?.label || "Newcomer";
+}
+
+// verified: full credit. previously verified but now expired: partial credit
+// (they did the work once; the signal isn't worth zero just because their
+// 90-day cycle lapsed). never linked: zero — nothing to reward yet.
+export function verificationSubScore(status) {
+  if (status?.verified) return 100;
+  if (status?.wallet) return 40;
+  return 0;
+}
+
+// currentStreak is only tracked by the quiz system today (see
+// src/quiz/platform-stats.js) — no other system records a consecutive-
+// participation streak yet. Using it as the sole source for the overall
+// multiplier is a deliberate v1 scope choice, not an oversight: it's the
+// only genuine streak signal that exists anywhere in the platform.
+export function computeStreakMultiplier(quizCurrentStreak) {
+  const streak = Math.max(0, Number(quizCurrentStreak) || 0);
+  const bonus = Math.min(STREAK_MAX_BONUS, streak * STREAK_PER_POINT);
+  return 1 + bonus;
+}
+
+/**
+ * Pure combination step — takes already-fetched raw signals and returns the
+ * full score breakdown. No I/O in here, so it's directly unit-testable
+ * without touching quiz/faucet/games/verification storage.
+ */
+export function combineProofOfValue({ quiz, faucet, games, verification }) {
+  const quizSubScore = sqrtScale(quiz?.lifetimePoints, CAPS.quizLifetimePoints);
+  const faucetSubScore = sqrtScale(faucet?.confirmedClaims, CAPS.faucetConfirmedClaims);
+  const gamesSubScore = sqrtScale(games?.totalClaims, CAPS.gameClaims);
+  const verificationSub = verificationSubScore(verification);
+
+  const baseScore =
+    quizSubScore * POV_WEIGHTS.quiz +
+    faucetSubScore * POV_WEIGHTS.faucet +
+    gamesSubScore * POV_WEIGHTS.games +
+    verificationSub * POV_WEIGHTS.verification;
+
+  const streakMultiplier = computeStreakMultiplier(quiz?.currentStreak);
+  const score = Math.round(Math.min(100, baseScore * streakMultiplier));
+
+  return {
+    score,
+    tier: tierForScore(score),
+    baseScore: Number(baseScore.toFixed(2)),
+    streakMultiplier: Number(streakMultiplier.toFixed(3)),
+    streakSource: "quiz_current_streak",
+    weights: POV_WEIGHTS,
+    breakdown: {
+      quiz: { subScore: Number(quizSubScore.toFixed(2)), ...quiz },
+      faucet: { subScore: Number(faucetSubScore.toFixed(2)), ...faucet },
+      games: { subScore: Number(gamesSubScore.toFixed(2)), ...games },
+      verification: { subScore: verificationSub, ...verification },
+    },
+  };
+}
+
+function quizSignalsForUser(discordUserId) {
+  const userId = String(discordUserId);
+  const user = quizDb.getUser(userId);
+  const platforms = quizDb.getUserPlatformStats(userId);
+  const currentStreak = Math.max(
+    Number(platforms?.discord?.currentStreak || 0),
+    Number(platforms?.web?.currentStreak || 0)
+  );
+  const bestStreak = Math.max(
+    Number(platforms?.discord?.bestStreak || 0),
+    Number(platforms?.web?.bestStreak || 0)
+  );
+  return {
+    lifetimePoints: Number(user?.lifetimePoints || 0),
+    currentStreak,
+    bestStreak,
+  };
+}
+
+/**
+ * Fetches this user's live signals from all four systems and returns the
+ * combined Proof of Value score. Safe to call for a user with no history in
+ * any system — every underlying lookup already returns a sane empty shape.
+ */
+export async function getProofOfValueScore(discordUserId) {
+  const userId = String(discordUserId);
+
+  const [faucetHistory, gameSummary] = await Promise.all([
+    getClaimHistoryForUser(userId),
+    getRewardSummary(userId),
+  ]);
+
+  const quiz = quizSignalsForUser(userId);
+  const linked = getLinkedWalletRecord(userId);
+  const verificationStatus = getWalletVerificationStatus(linked);
+
+  return combineProofOfValue({
+    quiz,
+    faucet: {
+      confirmedClaims: faucetHistory.confirmedCount,
+      totalClaims: faucetHistory.count,
+      lastClaimAt: faucetHistory.lastConfirmedAt,
+    },
+    games: {
+      totalClaims: gameSummary.totalClaims,
+      totalPayout: gameSummary.totalPayout,
+    },
+    verification: {
+      verified: verificationStatus.verified,
+      wallet: verificationStatus.wallet,
+      verifiedAt: verificationStatus.verified_at,
+      expiresAt: verificationStatus.expires_at,
+    },
+  });
+}

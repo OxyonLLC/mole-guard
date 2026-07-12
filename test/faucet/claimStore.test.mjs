@@ -144,6 +144,44 @@ describe('claimStore: status queries', () => {
   });
 });
 
+describe('claimStore: getClaimHistoryForUser (used by the Proof of Value engine)', () => {
+  test('a user with no claims gets an empty, non-null summary', async () => {
+    const { user } = freshIds();
+    const history = await cs.getClaimHistoryForUser(`${user}-never-claimed`);
+    assert.deepEqual(history.claims, []);
+    assert.equal(history.count, 0);
+    assert.equal(history.confirmedCount, 0);
+    assert.equal(history.firstClaimAt, null);
+    assert.equal(history.lastClaimAt, null);
+    assert.equal(history.lastConfirmedAt, null);
+  });
+
+  test('counts only this user\'s claims, oldest first, and tracks confirmed vs. total', async () => {
+    const { user, wallet } = freshIds();
+    const other = freshIds();
+
+    const first = await cs.reserveClaim({ ...BASE, discordUserId: user, wallet, cooldownMs: 50 });
+    await cs.markProcessing(first.claim.id);
+    await cs.markConfirmed(first.claim.id);
+    await new Promise((resolve) => setTimeout(resolve, 60));
+
+    const second = await cs.reserveClaim({ ...BASE, discordUserId: user, wallet: `${wallet}-2`, cooldownMs: 50 });
+    // second claim is left reserved (never confirmed) — should still count toward `count`, not `confirmedCount`.
+
+    await cs.reserveClaim({ ...BASE, discordUserId: other.user, wallet: other.wallet });
+
+    const history = await cs.getClaimHistoryForUser(user);
+    assert.equal(history.count, 2);
+    assert.equal(history.confirmedCount, 1);
+    assert.equal(history.claims[0].id, first.claim.id);
+    assert.equal(history.claims[1].id, second.claim.id);
+    assert.equal(history.firstClaimAt, first.claim.createdAt);
+    assert.ok(history.lastClaimAt >= history.firstClaimAt);
+    assert.equal(history.lastConfirmedAt, first.claim.createdAt);
+    assert.ok(!history.claims.some((c) => c.discordUserId === other.user));
+  });
+});
+
 describe('claimStore: listClaimsByStatus (used by the payout worker)', () => {
   test('finds reserved claims and respects the limit', async () => {
     const ids = [freshIds(), freshIds(), freshIds()];
