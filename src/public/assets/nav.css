@@ -72,3 +72,19 @@
   .nav .brandMark{min-width:0}
   .nav .brandMark .chip{max-width:150px;overflow:hidden;text-overflow:ellipsis}
 }
+
+/* ── WinLEW mobile app native bridge (Version 2.4 Mobile Beta) ────────────
+   Safe-area padding is inert (env() resolves to 0px) unless a page's
+   viewport meta tag includes viewport-fit=cover, which is only added to
+   the primary mobile-beta journey pages — everywhere else this is a
+   harmless no-op. See src/public/assets/nav.js and docs/mobile-beta.md. */
+.nav{padding-top:env(safe-area-inset-top, 0px)}
+body{padding-bottom:env(safe-area-inset-bottom, 0px)}
+
+.nativeOfflineBanner{
+  position:fixed;left:0;right:0;bottom:0;z-index:80;
+  padding:10px 16px calc(10px + env(safe-area-inset-bottom, 0px));
+  background:#3a1414;color:#ffb3b3;font-size:13px;text-align:center;
+  border-top:1px solid rgba(255,255,255,0.12);
+}
+.nativeOfflineBanner.hidden{display:none}
