@@ -8,6 +8,7 @@ import {
   combineProofOfValue,
   sqrtScale,
   tierForScore,
+  tierProgress,
   verificationSubScore,
   computeStreakMultiplier,
   POV_WEIGHTS,
@@ -175,5 +176,41 @@ describe('proofOfValue: combineProofOfValue', () => {
     const a = combineProofOfValue(input);
     const b = combineProofOfValue(input);
     assert.deepEqual(a, b);
+  });
+});
+
+describe('proofOfValue: tierProgress (Version 2.3)', () => {
+  test('reuses the exact same tier bands tierForScore() uses — no second threshold set', () => {
+    assert.equal(tierProgress(0).tier, tierForScore(0));
+    assert.equal(tierProgress(55).tier, tierForScore(55));
+    assert.equal(tierProgress(100).tier, tierForScore(100));
+  });
+
+  test('reports the next tier and exact points remaining', () => {
+    const result = tierProgress(30);
+    assert.equal(result.tier, 'Participant');
+    assert.equal(result.nextTier, 'Contributor');
+    assert.equal(result.pointsToNextTier, 10);
+  });
+
+  test('at the top tier (Legend), there is no next tier and 0 points remaining', () => {
+    const result = tierProgress(95);
+    assert.equal(result.tier, 'Legend');
+    assert.equal(result.nextTier, null);
+    assert.equal(result.pointsToNextTier, 0);
+  });
+
+  test('exactly at a tier boundary counts as already in that tier, not "0 points from itself"', () => {
+    const result = tierProgress(40);
+    assert.equal(result.tier, 'Contributor');
+    assert.equal(result.nextTier, 'Pillar');
+    assert.equal(result.pointsToNextTier, 20);
+  });
+
+  test('out-of-range/garbage scores are clamped, never negative or NaN', () => {
+    assert.equal(tierProgress(-50).tier, 'Newcomer');
+    assert.equal(tierProgress(-50).pointsToNextTier, 20);
+    assert.equal(tierProgress(500).tier, 'Legend');
+    assert.equal(tierProgress(NaN).tier, 'Newcomer');
   });
 });

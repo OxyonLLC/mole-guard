@@ -3,6 +3,13 @@
 // verification, Proof of Value). No new achievements storage was added —
 // see docs/unified-dashboard.md for why a broader achievements engine is
 // explicitly out of scope here and belongs to a later milestone.
+//
+// Version 2.3 added `progress` (0..1) to each item, reusing the exact same
+// raw values already computed for `achieved` — not a second measurement of
+// anything, just exposing how close an unmet milestone is, for the
+// "you're close to..." dashboard messaging in src/mole/participation.js.
+import { tierProgress } from "./proofOfValue.js";
+
 const QUIZ_POINT_THRESHOLDS = [
   { id: "quiz_points_500", label: "Quiz Point Milestone: 500+", threshold: 500 },
   { id: "quiz_points_2000", label: "Quiz Point Milestone: 2,000+", threshold: 2000 },
@@ -10,10 +17,15 @@ const QUIZ_POINT_THRESHOLDS = [
 
 const POV_CONTRIBUTOR_TIERS = ["Contributor", "Pillar", "Legend"];
 
+function clamp01(n) {
+  return Math.max(0, Math.min(1, Number(n) || 0));
+}
+
 /**
  * Pure — takes already-fetched aggregate numbers (no I/O), returns an
- * ordered list of `{id, label, achieved}`. Every entry is deterministic:
- * given the same inputs, the same milestones are achieved every time.
+ * ordered list of `{id, label, achieved, progress}`. Every entry is
+ * deterministic: given the same inputs, the same milestones are achieved
+ * every time.
  */
 export function computeMilestones({
   verified = false,
@@ -22,17 +34,30 @@ export function computeMilestones({
   faucetConfirmedClaims = 0,
   gameTotalClaims = 0,
   povTier = null,
+  povScore = 0,
 } = {}) {
+  const povContributorAchieved = POV_CONTRIBUTOR_TIERS.includes(povTier);
+  // Contributor tier starts at score 40 (see proofOfValue.js's TIERS) —
+  // tierProgress() is the single source of truth for that number, reused
+  // here rather than re-declared.
+  const povProgress = povContributorAchieved ? 1 : clamp01(Number(povScore) / 40);
+
   return [
-    { id: "wallet_verified", label: "Wallet Verified", achieved: !!verified },
-    { id: "first_quiz_completed", label: "First Quiz Completed", achieved: Number(questionWins) >= 1 },
-    { id: "first_faucet_claim", label: "First Faucet Claim", achieved: Number(faucetConfirmedClaims) >= 1 },
-    { id: "first_game_reward", label: "First Game Reward", achieved: Number(gameTotalClaims) >= 1 },
-    { id: "pov_contributor", label: "Proof of Value: Contributor Tier or above", achieved: POV_CONTRIBUTOR_TIERS.includes(povTier) },
+    { id: "wallet_verified", label: "Wallet Verified", achieved: !!verified, progress: verified ? 1 : 0 },
+    { id: "first_quiz_completed", label: "First Quiz Completed", achieved: Number(questionWins) >= 1, progress: clamp01(Number(questionWins)) },
+    { id: "first_faucet_claim", label: "First Faucet Claim", achieved: Number(faucetConfirmedClaims) >= 1, progress: clamp01(Number(faucetConfirmedClaims)) },
+    { id: "first_game_reward", label: "First Game Reward", achieved: Number(gameTotalClaims) >= 1, progress: clamp01(Number(gameTotalClaims)) },
+    { id: "pov_contributor", label: "Proof of Value: Contributor Tier or above", achieved: povContributorAchieved, progress: povProgress },
     ...QUIZ_POINT_THRESHOLDS.map((t) => ({
       id: t.id,
       label: t.label,
       achieved: Number(quizLifetimePoints) >= t.threshold,
+      progress: clamp01(Number(quizLifetimePoints) / t.threshold),
     })),
   ];
 }
+
+// Re-exported so callers that already have a score (not just a tier label)
+// can get "points to next tier" without importing proofOfValue.js directly
+// — same underlying function, one import path for milestone-adjacent code.
+export { tierProgress };

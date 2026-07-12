@@ -625,6 +625,68 @@ function renderRecentActivity(recentActivity = {}) {
   `).join("");
 }
 
+// Version 2.3 — all numbers here are read straight from the payload's
+// `participation` block, which is itself built from data already shown
+// elsewhere on the dashboard (Proof of Value, milestones, faucet/game
+// history). No new scoring happens in this file.
+function renderKeepGoing(participation = {}) {
+  const host = $("keepGoingList");
+  if (!host) return;
+  if (participation.ok === false) {
+    host.innerHTML = '<div class="muted">This could not be loaded right now. Try refreshing.</div>';
+    return;
+  }
+
+  const rows = [];
+
+  const quizStreak = Number(participation.quizCurrentStreak || 0);
+  rows.push(["Current quiz answer streak", quizStreak > 0 ? `${fmt(quizStreak)} correct in a row` : "No active streak — answer a question to start one"]);
+
+  if (participation.faucetDataOk === false) {
+    rows.push(["Faucet claim streak", "Unavailable right now"]);
+  } else {
+    const streak = participation.faucetStreak || {};
+    const days = Number(streak.currentStreakDays || 0);
+    const streakText = days > 0 ? `${fmt(days)} day${days === 1 ? "" : "s"} in a row` : "No active streak";
+    rows.push(["Faucet claim streak", streak.claimedToday ? `${streakText} (claimed today)` : streakText]);
+  }
+
+  const tierProgress = participation.povTierProgress;
+  if (tierProgress) {
+    rows.push(["Proof of Value", tierProgress.nextTier
+      ? `${fmt(tierProgress.pointsToNextTier)} points to ${esc(tierProgress.nextTier)} tier`
+      : `You've reached the top tier (${esc(tierProgress.tier)})`]);
+  }
+
+  const next = participation.nextMilestone;
+  rows.push(["Closest milestone", next
+    ? `${esc(next.label)} — ${Math.round(Number(next.progress || 0) * 100)}% there`
+    : "No partially-completed milestone right now"]);
+
+  host.innerHTML = rows.map(([k, v]) => `
+    <div class="kv"><div class="muted">${esc(k)}</div><div>${v}</div></div>
+  `).join("");
+}
+
+function renderWeeklySummary(participation = {}) {
+  const host = $("weeklySummaryList");
+  if (!host) return;
+  if (participation.ok === false) {
+    host.innerHTML = '<div class="muted">This could not be loaded right now. Try refreshing.</div>';
+    return;
+  }
+  const summary = participation.weeklySummary || {};
+  const rows = [
+    ["Faucet claims", participation.faucetDataOk === false ? "Unavailable right now" : fmt(summary.faucetClaimCount || 0)],
+    ["WinLEW claimed", participation.faucetDataOk === false ? "Unavailable right now" : `${fmt(summary.faucetAmount || 0)} WinLEW`],
+    ["Game rewards", fmt(summary.gameClaimCount || 0)],
+    ["Game WinLEW earned", `${fmt(summary.gamePayout || 0)} WinLEW`],
+  ];
+  host.innerHTML = rows.map(([k, v]) => `
+    <div class="kv"><div class="muted">${esc(k)}</div><div>${v}</div></div>
+  `).join("");
+}
+
 function renderGeoAgora(geoAgora = {}) {
   const publicView = isPublicView();
   const heroBtn = $("geoAgoraHeroBtn");
@@ -734,6 +796,8 @@ function applyProfilePayload(payload) {
   renderProofOfValue(payload?.proofOfValue || {});
   renderMilestones(payload?.milestones || {});
   renderRecentActivity(payload?.recentActivity || {});
+  renderKeepGoing(payload?.participation || {});
+  renderWeeklySummary(payload?.participation || {});
   renderGeoAgora(payload?.geoAgora || {});
   persistWalletSnapshot(primaryWallet && primaryWallet !== "No linked wallet" ? primaryWallet : "");
   saveProfileCache(payload);

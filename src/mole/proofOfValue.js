@@ -56,6 +56,21 @@ export function tierForScore(score) {
   return TIERS.find((t) => score >= t.min)?.label || "Newcomer";
 }
 
+// Version 2.3 — "progress toward the next tier" reuses these exact TIERS
+// thresholds (the same ones tierForScore() already uses), so it can never
+// drift out of sync with what tier a score actually lands in. No second
+// set of thresholds, no second scoring notion.
+export function tierProgress(score) {
+  const s = Math.max(0, Math.min(100, Number(score) || 0));
+  const ascending = [...TIERS].sort((a, b) => a.min - b.min);
+  const next = ascending.find((t) => t.min > s) || null;
+  return {
+    tier: tierForScore(s),
+    nextTier: next ? next.label : null,
+    pointsToNextTier: next ? Number((next.min - s).toFixed(2)) : 0,
+  };
+}
+
 // verified: full credit. previously verified but now expired: partial credit
 // (they did the work once; the signal isn't worth zero just because their
 // 90-day cycle lapsed). never linked: zero — nothing to reward yet.

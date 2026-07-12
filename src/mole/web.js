@@ -33,9 +33,10 @@ import {
 import { getSplBalance, computeLewcrewFlags, getOwnerTokenSnapshot, getTokenAccountSnapshot, getProgramAccountSnapshot, getMintSnapshot } from "./solana.js";
 import { syncGuildRolesForUser } from "./guildRoles.js";
 import { recordRewardClaim, listRewardClaims, getRewardSummary, getRecentClaimStats, reassignClaims } from "./rewardHistory.js";
-import { combineProofOfValue, quizSignalsForUser } from "./proofOfValue.js";
+import { combineProofOfValue, quizSignalsForUser, tierProgress } from "./proofOfValue.js";
 import { computeMilestones } from "./milestones.js";
 import { buildRecentActivity } from "./dashboardActivity.js";
+import { computeFaucetStreak, buildWeeklySummary, closestUnachievedMilestone } from "./participation.js";
 import { validateRewardClaim, getRewardRulesConfig } from "./rewardRules.js";
 import { getProfilePrefsByUser, saveProfilePrefs } from "./profilePrefs.js";
 
@@ -1264,6 +1265,7 @@ async function buildProfilePayload(appKey, discordUserId) {
           faucetConfirmedClaims: faucetSignals.confirmedClaims,
           gameTotalClaims: gameSummary.totalClaims,
           povTier: povResult.tier,
+          povScore: povResult.score,
         }),
       };
     } catch (err) {
@@ -1271,6 +1273,33 @@ async function buildProfilePayload(appKey, discordUserId) {
       proofOfValue = { ok: false, error: err?.message || String(err) };
       milestones = { ok: false, error: err?.message || String(err) };
     }
+  }
+
+  // Version 2.3 — "why come back tomorrow?" signals, entirely derived from
+  // data already fetched above (faucet claim history, game history, the
+  // just-computed PoV score/milestones). No new queries, no new scoring.
+  // Quiz has no per-answer timestamp log, so there is no honest "quiz
+  // points this week" figure to compute — see participation.js's own
+  // comment on why that's deliberately left out rather than estimated.
+  let participation;
+  try {
+    const faucetClaims = faucetHistoryResult.ok ? faucetHistoryResult.data.claims : [];
+    participation = {
+      ok: true,
+      // faucetDataOk mirrors faucetHistoryResult.ok: if that fetch failed,
+      // a 0-day streak / 0-claim week here would be a false answer, not a
+      // real one, so the dashboard must show "unavailable" for these two
+      // fields specifically rather than a fabricated zero.
+      faucetDataOk: faucetHistoryResult.ok,
+      faucetStreak: computeFaucetStreak(faucetClaims),
+      weeklySummary: buildWeeklySummary({ faucetClaims, gameHistory }),
+      quizCurrentStreak: quiz.currentStreak,
+      povTierProgress: proofOfValue.ok ? tierProgress(proofOfValue.score) : null,
+      nextMilestone: milestones.ok ? closestUnachievedMilestone(milestones.items) : null,
+    };
+  } catch (err) {
+    console.warn("[dashboard] participation signals failed:", err?.message || err);
+    participation = { ok: false, error: err?.message || String(err) };
   }
 
   // Recent activity is a best-effort merge of existing records (faucet
@@ -1339,6 +1368,7 @@ async function buildProfilePayload(appKey, discordUserId) {
     proofOfValue,
     milestones,
     recentActivity,
+    participation,
   };
 }
 

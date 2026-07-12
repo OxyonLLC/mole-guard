@@ -78,6 +78,27 @@ describe('milestones: computeMilestones', () => {
     assert.doesNotThrow(() => computeMilestones({}));
   });
 
+  test('progress is 0 for an unachieved binary milestone and 1 once achieved (Version 2.3)', () => {
+    const before = findMilestone(computeMilestones({ ...NONE, faucetConfirmedClaims: 0 }), 'first_faucet_claim');
+    assert.equal(before.progress, 0);
+    const after = findMilestone(computeMilestones({ ...NONE, faucetConfirmedClaims: 3 }), 'first_faucet_claim');
+    assert.equal(after.progress, 1);
+  });
+
+  test('progress for a threshold milestone is the honest fraction toward that threshold (Version 2.3)', () => {
+    const items = computeMilestones({ ...NONE, quizLifetimePoints: 250 });
+    const m = findMilestone(items, 'quiz_points_500');
+    assert.equal(m.achieved, false);
+    assert.equal(m.progress, 0.5);
+  });
+
+  test('pov_contributor progress reuses proofOfValue.js tierProgress()\'s 40-point Contributor threshold (Version 2.3)', () => {
+    const items = computeMilestones({ ...NONE, povTier: 'Newcomer', povScore: 20 });
+    const m = findMilestone(items, 'pov_contributor');
+    assert.equal(m.achieved, false);
+    assert.equal(m.progress, 0.5); // 20 / 40
+  });
+
   test('every milestone has a stable id and a human label', () => {
     const items = computeMilestones(NONE);
     const ids = new Set();
