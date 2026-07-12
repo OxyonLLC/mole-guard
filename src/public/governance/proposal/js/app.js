@@ -187,6 +187,23 @@ async function loadEligibilityAndVote(proposal) {
       setText('yourEligibility', elig.reason === 'wallet_not_verified' ? 'Not eligible — verify a wallet' : `Not eligible — below ${elig.minWinlewToVote} WinLEW`);
     }
 
+    // v1.1 — make the snapshot source/timestamp visible rather than
+    // implying every eligibility check is a live balance read. `preview`
+    // means the snapshot boundary hasn't passed yet (or no proposal-
+    // specific snapshot applies), so this is still a live, non-binding
+    // check; `snapshot` means the result was locked in at that timestamp
+    // and reused since, regardless of later balance changes.
+    const noteEl = document.getElementById('eligibilitySnapshotNote');
+    if (noteEl) {
+      if (eligRes.ok && elig.snapshot) {
+        noteEl.textContent = `Locked in at ${fmtDate(elig.snapshot.recordedAtIso)} (proposal snapshot boundary: ${fmtDate(elig.snapshot.snapshotAtIso)}). Later balance changes don't affect this — see Governance rules for what this snapshot does and doesn't guarantee.`;
+      } else if (eligRes.ok && elig.preview) {
+        noteEl.textContent = 'Live preview — this proposal hasn\'t reached its eligibility snapshot boundary yet, so this reflects your current balance, not a locked-in result.';
+      } else {
+        noteEl.textContent = '';
+      }
+    }
+
     setText('yourVote', voteData.hasVoted ? voteData.vote.choice : 'Not voted yet');
     renderBallot(proposal, eligRes.ok ? elig : null, voteData.vote);
   } catch (e) {
