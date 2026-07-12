@@ -457,11 +457,17 @@ async function mongoGetStatusForKey(key) {
 
 async function mongoGetClaimHistoryForUser(discordUserId, limit = 500) {
   const cols = await getMongoCollections();
+  // Sort newest-first to apply the limit to the most RECENT claims (matching
+  // fileGetClaimHistoryForUser's `.slice(-limit)` semantics), then reverse
+  // back to oldest-first for the returned shape. Sorting ascending and
+  // limiting directly would keep the oldest claims instead once a user
+  // exceeds `limit` — silently dropping their most recent activity.
   const claims = await cols.claims
     .find({ discordUserId: String(discordUserId) })
-    .sort({ createdAt: 1 })
+    .sort({ createdAt: -1 })
     .limit(limit)
     .toArray();
+  claims.reverse();
   return summarizeClaimHistory(claims);
 }
 
