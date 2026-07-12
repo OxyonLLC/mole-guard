@@ -189,6 +189,7 @@ async function loadMe() {
     setText('meLifetime', fmtInt(q.lifetimePoints || 0));
     setText('navPointsAmount', fmtInt(cyclePoints));
     document.getElementById('meCard')?.classList.remove('hidden');
+    renderRedeemCard(q, data.redemption || {});
     setConnectedUi(getCachedWallet() || 'connected');
     if (data.quizWeb) {
       setPlayRemaining(data.quizWeb.remainingToday, data.quizWeb.capPerDay);
@@ -347,6 +348,125 @@ async function submitAnswer(choice) {
   setPlatformView(currentPlatform);
 }
 
+// ── Web quiz-point redemption (parity with Discord's /redeem) ───────────────
+// Calls the exact same POST /api/quiz/redeem service Discord's /redeem uses
+// (src/quiz/redemption.js -> db.redeemPoints) — same balance, same queue,
+// same settlement worker. This never sends any transaction itself; it only
+// creates a pending redemption record, identical to what Discord creates.
+const redeemState = { available: 0, rate: 1, submitting: false };
+
+function shortAddr(addr) {
+  const s = String(addr || '');
+  return s.length > 14 ? `${s.slice(0, 6)}…${s.slice(-6)}` : s;
+}
+
+function renderRedeemHistory(rows) {
+  const body = document.getElementById('redeemHistoryBody');
+  if (!body) return;
+  const list = Array.isArray(rows) ? rows.filter((r) => r.kind === 'user_redeem') : [];
+  if (!list.length) {
+    body.innerHTML = '<tr><td colspan="6" class="muted">No redemptions yet.</td></tr>';
+    return;
+  }
+  body.innerHTML = list.map((r) => {
+    const when = r.ts ? new Date(r.ts).toLocaleString() : '—';
+    const status = String(r.status || 'pending').toUpperCase();
+    const source = r.requestSource ? (r.requestSource === 'web' ? 'Web' : 'Discord') : '—';
+    const tx = r.tx ? `<a href="https://solscan.io/tx/${encodeURIComponent(r.tx)}" target="_blank" rel="noreferrer">View ↗</a>` : '—';
+    return `<tr><td>${when}</td><td>${fmtInt(r.amount)}</td><td class="num">${fmtLew(r.winlewDue ?? r.winlewSent ?? 0)}</td><td>${escapeHtml(status)}</td><td>${escapeHtml(source)}</td><td>${tx}</td></tr>`;
+  }).join('');
+}
+
+function updateRedeemEstimate() {
+  const input = document.getElementById('redeemAmount');
+  const amt = Math.max(0, Math.floor(Number(input?.value || 0)));
+  setText('redeemEstimate', fmtLew(amt * redeemState.rate));
+}
+
+function renderRedeemCard(quiz, redemption) {
+  const card = document.getElementById('redeemCard');
+  if (!card) return;
+  redeemState.available = Number(quiz?.unpaidPoints || 0);
+  redeemState.rate = Number(redemption?.payoutRate || 1);
+  setText('redeemAvailable', fmtInt(redeemState.available));
+  setText('redeemRate', fmtLew(redeemState.rate));
+  const walletEl = document.getElementById('redeemWallet');
+  if (walletEl) {
+    const w = redemption?.linkedWallet;
+    walletEl.textContent = w?.address
+      ? `${shortAddr(w.address)} (${w.source || 'linked'})`
+      : 'No linked wallet yet — verify or link one to receive payouts.';
+  }
+  renderRedeemHistory(quiz?.payouts?.recent);
+  card.classList.remove('hidden');
+  updateRedeemEstimate();
+}
+
+function showRedeemStage(stage) {
+  document.getElementById('redeemForm')?.classList.toggle('hidden', stage !== 'form');
+  document.getElementById('redeemConfirm')?.classList.toggle('hidden', stage !== 'confirm');
+  document.getElementById('redeemPending')?.classList.toggle('hidden', stage !== 'pending');
+}
+
+function setRedeemFormError(msg) {
+  const el = document.getElementById('redeemFormError');
+  if (!el) return;
+  if (!msg) { el.classList.add('hidden'); el.textContent = ''; return; }
+  el.textContent = msg;
+  el.classList.remove('hidden');
+}
+
+function beginRedeemConfirm() {
+  setRedeemFormError('');
+  const input = document.getElementById('redeemAmount');
+  const amount = Math.floor(Number(input?.value || 0));
+  if (!Number.isFinite(amount) || amount <= 0) {
+    setRedeemFormError('Enter a positive whole number of points.');
+    return;
+  }
+  if (amount > redeemState.available) {
+    setRedeemFormError(`You only have ${fmtInt(redeemState.available)} redeemable points.`);
+    return;
+  }
+  const estimate = fmtLew(amount * redeemState.rate);
+  setText('redeemConfirmText', `Redeem ${fmtInt(amount)} points for an estimated ${estimate} WinLEW? This creates a pending redemption request — it does not send WinLEW instantly.`);
+  redeemState.pendingAmount = amount;
+  showRedeemStage('confirm');
+}
+
+async function confirmRedeem() {
+  if (redeemState.submitting) return;
+  const amount = redeemState.pendingAmount;
+  if (!amount) { showRedeemStage('form'); return; }
+  redeemState.submitting = true;
+  showRedeemStage('pending');
+  try {
+    const auth = getAuth();
+    const res = await hubApiFetch('/api/quiz/redeem', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ session: auth.session, amount }),
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok || !data.ok) {
+      setRedeemFormError(data.error || 'Redemption failed — try again.');
+      showRedeemStage('form');
+      return;
+    }
+    const input = document.getElementById('redeemAmount');
+    if (input) input.value = '';
+    updateRedeemEstimate();
+    showRedeemStage('form');
+    await loadMe();
+  } catch (e) {
+    console.warn('[quiz] redeem failed:', e);
+    setRedeemFormError('Redemption failed — try again.');
+    showRedeemStage('form');
+  } finally {
+    redeemState.submitting = false;
+  }
+}
+
 // ── helpers + boot ───────────────────────────────────────────────────────────
 function setText(id, text) { const el = document.getElementById(id); if (el) el.textContent = text; }
 function escapeHtml(s) { return String(s || '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])); }
@@ -375,6 +495,14 @@ function init() {
     play.currentLevel = null;
     showPlay('idle');
   });
+  document.getElementById('redeemAmount')?.addEventListener('input', updateRedeemEstimate);
+  document.getElementById('redeemMaxBtn')?.addEventListener('click', () => {
+    const input = document.getElementById('redeemAmount');
+    if (input) { input.value = String(redeemState.available); updateRedeemEstimate(); }
+  });
+  document.getElementById('redeemSubmitBtn')?.addEventListener('click', beginRedeemConfirm);
+  document.getElementById('redeemConfirmBtn')?.addEventListener('click', () => void confirmRedeem());
+  document.getElementById('redeemCancelBtn')?.addEventListener('click', () => showRedeemStage('form'));
   if (getAuth().session) setConnectedUi(getCachedWallet() || 'connected');
 
   loadCycle();

@@ -23,6 +23,7 @@ const {
 const { getPool } = require('./questions');
 const { getSponsorPool } = require('./sponsor');
 const db = require('./db');
+const { redeemQuizPoints } = require('./redemption');
 const recentHistory = require('./recent-history');
 const { resolvePayoutConfig, payoutModeLabel } = require('./payout-config');
 const { commandInventory: quizCommandInventory } = require('./command-data.cjs');
@@ -664,16 +665,12 @@ async markredeempaid(interaction) {
 
   async redeem(interaction) {
     const amount = interaction.options.getInteger('amount');
-    if (amount <= 0) {
-      return interaction.reply({ content: 'Amount must be positive.', ephemeral: true });
-    }
-
-    const res = db.redeemPoints(interaction.user.id, amount);
+    const res = redeemQuizPoints({ userId: interaction.user.id, amount, source: 'discord' });
     if (!res.ok) {
       return interaction.reply({ content: res.error, ephemeral: true });
     }
 
-    return interaction.reply(`✅ Redemption request created for **${amount}** points (**${db.estimateWinlewForPoints(amount)} WinLEW** at the current rate).`);
+    return interaction.reply(`✅ Redemption request created for **${res.amount}** points (**${res.estimatedWinlew} WinLEW** at the current rate).`);
   },
 
   async leaderboardpayout(interaction) {

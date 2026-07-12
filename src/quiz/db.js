@@ -341,7 +341,7 @@ function getCyclesPlayedCount(db, userId) {
   return ids.size;
 }
 
-function buildRedemptionBase({ userId, amount, kind, cycleId = null, cycleStartMs = null, cycleEndMs = null }) {
+function buildRedemptionBase({ userId, amount, kind, cycleId = null, cycleStartMs = null, cycleEndMs = null, requestSource = null }) {
   return {
     id: makeId(),
     userId,
@@ -355,6 +355,11 @@ function buildRedemptionBase({ userId, amount, kind, cycleId = null, cycleStartM
     rejectReason: null,
     kind,
     cycleId,
+    // Which surface CREATED this record (web vs discord vs null for
+    // system-generated cycle/leaderboard payouts). Purely informational —
+    // never read by eligibility/settlement logic, so it's safe to be null
+    // for every redemption that predates this field.
+    requestSource,
     payoutRate: WINLEW_PER_POINT,
     winlewDue: amount * WINLEW_PER_POINT,
     cycleStartMs,
@@ -502,7 +507,7 @@ function addSponsorPoints(userId, sponsor, amount, cycleIdOverride = null) {
   });
 }
 
-function redeemPoints(userId, amount) {
+function redeemPoints(userId, amount, requestSource = null) {
   return mutateDb((db) => {
     ensureUser(db, userId);
     if (db.users[userId].points < amount) return { ok: false, error: 'Not enough points.' };
@@ -510,9 +515,10 @@ function redeemPoints(userId, amount) {
     db.users[userId].points -= amount;
     db.users[userId].redeemed += amount;
 
-    db.redemptions.push(buildRedemptionBase({ userId, amount, kind: 'user_redeem' }));
+    const rec = buildRedemptionBase({ userId, amount, kind: 'user_redeem', requestSource });
+    db.redemptions.push(rec);
 
-    return { ok: true };
+    return { ok: true, redemption: rec };
   });
 }
 

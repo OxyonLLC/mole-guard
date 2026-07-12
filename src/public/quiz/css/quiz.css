@@ -85,3 +85,22 @@
 .qResult { font-size: clamp(18px, 2.6vw, 22px); font-weight: 900; margin-bottom: 14px; }
 .qResult .ok { color: #55f0a5; }
 .qResult .bad { color: #ff6b8a; }
+
+/* Web quiz-point redemption */
+.redeemWalletRow { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin: 14px 0 6px; }
+.redeemWalletAddr { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 13px; word-break: break-all; }
+.redeemForm { margin-top: 10px; }
+.redeemLabel { display: block; font-size: 12px; opacity: 0.8; margin-bottom: 6px; }
+.redeemInputRow { display: flex; gap: 8px; align-items: center; }
+.redeemInput {
+  flex: 1; min-width: 0; padding: 12px 14px; border-radius: 12px;
+  background: rgba(255,255,255,0.05); border: 1px solid rgba(255,255,255,0.14);
+  color: inherit; font: inherit; font-weight: 700;
+}
+.redeemInput:disabled { opacity: 0.6; }
+.redeemError { color: #ff6b8a; font-size: 13px; margin: 8px 0 0; }
+.redeemConfirm {
+  margin-top: 14px; padding: 14px 16px; border-radius: 14px;
+  background: rgba(124, 92, 255, 0.12); border: 1px solid rgba(124, 92, 255, 0.35);
+}
+.redeemPending { margin-top: 14px; }

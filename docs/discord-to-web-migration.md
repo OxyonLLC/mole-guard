@@ -45,9 +45,9 @@ Mole Guard has no gaps — everything user-facing already has a full web equival
 | `/startquiz [level]`, `/sponsorquiz <sponsor>` | user | `POST /api/quiz/play/next`, `POST /api/quiz/play/answer` | `/quiz/` | Already exists on web |
 | `/leaderboard`, `/sponsorboard`, `/cycleboard` | user | `GET /api/quiz/leaderboard`, `/api/quiz/leaderboard/platform`, `/api/quiz/compare`, plus the Dashboard's `quiz.rank` | `/quiz/`, `/verify/profile.html` | Already exists on web |
 | `/mypoints`, `/cycleinfo [user]` | user | `GET /api/quiz/me` + Dashboard's "Quiz lifetime overview" | `/verify/profile.html` | Already exists on web |
-| `/pastredeems` | user | Dashboard's `quiz.payouts.recent` (Version 2.2) | `/verify/profile.html` | Already exists on web |
+| `/pastredeems` | user | Dashboard's `quiz.payouts.recent` (Version 2.2) + `/quiz/`'s own redemption history table | `/verify/profile.html`, `/quiz/` | Already exists on web |
 | `/quizstatus`, `/quizhelp` | user | — | — | Retired / not applicable — informational only |
-| **`/redeem <amount>`** | user | **None** | — | **Discord-only (confirmed gap).** A web user can play, earn, and view standing entirely on the site, but cannot convert points to WinLEW without Discord. See "Implementation decision" below |
+| **`/redeem <amount>`** | user | `POST /api/quiz/redeem` — calls the exact same `redeemQuizPoints()` shared service Discord now calls too (`src/quiz/redemption.js`) | `/quiz/` (Redeem points card), cross-linked from `/verify/profile.html` | **Migrated this sprint.** See "Implementation" below |
 | `/quizcancel` | **admin/mod-only** (`requireManageGuild`) | — | — | Should remain Discord-only |
 | `/redeemspending`, `/markredeempaid`, `/requeueredeem`, `/payoutstatus`, `/rejectredeem`, `/cycleclose`, `/leaderboardpayout`, `/leaderboardpayouts`, `/cyclepayouts` | **admin/mod-only** | — | — | Should remain Discord-only — payout-queue administration, no user-facing purpose |
 
@@ -59,21 +59,21 @@ Mole Guard has no gaps — everything user-facing already has a full web equival
 
 | Category | Count |
 |---|---|
-| Already exists on web | 14 |
+| Already exists on web | 15 (14 from the original audit + `/redeem`, migrated this sprint) |
 | Partially exists on web | 1 (`!balance <wallet>`, arbitrary-wallet lookup) |
-| Discord-only (confirmed gap) | 1 (`/redeem`) |
+| Discord-only (confirmed gap) | 0 |
 | Should remain Discord-only | 12 (7 faucet admin/utility-redundant + 3 mod-only + `!send` + `/quizcancel` + 8 redeem/payout admin commands — see tables above for the full list) |
 | Retired / not applicable | 3 (`/mole status`, `/quizstatus`, `/quizhelp`) |
-| Migrated during this sprint | 0 (see below) |
+| Migrated during this sprint | 1 (`/redeem`) |
 | Unresolved | 0 |
 
-## Implementation decision: `/redeem`
+## Implementation: `/redeem`
 
-This is the one confirmed user-facing participation gap found by this audit. It could be implemented safely — reusing `quizDb.redeemPoints()` and `quizDb.estimateWinlewForPoints()` exactly as the Discord command does, behind the same session authentication every other write route on this site already requires — without inventing any new redemption logic.
+This was the one confirmed user-facing participation gap found by the original Discord-to-Web audit (2026-07-16). It is now implemented, following the exact design that audit proposed: reuse `db.redeemPoints()` behind the same session authentication every other write route on this site already requires, with no second redemption economy.
 
-**Not implemented this sprint.** A first attempt to add `POST /api/quiz/redeem` was flagged by this environment's own safety review: adding a new web-facing endpoint that lets a session trigger a real, payout-eligible point-to-WinLEW redemption is a different class of change than a display route, and warrants explicit, specific authorization beyond this sprint's general "implement confirmed parity gaps" instruction — consistent with this project's established pattern of treating anything that moves real value (faucet claims, game payouts) with extra caution. The change was reverted before being tested or committed. The project owner was asked directly and did not respond in time for this sprint; the decision defaulted to the safer path (document, don't implement) rather than proceeding unilaterally.
+**Implemented in the Phase 4 closeout sprint** (2026-07-16 → 2026-07-20; see `docs/web-quiz-redemption.md` for the full architecture, security boundary, and test coverage). Prior to this, a first attempt at this exact endpoint had been reverted mid-sprint after this environment's own safety review flagged it as needing explicit, specific owner authorization beyond a general "implement confirmed parity gaps" instruction — the review was correct that this class of change (a session triggering a real payout-eligible redemption) warrants an explicit go-ahead, not an inference. That authorization was given directly in the Phase 4 closeout sprint's instructions ("You are explicitly authorized to implement the web equivalent now"), so the endpoint was built, tested, and shipped.
 
-**This remains the platform's one confirmed "cannot fully participate without Discord" gap** — see Remaining Gaps and the Executive Summary.
+**This gap is now resolved** — see the Executive Summary of the Phase 4 closeout report.
 
 ## Parity questions — answered
 
@@ -89,4 +89,4 @@ This is the one confirmed user-facing participation gap found by this audit. It 
 10. **Can a user view public policies and legal pages without Discord?** Yes — `/discord-bots/*` policy pages are website pages, not Discord content.
 11. **Can a user find all active modules without Discord?** Yes — `/#roadmap` and the six linked `/modules/*.html` pages.
 12. **Can a user understand sponsors and partnerships without searching old posts?** Yes, as of this sprint — `/partners/`.
-13. **Can a user fully participate without joining Discord?** **Mostly, with one exception**: everything above is fully web-native, except converting earned quiz points into WinLEW (`/redeem`), which remains Discord-only — see the implementation decision above.
+13. **Can a user fully participate without joining Discord?** **Yes, as of this sprint.** Every capability above, including converting earned quiz points into WinLEW (`/redeem`, now `/quiz/`'s "Redeem points" card), is available on the web. The one remaining item (`!balance <wallet>`, arbitrary-wallet lookup) is a minor read-only convenience already served externally by Solscan/DexScreener — see Remaining Gaps.

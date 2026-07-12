@@ -87,6 +87,50 @@
         </div>
       </section>
 
+      <section id="redeemCard" class="card hidden">
+        <div class="cardHead">
+          <h2>Redeem points</h2>
+        </div>
+        <p class="muted">Convert your redeemable points into WinLEW. This creates the same kind of pending redemption request Discord's <code>/redeem</code> command creates — same balance, same queue, same payout worker. Redeeming here does not require Discord.</p>
+        <div class="statGrid">
+          <div class="statBox"><div class="statVal" id="redeemAvailable">—</div><div class="statLbl">Redeemable points</div></div>
+          <div class="statBox"><div class="statVal" id="redeemRate">—</div><div class="statLbl">WinLEW per point</div></div>
+        </div>
+        <div class="redeemWalletRow">
+          <span class="muted fine">Payout wallet:</span>
+          <span id="redeemWallet" class="redeemWalletAddr muted">—</span>
+        </div>
+        <div id="redeemForm" class="redeemForm">
+          <label class="redeemLabel" for="redeemAmount">Points to redeem</label>
+          <div class="redeemInputRow">
+            <input id="redeemAmount" class="redeemInput" type="number" min="1" step="1" inputmode="numeric" placeholder="e.g. 500" />
+            <button id="redeemMaxBtn" class="pill" type="button">Max</button>
+          </div>
+          <p class="muted fine">Estimated payout: <strong id="redeemEstimate">—</strong> WinLEW</p>
+          <p id="redeemFormError" class="redeemError hidden"></p>
+          <div class="actions">
+            <button id="redeemSubmitBtn" class="pill tab active" type="button">Redeem</button>
+          </div>
+        </div>
+        <div id="redeemConfirm" class="redeemConfirm hidden">
+          <p id="redeemConfirmText"></p>
+          <p class="muted fine">Blockchain payout may take time to settle, and is processed by the same automated payout worker Discord redemptions use. Do not submit twice — your request appears below once created.</p>
+          <div class="actions">
+            <button id="redeemConfirmBtn" class="pill tab active" type="button">Confirm redemption</button>
+            <button id="redeemCancelBtn" class="pill tab" type="button">Cancel</button>
+          </div>
+        </div>
+        <div id="redeemPending" class="redeemPending hidden">
+          <p class="muted">Submitting…</p>
+        </div>
+        <div id="redeemHistoryWrap" class="lbWrap" style="margin-top:16px;">
+          <table class="lbTable">
+            <thead><tr><th>Date</th><th>Points</th><th class="num">Est. WinLEW</th><th>Status</th><th>Source</th><th>TX</th></tr></thead>
+            <tbody id="redeemHistoryBody"><tr><td colspan="6" class="muted">No redemptions yet.</td></tr></tbody>
+          </table>
+        </div>
+      </section>
+
       <section id="playCard" class="card hidden">
         <div class="cardHead">
           <h2>Daily Quiz</h2>

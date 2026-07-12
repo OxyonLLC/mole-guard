@@ -61,6 +61,8 @@ const require = createRequire(import.meta.url);
 const quizDb = require("../quiz/db.js");
 const quizQuestions = require("../quiz/questions.js");
 const quizSponsor = require("../quiz/sponsor.js");
+const quizWallets = require("../quiz/wallets.js");
+const { redeemQuizPoints } = require("../quiz/redemption.js");
 
 // Faucet: deliberately only importing eligibility.js/service.js (which never
 // touch the treasury keypair) — NOT payoutExecutor.js/keypair.js/faucet.js,
@@ -2487,6 +2489,10 @@ app.post("/api/profile/update", simpleRateLimit({ windowMs: 10_000, max: 30 }), 
       const cycleRank = quizDb.topCycleUsers(null, 1000).findIndex((u) => String(u.userId) === String(s.discordUserId));
       const alltimeRank = quizDb.topUsers(1000).findIndex((u) => String(u.userId) === String(s.discordUserId));
       const webCap = Math.max(1, Number(process.env.QUIZ_WEB_DAILY_CAP || 20));
+      // Read-only preview of the wallet redemption settlement will use — the
+      // exact same lookup src/quiz/payout-worker.js calls at payout time.
+      // Never resolved from anything the browser sends.
+      const linked = quizWallets.getLinkedWallet(s.discordUserId, "payout");
       return res.json({
         ok: true,
         quiz,
@@ -2500,9 +2506,37 @@ app.post("/api/profile/update", simpleRateLimit({ windowMs: 10_000, max: 30 }), 
         },
         platformStats: quizDb.getUserPlatformStats(s.discordUserId),
         tierStats: quizDb.getUserTierStats(s.discordUserId),
+        redemption: {
+          payoutRate: quizDb.getPayoutRate(),
+          linkedWallet: linked ? { address: linked.address, source: linked.source } : null,
+        },
       });
     } catch (error) {
       return res.status(500).json({ error: error?.message || "quiz_me_failed" });
+    }
+  });
+
+  // ── Web quiz point redemption (parity with Discord's /redeem) ─────────────
+  // Both surfaces call the exact same redeemQuizPoints() service
+  // (src/quiz/redemption.js), which itself calls the exact same
+  // db.redeemPoints() Discord has always used — same balance, same
+  // redemption records, same settlement worker downstream. This route does
+  // NOT trigger any on-chain transfer: it only creates a 'pending'
+  // redemption record. Settlement (the real WinLEW transfer) is executed
+  // exclusively by src/quiz/payout-worker.js, a separate process, exactly
+  // as it already does for Discord-originated redemptions — nothing about
+  // that worker changed. Session-authenticated only: identity comes from
+  // getSession()'s discordUserId, never from a client-supplied wallet/user
+  // id, so public-profile mode (no session) cannot reach this route.
+  app.post("/api/quiz/redeem", simpleRateLimit({ windowMs: 15_000, max: 8 }), (req, res) => {
+    const s = getSession(String(req.body?.session || ""));
+    if (!s) return res.status(401).json({ error: "session_expired" });
+    try {
+      const result = redeemQuizPoints({ userId: s.discordUserId, amount: req.body?.amount, source: "web" });
+      if (!result.ok) return res.status(400).json({ error: result.error });
+      return res.json(result);
+    } catch (error) {
+      return res.status(500).json({ error: error?.message || "quiz_redeem_failed" });
     }
   });
 
