@@ -31,6 +31,23 @@ const MANAGED_JSON = {
     collection: () => String(process.env.MOLE_GOVERNANCE_VOTES_COLLECTION || 'mole_governance_votes').trim(),
     fallback: () => ({}),
   },
+  // Governance v1.1 eligibility snapshots — { [proposalId]: { [walletAddress]:
+  // { eligible, balance, balanceCheckOk, snapshotAtIso, recordedAtIso,
+  // source } } }. Immutable once recorded: the first successful eligibility
+  // check for a wallet on a proposal at/after its snapshotAt boundary is
+  // locked in and reused for every later check on that same proposal+wallet
+  // — see src/mole/governanceSnapshot.js and docs/governance-v1.1-hardening.md.
+  'governance_eligibility_snapshots.json': {
+    collection: () => String(process.env.MOLE_GOVERNANCE_SNAPSHOTS_COLLECTION || 'mole_governance_snapshots').trim(),
+    fallback: () => ({}),
+  },
+  // Governance v1.1 community proposal submissions — a review QUEUE, never
+  // auto-published into the canonical PROPOSALS set. See
+  // src/mole/governanceSubmissions.js and docs/governance-v1.1-hardening.md.
+  'governance_submissions.json': {
+    collection: () => String(process.env.MOLE_GOVERNANCE_SUBMISSIONS_COLLECTION || 'mole_governance_submissions').trim(),
+    fallback: () => ({}),
+  },
 };
 
 const caches = new Map();

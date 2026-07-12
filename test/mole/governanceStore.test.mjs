@@ -28,7 +28,13 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
-const VOTES_PATH = path.resolve(__dirname, '..', '..', 'src', 'data', 'governance_votes.json');
+// DATA_DIR (src/mole/config.js, from .env) is "./data" at the repo root, not
+// "src/data" — that path never existed, so the backup/restore below was
+// silently a no-op and every run of this file was permanently leaking
+// synthetic __test_gov_* rows into the REAL governance_votes.json (which
+// storage.js also syncs to a live Mongo collection). Fixed to point at the
+// actual DATA_DIR location so backup/restore genuinely protects real data.
+const VOTES_PATH = path.resolve(__dirname, '..', '..', 'data', 'governance_votes.json');
 const BACKUP_PATH = `${VOTES_PATH}.test-backup`;
 let existedBefore = false;
 

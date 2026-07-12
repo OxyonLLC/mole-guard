@@ -151,6 +151,15 @@ function computeApprovalThreshold(proposal) {
   return GOVERNANCE_CONFIG.defaultApprovalThreshold;
 }
 
+// v1.1 — the point-in-time eligibility boundary. A proposal may set its own
+// `snapshotAtIso`; if absent, the natural default is the moment voting
+// itself opens (votingStartIso). Before this boundary, any eligibility
+// check is a live, non-binding preview — see governanceSnapshot.js for the
+// actual lock-in logic. Pure — never touches storage.
+function resolveSnapshotBoundaryIso(proposal) {
+  return proposal?.snapshotAtIso || proposal?.votingStartIso || null;
+}
+
 function isValidStatusTransition(from, to) {
   if (from === to) return true; // idempotent no-op write is allowed
   const allowed = VALID_STATUS_TRANSITIONS[from];
@@ -306,4 +315,5 @@ export {
   findDuplicateProposalIds,
   getProposalById,
   proposalNeedsFinalResults,
+  resolveSnapshotBoundaryIso,
 };
