@@ -1,0 +1,159 @@
+// Sponsors & Partners — structured historical records. Single source of
+// truth for the /partners/ page. See docs/sponsors-and-partners.md for
+// inclusion criteria, status rules, and the evidence standard every record
+// here is expected to meet.
+//
+// This is static data (no live RPC/API dependency) — partnership status is
+// a human/editorial judgment, not something derivable from chain state.
+
+export const PARTNER_TYPES = Object.freeze({
+  COMMUNITY_PARTNER: "community-partner",
+  ECOSYSTEM_PARTNER: "ecosystem-partner",
+  SPONSOR: "sponsor",
+  INFRASTRUCTURE_PROVIDER: "infrastructure-provider",
+  EVENT_COLLABORATOR: "event-collaborator",
+  HISTORICAL_PARTNER: "historical-partner",
+  SERVICE_PROVIDER: "service-provider",
+});
+
+export const PARTNER_STATUSES = Object.freeze({
+  ACTIVE: "active",
+  HISTORICAL: "historical",
+  COMPLETED: "completed",
+  INACTIVE: "inactive",
+  STATUS_UNCONFIRMED: "status-unconfirmed",
+});
+
+/**
+ * Formal partnership/collaboration records. Every entry must have at least
+ * one public evidence link. Do NOT mark `status: ACTIVE` without current
+ * evidence — an old announcement alone only supports `HISTORICAL` or
+ * `STATUS_UNCONFIRMED`.
+ */
+export const PARTNERS = [
+  {
+    id: "2brz",
+    name: "2BRZ / 2 Brotherz",
+    type: PARTNER_TYPES.COMMUNITY_PARTNER,
+    status: PARTNER_STATUSES.STATUS_UNCONFIRMED,
+    statusLabel: "Historical Community Partner",
+    dateAnnouncedIso: "2025-04-01",
+    endDateIso: null,
+    summary:
+      "A community collaboration between WinLEW and 2BRZ (2 Brotherz), announced publicly on X in April 2025. Public language at the time described shared goals, mutual support, and community alignment between the two projects — promotional framing, not a documented formal legal or financial arrangement.",
+    publicEvidence: [
+      { label: "Partnership announcement (X, April 2025)", url: "https://x.com/LewSales/status/1907618750523736507" },
+      { label: "2BRZ token on Pump.fun", url: "https://pump.fun/coin/3oB7hyAZXqrzzbSebt3XykCrXqAX6Vv57Qdin3bVpump" },
+    ],
+    officialLinks: [
+      { label: "2brz.com", url: "http://2brz.com" },
+    ],
+    tokenMint: "3oB7hyAZXqrzzbSebt3XykCrXqAX6Vv57Qdin3bVpump",
+    whatItInvolved: "A public cross-promotion / community-alignment announcement between the two projects' communities.",
+    whatIsNotClaimed:
+      "No formal legal partnership, investment, endorsement, revenue-sharing arrangement, or contractual obligation is documented or claimed. Current (2026) activity level of the relationship has not been independently reconfirmed since the April 2025 announcement — hence \"status unconfirmed\" rather than \"active.\"",
+    lastVerifiedIso: "2026-07-16",
+  },
+];
+
+/**
+ * Verified project investments / ecosystem-support milestones — distinct
+ * from PARTNERS above. These are purchases, registrations, and programs the
+ * project itself ran or paid for, NOT a claim of partnership with the
+ * service provider. Do not call a vendor a "sponsor."
+ */
+export const ECOSYSTEM_SUPPORT = [
+  {
+    id: "raydium-liquidity-pool",
+    label: "Raydium Liquidity Pool",
+    category: "Liquidity",
+    summary: "Primary WinLEW/SOL liquidity pool on Raydium — see the Transparency Center for live pool status and links.",
+    dateIso: null,
+    evidence: [
+      { label: "Transparency Center — Liquidity component", url: "/transparency/#component-liquidity" },
+      { label: "Raydium pool", url: "https://raydium.io/liquidity/increase/?mode=add&pool_id=5nTz6Cq7U54TArLEFMgFUatcZXh5NG9BVrecqMrJ92Lx" },
+    ],
+    verification: "verified",
+    notes: null,
+  },
+  {
+    id: "raydium-farm",
+    label: "Raydium Farm Program (historical)",
+    category: "Liquidity Incentive",
+    summary: "A 90-day WinLEW/SOL LP staking farm — LP providers earned pool trading fees, and staking LP tokens in the farm additionally shared a scheduled WinLEW reward pool. This program has ended; treat it as historical, not currently active.",
+    dateIso: "2025-03-10",
+    endDateIso: "2025-06-08",
+    evidence: [
+      { label: "Raydium farm", url: "https://raydium.io/farms/?farmId=5DAWnkAg2FE8Ws9ZbRdSXunc1SupJeaxBid1hX5qXjG9" },
+    ],
+    verification: "owner-supplied",
+    notes: "Farm ID 5DAWnkAg2FE8Ws9ZbRdSXunc1SupJeaxBid1hX5qXjG9. Owner-supplied historical terms: weekly rewards 290,000 WinLEW, total rewards locked 3,737,386.66 WinLEW over the 90-day duration. Not independently re-verified on-chain for this sprint — labeled as owner-supplied, not live-verified.",
+  },
+  {
+    id: "dex-rugcheck-services",
+    label: "DEX Listing / RugCheck Service Payments",
+    category: "Listing Service",
+    summary: "Payments for DEX-related listing/data services and a RugCheck safety profile for the WinLEW mint. These are routine paid listing services, not sponsorships or partnerships.",
+    dateIso: null,
+    evidence: [
+      { label: "RugCheck report", url: "https://rugcheck.xyz/tokens/DnrcdQVH7fdbmm4EyD7LjT9mNNozF5HuWMeKcpvjpump" },
+    ],
+    verification: "conflicting-dates",
+    notes:
+      "Date conflict, not silently resolved: one owner-supplied statement gives a DEX payment date of April 24, 2025; a separate owner-supplied statement says DEX and RugCheck services were paid for in August (year not specified in the supplied record). Neither claim was independently verifiable from repository history or on-chain data for this sprint (these are off-chain fiat/service payments). Both dates are preserved here rather than one being silently chosen — see docs/sponsors-and-partners.md for the full conflict note.",
+  },
+  {
+    id: "winlew-token-registration",
+    label: "winlew.token Domain Registration",
+    category: "Infrastructure",
+    summary: "Registration of the winlew.token domain as part of the project's official-domain footprint (alongside winlew.co and winlew.xyz).",
+    dateIso: null,
+    evidence: [],
+    verification: "owner-supplied",
+    notes: "No independent registration-date evidence was available to check for this sprint.",
+  },
+  {
+    id: "community-giveaways",
+    label: "Community Giveaways & Liquidity Incentives",
+    category: "Community Support",
+    summary: "Owner-supplied historical statement: more than 18,000,000 WinLEW reportedly distributed historically through community giveaways and liquidity incentives (separate from the Raydium farm program above, faucet claims, and quiz/game payouts, which are tracked live elsewhere on this site).",
+    dateIso: null,
+    evidence: [],
+    verification: "owner-supplied",
+    notes: "This is a narrative total, not derived from an on-chain query or a specific transaction list. Labeled as owner-supplied and unverified rather than presented as a confirmed figure.",
+  },
+];
+
+/**
+ * Pure — a record is only allowed to claim ACTIVE status if it has at least
+ * one public evidence link. An old announcement with no current evidence
+ * can be HISTORICAL or STATUS_UNCONFIRMED, never ACTIVE — this is the rule
+ * that prevents an unsupported "active partnership" claim from slipping in.
+ */
+export function validatePartnerRecord(partner) {
+  const errors = [];
+  if (!partner?.id) errors.push("missing_id");
+  if (!partner?.name) errors.push("missing_name");
+  if (!Object.values(PARTNER_TYPES).includes(partner?.type)) errors.push("invalid_type");
+  if (!Object.values(PARTNER_STATUSES).includes(partner?.status)) errors.push("invalid_status");
+  const evidenceCount = (partner?.publicEvidence || []).length;
+  if (partner?.status === PARTNER_STATUSES.ACTIVE && evidenceCount === 0) {
+    errors.push("active_status_requires_evidence");
+  }
+  return { ok: errors.length === 0, errors };
+}
+
+/** Pure — returns any partner ids that appear more than once. */
+export function findDuplicatePartnerIds(partners = PARTNERS) {
+  const seen = new Set();
+  const duplicates = new Set();
+  for (const partner of partners) {
+    if (seen.has(partner.id)) duplicates.add(partner.id);
+    seen.add(partner.id);
+  }
+  return Array.from(duplicates);
+}
+
+export function getPartnerById(id, partners = PARTNERS) {
+  return partners.find((partner) => partner.id === id) || null;
+}
