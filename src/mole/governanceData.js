@@ -126,7 +126,12 @@ export const GOVERNANCE_CONFIG = Object.freeze({
   // trivially controlling every decision, which this project does not want
   // as an unexamined default).
   votingMethod: "one-wallet-one-vote",
-  snapshotMethod: "none-current-balance-only",
+  // v1.1: each proposal locks in a wallet's eligibility at its first
+  // successful check at/after the proposal's snapshot boundary (see
+  // resolveSnapshotBoundaryIso() below and src/mole/governanceSnapshot.js)
+  // — narrower than a full chain-wide historical snapshot, but no longer
+  // "current balance only" either. See docs/governance-v1.1-hardening.md.
+  snapshotMethod: "per-proposal-boundary-first-check-lock-in",
   // Vote privacy default: individual choice private, aggregate public.
   voteChoicePrivacy: "private-until-never", // individual choices are never made public, even after close
   // Vote-change rule: a voter may update their choice until voting closes;

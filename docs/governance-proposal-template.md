@@ -38,7 +38,9 @@ Before drafting: run `node --test test/mole/governanceData.test.mjs` after addin
                                                    // percentage of "all holders"
   approvalThresholdOverride: null,                 // leave null to use the standard >50% (or >2/3 for
                                                    // governance-rules category) default
-  snapshotRule: "none-current-balance-only",
+  snapshotRule: "per-proposal-boundary-first-check-lock-in", // set from GOVERNANCE_CONFIG.snapshotMethod — see
+                                                   // docs/governance-v1.1-hardening.md for what this guarantees
+                                                   // and does not (not a full chain-wide historical snapshot)
 
   supportingEvidence: [],                          // [{ label, url }]
   relatedPlatformPages: [],                         // e.g. ["/quiz/", "/burn/"]

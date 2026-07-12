@@ -51,7 +51,7 @@ import { PARTNERS, ECOSYSTEM_SUPPORT } from "./partnersData.js";
 import { EVENTS, groupEventsByBucket, getEventsForPartner } from "./eventsData.js";
 import { PROPOSALS, GOVERNANCE_CONFIG, VOTABLE_STATUSES, getProposalById } from "./governanceData.js";
 import { castVote, getWalletVote, computeResults } from "./governanceStore.js";
-import { resolveSnapshotEligibility, getRecordedSnapshot } from "./governanceSnapshot.js";
+import { resolveSnapshotEligibility } from "./governanceSnapshot.js";
 import {
   SUBMISSION_STATUSES,
   createSubmission,
