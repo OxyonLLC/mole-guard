@@ -48,6 +48,10 @@ The 2BRZ record (see §6) is deliberately **not** marked `active`. The April 202
 - **"More than 18M reportedly distributed historically"** (community giveaways/incentives) — included as an owner-supplied narrative total, explicitly labeled unverified. No transaction list or on-chain query backs this specific number.
 - **Raydium farm program totals** (weekly rewards, total rewards locked) — owner-supplied historical terms, not independently re-verified on-chain for this sprint. Labeled accordingly.
 
+## 7a. Related events (`/events/`, added 2026-07-16)
+
+`GET /api/partners/status` now includes a computed, read-only `relatedEvents` array per partner (id/title/status only, via `eventsData.js`'s `getEventsForPartner()`) — the Partners page links into `/events/` without duplicating any event data here. The 2BRZ record's April 2025 announcement is also modeled as an event (`2brz-partnership-announcement-2025`) for this reason. Referencing an event never changes a partner's own `status` field — see `docs/community-events.md`.
+
 ## 8. Update / removal process
 
 1. Add or edit a record in `src/mole/partnersData.js` (`PARTNERS` for partnerships, `ECOSYSTEM_SUPPORT` for service/investment history).

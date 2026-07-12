@@ -48,6 +48,7 @@ import {
 } from "./burnEvents.js";
 import { baseUnitsToDecimalString } from "../faucet/amount.js";
 import { PARTNERS, ECOSYSTEM_SUPPORT } from "./partnersData.js";
+import { EVENTS, groupEventsByBucket, getEventsForPartner } from "./eventsData.js";
 import { validateRewardClaim, getRewardRulesConfig } from "./rewardRules.js";
 import { getProfilePrefsByUser, saveProfilePrefs } from "./profilePrefs.js";
 
@@ -2470,14 +2471,39 @@ app.post("/api/profile/update", simpleRateLimit({ windowMs: 10_000, max: 30 }), 
   // consistency with how every other data-backed page on this site works.
   app.get("/api/partners/status", simpleRateLimit({ windowMs: 10_000, max: 30 }), (_req, res) => {
     try {
+      // relatedEvents is a read-only, computed cross-link (getEventsForPartner)
+      // — it never duplicates the event record itself, just its id/title/status
+      // so the Partners page can link into /events/ without re-fetching.
+      const partnersWithEvents = PARTNERS.map((partner) => ({
+        ...partner,
+        relatedEvents: getEventsForPartner(partner.id).map((event) => ({ id: event.id, title: event.title, status: event.status })),
+      }));
       return res.json({
         ok: true,
         generatedAt: new Date().toISOString(),
-        partners: PARTNERS,
+        partners: partnersWithEvents,
         ecosystemSupport: ECOSYSTEM_SUPPORT,
       });
     } catch (error) {
       return res.status(500).json({ ok: false, error: error?.message || "partners_status_failed" });
+    }
+  });
+
+  // ── Community Events ────────────────────────────────────────────────────
+  // Pure static data (src/mole/eventsData.js, see docs/community-events.md)
+  // — no RPC/live dependency. Bucketing (upcoming/live/completed/cancelled)
+  // is computed at request time via the same classifyEventBucket() the
+  // data module exports and unit tests cover, so "live" status is always
+  // correct against the real current time rather than a stale stored flag.
+  app.get("/api/events/status", simpleRateLimit({ windowMs: 10_000, max: 30 }), (_req, res) => {
+    try {
+      return res.json({
+        ok: true,
+        generatedAt: new Date().toISOString(),
+        groups: groupEventsByBucket(EVENTS),
+      });
+    } catch (error) {
+      return res.status(500).json({ ok: false, error: error?.message || "events_status_failed" });
     }
   });
 

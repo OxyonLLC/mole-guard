@@ -55,6 +55,7 @@ function renderPartnerCard(partner) {
     ${partner.whatItInvolved ? `<p class="muted"><strong>What this involved:</strong> ${esc(partner.whatItInvolved)}</p>` : ''}
     ${partner.whatIsNotClaimed ? `<p class="muted"><strong>Not claimed:</strong> ${esc(partner.whatIsNotClaimed)}</p>` : ''}
     <div class="partnerLinks">${evidenceLinks}${officialLinks}</div>
+    ${(partner.relatedEvents || []).length ? `<p class="muted" style="margin-top:10px;">Related events: ${partner.relatedEvents.map((e) => `<a href="/events/#event-${esc(e.id)}">${esc(e.title)}</a>`).join(', ')}</p>` : ''}
     ${partner.lastVerifiedIso ? `<p class="muted" style="font-size:12px;margin-top:10px;">Last verified: ${esc(fmtDate(partner.lastVerifiedIso) || partner.lastVerifiedIso)}</p>` : ''}
   `;
   return el;
