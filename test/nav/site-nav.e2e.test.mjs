@@ -38,6 +38,7 @@ const PAGES = [
   { path: '/discord-bots/terms-mole.html', label: 'Discord Bots policy page (representative)' },
   { path: '/health/', label: 'Health' },
   { path: '/winlew-forge/', label: 'WinLEW Forge' },
+  { path: '/modules/', label: 'Modules & Roadmap Status' },
   { path: '/modules/core-infrastructure.html', label: 'Module: Core Infrastructure (representative)' },
 ];
 
