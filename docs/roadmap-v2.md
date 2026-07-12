@@ -22,6 +22,24 @@ Completed, tested, committed, and pushed:
 
 This does **not** change the Whitepaper's own §13 Roadmap table's Phase 4 definition (Utility Expansion, Community Ops — both still genuinely "Coming soon"); burn/partners/migration-parity are historical-transparency and participation-completeness work that sits alongside the phase structure, not inside it. Not part of, and not a step toward, Governance, Cross-Chain Bridge, Mobile App Beta, or "Phase 5" — none of that was started.
 
+## Original #LewCrew roadmap — Phase 4 closeout sprint (2026-07-16, continued)
+
+Direct continuation of the completion sprint above, in the same session — closes the three remaining original Phase 4 items:
+
+- **Web Quiz Point Redemption** — `POST /api/quiz/redeem`, `/quiz/`'s "Redeem points" card (commit `88670f2`). The one confirmed Discord-to-web gap from the migration matrix above is now resolved — a signed-in web user can convert quiz points to WinLEW without Discord, through the exact same shared service (`src/quiz/redemption.js`) Discord's `/redeem` now also calls. See `docs/web-quiz-redemption.md`; `docs/discord-to-web-migration.md` updated to reflect the gap closing.
+- **Mobile App Beta** — `mobile/` Capacitor wrapper (commit `4c48678`). Android built, installed, and launched on a real emulator this sprint (screenshot-verified rendering of the live production site, zero crashes). iOS structurally scaffolded, honestly reported Blocked (no macOS/Xcode in this environment). See `docs/mobile-beta.md`.
+- **Community Events & Partnerships** — `/events/`, `src/mole/eventsData.js` (commit `9a1bf7f`). Real historical events only (the 2025 Raydium farm, the 2BRZ announcement) — no fabricated calendar entries. Cross-linked with the existing Partners page. See `docs/community-events.md`.
+
+**Per the sprint's explicit closing instructions, the original #LewCrew Phase 4 roadmap item is now considered complete:**
+
+- ✅ Proof of Value Full Integration (prior sprint, Version 2.1/2.2)
+- ✅ Mobile App Beta
+- ✅ First Token-Burn Cycle / Burn Program (transparency infrastructure; see `docs/burn-program.md` for the explicit boundary — the website documents and tracks burns, it does not execute one)
+- ✅ Community Events & Partnerships
+- ✅ Discord-to-Web redemption gap — resolved
+
+This still does **not** touch the Whitepaper's own §13 Roadmap table (Utility Expansion/Community Ops remain "Coming soon" — unrelated Version 2.4/2.5 items, not started). Not part of, and not a step toward, Governance, Cross-Chain Bridge, Community Burn Contributions, advanced analytics, multi-language support, or "Phase 5" — none of that was started this sprint.
+
 ---
 
 ## Original brief (verbatim)
