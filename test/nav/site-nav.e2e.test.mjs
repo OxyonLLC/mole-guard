@@ -30,6 +30,8 @@ const PAGES = [
   { path: '/burn/', label: 'Burn Center' },
   { path: '/partners/', label: 'Sponsors & Partners' },
   { path: '/events/', label: 'Community Events' },
+  { path: '/governance/', label: 'Governance' },
+  { path: '/governance/proposal/?id=gov-launch-2026', label: 'Governance proposal detail (Launch record)' },
   { path: '/verify/', label: 'Verify' },
   { path: '/verify/profile.html', label: 'Dashboard (evolved from Profile, Version 2.2)' },
   { path: '/discord-bots/', label: 'Discord Bots hub' },

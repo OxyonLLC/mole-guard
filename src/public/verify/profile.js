@@ -1,6 +1,21 @@
 
+// Pre-existing bug found while live-testing the new Governance dashboard
+// section (2026-07-20), unrelated to governance itself — affects every
+// dashboard fetch, not just this one. This local API_BASE resolution used
+// the api-proxy.php path unconditionally whenever the page's data-api-base
+// attribute was present, with no check for whether the page is actually
+// running on the shared-hosting domain that proxy exists for. On
+// winlew.co that's harmless (the attribute is only meaningful there
+// anyway), but visiting this page against any other host serving the same
+// static files (localhost, a Docker/test environment) sent every API call
+// to a .php file no non-PHP server can execute, silently breaking the
+// entire dashboard with no console error (the resulting non-JSON response
+// was swallowed by error handling deep in api()). Matches the
+// onSharedHost guard /assets/wallet-auth.js's hubApiUrl() already has —
+// this brings profile.js's own separate implementation in line with it.
 const API_BASE = (() => {
-  const raw = window.WINLEW_API_BASE || document.documentElement.getAttribute("data-api-base") || "";
+  const onSharedHost = /^(?:www\.)?winlew\.co$/i.test(window.location.hostname || "");
+  const raw = window.WINLEW_API_BASE || (onSharedHost ? document.documentElement.getAttribute("data-api-base") : "") || "";
   return String(raw).replace(/\/$/, "");
 })();
 
@@ -479,6 +494,54 @@ function renderQuizRecent(quiz = {}) {
   `).join("");
 }
 
+const GOVERNANCE_ELIGIBILITY_LABELS = {
+  eligible: "Eligible to vote",
+  below_minimum_balance: "Not eligible — below the minimum WinLEW balance",
+  wallet_not_verified: "Not eligible — verify a wallet first",
+};
+
+function renderGovernanceSummary(governance = {}) {
+  const host = $("governanceSummary");
+  if (!host) return;
+  if (governance.ok === false) {
+    host.innerHTML = '<div class="muted">⚠️ Governance summary temporarily unavailable.</div>';
+    return;
+  }
+  const eligibilityText = governance.eligible === null
+    ? "Eligibility temporarily unavailable"
+    : (GOVERNANCE_ELIGIBILITY_LABELS[governance.eligibilityReason] || (governance.eligible ? "Eligible to vote" : "Not eligible"));
+
+  const active = Array.isArray(governance.votableProposals) ? governance.votableProposals : [];
+  const closingSoon = Array.isArray(governance.closingSoon) ? governance.closingSoon : [];
+
+  host.innerHTML = `
+    <div class="kv"><div class="muted">Your eligibility</div><div>${esc(eligibilityText)}</div></div>
+    <div class="kv"><div class="muted">Active proposals</div><div>${fmt(governance.activeCount || 0)}</div></div>
+    ${active.length ? `<div style="margin-top:10px;">${active.slice(0, 5).map((p) => `<div class="row"><div><a href="/governance/proposal/?id=${encodeURIComponent(p.id)}">${esc(p.title)}</a></div></div>`).join("")}</div>` : '<div class="muted" style="margin-top:8px;">Nothing open for a vote right now.</div>'}
+    ${closingSoon.length ? `<div class="muted" style="margin-top:10px;font-size:12px;">Closing soon: ${closingSoon.map((p) => esc(p.title)).join(", ")}</div>` : ""}
+  `;
+}
+
+function renderGovernanceMyVotes(governance = {}) {
+  const host = $("governanceMyVotes");
+  if (!host) return;
+  if (governance.ok === false) {
+    host.innerHTML = '<div class="muted">⚠️ Temporarily unavailable.</div>';
+    return;
+  }
+  const votes = Array.isArray(governance.myVotes) ? governance.myVotes : [];
+  if (!votes.length) {
+    host.innerHTML = '<div class="muted">You haven\'t voted on anything yet.</div>';
+    return;
+  }
+  host.innerHTML = votes.map((v) => `
+    <div class="row">
+      <div><a href="/governance/proposal/?id=${encodeURIComponent(v.proposalId)}">${esc(v.title)}</a></div>
+      <div style="text-align:right;"><div class="badge">${esc(v.choice)}</div><div class="muted" style="margin-top:4px;font-size:11px;">${fmtTs(v.updatedAtIso)}</div></div>
+    </div>
+  `).join("");
+}
+
 function renderGameHistory(rows = []) {
   const host = $("historyList");
   if (!host) return;
@@ -793,6 +856,8 @@ function applyProfilePayload(payload) {
   renderQuizRecent(quiz);
   renderGameHistory(games.history || []);
   renderGameSummary(games.summary || {});
+  renderGovernanceSummary(payload?.governance || {});
+  renderGovernanceMyVotes(payload?.governance || {});
   renderProofOfValue(payload?.proofOfValue || {});
   renderMilestones(payload?.milestones || {});
   renderRecentActivity(payload?.recentActivity || {});

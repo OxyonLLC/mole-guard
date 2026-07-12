@@ -1,0 +1,208 @@
+<!DOCTYPE html>
+<html lang="en" data-api-base="/verify/api-proxy.php">
+<head>
+  <meta charset="UTF-8" />
+  <title>WinLEW Governance</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0,viewport-fit=cover" />
+  <meta name="description" content="WinLEW Governance — verified $WinLEW holders vote on community, feature, and burn-program proposals. A permanent public record, not a decorative poll." />
+  <meta property="og:title" content="WinLEW Governance" />
+  <meta property="og:description" content="Structured community voting with clear eligibility, honest results, and no pretense that a vote executes a transaction." />
+  <meta property="og:type" content="website" />
+  <meta property="og:url" content="https://winlew.co/governance/" />
+  <link rel="icon" type="image/x-icon" href="/images/favicon.ico" />
+  <link rel="stylesheet" href="/assets/nav.css" />
+  <style>
+    .hidden { display: none !important; }
+    body {
+      font-family: system-ui, -apple-system, Segoe UI, Roboto, Arial, sans-serif;
+      background: radial-gradient(circle at top, #20120c, #130b08 70%);
+      color: #f6efe8;
+      padding: 32px;
+      max-width: 1000px;
+      margin: auto;
+      line-height: 1.7;
+      overflow-x: hidden;
+    }
+    html { overflow-x: hidden; }
+    h1, h2, h3 { color: #e7c18f; margin-bottom: 8px; }
+    h1 { font-size: clamp(30px, 5vw, 44px); margin-top: 0; }
+    h2 { font-size: clamp(18px, 2.6vw, 22px); margin-top: 0; }
+    a { color: #d6a866; text-decoration: none; }
+    a:hover { text-decoration: underline; }
+    header { text-align: center; margin-bottom: 32px; }
+    header p { opacity: 0.9; max-width: 720px; margin: 8px auto 0; }
+    .box { background: #1b120e; border: 1px solid #4e3624; border-radius: 16px; padding: 24px; margin: 18px 0; }
+    .muted { opacity: 0.85; }
+    code { background: #2e1f16; padding: 2px 6px; border-radius: 6px; font-size: 0.9em; word-break: break-all; }
+    .btn { display: inline-flex; align-items: center; gap: 8px; padding: 9px 13px; border-radius: 14px; background: rgba(255,255,255,.06); border: 1px solid #4e3624; font-weight: 850; font-size: 13px; text-decoration: none; cursor: pointer; color: inherit; font-family: inherit; }
+    .btn.primary { background: linear-gradient(90deg, rgba(214,168,102,.20), rgba(125,88,55,.22)); }
+    .btn:hover { text-decoration: none; filter: brightness(1.08); }
+    .status-note { border-left: 3px solid #d6a866; padding: 10px 14px; background: rgba(214,168,102,.08); border-radius: 0 10px 10px 0; margin-top: 14px; font-size: 14px; }
+    .disclaimer { margin: 10px 0; font-size: 13px; }
+
+    .quickAnswers { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 8px; }
+    @media (max-width: 640px) { .quickAnswers { grid-template-columns: 1fr; } }
+    .qa { background: rgba(255,255,255,.04); border: 1px solid #4e3624; border-radius: 12px; padding: 12px 14px; }
+    .qa .q { font-size: 12px; color: #e7c18f; text-transform: uppercase; letter-spacing: .4px; margin-bottom: 4px; }
+    .qa .a { font-size: 13.5px; }
+
+    .statGrid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; margin-top: 8px; }
+    @media (max-width: 720px) { .statGrid { grid-template-columns: repeat(2, 1fr); } }
+    .statBox { background: rgba(255,255,255,.05); border: 1px solid #4e3624; border-radius: 14px; padding: 14px; text-align: center; }
+    .statVal { font-size: clamp(18px, 2.6vw, 24px); font-weight: 900; }
+    .statLbl { font-size: 11.5px; opacity: .8; margin-top: 4px; }
+
+    .proposalGrid { display: grid; grid-template-columns: 1fr; gap: 14px; margin-top: 8px; }
+    .proposalCard { background: #1b120e; border: 1px solid #4e3624; border-radius: 16px; padding: 18px 20px; display: block; color: inherit; }
+    .proposalCard:hover { text-decoration: none; border-color: rgba(214,168,102,.4); }
+    .pHead { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; justify-content: space-between; }
+    .proposalCard h3 { margin: 0; font-size: 16px; color: #f6efe8; }
+    .pMeta { font-size: 12px; opacity: .75; margin-top: 4px; }
+    .pSummary { margin: 10px 0 0; font-size: 13.5px; }
+    .pProgress { margin-top: 10px; height: 6px; border-radius: 999px; background: rgba(255,255,255,.08); overflow: hidden; }
+    .pProgressFill { height: 100%; background: linear-gradient(90deg, #d6a866, #7d5837); }
+
+    .statusPill { display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px; border-radius: 999px; font-size: 11.5px; font-weight: 800; border: 1px solid #4e3624; white-space: nowrap; }
+    .statusPill.active { background: rgba(85,240,165,.14); color: #55f0a5; border-color: rgba(85,240,165,.3); }
+    .statusPill.upcoming { background: rgba(85,150,240,.14); color: #86b8ff; border-color: rgba(85,150,240,.3); }
+    .statusPill.closed { background: rgba(255,255,255,.06); color: #f6efe8; }
+    .statusPill.rejected { background: rgba(255,107,138,.12); color: #ff8fa3; border-color: rgba(255,107,138,.3); }
+
+    .modePill { display: inline-flex; padding: 3px 9px; border-radius: 999px; font-size: 11px; background: rgba(255,255,255,.05); border: 1px solid #4e3624; opacity: .85; }
+
+    .tabRow { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 4px; }
+    .tab { cursor: pointer; opacity: 0.7; }
+    .tab.active { opacity: 1; }
+
+    .catList { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
+    .catChip { font-size: 12px; padding: 6px 11px; border-radius: 999px; background: rgba(255,255,255,.04); border: 1px solid #4e3624; }
+
+    .tableWrap { overflow-x: auto; -webkit-overflow-scrolling: touch; margin-top: 12px; }
+    .tableWrap table { width: 100%; border-collapse: collapse; font-size: 13px; margin-top: 0; }
+    .tableWrap th, .tableWrap td { text-align: left; padding: 8px 10px; border-bottom: 1px solid #4e3624; vertical-align: top; }
+    .tableWrap th { color: #e7c18f; font-size: 11px; text-transform: uppercase; letter-spacing: 0.4px; white-space: nowrap; }
+
+    .stepList { counter-reset: step; list-style: none; padding-left: 0; margin: 10px 0 0; }
+    .stepList li { counter-increment: step; position: relative; padding-left: 34px; margin-bottom: 10px; font-size: 13.5px; }
+    .stepList li::before { content: counter(step); position: absolute; left: 0; top: 0; width: 22px; height: 22px; border-radius: 7px; background: rgba(214,168,102,.14); border: 1px solid rgba(214,168,102,.3); color: #d6a866; font-weight: 800; font-size: 12px; display: flex; align-items: center; justify-content: center; }
+
+    footer { margin-top: 40px; font-size: 12px; opacity: 0.75; text-align: center; }
+
+    :root{--line:rgba(255,255,255,.12);--brand:#d6a866;--text:#f6efe8;--ring:0 0 0 3px rgba(214,168,102,.18);--shadow:0 22px 80px rgba(0,0,0,.42)}
+    .nav{position:sticky;top:0;z-index:50;margin:-32px -32px 0;backdrop-filter:blur(10px);background:linear-gradient(180deg, rgba(19,11,8,.88), rgba(19,11,8,.58));border-bottom:1px solid rgba(255,255,255,.08)}
+    .navInner{max-width:1000px;margin:0 auto;padding:14px 22px;display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+    .navLinks{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+    .navBrand{text-decoration:none;color:#f6efe8;font-weight:950}
+    .nav .pill{display:inline-flex;align-items:center;gap:6px;padding:10px 13px;border-radius:999px;background:rgba(255,255,255,.06);border:1px solid var(--line);font-size:13px;font-weight:850;text-decoration:none;margin:0}
+    .nav .pill:hover{background:rgba(255,255,255,.10);text-decoration:none}
+  </style>
+</head>
+<body>
+<div class="nav">
+  <div class="navInner">
+    <a class="navBrand" href="/">$WinLEW</a>
+    <div class="navLinks" id="siteNavLinks">
+      <a class="pill" href="/">Home</a>
+      <a class="pill" href="/verify/">Verify</a>
+      <a class="pill" href="/mole-hub/">The Mole Hub</a>
+      <a class="pill" href="/quiz/">Quiz</a>
+      <a class="pill" href="/faucet/">Faucet</a>
+      <a class="pill" href="/whitepaper/">Whitepaper</a>
+      <a class="pill" href="/transparency/">Transparency</a>
+      <a class="pill" href="/burn/">Burn</a>
+      <a class="pill" href="/partners/">Partners</a>
+      <a class="pill" href="/events/">Events</a>
+      <a class="pill active" href="/governance/">Governance</a>
+    </div>
+    <div class="navRight">
+      <a class="pill navProfile" href="/verify/profile.html">📊 Dashboard</a>
+      <button class="navToggle" type="button" aria-expanded="false" aria-controls="siteNavLinks" aria-label="Toggle navigation">☰</button>
+    </div>
+  </div>
+</div>
+
+<header>
+  <h1>🗳️ Governance</h1>
+  <p>Verified $WinLEW holders get a structured, server-verified voice in community, feature, reward, and burn-program decisions. This is a permanent public record — not a decorative poll, and not a claim that a vote moves funds by itself.</p>
+</header>
+
+<div class="box">
+  <h2>What is this page?</h2>
+  <div class="quickAnswers">
+    <div class="qa"><div class="q">What's being decided?</div><div class="a" id="qaWhat">Loading…</div></div>
+    <div class="qa"><div class="q">Am I eligible?</div><div class="a" id="qaEligible">Sign in and verify a wallet to check.</div></div>
+    <div class="qa"><div class="q">When does voting close?</div><div class="a" id="qaCloses">See each proposal's own timeline.</div></div>
+    <div class="qa"><div class="q">What happens if it passes?</div><div class="a">Nothing executes automatically. A passed vote moves to maintainer safety review, then — only if approved — a separately, manually authorized action. See "Execution boundaries" below.</div></div>
+  </div>
+</div>
+
+<div class="box">
+  <h2>Execution boundaries — read this first</h2>
+  <p class="disclaimer muted">A vote here is a structured expression of community preference. It does <strong>not</strong> itself move treasury funds, execute a token burn, or trigger any on-chain transaction. Every category is labeled with its <strong>governance mode</strong> (advisory / community-approved / maintainer-ratified / binding-within-defined-policy), and every sensitive action — burns, treasury allocation — remains a separately authorized, manually executed step after a passed vote, with public evidence recorded once it happens. See <a href="/governance/#rules">docs/governance-v1.md</a> for the full rules and <a href="/burn/">the Burn Center</a> for the same execution boundary already enforced there.</p>
+</div>
+
+<div class="box">
+  <h2>Live status</h2>
+  <div class="statGrid">
+    <div class="statBox"><div class="statVal" id="statActive">—</div><div class="statLbl">Active proposals</div></div>
+    <div class="statBox"><div class="statVal" id="statUpcoming">—</div><div class="statLbl">Upcoming</div></div>
+    <div class="statBox"><div class="statVal" id="statCompleted">—</div><div class="statLbl">Completed</div></div>
+    <div class="statBox"><div class="statVal" id="statMinBalance">—</div><div class="statLbl">Min WinLEW to vote</div></div>
+  </div>
+</div>
+
+<div class="box">
+  <h2>Proposals</h2>
+  <div class="tabRow" id="proposalTabs">
+    <button class="pill tab active" data-bucket="active" type="button">Active</button>
+    <button class="pill tab" data-bucket="upcoming" type="button">Upcoming</button>
+    <button class="pill tab" data-bucket="completed" type="button">Recently completed</button>
+    <button class="pill tab" data-bucket="archive" type="button">Full archive</button>
+  </div>
+  <div id="proposalGrid" class="proposalGrid">
+    <div class="muted">Loading…</div>
+  </div>
+</div>
+
+<div class="box">
+  <h2>Voting eligibility</h2>
+  <p class="muted">Checked server-side every time — never trusted from the browser. Default rule for Governance v1:</p>
+  <ul>
+    <li>Signed in with the shared WinLEW session (same login as Dashboard/Quiz/Faucet).</li>
+    <li>A verified, linked Solana wallet (the same verification the Dashboard already shows).</li>
+    <li>That wallet currently holds at least <strong id="eligMin">1</strong> WinLEW.</li>
+    <li>One verified wallet = one vote. No historical-balance snapshot or token-weighting in v1 — see <a href="/governance/#rules">the rules doc</a> for why.</li>
+  </ul>
+</div>
+
+<div class="box">
+  <h2>Governance process</h2>
+  <ol class="stepList">
+    <li>Draft &amp; review — a proposal is drafted and reviewed for completeness/safety.</li>
+    <li>Discussion — opened in Discord for community discussion before any vote.</li>
+    <li>Active voting — a defined window; eligible holders cast (and may update) a vote.</li>
+    <li>Result — quorum and approval threshold are checked automatically, publicly.</li>
+    <li>Maintainer safety review — a passed vote is reviewed before anything is approved for execution.</li>
+    <li>Execution (if applicable) — a separate, manually authorized action, with public evidence recorded here afterward.</li>
+  </ol>
+</div>
+
+<div class="box">
+  <h2>Categories</h2>
+  <div class="catList" id="categoryList"></div>
+</div>
+
+<div class="box" id="rules">
+  <h2>Rules &amp; documentation</h2>
+  <p class="muted">Full governance rules, vote-privacy policy, weighting method, and known limitations: <a href="https://github.com/LewSales/mole-gaurd/blob/main/docs/governance-v1.md" target="_blank" rel="noreferrer">docs/governance-v1.md ↗</a>. Proposal template for anyone drafting a new one: <a href="https://github.com/LewSales/mole-gaurd/blob/main/docs/governance-proposal-template.md" target="_blank" rel="noreferrer">docs/governance-proposal-template.md ↗</a>.</p>
+</div>
+
+<footer>
+  <a href="/">← Back to WinLEW</a> · <a href="/burn/">Burn Center</a> · <a href="/transparency/">Transparency Center</a> · <a href="/events/">Events</a> · <a href="/partners/">Sponsors &amp; Partners</a>
+</footer>
+
+<script src="/assets/wallet-auth.js"></script>
+<script src="./js/app.js"></script>
+<script defer src="/assets/nav.js"></script>
+</body>
+</html>
