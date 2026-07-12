@@ -56,12 +56,14 @@ $WinLEW moves through the ecosystem in a few ways:
 
 ## 4. Burn History
 
-WinLEW maintains a public burn wallet used to permanently remove tokens from circulating supply:
+WinLEW's original tokenomics set aside a **10% burn allocation**, with a long-term goal of permanently burning **100,000,000 $WinLEW** total. Full live status, verified burn events, and progress toward that goal now live at the dedicated **[Burn Center](/burn/)** — this section is a summary, not the canonical source.
 
-- **Address:** `EX5nxVKgRKaJVZLfDUinXie6HQ5GPhKwkZ419pRGaZ74` (`burn.winlew.sol`)
+- **Burn wallet address:** `EX5nxVKgRKaJVZLfDUinXie6HQ5GPhKwkZ419pRGaZ74` (`burn.winlew.sol`)
 - **Verify independently:** [Solscan](https://solscan.io/account/EX5nxVKgRKaJVZLfDUinXie6HQ5GPhKwkZ419pRGaZ74)
 
-At the time of writing, this wallet holds **6,624,510.33 $WinLEW** — tokens that have been sent there and are treated as permanently out of circulation. This number changes over time as more tokens are burned; check the address directly for the current figure rather than relying on the snapshot above, which will go stale.
+**Two things are tracked separately, not collapsed into one number:** tokens currently *held* in the burn wallet (~6.62M as of this writing — still part of total supply, not yet destroyed) versus tokens *independently verified as permanently destroyed* via Solana's actual token `burn` instruction (~11.9M confirmed across two verified transactions, both checked directly against their on-chain instruction data — not assumed from "sent to the burn wallet"). See the [Burn Center](/burn/) for the full breakdown, verified transaction links, and progress toward the 100M target.
+
+These figures change over time as more tokens are burned. The Burn Center reads the wallet's live balance directly from Solana rather than relying on a snapshot that will go stale.
 
 ## 5. Ecosystem Architecture: Liquidity, Locks, and Reserves
 
@@ -83,6 +85,8 @@ Every address above was independently verified against Solana mainnet (two RPC p
 **Public accountability.** The point of documenting all of this by address, not just by category, is that none of it has to be taken on faith. Every row in the table above links to Solscan on the Transparency Center; anyone can independently confirm balances, lock schedules, and transaction history themselves.
 
 **On historical figures.** The tokenomics graphic communicated at launch represents the original allocation and is preserved as historical documentation rather than edited retroactively (§3, §13). Allocations have evolved since — the components above reflect the current, real state. Where the two differ, this document says so rather than quietly reconciling them.
+
+A separate 90-day Raydium liquidity farm ran historically (March–June 2025) — LP providers staked WinLEW/SOL LP tokens to share a scheduled WinLEW reward pool on top of ordinary trading fees. That program has ended; it is documented as historical, not currently active, at [Sponsors & Partners](/partners/), alongside the project's community-partnership history.
 
 ## 6. Faucet
 

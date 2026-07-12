@@ -1,0 +1,101 @@
+# Burn Program — Burn Center
+
+Date: 2026-07-16
+Route: `/burn/`
+Scope: a permanent, verifiable, on-chain transparency record of WinLEW's burn program — not a hype page, and not a system that executes burns.
+
+## 1. Security boundary (read this first)
+
+**The website does not execute burns.** `src/mole/burnEvents.js`, `/api/burn/status`, and `/burn/` are all pure data/read paths — none of them contain signing capability, private key material, or any code path that can send a Solana transaction. Adding a burn event to `BURN_EVENTS` after a real burn happens is a documentation update, not an action that causes anything to happen on-chain. Any future on-chain burn transaction must be executed separately, outside this codebase, and explicitly authorized by the project owner after the exact amount, source wallet, transaction procedure, and date are reviewed — matching this sprint's own non-negotiable instruction.
+
+## 2. Original roadmap wording and burn philosophy
+
+WinLEW's original tokenomics set aside a **10% burn allocation** at launch — supply intentionally earmarked for permanent removal over time, kept separate from circulating supply, liquidity, and reserves. The project's stated long-term goal is to burn **100,000,000 WinLEW** total. This page treats burning as a **supply mechanic**, not a price promise: it never claims a burn will raise price, increase market cap, guarantee scarcity value, or provide investment returns. That framing is deliberate — see `src/public/burn/index.html`'s overview section.
+
+## 3. Current burn wallet
+
+```
+EX5nxVKgRKaJVZLfDUinXie6HQ5GPhKwkZ419pRGaZ74
+```
+
+This is the same address already documented as the "burn" component in the Transparency Center (`src/mole/web.js`'s `TRANSPARENCY_COMPONENTS`). The Burn Center's `/api/burn/status` route reuses the exact same `getOwnerTokenSnapshot()` function the Transparency Center calls for this wallet — no duplicate Solana query logic exists between the two pages.
+
+## 4. The critical distinction: transfer vs. destruction
+
+A "burn wallet," by itself, is just a wallet — tokens sitting in it are still part of total supply and are, in principle, still moveable unless something more specific has happened to them. This project is precise about the difference:
+
+- **`transferred-to-burn-wallet` / `queued`** — WinLEW has been sent to the burn wallet, but no `burn` instruction has been executed on it yet. It is still part of total mint supply. This is what the Whitepaper's §4 "current burn wallet balance" figure (and this page's "Awaiting burn" figure) represents.
+- **`confirmed-burn`** — an actual Solana SPL Token **`burn`** instruction was executed, authorized by the wallet holding the tokens, on the WinLEW mint. This **permanently and irreversibly reduces the mint's total supply** — verifiable by reading the mint's `getTokenSupply` before/after, or (as done here) by reading the transaction's own parsed instruction data and confirming it is a `burn` instruction, not a `transfer`.
+
+**This distinction was independently verified for this sprint, not assumed.** Both of the two known burn transactions were fetched from Solana mainnet and their parsed instructions inspected directly — both are genuine `spl-token` `burn` instructions on the WinLEW mint (`DnrcdQVH7fdbmm4EyD7LjT9mNNozF5HuWMeKcpvjpump`), authorized by the burn wallet itself. Neither is a `transfer`. See §6 for the raw verification data.
+
+## 5. Event-status definitions
+
+Defined in `src/mole/burnEvents.js`'s `BURN_EVENT_STATUSES`:
+
+| Status | Meaning | Counts toward verified progress? |
+|---|---|---|
+| `confirmed-burn` | A real `burn` instruction, permanently destroying supply | Yes |
+| `transferred-to-burn-wallet` | Tokens moved to the burn wallet, not yet burned | No — shown separately as "staged" |
+| `queued` | Publicly announced/committed but not yet transferred | No |
+| `pending-verification` | Claimed, not yet independently checked | No |
+| `disputed` | Conflicting evidence | No |
+| `unknown` | Insufficient information to classify | No |
+
+Progress toward the 100M target (`computeBurnProgress()`) is computed **only** from `confirmed-burn` events — it never mixes in staged, locked, or distributed tokens. See `src/mole/burnEvents.js`'s `PROGRESS_COUNTED_STATUSES`.
+
+## 6. Known transactions — verification method and raw data
+
+Both supplied transaction signatures were independently fetched via `getTransaction` (jsonParsed encoding) against Solana mainnet (`api.mainnet-beta.solana.com`) on 2026-07-16 and their instruction lists inspected directly — not transcribed from the narrative claim.
+
+**Event `burn-2025-02-22`** — [`3NTpyg1h…Tta5Br`](https://solscan.io/tx/3NTpyg1haByfK74zJp8dNnYtRRUZqNHHydaFgDHZkB1hYFCRTSNnKqVHKEmXTSsbgZSMqTs6vFPKBoYePMjTa5Br)
+- Block time: 2025-02-22T03:59:00Z
+- Instruction: `spl-token` `burn`, `amount: 1829373210000` base units (6 decimals) = **1,829,373.21 WinLEW**
+- Authority: `EX5nxVKgRKaJVZLfDUinXie6HQ5GPhKwkZ419pRGaZ74` (the burn wallet itself)
+- Publicly referenced historically as part of an approximate "2M burned" community statement. The verified amount (~1.83M) is close to but not exactly 2M — the earlier figure was a narrative approximation, not a correction to this transaction; no second nearby transaction was found that would account for the remaining ~0.17M (see the reconstruction note below).
+
+**Event `burn-2025-08-02`** — [`2KmuXS7C…GspkoNY`](https://solscan.io/tx/2KmuXS7CWQskiU6MxyuwfhYfjvyfckQ47u9obQeLpLRWUz4t2eXZwMeU24gNoFp4P4KZDH43FGikhwdWfGspkoNY)
+- Block time: 2025-08-02T01:07:53Z (the day after the August 1 benchmark date)
+- Instruction: `spl-token` `burn`, `amount: 10077932510911` base units = **10,077,932.510911 WinLEW**
+- Authority: same burn wallet
+- Consistent with the "~10M sent to the burn address" community statement.
+
+**Independent on-chain reconstruction beyond the two supplied signatures.** The burn wallet's *entire* transaction history was fetched (`getSignaturesForAddress`, no limit reached — all 27 signatures the wallet has ever had, as of 2026-07-16) and every transaction checked for a `burn` instruction on the WinLEW mint. **Exactly two were found — the two above.** No third, undiscovered burn transaction exists on this wallet. This does not rule out a burn executed through some entirely different wallet or mechanism, but there is no unaccounted-for burn transaction on the known burn wallet.
+
+**Live wallet state, cross-checked 2026-07-16:**
+- Current burn wallet WinLEW balance: **6,624,510.334951** — matches the Whitepaper's existing §4 figure almost exactly, and the owner-supplied "~6.62M ready for a future burn" statement. This is tokens **awaiting burn**, not yet destroyed.
+- Current mint total supply: **987,799,895.13425** — matches the Transparency Center exactly.
+- Implied original supply (current supply + verified confirmed burns): ~999,707,200.86 — consistent with a standard ~1B launch supply.
+
+## 7. Unresolved historical gaps
+
+- **The final/complete lifetime burn log has not been supplied.** The independent reconstruction in §6 gives high confidence that no additional burn exists *on this specific wallet*, but "a final burn log" implies a broader authoritative record this project may intend to publish later. This page's `historyNotice` field explicitly discloses that the shown entries are verified but may not represent the complete lifetime history.
+- **The ~0.17M gap between the "~2M" narrative statement and the verified ~1.83M first burn** is unresolved — no second transaction was found to account for it. Documented as an open discrepancy, not silently rounded away.
+
+## 8. Process for adding a future burn event
+
+1. Obtain the transaction signature.
+2. Fetch it via `getTransaction` (jsonParsed) and confirm it contains a genuine `spl-token` `burn` instruction (not a `transfer`) on the WinLEW mint, authorized by a wallet the project controls.
+3. Add a new entry to `BURN_EVENTS` in `src/mole/burnEvents.js` with `status: BURN_EVENT_STATUSES.CONFIRMED_BURN`, the exact base-unit amount as a **string**, the signature, and an `evidenceSource` describing how it was verified.
+4. Run `npm test` — `test/mole/burnEvents.test.mjs` validates every event's shape automatically.
+5. No other file needs to change — the API route and frontend both read `BURN_EVENTS` directly.
+
+If a burn is announced but not yet executed, add it with `status: QUEUED` or `TRANSFERRED_TO_BURN_WALLET` instead — it will correctly show as "staged," not count toward verified progress, and not be presented as a completed burn.
+
+## 9. August 1 benchmark
+
+Modeled as `BURN_BENCHMARK` in `src/mole/burnEvents.js` — an **annual project benchmark**, explicitly not a scheduled transaction with a committed amount. The Burn Center's timeline renders it in a visually distinct "Planned / Benchmark" category, separate from "Completed" events, so it can never be mistaken for a guaranteed transaction.
+
+## 10. 100M long-term goal
+
+`BURN_TARGET_BASE_UNITS` in `src/mole/burnEvents.js` — 100,000,000 WinLEW. Progress is currently **11.9%** using only verified confirmed burns (11,907,305.72 / 100,000,000).
+
+## 11. Data sources
+
+- Live burn-wallet balance: `getOwnerTokenSnapshot()` (`src/mole/solana.js`) — the same function the Transparency Center's "burn" component uses.
+- Verified events, target, and benchmark: `src/mole/burnEvents.js` (static, hand-verified, see §6).
+- No new Solana query logic was written for this feature — everything reuses functions that existed before this sprint.
+
+## 12. What this page does NOT do
+
+No wallet connect, no signing, no transaction construction, no private key handling anywhere in `src/public/burn/`, `src/mole/burnEvents.js`, or the `/api/burn/status` route. This is stated explicitly in the page's own footer.

@@ -1,0 +1,190 @@
+<!DOCTYPE html>
+<html lang="en" data-api-base="/verify/api-proxy.php">
+<head>
+  <meta charset="UTF-8" />
+  <title>WinLEW Burn Center</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="description" content="WinLEW's burn program — verified on-chain burn events, live burn wallet status, and progress toward the long-term 100M burn goal." />
+  <meta property="og:title" content="WinLEW Burn Center" />
+  <meta property="og:description" content="Verified, on-chain burn history — not a hype page." />
+  <meta property="og:type" content="website" />
+  <meta property="og:url" content="https://winlew.co/burn/" />
+  <link rel="icon" type="image/x-icon" href="/images/favicon.ico" />
+  <link rel="stylesheet" href="/assets/nav.css" />
+  <style>
+    .hidden { display: none !important; }
+    body {
+      font-family: system-ui, -apple-system, Segoe UI, Roboto, Arial, sans-serif;
+      background: radial-gradient(circle at top, #20120c, #130b08 70%);
+      color: #f6efe8;
+      padding: 32px;
+      max-width: 1000px;
+      margin: auto;
+      line-height: 1.7;
+      overflow-x: hidden;
+    }
+    html { overflow-x: hidden; }
+    h1, h2, h3 { color: #e7c18f; margin-bottom: 8px; }
+    h1 { font-size: clamp(30px, 5vw, 44px); margin-top: 0; }
+    h2 { font-size: clamp(18px, 2.6vw, 22px); margin-top: 0; }
+    a { color: #d6a866; text-decoration: none; }
+    a:hover { text-decoration: underline; }
+    header { text-align: center; margin-bottom: 32px; }
+    header p { opacity: 0.9; max-width: 720px; margin: 8px auto 0; }
+    .box { background: #1b120e; border: 1px solid #4e3624; border-radius: 16px; padding: 24px; margin: 18px 0; }
+    .muted { opacity: 0.85; }
+    code { background: #2e1f16; padding: 2px 6px; border-radius: 6px; font-size: 0.9em; word-break: break-all; }
+    .btn { display: inline-flex; align-items: center; gap: 8px; padding: 9px 13px; border-radius: 14px; background: rgba(255,255,255,.06); border: 1px solid #4e3624; font-weight: 850; font-size: 13px; text-decoration: none; cursor: pointer; color: inherit; font-family: inherit; }
+    .btn.primary { background: linear-gradient(90deg, rgba(214,168,102,.20), rgba(125,88,55,.22)); }
+    .btn:hover { text-decoration: none; filter: brightness(1.08); }
+    .ctaRow { display: flex; gap: 10px; justify-content: center; flex-wrap: wrap; margin: 18px 0 0; }
+    .status-note { border-left: 3px solid #d6a866; padding: 10px 14px; background: rgba(214,168,102,.08); border-radius: 0 10px 10px 0; margin-top: 14px; font-size: 14px; }
+    .status-note.pending { border-left-color: #ffb347; background: rgba(255,179,71,.10); }
+
+    .compStats { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; }
+    @media (max-width: 480px) { .compStats { grid-template-columns: 1fr; } }
+    .statBox { background: rgba(255,255,255,.05); border: 1px solid #4e3624; border-radius: 12px; padding: 12px; text-align: center; }
+    .statVal { font-size: 18px; font-weight: 900; color: #e7c18f; }
+    .statLbl { font-size: 11px; opacity: 0.8; margin-top: 2px; }
+    .addrRow { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-top: 12px; }
+    .compLinks { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 10px; }
+    .compError { color: #ffb347; font-size: 13px; margin-top: 10px; }
+
+    /* Progress */
+    .progressWrap { margin-top: 14px; }
+    .progressBar { height: 16px; border-radius: 999px; background: rgba(255,255,255,.08); border: 1px solid #4e3624; overflow: hidden; }
+    .progressFill { height: 100%; background: linear-gradient(90deg, #d6a866, #7d5837); border-radius: 999px 0 0 999px; }
+    .progressText { margin-top: 8px; font-size: 14px; }
+
+    /* Table (mobile-safe scroll — same fix applied to the Whitepaper) */
+    .tableWrap { overflow-x: auto; -webkit-overflow-scrolling: touch; margin-top: 12px; }
+    .tableWrap table { width: 100%; border-collapse: collapse; font-size: 13px; margin-top: 0; }
+    .tableWrap th, .tableWrap td { text-align: left; padding: 8px 10px; border-bottom: 1px solid #4e3624; vertical-align: top; white-space: nowrap; }
+    .tableWrap th { color: #e7c18f; font-size: 11px; text-transform: uppercase; letter-spacing: 0.4px; }
+    .statusPill { display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px; border-radius: 999px; font-size: 12px; font-weight: 800; border: 1px solid #4e3624; white-space: nowrap; }
+    .statusPill.confirmed { background: rgba(85,240,165,.12); color: #55f0a5; border-color: rgba(85,240,165,.3); }
+    .statusPill.staged { background: rgba(255,179,71,.12); color: #ffb347; border-color: rgba(255,179,71,.3); }
+    .statusPill.other { background: rgba(255,255,255,.06); color: #f6efe8; }
+
+    /* Timeline */
+    .timeline { display: flex; flex-direction: column; gap: 12px; margin-top: 12px; }
+    .timelineItem { display: flex; gap: 12px; align-items: flex-start; padding: 12px; border: 1px solid #4e3624; border-radius: 12px; background: rgba(255,255,255,.03); }
+    .timelineDot { width: 10px; height: 10px; border-radius: 50%; margin-top: 6px; flex-shrink: 0; }
+    .timelineDot.completed { background: #55f0a5; }
+    .timelineDot.benchmark { background: #c7b1ff; }
+    .timelineLabel { font-size: 11px; text-transform: uppercase; letter-spacing: 0.4px; opacity: 0.75; }
+
+    footer { margin-top: 40px; font-size: 12px; opacity: 0.75; text-align: center; }
+
+    :root{--line:rgba(255,255,255,.12);--brand:#d6a866;--text:#f6efe8;--ring:0 0 0 3px rgba(214,168,102,.18);--shadow:0 22px 80px rgba(0,0,0,.42)}
+    .nav{position:sticky;top:0;z-index:50;margin:-32px -32px 0;backdrop-filter:blur(10px);background:linear-gradient(180deg, rgba(19,11,8,.88), rgba(19,11,8,.58));border-bottom:1px solid rgba(255,255,255,.08)}
+    .navInner{max-width:1000px;margin:0 auto;padding:14px 22px;display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+    .navLinks{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+    .navBrand{text-decoration:none;color:#f6efe8;font-weight:950}
+    .nav .pill{display:inline-flex;align-items:center;gap:6px;padding:10px 13px;border-radius:999px;background:rgba(255,255,255,.06);border:1px solid var(--line);font-size:13px;font-weight:850;text-decoration:none;margin:0}
+    .nav .pill:hover{background:rgba(255,255,255,.10);text-decoration:none}
+  </style>
+</head>
+<body>
+<div class="nav">
+  <div class="navInner">
+    <a class="navBrand" href="/">$WinLEW</a>
+    <div class="navLinks" id="siteNavLinks">
+      <a class="pill" href="/">Home</a>
+      <a class="pill" href="/verify/">Verify</a>
+      <a class="pill" href="/mole-hub/">The Mole Hub</a>
+      <a class="pill" href="/quiz/">Quiz</a>
+      <a class="pill" href="/faucet/">Faucet</a>
+      <a class="pill" href="/whitepaper/">Whitepaper</a>
+      <a class="pill" href="/transparency/">Transparency</a>
+      <a class="pill active" href="/burn/">Burn</a>
+      <a class="pill" href="/partners/">Partners</a>
+    </div>
+    <div class="navRight">
+      <a class="pill navProfile" href="/verify/profile.html">📊 Dashboard</a>
+      <button class="navToggle" type="button" aria-expanded="false" aria-controls="siteNavLinks" aria-label="Toggle navigation">☰</button>
+    </div>
+  </div>
+</div>
+
+<header>
+  <h1>🔥 WinLEW Burn Center</h1>
+  <p>An on-chain transparency record, not a hype page. Every figure below is either read live from Solana or backed by an independently verified transaction — see <a href="/transparency/">the Transparency Center</a> for the rest of the ecosystem's on-chain components.</p>
+</header>
+
+<div class="box">
+  <h2>Why WinLEW has a burn allocation</h2>
+  <p>WinLEW's original tokenomics set aside a <strong>10% burn allocation</strong> — supply intentionally earmarked for permanent removal over time, separate from circulating supply, liquidity, and reserves. The project's long-term goal is to permanently burn <strong>100,000,000 WinLEW</strong>. <strong>August 1</strong> has been used publicly as an annual project benchmark for talking about burn progress — it is not a guaranteed scheduled transaction with a committed amount; see the timeline below for exactly what has and hasn't happened on a specific date.</p>
+  <p class="muted">This page is deliberately neutral about what burning does <em>not</em> guarantee: a token burn changes supply, not price. It does not promise price appreciation, does not guarantee increased market capitalization, and is not an investment return. Treat every figure below as a tokenomics/supply fact, not a financial projection.</p>
+  <div class="status-note">
+    <strong>Target vs. reserve vs. completed burn — three different things:</strong> the <strong>100M target</strong> is a long-term goal, not tokens already set aside anywhere. A <strong>reserve or staged amount</strong> (shown below as "Awaiting burn") is WinLEW sitting in the burn wallet that has <em>not yet</em> been destroyed — it is still part of total supply and, in principle, still moveable. A <strong>completed/confirmed burn</strong> uses Solana's actual token <code>burn</code> instruction, which permanently and irreversibly reduces the mint's total supply — verified below by reading each transaction's own instruction data, not by trusting that "sent to the burn wallet" means "destroyed."
+  </div>
+</div>
+
+<div class="box">
+  <h2>Live burn status</h2>
+  <div id="burnStatusLoading" class="muted">Loading live burn data…</div>
+  <div id="burnStatusData" class="hidden">
+    <div class="compStats">
+      <div class="statBox"><div class="statVal" id="statConfirmedBurned">—</div><div class="statLbl">Verified burned (destroyed)</div></div>
+      <div class="statBox"><div class="statVal" id="statStaged">—</div><div class="statLbl">Awaiting burn (in wallet, not yet destroyed)</div></div>
+      <div class="statBox"><div class="statVal" id="statWalletBalance">—</div><div class="statLbl">Live burn wallet balance</div></div>
+      <div class="statBox"><div class="statVal" id="statTarget">—</div><div class="statLbl">Long-term target</div></div>
+    </div>
+    <div class="addrRow">
+      <span class="muted">Burn wallet:</span>
+      <code id="burnWalletAddress" title="EX5nxVKgRKaJVZLfDUinXie6HQ5GPhKwkZ419pRGaZ74">EX5nx…aZ74</code>
+      <button class="btn" type="button" data-copy="EX5nxVKgRKaJVZLfDUinXie6HQ5GPhKwkZ419pRGaZ74">📋 Copy</button>
+    </div>
+    <div class="compLinks">
+      <a class="btn" href="https://solscan.io/account/EX5nxVKgRKaJVZLfDUinXie6HQ5GPhKwkZ419pRGaZ74" target="_blank" rel="noreferrer">Solscan ↗</a>
+      <a class="btn" href="/transparency/#component-burn">Transparency Center entry →</a>
+    </div>
+    <p class="muted" id="burnLastVerified" style="margin-top:12px;font-size:13px;"></p>
+  </div>
+  <p class="compError hidden" id="burnStatusError"></p>
+</div>
+
+<div class="box">
+  <h2>Burn progress</h2>
+  <p class="muted">Progress is calculated using <strong>only independently verified, confirmed burns</strong> — never mixed with tokens still awaiting burn, locked tokens, or distributed tokens.</p>
+  <div class="progressWrap">
+    <div class="progressBar" role="progressbar" id="progressBar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" aria-label="Verified progress toward the 100,000,000 WinLEW long-term burn target">
+      <div class="progressFill" id="progressFill" style="width:0%"></div>
+    </div>
+    <div class="progressText" id="progressText">Loading verified progress…</div>
+  </div>
+</div>
+
+<div class="box">
+  <h2>Burn timeline</h2>
+  <div class="timeline" id="burnTimeline">
+    <div class="muted">Loading timeline…</div>
+  </div>
+</div>
+
+<div class="box">
+  <h2>Burn history</h2>
+  <p class="muted" id="burnHistoryNotice"></p>
+  <div class="tableWrap">
+    <table>
+      <thead>
+        <tr><th>Date</th><th>Amount</th><th>Status</th><th>Type</th><th>Evidence</th><th>Notes</th></tr>
+      </thead>
+      <tbody id="burnEventsBody">
+        <tr><td colspan="6" class="muted">Loading burn events…</td></tr>
+      </tbody>
+    </table>
+  </div>
+</div>
+
+<footer>
+  <a href="/">← Back to WinLEW</a> · <a href="/transparency/">Transparency Center</a> · <a href="/whitepaper/">Whitepaper</a> · <a href="https://discord.gg/dJ7rPhy333" target="_blank" rel="noreferrer">Discord</a>
+  <p style="margin-top:10px;">This page only ever reads public on-chain data. It cannot execute a burn, send tokens, or sign any transaction — no future burn happens here or because of this page.</p>
+</footer>
+
+<script src="/assets/wallet-auth.js"></script>
+<script src="./js/app.js"></script>
+<script defer src="/assets/nav.js"></script>
+</body>
+</html>

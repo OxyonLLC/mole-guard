@@ -24,6 +24,7 @@ function renderComponent(component) {
   if (component.links) {
     if (component.links.raydium) explorerLinks.push(`<a class="btn" href="${component.links.raydium}" target="_blank" rel="noreferrer">Raydium ↗</a>`);
     if (component.links.dexscreener) explorerLinks.push(`<a class="btn" href="${component.links.dexscreener}" target="_blank" rel="noreferrer">DexScreener ↗</a>`);
+    if (component.links.burnCenter) explorerLinks.push(`<a class="btn" href="${component.links.burnCenter}">🔥 Burn Center →</a>`);
   }
 
   let statsHtml = '';

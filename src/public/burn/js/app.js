@@ -1,0 +1,166 @@
+// WinLEW Burn Center — fetches /api/burn/status and renders exactly what the
+// backend returns. If the live burn-wallet lookup failed, that specific
+// figure shows "Temporarily unavailable" — it never falls back to 0. Verified
+// burn events come from src/mole/burnEvents.js (see docs/burn-program.md);
+// this file only renders them, it never computes or invents a burn total.
+const { hubApiFetch } = window.WinLEWAuth;
+
+function fmtNumber(n, opts) {
+  return Number(n || 0).toLocaleString('en-US', opts || { maximumFractionDigits: 2 });
+}
+
+function fmtDate(iso) {
+  const ms = Date.parse(iso || '');
+  if (!Number.isFinite(ms)) return '—';
+  return new Date(ms).toLocaleDateString('en-US', { year: 'numeric', month: 'short', day: 'numeric' });
+}
+
+function esc(value) {
+  return String(value ?? '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;');
+}
+
+const STATUS_LABELS = {
+  'confirmed-burn': { text: 'Confirmed burn', cls: 'confirmed' },
+  'transferred-to-burn-wallet': { text: 'Awaiting burn', cls: 'staged' },
+  'queued': { text: 'Queued', cls: 'staged' },
+  'pending-verification': { text: 'Pending verification', cls: 'other' },
+  'disputed': { text: 'Disputed', cls: 'other' },
+  'unknown': { text: 'Unknown', cls: 'other' },
+};
+
+function statusPill(status) {
+  const info = STATUS_LABELS[status] || { text: status || 'Unknown', cls: 'other' };
+  return `<span class="statusPill ${info.cls}">${esc(info.text)}</span>`;
+}
+
+function wireCopyButtons(root) {
+  root.querySelectorAll('button[data-copy]').forEach((btn) => {
+    btn.addEventListener('click', async () => {
+      try {
+        await navigator.clipboard.writeText(btn.dataset.copy);
+        const original = btn.textContent;
+        btn.textContent = '✅ Copied';
+        setTimeout(() => { btn.textContent = original; }, 1500);
+      } catch (e) {
+        console.warn('[burn] copy failed:', e);
+      }
+    });
+  });
+}
+
+function renderEventsTable(events) {
+  const body = document.getElementById('burnEventsBody');
+  if (!body) return;
+  if (!events || !events.length) {
+    body.innerHTML = '<tr><td colspan="6" class="muted">No verified burn events yet.</td></tr>';
+    return;
+  }
+  body.innerHTML = events
+    .slice()
+    .sort((a, b) => Date.parse(b.dateIso) - Date.parse(a.dateIso))
+    .map((event) => `
+      <tr>
+        <td>${fmtDate(event.dateIso)}</td>
+        <td>${fmtNumber(event.amountDisplay)} WinLEW</td>
+        <td>${statusPill(event.status)}</td>
+        <td>${esc(event.eventType || '—')}</td>
+        <td><a href="${esc(event.explorerUrl)}" target="_blank" rel="noreferrer">Solscan ↗</a></td>
+        <td class="muted" style="white-space:normal;max-width:280px;">${esc(event.notes || '')}</td>
+      </tr>
+    `)
+    .join('');
+}
+
+function renderTimeline(events, benchmark) {
+  const host = document.getElementById('burnTimeline');
+  if (!host) return;
+  const completedItems = events
+    .filter((e) => e.status === 'confirmed-burn')
+    .sort((a, b) => Date.parse(a.dateIso) - Date.parse(b.dateIso))
+    .map((e) => `
+      <div class="timelineItem">
+        <div class="timelineDot completed"></div>
+        <div>
+          <div class="timelineLabel">Completed — ${fmtDate(e.dateIso)}</div>
+          <div>Burned <strong>${fmtNumber(e.amountDisplay)} WinLEW</strong> — <a href="${esc(e.explorerUrl)}" target="_blank" rel="noreferrer">view transaction ↗</a></div>
+        </div>
+      </div>
+    `);
+
+  const benchmarkItem = `
+    <div class="timelineItem">
+      <div class="timelineDot benchmark"></div>
+      <div>
+        <div class="timelineLabel">Planned / Benchmark</div>
+        <div><strong>${esc(benchmark?.label || 'Annual project benchmark')}</strong><br/><span class="muted">${esc(benchmark?.description || '')}</span></div>
+      </div>
+    </div>
+  `;
+
+  host.innerHTML = completedItems.join('') + benchmarkItem;
+}
+
+async function loadBurnStatus() {
+  try {
+    const res = await hubApiFetch('/api/burn/status');
+    const data = await res.json();
+    if (!res.ok || !data.ok) throw new Error(data.error || 'burn_status_failed');
+
+    document.getElementById('burnStatusLoading')?.classList.add('hidden');
+    document.getElementById('burnStatusData')?.classList.remove('hidden');
+
+    document.getElementById('statConfirmedBurned').textContent = `${fmtNumber(data.summary.confirmedBurnedDisplay)} WinLEW`;
+    document.getElementById('statStaged').textContent = `${fmtNumber(data.summary.stagedDisplay)} WinLEW`;
+    document.getElementById('statTarget').textContent = `${fmtNumber(data.progress.targetDisplay)} WinLEW`;
+
+    const walletEl = document.getElementById('statWalletBalance');
+    if (data.wallet && data.wallet.ok !== false) {
+      walletEl.textContent = `${fmtNumber(data.wallet.winlewBalance)} WinLEW`;
+    } else {
+      walletEl.textContent = 'Temporarily unavailable';
+    }
+
+    document.getElementById('burnLastVerified').textContent =
+      `Live data last generated: ${new Date(data.generatedAt).toLocaleString()}. Burn events verified independently on-chain 2026-07-16 (see docs/burn-program.md).`;
+
+    // Progress bar + accessible text equivalent — never relies on the bar alone.
+    const pct = Number(data.progress.percentOfTarget || 0);
+    const fill = document.getElementById('progressFill');
+    const bar = document.getElementById('progressBar');
+    if (fill) fill.style.width = `${Math.max(0, Math.min(100, pct))}%`;
+    if (bar) bar.setAttribute('aria-valuenow', String(pct));
+    const progressText = document.getElementById('progressText');
+    if (progressText) {
+      progressText.textContent =
+        `Verified progress: ${fmtNumber(data.summary.confirmedBurnedDisplay)} / ${fmtNumber(data.progress.targetDisplay)} WinLEW (${pct}%) — ${fmtNumber(data.progress.remainingDisplay)} WinLEW remaining to the long-term target.`;
+    }
+
+    renderTimeline(data.events || [], data.benchmark);
+    renderEventsTable(data.events || []);
+
+    const notice = document.getElementById('burnHistoryNotice');
+    if (notice) notice.textContent = data.historyNotice || '';
+
+    wireCopyButtons(document);
+  } catch (e) {
+    console.warn('[burn] status load failed:', e);
+    document.getElementById('burnStatusLoading')?.classList.add('hidden');
+    const err = document.getElementById('burnStatusError');
+    if (err) {
+      err.textContent = "⚠️ Couldn't reach live burn data right now. Try refreshing in a moment.";
+      err.classList.remove('hidden');
+    }
+    const progressText = document.getElementById('progressText');
+    if (progressText) progressText.textContent = 'Verified progress temporarily unavailable.';
+    const timeline = document.getElementById('burnTimeline');
+    if (timeline) timeline.innerHTML = '<div class="compError">⚠️ Timeline temporarily unavailable.</div>';
+    const body = document.getElementById('burnEventsBody');
+    if (body) body.innerHTML = '<tr><td colspan="6" class="compError">⚠️ Could not load burn events right now.</td></tr>';
+  }
+}
+
+document.addEventListener('DOMContentLoaded', loadBurnStatus);

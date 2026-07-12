@@ -37,6 +37,17 @@ import { combineProofOfValue, quizSignalsForUser, tierProgress } from "./proofOf
 import { computeMilestones } from "./milestones.js";
 import { buildRecentActivity } from "./dashboardActivity.js";
 import { computeFaucetStreak, buildWeeklySummary, closestUnachievedMilestone } from "./participation.js";
+import {
+  BURN_EVENTS,
+  BURN_WALLET_ADDRESS,
+  BURN_TARGET_BASE_UNITS,
+  BURN_BENCHMARK,
+  WINLEW_DECIMALS,
+  summarizeBurnEvents,
+  computeBurnProgress,
+} from "./burnEvents.js";
+import { baseUnitsToDecimalString } from "../faucet/amount.js";
+import { PARTNERS, ECOSYSTEM_SUPPORT } from "./partnersData.js";
 import { validateRewardClaim, getRewardRulesConfig } from "./rewardRules.js";
 import { getProfilePrefsByUser, saveProfilePrefs } from "./profilePrefs.js";
 
@@ -2321,9 +2332,12 @@ app.post("/api/profile/update", simpleRateLimit({ windowMs: 10_000, max: 30 }), 
       id: "burn",
       label: "Burn Wallet",
       icon: "🔥",
-      purpose: "Permanent removal of supply — tokens sent here can never be recovered or sold.",
+      purpose: "Tokens held here are staged for permanent removal from supply. The balance shown is what's currently in the wallet, not yet destroyed — see the Burn Center for verified, independently-confirmed permanent burns (via Solana's actual token burn instruction) and progress toward the 100M long-term target.",
       kind: "owner",
       address: "EX5nxVKgRKaJVZLfDUinXie6HQ5GPhKwkZ419pRGaZ74",
+      links: {
+        burnCenter: "/burn/",
+      },
     },
     {
       id: "faucetReserveWeb",
@@ -2382,6 +2396,86 @@ app.post("/api/profile/update", simpleRateLimit({ windowMs: 10_000, max: 30 }), 
       return res.json({ ok: true, ...snapshot });
     } catch (error) {
       return res.status(500).json({ ok: false, error: error?.message || "transparency_status_failed" });
+    }
+  });
+
+  // ── Burn Program ────────────────────────────────────────────────────────
+  // Reuses getOwnerTokenSnapshot() — the exact same live-wallet-balance
+  // function the Transparency Center's "burn" component already calls, so
+  // this never duplicates Solana query logic. Verified burn EVENTS come
+  // from the static src/mole/burnEvents.js source of truth (see
+  // docs/burn-program.md) — no signing capability exists anywhere in this
+  // route or its dependencies; it only ever reads.
+  let _burnCache = null;
+  const BURN_CACHE_MS = 60_000;
+  const BURN_HISTORY_NOTICE =
+    "Historical burn reconciliation remains in progress. The entries shown are verified, but may not yet represent the complete lifetime history.";
+
+  async function buildBurnSnapshot() {
+    const summary = summarizeBurnEvents(BURN_EVENTS);
+    const progress = computeBurnProgress(summary.confirmedBurnedBaseUnits, BURN_TARGET_BASE_UNITS);
+
+    let wallet;
+    try {
+      const snapshot = await getOwnerTokenSnapshot(BURN_WALLET_ADDRESS, { signatureLimit: 5 });
+      wallet = { ok: true, ...snapshot };
+    } catch (error) {
+      // Never a false zero — an honest "unavailable" instead, same pattern
+      // as the Transparency Center's per-component failure handling.
+      wallet = { ok: false, address: BURN_WALLET_ADDRESS, error: error?.message || "burn_wallet_lookup_failed" };
+    }
+
+    return {
+      generatedAt: new Date().toISOString(),
+      wallet,
+      events: BURN_EVENTS.map((event) => ({
+        ...event,
+        amountDisplay: baseUnitsToDecimalString(event.amountBaseUnits, WINLEW_DECIMALS),
+      })),
+      summary: {
+        ...summary,
+        confirmedBurnedDisplay: baseUnitsToDecimalString(summary.confirmedBurnedBaseUnits, WINLEW_DECIMALS),
+        stagedDisplay: baseUnitsToDecimalString(summary.stagedBaseUnits, WINLEW_DECIMALS),
+      },
+      progress: {
+        ...progress,
+        targetDisplay: baseUnitsToDecimalString(progress.targetBaseUnits, WINLEW_DECIMALS),
+        confirmedBurnedDisplay: baseUnitsToDecimalString(progress.confirmedBurnedBaseUnits, WINLEW_DECIMALS),
+        remainingDisplay: baseUnitsToDecimalString(progress.remainingBaseUnits, WINLEW_DECIMALS),
+      },
+      benchmark: BURN_BENCHMARK,
+      historyNotice: BURN_HISTORY_NOTICE,
+    };
+  }
+
+  app.get("/api/burn/status", simpleRateLimit({ windowMs: 10_000, max: 30 }), async (_req, res) => {
+    try {
+      if (_burnCache && Date.now() - _burnCache.at < BURN_CACHE_MS) {
+        return res.json({ ok: true, ..._burnCache.data });
+      }
+      const snapshot = await buildBurnSnapshot();
+      _burnCache = { at: Date.now(), data: snapshot };
+      return res.json({ ok: true, ...snapshot });
+    } catch (error) {
+      return res.status(500).json({ ok: false, error: error?.message || "burn_status_failed" });
+    }
+  });
+
+  // ── Sponsors & Partners ─────────────────────────────────────────────────
+  // Pure static data (src/mole/partnersData.js, see docs/sponsors-and-partners.md)
+  // — no RPC/live dependency, so no cache/timeout handling is needed here.
+  // Served through an API route (rather than inlined into the HTML) only for
+  // consistency with how every other data-backed page on this site works.
+  app.get("/api/partners/status", simpleRateLimit({ windowMs: 10_000, max: 30 }), (_req, res) => {
+    try {
+      return res.json({
+        ok: true,
+        generatedAt: new Date().toISOString(),
+        partners: PARTNERS,
+        ecosystemSupport: ECOSYSTEM_SUPPORT,
+      });
+    } catch (error) {
+      return res.status(500).json({ ok: false, error: error?.message || "partners_status_failed" });
     }
   });
 

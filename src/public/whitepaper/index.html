@@ -96,6 +96,8 @@
       <a class="pill" href="/faucet/">Faucet</a>
       <a class="pill active" href="/whitepaper/">Whitepaper</a>
       <a class="pill" href="/transparency/">Transparency</a>
+        <a class="pill" href="/burn/">Burn</a>
+        <a class="pill" href="/partners/">Partners</a>
       <a class="pill" href="/discord-bots/">Discord Bots</a>
     </div>
     <div class="navRight">
@@ -189,13 +191,13 @@
 
 <div class="box" id="burn">
   <h2>4. Burn History</h2>
-  <p>WinLEW maintains a public burn wallet used to permanently remove tokens from circulating supply:</p>
+  <p>WinLEW's original tokenomics set aside a <strong>10% burn allocation</strong>, with a long-term goal of permanently burning <strong>100,000,000 $WinLEW</strong> total. Full live status, verified burn events, and progress toward that goal now live at the dedicated <strong><a href="/burn/">Burn Center</a></strong> — this section is a summary, not the canonical source.</p>
   <ul>
-    <li><strong>Address:</strong> <code>EX5nxVKgRKaJVZLfDUinXie6HQ5GPhKwkZ419pRGaZ74</code> (<code>burn.winlew.sol</code>)</li>
+    <li><strong>Burn wallet address:</strong> <code>EX5nxVKgRKaJVZLfDUinXie6HQ5GPhKwkZ419pRGaZ74</code> (<code>burn.winlew.sol</code>)</li>
     <li><strong>Verify independently:</strong> <a href="https://solscan.io/account/EX5nxVKgRKaJVZLfDUinXie6HQ5GPhKwkZ419pRGaZ74" target="_blank" rel="noreferrer">Solscan ↗</a></li>
   </ul>
-  <p>At the time of writing, this wallet holds <strong>6,624,510.33 $WinLEW</strong> — tokens sent there and treated as permanently out of circulation.</p>
-  <div class="status-note">This number changes over time as more tokens are burned. Check the address directly for the current figure rather than relying on the snapshot above, which will go stale.</div>
+  <p><strong>Two things are tracked separately, not collapsed into one number:</strong> tokens currently <em>held</em> in the burn wallet (~6.62M as of this writing — still part of total supply, not yet destroyed) versus tokens <em>independently verified as permanently destroyed</em> via Solana's actual token <code>burn</code> instruction (~11.9M confirmed across two verified transactions, both checked directly against their on-chain instruction data — not assumed from "sent to the burn wallet"). See the <a href="/burn/">Burn Center</a> for the full breakdown, verified transaction links, and progress toward the 100M target.</p>
+  <div class="status-note">These figures change over time as more tokens are burned. The Burn Center reads the wallet's live balance directly from Solana rather than relying on a snapshot that will go stale.</div>
 </div>
 
 <div class="box" id="treasury">
@@ -215,6 +217,7 @@
   <p class="muted" style="margin-top:12px;">Every address above was independently verified against Solana mainnet (two RPC providers) before being published here or on the Transparency Center — including confirming each lock's actual on-chain balance matches its stated amount (the 50M and 15M locks resolve to token accounts holding exactly 50,000,000 and 15,000,000 $WinLEW respectively; the Streamflow contract resolves to ~22.07M).</p>
   <div class="status-note"><strong>Public accountability.</strong> The point of documenting all of this by address, not just by category, is that none of it has to be taken on faith. Every row above links to Solscan on the Transparency Center; anyone can independently confirm balances, lock schedules, and transaction history themselves.</div>
   <p class="muted" style="margin-top:12px;"><strong>On historical figures.</strong> The tokenomics graphic communicated at launch represents the original allocation and is preserved as historical documentation rather than edited retroactively (§3, §13). Allocations have evolved since — the components above reflect the current, real state. Where the two differ, this document says so rather than quietly reconciling them.</p>
+  <p class="muted" style="margin-top:12px;">A separate 90-day Raydium liquidity farm ran historically (March–June 2025) — LP providers staked WinLEW/SOL LP tokens to share a scheduled WinLEW reward pool on top of ordinary trading fees. That program has ended; it is documented as historical, not currently active, at <a href="/partners/">Sponsors &amp; Partners</a>, alongside the project's community-partnership history.</p>
 </div>
 
 <div class="box" id="faucet">
