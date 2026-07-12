@@ -1,8 +1,8 @@
 # WinLEW Governance Module v1
 
-Date: 2026-07-20
-Route: `/governance/`, `/governance/proposal/?id=<id>`
-Data model: `src/mole/governanceData.js`. Vote storage: `src/mole/governanceStore.js` (backed by `src/mole/storage.js`).
+Date: 2026-07-20 (see `docs/governance-v1.1-hardening.md` for the 2026-07-12 v1.1 gap-closure update — eligibility snapshots, the proposal submission queue, and independently-validated RPC failure handling)
+Route: `/governance/`, `/governance/proposal/?id=<id>`, `/governance/submit/`
+Data model: `src/mole/governanceData.js`. Vote storage: `src/mole/governanceStore.js`. Eligibility snapshots: `src/mole/governanceSnapshot.js`. Submission queue: `src/mole/governanceSubmissions.js`. (All backed by `src/mole/storage.js`.)
 
 ## Purpose
 
@@ -31,7 +31,7 @@ Checked **server-side, every time** — never trusted from the browser, never ca
 3. That wallet currently holds at least **1 WinLEW** — checked via `getOwnerTokenSnapshot()` from `src/mole/solana.js`, the exact function the Transparency Center and Burn Center already use for live balances.
 4. One verified wallet = one vote.
 
-A failed RPC balance check returns `eligible: null` (not `false`) — the frontend renders "Eligibility temporarily unavailable," never a false "not eligible." See "Failure handling" below.
+A failed RPC balance check returns `eligible: null` (not `false`) — the frontend renders "Eligibility temporarily unavailable," never a false "not eligible." See "Failure handling" below. **v1.1 update:** once a proposal reaches its snapshot boundary, the first successful eligibility check for a wallet on that proposal is recorded immutably and reused for every later check — see "Token snapshot decision" and `docs/governance-v1.1-hardening.md`.
 
 ## Voting method and weighting
 
@@ -39,11 +39,13 @@ A failed RPC balance check returns `eligible: null` (not `false`) — the fronte
 
 ### Token snapshot decision
 
-This repository has no historical-balance snapshot infrastructure — every existing live-balance feature (Transparency Center, Burn Center, this module) reads the *current* on-chain balance at request time via `getOwnerTokenSnapshot()`. Building real point-in-time snapshot storage was out of scope for v1 (a real schema/infra addition, not a governance-rules decision). Given that honest constraint, the choices were:
+This repository has no historical-balance *indexer* — there is no way to answer "what did every wallet hold at block N" after the fact. Every live-balance feature (Transparency Center, Burn Center, this module) reads the *current* on-chain balance via `getOwnerTokenSnapshot()`. Given that honest constraint, the choices were:
 
 1. **Unlimited token-weighted voting on current balance** — rejected. This would let one large holder trivially control every decision, and doing that by default (rather than as an explicit, examined choice) is exactly what the sprint's own instructions warn against.
 2. **Capped token-weighted voting** — considered, adds real complexity (defining a cap, justifying the number) for marginal benefit over the simpler option below.
-3. **One-wallet-one-vote after server-side holder verification (chosen)** — simplest, safest, and matches "Preferred order" item 1 from the sprint spec. A future version may reconsider capped weighting or a real snapshot system as a separate, explicit governance-rules proposal — not a default anyone backed into.
+3. **One-wallet-one-vote after server-side holder verification (chosen)** — simplest, safest, and matches "Preferred order" item 1 from the sprint spec. A future version may reconsider capped weighting as a separate, explicit governance-rules proposal — not a default anyone backed into.
+
+**v1.1 (2026-07-12):** eligibility is no longer purely "live at whatever moment you happen to check." Each proposal has a snapshot boundary (`snapshotAtIso`, defaulting to `votingStartIso`); the *first* successful eligibility check for a wallet on that proposal, at or after the boundary, is recorded immutably (`src/mole/governanceSnapshot.js`) and reused for every later check on that same proposal+wallet pair — a wallet can no longer change its own recorded eligibility by acquiring or disposing of tokens after that first check. This is still **not** a full chain-wide historical snapshot (a wallet never checked before voting closes simply never gets one) — see `docs/governance-v1.1-hardening.md` for the precise guarantee and its limits.
 
 ## Proposal lifecycle
 
@@ -98,7 +100,7 @@ Proposal-specific (`quorumRule.minVotes`, a fixed eligible-vote count), never a 
 
 ## Proposal publishing (v1)
 
-No CMS, no unauthenticated public proposal-creation endpoint. `PROPOSALS` is a maintainer-edited array in `src/mole/governanceData.js`, published the same way `BURN_EVENTS`/`PARTNERS`/`EVENTS` already are: edit the file, run `node --test test/mole/governanceData.test.mjs` to confirm the record validates, commit, push. This is the "smallest safe publishing method" from the sprint spec's preferred-approaches list — no new admin route, no new review-queue system, because none already exists in this codebase to build on top of, and building one from scratch was out of scope for v1.
+No CMS, no unauthenticated public proposal-creation endpoint. `PROPOSALS` is still a maintainer-edited array in `src/mole/governanceData.js`, published the same way `BURN_EVENTS`/`PARTNERS`/`EVENTS` already are: edit the file, run `node --test test/mole/governanceData.test.mjs` to confirm the record validates, commit, push. **v1.1 adds a community submission review queue** (`/governance/submit/`, `src/mole/governanceSubmissions.js`) that lets anyone with a verified wallet submit a proposal *idea* for maintainer review — but a submission can never publish itself; turning an approved submission into a real `PROPOSALS` entry is still this exact same manual, maintainer-owned step. See `docs/governance-v1.1-hardening.md` and `docs/governance-submission-review-workflow.md`.
 
 ## Burn proposal handling
 
@@ -147,8 +149,8 @@ Rejected, quorum-not-met, and cancelled proposals are **never deleted** — they
 
 ## Known limitations
 
-1. **No true event-scoped, point-in-time balance snapshot.** Eligibility uses the *current* live balance at request time, not a snapshot at voting-start — see "Token snapshot decision" above. A whale who acquires WinLEW specifically to vote, then sells, is not prevented by v1. A real snapshot system is a legitimate future enhancement, not built this milestone.
-2. **No community proposal-submission form.** Only maintainers can publish a proposal in v1 (direct file edit). A review-queue submission flow is a reasonable next step but wasn't safe to build without an existing anti-spam/review system to build on top of.
+1. **No full chain-wide historical holder snapshot.** v1.1 added a narrower, honest per-proposal eligibility lock-in (see "Token snapshot decision") — but there is still no indexer that can answer "what did every wallet hold at block N." A wallet never checked before voting closes never gets a recorded snapshot at all. See `docs/governance-v1.1-hardening.md` for the exact guarantee.
+2. **No maintainer review UI (yet) for the submission queue.** v1.1's `/governance/submit/` lets the community submit and track their own drafts, and the review API (`/api/governance/submissions/:id/review`) is fully built and tested — but there is no dedicated admin page for it yet; maintainers act via the API directly. See `docs/governance-submission-review-workflow.md`.
 3. **No on-chain execution automation, by design** — see "Execution boundaries." This is a permanent v1 boundary, not a temporary gap.
 4. **No admin UI for status transitions.** Status changes are git commits, not a dashboard action — matches how `BURN_EVENTS`/`PARTNERS`/`EVENTS` already work.
 5. **Only one real, seeded proposal exists at launch** (the Governance Launch record itself, informational) — no fabricated voting history. The first real community vote will be the platform's actual first governance test.
