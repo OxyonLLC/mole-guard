@@ -11,6 +11,7 @@
   <meta property="og:url" content="https://winlew.co/whitepaper/" />
   <link rel="icon" type="image/x-icon" href="/images/favicon.ico" />
   <link rel="stylesheet" href="/assets/nav.css" />
+  <link rel="stylesheet" href="/assets/premium.css" />
   <style>
     /* The root scroller for the whole document is <html>, not <body> —
        overflow-x:hidden on body alone doesn't stop the page itself from
@@ -34,15 +35,16 @@
     h2 { font-size: clamp(20px, 3vw, 26px); margin-top: 0; }
     a { color: #d6a866; text-decoration: none; }
     a:hover { text-decoration: underline; }
-    header { text-align: center; margin-bottom: 32px; }
-    header p { opacity: 0.9; max-width: 720px; margin: 8px auto 0; }
+    header.wlHero { text-align: left; margin-bottom: 8px; }
+    header.wlHero .ctaRow { justify-content: flex-start; }
     .meta { font-size: 13px; opacity: 0.75; }
     .box {
-      background: #1b120e;
+      background: linear-gradient(180deg, rgba(27,18,14,.94), rgba(19,12,9,.98));
       border: 1px solid #4e3624;
-      border-radius: 16px;
-      padding: 24px;
+      border-radius: 20px;
+      padding: 26px;
       margin: 18px 0;
+      box-shadow: 0 18px 54px rgba(0,0,0,.32);
     }
     .muted { opacity: 0.85; }
     ul, ol { margin-top: 10px; padding-left: 20px; }
@@ -75,7 +77,7 @@
     .nav .pill:hover{background:rgba(255,255,255,.10);text-decoration:none}
 
     @media print {
-      .nav, .toc, .ctaRow { display: none !important; }
+      .nav, .toc, .wlQuickNav, .ctaRow, .wlHeroSide { display: none !important; }
       body { background: #fff; color: #111; max-width: none; padding: 0 24px; }
       .box { background: #fff; border: 1px solid #ccc; break-inside: avoid; }
       h1, h2, h3 { color: #111; }
@@ -109,34 +111,45 @@
   </div>
 </div>
 
-<header>
-  <h1>The WinLEW Whitepaper</h1>
-  <p><strong>$WinLEW — "Let's EveryOne Win"</strong> · Version 1.0 · Built on Solana</p>
-  <p class="meta">Last updated: 2026-07-11. This is a living document — see §14.</p>
-  <div class="ctaRow">
-    <a class="btn primary" href="./whitepaper.md" download>⬇ Download Markdown</a>
-    <a class="btn" href="#" onclick="window.print(); return false;">🖨 Print / Save as PDF</a>
-    <a class="btn" href="https://discord.gg/dJ7rPhy333" target="_blank" rel="noreferrer">💬 Discord</a>
+<header class="wlHero">
+  <div class="wlHeroMain">
+    <span class="wlKicker">📜 Living document · Transparency over hype</span>
+    <h1 class="wlHeroTitle">The WinLEW Whitepaper</h1>
+    <p class="wlHeroSub"><strong>$WinLEW — "Let's EveryOne Win"</strong> · Version 1.0 · Built on Solana</p>
+    <p class="meta">Last updated: 2026-07-11. This is a living document — see §14.</p>
+    <div class="ctaRow">
+      <a class="btn primary" href="./whitepaper.md" download>⬇ Download Markdown</a>
+      <a class="btn" href="#" onclick="window.print(); return false;">🖨 Print / Save as PDF</a>
+      <a class="btn" href="https://discord.gg/dJ7rPhy333" target="_blank" rel="noreferrer">💬 Discord</a>
+    </div>
+  </div>
+  <div class="wlHeroSide">
+    <div class="wlEyebrow">This document</div>
+    <div class="wlStatStrip">
+      <div class="wlStat"><div class="n">14</div><div class="l">Sections</div></div>
+      <div class="wlStat"><div class="n">v1.0</div><div class="l">Version</div></div>
+    </div>
   </div>
 </header>
 
-<div class="box">
+<div class="box wlIn">
+  <div class="wlEyebrow">Reading navigation</div>
   <h2>Contents</h2>
-  <div class="toc">
-    <a class="pill" href="#why">1. Why WinLEW Exists</a>
-    <a class="pill" href="#history">2. History &amp; Evolution</a>
-    <a class="pill" href="#tokenomics">3. Tokenomics</a>
-    <a class="pill" href="#burn">4. Burn History</a>
-    <a class="pill" href="#treasury">5. Ecosystem Architecture</a>
-    <a class="pill" href="#faucet">6. Faucet</a>
-    <a class="pill" href="#quiz">7. Quiz Platform</a>
-    <a class="pill" href="#games">8. Games</a>
-    <a class="pill" href="#verification">9. Wallet Verification</a>
-    <a class="pill" href="#security">10. Security</a>
-    <a class="pill" href="#pov">11. Proof of Value</a>
-    <a class="pill" href="#community">12. Community-First Development</a>
-    <a class="pill" href="#roadmap">13. Roadmap</a>
-    <a class="pill" href="#transparency">14. A Note on Transparency</a>
+  <div class="wlQuickNav">
+    <a class="wlQuickNavCard" href="#why"><span class="num">01</span><span class="label">Why WinLEW Exists</span></a>
+    <a class="wlQuickNavCard" href="#history"><span class="num">02</span><span class="label">History &amp; Evolution</span></a>
+    <a class="wlQuickNavCard" href="#tokenomics"><span class="num">03</span><span class="label">Tokenomics</span></a>
+    <a class="wlQuickNavCard" href="#burn"><span class="num">04</span><span class="label">Burn History</span></a>
+    <a class="wlQuickNavCard" href="#treasury"><span class="num">05</span><span class="label">Ecosystem Architecture</span></a>
+    <a class="wlQuickNavCard" href="#faucet"><span class="num">06</span><span class="label">Faucet</span></a>
+    <a class="wlQuickNavCard" href="#quiz"><span class="num">07</span><span class="label">Quiz Platform</span></a>
+    <a class="wlQuickNavCard" href="#games"><span class="num">08</span><span class="label">Games</span></a>
+    <a class="wlQuickNavCard" href="#verification"><span class="num">09</span><span class="label">Wallet Verification</span></a>
+    <a class="wlQuickNavCard" href="#security"><span class="num">10</span><span class="label">Security</span></a>
+    <a class="wlQuickNavCard" href="#pov"><span class="num">11</span><span class="label">Proof of Value</span></a>
+    <a class="wlQuickNavCard" href="#community"><span class="num">12</span><span class="label">Community-First Development</span></a>
+    <a class="wlQuickNavCard" href="#roadmap"><span class="num">13</span><span class="label">Roadmap</span></a>
+    <a class="wlQuickNavCard" href="#transparency"><span class="num">14</span><span class="label">A Note on Transparency</span></a>
   </div>
 </div>
 
