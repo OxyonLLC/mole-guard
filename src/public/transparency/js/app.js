@@ -45,9 +45,14 @@ function renderComponent(component) {
       </div>`;
   }
 
+  const trustBadge = component.ok === false
+    ? '<span class="trustBadge warn">⚠️ Unavailable</span>'
+    : '<span class="trustBadge">✅ Verified</span>';
+
   el.innerHTML = `
     <div class="compHead">
       <h3><span class="compIcon">${component.icon || ''}</span> ${component.label}</h3>
+      ${trustBadge}
     </div>
     <p class="compPurpose muted">${component.purpose}</p>
     ${statsHtml}
@@ -87,6 +92,8 @@ async function loadTransparencyStatus() {
       document.getElementById('mintData')?.classList.remove('hidden');
       document.getElementById('mintSupply').textContent = fmtNumber(data.mint.supply);
       document.getElementById('mintAuthorityStat').textContent = data.mint.mintAuthority ? short(data.mint.mintAuthority) : 'Renounced';
+      const heroAuthority = document.getElementById('heroMintAuthority');
+      if (heroAuthority) heroAuthority.textContent = data.mint.mintAuthority ? 'Active' : 'Renounced';
     } else {
       const loading = document.getElementById('mintLoading');
       if (loading) { loading.textContent = "⚠️ Couldn't load live supply data right now — try refreshing."; loading.classList.remove('hidden'); }
@@ -99,6 +106,8 @@ async function loadTransparencyStatus() {
       (data.components || []).forEach((component) => grid.appendChild(renderComponent(component)));
       wireCopyButtons(grid);
     }
+    const heroCount = document.getElementById('heroComponentCount');
+    if (heroCount) heroCount.textContent = (data.components || []).length || '—';
     wireCopyButtons(document);
   } catch (e) {
     console.warn('[transparency] status load failed:', e);

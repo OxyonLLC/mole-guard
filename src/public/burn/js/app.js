@@ -117,6 +117,12 @@ async function loadBurnStatus() {
     document.getElementById('statStaged').textContent = `${fmtNumber(data.summary.stagedDisplay)} WinLEW`;
     document.getElementById('statTarget').textContent = `${fmtNumber(data.progress.targetDisplay)} WinLEW`;
 
+    // Hero strip mirrors the same fetched summary — no second data source.
+    const heroBurned = document.getElementById('heroBurnConfirmed');
+    if (heroBurned) heroBurned.textContent = fmtNumber(data.summary.confirmedBurnedDisplay);
+    const heroPct = document.getElementById('heroBurnPct');
+    if (heroPct) heroPct.textContent = `${Number(data.progress.percentOfTarget || 0)}%`;
+
     const walletEl = document.getElementById('statWalletBalance');
     if (data.wallet && data.wallet.ok !== false) {
       walletEl.textContent = `${fmtNumber(data.wallet.winlewBalance)} WinLEW`;
