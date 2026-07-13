@@ -49,13 +49,34 @@ let allModules = [];
 let activeCategory = 'all';
 let activeStatus = 'all';
 
+// Presentation-only summary of data the page already fetches — computes
+// nothing the registry doesn't already provide, adds no new data source.
+function renderHeroStats(modules, phases) {
+  const setStat = (id, value) => { const el = document.getElementById(id); if (el) el.textContent = value; };
+  const visible = modules.filter((m) => m.publicVisibility !== false && m.status !== 'internal');
+  setStat('heroModuleCount', visible.length || '—');
+  setStat('heroLiveCount', visible.filter((m) => m.status === 'live').length);
+  setStat('heroPhaseCount', phases.length || '—');
+  setStat('heroPhaseComplete', phases.filter((p) => p.state === 'complete').length);
+}
+
 function renderPhases(phases) {
   const grid = document.getElementById('phaseGrid');
   const summary = document.getElementById('roadmapSummary');
+  const progress = document.getElementById('roadmapProgress');
   if (!grid) return;
 
   const completeCount = phases.filter((p) => p.state === 'complete').length;
   if (summary) summary.textContent = `${completeCount} of ${phases.length} original phases fully complete. Phase-by-phase breakdown below — no phase is flattened into "100%" unless every item in it truly is.`;
+
+  if (progress) {
+    progress.innerHTML = `
+      <div class="roadmapProgressTrack">
+        ${phases.map((p) => `<div class="roadmapProgressSeg ${esc(p.state)}" title="Phase ${esc(p.phase)}: ${esc(p.title)}"></div>`).join('')}
+      </div>
+      <div class="roadmapProgressLabel">${completeCount} / ${phases.length} phases complete</div>
+    `;
+  }
 
   grid.innerHTML = phases.map((phase) => `
     <div class="phaseBox">
@@ -189,6 +210,7 @@ async function loadModules() {
     const data = await res.json();
     if (!res.ok || !data.ok) throw new Error(data.error || 'modules_status_failed');
     allModules = data.modules || [];
+    renderHeroStats(allModules, data.roadmapPhases || []);
     renderPhases(data.roadmapPhases || []);
     renderOngoing(allModules);
     renderFilters(allModules.filter((m) => m.publicVisibility !== false && m.status !== 'internal'));
