@@ -99,8 +99,22 @@
     }
     h1{margin:0 0 10px;font-size:clamp(34px,4.2vw,56px);line-height:1.02;letter-spacing:-.8px}
     .sub{color:var(--muted);font-size:16px;line-height:1.7;max-width:58ch}
-    .heroVisual picture,.heroVisual img{display:block;width:100%;height:auto}
-    .heroVisual img{border-radius:18px;border:1px solid rgba(255,255,255,.12)}
+    /* Framed art treatment (2026-07-12 visual-consistency pass): a soft
+       gold-accented glow behind the image and a slightly thicker, warmer
+       border, matching the card depth Mole Hub already establishes as the
+       site's quality bar — replaces the previous plain, flush-edge image
+       that made this page read as more "document" than "product". */
+    .heroVisual{
+      background:
+        radial-gradient(420px 260px at 50% 20%, rgba(214,168,102,.14), transparent 62%),
+        var(--panel);
+    }
+    .heroVisual picture{
+      display:block;position:relative;border-radius:20px;padding:3px;
+      background:linear-gradient(160deg, rgba(214,168,102,.45), rgba(125,88,55,.15) 55%, rgba(255,255,255,.08));
+      box-shadow:0 18px 48px rgba(0,0,0,.38);
+    }
+    .heroVisual img{display:block;width:100%;height:auto;border-radius:17px;border:1px solid rgba(0,0,0,.35)}
     .miniRow{display:flex;gap:10px;flex-wrap:wrap;margin-top:16px}
     .miniRow span{
       padding:8px 10px;border-radius:999px;border:1px solid var(--line);
