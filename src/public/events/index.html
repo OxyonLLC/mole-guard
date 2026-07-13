@@ -11,6 +11,7 @@
   <meta property="og:url" content="https://winlew.co/events/" />
   <link rel="icon" type="image/x-icon" href="/images/favicon.ico" />
   <link rel="stylesheet" href="/assets/nav.css" />
+  <link rel="stylesheet" href="/assets/premium.css" />
   <style>
     .hidden { display: none !important; }
     body {
@@ -29,9 +30,12 @@
     h2 { font-size: clamp(18px, 2.6vw, 22px); margin-top: 0; }
     a { color: #d6a866; text-decoration: none; }
     a:hover { text-decoration: underline; }
-    header { text-align: center; margin-bottom: 32px; }
-    header p { opacity: 0.9; max-width: 720px; margin: 8px auto 0; }
-    .box { background: #1b120e; border: 1px solid #4e3624; border-radius: 16px; padding: 24px; margin: 18px 0; }
+    header.wlHero { text-align: left; margin-bottom: 8px; }
+    .box {
+      background: linear-gradient(180deg, rgba(27,18,14,.94), rgba(19,12,9,.98));
+      border: 1px solid #4e3624; border-radius: 20px; padding: 26px; margin: 18px 0;
+      box-shadow: 0 18px 54px rgba(0,0,0,.32);
+    }
     .muted { opacity: 0.85; }
     code { background: #2e1f16; padding: 2px 6px; border-radius: 6px; font-size: 0.9em; word-break: break-all; }
     .btn { display: inline-flex; align-items: center; gap: 8px; padding: 9px 13px; border-radius: 14px; background: rgba(255,255,255,.06); border: 1px solid #4e3624; font-weight: 850; font-size: 13px; text-decoration: none; cursor: pointer; color: inherit; font-family: inherit; }
@@ -44,13 +48,24 @@
     .tab { cursor: pointer; opacity: 0.7; }
     .tab.active { opacity: 1; }
 
-    .eventGrid { display: grid; grid-template-columns: 1fr; gap: 16px; margin-top: 14px; }
-    .eventCard { background: #1b120e; border: 1px solid #4e3624; border-radius: 16px; padding: 20px; }
+    .eventGrid { display: grid; grid-template-columns: 1fr; gap: 16px; margin-top: 14px; position: relative; }
+    .eventGrid::before { content: ""; position: absolute; left: 16px; top: 6px; bottom: 6px; width: 1px; background: linear-gradient(180deg, rgba(214,168,102,.35), rgba(214,168,102,.05)); }
+    .eventCard {
+      background: linear-gradient(180deg, rgba(27,18,14,.92), rgba(19,12,9,.96));
+      border: 1px solid #4e3624; border-radius: 18px; padding: 20px;
+      box-shadow: 0 12px 32px rgba(0,0,0,.24);
+      position: relative; margin-left: 24px;
+      transition: transform .16s ease, border-color .16s ease, box-shadow .16s ease;
+    }
+    .eventCard::before { content: ""; position: absolute; left: -20px; top: 22px; width: 8px; height: 1px; background: rgba(214,168,102,.35); }
+    .eventCard:hover { transform: translateY(-2px); border-color: rgba(214,168,102,.3); box-shadow: 0 18px 44px rgba(0,0,0,.3); }
+    .eventCard.featured { border-color: rgba(214,168,102,.4); box-shadow: 0 18px 44px rgba(0,0,0,.3); }
     .eventHead { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; justify-content: space-between; }
     .eventCard h3 { margin: 0; font-size: 17px; }
     .eventMeta { font-size: 12px; opacity: 0.75; margin-top: 4px; }
     .eventSummary { margin: 12px 0; }
     .eventLinks { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 10px; }
+    .featuredBadge { display: inline-flex; align-items: center; gap: 5px; padding: 4px 10px; border-radius: 999px; font-size: 11px; font-weight: 800; border: 1px solid rgba(214,168,102,.34); background: rgba(214,168,102,.14); color: #d6a866; white-space: nowrap; margin-bottom: 8px; }
 
     .statusPill { display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px; border-radius: 999px; font-size: 12px; font-weight: 800; border: 1px solid #4e3624; white-space: nowrap; }
     .statusPill.upcoming { background: rgba(85,150,240,.14); color: #86b8ff; border-color: rgba(85,150,240,.3); }
@@ -93,19 +108,25 @@
   </div>
 </div>
 
-<header>
-  <h1>🎉 Community Events</h1>
-  <p>Quiz tournaments, AMAs, giveaways, and partnership activity — a real, evidence-based record, not a promotional calendar. Events with no public evidence are never listed as confirmed.</p>
+<header class="wlHero">
+  <div class="wlHeroMain">
+    <span class="wlKicker">🎉 Evidence-based record · Not a promotional calendar</span>
+    <h1 class="wlHeroTitle">WinLEW Community Events</h1>
+    <p class="wlHeroSub">Quiz tournaments, AMAs, giveaways, and partnership activity. Events with no public evidence are never listed as confirmed — real-time announcements happen in Discord first; this page is the permanent, verifiable record.</p>
+    <div class="ctaRow" style="justify-content:flex-start;margin-top:14px;">
+      <a class="btn primary" href="https://discord.gg/dJ7rPhy333" target="_blank" rel="noreferrer">💬 Follow live announcements ↗</a>
+    </div>
+  </div>
+  <div class="wlHeroSide">
+    <div class="wlEyebrow">This calendar</div>
+    <div class="wlStatStrip">
+      <div class="wlStat"><div class="n" id="heroEventsUpcoming">—</div><div class="l">Upcoming</div></div>
+      <div class="wlStat"><div class="n" id="heroEventsCompleted">—</div><div class="l">Completed</div></div>
+    </div>
+  </div>
 </header>
 
-<div class="box">
-  <p class="disclaimer muted">Completed events shown here always link to public evidence. Upcoming/planned events are labeled honestly — a "planned" event is not a promise, and nothing here is invented to make the calendar look busier than it is. Real-time announcements happen in Discord first; this page is the permanent, verifiable record.</p>
-  <div class="btn primary" style="display:inline-flex;">
-    <a href="https://discord.gg/dJ7rPhy333" target="_blank" rel="noreferrer" style="color:inherit;">💬 Follow live announcements in Discord ↗</a>
-  </div>
-</div>
-
-<div class="box">
+<div class="box wlIn">
   <h2>Events</h2>
   <div class="tabRow" id="eventTabs">
     <button class="pill tab active" data-bucket="upcoming" type="button">Upcoming</button>
@@ -118,7 +139,8 @@
   </div>
 </div>
 
-<div class="box">
+<div class="box wlIn">
+  <div class="wlEyebrow">Coming soon</div>
   <h2>Quiz tournaments</h2>
   <p class="muted">Tournaments reuse the exact same quiz engine and points system already live at <a href="/quiz/">/quiz/</a> — there is no second scoring system. No verified quiz tournament has run yet; when one does, it will appear above with its own rules, eligibility, and results, cross-linked to the regular quiz leaderboard.</p>
 </div>

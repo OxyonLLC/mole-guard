@@ -65,13 +65,14 @@ function bucketOf(event, groups) {
   return 'cancelledOrPostponed';
 }
 
-function renderEventCard(event, groups) {
+function renderEventCard(event, groups, featured) {
   const el = document.createElement('div');
-  el.className = 'eventCard';
+  el.className = featured ? 'eventCard featured' : 'eventCard';
   el.id = `event-${event.id}`;
 
   const bucket = bucketOf(event, groups);
   const statusInfo = STATUS_LABELS[event.status] || STATUS_LABELS[bucket] || { text: event.status, cls: 'completed' };
+  const featuredBadge = featured ? '<div class="featuredBadge">⭐ Next up</div>' : '';
 
   const evidenceLinks = (event.evidence || [])
     .map((e) => `<a class="btn" href="${esc(e.url)}" target="_blank" rel="noreferrer">${esc(e.label)} ↗</a>`)
@@ -85,6 +86,7 @@ function renderEventCard(event, groups) {
     : '';
 
   el.innerHTML = `
+    ${featuredBadge}
     <div class="eventHead">
       <h3>${esc(TYPE_LABELS[event.type] || event.type)} — ${esc(event.title)}</h3>
       <span class="statusPill ${statusInfo.cls}">${esc(statusInfo.text)}</span>
@@ -113,7 +115,7 @@ function renderBucket(bucket) {
     grid.innerHTML = `<div class="muted">${esc(EMPTY_MESSAGES[bucket] || 'Nothing here yet.')}</div>`;
     return;
   }
-  list.forEach((event) => grid.appendChild(renderEventCard(event, lastGroups)));
+  list.forEach((event, i) => grid.appendChild(renderEventCard(event, lastGroups, bucket === 'upcoming' && i === 0)));
 }
 
 async function loadEventsStatus() {
@@ -123,6 +125,11 @@ async function loadEventsStatus() {
     if (!res.ok || !data.ok) throw new Error(data.error || 'events_status_failed');
     lastGroups = data.groups || { upcoming: [], live: [], completed: [], cancelledOrPostponed: [] };
     renderBucket(currentBucket);
+
+    const heroUpcoming = document.getElementById('heroEventsUpcoming');
+    if (heroUpcoming) heroUpcoming.textContent = lastGroups.upcoming.length;
+    const heroCompleted = document.getElementById('heroEventsCompleted');
+    if (heroCompleted) heroCompleted.textContent = lastGroups.completed.length;
   } catch (e) {
     console.warn('[events] status load failed:', e);
     const grid = document.getElementById('eventGrid');

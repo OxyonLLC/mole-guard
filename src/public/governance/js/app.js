@@ -142,6 +142,10 @@ async function loadProposals() {
     setText('statMinBalance', data.config?.minWinlewToVote ?? '—');
     setText('eligMin', data.config?.minWinlewToVote ?? '1');
 
+    // Hero strip mirrors the same fetched proposal list — no second data source.
+    setText('heroActiveProposals', allProposals.filter((p) => ACTIVE_STATUSES.has(p.status)).length);
+    setText('heroCompletedProposals', allProposals.filter((p) => CLOSED_STATUSES.has(p.status)).length);
+
     const activeTitles = allProposals.filter((p) => ACTIVE_STATUSES.has(p.status)).map((p) => p.title);
     setText('qaWhat', activeTitles.length ? activeTitles.join(', ') : 'Nothing open for a vote right now — see Upcoming and the archive below.');
 

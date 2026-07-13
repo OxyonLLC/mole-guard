@@ -45,9 +45,14 @@ function renderPartnerCard(partner) {
     .map((e) => `<a class="btn" href="${esc(e.url)}" target="_blank" rel="noreferrer">${esc(e.label)} ↗</a>`)
     .join('');
 
+  const monogram = esc(String(partner.name || '?').trim().charAt(0).toUpperCase() || '?');
+
   el.innerHTML = `
     <div class="partnerHead">
-      <h3>${esc(partner.name)}</h3>
+      <div class="partnerTitle">
+        <div class="partnerMonogram" aria-hidden="true">${monogram}</div>
+        <h3>${esc(partner.name)}</h3>
+      </div>
       ${statusPill(partner.status, partner.statusLabel)}
     </div>
     <div class="partnerMeta">${esc(partner.type || '')}${dateRange ? ` · ${esc(dateRange)}` : ''}</div>
@@ -91,6 +96,10 @@ async function loadPartnersStatus() {
         data.partners.forEach((partner) => grid.appendChild(renderPartnerCard(partner)));
       }
     }
+    const heroCount = document.getElementById('heroPartnerCount');
+    if (heroCount) heroCount.textContent = (data.partners || []).length || '—';
+    const heroActive = document.getElementById('heroActivePartnerCount');
+    if (heroActive) heroActive.textContent = (data.partners || []).filter((p) => p.status === 'active').length;
 
     const body = document.getElementById('ecosystemBody');
     if (body) {

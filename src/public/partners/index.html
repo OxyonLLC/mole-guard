@@ -11,6 +11,7 @@
   <meta property="og:url" content="https://winlew.co/partners/" />
   <link rel="icon" type="image/x-icon" href="/images/favicon.ico" />
   <link rel="stylesheet" href="/assets/nav.css" />
+  <link rel="stylesheet" href="/assets/premium.css" />
   <style>
     .hidden { display: none !important; }
     body {
@@ -29,9 +30,12 @@
     h2 { font-size: clamp(18px, 2.6vw, 22px); margin-top: 0; }
     a { color: #d6a866; text-decoration: none; }
     a:hover { text-decoration: underline; }
-    header { text-align: center; margin-bottom: 32px; }
-    header p { opacity: 0.9; max-width: 720px; margin: 8px auto 0; }
-    .box { background: #1b120e; border: 1px solid #4e3624; border-radius: 16px; padding: 24px; margin: 18px 0; }
+    header.wlHero { text-align: left; margin-bottom: 8px; }
+    .box {
+      background: linear-gradient(180deg, rgba(27,18,14,.94), rgba(19,12,9,.98));
+      border: 1px solid #4e3624; border-radius: 20px; padding: 26px; margin: 18px 0;
+      box-shadow: 0 18px 54px rgba(0,0,0,.32);
+    }
     .muted { opacity: 0.85; }
     code { background: #2e1f16; padding: 2px 6px; border-radius: 6px; font-size: 0.9em; word-break: break-all; }
     .btn { display: inline-flex; align-items: center; gap: 8px; padding: 9px 13px; border-radius: 14px; background: rgba(255,255,255,.06); border: 1px solid #4e3624; font-weight: 850; font-size: 13px; text-decoration: none; cursor: pointer; color: inherit; font-family: inherit; }
@@ -39,8 +43,22 @@
     .btn:hover { text-decoration: none; filter: brightness(1.08); }
     .status-note { border-left: 3px solid #d6a866; padding: 10px 14px; background: rgba(214,168,102,.08); border-radius: 0 10px 10px 0; margin-top: 14px; font-size: 14px; }
 
-    .partnerGrid { display: grid; grid-template-columns: 1fr; gap: 16px; margin-top: 8px; }
-    .partnerCard { background: #1b120e; border: 1px solid #4e3624; border-radius: 16px; padding: 20px; }
+    .partnerGrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: 16px; margin-top: 8px; align-items: start; }
+    .partnerMonogram {
+      width: 40px; height: 40px; border-radius: 12px; flex-shrink: 0;
+      display: flex; align-items: center; justify-content: center;
+      font-weight: 900; font-size: 15px; color: #1b120e;
+      background: linear-gradient(135deg, #d6a866, #7d5837);
+    }
+    .partnerHead .partnerTitle { display: flex; align-items: center; gap: 10px; }
+    .partnerCard {
+      background: linear-gradient(180deg, rgba(27,18,14,.92), rgba(19,12,9,.96));
+      border: 1px solid #4e3624; border-radius: 18px; padding: 20px;
+      box-shadow: 0 12px 32px rgba(0,0,0,.24);
+      display: flex; flex-direction: column;
+      transition: transform .16s ease, border-color .16s ease, box-shadow .16s ease;
+    }
+    .partnerCard:hover { transform: translateY(-3px); border-color: rgba(214,168,102,.34); box-shadow: 0 18px 44px rgba(0,0,0,.3); }
     .partnerHead { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; justify-content: space-between; }
     .partnerCard h3 { margin: 0; font-size: 17px; }
     .partnerMeta { font-size: 12px; opacity: 0.75; margin-top: 4px; }
@@ -93,23 +111,35 @@
   </div>
 </div>
 
-<header>
-  <h1>🤝 Sponsors & Partners</h1>
-  <p>A historical, evidence-based record of WinLEW's community collaborations and ecosystem support — not a promotional logo wall or a paid-placement directory.</p>
+<header class="wlHero">
+  <div class="wlHeroMain">
+    <span class="wlKicker">🤝 Ecosystem relationships · Evidence-based</span>
+    <h1 class="wlHeroTitle">Sponsors &amp; Partners</h1>
+    <p class="wlHeroSub">A historical, evidence-based record of WinLEW's community collaborations and ecosystem support — not a promotional logo wall or a paid-placement directory.</p>
+  </div>
+  <div class="wlHeroSide">
+    <div class="wlEyebrow">Directory</div>
+    <div class="wlStatStrip">
+      <div class="wlStat"><div class="n" id="heroPartnerCount">—</div><div class="l">Partner records</div></div>
+      <div class="wlStat"><div class="n" id="heroActivePartnerCount">—</div><div class="l">Currently active</div></div>
+    </div>
+  </div>
 </header>
 
-<div class="box">
+<div class="box wlIn">
   <p class="disclaimer muted">Listing here does not imply financial endorsement, investment, or an ongoing active relationship unless explicitly stated with current evidence. No token prices or market data are shown on this page, and partners are not ranked. Each record links to its own public evidence.</p>
 </div>
 
-<div class="box">
-  <h2>Community & ecosystem partners</h2>
+<div class="box wlIn">
+  <div class="wlEyebrow">Relationships</div>
+  <h2>Community &amp; ecosystem partners</h2>
   <div id="partnerGrid" class="partnerGrid">
     <div class="muted">Loading…</div>
   </div>
 </div>
 
-<div class="box">
+<div class="box wlIn">
+  <div class="wlEyebrow">Ledger</div>
   <h2>Project Milestones and Ecosystem Support</h2>
   <p class="muted">Verified purchases, registrations, and programs the project itself ran or paid for — kept separate from the partnerships above. Paid listing/infrastructure services are not sponsorships.</p>
   <div class="tableWrap">

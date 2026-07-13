@@ -11,6 +11,7 @@
   <meta property="og:url" content="https://winlew.co/governance/" />
   <link rel="icon" type="image/x-icon" href="/images/favicon.ico" />
   <link rel="stylesheet" href="/assets/nav.css" />
+  <link rel="stylesheet" href="/assets/premium.css" />
   <style>
     .hidden { display: none !important; }
     body {
@@ -29,9 +30,12 @@
     h2 { font-size: clamp(18px, 2.6vw, 22px); margin-top: 0; }
     a { color: #d6a866; text-decoration: none; }
     a:hover { text-decoration: underline; }
-    header { text-align: center; margin-bottom: 32px; }
-    header p { opacity: 0.9; max-width: 720px; margin: 8px auto 0; }
-    .box { background: #1b120e; border: 1px solid #4e3624; border-radius: 16px; padding: 24px; margin: 18px 0; }
+    header.wlHero { text-align: left; margin-bottom: 8px; }
+    .box {
+      background: linear-gradient(180deg, rgba(27,18,14,.94), rgba(19,12,9,.98));
+      border: 1px solid #4e3624; border-radius: 20px; padding: 26px; margin: 18px 0;
+      box-shadow: 0 18px 54px rgba(0,0,0,.32);
+    }
     .muted { opacity: 0.85; }
     code { background: #2e1f16; padding: 2px 6px; border-radius: 6px; font-size: 0.9em; word-break: break-all; }
     .btn { display: inline-flex; align-items: center; gap: 8px; padding: 9px 13px; border-radius: 14px; background: rgba(255,255,255,.06); border: 1px solid #4e3624; font-weight: 850; font-size: 13px; text-decoration: none; cursor: pointer; color: inherit; font-family: inherit; }
@@ -48,13 +52,23 @@
 
     .statGrid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; margin-top: 8px; }
     @media (max-width: 720px) { .statGrid { grid-template-columns: repeat(2, 1fr); } }
-    .statBox { background: rgba(255,255,255,.05); border: 1px solid #4e3624; border-radius: 14px; padding: 14px; text-align: center; }
+    .statBox {
+      background: linear-gradient(180deg, rgba(255,255,255,.05), rgba(255,255,255,.02));
+      border: 1px solid #4e3624; border-radius: 14px; padding: 14px; text-align: center;
+      transition: transform .16s ease, border-color .16s ease;
+    }
+    .statBox:hover { transform: translateY(-2px); border-color: rgba(214,168,102,.32); }
     .statVal { font-size: clamp(18px, 2.6vw, 24px); font-weight: 900; }
     .statLbl { font-size: 11.5px; opacity: .8; margin-top: 4px; }
 
     .proposalGrid { display: grid; grid-template-columns: 1fr; gap: 14px; margin-top: 8px; }
-    .proposalCard { background: #1b120e; border: 1px solid #4e3624; border-radius: 16px; padding: 18px 20px; display: block; color: inherit; }
-    .proposalCard:hover { text-decoration: none; border-color: rgba(214,168,102,.4); }
+    .proposalCard {
+      background: linear-gradient(180deg, rgba(27,18,14,.92), rgba(19,12,9,.96));
+      border: 1px solid #4e3624; border-radius: 18px; padding: 18px 20px; display: block; color: inherit;
+      box-shadow: 0 12px 32px rgba(0,0,0,.24);
+      transition: transform .16s ease, border-color .16s ease, box-shadow .16s ease;
+    }
+    .proposalCard:hover { text-decoration: none; border-color: rgba(214,168,102,.4); transform: translateY(-2px); box-shadow: 0 18px 44px rgba(0,0,0,.3); }
     .pHead { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; justify-content: space-between; }
     .proposalCard h3 { margin: 0; font-size: 16px; color: #f6efe8; }
     .pMeta { font-size: 12px; opacity: .75; margin-top: 4px; }
@@ -121,12 +135,23 @@
   </div>
 </div>
 
-<header>
-  <h1>🗳️ Governance</h1>
-  <p>Verified $WinLEW holders get a structured, server-verified voice in community, feature, reward, and burn-program decisions. This is a permanent public record — not a decorative poll, and not a claim that a vote moves funds by itself.</p>
+<header class="wlHero">
+  <div class="wlHeroMain">
+    <span class="wlKicker">🗳️ Community participation · Permanent public record</span>
+    <h1 class="wlHeroTitle">WinLEW Governance</h1>
+    <p class="wlHeroSub">Verified $WinLEW holders get a structured, server-verified voice in community, feature, reward, and burn-program decisions — not a decorative poll, and not a claim that a vote moves funds by itself.</p>
+  </div>
+  <div class="wlHeroSide">
+    <div class="wlEyebrow">Participation</div>
+    <div class="wlStatStrip">
+      <div class="wlStat"><div class="n" id="heroActiveProposals">—</div><div class="l">Active now</div></div>
+      <div class="wlStat"><div class="n" id="heroCompletedProposals">—</div><div class="l">Completed</div></div>
+    </div>
+  </div>
 </header>
 
-<div class="box">
+<div class="box wlGlow wlIn">
+  <div class="wlEyebrow">Overview</div>
   <h2>What is this page?</h2>
   <div class="quickAnswers">
     <div class="qa"><div class="q">What's being decided?</div><div class="a" id="qaWhat">Loading…</div></div>
@@ -136,12 +161,14 @@
   </div>
 </div>
 
-<div class="box">
+<div class="box wlIn">
+  <div class="wlEyebrow">Read first</div>
   <h2>Execution boundaries — read this first</h2>
   <p class="disclaimer muted">A vote here is a structured expression of community preference. It does <strong>not</strong> itself move treasury funds, execute a token burn, or trigger any on-chain transaction. Every category is labeled with its <strong>governance mode</strong> (advisory / community-approved / maintainer-ratified / binding-within-defined-policy), and every sensitive action — burns, treasury allocation — remains a separately authorized, manually executed step after a passed vote, with public evidence recorded once it happens. See <a href="/governance/#rules">docs/governance-v1.md</a> for the full rules and <a href="/burn/">the Burn Center</a> for the same execution boundary already enforced there.</p>
 </div>
 
-<div class="box">
+<div class="box wlIn">
+  <div class="wlEyebrow">Live status</div>
   <h2>Live status</h2>
   <div class="statGrid">
     <div class="statBox"><div class="statVal" id="statActive">—</div><div class="statLbl">Active proposals</div></div>
@@ -151,13 +178,15 @@
   </div>
 </div>
 
-<div class="box">
+<div class="box wlIn">
+  <div class="wlEyebrow">Participate</div>
   <h2>Have an idea?</h2>
   <p class="muted">Anyone with a verified wallet can submit a proposal idea for maintainer review. <strong>Submitting is not publishing</strong> — it creates a reviewable draft only; nothing here can schedule or activate a vote by itself.</p>
   <p><a class="btn primary" href="/governance/submit/">📝 Submit a Proposal →</a></p>
 </div>
 
-<div class="box">
+<div class="box wlIn">
+  <div class="wlEyebrow">Directory</div>
   <h2>Proposals</h2>
   <div class="tabRow" id="proposalTabs">
     <button class="pill tab active" data-bucket="active" type="button">Active</button>
@@ -170,7 +199,8 @@
   </div>
 </div>
 
-<div class="box">
+<div class="box wlIn">
+  <div class="wlEyebrow">Requirements</div>
   <h2>Voting eligibility</h2>
   <p class="muted">Checked server-side every time — never trusted from the browser. Default rule for Governance v1:</p>
   <ul>
@@ -181,7 +211,8 @@
   </ul>
 </div>
 
-<div class="box">
+<div class="box wlIn">
+  <div class="wlEyebrow">How it works</div>
   <h2>Governance process</h2>
   <ol class="stepList">
     <li>Draft &amp; review — a proposal is drafted and reviewed for completeness/safety.</li>
@@ -193,12 +224,14 @@
   </ol>
 </div>
 
-<div class="box">
+<div class="box wlIn">
+  <div class="wlEyebrow">Scope</div>
   <h2>Categories</h2>
   <div class="catList" id="categoryList"></div>
 </div>
 
-<div class="box" id="rules">
+<div class="box wlIn" id="rules">
+  <div class="wlEyebrow">Reference</div>
   <h2>Rules &amp; documentation</h2>
   <p class="muted">Full governance rules, vote-privacy policy, weighting method, and known limitations: <a href="https://github.com/LewSales/mole-gaurd/blob/main/docs/governance-v1.md" target="_blank" rel="noreferrer">docs/governance-v1.md ↗</a>. Proposal template for anyone drafting a new one: <a href="https://github.com/LewSales/mole-gaurd/blob/main/docs/governance-proposal-template.md" target="_blank" rel="noreferrer">docs/governance-proposal-template.md ↗</a>.</p>
 </div>
