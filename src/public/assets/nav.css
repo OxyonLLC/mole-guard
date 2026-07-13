@@ -216,18 +216,16 @@ html{scroll-padding-top:var(--nav-h, 64px)}
   .navToggle{width:40px;padding:0}
   .navLinks.navFullMenuPanel .pill{width:100%}
 
-  /* Arcade pages (Mole Hub/Quiz/Faucet — marked .arcadeLinks, explicitly
-     NOT rebuilt into .navFullMenuPanel, see nav.js's buildTwoLevelNav)
-     still need their OWN mobile collapse — this used to be covered by a
-     single unconditional ".nav .navLinks{display:none}" rule that applied
-     to every .navLinks regardless of class, but that rule was narrowed to
-     ".navLinks.navFullMenuPanel" when the full-menu panel was moved out of
-     .nav (see that selector's own comment for why). Losing this specific
-     case made arcade pages' link grid render fully visible at mobile
-     widths instead of collapsing behind the toggle — restore it here,
-     scoped to arcade pages only. */
-  .nav .navLinks.arcadeLinks{display:none}
-  .nav .navLinks.arcadeLinks.navOpen{display:flex}
+  /* Arcade pages (Mole Hub/Quiz/Faucet — marked .arcadeLinks) keep their
+     own curated row visible at every width, same as desktop — it is NOT
+     toggle-gated. Their Menu trigger is wired (see nav.js's
+     buildTwoLevelNav) to a separate, freshly-built .navFullMenuPanel
+     instead, so the toggle has one unambiguous job everywhere: open the
+     complete site directory. (Previously the toggle was wired to this row
+     itself, which meant it was either a no-op at desktop width — the row
+     was already visible, nothing to reveal — or, at mobile width, revealed
+     the row in place and pushed the header taller instead of floating an
+     overlay like every other page's Menu.) */
 }
 
 /* Body scroll lock while the full menu is open on narrow viewports, where

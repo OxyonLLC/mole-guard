@@ -200,10 +200,10 @@
     if (!toggle.getAttribute('aria-label')) toggle.setAttribute('aria-label', 'Toggle navigation menu');
   }
 
-  function wireToggle(toggle) {
+  function wireToggle(toggle, explicitLinks) {
     labelToggle(toggle);
     const targetId = toggle.getAttribute('aria-controls');
-    const links = targetId ? document.getElementById(targetId) : toggle.parentElement?.querySelector('.navLinks');
+    const links = explicitLinks || (targetId ? document.getElementById(targetId) : toggle.parentElement?.querySelector('.navLinks'));
     if (!links) return;
 
     toggle.addEventListener('click', (event) => {
@@ -242,16 +242,40 @@
     }
   }
 
-  // Rebuilds a page's .navLinks into the canonical grouped full menu and
-  // extracts a short always-visible primary row from NAV_PRIMARY_PATHS —
-  // progressive enhancement over whatever pills the page already hand-
-  // authored, so no page needs to duplicate the full route list itself
-  // (see docs/site-navigation.md). Explicitly skipped for arcade-style
-  // pages (Mole Hub, Quiz — marked by the .arcadeLinks class alongside
-  // .navLinks): their own hand-curated link list (How to Play, Rewards,
-  // Leaderboards, etc.) has no canonical NAV_GROUPS equivalent, and the
-  // task that introduced this shell explicitly calls for preserving Mole
-  // Hub's distinct arcade personality rather than overwriting it.
+  // Builds the canonical grouped full-menu panel (every destination in
+  // NAV_GROUPS) as a fresh element, independent of whatever a page's own
+  // .navLinks markup contained — shared by both the rebuilt-primary-row
+  // pages and the arcade pages below, so the directory is byte-identical
+  // (and actually functional) everywhere. Moved to be a direct child of
+  // <body> for the same reason documented lower down: escaping .nav as a
+  // CSS containing-block ancestor for position:fixed.
+  function buildGroupedPanel(here, id) {
+    const panel = document.createElement('div');
+    panel.className = 'navLinks navFullMenuPanel';
+    panel.setAttribute('role', 'menu');
+    if (id) panel.id = id;
+    for (const group of NAV_GROUPS) {
+      const section = document.createElement('div');
+      section.className = 'navGroup';
+      const heading = document.createElement('div');
+      heading.className = 'navGroupTitle';
+      heading.textContent = group.title;
+      section.appendChild(heading);
+      for (const item of group.items) {
+        const a = document.createElement('a');
+        a.className = 'pill';
+        a.href = item.path;
+        a.textContent = item.label;
+        a.setAttribute('role', 'menuitem');
+        if (normalizePath(item.path) === here) a.classList.add('active');
+        section.appendChild(a);
+      }
+      panel.appendChild(section);
+    }
+    document.body.appendChild(panel);
+    return panel;
+  }
+
   // Augments a page's existing "$WinLEW"-style navBrand link with a themed
   // avatar circle + tagline, without altering the page's own wordmark text
   // or href. Additive DOM wrap, not a markup rewrite — pages not in
@@ -284,9 +308,34 @@
   function buildTwoLevelNav(nav) {
     const navInner = nav.querySelector('.navInner');
     const links = nav.querySelector('.navLinks');
-    if (!navInner || !links || links.classList.contains('arcadeLinks')) return;
+    if (!navInner || !links) return;
 
     const here = window.location.pathname.replace(/\/index\.html$/, '/');
+
+    // Arcade pages (Mole Hub, Quiz, Faucet — marked by .arcadeLinks) keep
+    // their own hand-curated link row exactly as-authored (How to Play,
+    // Rewards, Leaderboards, etc. have no canonical NAV_GROUPS equivalent,
+    // and preserving Mole Hub's distinct arcade personality is intentional
+    // — see docs/site-navigation.md). But the Menu trigger next to that row
+    // still needs to open the SAME complete site directory every other page
+    // gets — previously it was left wired to the arcade row itself (already
+    // always visible, never actually hidden behind the trigger at desktop
+    // width, and pushing the header taller in place at mobile width instead
+    // of floating), which read as either a dead button or a layout jump.
+    if (links.classList.contains('arcadeLinks')) {
+      // A fresh id, not the arcade row's own id (still present, unchanged,
+      // on that row) — two elements can't share one id, and aria-controls
+      // must point at whatever the toggle actually opens.
+      const panel = buildGroupedPanel(here, 'navFullMenuPanel');
+      const toggle = nav.querySelector('.navToggle');
+      if (toggle) {
+        toggle.setAttribute('aria-controls', panel.id);
+        wireToggle(toggle, panel);
+        toggle.dataset.navWired = '1';
+      }
+      return;
+    }
+
     const identity = NAV_PAGE_IDENTITY[here];
 
     // Primary row: short, always-visible-on-desktop set. Pages with their
@@ -319,41 +368,25 @@
     }
     navInner.insertBefore(primary, links);
 
-    // Full menu: every canonical destination, grouped — independent of
-    // whatever the page's own markup originally listed in .navLinks.
-    links.innerHTML = '';
-    links.setAttribute('role', 'menu');
-    for (const group of NAV_GROUPS) {
-      const section = document.createElement('div');
-      section.className = 'navGroup';
-      const heading = document.createElement('div');
-      heading.className = 'navGroupTitle';
-      heading.textContent = group.title;
-      section.appendChild(heading);
-      for (const item of group.items) {
-        const a = document.createElement('a');
-        a.className = 'pill';
-        a.href = item.path;
-        a.textContent = item.label;
-        a.setAttribute('role', 'menuitem');
-        if (normalizePath(item.path) === here) a.classList.add('active');
-        section.appendChild(a);
-      }
-      links.appendChild(section);
-    }
-
-    // Move the panel to be a direct child of <body>, escaping .nav as a
-    // CSS containing-block ancestor. Every page's own .nav rule sets
+    // Full menu: every canonical destination, grouped — built fresh (see
+    // buildGroupedPanel above) rather than repurposing the page's own
+    // .navLinks in place, then that original element is discarded. The new
+    // panel keeps the original element's id so the toggle's aria-controls
+    // still resolves it, and is a direct child of <body> — escaping .nav as
+    // a CSS containing-block ancestor. Every page's own .nav rule sets
     // backdrop-filter (some also use filter/transform elsewhere) — any of
     // those create a new containing block for position:fixed descendants
     // per spec, which was silently clipping this panel to .nav's own
     // (much smaller) box instead of the viewport, cutting off the right-
     // hand columns of the grouped menu. Body has no such property.
-    // .navFullMenuPanel gives nav.css's selectors enough specificity to
-    // safely override a page's own unscoped ".navLinks{...}" rule now that
-    // the ".nav .navLinks" ancestor-combinator trick no longer applies.
-    links.classList.add('navFullMenuPanel');
-    document.body.appendChild(links);
+    const panel = buildGroupedPanel(here, links.id || undefined);
+    links.remove();
+
+    const toggle = nav.querySelector('.navToggle');
+    if (toggle) {
+      wireToggle(toggle, panel);
+      toggle.dataset.navWired = '1';
+    }
   }
 
   function markActiveLinks() {
@@ -373,7 +406,13 @@
   document.addEventListener('DOMContentLoaded', () => {
     document.querySelectorAll('.nav').forEach(buildTwoLevelNav);
     setNavHeight();
-    document.querySelectorAll('.navToggle').forEach(wireToggle);
+    // buildTwoLevelNav() already wires every toggle it touches (both the
+    // rebuilt-primary-row path and the arcade path) — this pass only
+    // catches any .navToggle it didn't reach for some reason, so a toggle
+    // is never double-wired to two different click handlers/targets.
+    document.querySelectorAll('.navToggle').forEach((toggle) => {
+      if (!toggle.dataset.navWired) wireToggle(toggle);
+    });
     markActiveLinks();
   });
 
