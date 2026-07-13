@@ -60,9 +60,10 @@ function renderHeroStats(modules, phases) {
   const completeCount = phases.filter((p) => p.state === 'complete').length;
   setStat('heroPhaseComplete', completeCount);
 
-  const pct = phases.length ? Math.round((completeCount / phases.length) * 100) : 0;
-  const fill = document.getElementById('heroPhaseProgressFill');
-  if (fill) fill.style.width = `${pct}%`;
+  const rail = document.getElementById('heroPhaseRail');
+  if (rail) {
+    rail.innerHTML = phases.map((p) => `<span class="railDot ${esc(p.state)}" title="Phase ${esc(p.phase)}: ${esc(p.title)}"></span>`).join('');
+  }
   const label = document.getElementById('heroPhaseProgressLabel');
   if (label) label.textContent = `${completeCount} / ${phases.length} phases complete`;
 }
@@ -146,7 +147,7 @@ function renderFilters(modules) {
   });
 }
 
-function moduleCard(m) {
+function moduleCard(m, num) {
   const progressHtml = (m.progress != null)
     ? `<div class="mProgress"><div class="mProgressFill" style="width:${Math.min(100, Math.max(0, m.progress))}%"></div></div><div class="mProgressLabel">${m.progress}% — see limitations for what's not done</div>`
     : '';
@@ -156,9 +157,15 @@ function moduleCard(m) {
 
   return `
     <div class="moduleCard">
+      <div class="moduleTop">
+        <span class="modIcon" aria-hidden="true">${esc(m.icon || '🧩')}</span>
+        <span class="statusPill ${esc(m.status)}"><span class="dot"></span>${esc(STATUS_LABELS[m.status] || m.status)}</span>
+      </div>
       <div class="mHead">
-        <h3><span class="mIcon" aria-hidden="true">${esc(m.icon || '')}</span> ${esc(m.title)}</h3>
-        <span class="statusPill ${esc(m.status)}">${esc(STATUS_LABELS[m.status] || m.status)}</span>
+        <div>
+          <div class="modNum">Module ${String(num).padStart(2, '0')}</div>
+          <h3>${esc(m.title)}</h3>
+        </div>
       </div>
       <p class="mDesc">${esc(m.shortDescription)}</p>
       ${progressHtml}
@@ -195,6 +202,7 @@ function renderSections(modules) {
     bySection.get(m.category).push(m);
   }
 
+  let moduleNum = 0;
   const sectionsHtml = SECTION_ORDER
     .map((section) => {
       const items = (bySection.get(section.key) || []).sort((a, b) => (a.sortOrder ?? 0) - (b.sortOrder ?? 0));
@@ -202,7 +210,7 @@ function renderSections(modules) {
       return `
         <section class="sectionBlock">
           <h2>${esc(section.title)}</h2>
-          <div class="moduleGrid">${items.map(moduleCard).join('')}</div>
+          <div class="moduleGrid">${items.map((m) => moduleCard(m, ++moduleNum)).join('')}</div>
         </section>
       `;
     })
