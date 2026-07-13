@@ -25,6 +25,19 @@
   // related pages share one avatar, mirroring how Mole Hub/Quiz/Faucet
   // already share their own "earn WinLEW" identity outside this map.
   const NAV_PAGE_IDENTITY = {
+    '/': {
+      avatar: '🪙', tagline: 'MEMEFI • PROOF OF VALUE',
+      // Deliberately identical to the universal NAV_PRIMARY_PATHS row —
+      // Home already has a working canonical primary row + full Menu, the
+      // only thing missing was the avatar/tagline brand treatment every
+      // other page has. See applyBrandIdentity().
+      primary: [
+        { label: 'Home', path: '/' },
+        { label: 'The Mole Hub', path: '/mole-hub/' },
+        { label: 'Quiz', path: '/quiz/' },
+        { label: 'Faucet', path: '/faucet/' },
+      ],
+    },
     '/modules/': {
       avatar: '⛏️', tagline: 'MODULES · BUILD · WIN',
       primary: [

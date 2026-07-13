@@ -64,17 +64,11 @@
       padding:14px 22px;
       display:flex; align-items:center; justify-content:space-between; gap:12px;
     }
-    .brandMark{
+    .navBrand{
       display:flex; align-items:center; gap:10px;
       font-weight:950; letter-spacing:.2px;
       text-decoration:none;
-    }
-    .chip{
-      font-size:12px; padding:6px 10px; border-radius:999px;
-      background: linear-gradient(90deg, rgba(214,168,102,.16), rgba(125,88,55,.16));
-      border:1px solid var(--line);
-      color:var(--muted);
-      white-space:nowrap;
+      color:var(--text);
     }
     .glow{
       text-shadow: 0 0 22px rgba(214,168,102,.25);
@@ -790,10 +784,7 @@
   <!-- Sticky Nav -->
   <div class="nav">
     <div class="navInner">
-      <a class="brandMark" href="#top">
-        <span class="chip">MemeFi • Proof of Value</span>
-        <span class="glow">$WinLEW</span>
-      </a>
+      <a class="navBrand" href="#top">$WinLEW</a>
       <div class="navLinks" id="siteNavLinks">
         <a class="pill" href="#what">What</a>
         <a class="pill" href="/verify/">Verify</a>
