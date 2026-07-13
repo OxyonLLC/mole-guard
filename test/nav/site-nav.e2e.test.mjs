@@ -162,78 +162,125 @@ for (const viewport of VIEWPORTS) {
           assert.equal(toggleCount, 1, 'exactly one .navToggle button must exist');
           const toggle = page.locator('.navToggle').first();
 
+          // Two-level nav (docs/site-navigation.md): the single full-menu
+          // trigger is visible and functional at EVERY width, desktop
+          // included — a dead, mobile-only hamburger was the exact defect
+          // this shell replaced. The short primary row is the one thing
+          // that differs by breakpoint: shown on desktop, hidden on
+          // mobile/tablet (where even Home/Mole Hub/Quiz/Faucet only live
+          // in the full menu).
           const toggleDisplay = await toggle.evaluate((el) => getComputedStyle(el).display);
+          assert.notEqual(toggleDisplay, 'none', 'the menu trigger must be visible at every viewport width');
 
-          if (viewport.width > 860) {
-            // Desktop: hamburger must be hidden, full link row visible without interaction.
-            assert.equal(toggleDisplay, 'none', 'hamburger must be hidden above the 860px breakpoint');
-            const linksId = await toggle.getAttribute('aria-controls');
-            const linksVisible = await page.locator('#' + linksId).isVisible();
-            assert.equal(linksVisible, true, 'nav links must be visible by default on desktop, no toggle needed');
-          } else {
-            // Mobile/tablet: hamburger visible, collapsed by default, real tap opens it.
-            assert.notEqual(toggleDisplay, 'none', 'hamburger must be visible at/under the 860px breakpoint');
-            await assert.doesNotReject(
-              toggle.click(),
-              'the hamburger must be tappable with no invisible layer intercepting the click (a forced click is never used here — a real Playwright click fails loudly if something else receives the pointer event)'
-            );
+          const linksId = await toggle.getAttribute('aria-controls');
+          assert.ok(linksId, 'toggle must have aria-controls pointing at the menu');
+          const links = page.locator('#' + linksId);
 
-            assert.equal(await toggle.getAttribute('aria-expanded'), 'true', 'aria-expanded must flip to true on open');
-            const linksId = await toggle.getAttribute('aria-controls');
-            assert.ok(linksId, 'toggle must have aria-controls pointing at the menu');
-            const links = page.locator('#' + linksId);
-            assert.equal(await links.isVisible(), true, 'menu must become visible after opening');
-
-            // Every anchor in the open menu must have a real, non-placeholder href
-            // and must actually be reachable by a real tap (not force-clicked).
-            const anchors = links.locator('a[href]');
-            const anchorCount = await anchors.count();
-            assert.ok(anchorCount > 0, 'menu must contain at least one link');
-            for (let i = 0; i < anchorCount; i += 1) {
-              const href = await anchors.nth(i).getAttribute('href');
-              assert.ok(href && href !== '#' && !href.startsWith('javascript:'), `menu link ${i} must not be a placeholder href (got "${href}")`);
-            }
-
-            // Tap the first non-active (non-self) link to prove real navigation
-            // works end-to-end, not just that the element is visible.
-            const nonActive = links.locator('a.pill:not(.active)').first();
-            const hasNonActive = (await nonActive.count()) > 0;
-            if (hasNonActive) {
-              const href = await nonActive.getAttribute('href');
-              const isInternalSamePage = href.startsWith('#');
-              const urlBefore = page.url();
-              await assert.doesNotReject(nonActive.tap(), 'tapping a menu link must not be blocked by an intercepting element');
-              await page.waitForTimeout(300);
-              if (!isInternalSamePage) {
-                assert.notEqual(page.url(), urlBefore, `tapping "${href}" must navigate somewhere new`);
-                // menu must not remain open/blocking on the destination page
-                const stillOpen = await page.evaluate(() => {
-                  const el = document.querySelector('.navLinks.navOpen');
-                  return !!el;
-                });
-                assert.equal(stillOpen, false, 'menu must not remain open after navigating to a new page');
-                await page.goBack({ waitUntil: 'networkidle' });
-              }
-            }
-
-            // Reopen, then verify Escape closes it.
-            await toggle.click();
-            assert.equal(await toggle.getAttribute('aria-expanded'), 'true');
-            await page.keyboard.press('Escape');
-            await page.waitForTimeout(150);
-            assert.equal(await toggle.getAttribute('aria-expanded'), 'false', 'Escape must close the open menu');
-
-            // Reopen, then verify outside-click closes it.
-            await toggle.click();
-            assert.equal(await toggle.getAttribute('aria-expanded'), 'true');
-            await page.mouse.click(5, 5);
-            await page.waitForTimeout(150);
-            assert.equal(await toggle.getAttribute('aria-expanded'), 'false', 'a tap outside the menu must close it');
-
-            // Reopening after a close must still work (no stuck state).
-            await toggle.click();
-            assert.equal(await toggle.getAttribute('aria-expanded'), 'true', 'menu must be able to reopen after closing');
+          // Mole Hub/Quiz/Faucet intentionally keep their own pre-existing
+          // arcade-style nav (marked by .arcadeLinks) rather than adopting
+          // the canonical toggle-gated full menu — an explicit, named
+          // exception (see nav.js's buildTwoLevelNav skip and
+          // docs/site-navigation.md's "Intentional divergences"), not a
+          // bug. At desktop width those pages show their full link row
+          // unconditionally, same as before this shell existed; at mobile/
+          // tablet they still collapse behind the toggle exactly like every
+          // other page (covered by the mobile/tablet passes of this same
+          // loop). Skip the open/close mechanics below for that one
+          // desktop case — there's no "closed" state to open.
+          const isArcadeAlwaysOpenDesktop = viewport.width > 860 && (await links.evaluate((el) => el.classList.contains('arcadeLinks')));
+          if (isArcadeAlwaysOpenDesktop) {
+            assert.equal(await links.isVisible(), true, 'arcade-style pages (Mole Hub/Quiz/Faucet) show their full link row unconditionally on desktop, by design');
+            assert.deepEqual(consoleErrors, [], `no unexpected console errors on ${pagePath}`);
+            return;
           }
+
+          const primaryCount = await page.locator('.navPrimary').count();
+          if (primaryCount > 0) {
+            const primaryDisplay = await page.locator('.navPrimary').first().evaluate((el) => getComputedStyle(el).display);
+            if (viewport.width > 860) {
+              assert.notEqual(primaryDisplay, 'none', 'the short primary link row must be visible on desktop');
+            } else {
+              assert.equal(primaryDisplay, 'none', 'the short primary link row must be hidden at/under the 860px breakpoint — only the full menu is available there');
+            }
+          }
+
+          // The full menu panel must be closed by default at every width,
+          // and open/close mechanics (mouse, keyboard, outside-click,
+          // Escape) must work identically regardless of viewport — this is
+          // the "desktop dropdown must actually work" requirement,
+          // verified the same way mobile always was.
+          assert.equal(await links.isVisible(), false, 'the full menu must be closed by default');
+
+          await assert.doesNotReject(
+            toggle.click(),
+            'the menu trigger must be clickable with no invisible layer intercepting the click (a forced click is never used here — a real Playwright click fails loudly if something else receives the pointer event)'
+          );
+          assert.equal(await toggle.getAttribute('aria-expanded'), 'true', 'aria-expanded must flip to true on open');
+          assert.equal(await links.isVisible(), true, 'menu must become visible after opening');
+
+          // The panel must stay inside the viewport and not be clipped by
+          // an ancestor's overflow/containing-block (the concrete defect:
+          // .nav's backdrop-filter was silently clipping this panel to
+          // .nav's own small box before it was made a direct <body> child).
+          const panelBox = await links.boundingBox();
+          assert.ok(panelBox, 'open menu panel must have a real, measurable box');
+          assert.ok(panelBox.x >= 0 && panelBox.x + panelBox.width <= viewport.width + 1, `menu panel must stay within the ${viewport.width}px viewport (got x=${panelBox.x}, width=${panelBox.width})`);
+
+          // Every anchor in the open menu must have a real, non-placeholder href.
+          const anchors = links.locator('a[href]');
+          const anchorCount = await anchors.count();
+          assert.ok(anchorCount > 0, 'menu must contain at least one link');
+          for (let i = 0; i < anchorCount; i += 1) {
+            const href = await anchors.nth(i).getAttribute('href');
+            assert.ok(href && href !== '#' && !href.startsWith('javascript:'), `menu link ${i} must not be a placeholder href (got "${href}")`);
+          }
+
+          // Click/tap the first non-active (non-self) link to prove real
+          // navigation works end-to-end, not just that the element is visible.
+          const nonActive = links.locator('a.pill:not(.active)').first();
+          const hasNonActive = (await nonActive.count()) > 0;
+          if (hasNonActive) {
+            const href = await nonActive.getAttribute('href');
+            const isInternalSamePage = href.startsWith('#');
+            const urlBefore = page.url();
+            const activate = viewport.isMobile ? () => nonActive.tap() : () => nonActive.click();
+            await assert.doesNotReject(activate(), 'activating a menu link must not be blocked by an intercepting element');
+            await page.waitForTimeout(300);
+            if (!isInternalSamePage) {
+              assert.notEqual(page.url(), urlBefore, `activating "${href}" must navigate somewhere new`);
+              const stillOpen = await page.evaluate(() => !!document.querySelector('.navFullMenuPanel.navOpen'));
+              assert.equal(stillOpen, false, 'menu must not remain open after navigating to a new page');
+              await page.goBack({ waitUntil: 'networkidle' });
+            }
+          }
+
+          // Reopen, then verify Escape closes it AND returns focus to the trigger.
+          await toggle.click();
+          assert.equal(await toggle.getAttribute('aria-expanded'), 'true');
+          await page.keyboard.press('Escape');
+          await page.waitForTimeout(150);
+          assert.equal(await toggle.getAttribute('aria-expanded'), 'false', 'Escape must close the open menu');
+          const focusedIsToggle = await page.evaluate(() => document.activeElement?.classList.contains('navToggle'));
+          assert.equal(focusedIsToggle, true, 'focus must return to the trigger after Escape');
+
+          // Reopen, then verify outside-click closes it.
+          await toggle.click();
+          assert.equal(await toggle.getAttribute('aria-expanded'), 'true');
+          await page.mouse.click(5, 5);
+          await page.waitForTimeout(150);
+          assert.equal(await toggle.getAttribute('aria-expanded'), 'false', 'a click outside the menu must close it');
+
+          // Reopening after a close must still work (no stuck state), and
+          // keyboard activation (Enter) must work identically to a click.
+          await toggle.focus();
+          await page.keyboard.press('Enter');
+          assert.equal(await toggle.getAttribute('aria-expanded'), 'true', 'menu must be able to reopen via keyboard Enter after closing');
+          await toggle.click();
+
+          // Body scrolling must be restored after the menu closes — no
+          // invisible overlay/scroll-lock left behind.
+          const bodyOverflowAfterClose = await page.evaluate(() => document.body.classList.contains('navMenuLock'));
+          assert.equal(bodyOverflowAfterClose, false, 'body scroll lock must be released once the menu is closed');
 
           assert.deepEqual(consoleErrors, [], `no unexpected console errors on ${pagePath}`);
         } finally {

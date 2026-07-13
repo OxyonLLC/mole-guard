@@ -1,17 +1,43 @@
-/* Shared site nav: hamburger collapse + persistent Profile chip.
-   Loads on every page ALONGSIDE that page's own .nav/.navInner/.navLinks/.pill
-   rules (root, verify, health, winlew-forge, discord-bots, mole-hub, quiz all
-   already define those with the same class names and color tokens). This file
-   only adds what none of them have: a mobile toggle, an always-visible Profile
-   chip, and active-link highlighting, so the pattern stays consistent site-wide
-   without duplicating each page's base nav styling. */
+/* Shared WinLEW site shell: a short always-visible primary link row, one
+   full grouped menu (desktop AND mobile, both toggle-triggered — see
+   src/public/assets/nav.js's buildTwoLevelNav()), a persistent Dashboard
+   chip, and the canonical design tokens. Loads on every page ALONGSIDE that
+   page's own .nav/.navInner/.navLinks/.pill rules — this file adds the
+   behavior + tokens none of them have, so the pattern stays consistent
+   site-wide without duplicating each page's base nav styling. See
+   docs/site-navigation.md and docs/site-design-system.md. */
 
-/* .navInner now has three flex children on standard pages (brand, links,
-   navRight) instead of two — grow .navLinks to fill the middle so the pills
+/* ── Canonical design tokens ──────────────────────────────────────────────
+   Additive, not a replacement for each page's own --line/--brand/--text/
+   --ring/--shadow locals (still honored where already used) — new shared
+   CSS in this file, and any new page-level work, should prefer these. */
+:root{
+  --wl-bg:#130b08;
+  --wl-bg-elevated:#1b120e;
+  --wl-panel:rgba(255,255,255,.045);
+  --wl-panel-strong:#150d09;
+  --wl-border:rgba(255,255,255,.12);
+  --wl-border-accent:rgba(214,168,102,.34);
+  --wl-gold:#d6a866;
+  --wl-gold-soft:rgba(214,168,102,.20);
+  --wl-text:#f6efe8;
+  --wl-text-muted:rgba(246,239,232,.72);
+  --wl-radius-sm:10px;
+  --wl-radius-md:14px;
+  --wl-radius-lg:22px;
+  --wl-shadow-card:0 22px 80px rgba(0,0,0,.42);
+  --wl-content-max:1000px;
+  --wl-nav-height:64px;
+}
+
+/* .navInner now has three flex children on standard pages (brand, primary,
+   navRight) instead of two — grow .navPrimary to fill the middle so pills
    stay anchored against navRight instead of floating with even gaps from
-   justify-content:space-between. Arcade pages (mole-hub/quiz) already use a
-   3-column grid, so this has no effect there. */
-.nav .navInner > .navLinks{flex:1 1 auto}
+   justify-content:space-between. Arcade pages (mole-hub/quiz) keep their
+   own 3-column grid nav, untouched by this file. */
+.nav .navInner > .navPrimary{flex:1 1 auto;display:flex}
+
+.navPrimary{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
 
 .navRight{display:flex;align-items:center;gap:10px;flex-shrink:0;flex-wrap:wrap;justify-content:flex-end}
 
@@ -21,56 +47,167 @@
   font-weight:850;white-space:nowrap;
 }
 
+/* The single full-menu trigger — visible and functional at every viewport
+   width (desktop included), not just mobile. A dead, mobile-only hamburger
+   that silently did nothing on desktop was the exact defect this shell
+   closes out; see docs/site-navigation.md's "Desktop menu behavior". */
 .navToggle{
-  display:none;
-  align-items:center;justify-content:center;
-  width:40px;height:40px;padding:0;flex-shrink:0;
+  display:inline-flex;
+  align-items:center;justify-content:center;gap:6px;
+  height:40px;padding:0 14px;flex-shrink:0;
   border-radius:12px;
-  background:rgba(255,255,255,.06);border:1px solid var(--line);
-  color:var(--text);font-size:18px;line-height:1;cursor:pointer;
+  background:rgba(255,255,255,.06);border:1px solid var(--line, var(--wl-border));
+  color:var(--text, var(--wl-text));font-size:14px;font-weight:850;line-height:1;cursor:pointer;
 }
+.navToggle .navToggleLabel{display:inline;font-size:14px}
 .navToggle:hover{background:rgba(255,255,255,.10)}
-.navToggle:focus{outline:none;box-shadow:var(--ring)}
+.navToggle:focus-visible{outline:none;box-shadow:var(--ring, 0 0 0 3px rgba(214,168,102,.18))}
+.navToggle[aria-expanded="true"]{background:linear-gradient(90deg, rgba(214,168,102,.22), rgba(125,88,55,.20));border-color:var(--wl-border-accent)}
 
+.navPrimary .pill.active,
 .navLinks .pill.active,
 .arcadeLinks .pill.active{
   background:linear-gradient(90deg, rgba(214,168,102,.22), rgba(125,88,55,.20));
   border-color:rgba(214,168,102,.34);
 }
 
-@media (max-width:860px){
-  .navToggle{display:inline-flex}
-  /* .nav .navLinks (two classes) instead of .navLinks (one class): several
-     pages define their own unconditional, unscoped ".navLinks{display:flex}"
-     rule for desktop layout in an inline <style> block that loads AFTER this
-     stylesheet. With equal specificity, source order decides ties, so that
-     later page-local rule was silently winning and the menu never collapsed
-     on mobile. Raising specificity here — rather than patching every page's
-     local rule — makes the shared collapse behavior win everywhere,
-     regardless of load order or what each page's own CSS declares. */
-  .nav .navLinks{
-    display:none;
-    position:fixed;
-    top:calc(var(--nav-h, 64px) + 8px);
-    left:12px;right:12px;z-index:60;
-    flex-direction:column;align-items:stretch;gap:6px;
-    padding:12px;border-radius:16px;
-    background:#150d09;border:1px solid var(--line);
-    box-shadow:var(--shadow);
-    max-height:calc(100vh - var(--nav-h, 64px) - 24px);overflow-y:auto;
-  }
-  .nav .navLinks.navOpen{display:flex}
-  .nav .navLinks .pill{width:100%}
+/* ── Full grouped menu panel ──────────────────────────────────────────────
+   Toggle-gated at every width. Mobile: a near-full-width vertical sheet
+   (existing pattern). Desktop (>860px): a wider dropdown mega-menu anchored
+   under the trigger, grouped items laid out in responsive columns so the
+   whole directory is scannable at a glance rather than one long list. */
+/* .navLinks.navFullMenuPanel (not ".nav .navLinks"): nav.js moves this
+   panel to be a direct child of <body> at runtime, specifically to escape
+   .nav as a containing-block ancestor — see the long comment in nav.js's
+   buildTwoLevelNav() for why (short version: backdrop-filter on .nav
+   creates a new containing block for position:fixed descendants per spec,
+   which silently clipped this panel to .nav's own small box instead of
+   the viewport). The two-class selector still safely outranks any page's
+   own unscoped single-class ".navLinks{...}" rule regardless of DOM
+   nesting or load order. */
+.navLinks.navFullMenuPanel{
+  display:none;
+  position:fixed;
+  top:calc(var(--nav-h, 64px) + 8px);
+  left:12px;right:12px;z-index:60;
+  /* flex-wrap:nowrap explicit, not left to inherit: several pages define
+     their own unscoped ".navLinks{flex-wrap:wrap}" for their (now-replaced)
+     desktop pill row. CSS cascades per-property, not per-rule, so even
+     though this whole selector outranks that page-local one, any property
+     THIS rule doesn't set still falls through to it — flex-wrap:wrap
+     combined with flex-direction:column silently turned this vertical
+     mobile panel into newspaper-style columns once its content exceeded
+     max-height, instead of a normal scrolling single column. */
+  flex-direction:column;flex-wrap:nowrap;gap:14px;
+  padding:16px;border-radius:16px;
+  background:var(--wl-panel-strong);border:1px solid var(--line, var(--wl-border));
+  box-shadow:var(--shadow, var(--wl-shadow-card));
+  max-height:calc(100vh - var(--nav-h, 64px) - 24px);overflow-y:auto;
+}
+.navLinks.navFullMenuPanel.navOpen{display:flex}
 
-  /* On pages that put a nowrap tagline chip inside the brand link (root,
-     verify, verify/profile, winlew-forge), that chip's own natural text
-     width can exceed what's left after the Profile pill + toggle claim
-     their space in a nowrap navInner row — flex items don't shrink below
-     their content's natural width by default, so the row (and the toggle
-     with it) got pushed wider than the viewport. Cap the tagline instead
-     of letting it dictate the row's minimum width. */
-  .nav .brandMark{min-width:0}
-  .nav .brandMark .chip{max-width:150px;overflow:hidden;text-overflow:ellipsis}
+/* min-width:0: a grid item's default min-width:auto has the exact same
+   "won't shrink below content" trap as a flex item's — see the .pill
+   comment below for the concrete symptom this caused. */
+.navGroup{display:flex;flex-direction:column;gap:6px;min-width:0}
+.navGroupTitle{
+  font-size:11px;font-weight:850;letter-spacing:.5px;text-transform:uppercase;
+  color:var(--wl-gold);opacity:.9;padding:0 4px;
+}
+/* min-width:0 overrides the flex-item default of min-width:auto, which
+   otherwise refuses to shrink a pill below its own text's natural
+   (unwrapped) width — exactly what let "Transparency Center"/"Sponsors &
+   Partners" bleed out past their 170px grid column instead of wrapping. */
+/* box-sizing:border-box: the real fix — every page's own ".pill" rule uses
+   the browser default content-box, so width:100% only sized the CONTENT
+   box, and that pill's own padding+border (here: 13px+13px+1px+1px=28px)
+   rendered on top of it, overflowing its 170-221px grid column by exactly
+   that much. min-width:0 (overriding the flex-item default of
+   min-width:auto) and white-space:normal are still needed too — without
+   them a long label like "Transparency Center" refuses to wrap and keeps
+   the pill at its unwrapped intrinsic width regardless of box-sizing. */
+.navGroup .pill{box-sizing:border-box;width:100%;min-width:0;justify-content:flex-start;white-space:normal;text-align:left}
+
+/* Base pill visuals, self-contained: the moved-to-<body> panel (see
+   .navFullMenuPanel above) is no longer a descendant of .nav, so it can no
+   longer inherit that page-local ".nav .pill{...}" rule every page defines
+   for its own on-page pills. Mirrors that same rule's values so a menu
+   pill looks identical whether it's still nested in .nav (.navPrimary) or
+   not (.navFullMenuPanel). */
+.navFullMenuPanel .pill{
+  display:inline-flex;align-items:center;gap:6px;
+  padding:10px 13px;border-radius:999px;
+  background:var(--wl-panel);border:1px solid var(--line, var(--wl-border));
+  color:var(--text, var(--wl-text));font-size:13px;font-weight:850;
+  text-decoration:none;margin:0;
+}
+.navFullMenuPanel .pill:hover{background:rgba(255,255,255,.10);text-decoration:none}
+.navFullMenuPanel .pill:focus-visible{outline:none;box-shadow:var(--ring, 0 0 0 3px rgba(214,168,102,.18))}
+
+/* On pages that put a nowrap tagline chip inside the brand link, that
+   chip's own natural text width can exceed what's left after the primary
+   row + Profile pill + toggle claim their space in a nowrap navInner row —
+   flex items don't shrink below their content's natural width by default,
+   so the row (and the toggle with it) got pushed wider than the viewport.
+   Cap the tagline instead of letting it dictate the row's minimum width. */
+.nav .brandMark{min-width:0}
+.nav .brandMark .chip{max-width:150px;overflow:hidden;text-overflow:ellipsis}
+
+@media (min-width:861px){
+  .navToggle{width:auto}
+  .navLinks.navFullMenuPanel{
+    left:auto;right:12px;top:calc(var(--nav-h, 64px) + 8px);
+    width:min(720px, calc(100vw - 24px));
+    gap:20px 28px;
+    padding:22px;
+  }
+  /* Matches ".navLinks.navFullMenuPanel.navOpen" specificity exactly and
+     wins on source order (this rule loads later) — needed because a plain
+     ".navLinks.navFullMenuPanel{display:grid}" here would lose to that
+     higher-specificity rule and stay display:flex regardless of this
+     media query, the same specificity trap documented throughout this
+     file. Grid, not flex-grow: a flex item's basis only sets its STARTING
+     size before growing to fill the row, so 5 groups at flex:1 1 190px
+     kept negotiating themselves into one overflowing row instead of
+     wrapping at a predictable width — grid's auto-fit/minmax has no such
+     growth-before-wrap ambiguity. */
+  .navLinks.navFullMenuPanel.navOpen{display:grid;grid-template-columns:repeat(auto-fit, minmax(170px, 1fr))}
+}
+
+@media (max-width:860px){
+  /* Even the short primary row is dropped at mobile widths — brand +
+     Dashboard chip + the single menu trigger is the entire always-visible
+     bar; every destination (including Home/Mole Hub/Quiz/Faucet) lives in
+     the full menu. ".nav .navInner > .navPrimary" (not just ".navPrimary")
+     to outrank the unconditional higher-specificity display:flex rule near
+     the top of this file — the same specificity trap already documented
+     for .navLinks below. */
+  .nav .navInner > .navPrimary{display:none}
+  .navToggle .navToggleLabel{display:none}
+  .navToggle{width:40px;padding:0}
+  .navLinks.navFullMenuPanel .pill{width:100%}
+
+  /* Arcade pages (Mole Hub/Quiz/Faucet — marked .arcadeLinks, explicitly
+     NOT rebuilt into .navFullMenuPanel, see nav.js's buildTwoLevelNav)
+     still need their OWN mobile collapse — this used to be covered by a
+     single unconditional ".nav .navLinks{display:none}" rule that applied
+     to every .navLinks regardless of class, but that rule was narrowed to
+     ".navLinks.navFullMenuPanel" when the full-menu panel was moved out of
+     .nav (see that selector's own comment for why). Losing this specific
+     case made arcade pages' link grid render fully visible at mobile
+     widths instead of collapsing behind the toggle — restore it here,
+     scoped to arcade pages only. */
+  .nav .navLinks.arcadeLinks{display:none}
+  .nav .navLinks.arcadeLinks.navOpen{display:flex}
+}
+
+/* Body scroll lock while the full menu is open on narrow viewports, where
+   the panel can exceed the viewport height and would otherwise let the
+   page scroll underneath it. Restored the instant the menu closes (see
+   closeMenu() in nav.js — every close path, including outside-click and
+   Escape, removes this class). */
+@media (max-width:860px){
+  body.navMenuLock{overflow:hidden}
 }
 
 /* ── WinLEW mobile app native bridge (Version 2.4 Mobile Beta) ────────────

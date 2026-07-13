@@ -1,7 +1,68 @@
-// Shared site nav behavior: hamburger toggle + active-link marking.
-// Works with any page using the standard .nav > .navInner > .navLinks markup,
-// with a .navToggle button (aria-controls pointing at the .navLinks id).
+// Shared site nav behavior: two-level navigation (a short always-visible
+// primary row + one full grouped menu, both desktop and mobile), plus
+// active-link marking. Works with any page using the standard
+// .nav > .navInner > .navLinks markup, with a .navToggle button
+// (aria-controls pointing at the .navLinks id). See docs/site-navigation.md.
 (function () {
+  // ── Canonical route directory ─────────────────────────────────────────
+  // Single source of truth for the full menu's grouping and for any
+  // canonical destination a page's own hand-authored .navLinks doesn't
+  // already include (e.g. Discord Bots' shorter local list still gets
+  // Modules/Health/Governance in its full menu). Kept intentionally small —
+  // this is a navigation directory, not the Modules registry; it never
+  // duplicates status/progress data, only title+path+group. See
+  // src/scripts/validate-nav-routes.js for the check that every internal
+  // path here resolves to a real file.
+  const NAV_PRIMARY_PATHS = ['/', '/mole-hub/', '/quiz/', '/faucet/'];
+
+  const NAV_GROUPS = [
+    {
+      title: 'Play & Participate',
+      items: [
+        { label: 'The Mole Hub', path: '/mole-hub/' },
+        { label: 'Quiz', path: '/quiz/' },
+        { label: 'Faucet', path: '/faucet/' },
+        { label: 'Community Events', path: '/events/' },
+      ],
+    },
+    {
+      title: 'Account',
+      items: [
+        { label: '📊 Dashboard', path: '/verify/profile.html' },
+        { label: 'Verify Wallet', path: '/verify/' },
+        { label: 'Governance', path: '/governance/' },
+        { label: 'Submit a Proposal', path: '/governance/submit/' },
+      ],
+    },
+    {
+      title: 'Transparency',
+      items: [
+        { label: 'Transparency Center', path: '/transparency/' },
+        { label: 'Burn Center', path: '/burn/' },
+        { label: 'Whitepaper', path: '/whitepaper/' },
+        { label: 'Sponsors & Partners', path: '/partners/' },
+        { label: 'Health / Status', path: '/health/' },
+      ],
+    },
+    {
+      title: 'Explore',
+      items: [
+        { label: 'Modules & Roadmap', path: '/modules/' },
+        { label: 'Discord Bots', path: '/discord-bots/' },
+        { label: 'WinLEW Forge', path: '/winlew-forge/' },
+      ],
+    },
+    {
+      title: 'Policies',
+      items: [
+        { label: 'Terms of Service', path: '/discord-bots/terms.html' },
+        { label: 'Privacy Policy', path: '/discord-bots/privacy.html' },
+        { label: 'The Mole Guard Terms', path: '/discord-bots/terms-mole.html' },
+        { label: 'The Mole Guard Privacy', path: '/discord-bots/privacy-mole.html' },
+      ],
+    },
+  ];
+
   function setNavHeight() {
     const nav = document.querySelector('.nav');
     if (nav) document.documentElement.style.setProperty('--nav-h', `${Math.ceil(nav.getBoundingClientRect().height)}px`);
@@ -10,14 +71,35 @@
   function closeMenu(toggle, links) {
     links.classList.remove('navOpen');
     toggle.setAttribute('aria-expanded', 'false');
+    document.body.classList.remove('navMenuLock');
   }
 
   function openMenu(toggle, links) {
     links.classList.add('navOpen');
     toggle.setAttribute('aria-expanded', 'true');
+    document.body.classList.add('navMenuLock');
+    const firstLink = links.querySelector('a');
+    if (firstLink) firstLink.focus({ preventScroll: true });
+  }
+
+  // Normalizes every page's toggle button to the same "☰ Menu" markup,
+  // regardless of whatever text that page originally hand-authored (plain
+  // "☰", nothing, etc.) — the desktop label only shows via nav.css's
+  // >860px rule, so mobile still gets just the compact icon.
+  function labelToggle(toggle) {
+    toggle.textContent = '';
+    const icon = document.createElement('span');
+    icon.setAttribute('aria-hidden', 'true');
+    icon.textContent = '☰';
+    const label = document.createElement('span');
+    label.className = 'navToggleLabel';
+    label.textContent = 'Menu';
+    toggle.append(icon, label);
+    if (!toggle.getAttribute('aria-label')) toggle.setAttribute('aria-label', 'Toggle navigation menu');
   }
 
   function wireToggle(toggle) {
+    labelToggle(toggle);
     const targetId = toggle.getAttribute('aria-controls');
     const links = targetId ? document.getElementById(targetId) : toggle.parentElement?.querySelector('.navLinks');
     if (!links) return;
@@ -28,6 +110,10 @@
       else openMenu(toggle, links);
     });
 
+    // Space/Enter already activate a <button> natively in every browser —
+    // no extra keydown handler needed for activation. Escape below returns
+    // focus to the trigger so keyboard users aren't dropped at the top of
+    // the document.
     links.addEventListener('click', (event) => {
       if (event.target.closest('a')) closeMenu(toggle, links);
     });
@@ -39,24 +125,100 @@
     });
 
     document.addEventListener('keydown', (event) => {
-      if (event.key === 'Escape') closeMenu(toggle, links);
+      if (event.key !== 'Escape') return;
+      if (!links.classList.contains('navOpen')) return;
+      closeMenu(toggle, links);
+      toggle.focus({ preventScroll: true });
     });
+  }
+
+  function normalizePath(href) {
+    try {
+      return new URL(href, window.location.origin).pathname.replace(/\/index\.html$/, '/');
+    } catch {
+      return null;
+    }
+  }
+
+  // Rebuilds a page's .navLinks into the canonical grouped full menu and
+  // extracts a short always-visible primary row from NAV_PRIMARY_PATHS —
+  // progressive enhancement over whatever pills the page already hand-
+  // authored, so no page needs to duplicate the full route list itself
+  // (see docs/site-navigation.md). Explicitly skipped for arcade-style
+  // pages (Mole Hub, Quiz — marked by the .arcadeLinks class alongside
+  // .navLinks): their own hand-curated link list (How to Play, Rewards,
+  // Leaderboards, etc.) has no canonical NAV_GROUPS equivalent, and the
+  // task that introduced this shell explicitly calls for preserving Mole
+  // Hub's distinct arcade personality rather than overwriting it.
+  function buildTwoLevelNav(nav) {
+    const navInner = nav.querySelector('.navInner');
+    const links = nav.querySelector('.navLinks');
+    if (!navInner || !links || links.classList.contains('arcadeLinks')) return;
+
+    const here = window.location.pathname.replace(/\/index\.html$/, '/');
+
+    // Primary row: short, always-visible-on-desktop set, built from the
+    // canonical path list so it's identical (and correctly ordered) on
+    // every page regardless of what that page's local pill list contains.
+    const primary = document.createElement('div');
+    primary.className = 'navPrimary';
+    for (const path of NAV_PRIMARY_PATHS) {
+      const a = document.createElement('a');
+      a.className = 'pill';
+      a.href = path;
+      a.textContent = path === '/' ? 'Home' : NAV_GROUPS.flatMap((g) => g.items).find((i) => i.path === path)?.label || path;
+      if (path === here) a.classList.add('active');
+      primary.appendChild(a);
+    }
+    navInner.insertBefore(primary, links);
+
+    // Full menu: every canonical destination, grouped — independent of
+    // whatever the page's own markup originally listed in .navLinks.
+    links.innerHTML = '';
+    links.setAttribute('role', 'menu');
+    for (const group of NAV_GROUPS) {
+      const section = document.createElement('div');
+      section.className = 'navGroup';
+      const heading = document.createElement('div');
+      heading.className = 'navGroupTitle';
+      heading.textContent = group.title;
+      section.appendChild(heading);
+      for (const item of group.items) {
+        const a = document.createElement('a');
+        a.className = 'pill';
+        a.href = item.path;
+        a.textContent = item.label;
+        a.setAttribute('role', 'menuitem');
+        if (normalizePath(item.path) === here) a.classList.add('active');
+        section.appendChild(a);
+      }
+      links.appendChild(section);
+    }
+
+    // Move the panel to be a direct child of <body>, escaping .nav as a
+    // CSS containing-block ancestor. Every page's own .nav rule sets
+    // backdrop-filter (some also use filter/transform elsewhere) — any of
+    // those create a new containing block for position:fixed descendants
+    // per spec, which was silently clipping this panel to .nav's own
+    // (much smaller) box instead of the viewport, cutting off the right-
+    // hand columns of the grouped menu. Body has no such property.
+    // .navFullMenuPanel gives nav.css's selectors enough specificity to
+    // safely override a page's own unscoped ".navLinks{...}" rule now that
+    // the ".nav .navLinks" ancestor-combinator trick no longer applies.
+    links.classList.add('navFullMenuPanel');
+    document.body.appendChild(links);
   }
 
   function markActiveLinks() {
     const here = window.location.pathname.replace(/\/index\.html$/, '/');
-    document.querySelectorAll('.navLinks a[href], .arcadeLinks a[href]').forEach((link) => {
-      let linkPath;
-      try {
-        linkPath = new URL(link.getAttribute('href'), window.location.origin).pathname.replace(/\/index\.html$/, '/');
-      } catch {
-        return;
-      }
+    document.querySelectorAll('.navPrimary a[href], .navLinks a[href], .arcadeLinks a[href]').forEach((link) => {
+      const linkPath = normalizePath(link.getAttribute('href'));
       if (linkPath && linkPath === here) link.classList.add('active');
     });
   }
 
   document.addEventListener('DOMContentLoaded', () => {
+    document.querySelectorAll('.nav').forEach(buildTwoLevelNav);
     setNavHeight();
     document.querySelectorAll('.navToggle').forEach(wireToggle);
     markActiveLinks();
