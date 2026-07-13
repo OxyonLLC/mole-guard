@@ -35,6 +35,13 @@
    stay anchored against navRight instead of floating with even gaps from
    justify-content:space-between. Arcade pages (mole-hub/quiz) keep their
    own 3-column grid nav, untouched by this file. */
+/* In-page anchors used by tailored primary-row items (e.g. /modules/#roadmap)
+   would otherwise land with their heading tucked behind the sticky .nav —
+   scroll-padding-top offsets the browser's own anchor-jump/scrollIntoView
+   target by the nav's live measured height (--nav-h, set by setNavHeight()
+   below) so the destination heading is always visible after the jump. */
+html{scroll-padding-top:var(--nav-h, 64px)}
+
 .nav .navInner > .navPrimary{flex:1 1 auto;display:flex}
 
 .navPrimary{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
@@ -143,6 +150,28 @@
 }
 .navFullMenuPanel .pill:hover{background:rgba(255,255,255,.10);text-decoration:none}
 .navFullMenuPanel .pill:focus-visible{outline:none;box-shadow:var(--ring, 0 0 0 3px rgba(214,168,102,.18))}
+
+/* ── Per-page brand identity (avatar + tagline) ──────────────────────────
+   Injected by nav.js's applyBrandIdentity() only on pages with a
+   NAV_PAGE_IDENTITY entry — every other page's .navBrand is untouched
+   plain text, unaffected by this block. */
+.navBrand.navBrandWithAvatar{display:flex;align-items:center;gap:10px;min-width:0}
+.navAvatar{
+  display:inline-flex;align-items:center;justify-content:center;flex-shrink:0;
+  width:36px;height:36px;border-radius:50%;font-size:17px;line-height:1;
+  background:radial-gradient(circle at 35% 30%, rgba(214,168,102,.55), rgba(125,88,55,.85));
+  border:1px solid var(--wl-border-accent);
+  box-shadow:0 4px 14px rgba(0,0,0,.3);
+}
+.navBrandStack{display:flex;flex-direction:column;gap:2px;min-width:0;line-height:1.2}
+.navBrandWord{font-weight:inherit;color:inherit;white-space:nowrap}
+.navTagline{
+  font-size:10px;font-weight:850;letter-spacing:.08em;text-transform:uppercase;
+  color:var(--wl-gold);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:220px;
+}
+@media (max-width:860px){
+  .navTagline{display:none}
+}
 
 /* On pages that put a nowrap tagline chip inside the brand link, that
    chip's own natural text width can exceed what's left after the primary

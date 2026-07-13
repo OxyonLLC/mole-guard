@@ -15,6 +15,108 @@
   // path here resolves to a real file.
   const NAV_PRIMARY_PATHS = ['/', '/mole-hub/', '/quiz/', '/faucet/'];
 
+  // ── Per-page brand identity (avatar + tagline + tailored primary row) ──
+  // Version 2.5 navigation refinement: a handful of section-hub pages get
+  // their OWN short primary row (instead of the universal Home/Mole Hub/
+  // Quiz/Faucet row) plus a themed avatar + tagline in the brand mark, so
+  // each section reads as its own product. Pages not listed here keep the
+  // exact current behavior (plain "$WinLEW" brand, universal primary row) —
+  // this is additive, not a redesign of every page. Grouped by theme so
+  // related pages share one avatar, mirroring how Mole Hub/Quiz/Faucet
+  // already share their own "earn WinLEW" identity outside this map.
+  const NAV_PAGE_IDENTITY = {
+    '/modules/': {
+      avatar: '⛏️', tagline: 'MODULES · BUILD · WIN',
+      primary: [
+        { label: 'Home', path: '/' },
+        { label: 'Modules', path: '/modules/' },
+        { label: 'Roadmap', path: '/modules/#roadmap' },
+        { label: 'Progress', path: '/modules/#sections' },
+        { label: 'About', path: '/modules/#about' },
+      ],
+    },
+    '/burn/': {
+      avatar: '🛡️', tagline: 'BURN · VERIFY · TRUST',
+      primary: [
+        { label: 'Home', path: '/' },
+        { label: 'Burn', path: '/burn/' },
+        { label: 'Transparency', path: '/transparency/' },
+        { label: 'Timeline', path: '/burn/#timeline' },
+        { label: 'About', path: '/burn/#about' },
+      ],
+    },
+    '/transparency/': {
+      avatar: '🛡️', tagline: 'TRANSPARENCY · VERIFY · TRUST',
+      primary: [
+        { label: 'Home', path: '/' },
+        { label: 'Transparency', path: '/transparency/' },
+        { label: 'Burn', path: '/burn/' },
+        { label: 'Components', path: '/transparency/#components' },
+        { label: 'About', path: '/transparency/#about' },
+      ],
+    },
+    '/whitepaper/': {
+      avatar: '🛡️', tagline: 'WHITEPAPER · READ · UNDERSTAND',
+      primary: [
+        { label: 'Home', path: '/' },
+        { label: 'Whitepaper', path: '/whitepaper/' },
+        { label: 'Transparency', path: '/transparency/' },
+        { label: 'Burn', path: '/burn/' },
+        { label: 'About', path: '/whitepaper/#why' },
+      ],
+    },
+    '/governance/': {
+      avatar: '🤝', tagline: 'GOVERNANCE · VOTE · SHAPE',
+      primary: [
+        { label: 'Home', path: '/' },
+        { label: 'Governance', path: '/governance/' },
+        { label: 'Proposals', path: '/governance/#proposals' },
+        { label: 'Vote', path: '/governance/#eligibility' },
+        { label: 'About', path: '/governance/#about' },
+      ],
+    },
+    '/partners/': {
+      avatar: '🤝', tagline: 'PARTNERS · CONNECT · GROW',
+      primary: [
+        { label: 'Home', path: '/' },
+        { label: 'Partners', path: '/partners/' },
+        { label: 'Governance', path: '/governance/' },
+        { label: 'Discord Bots', path: '/discord-bots/' },
+        { label: 'About', path: '/partners/#about' },
+      ],
+    },
+    '/discord-bots/': {
+      avatar: '🤝', tagline: 'BOTS · CONNECT · PLAY',
+      primary: [
+        { label: 'Home', path: '/' },
+        { label: 'Discord Bots', path: '/discord-bots/' },
+        { label: 'Governance', path: '/governance/' },
+        { label: 'Partners', path: '/partners/' },
+        { label: 'About', path: '/discord-bots/#about' },
+      ],
+    },
+    '/events/': {
+      avatar: '🪙', tagline: 'EVENTS · JOIN · EARN',
+      primary: [
+        { label: 'Home', path: '/' },
+        { label: 'Events', path: '/events/' },
+        { label: 'Mole Hub', path: '/mole-hub/' },
+        { label: 'Quiz', path: '/quiz/' },
+        { label: 'About', path: '/events/#about' },
+      ],
+    },
+    '/health/': {
+      avatar: '🩺', tagline: 'HEALTH · MONITOR · TRUST',
+      primary: [
+        { label: 'Home', path: '/' },
+        { label: 'Health', path: '/health/' },
+        { label: 'Discord Bots', path: '/discord-bots/' },
+        { label: 'Verify', path: '/verify/' },
+        { label: 'About', path: '/health/#about' },
+      ],
+    },
+  };
+
   const NAV_GROUPS = [
     {
       title: 'Play & Participate',
@@ -150,25 +252,70 @@
   // Leaderboards, etc.) has no canonical NAV_GROUPS equivalent, and the
   // task that introduced this shell explicitly calls for preserving Mole
   // Hub's distinct arcade personality rather than overwriting it.
+  // Augments a page's existing "$WinLEW"-style navBrand link with a themed
+  // avatar circle + tagline, without altering the page's own wordmark text
+  // or href. Additive DOM wrap, not a markup rewrite — pages not in
+  // NAV_PAGE_IDENTITY never call this and keep their brand mark exactly as
+  // authored.
+  function applyBrandIdentity(navInner, identity) {
+    const brand = navInner.querySelector('.navBrand');
+    if (!brand || brand.querySelector('.navAvatar')) return;
+
+    const avatar = document.createElement('span');
+    avatar.className = 'navAvatar';
+    avatar.setAttribute('aria-hidden', 'true');
+    avatar.textContent = identity.avatar;
+
+    const stack = document.createElement('span');
+    stack.className = 'navBrandStack';
+    const wordmark = document.createElement('span');
+    wordmark.className = 'navBrandWord';
+    wordmark.textContent = brand.textContent;
+    const tagline = document.createElement('span');
+    tagline.className = 'navTagline';
+    tagline.textContent = identity.tagline;
+    stack.append(wordmark, tagline);
+
+    brand.textContent = '';
+    brand.classList.add('navBrandWithAvatar');
+    brand.append(avatar, stack);
+  }
+
   function buildTwoLevelNav(nav) {
     const navInner = nav.querySelector('.navInner');
     const links = nav.querySelector('.navLinks');
     if (!navInner || !links || links.classList.contains('arcadeLinks')) return;
 
     const here = window.location.pathname.replace(/\/index\.html$/, '/');
+    const identity = NAV_PAGE_IDENTITY[here];
 
-    // Primary row: short, always-visible-on-desktop set, built from the
-    // canonical path list so it's identical (and correctly ordered) on
-    // every page regardless of what that page's local pill list contains.
+    // Primary row: short, always-visible-on-desktop set. Pages with their
+    // own NAV_PAGE_IDENTITY entry get a tailored row (their own section
+    // plus 2-3 related destinations) so that section reads as its own
+    // product; every other page gets the universal canonical-path row, so
+    // it's identical (and correctly ordered) regardless of that page's
+    // local pill list.
     const primary = document.createElement('div');
     primary.className = 'navPrimary';
-    for (const path of NAV_PRIMARY_PATHS) {
-      const a = document.createElement('a');
-      a.className = 'pill';
-      a.href = path;
-      a.textContent = path === '/' ? 'Home' : NAV_GROUPS.flatMap((g) => g.items).find((i) => i.path === path)?.label || path;
-      if (path === here) a.classList.add('active');
-      primary.appendChild(a);
+    if (identity) {
+      for (const item of identity.primary) {
+        const a = document.createElement('a');
+        a.className = 'pill';
+        a.href = item.path;
+        a.textContent = item.label;
+        if (item.path === here) a.classList.add('active');
+        primary.appendChild(a);
+      }
+      applyBrandIdentity(navInner, identity);
+    } else {
+      for (const path of NAV_PRIMARY_PATHS) {
+        const a = document.createElement('a');
+        a.className = 'pill';
+        a.href = path;
+        a.textContent = path === '/' ? 'Home' : NAV_GROUPS.flatMap((g) => g.items).find((i) => i.path === path)?.label || path;
+        if (path === here) a.classList.add('active');
+        primary.appendChild(a);
+      }
     }
     navInner.insertBefore(primary, links);
 
@@ -212,7 +359,13 @@
   function markActiveLinks() {
     const here = window.location.pathname.replace(/\/index\.html$/, '/');
     document.querySelectorAll('.navPrimary a[href], .navLinks a[href], .arcadeLinks a[href]').forEach((link) => {
-      const linkPath = normalizePath(link.getAttribute('href'));
+      const href = link.getAttribute('href') || '';
+      // An in-page anchor (e.g. /modules/#roadmap) targets a section of the
+      // current page, not a distinct destination — never treat it as "the"
+      // active top-level link, or every tailored-primary-row anchor would
+      // light up alongside (or instead of) the page's own identity link.
+      if (href.includes('#')) return;
+      const linkPath = normalizePath(href);
       if (linkPath && linkPath === here) link.classList.add('active');
     });
   }

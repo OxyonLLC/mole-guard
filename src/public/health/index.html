@@ -15,7 +15,7 @@
     .wrap{max-width:1080px;margin:0 auto;padding:22px}
     .nav{position:sticky;top:0;background:rgba(19,11,8,.86);backdrop-filter:blur(10px);border-bottom:1px solid rgba(255,255,255,.08)}
     .navInner{max-width:1080px;margin:0 auto;padding:14px 22px;display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
-    .brand{text-decoration:none;color:inherit;font-weight:950}
+    .navBrand{text-decoration:none;color:inherit;font-weight:950}
     .navLinks{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
     .pill,.btn{display:inline-flex;align-items:center;gap:8px;padding:10px 13px;border-radius:999px;text-decoration:none;background:rgba(255,255,255,.06);border:1px solid var(--line);color:inherit;font-weight:850}
     .btn{border-radius:14px}
@@ -47,7 +47,7 @@
 <body>
   <div class="nav">
     <div class="navInner">
-      <a class="brand" href="/">$WinLEW Health</a>
+      <a class="navBrand" href="/">$WinLEW Health</a>
       <div class="navLinks" id="siteNavLinks">
         <a class="pill" href="/">Home</a>
         <a class="pill" href="/verify/">Verify</a>
@@ -70,7 +70,7 @@
   </div>
   <div class="wrap">
     <section class="hero">
-      <div class="card wlGlow">
+      <div class="card wlGlow" id="about">
         <div class="status"><span class="dot"></span> Route migration complete</div>
         <h1>Health &amp; routing status</h1>
         <p class="muted">
