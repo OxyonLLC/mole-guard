@@ -215,6 +215,16 @@
       .heroVisual .walletGrid{grid-template-columns:repeat(2,1fr)}
     }
 
+    /* Below the shared nav's mobile breakpoint (see assets/nav.css), the
+       descriptive tagline chip wrapped onto its own line next to the brand
+       wordmark, pushing this page's nav to ~124px vs ~70-100px elsewhere.
+       Hide the chip and keep just "$WinLEW Verify" so the header stays the
+       same compact height as the rest of the site; the full tagline is
+       still shown on desktop. */
+    @media (max-width: 860px){
+      .brandMark .chip{display:none}
+    }
+
     footer{padding:22px 0 42px;color:var(--muted);font-size:13px}
     code{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}
   </style>
