@@ -49,6 +49,12 @@ The original roadmap's next item after Phase 4: **"$WinLEW holders vote on featu
 - Not added to `/modules/` — `src/public/modules/index.html` remains untracked/pre-existing dirty worktree state (consistent with every prior sprint this project), and no existing tracked module page (Core Infrastructure, Games & Trivia, Proof of Value Engine, Quests & Progression, Utility Expansion, Community Ops) is an honest fit for Governance's actual scope. Site-wide nav integration was done instead.
 - This does **not** touch the Whitepaper's own §13 Roadmap table, matching the precedent already set for Burn/Partners/Events.
 
+## Original #LewCrew roadmap — Modules & Roadmap Status system (2026-07-12)
+
+`/modules/` is now built and canonical (superseding the "not added" note above, which described the state as of the Governance Phase 5 sprint) — `src/mole/modulesData.js` is the single source of truth for module/roadmap status, replacing the untracked prototype and the several stale detail pages that predated it. See `docs/modules-system.md`.
+
+**Cross-Chain Bridge product decision, on record**: the original roadmap's Cross-Chain Bridge commitment is **retained**, not removed or abandoned. Current status: `deferred` — planned future support for moving/representing WinLEW across Solana and compatible EVM ecosystems, intentionally postponed while WinLEW completes and operates its current community, governance, reward, and transparency systems. Implementation has not started. No bridge architecture, wrapped-token design, contracts, or third-party integration work exists anywhere in this repository. This decision is enforced in code — `validateModulesRegistry()` in `src/mole/modulesData.js` fails if this status is ever silently changed without a new, explicit decision being recorded.
+
 ---
 
 ## Original brief (verbatim)

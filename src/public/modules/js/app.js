@@ -135,9 +135,11 @@ function moduleCard(m) {
       <p class="mDesc">${esc(m.shortDescription)}</p>
       ${progressHtml}
       ${m.ongoingOperation ? '<div class="ongoingBadge">↻ ongoing operation</div>' : ''}
+      ${m.implementationState ? `<div class="ongoingBadge" style="color:#ffc466;">Implementation: ${esc(m.implementationState.replace(/-/g, ' ').toUpperCase())}</div>` : ''}
       <div class="mMeta">
         <span>Phase ${esc(m.roadmapPhase)}${m.roadmapItem ? ` — ${esc(m.roadmapItem)}` : ''}</span>
         <span>Verified ${esc(fmtDate(m.lastVerifiedIso))}</span>
+        ${m.retainedOnRoadmap ? '<span>Retained on roadmap</span>' : ''}
       </div>
       ${m.limitations ? `<p class="mDesc muted" style="font-size:12px;">${esc(m.limitations)}</p>` : ''}
       <div class="mLinks">${links.join('')}</div>

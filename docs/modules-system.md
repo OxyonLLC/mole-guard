@@ -46,6 +46,8 @@ Exactly ten controlled values (`MODULE_STATUSES` in modulesData.js) — never a 
 
 `Cross-Chain Bridge` is `deferred`, not `removed-from-scope` — that stronger label is only ever used once an accepted Product Lead decision record explicitly says so. None exists as of this writing.
 
+**2026-07-12 product decision, on record**: the Cross-Chain Bridge commitment is explicitly **retained** on the original roadmap — not removed, not abandoned, not complete. `deferred` here means *the roadmap commitment remains accepted but implementation is intentionally postponed* while WinLEW completes and operates its current community, governance, reward, and transparency systems — it does not mean "cancelled" and does not mean "in progress." The registry's `cross-chain-bridge` record carries this explicitly: `retainedOnRoadmap: true`, `implementationState: "not-started"`, `status: "deferred"`, `roadmapPhase: 5`. `validateModulesRegistry()` fails loudly if any of this is ever silently reversed in code (marked `live`/`retired`, deleted from the registry, omitted from the Phase 5 mapping, or its roadmap-item state changed to `complete`/`removed-from-scope`) without a new, separate, explicit decision being recorded — see `test/mole/modulesData.test.mjs`'s dedicated "Cross-Chain Bridge — retained on roadmap, deferred" test block for the full set of tampering scenarios this guards against.
+
 ## How to update module status
 
 1. Edit the record in `src/mole/modulesData.js` (or the relevant `ROADMAP_PHASES` item).

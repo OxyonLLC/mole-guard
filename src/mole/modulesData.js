@@ -569,10 +569,20 @@ export const MODULES = [
   {
     id: "cross-chain-bridge",
     title: "Cross-Chain Bridge",
-    shortDescription: "Not built. Deferred — no accepted Product Lead decision has removed it from scope.",
-    fullDescription: "Named in the original Phase 5 roadmap alongside Governance. No implementation exists anywhere in this repository. Deferred pending a future scoping decision — this registry does not claim it is complete, in progress, or removed from scope, since no such decision has been recorded.",
+    // 2026-07-12 product decision: RETAINED on the original roadmap, not
+    // removed/abandoned — deliberately postponed while WinLEW completes and
+    // operates its current community, governance, reward, and transparency
+    // systems. Never mark this "removed"/"retired"/"complete"/"live"
+    // without a later, separate, explicit decision record — see
+    // validateModulesRegistry()'s dedicated retention check below and
+    // docs/modules-system.md.
+    shortDescription: "Deferred, not removed — planned future support for moving/representing WinLEW across Solana and compatible EVM ecosystems. No implementation has started.",
+    fullDescription: "Named in the original Phase 5 roadmap alongside Governance. The capability remains part of WinLEW's long-term roadmap but has been deliberately deferred while the platform completes and operates its current community, governance, reward, and transparency systems. No implementation exists anywhere in this repository, and none is currently underway.",
     category: C.DEFERRED_FUTURE,
     status: S.DEFERRED,
+    implementationState: "not-started",
+    retainedOnRoadmap: true,
+    nextReviewIso: null,
     progress: null,
     route: null,
     docs: [],
@@ -585,7 +595,7 @@ export const MODULES = [
     discordEquivalent: null,
     relatedModules: [],
     evidence: [],
-    limitations: "No implementation exists. Not started.",
+    limitations: "No implementation has started.",
     ongoingOperation: false,
     sortOrder: 400,
     icon: "🌉",
@@ -811,6 +821,86 @@ export function validateModulesRegistry(modules = MODULES, roadmapPhases = ROADM
       if (!Object.values(ROADMAP_ITEM_STATES).includes(item.state)) {
         errors.push(`Roadmap phase ${phase.phase} item "${item.label}": unsupported state "${item.state}"`);
       }
+    }
+
+    // A phase can never be reported "complete" while any of its own items
+    // are deferred, not-started, or blocked — the exact "flatten Phase 5 to
+    // 100%" mistake this registry exists to prevent.
+    const hasUnfinishedItem = phase.items.some((item) =>
+      [ROADMAP_ITEM_STATES.DEFERRED, ROADMAP_ITEM_STATES.NOT_STARTED, ROADMAP_ITEM_STATES.BLOCKED].includes(item.state)
+    );
+    if (hasUnfinishedItem && phase.state === ROADMAP_ITEM_STATES.COMPLETE) {
+      errors.push(`Roadmap phase ${phase.phase} ("${phase.title}") is marked complete but contains a deferred/not-started/blocked item`);
+    }
+  }
+
+  // 2026-07-12 product decision: Cross-Chain Bridge is RETAINED on the
+  // original roadmap — deferred, not removed/abandoned. This block fails
+  // the registry loudly if that decision is ever silently reversed in code
+  // without a new, explicit product decision being recorded (which would
+  // mean rewriting this check itself, not just the data). Only runs when
+  // the roadmap being validated actually claims to include Phase 5 (the
+  // real ROADMAP_PHASES always does) — a synthetic/partial test registry
+  // with no Phase 5 at all is legitimately out of scope for this check,
+  // exactly like the other roadmap-phase checks above.
+  const validatingPhase5 = roadmapPhases.some((phase) => phase.phase === 5);
+  if (validatingPhase5) {
+    const bridge = modules.find((m) => m.id === "cross-chain-bridge");
+    if (!bridge) {
+      errors.push('Cross-Chain Bridge module ("cross-chain-bridge") is missing from the registry entirely — it must remain present and retained');
+    } else {
+      if (bridge.status === MODULE_STATUSES.LIVE) {
+        errors.push("Cross-Chain Bridge must never be marked live — implementation has not started");
+      }
+      if (bridge.status === MODULE_STATUSES.RETIRED) {
+        errors.push("Cross-Chain Bridge must never be marked retired — it is retained on the roadmap, not removed");
+      }
+      if (bridge.status !== MODULE_STATUSES.DEFERRED) {
+        errors.push(`Cross-Chain Bridge status must be "deferred" (got "${bridge.status}")`);
+      }
+      if (bridge.retainedOnRoadmap !== true) {
+        errors.push("Cross-Chain Bridge must have retainedOnRoadmap: true");
+      }
+      if (bridge.implementationState !== "not-started") {
+        errors.push(`Cross-Chain Bridge implementationState must be "not-started" (got "${bridge.implementationState}")`);
+      }
+      if (bridge.roadmapPhase !== 5) {
+        errors.push(`Cross-Chain Bridge roadmapPhase must be 5 (got ${bridge.roadmapPhase})`);
+      }
+    }
+  }
+  const bridgeRoadmapEntries = roadmapPhases.flatMap((phase) => phase.items.filter((item) => item.moduleId === "cross-chain-bridge"));
+  if (validatingPhase5 && bridgeRoadmapEntries.length === 0) {
+    errors.push("Cross-Chain Bridge is missing from the Phase 5 roadmap item mapping — it must remain listed as retained/deferred");
+  }
+  for (const item of bridgeRoadmapEntries) {
+    if (item.state === ROADMAP_ITEM_STATES.COMPLETE) {
+      errors.push('Cross-Chain Bridge roadmap-item state must never be "complete"');
+    }
+    if (item.state === ROADMAP_ITEM_STATES.REMOVED_FROM_SCOPE) {
+      errors.push('Cross-Chain Bridge roadmap-item state must never be "removed-from-scope" without a later, separate, explicit decision record');
+    }
+  }
+
+  // Platform v2 enhancements must never be falsely reported as shipped.
+  const platformV2 = modules.find((m) => m.id === "platform-v2-enhancements");
+  if (platformV2 && platformV2.status === MODULE_STATUSES.LIVE) {
+    errors.push("Platform v2 enhancements must never be marked live — no implementation exists");
+  }
+  const platformV2RoadmapEntries = roadmapPhases.flatMap((phase) => phase.items.filter((item) => item.moduleId === "platform-v2-enhancements"));
+  for (const item of platformV2RoadmapEntries) {
+    if (item.state === ROADMAP_ITEM_STATES.COMPLETE) {
+      errors.push('Platform v2 enhancements roadmap-item state must never be "complete"');
+    }
+  }
+
+  // Ongoing recurring activity (PoV cycles, burns) must never be reported
+  // as finished, one-time software — its roadmap-item state must stay
+  // "ongoing", distinct from the live/complete software that supports it.
+  const ongoingRoadmapEntries = roadmapPhases.flatMap((phase) => phase.items.filter((item) => /ongoing/i.test(item.label)));
+  for (const item of ongoingRoadmapEntries) {
+    if (item.state !== ROADMAP_ITEM_STATES.ONGOING) {
+      errors.push(`Roadmap item "${item.label}" describes ongoing activity but its state is "${item.state}", not "ongoing"`);
     }
   }
 

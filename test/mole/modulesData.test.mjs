@@ -242,3 +242,137 @@ describe('roadmap phase reconciliation', () => {
     }
   });
 });
+
+describe('Cross-Chain Bridge — retained on roadmap, deferred (2026-07-12 product decision)', () => {
+  test('retained = true, status = deferred, implementation = not-started, roadmapPhase = 5', () => {
+    const bridge = getModuleById('cross-chain-bridge');
+    assert.ok(bridge, 'Cross-Chain Bridge must remain a real registry record, not be deleted');
+    assert.equal(bridge.retainedOnRoadmap, true);
+    assert.equal(bridge.status, MODULE_STATUSES.DEFERRED);
+    assert.equal(bridge.implementationState, 'not-started');
+    assert.equal(bridge.roadmapPhase, 5);
+  });
+
+  test('is never marked removed, retired, cancelled, out-of-scope, abandoned, complete, or partial', () => {
+    const bridge = getModuleById('cross-chain-bridge');
+    const forbidden = [MODULE_STATUSES.RETIRED, MODULE_STATUSES.HISTORICAL, MODULE_STATUSES.PARTIAL, MODULE_STATUSES.LIVE];
+    assert.ok(!forbidden.includes(bridge.status), `status "${bridge.status}" is not an acceptable state for a retained-but-deferred commitment`);
+  });
+
+  test('has no live route (no fake/placeholder implementation page) and no progress percentage', () => {
+    const bridge = getModuleById('cross-chain-bridge');
+    assert.equal(bridge.route, null);
+    assert.equal(bridge.progress, null);
+  });
+
+  test('remains listed in the Phase 5 roadmap mapping, and its item state is deferred (never complete or removed-from-scope)', () => {
+    const phase5 = ROADMAP_PHASES.find((p) => p.phase === 5);
+    const item = phase5.items.find((i) => i.moduleId === 'cross-chain-bridge');
+    assert.ok(item, 'Cross-Chain Bridge must not be omitted from the Phase 5 roadmap mapping');
+    assert.equal(item.state, ROADMAP_ITEM_STATES.DEFERRED);
+  });
+
+  test('the public description does not imply development is currently underway', () => {
+    const bridge = getModuleById('cross-chain-bridge');
+    const text = `${bridge.shortDescription} ${bridge.fullDescription}`.toLowerCase();
+    // These phrases only ever appear in an affirmative "work is happening"
+    // claim in practice — a negated form ("none is currently underway")
+    // is the honest, correct thing to say and must not trip this check,
+    // so "underway" alone isn't included; the phrases below are specific
+    // enough that they aren't naturally used in a negated sentence.
+    assert.doesNotMatch(text, /\bin progress\b|\bbuilding now\b|\bcurrently building\b|\bin development\b|\bwork has begun\b|\bactively (?:building|developing)\b/);
+  });
+
+  describe('drift protection — validateModulesRegistry() rejects each forbidden tampering scenario', () => {
+    function bridgeModules(overrides) {
+      return MODULES.map((m) => (m.id === 'cross-chain-bridge' ? { ...m, ...overrides } : m));
+    }
+
+    test('rejects Cross-Chain Bridge marked live', () => {
+      const result = validateModulesRegistry(bridgeModules({ status: MODULE_STATUSES.LIVE }), ROADMAP_PHASES);
+      assert.equal(result.ok, false);
+      assert.ok(result.errors.some((e) => /never be marked live/.test(e)));
+    });
+
+    test('rejects Cross-Chain Bridge marked retired', () => {
+      const result = validateModulesRegistry(bridgeModules({ status: MODULE_STATUSES.RETIRED }), ROADMAP_PHASES);
+      assert.equal(result.ok, false);
+      assert.ok(result.errors.some((e) => /never be marked retired/.test(e)));
+    });
+
+    test('rejects Cross-Chain Bridge with retainedOnRoadmap flipped to false', () => {
+      const result = validateModulesRegistry(bridgeModules({ retainedOnRoadmap: false }), ROADMAP_PHASES);
+      assert.equal(result.ok, false);
+      assert.ok(result.errors.some((e) => /retainedOnRoadmap: true/.test(e)));
+    });
+
+    test('rejects Cross-Chain Bridge with implementationState changed away from not-started without real evidence', () => {
+      const result = validateModulesRegistry(bridgeModules({ implementationState: 'in-progress' }), ROADMAP_PHASES);
+      assert.equal(result.ok, false);
+      assert.ok(result.errors.some((e) => /implementationState must be "not-started"/.test(e)));
+    });
+
+    test('rejects Cross-Chain Bridge deleted from the registry entirely while still referenced in Phase 5', () => {
+      const withoutBridge = MODULES.filter((m) => m.id !== 'cross-chain-bridge');
+      const result = validateModulesRegistry(withoutBridge, ROADMAP_PHASES);
+      assert.equal(result.ok, false);
+      assert.ok(result.errors.some((e) => /missing from the registry entirely/.test(e)));
+    });
+
+    test('rejects Cross-Chain Bridge omitted from the Phase 5 roadmap mapping while still present in MODULES', () => {
+      const phasesWithoutBridge = ROADMAP_PHASES.map((phase) =>
+        phase.phase === 5 ? { ...phase, items: phase.items.filter((i) => i.moduleId !== 'cross-chain-bridge') } : phase
+      );
+      const result = validateModulesRegistry(MODULES, phasesWithoutBridge);
+      assert.equal(result.ok, false);
+      assert.ok(result.errors.some((e) => /missing from the Phase 5 roadmap item mapping/.test(e)));
+    });
+
+    test('rejects the Phase 5 roadmap item state changed to complete', () => {
+      const phasesTampered = ROADMAP_PHASES.map((phase) =>
+        phase.phase === 5
+          ? { ...phase, items: phase.items.map((i) => (i.moduleId === 'cross-chain-bridge' ? { ...i, state: ROADMAP_ITEM_STATES.COMPLETE } : i)) }
+          : phase
+      );
+      const result = validateModulesRegistry(MODULES, phasesTampered);
+      assert.equal(result.ok, false);
+      assert.ok(result.errors.some((e) => /roadmap-item state must never be "complete"/.test(e)));
+    });
+
+    test('rejects the Phase 5 roadmap item state changed to removed-from-scope without a recorded decision', () => {
+      const phasesTampered = ROADMAP_PHASES.map((phase) =>
+        phase.phase === 5
+          ? { ...phase, items: phase.items.map((i) => (i.moduleId === 'cross-chain-bridge' ? { ...i, state: ROADMAP_ITEM_STATES.REMOVED_FROM_SCOPE } : i)) }
+          : phase
+      );
+      const result = validateModulesRegistry(MODULES, phasesTampered);
+      assert.equal(result.ok, false);
+      assert.ok(result.errors.some((e) => /removed-from-scope.*without a later/.test(e)));
+    });
+
+    test('rejects Phase 5 marked fully complete while it still contains deferred/not-started items', () => {
+      const phasesTampered = ROADMAP_PHASES.map((phase) => (phase.phase === 5 ? { ...phase, state: ROADMAP_ITEM_STATES.COMPLETE } : phase));
+      const result = validateModulesRegistry(MODULES, phasesTampered);
+      assert.equal(result.ok, false);
+      assert.ok(result.errors.some((e) => /marked complete but contains a deferred\/not-started\/blocked item/.test(e)));
+    });
+
+    test('rejects Platform v2 enhancements falsely marked live', () => {
+      const tampered = MODULES.map((m) => (m.id === 'platform-v2-enhancements' ? { ...m, status: MODULE_STATUSES.LIVE } : m));
+      const result = validateModulesRegistry(tampered, ROADMAP_PHASES);
+      assert.equal(result.ok, false);
+      assert.ok(result.errors.some((e) => /Platform v2 enhancements must never be marked live/.test(e)));
+    });
+
+    test('rejects ongoing PoV cycles/burns roadmap item represented as complete instead of ongoing', () => {
+      const phasesTampered = ROADMAP_PHASES.map((phase) =>
+        phase.phase === 5
+          ? { ...phase, items: phase.items.map((i) => (/ongoing/i.test(i.label) ? { ...i, state: ROADMAP_ITEM_STATES.COMPLETE } : i)) }
+          : phase
+      );
+      const result = validateModulesRegistry(MODULES, phasesTampered);
+      assert.equal(result.ok, false);
+      assert.ok(result.errors.some((e) => /describes ongoing activity but its state is/.test(e)));
+    });
+  });
+});
