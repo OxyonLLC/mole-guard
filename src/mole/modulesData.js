@@ -576,8 +576,8 @@ export const MODULES = [
     // without a later, separate, explicit decision record — see
     // validateModulesRegistry()'s dedicated retention check below and
     // docs/modules-system.md.
-    shortDescription: "Deferred, not removed — planned future support for moving/representing WinLEW across Solana and compatible EVM ecosystems. No implementation has started.",
-    fullDescription: "Named in the original Phase 5 roadmap alongside Governance. The capability remains part of WinLEW's long-term roadmap but has been deliberately deferred while the platform completes and operates its current community, governance, reward, and transparency systems. No implementation exists anywhere in this repository, and none is currently underway.",
+    shortDescription: "Deferred, not removed — created with future interoperability with XL1 in mind. No official public XL1 bridging mechanism exists yet, so implementation has not started.",
+    fullDescription: "Named in the original Phase 5 roadmap alongside Governance. This roadmap commitment was created with future WinLEW interoperability with XL1 in mind. No official public XL1 bridging mechanism is currently available, so implementation remains deferred until supported infrastructure and technical specifications are released.",
     category: C.DEFERRED_FUTURE,
     status: S.DEFERRED,
     implementationState: "not-started",

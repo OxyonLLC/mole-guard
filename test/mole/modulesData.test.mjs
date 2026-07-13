@@ -283,6 +283,26 @@ describe('Cross-Chain Bridge — retained on roadmap, deferred (2026-07-12 produ
     assert.doesNotMatch(text, /\bin progress\b|\bbuilding now\b|\bcurrently building\b|\bin development\b|\bwork has begun\b|\bactively (?:building|developing)\b/);
   });
 
+  test('2026-07-12 wording correction: describes the original XL1 intent, not generic EVM interoperability', () => {
+    const bridge = getModuleById('cross-chain-bridge');
+    const text = `${bridge.shortDescription} ${bridge.fullDescription}`;
+    assert.match(text, /XL1/, 'must name XL1 as the original intended target, not a generic description');
+    assert.doesNotMatch(text.toLowerCase(), /\bevm\b/, 'must not describe the target as generic EVM interoperability');
+  });
+
+  test('does not claim XL1 bridging has been publicly announced or that an official spec currently exists', () => {
+    const bridge = getModuleById('cross-chain-bridge');
+    const text = `${bridge.shortDescription} ${bridge.fullDescription}`.toLowerCase();
+    assert.doesNotMatch(text, /\bannounced\b|\bofficially announced\b/);
+    assert.match(text, /no official public xl1 bridging mechanism/, 'must state that no official public XL1 bridging mechanism currently exists');
+  });
+
+  test('does not expose internal assumptions or speculative bridge architecture', () => {
+    const bridge = getModuleById('cross-chain-bridge');
+    const text = `${bridge.shortDescription} ${bridge.fullDescription}`.toLowerCase();
+    assert.doesNotMatch(text, /lock-and-mint|burn-and-mint|wrapped token|custodial|liquidity pool|smart contract|validator set|multisig/);
+  });
+
   describe('drift protection — validateModulesRegistry() rejects each forbidden tampering scenario', () => {
     function bridgeModules(overrides) {
       return MODULES.map((m) => (m.id === 'cross-chain-bridge' ? { ...m, ...overrides } : m));
