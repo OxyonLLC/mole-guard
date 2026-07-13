@@ -124,15 +124,29 @@
 <header class="wlHero" id="about">
   <div class="wlHeroMain">
     <span class="wlKicker">🔥 On-chain record · Not a hype page</span>
-    <h1 class="wlHeroTitle">WinLEW Burn Center</h1>
+    <h1 class="wlHeroTitle">Burn Center<br><span class="wlHeroTitleAccent">Verified, permanent, on-chain.</span></h1>
     <p class="wlHeroSub">Every figure below is either read live from Solana or backed by an independently verified transaction — see <a href="/transparency/">the Transparency Center</a> for the rest of the ecosystem's on-chain components.</p>
+    <div class="wlChipRow">
+      <span class="wlChip">🔥 10% burn allocation</span>
+      <span class="wlChip">🔒 On-chain verified</span>
+      <span class="wlChip">🎯 100M target</span>
+    </div>
+    <div class="ctaRow" style="justify-content:flex-start;margin-top:16px;">
+      <a class="btn primary" href="#live-status">View Live Status ↓</a>
+      <a class="btn" href="/transparency/">Transparency Center →</a>
+    </div>
   </div>
   <div class="wlHeroSide">
     <div class="wlEyebrow">Verified progress</div>
-    <div class="wlStatStrip">
+    <div class="wlHeroStatGrid">
       <div class="wlStat"><div class="n" id="heroBurnConfirmed">—</div><div class="l">WinLEW burned</div></div>
       <div class="wlStat"><div class="n" id="heroBurnPct">—</div><div class="l">Of 100M target</div></div>
+      <div class="wlStat"><div class="n" id="heroBurnStaged">—</div><div class="l">Awaiting burn</div></div>
+      <div class="wlStat"><div class="n" id="heroBurnTarget">—</div><div class="l">Long-term target</div></div>
     </div>
+    <div class="wlHeroProgressTrack"><div class="wlHeroProgressFill" id="heroBurnProgressFill" style="width:0%"></div></div>
+    <div class="wlHeroProgressLabel" id="heroBurnProgressLabel">Loading verified progress…</div>
+    <div class="wlHeroNote">Progress only counts confirmed, on-chain burns — never staged or locked tokens.</div>
   </div>
 </header>
 
@@ -146,7 +160,7 @@
   </div>
 </div>
 
-<div class="box wlIn">
+<div class="box wlIn" id="live-status">
   <div class="wlEyebrow">Live status</div>
   <h2>Live burn status</h2>
   <div id="burnStatusLoading" class="muted">Loading live burn data…</div>

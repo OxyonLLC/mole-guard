@@ -120,8 +120,17 @@ async function loadBurnStatus() {
     // Hero strip mirrors the same fetched summary — no second data source.
     const heroBurned = document.getElementById('heroBurnConfirmed');
     if (heroBurned) heroBurned.textContent = fmtNumber(data.summary.confirmedBurnedDisplay);
+    const heroPctVal = Number(data.progress.percentOfTarget || 0);
     const heroPct = document.getElementById('heroBurnPct');
-    if (heroPct) heroPct.textContent = `${Number(data.progress.percentOfTarget || 0)}%`;
+    if (heroPct) heroPct.textContent = `${heroPctVal}%`;
+    const heroStaged = document.getElementById('heroBurnStaged');
+    if (heroStaged) heroStaged.textContent = fmtNumber(data.summary.stagedDisplay);
+    const heroTarget = document.getElementById('heroBurnTarget');
+    if (heroTarget) heroTarget.textContent = fmtNumber(data.progress.targetDisplay);
+    const heroFill = document.getElementById('heroBurnProgressFill');
+    if (heroFill) heroFill.style.width = `${Math.max(0, Math.min(100, heroPctVal))}%`;
+    const heroProgressLabel = document.getElementById('heroBurnProgressLabel');
+    if (heroProgressLabel) heroProgressLabel.textContent = `${fmtNumber(data.summary.confirmedBurnedDisplay)} / ${fmtNumber(data.progress.targetDisplay)} WinLEW verified burned`;
 
     const walletEl = document.getElementById('statWalletBalance');
     if (data.wallet && data.wallet.ok !== false) {
@@ -162,6 +171,8 @@ async function loadBurnStatus() {
     }
     const progressText = document.getElementById('progressText');
     if (progressText) progressText.textContent = 'Verified progress temporarily unavailable.';
+    const heroProgressLabel = document.getElementById('heroBurnProgressLabel');
+    if (heroProgressLabel) heroProgressLabel.textContent = 'Verified progress temporarily unavailable.';
     const timeline = document.getElementById('burnTimeline');
     if (timeline) timeline.innerHTML = '<div class="compError">⚠️ Timeline temporarily unavailable.</div>';
     const body = document.getElementById('burnEventsBody');

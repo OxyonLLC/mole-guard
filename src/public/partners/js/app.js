@@ -100,6 +100,10 @@ async function loadPartnersStatus() {
     if (heroCount) heroCount.textContent = (data.partners || []).length || '—';
     const heroActive = document.getElementById('heroActivePartnerCount');
     if (heroActive) heroActive.textContent = (data.partners || []).filter((p) => p.status === 'active').length;
+    const heroHistorical = document.getElementById('heroHistoricalPartnerCount');
+    if (heroHistorical) heroHistorical.textContent = (data.partners || []).filter((p) => p.status === 'historical').length;
+    const heroEcosystem = document.getElementById('heroEcosystemSupportCount');
+    if (heroEcosystem) heroEcosystem.textContent = (data.ecosystemSupport || []).length || '—';
 
     const body = document.getElementById('ecosystemBody');
     if (body) {

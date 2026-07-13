@@ -72,21 +72,32 @@
     <section class="hero">
       <div class="card wlGlow" id="about">
         <div class="status"><span class="dot"></span> Route migration complete</div>
-        <h1>Health &amp; routing status</h1>
+        <h1>Health<br><span class="wlHeroTitleAccent">Routing status, first-party.</span></h1>
         <p class="muted">
           This page gives you a clean first-party destination for health references after moving away from brittle subdomains.
           For live service monitoring, wire your backend status JSON or embed your own checks here later.
         </p>
+        <div class="wlChipRow">
+          <span class="wlChip">🌐 First-party routes</span>
+          <span class="wlChip">🔒 SSL-safe</span>
+          <span class="wlChip">🚧 Static (for now)</span>
+        </div>
         <div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:16px;">
+          <a class="btn primary" href="#routes">View Routes ↓</a>
           <a class="btn" href="/verify/">Open verify</a>
           <a class="btn" href="/discord-bots/">Open Discord bot hub</a>
         </div>
       </div>
-      <div class="card">
-        <div class="wlEyebrow">First-party routes</div>
+      <div class="card" id="routes">
+        <div class="wlEyebrow">System snapshot</div>
+        <div class="wlHeroStatGrid" style="margin-bottom:14px;">
+          <div class="wlStat"><div class="n">3</div><div class="l">First-party routes</div></div>
+          <div class="wlStat"><div class="n">100%</div><div class="l">Reachable</div></div>
+        </div>
         <div class="routeRow"><code>/verify/</code><span class="routeStatus">● reachable</span></div>
         <div class="routeRow"><code>/discord-bots/</code><span class="routeStatus">● reachable</span></div>
         <div class="routeRow"><code>/health/</code><span class="routeStatus">● reachable</span></div>
+        <div class="wlHeroNote" style="margin-top:14px;">No live health check exists yet — these are the site's real first-party routes, not a monitored uptime feed.</div>
       </div>
     </section>
     <section class="grid">

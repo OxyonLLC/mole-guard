@@ -57,7 +57,14 @@ function renderHeroStats(modules, phases) {
   setStat('heroModuleCount', visible.length || '—');
   setStat('heroLiveCount', visible.filter((m) => m.status === 'live').length);
   setStat('heroPhaseCount', phases.length || '—');
-  setStat('heroPhaseComplete', phases.filter((p) => p.state === 'complete').length);
+  const completeCount = phases.filter((p) => p.state === 'complete').length;
+  setStat('heroPhaseComplete', completeCount);
+
+  const pct = phases.length ? Math.round((completeCount / phases.length) * 100) : 0;
+  const fill = document.getElementById('heroPhaseProgressFill');
+  if (fill) fill.style.width = `${pct}%`;
+  const label = document.getElementById('heroPhaseProgressLabel');
+  if (label) label.textContent = `${completeCount} / ${phases.length} phases complete`;
 }
 
 function renderPhases(phases) {

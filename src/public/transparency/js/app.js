@@ -94,6 +94,8 @@ async function loadTransparencyStatus() {
       document.getElementById('mintAuthorityStat').textContent = data.mint.mintAuthority ? short(data.mint.mintAuthority) : 'Renounced';
       const heroAuthority = document.getElementById('heroMintAuthority');
       if (heroAuthority) heroAuthority.textContent = data.mint.mintAuthority ? 'Active' : 'Renounced';
+      const heroSupply = document.getElementById('heroTotalSupply');
+      if (heroSupply) heroSupply.textContent = fmtNumber(data.mint.supply);
     } else {
       const loading = document.getElementById('mintLoading');
       if (loading) { loading.textContent = "⚠️ Couldn't load live supply data right now — try refreshing."; loading.classList.remove('hidden'); }
@@ -108,6 +110,8 @@ async function loadTransparencyStatus() {
     }
     const heroCount = document.getElementById('heroComponentCount');
     if (heroCount) heroCount.textContent = (data.components || []).length || '—';
+    const heroVerified = document.getElementById('heroVerifiedNow');
+    if (heroVerified) heroVerified.textContent = (data.components || []).filter((c) => c.ok !== false).length;
     wireCopyButtons(document);
   } catch (e) {
     console.warn('[transparency] status load failed:', e);

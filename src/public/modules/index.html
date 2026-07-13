@@ -30,6 +30,10 @@
     h2 { font-size: clamp(18px, 2.6vw, 22px); margin-top: 0; }
     a { color: #d6a866; text-decoration: none; }
     a:hover { text-decoration: underline; }
+    .btn { display: inline-flex; align-items: center; gap: 8px; padding: 9px 13px; border-radius: 14px; background: rgba(255,255,255,.06); border: 1px solid #4e3624; font-weight: 850; font-size: 13px; text-decoration: none; cursor: pointer; color: inherit; font-family: inherit; }
+    .btn.primary { background: linear-gradient(90deg, rgba(214,168,102,.20), rgba(125,88,55,.22)); }
+    .btn:hover { text-decoration: none; filter: brightness(1.08); }
+    .ctaRow { display: flex; gap: 10px; flex-wrap: wrap; }
     header.wlHero { text-align: left; margin-bottom: 8px; }
     .box {
       background: linear-gradient(180deg, rgba(27,18,14,.94), rgba(19,12,9,.98));
@@ -153,18 +157,30 @@
 
 <header class="wlHero" id="about">
   <div class="wlHeroMain">
-    <span class="wlKicker">🧩 Canonical registry · Always validated</span>
-    <h1 class="wlHeroTitle">The living blueprint of the WinLEW ecosystem</h1>
+    <span class="wlKicker">🧩 WinLEW ecosystem hub · Canonical registry</span>
+    <h1 class="wlHeroTitle">Modules<br><span class="wlHeroTitleAccent">The living blueprint of the WinLEW ecosystem.</span></h1>
     <p class="wlHeroSub">What WinLEW has actually built, honestly labeled — driven by one validated registry, not scattered status text. Last verified dates are shown per module.</p>
+    <div class="wlChipRow">
+      <span class="wlChip">🔓 No fake progress</span>
+      <span class="wlChip">📅 Per-module verified dates</span>
+      <span class="wlChip">🧾 Single canonical registry</span>
+    </div>
+    <div class="ctaRow" style="justify-content:flex-start;margin-top:16px;">
+      <a class="btn primary" href="#sections">Browse Modules ↓</a>
+      <a class="btn" href="https://github.com/LewSales/mole-gaurd/blob/main/docs/modules-system.md" target="_blank" rel="noreferrer">Read the Docs ↗</a>
+    </div>
   </div>
   <div class="wlHeroSide">
-    <div class="wlEyebrow">System overview</div>
-    <div class="wlStatStrip">
+    <div class="wlEyebrow">System snapshot</div>
+    <div class="wlHeroStatGrid">
       <div class="wlStat"><div class="n" id="heroModuleCount">—</div><div class="l">Modules tracked</div></div>
       <div class="wlStat"><div class="n" id="heroLiveCount">—</div><div class="l">Live today</div></div>
       <div class="wlStat"><div class="n" id="heroPhaseCount">—</div><div class="l">Roadmap phases</div></div>
       <div class="wlStat"><div class="n" id="heroPhaseComplete">—</div><div class="l">Phases complete</div></div>
     </div>
+    <div class="wlHeroProgressTrack"><div class="wlHeroProgressFill" id="heroPhaseProgressFill" style="width:0%"></div></div>
+    <div class="wlHeroProgressLabel" id="heroPhaseProgressLabel">Loading phase completion…</div>
+    <div class="wlHeroNote">Every fact on this page comes from one validated registry (<code>src/mole/modulesData.js</code>), not scattered page copy.</div>
   </div>
 </header>
 

@@ -130,6 +130,10 @@ async function loadEventsStatus() {
     if (heroUpcoming) heroUpcoming.textContent = lastGroups.upcoming.length;
     const heroCompleted = document.getElementById('heroEventsCompleted');
     if (heroCompleted) heroCompleted.textContent = lastGroups.completed.length;
+    const heroLive = document.getElementById('heroEventsLive');
+    if (heroLive) heroLive.textContent = lastGroups.live.length;
+    const heroCancelled = document.getElementById('heroEventsCancelled');
+    if (heroCancelled) heroCancelled.textContent = lastGroups.cancelledOrPostponed.length;
   } catch (e) {
     console.warn('[events] status load failed:', e);
     const grid = document.getElementById('eventGrid');

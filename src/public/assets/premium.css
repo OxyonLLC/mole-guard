@@ -30,6 +30,23 @@
 .wlHeroSub{margin:0;max-width:60ch;color:var(--wl-text-muted);font-size:15.5px;line-height:1.7}
 .wlHeroCta{display:flex;gap:10px;flex-wrap:wrap;margin-top:18px}
 
+/* Short factual highlight chips under the hero copy — real, already-known
+   facts about the page (a count, a policy, a guarantee), never invented
+   metrics. Distinct from .wlStat (a live number) and .wlQuickNavCard (a
+   jump link) — these never link anywhere, purely descriptive. */
+.wlChipRow{display:flex;flex-wrap:wrap;gap:8px;margin-top:16px}
+.wlChip{
+  display:inline-flex;align-items:center;gap:6px;
+  font-size:12px;font-weight:700;padding:7px 13px;border-radius:999px;
+  background:rgba(255,255,255,.05);border:1px solid var(--wl-border);
+  color:var(--wl-text-muted);
+}
+
+/* Second line of a two-line hero headline (e.g. "Modules" / "The build map
+   behind WinLEW.") — same weight/size as the page-name line by default so
+   the whole thing reads as one statement, not a title+subtitle. */
+.wlHeroTitleAccent{display:block}
+
 .wlHeroSide{
   border-radius:var(--wl-radius-lg);
   background:linear-gradient(180deg, rgba(214,168,102,.08), rgba(125,88,55,.08));
@@ -53,6 +70,28 @@
 .wlStat{padding:2px 0}
 .wlStat .n{font-size:24px;font-weight:950;color:var(--wl-text);line-height:1.08}
 .wlStat .l{font-size:11px;text-transform:uppercase;letter-spacing:.05em;color:var(--wl-text-muted);margin-top:4px}
+
+/* Explicit 2x2 variant of .wlStatStrip for the hero side panel (System
+   Snapshot-style) — same .wlStat markup, just a fixed two-column grid
+   instead of auto-fit, so 4 stats read as a deliberate 2x2 block. */
+.wlHeroStatGrid{display:grid;grid-template-columns:1fr 1fr;gap:16px 14px}
+
+/* Compact note box for the hero side panel — a short clarifying blurb
+   below the stats (and optional progress bar), reusing the same visual
+   language as each page's own .status-note but scaled for the narrower
+   side-panel column. */
+.wlHeroNote{
+  margin-top:6px;padding:10px 12px;border-radius:var(--wl-radius-sm);
+  background:rgba(255,255,255,.04);border:1px solid var(--wl-border);
+  font-size:12px;line-height:1.55;color:var(--wl-text-muted);
+}
+
+/* Optional progress bar for hero side panels with a natural completion
+   percentage (e.g. roadmap phases complete, burn progress toward target).
+   Not every page has one — omit rather than force a fake percentage. */
+.wlHeroProgressTrack{height:8px;border-radius:999px;background:rgba(255,255,255,.08);overflow:hidden;margin-top:4px}
+.wlHeroProgressFill{height:100%;background:linear-gradient(90deg, var(--wl-gold), #7d5837)}
+.wlHeroProgressLabel{font-size:11px;color:var(--wl-text-muted);margin-top:6px}
 
 .wlSectionHead{display:flex;align-items:baseline;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:2px}
 .wlEyebrow{font-size:11px;text-transform:uppercase;letter-spacing:.08em;color:var(--wl-gold);font-weight:800}

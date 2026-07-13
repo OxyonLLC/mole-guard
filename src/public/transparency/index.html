@@ -111,19 +111,27 @@
 <header class="wlHero" id="about">
   <div class="wlHeroMain">
     <span class="wlKicker">🛡️ Trust dashboard · Live from Solana</span>
-    <h1 class="wlHeroTitle">WinLEW Transparency Center</h1>
+    <h1 class="wlHeroTitle">Transparency Center<br><span class="wlHeroTitleAccent">No rugs, no hidden wallets.</span></h1>
     <p class="wlHeroSub">Every major on-chain component of the WinLEW ecosystem, in one place — 🪙 token, 💧 liquidity, 🔒 locks, 🔥 burn wallet, and 🚰🛠️ reserves. Anyone — community member, investor, or skeptic — can inspect each one directly. Nothing below is typed in as a static number.</p>
-    <div class="ctaRow" style="justify-content:flex-start;">
+    <div class="wlChipRow">
+      <span class="wlChip">🪙 Live token supply</span>
+      <span class="wlChip">🔒 Every lock verified</span>
+      <span class="wlChip">🔍 Read-only, always</span>
+    </div>
+    <div class="ctaRow" style="justify-content:flex-start;margin-top:16px;">
       <a class="btn primary" href="/whitepaper/">📜 Whitepaper</a>
       <a class="btn" href="#" onclick="window.print(); return false;">🖨 Print</a>
     </div>
   </div>
   <div class="wlHeroSide">
     <div class="wlEyebrow">Verification snapshot</div>
-    <div class="wlStatStrip">
+    <div class="wlHeroStatGrid">
       <div class="wlStat"><div class="n" id="heroComponentCount">—</div><div class="l">Components tracked</div></div>
       <div class="wlStat"><div class="n" id="heroMintAuthority">—</div><div class="l">Mint authority</div></div>
+      <div class="wlStat"><div class="n" id="heroVerifiedNow">—</div><div class="l">Verified now</div></div>
+      <div class="wlStat"><div class="n" id="heroTotalSupply">—</div><div class="l">Total supply</div></div>
     </div>
+    <div class="wlHeroNote">Every number above is read live from Solana on page load — none of it is typed in as a static figure.</div>
   </div>
 </header>
 
