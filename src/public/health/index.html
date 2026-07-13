@@ -7,6 +7,7 @@
   <meta name="description" content="WinLEW service health and routing status." />
   <link rel="icon" type="image/x-icon" href="/images/favicon.ico" />
   <link rel="stylesheet" href="/assets/nav.css" />
+  <link rel="stylesheet" href="/assets/premium.css" />
   <style>
     :root{--bg:#130b08;--bg2:#24150d;--panel:rgba(255,255,255,.05);--line:rgba(255,255,255,.12);--text:#f6efe8;--muted:rgba(246,239,232,.72);--brand:#d6a866;--shadow:0 28px 80px rgba(0,0,0,.42);--radius:24px}
     *{box-sizing:border-box}
@@ -23,13 +24,24 @@
     .hero{grid-template-columns:1fr .95fr;padding-top:18px}
     .grid{grid-template-columns:repeat(3,1fr)}
     @media (max-width: 980px){.hero,.grid{grid-template-columns:1fr}}
-    .card{background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);box-shadow:var(--shadow);padding:22px}
+    .card{
+      background:linear-gradient(180deg, rgba(255,255,255,.055), rgba(255,255,255,.02));
+      border:1px solid var(--line);border-radius:var(--radius);box-shadow:var(--shadow);padding:22px;
+      transition:transform .16s ease, border-color .16s ease;
+    }
+    .card:hover{transform:translateY(-2px);border-color:rgba(214,168,102,.28)}
     h1{font-size:clamp(32px,4vw,54px);margin:0 0 10px;line-height:1.02}
     .muted{color:var(--muted);line-height:1.7}
-    .status{display:inline-flex;align-items:center;gap:8px;padding:10px 12px;border-radius:999px;border:1px solid rgba(255,255,255,.14);background:rgba(0,0,0,.18);font-weight:900}
-    .dot{width:10px;height:10px;border-radius:50%;background:rgba(214,168,102,.95);box-shadow:0 0 16px rgba(214,168,102,.35)}
+    .status{display:inline-flex;align-items:center;gap:8px;padding:10px 12px;border-radius:999px;border:1px solid rgba(85,240,165,.3);background:rgba(85,240,165,.12);color:#55f0a5;font-weight:900}
+    .dot{width:10px;height:10px;border-radius:50%;background:#55f0a5;box-shadow:0 0 16px rgba(85,240,165,.45)}
     .stat{font-size:28px;font-weight:950;margin-top:8px}
     ul{margin:12px 0 0;padding-left:18px}
+
+    .routeRow{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:12px 0;border-bottom:1px solid rgba(255,255,255,.08)}
+    .routeRow:last-child{border-bottom:none}
+    .routeRow code{font-size:14px;font-weight:800;color:var(--text)}
+    .routeStatus{display:inline-flex;align-items:center;gap:6px;font-size:11.5px;font-weight:800;color:#55f0a5}
+    .cardIcon{font-size:22px;margin-bottom:6px;display:block}
   </style>
 </head>
 <body>
@@ -58,7 +70,7 @@
   </div>
   <div class="wrap">
     <section class="hero">
-      <div class="card">
+      <div class="card wlGlow">
         <div class="status"><span class="dot"></span> Route migration complete</div>
         <h1>Health &amp; routing status</h1>
         <p class="muted">
@@ -71,27 +83,31 @@
         </div>
       </div>
       <div class="card">
-        <div class="muted">Current public routes</div>
-        <div class="stat">/verify/</div>
-        <div class="stat">/discord-bots/</div>
-        <div class="stat">/health/</div>
+        <div class="wlEyebrow">First-party routes</div>
+        <div class="routeRow"><code>/verify/</code><span class="routeStatus">● reachable</span></div>
+        <div class="routeRow"><code>/discord-bots/</code><span class="routeStatus">● reachable</span></div>
+        <div class="routeRow"><code>/health/</code><span class="routeStatus">● reachable</span></div>
       </div>
     </section>
     <section class="grid">
-      <div class="card">
+      <div class="card wlLift">
+        <span class="cardIcon" aria-hidden="true">🌐</span>
         <div style="font-weight:950;">Website</div>
         <p class="muted">Static homepage, dirt-theme artwork, updated internal routes, and service hub links are ready for shared hosting.</p>
       </div>
-      <div class="card">
+      <div class="card wlLift">
+        <span class="cardIcon" aria-hidden="true">🔐</span>
         <div style="font-weight:950;">Verification flow</div>
         <p class="muted">Shared-host-friendly verify page with wallet selection, desktop-to-phone handoff, and configurable API base support.</p>
       </div>
-      <div class="card">
+      <div class="card wlLift">
+        <span class="cardIcon" aria-hidden="true">🤖</span>
         <div style="font-weight:950;">Discord bot hub</div>
         <p class="muted">Legal pages and service shortcuts now live under a single subdirectory so you are not dependent on subdomain SSL support.</p>
       </div>
     </section>
     <section class="card" style="margin-top:16px;">
+      <div class="wlEyebrow">Roadmap note</div>
       <div style="font-weight:950;">Next optional upgrade</div>
       <ul class="muted">
         <li>Replace this static page with a small JSON-backed heartbeat widget when your host/API layout is finalized.</li>
