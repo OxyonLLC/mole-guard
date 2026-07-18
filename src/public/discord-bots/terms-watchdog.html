@@ -121,7 +121,7 @@ body {
     /* Site-wide sticky nav (breaks out of the page's own 32px body padding) */
     :root{--line:rgba(255,255,255,.12);--brand:#d6a866;--text:#f6efe8;--ring:0 0 0 3px rgba(214,168,102,.18);--shadow:0 22px 80px rgba(0,0,0,.42)}
     .nav{position:sticky;top:0;z-index:50;margin-left:calc(50% - 50vw);margin-right:calc(50% - 50vw);backdrop-filter:blur(10px);background:linear-gradient(180deg, rgba(19,11,8,.88), rgba(19,11,8,.58));border-bottom:1px solid rgba(255,255,255,.08)}
-    .navInner{max-width:1000px;margin:0 auto;padding:14px 22px;display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+    .navInner{max-width:2000px;margin:0 auto;padding:14px 32px;display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
     .navLinks{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
     .navBrand{text-decoration:none;color:#f6efe8;font-weight:950}
     .nav .pill{display:inline-flex;align-items:center;gap:6px;padding:10px 13px;border-radius:999px;background:rgba(255,255,255,.06);border:1px solid var(--line);font-size:13px;font-weight:850;text-decoration:none;margin:0}
@@ -131,7 +131,7 @@ body {
 <body>
 <div class="nav">
   <div class="navInner">
-    <a class="navBrand" href="/">$WinLEW</a>
+    <a class="navBrand" href="/">WinLEW</a>
     <div class="navLinks" id="siteNavLinks">
       <a class="pill" href="/">Home</a>
       <a class="pill" href="/verify/">Verify</a>
@@ -142,6 +142,8 @@ body {
     </div>
     <div class="navRight">
       <a class="pill navProfile" href="/verify/profile.html">📊 Dashboard</a>
+      <div class="navBalanceChip" aria-label="Your WinLEW balance"><span class="navBalanceIcon">◎</span><span id="navWalletAmount">—</span><span class="navBalanceTicker">LEW</span></div>
+      <button id="navWalletConnect" class="pill" type="button" title="Connect your wallet (links to your Discord-verified wallet)">Connect wallet</button>
       <button class="navToggle" type="button" aria-expanded="false" aria-controls="siteNavLinks" aria-label="Toggle navigation">☰</button>
     </div>
   </div>
@@ -189,6 +191,15 @@ body {
 <div>Last updated: January 30, 2026</div>
 <div class="muted">These pages are provided for transparency and compliance for Discord applications.</div>
 </footer>
+<script src="/assets/wallet-auth.js"></script>
+<script>
+  (function () {
+    const { getAuth, setConnectedUi, walletLogin, getCachedWallet, refreshWalletBalance } = window.WinLEWAuth;
+    document.getElementById('navWalletConnect')?.addEventListener('click', (e) => void walletLogin({ triggerBtn: e.currentTarget, onSuccess: () => window.location.reload() }));
+    if (getAuth().session) setConnectedUi(getCachedWallet() || 'connected');
+    refreshWalletBalance();
+  })();
+</script>
 <script defer src="/assets/nav.js"></script>
 </body>
 </html>

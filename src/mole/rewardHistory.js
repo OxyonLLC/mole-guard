@@ -1,22 +1,36 @@
 import fs from "fs";
 import path from "path";
-import { fileURLToPath } from "url";
 import { getMongoDb } from "../lib/mongo.js";
+import { getConfig } from "./config.js";
 
-const __filename = fileURLToPath(import.meta.url);
-const __dirname = path.dirname(__filename);
-const DATA_DIR = path.resolve(__dirname, "..", "data");
-const FILE_PATH = path.join(DATA_DIR, "game_reward_history.json");
+// Bug fixed 2026-07-18: this used to be a hardcoded `path.resolve(__dirname,
+// "..", "data")` computed once at module load, ignoring the DATA_DIR env var
+// entirely — unlike storage.js's own filePath(), which reads getConfig()
+// fresh on every call. That mismatch meant a test (or any process) pointing
+// DATA_DIR at an isolated directory silently still read/wrote the repo's
+// real src/data/game_reward_history.json instead. Now mirrors storage.js's
+// filePath() exactly (same DATA_DIR, same resolution — plain path.join, left
+// relative to CWD like every other managed file), so both modules agree on
+// where "the data dir" is. Moot in production (Mongo is enabled there, so
+// this file-fallback path is dead code) — this only changes local/test
+// behavior, matching the note already in docs/memory about this exact gap.
+function dataDir() {
+  return getConfig().DATA_DIR;
+}
+function filePath() {
+  return path.join(dataDir(), "game_reward_history.json");
+}
 
 function ensureDir() {
-  fs.mkdirSync(DATA_DIR, { recursive: true });
+  fs.mkdirSync(dataDir(), { recursive: true });
 }
 
 function readFileDb() {
   ensureDir();
-  if (!fs.existsSync(FILE_PATH)) return [];
+  const file = filePath();
+  if (!fs.existsSync(file)) return [];
   try {
-    return JSON.parse(fs.readFileSync(FILE_PATH, "utf8")) || [];
+    return JSON.parse(fs.readFileSync(file, "utf8")) || [];
   } catch {
     return [];
   }
@@ -24,7 +38,7 @@ function readFileDb() {
 
 function writeFileDb(rows) {
   ensureDir();
-  fs.writeFileSync(FILE_PATH, JSON.stringify(rows, null, 2));
+  fs.writeFileSync(filePath(), JSON.stringify(rows, null, 2));
 }
 
 function collName() {
@@ -181,6 +195,109 @@ export async function getRewardSummary(discordUserId) {
     pendingPayout: Number(pendingPayout.toFixed(2)),
     byGame: Object.values(byGame).sort((a, b) => b.payout - a.payout),
   };
+}
+
+// ── Global per-game leaderboard (2026-07-19) ────────────────────────────────
+// Ranks ALL players for one game by total WinLEW earned, not raw score — a
+// pure score leaderboard floods with a handful of grinders; earned + top
+// level/round is a better "who's actually invested in this game" signal.
+// "Web only" today: every Gaming Hub claim is web-sourced (the games don't
+// exist on Discord yet) — there is no `source` field to split on, unlike
+// Quiz/Faucet's platform buckets.
+//
+// Grub Drop has no round/level concept (it's a session-scored puzzle, not a
+// progression game), so its entries carry `topLevel: null` and callers
+// should show `topScore` instead — this function always returns both rather
+// than guessing per-game which one a caller wants to display.
+export async function getGameLeaderboard({ game, limit = 50 } = {}) {
+  const gameKey = String(game || "").trim();
+  if (!gameKey) return [];
+  const safeLimit = Math.max(1, Math.min(100, Number(limit) || 50));
+
+  const db = await getMongoDb().catch(() => null);
+  if (db) {
+    try {
+      const coll = db.collection(collName());
+      const rows = await coll.aggregate([
+        { $match: { game: gameKey } },
+        { $group: {
+            _id: "$discordUserId",
+            totalEarned: { $sum: "$payout" },
+            claims: { $sum: 1 },
+            topLevel: { $max: { $ifNull: ["$meta.round", "$meta.level"] } },
+            topScore: { $max: "$meta.score" },
+        } },
+        { $sort: { totalEarned: -1 } },
+        { $limit: safeLimit },
+      ]).toArray();
+      return rows.map((r) => ({
+        discordUserId: String(r._id || ""),
+        totalEarned: Number((r.totalEarned || 0).toFixed(2)),
+        claims: Number(r.claims || 0),
+        topLevel: Number.isFinite(r.topLevel) ? r.topLevel : null,
+        topScore: Number.isFinite(r.topScore) ? r.topScore : null,
+      }));
+    } catch (e) {
+      console.warn("[rewardHistory] mongo game-leaderboard read failed, using file:", e?.message || e);
+    }
+  }
+
+  const byUser = new Map();
+  for (const row of readFileDb()) {
+    if (String(row.game) !== gameKey) continue;
+    const id = String(row.discordUserId);
+    const entry = byUser.get(id) || { discordUserId: id, totalEarned: 0, claims: 0, topLevel: null, topScore: null };
+    entry.totalEarned += Number(row.payout || 0);
+    entry.claims += 1;
+    const lvl = Number(row.meta?.round ?? row.meta?.level);
+    if (Number.isFinite(lvl)) entry.topLevel = entry.topLevel == null ? lvl : Math.max(entry.topLevel, lvl);
+    const score = Number(row.meta?.score);
+    if (Number.isFinite(score)) entry.topScore = entry.topScore == null ? score : Math.max(entry.topScore, score);
+    byUser.set(id, entry);
+  }
+  return [...byUser.values()]
+    .map((e) => ({ ...e, totalEarned: Number(e.totalEarned.toFixed(2)) }))
+    .sort((a, b) => b.totalEarned - a.totalEarned)
+    .slice(0, safeLimit);
+}
+
+// Which games are most played, aggregated across ALL users — feeds the hub's
+// "most popular" game ordering. A "play" here is a completed, reward-claimed
+// round/session (the only server-recorded signal that exists today), not
+// raw button clicks or launches, which nothing currently tracks.
+export async function getGamePopularity() {
+  const db = await getMongoDb().catch(() => null);
+  if (db) {
+    try {
+      const coll = db.collection(collName());
+      const rows = await coll.aggregate([
+        { $match: { game: { $ne: "migration" } } },
+        { $group: { _id: "$game", claims: { $sum: 1 }, players: { $addToSet: "$discordUserId" } } },
+      ]).toArray();
+      return rows
+        .map((r) => ({ game: String(r._id || ""), claims: Number(r.claims || 0), players: (r.players || []).length }))
+        .filter((r) => r.game)
+        .sort((a, b) => b.claims - a.claims);
+    } catch (e) {
+      console.warn("[rewardHistory] mongo popularity read failed, using file:", e?.message || e);
+    }
+  }
+
+  const byGame = new Map();
+  for (const row of readFileDb()) {
+    const g = String(row.game || "");
+    // "migration" is an internal bookkeeping marker (the one-time local-
+    // winnings credit in the guest-reconcile route), not a real game — it
+    // must never appear in a "most played games" ranking.
+    if (!g || g === "migration") continue;
+    const entry = byGame.get(g) || { game: g, claims: 0, players: new Set() };
+    entry.claims += 1;
+    entry.players.add(String(row.discordUserId));
+    byGame.set(g, entry);
+  }
+  return [...byGame.values()]
+    .map((e) => ({ game: e.game, claims: e.claims, players: e.players.size }))
+    .sort((a, b) => b.claims - a.claims);
 }
 
 // ── Payout bookkeeping (for the daily game-payout worker) ──────────────────

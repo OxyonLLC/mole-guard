@@ -71,6 +71,16 @@ Mole Guard has no gaps — everything user-facing already has a full web equival
 
 This was the one confirmed user-facing participation gap found by the original Discord-to-Web audit (2026-07-16). It is now implemented, following the exact design that audit proposed: reuse `db.redeemPoints()` behind the same session authentication every other write route on this site already requires, with no second redemption economy.
 
+## `/discord-bots/` live status — what's actually checkable (2026-07-17)
+
+Investigated directly before building anything, given this project's standing rule against showing a fake "live"/"online" status: **no real Discord-gateway "is this bot connected" status is observable from the web process, for any of the 5 bots shown on `/discord-bots/`.**
+
+- **The Mole Guard** (`src/mole/bot.js`) and **WinLEW Utility Bot** (`src/faucet/bot.js`, a fully separate process, separate token) each hold their Discord `Client` as a local variable — never exported, never written anywhere the web server could read. There is nothing to check for either today.
+- **WinLEW Watch Dog**'s only exposure to this server is two POST-only, auth-required relay routes (`/watchdog/heartbeat`, `/watchdog/event`, `src/mole/web.js`) — a one-way "report in" channel, not something you can query for status.
+- **GeoHackers** and **GeoAgora** are confirmed separate products with their own bots (see "Method" above) — reverse-proxy targets exist (`GEOHACKERS_API_LOCAL_URL`, `GEOAGORA_API_LOCAL_URL`) but no health/ping endpoint is documented on either, and probing one would mean guessing at an unaudited external codebase's routes.
+
+`GET /api/discord-bots/status` (added this date) checks the one thing that's honestly checkable without guessing: whether the Watch Dog/GeoHackers/GeoAgora proxy targets' ports are reachable and answer an HTTP request at all (any response, including a 404, counts — only a connection failure/timeout means "unreachable"). This is explicitly labeled "service reachable," never "bot online," on both the API response and the `/discord-bots/` page itself — Mole Guard and Utility Bot show no live badge at all rather than a guessed one.
+
 **Implemented in the Phase 4 closeout sprint** (2026-07-16 → 2026-07-20; see `docs/web-quiz-redemption.md` for the full architecture, security boundary, and test coverage). Prior to this, a first attempt at this exact endpoint had been reverted mid-sprint after this environment's own safety review flagged it as needing explicit, specific owner authorization beyond a general "implement confirmed parity gaps" instruction — the review was correct that this class of change (a session triggering a real payout-eligible redemption) warrants an explicit go-ahead, not an inference. That authorization was given directly in the Phase 4 closeout sprint's instructions ("You are explicitly authorized to implement the web equivalent now"), so the endpoint was built, tested, and shipped.
 
 **This gap is now resolved** — see the Executive Summary of the Phase 4 closeout report.

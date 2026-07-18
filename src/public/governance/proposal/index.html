@@ -18,8 +18,10 @@
       max-width: 1000px;
       margin: auto;
       line-height: 1.7;
-      overflow-x: hidden;
     }
+    /* overflow-x:hidden lives on html only, not body — see the identical
+       fix + rationale in the 6 top-level pages this was found on
+       (docs/site-navigation.md's 2026-07-18 entry). */
     html { overflow-x: hidden; }
     h1, h2, h3 { color: #e7c18f; margin-bottom: 8px; }
     h1 { font-size: clamp(24px, 4.4vw, 36px); margin-top: 0; text-wrap: balance; }
@@ -78,7 +80,7 @@
 
     :root{--line:rgba(255,255,255,.12);--brand:#d6a866;--text:#f6efe8;--ring:0 0 0 3px rgba(214,168,102,.18);--shadow:0 22px 80px rgba(0,0,0,.42)}
     .nav{position:sticky;top:0;z-index:50;margin-left:calc(50% - 50vw);margin-right:calc(50% - 50vw);backdrop-filter:blur(10px);background:linear-gradient(180deg, rgba(19,11,8,.88), rgba(19,11,8,.58));border-bottom:1px solid rgba(255,255,255,.08)}
-    .navInner{max-width:1000px;margin:0 auto;padding:14px 22px;display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+    .navInner{max-width:2000px;margin:0 auto;padding:14px 32px;display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
     .navLinks{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
     .navBrand{text-decoration:none;color:#f6efe8;font-weight:950}
     .nav .pill{display:inline-flex;align-items:center;gap:6px;padding:10px 13px;border-radius:999px;background:rgba(255,255,255,.06);border:1px solid var(--line);font-size:13px;font-weight:850;text-decoration:none;margin:0}
@@ -88,7 +90,7 @@
 <body>
 <div class="nav">
   <div class="navInner">
-    <a class="navBrand" href="/">$WinLEW</a>
+    <a class="navBrand" href="/">WinLEW</a>
     <div class="navLinks" id="siteNavLinks">
       <a class="pill" href="/">Home</a>
       <a class="pill" href="/verify/">Verify</a>
@@ -104,6 +106,8 @@
     </div>
     <div class="navRight">
       <a class="pill navProfile" href="/verify/profile.html">📊 Dashboard</a>
+      <div class="navBalanceChip" aria-label="Your WinLEW balance"><span class="navBalanceIcon">◎</span><span id="navWalletAmount">—</span><span class="navBalanceTicker">LEW</span></div>
+      <button id="navWalletConnect" class="pill" type="button" title="Connect your wallet (links to your Discord-verified wallet)">Connect wallet</button>
       <button class="navToggle" type="button" aria-expanded="false" aria-controls="siteNavLinks" aria-label="Toggle navigation">☰</button>
     </div>
   </div>

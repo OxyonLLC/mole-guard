@@ -238,6 +238,31 @@ function openWalletBrowser(key) {
   window.location.href = buildPhantomBrowseUrl();
 }
 
+// The real signal that matters is "no provider was found," not a guess about
+// device type. isMobileDevice()'s UA sniffing is fooled by a mobile browser's
+// "Desktop site" mode (drops "Mobile"/"Android" from the UA, doesn't match
+// the Macintosh+touch iOS case either) — on a real phone with desktop mode
+// on, that misfire used to send someone straight into a dead-end
+// alert("install the extension...") even though extensions don't exist on
+// mobile at all. Revealing the existing any-wallet picker on FAILURE,
+// unconditionally, sidesteps the unreliable guess entirely — it's correct
+// whether isMobileDevice() got it right or not, and whether the device is
+// phone, tablet, or a desktop with no extension installed.
+function revealWalletPicker(explicitReason) {
+  const wrap = $("mobileWalletActions");
+  if (!wrap) {
+    alert("Wallet not detected. Install Phantom/Solflare/GeoWallet, or use the Jupiter handoff path, then refresh.");
+    return;
+  }
+  wrap.style.display = "block";
+  wrap.scrollIntoView({ behavior: "smooth", block: "center" });
+  setStatus(
+    explicitReason ||
+      "No wallet extension or app detected automatically here — including if this browser is in \"Desktop site\" mode, which hides mobile wallet apps from the page. Pick a wallet below to open it directly.",
+    "warn"
+  );
+}
+
 function wireMobileButtons() {
   const geoWalletBtn = $("btnOpenGeoWallet");
   if (geoWalletBtn) geoWalletBtn.addEventListener("click", () => openWalletBrowser("geowallet"));
@@ -257,7 +282,7 @@ function wireMobileButtons() {
   if (isMobileDevice()) {
     wrap.style.display = "block";
     if (!getAutoProvider()) {
-      setStatus("📱 Mobile detected. Open this page inside Phantom or Solflare, or copy it into Jupiter Mobile.", "warn");
+      setStatus("📱 Mobile detected. Open this page inside GeoWallet, Phantom, or Solflare, or copy it into Jupiter Mobile.", "warn");
     }
   } else {
     wrap.style.display = "none";
@@ -349,12 +374,7 @@ async function connectWallet() {
   }
   const provider = getProviderByKey(SELECTED_WALLET);
   if (!provider) {
-    if (isMobileDevice()) {
-      setStatus("📱 No mobile wallet provider detected here. Opening or handing off to the selected wallet…", "warn");
-      openWalletBrowser(SELECTED_WALLET);
-      return;
-    }
-    alert("Wallet not detected. Install Phantom/Solflare, or use the Jupiter handoff path, then refresh.");
+    revealWalletPicker();
     return;
   }
 
@@ -419,12 +439,7 @@ async function getChallenge() {
 async function signMessage() {
   const provider = getProviderByKey(SELECTED_WALLET);
   if (!provider) {
-    if (isMobileDevice()) {
-      setStatus("📱 No mobile wallet provider detected here. Opening or handing off to the selected wallet…", "warn");
-      openWalletBrowser(SELECTED_WALLET);
-      return;
-    }
-    alert("Wallet not detected. Install Phantom/Solflare, or use the Jupiter handoff path, then refresh.");
+    revealWalletPicker();
     return;
   }
 

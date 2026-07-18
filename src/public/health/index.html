@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en">
+<html lang="en" data-api-base="/verify/api-proxy.php">
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width,initial-scale=1" />
@@ -14,7 +14,7 @@
     body{margin:0;font-family:ui-sans-serif,system-ui,-apple-system,Segoe UI,Roboto,Helvetica,Arial;color:var(--text);background:radial-gradient(1000px 620px at 10% 0%, rgba(214,168,102,.10), transparent 60%), linear-gradient(180deg, var(--bg) 0%, var(--bg2) 52%, #130b08 100%)}
     .wrap{max-width:1080px;margin:0 auto;padding:22px}
     .nav{position:sticky;top:0;background:rgba(19,11,8,.86);backdrop-filter:blur(10px);border-bottom:1px solid rgba(255,255,255,.08)}
-    .navInner{max-width:1080px;margin:0 auto;padding:14px 22px;display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+    .navInner{max-width:2000px;margin:0 auto;padding:14px 32px;display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
     .navBrand{text-decoration:none;color:inherit;font-weight:950}
     .navLinks{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
     .pill,.btn{display:inline-flex;align-items:center;gap:8px;padding:10px 13px;border-radius:999px;text-decoration:none;background:rgba(255,255,255,.06);border:1px solid var(--line);color:inherit;font-weight:850}
@@ -41,13 +41,16 @@
     .routeRow:last-child{border-bottom:none}
     .routeRow code{font-size:14px;font-weight:800;color:var(--text)}
     .routeStatus{display:inline-flex;align-items:center;gap:6px;font-size:11.5px;font-weight:800;color:#55f0a5}
+    .routeStatus.down{color:#ff8fa3}
+    .status.down{border-color:rgba(255,107,138,.3);background:rgba(255,107,138,.12);color:#ff8fa3}
+    .status.down .dot{background:#ff8fa3;box-shadow:0 0 16px rgba(255,107,138,.45)}
     .cardIcon{font-size:22px;margin-bottom:6px;display:block}
   </style>
 </head>
 <body>
   <div class="nav">
     <div class="navInner">
-      <a class="navBrand" href="/">$WinLEW Health</a>
+      <a class="navBrand" href="/">WinLEW</a>
       <div class="navLinks" id="siteNavLinks">
         <a class="pill" href="/">Home</a>
         <a class="pill" href="/verify/">Verify</a>
@@ -64,6 +67,8 @@
       </div>
       <div class="navRight">
         <a class="pill navProfile" href="/verify/profile.html">📊 Dashboard</a>
+        <div class="navBalanceChip" aria-label="Your WinLEW balance"><span class="navBalanceIcon">◎</span><span id="navWalletAmount">—</span><span class="navBalanceTicker">LEW</span></div>
+        <button id="navWalletConnect" class="pill" type="button" title="Connect your wallet (links to your Discord-verified wallet)">Connect wallet</button>
         <button class="navToggle" type="button" aria-expanded="false" aria-controls="siteNavLinks" aria-label="Toggle navigation">☰</button>
       </div>
     </div>
@@ -71,16 +76,16 @@
   <div class="wrap">
     <section class="hero">
       <div class="card wlGlow" id="about">
-        <div class="status"><span class="dot"></span> Route migration complete</div>
+        <div class="status" id="topStatus"><span class="dot"></span> Checking routes…</div>
         <h1>Health<br><span class="wlHeroTitleAccent">Routing status, first-party.</span></h1>
         <p class="muted">
           This page gives you a clean first-party destination for health references after moving away from brittle subdomains.
-          For live service monitoring, wire your backend status JSON or embed your own checks here later.
+          Each route below is checked live, over loopback, on every page load — not a hardcoded claim.
         </p>
         <div class="wlChipRow">
           <span class="wlChip">🌐 First-party routes</span>
           <span class="wlChip">🔒 SSL-safe</span>
-          <span class="wlChip">🚧 Static (for now)</span>
+          <span class="wlChip">🟢 Live checked</span>
         </div>
         <div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:16px;">
           <a class="btn primary" href="#routes">View Routes ↓</a>
@@ -91,13 +96,19 @@
       <div class="card" id="routes">
         <div class="wlEyebrow">System snapshot</div>
         <div class="wlHeroStatGrid" style="margin-bottom:14px;">
-          <div class="wlStat"><div class="n">3</div><div class="l">First-party routes</div></div>
-          <div class="wlStat"><div class="n">100%</div><div class="l">Reachable</div></div>
+          <div class="wlStat"><div class="n" id="healthRouteCount">—</div><div class="l">Checks</div></div>
+          <div class="wlStat"><div class="n" id="healthReachablePct">—</div><div class="l">Healthy</div></div>
         </div>
-        <div class="routeRow"><code>/verify/</code><span class="routeStatus">● reachable</span></div>
-        <div class="routeRow"><code>/discord-bots/</code><span class="routeStatus">● reachable</span></div>
-        <div class="routeRow"><code>/health/</code><span class="routeStatus">● reachable</span></div>
-        <div class="wlHeroNote" style="margin-top:14px;">No live health check exists yet — these are the site's real first-party routes, not a monitored uptime feed.</div>
+        <div class="wlEyebrow" style="margin-top:4px;">Pages</div>
+        <div id="routeListPages">
+          <div class="muted">Checking…</div>
+        </div>
+        <div class="wlEyebrow" style="margin-top:14px;">Data APIs</div>
+        <p class="muted" style="font-size:12px;margin:2px 0 0;">Checked one level deeper than a page load — each must also report <code>ok:true</code> in its own response, not just HTTP 200.</p>
+        <div id="routeListApis">
+          <div class="muted">Checking…</div>
+        </div>
+        <div class="wlHeroNote" style="margin-top:14px;" id="healthCheckedAt">Checking live status — each route above is fetched over loopback by the server itself, not asserted statically.</div>
       </div>
     </section>
     <section class="grid">
@@ -121,12 +132,13 @@
       <div class="wlEyebrow">Roadmap note</div>
       <div style="font-weight:950;">Next optional upgrade</div>
       <ul class="muted">
-        <li>Replace this static page with a small JSON-backed heartbeat widget when your host/API layout is finalized.</li>
-        <li>Expose a simple <code>/api/health</code> endpoint and fetch it here for real-time status lights.</li>
         <li>Point Discord bot help commands at these first-party routes so users always land on SSL-safe pages.</li>
+        <li>If more first-party routes are added later, add them to <code>FIRST_PARTY_ROUTES</code> in <code>src/mole/web.js</code>'s <code>/api/health/status</code> handler — the page renders whatever the endpoint returns.</li>
       </ul>
     </section>
   </div>
+  <script src="/assets/wallet-auth.js"></script>
+  <script src="./js/app.js"></script>
   <script defer src="/assets/nav.js"></script>
 </body>
 </html>

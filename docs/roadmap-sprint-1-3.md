@@ -1,9 +1,11 @@
 # WinLEW Roadmap Completion Sprint — Phases 1–3
 
-Status: **Phases 1–3 complete, tested, committed, and pushed.**
-Commits: `9265ee8` (Phase 1), `54b4072` (Phase 2 — superseded, see addendum), `27b0f23` (Phase 3).
+> **ARCHIVED — Version 1.0 Complete.** Per the Version 2 roadmap (`docs/roadmap-v2.md`), Phases 1–3 below are historical milestones as of 2026-07-11. This document is preserved as-is and is not being modified or rewritten going forward; it is a record of what shipped, not a living spec. Ongoing work now lives under the Version 2 roadmap.
 
-This document preserves the original sprint brief verbatim, followed by a completion record showing exactly what was delivered against each requirement. Kept as the paper trail for this sprint before deciding whether to proceed to Phase 4/5.
+Status: **Phases 1–3 complete, tested, committed, and pushed.**
+Commits: `9265ee8` (Phase 1), `54b4072` (Phase 2 — superseded, see addendum), `27b0f23` (Phase 3), `eb2fe2c` (Phase 2 revision + platform walkthrough).
+
+This document preserves the original sprint brief verbatim, followed by a completion record showing exactly what was delivered against each requirement. Kept as the permanent paper trail for this sprint.
 
 **Addendum:** Phase 2 was revised after initial delivery. The single-wallet "Treasury" framing was replaced with a "Transparency Center" (`/transparency/`) documenting every real on-chain component — liquidity, two Jupiter Lock vesting accounts, a Streamflow lock, the burn wallet, two separate faucet reserves (web + Discord), and a developer reserve. See the "Phase 2 revision" section near the end of this document for the full account.
 

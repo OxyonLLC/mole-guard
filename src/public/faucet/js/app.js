@@ -115,6 +115,7 @@ async function loadStatus() {
 
   show('claimCard', true);
   setText('claimAmountChip', `${data.faucet?.amount ?? '—'} ${data.faucet?.tokenSymbol || ''}`);
+  void loadHistory(auth);
 
   const reason = data.eligibility?.reason;
   if (data.eligibility?.eligible) {
@@ -156,6 +157,74 @@ async function loadStatus() {
     html: copy ? copy() : `❌ Not eligible right now (${escapeHtml(reason || 'unknown')}).`,
     buttonEnabled: false,
   });
+}
+
+// ── Distribution stats (public, no sign-in required) ────────────────────────
+function fmtAmount(n) {
+  return Number(n || 0).toLocaleString('en-US', { maximumFractionDigits: 2 });
+}
+function fmtDate(iso) {
+  const ms = Date.parse(iso || '');
+  if (!Number.isFinite(ms)) return '—';
+  return new Date(ms).toLocaleDateString('en-US', { year: 'numeric', month: 'short', day: 'numeric' });
+}
+
+async function loadDistributionStats() {
+  const { ok, data } = await getJson('/api/faucet/global-stats');
+  if (!ok || !data?.ok) {
+    setText('distTotalAmount', '⚠️ unavailable');
+    return;
+  }
+  const web = data.bySource?.web || { amount: 0 };
+  const discord = data.bySource?.discord || { amount: 0 };
+  setText('distTotalAmount', fmtAmount(data.totalConfirmedAmount));
+  setText('distTotalCount', fmtAmount(data.totalConfirmedCount));
+  setText('distWebAmount', fmtAmount(web.amount));
+  setText('distDiscordAmount', fmtAmount(discord.amount));
+  const since = document.getElementById('distSince');
+  if (since) {
+    since.textContent = data.firstClaimAt
+      ? `Tracking since the first confirmed claim on ${fmtDate(data.firstClaimAt)}. Historical claims from before this counter existed are not included.`
+      : 'No confirmed claims recorded yet.';
+  }
+}
+
+// ── Your claim history (signed-in only) ──────────────────────────────────────
+function renderHistoryRow(claim) {
+  const sourceLabel = claim.source === 'discord' ? 'Discord' : claim.source === 'web' ? 'Web' : (claim.source || '—');
+  const sourceClass = claim.source === 'discord' || claim.source === 'web' ? claim.source : '';
+  const statusText = claim.status === 'confirmed' ? '✅ Confirmed'
+    : claim.status === 'known_failed' ? '❌ Failed'
+    : claim.status === 'reconciling' ? '⚠️ Reconciling'
+    : `⏳ ${escapeHtml(claim.status || 'pending')}`;
+  const amountCell = claim.explorerUrl
+    ? `<a href="${escapeHtml(claim.explorerUrl)}" target="_blank" rel="noreferrer">${escapeHtml(String(claim.amount))} ↗</a>`
+    : escapeHtml(String(claim.amount));
+  return `
+    <tr>
+      <td>${escapeHtml(fmtDate(claim.createdAt))}</td>
+      <td><span class="sourceTag ${sourceClass}">${escapeHtml(sourceLabel)}</span></td>
+      <td class="num">${amountCell}</td>
+      <td>${statusText}</td>
+    </tr>
+  `;
+}
+
+async function loadHistory(auth) {
+  if (!auth.session) { show('historyCard', false); return; }
+  const { ok, data } = await getJson(`/api/faucet/history?session=${encodeURIComponent(auth.session)}`);
+  if (!ok || !data?.ok) { show('historyCard', false); return; }
+
+  show('historyCard', true);
+  setText('historySummaryChip', `${fmtAmount(data.summary.totalConfirmedAmount)} $WinLEW total`);
+
+  const body = document.getElementById('historyBody');
+  if (!body) return;
+  if (!data.claims.length) {
+    body.innerHTML = '<tr><td colspan="4" class="muted">No claims yet — your first claim will show up here.</td></tr>';
+    return;
+  }
+  body.innerHTML = data.claims.slice().reverse().slice(0, 50).map(renderHistoryRow).join('');
 }
 
 // ── Claim + poll ──────────────────────────────────────────────────────────────
@@ -228,6 +297,7 @@ function init() {
   document.getElementById('claimBtn')?.addEventListener('click', () => void submitClaim());
   if (getAuth().session) setConnectedUi(getCachedWallet() || 'connected');
   loadStatus();
+  void loadDistributionStats();
   setInterval(() => { if (!countdownTimer) loadStatus(); }, 30000);
 }
 document.addEventListener('DOMContentLoaded', init);

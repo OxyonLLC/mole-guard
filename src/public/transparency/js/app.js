@@ -4,7 +4,7 @@
 // falls back to a hardcoded or zeroed number. See src/mole/solana.js and
 // the /api/transparency/status route in src/mole/web.js for where every
 // figure actually comes from.
-const { hubApiFetch } = window.WinLEWAuth;
+const { hubApiFetch, walletLogin, setConnectedUi, getAuth, getCachedWallet, refreshWalletBalance } = window.WinLEWAuth;
 
 function fmtNumber(n, opts) {
   return Number(n || 0).toLocaleString('en-US', opts || { maximumFractionDigits: 2 });
@@ -121,3 +121,12 @@ async function loadTransparencyStatus() {
 }
 
 document.addEventListener('DOMContentLoaded', loadTransparencyStatus);
+
+function wireNavWalletConnect() {
+  document.getElementById('navWalletConnect')?.addEventListener('click', (e) => {
+    walletLogin({ triggerBtn: e.currentTarget, onSuccess: () => window.location.reload() });
+  });
+  if (getAuth().session) setConnectedUi(getCachedWallet() || 'connected');
+  refreshWalletBalance();
+}
+document.addEventListener('DOMContentLoaded', wireNavWalletConnect);

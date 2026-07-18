@@ -29,8 +29,12 @@ async function throwingGetBalance() {
   throw error;
 }
 
+// Above GOVERNANCE_CONFIG.minWinlewToVote (1,000,000 as of 2026-07-17) so
+// these tests keep asserting eligible:true for the reason they claim to
+// (cache/recovery behavior), not accidentally failing because the mocked
+// balance fell below a threshold that changed independently of this file.
 async function workingGetBalance(_walletAddress) {
-  return { winlewBalance: 5000 };
+  return { winlewBalance: 2_000_000 };
 }
 
 describe('checkLiveWinlewEligibility — controlled RPC fault injection', () => {
@@ -74,13 +78,13 @@ describe('checkLiveWinlewEligibility — controlled RPC fault injection', () => 
     const recovered = await checkLiveWinlewEligibility(wallet, { getBalance: workingGetBalance });
     assert.equal(recovered.balanceCheckOk, true);
     assert.equal(recovered.eligible, true);
-    assert.equal(recovered.balance, 5000);
+    assert.equal(recovered.balance, 2_000_000);
   });
 
   test('a successful check IS cached — a second call within the TTL does not re-invoke getBalance', async () => {
     const wallet = synthWallet('f');
     let calls = 0;
-    const countingGetBalance = async () => { calls += 1; return { winlewBalance: 5000 }; };
+    const countingGetBalance = async () => { calls += 1; return { winlewBalance: 2_000_000 }; };
     const first = await checkLiveWinlewEligibility(wallet, { getBalance: countingGetBalance });
     const second = await checkLiveWinlewEligibility(wallet, { getBalance: countingGetBalance });
     assert.equal(first.eligible, true);

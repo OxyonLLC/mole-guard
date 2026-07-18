@@ -38,7 +38,7 @@
 
     /* Sticky nav (shared pattern across the site) */
     .nav{position:sticky;top:0;z-index:50;backdrop-filter:blur(10px);background:linear-gradient(180deg, rgba(19,11,8,.88), rgba(19,11,8,.58));border-bottom:1px solid rgba(255,255,255,.08)}
-    .navInner{max-width:var(--max);margin:0 auto;padding:14px 22px;display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+    .navInner{max-width:2000px;margin:0 auto;padding:14px 32px;display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
     .navBrand{text-decoration:none;color:var(--text);font-weight:950}
     .navLinks{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
     .pill,.btn{
@@ -90,6 +90,10 @@
     .botHead{display:flex;align-items:center;gap:10px;flex-wrap:wrap;justify-content:space-between}
     .bot h2{color:var(--brand);margin:10px 0 6px;font-size:20px}
     .officialBadge{display:inline-flex;align-items:center;gap:5px;padding:4px 10px;border-radius:999px;font-size:11px;font-weight:800;border:1px solid rgba(85,240,165,.3);background:rgba(85,240,165,.12);color:#55f0a5;white-space:nowrap}
+    .badgeRow{display:flex;gap:6px;flex-wrap:wrap;align-items:center}
+    .servicePill{display:inline-flex;align-items:center;gap:5px;padding:4px 10px;border-radius:999px;font-size:11px;font-weight:800;border:1px solid var(--line);white-space:nowrap;background:rgba(255,255,255,.05);color:var(--muted)}
+    .servicePill.reachable{border-color:rgba(85,240,165,.3);background:rgba(85,240,165,.12);color:#55f0a5}
+    .servicePill.unreachable{border-color:rgba(255,107,138,.3);background:rgba(255,107,138,.12);color:#ff8fa3}
     .botActions{display:flex;gap:8px;flex-wrap:wrap;margin-top:14px}
 
     @media (max-width:720px){
@@ -105,7 +109,7 @@
 <body>
   <div class="nav">
     <div class="navInner">
-      <a class="navBrand" href="/">$WinLEW</a>
+      <a class="navBrand" href="/">WinLEW</a>
       <div class="navLinks" id="siteNavLinks">
         <a class="pill" href="/">Home</a>
         <a class="pill" href="/verify/">Verify</a>
@@ -116,6 +120,8 @@
       </div>
       <div class="navRight">
         <a class="pill navProfile" href="/verify/profile.html">📊 Dashboard</a>
+        <div class="navBalanceChip" aria-label="Your WinLEW balance"><span class="navBalanceIcon">◎</span><span id="navWalletAmount">—</span><span class="navBalanceTicker">LEW</span></div>
+        <button id="navWalletConnect" class="pill" type="button" title="Connect your wallet (links to your Discord-verified wallet)">Connect wallet</button>
         <button class="navToggle" type="button" aria-expanded="false" aria-controls="siteNavLinks" aria-label="Toggle navigation">☰</button>
       </div>
     </div>
@@ -135,6 +141,9 @@
         <span class="wlChip">🔐 No custody</span>
         <span class="wlChip">✅ Wallet verification</span>
       </div>
+      <p class="muted" style="max-width:640px;margin:12px auto 0;font-size:13px;">
+        Watch Dog, GeoHackers, and GeoAgora each show a live "service reachable" check below — that confirms their underlying service is up, not that the bot itself is connected to Discord (that signal isn't something this site can observe). The Mole Guard and Utility Bot don't show one at all rather than guess.
+      </p>
 
       <div class="ctaRow">
         <a class="btn primary" href="https://discord.gg/dJ7rPhy333" target="_blank" rel="noreferrer">⚡ Join the Discord</a>
@@ -204,7 +213,7 @@
       <div>
         <div class="botHead">
           <div><div class="pill">Monitoring</div><div class="pill">Alerts</div><div class="pill">Infrastructure</div></div>
-          <span class="officialBadge">✅ Official</span>
+          <div class="badgeRow"><span class="officialBadge">✅ Official</span><span class="servicePill" id="svc-watchdog" data-service="watchdog" title="Checks the underlying service's port, not the Discord connection itself.">Checking service…</span></div>
         </div>
 
         <h2>WinLEW Watch Dog</h2>
@@ -227,7 +236,7 @@
       <div>
         <div class="botHead">
           <div><div class="pill">XL1</div><div class="pill">Wallet Verification</div><div class="pill">Games</div></div>
-          <span class="officialBadge">✅ Official</span>
+          <div class="badgeRow"><span class="officialBadge">✅ Official</span><span class="servicePill" id="svc-geohackers" data-service="geohackers" title="Checks the underlying service's port, not the Discord connection itself.">Checking service…</span></div>
         </div>
 
         <h2>GeoHackers</h2>
@@ -249,7 +258,7 @@
       <div>
         <div class="botHead">
           <div><div class="pill">Marketplace</div><div class="pill">XL1</div><div class="pill">Wallet Verification</div></div>
-          <span class="officialBadge">✅ Official</span>
+          <div class="badgeRow"><span class="officialBadge">✅ Official</span><span class="servicePill" id="svc-geoagora" data-service="geoagora" title="Checks the underlying service's port, not the Discord connection itself.">Checking service…</span></div>
         </div>
 
         <h2>GeoAgora</h2>
@@ -267,10 +276,12 @@
 
     <footer>
       <div>© WinLEW • Built with transparency</div>
-      <div>Last updated: January 30, 2026</div>
+      <div>Last updated: July 17, 2026</div>
     </footer>
   </div>
 
+<script src="/assets/wallet-auth.js"></script>
+<script src="./js/app.js"></script>
 <script defer src="/assets/nav.js"></script>
 </body>
 </html>

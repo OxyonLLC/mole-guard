@@ -21,6 +21,11 @@
   let board = load(Storage.blasterBoard, []);
   let meta = load(Storage.blasterState, { bestScore: 0, bestWave: 1, bestRound: 0, plays: 0 });
   if (typeof meta.bestRound !== 'number') meta.bestRound = 0;
+  // Same fix as Root Glide's nextUnlockedRound (see root-glide.js for the
+  // full rationale): meta.bestRound was tracked as a stat but never used to
+  // resume, so any death sent the player back to Round 1 with no persistent
+  // progress. Matches Pac-Mole's saveState.unlocked pattern.
+  function nextUnlockedRound() { return Math.max(1, (meta.bestRound || 0) + 1); }
   let logs = ["Lew's drill-ship on standby."];
   let state = null;
   let raf = 0;
@@ -1842,6 +1847,7 @@
     [ $('blasterStartBtn'), $('blasterStartTop') ].forEach((btn) => { if (btn) btn.textContent = startLabel; });
     renderBoardList(boardEl, board, 'blaster');
     if (!logs.length) addLog("Lew's drill-ship on standby.");
+    views.blaster.classList.toggle('hub-active-run', Boolean(state && !state.over));
   }
 
   function updatePointer(clientX, clientY) {
@@ -1855,7 +1861,7 @@
     if (rewardOverlay && !rewardOverlay.classList.contains('hidden')) return;
     pointer.active = true;
     updatePointer(e.clientX, e.clientY);
-    if (!state || state.over) start();
+    if (!state || state.over) start(nextUnlockedRound());
   });
   canvas.addEventListener('pointermove', (e) => {
     if (views.blaster.classList.contains('hidden') || !pointer.active) return;
@@ -1892,9 +1898,9 @@
 
   function startOrResume() {
     if (rewardOverlay && !rewardOverlay.classList.contains('hidden')) return;
-    if (!state) start();
+    if (!state) start(nextUnlockedRound());
     else if (state.rewardPending) return;
-    else if (state.over) start();
+    else if (state.over) start(nextUnlockedRound());
     else { state.paused = false; modeEl.textContent = 'Running'; renderAll(); }
     window.scrollTo({ top: 0, behavior: 'auto' });
   }

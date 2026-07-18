@@ -531,6 +531,15 @@ function normalizeTemplate(rows) {
   function makeLevel(num) {
     let temp = normalizeTemplate(templates()[(num - 1) % templates().length]);
     let playerSpawn = { x: 1, y: 1 };
+    // applyPacMazeGrammar (the V48 Step 5 "map validator" pass: one-tile
+    // border, isolated wall singles removed, 3x3 stone chunks broken up,
+    // dead ends carved into loops, 2x2 open blobs reduced) was written but
+    // never actually wired into level generation — every live level was
+    // only reachability-patched + worm-filled, skipping the whole fairness
+    // pass this function exists for. Runs before ensureReachable so its one
+    // wall-adding step (removeOpen2x2Blobs) can never strand a cell:
+    // ensureReachable always carves back to full connectivity afterward.
+    temp = applyPacMazeGrammar(temp, num, playerSpawn);
     temp = ensureReachable(temp, playerSpawn);
     temp = fillPacEmptyPaths(temp, num, playerSpawn);
     const worms = [];
@@ -1086,6 +1095,7 @@ function normalizeTemplate(rows) {
     [ $('pacStartBtn'), $('pacStartTop') ].forEach((btn) => { if (btn) btn.textContent = startLabel; });
     renderBoardList(boardEl, board, 'pac');
     renderLevelButtons();
+    views.pac.classList.toggle('hub-active-run', Boolean(state && !state.over));
   }
 
   function renderLevelButtons() {

@@ -320,6 +320,31 @@
     setConnectedUi('');
   }
 
+  // ── Nav "Points or wallet balance" chip ──────────────────────────────────
+  // 2026-07-18 design-system unification: every non-arcade page now shows a
+  // live WinLEW balance chip in the account area, not just Mole Hub (whose
+  // own chip is a separate, local in-game-winnings ledger — this one is the
+  // real on-chain balance for the session's verified wallet, via the new
+  // /api/wallet/balance endpoint, which reuses governance's existing
+  // 60s-per-wallet balance cache). Shows "—" (never a fabricated "0.00")
+  // when signed out, unverified, or the RPC check is temporarily down.
+  async function refreshWalletBalance({ amountId = 'navWalletAmount' } = {}) {
+    const amountEl = document.getElementById(amountId);
+    if (!amountEl) return;
+    const { session } = getAuth();
+    if (!session) { amountEl.textContent = '—'; return; }
+    try {
+      const res = await hubApiFetch(`/api/wallet/balance?session=${encodeURIComponent(session)}`);
+      const data = await readHubApiJson(res, 'wallet_balance_failed');
+      amountEl.textContent = data.ok && data.balance !== null && data.balance !== undefined
+        ? Number(data.balance).toFixed(2)
+        : '—';
+    } catch (error) {
+      console.warn('[wallet-auth] balance chip refresh failed:', error);
+      amountEl.textContent = '—';
+    }
+  }
+
   window.WinLEWAuth = {
     AuthKeys,
     getAuth,
@@ -343,5 +368,6 @@
     closeMobileWalletPicker,
     setConnectedUi,
     walletLogin,
+    refreshWalletBalance,
   };
 })();

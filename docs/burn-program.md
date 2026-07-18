@@ -18,6 +18,8 @@ WinLEW's original tokenomics set aside a **10% burn allocation** at launch — s
 EX5nxVKgRKaJVZLfDUinXie6HQ5GPhKwkZ419pRGaZ74
 ```
 
+Also reachable via its `.sol` domain alias, `burn.winlew.sol` (already referenced in the Whitepaper §4; added to `/burn/`'s own address row 2026-07-17 as an easy lookup — display-only text, not a live domain-resolution check).
+
 This is the same address already documented as the "burn" component in the Transparency Center (`src/mole/web.js`'s `TRANSPARENCY_COMPONENTS`). The Burn Center's `/api/burn/status` route reuses the exact same `getOwnerTokenSnapshot()` function the Transparency Center calls for this wallet — no duplicate Solana query logic exists between the two pages.
 
 ## 4. The critical distinction: transfer vs. destruction
@@ -25,6 +27,7 @@ This is the same address already documented as the "burn" component in the Trans
 A "burn wallet," by itself, is just a wallet — tokens sitting in it are still part of total supply and are, in principle, still moveable unless something more specific has happened to them. This project is precise about the difference:
 
 - **`transferred-to-burn-wallet` / `queued`** — WinLEW has been sent to the burn wallet, but no `burn` instruction has been executed on it yet. It is still part of total mint supply. This is what the Whitepaper's §4 "current burn wallet balance" figure (and this page's "Awaiting burn" figure) represents.
+  - **Implementation note (fixed 2026-07-17):** the page's "Awaiting burn" figure is sourced directly from the burn wallet's live on-chain balance (`wallet.winlewBalance` from `getOwnerTokenSnapshot()`), not from summing `BURN_EVENTS` entries marked `transferred-to-burn-wallet`/`queued`. No such event has ever been added to `BURN_EVENTS` (both seeded events are `confirmed-burn`), so `summarizeBurnEvents()`'s `stagedBaseUnits` — a legitimate but currently-empty separate figure — was previously wired to the "Awaiting burn" UI by mistake, always showing a false 0 regardless of the wallet's real balance (~6.62M). See `src/public/burn/js/app.js` and `src/public/governance/proposal/js/app.js`.
 - **`confirmed-burn`** — an actual Solana SPL Token **`burn`** instruction was executed, authorized by the wallet holding the tokens, on the WinLEW mint. This **permanently and irreversibly reduces the mint's total supply** — verifiable by reading the mint's `getTokenSupply` before/after, or (as done here) by reading the transaction's own parsed instruction data and confirming it is a `burn` instruction, not a `transfer`.
 
 **This distinction was independently verified for this sprint, not assumed.** Both of the two known burn transactions were fetched from Solana mainnet and their parsed instructions inspected directly — both are genuine `spl-token` `burn` instructions on the WinLEW mint (`DnrcdQVH7fdbmm4EyD7LjT9mNNozF5HuWMeKcpvjpump`), authorized by the burn wallet itself. Neither is a `transfer`. See §6 for the raw verification data.

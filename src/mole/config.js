@@ -38,6 +38,11 @@ const schema = z.object({
   VERIFICATION_WEBHOOK_URL_MOLE: z.string().url().optional(),
   VERIFICATION_WEBHOOK_URL_UTILITY: z.string().url().optional(),
   VERIFICATION_WEBHOOK_URL_WATCHDOG: z.string().url().optional(),
+  // Optional — a Discord channel webhook that gets a message every time a
+  // community member submits a new governance proposal idea via
+  // /governance/submit/. Unset = silently skipped (see postWebhook's
+  // no-op-if-unset behavior in web.js), same as every other webhook here.
+  GOVERNANCE_WEBHOOK_URL: z.string().url().optional(),
   // ─────────────────────────────
   // Web / Server
   // ─────────────────────────────

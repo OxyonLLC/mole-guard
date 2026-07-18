@@ -220,8 +220,20 @@ function walletLogin(triggerBtn) {
 }
 
 // ── Web-play (per-user on-demand quiz) ───────────────────────────────────────
-const play = { instanceId: null, expiresAt: 0, timer: null, capPerDay: 20, currentLevel: null };
-const TIER_LABELS = { sponsor: 'Sponsor', hard: 'Hard', medium: 'Medium', easy: 'Easy' };
+const play = { instanceId: null, expiresAt: 0, timer: null, capPerDay: 20, currentLevel: null, currentSponsor: null };
+// sponsor-xyo/sponsor-winlew added 2026-07-18 alongside the sponsor tile
+// split — their own data-tier-stat elements exist in index.html now, so
+// renderTierGrid() (below) picks them up automatically via this map's keys.
+const TIER_LABELS = { sponsor: 'Sponsor', 'sponsor-xyo': 'XYO', 'sponsor-winlew': 'WinLEW', hard: 'Hard', medium: 'Medium', easy: 'Easy' };
+
+// A sponsor question's own display label needs the specific sponsor, not
+// the generic "Sponsor" — TIER_LABELS['sponsor'] alone can't distinguish
+// XYO from WinLEW, since the backend's `level` field is always "sponsor"
+// for both (sponsorKey is the separate field that actually varies).
+function questionDisplayLabel(level, sponsorKey) {
+  if (level === 'sponsor' && sponsorKey) return TIER_LABELS[`sponsor-${sponsorKey}`] || 'Sponsor';
+  return TIER_LABELS[level] || String(level || '').toUpperCase();
+}
 
 function showPlay(state) {
   document.getElementById('playIdle')?.classList.toggle('hidden', state !== 'idle');
@@ -264,21 +276,24 @@ function startTimer(seconds) {
   }, 250);
 }
 
-async function startQuestion(level) {
+async function startQuestion(level, sponsor) {
   const auth = getAuth();
   if (!auth.session) return;
-  // A tile click passes its own level explicitly; "Next question →" calls
-  // this with no argument, so it keeps playing the tier already in progress.
+  // A tile click passes its own level (and, for a sponsor tile, its own
+  // sponsor) explicitly; "Next question →" calls this with no arguments, so
+  // it keeps playing the exact tier+sponsor already in progress.
   const requestedLevel = level || play.currentLevel;
+  const requestedSponsor = level ? (sponsor || null) : play.currentSponsor;
   if (!requestedLevel) return; // idle screen with no tier chosen yet — nothing to do
   try {
     const res = await hubApiFetch('/api/quiz/play/next', {
-      method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ session: auth.session, level: requestedLevel }),
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ session: auth.session, level: requestedLevel, sponsor: requestedSponsor || undefined }),
     });
     const data = await res.json();
     if (!res.ok) { if (res.status === 401) alert('Session expired — reconnect your wallet.'); return; }
     if (data.done) {
-      const tierLabel = TIER_LABELS[data.level || requestedLevel] || 'that tier';
+      const tierLabel = questionDisplayLabel(data.level || requestedLevel, data.sponsor || requestedSponsor) || 'that tier';
       const msg = document.getElementById('playIdleMessage');
       if (msg) {
         msg.textContent = data.reason === 'exhausted'
@@ -293,9 +308,10 @@ async function startQuestion(level) {
     play.instanceId = data.instanceId;
     play.expiresAt = data.expiresAt;
     play.currentLevel = data.level || requestedLevel;
+    play.currentSponsor = data.sponsorKey || requestedSponsor || null;
     document.getElementById('playIdleMessage')?.classList.add('hidden');
     setPlayRemaining(data.remainingToday, data.capPerDay);
-    setText('qMeta', `${TIER_LABELS[data.level] || String(data.level || '').toUpperCase()} • ${fmtInt(data.points)} pts • ${data.timeLimitSec || 30}s`);
+    setText('qMeta', `${questionDisplayLabel(data.level, data.sponsorKey)} • ${fmtInt(data.points)} pts • ${data.timeLimitSec || 30}s`);
     setText('qText', data.q);
     const wrap = document.getElementById('qChoices');
     if (wrap) {
@@ -488,11 +504,12 @@ function init() {
   });
   document.getElementById('navWalletConnect')?.addEventListener('click', (e) => void walletLogin(e.currentTarget));
   document.querySelectorAll('.tierTile').forEach((btn) => {
-    btn.addEventListener('click', () => void startQuestion(btn.getAttribute('data-level')));
+    btn.addEventListener('click', () => void startQuestion(btn.getAttribute('data-level'), btn.getAttribute('data-sponsor')));
   });
   document.getElementById('playNext')?.addEventListener('click', () => void startQuestion());
   document.getElementById('playChangeTier')?.addEventListener('click', () => {
     play.currentLevel = null;
+    play.currentSponsor = null;
     showPlay('idle');
   });
   document.getElementById('redeemAmount')?.addEventListener('input', updateRedeemEstimate);

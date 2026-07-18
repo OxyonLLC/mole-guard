@@ -49,6 +49,13 @@ export const PARTNERS = [
       { label: "2brz.com", url: "http://2brz.com" },
     ],
     tokenMint: "3oB7hyAZXqrzzbSebt3XykCrXqAX6Vv57Qdin3bVpump",
+    announcementQuote:
+      "Together, we complement each other perfectly; combining creativity with execution to drive results that matter. It's a synergy built on shared goals, mutual strengths, and a passion for success. Here's to an unstoppable collaboration!",
+    // A small, deliberately quiet nod to 2BRZ's own brand (mascot "Sneeky
+    // Pete," tagline "Built Different. Delivered Real.," from 2brz.com) —
+    // shown only as a hover tooltip on the card's monogram, not a public
+    // claim about either project, so it doesn't need an evidence link.
+    easterEggTooltip: "🐿️ Sneeky Pete approved this one. Built Different. Delivered Real.",
     whatItInvolved: "A public cross-promotion / community-alignment announcement between the two projects' communities.",
     whatIsNotClaimed:
       "No formal legal partnership, investment, endorsement, revenue-sharing arrangement, or contractual obligation is documented or claimed. Current (2026) activity level of the relationship has not been independently reconfirmed since the April 2025 announcement — hence \"status unconfirmed\" rather than \"active.\"",
@@ -88,6 +95,19 @@ export const ECOSYSTEM_SUPPORT = [
     ],
     verification: "owner-supplied",
     notes: "Farm ID 5DAWnkAg2FE8Ws9ZbRdSXunc1SupJeaxBid1hX5qXjG9. Owner-supplied historical terms: weekly rewards 290,000 WinLEW, total rewards locked 3,737,386.66 WinLEW over the 90-day duration. Not independently re-verified on-chain for this sprint — labeled as owner-supplied, not live-verified.",
+  },
+  {
+    id: "raydium-farm-2",
+    label: "Raydium Farm Program #2 (historical)",
+    category: "Liquidity Incentive",
+    summary: "A second 90-day WinLEW/SOL LP staking farm on Raydium, run back-to-back after the first farm program ended. This program has ended; treat it as historical, not currently active.",
+    dateIso: "2025-06-16",
+    endDateIso: "2025-09-14",
+    evidence: [
+      { label: "Raydium farm", url: "https://raydium.io/farms/?farmId=3ew3rB5UTgDNxuLNGm1Bvb4krBscBMzJjptvYbA8R8d7" },
+    ],
+    verification: "verified",
+    notes: "Farm ID 3ew3rB5UTgDNxuLNGm1Bvb4krBscBMzJjptvYbA8R8d7. Weekly rewards 233,333.0496 WinLEW, total rewards ~2,999,996.35 WinLEW over the 90-day duration — independently confirmed via Raydium's public API and the project owner's own wallet portfolio screenshot (both cross-checked against Farm 1's already-verified total using the same weekly-rate × 90/7 formula). Program concluded on schedule 2025-09-14 and is not currently active or stakeable (TVL ~$0 as of this check).",
   },
   {
     id: "dex-rugcheck-services",

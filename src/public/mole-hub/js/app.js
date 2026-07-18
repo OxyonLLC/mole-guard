@@ -120,11 +120,14 @@ const catalogGames = [
     platform: 'mobile',
     subtitle: 'Mobile / Puzzle Tap',
     description: 'Tap groups to drop grubs, clear the board, and chain bigger combos for quick-score sessions built for thumb play.',
-    stats: [['🎚️ Difficulty', '2/5'], ['⏰ Round', 'Quick'], ['💰 Payout', '2–160 LEW']],
+    stats: [['Difficulty', '2/5'], ['Round', 'Quick'], ['Payout', '2–160 LEW']],
     tags: ['mobile', 'new', 'live'],
     status: 'live',
     featuredOrder: 3,
-    thumb: './assets/grubdrop-card.png',
+    // Cache-busted (2026-07-19 rebrand) — the filename itself never changes,
+    // so a browser that already cached the old flat-colored-squares art
+    // would otherwise keep serving it indefinitely after this update.
+    thumb: './assets/grubdrop-card.png?v=2026-07-19-rebrand2',
     badge: 'NEW',
     pill: 'Puzzle lane',
     shareText: 'Grub Drop is the WinLEW mole-themed tap puzzle — pop grub clumps, chain combos, and bank a reward box.',
@@ -989,7 +992,8 @@ const gameLaunchCopy = {
     image: './assets/rootglide-card.png',
     tips: [
       '👆 Tap, click, or press SPACE to hop — holding nothing lets Lew glide forward automatically',
-      '🌌 Stay in the open blue tunnel; brown dirt, solid columns, boots, shovels, rocks, roots, and thorn bursts can end the expedition',
+      '🌌 Stay in the open blue tunnel; brown dirt, solid columns, boots, shovels, rocks, roots, and thorn bursts cost a heart',
+      '❤️ 3 hearts per expedition — a clipped hazard costs 1 heart (with a moment of safety after), not the whole run',
       '🪱 Golden worms sit near risky edges for bonus points and better reward payouts',
       '⚡ Edge saves, checkpoints, worms, and clean distance improve your rank and banked WinLEW',
       '🏁 Reach the beacon distance to open the reward box, then continue into harder rounds'
@@ -1013,7 +1017,7 @@ const gameLaunchCopy = {
     eyebrow: 'Mobile / Puzzle Tap',
     title: 'Grub Drop',
     desc: 'A mole-themed tap puzzle. Tap any clump of matching grubs to pop them, watch the rest tumble down, and chain fast clears for combo multipliers. Quick thumb-friendly sessions that pay out a reward box at the end.',
-    image: './assets/grubdrop-card.png',
+    image: './assets/grubdrop-card.png?v=2026-07-19-rebrand2',
     tips: [
       '👆 Tap a group of 2 or more touching same-colored grubs to pop the whole clump',
       '🧩 Bigger clumps score way more — hold out for 4, 5, 6+ matching grubs',

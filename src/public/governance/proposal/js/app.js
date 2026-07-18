@@ -2,7 +2,7 @@
 // the caller's own eligibility/vote state, and (for burn-program proposals)
 // the canonical Burn Center totals from /api/burn/status. Never tallies
 // results client-side; never trusts a client-supplied wallet.
-const { hubApiFetch, getAuth } = window.WinLEWAuth;
+const { hubApiFetch, getAuth, walletLogin, setConnectedUi, getCachedWallet, refreshWalletBalance } = window.WinLEWAuth;
 
 function esc(value) {
   return String(value ?? '')
@@ -153,7 +153,12 @@ function renderBurnDetails(proposal, burnStatus) {
     ['Reason', bd.reason || '—'],
     ['Effect on 100M goal', bd.effectOnGoal || '—'],
     ['Current verified burn total', burnStatus ? `${Number(burnStatus.summary?.confirmedBurnedDisplay || 0).toLocaleString()} WinLEW` : 'Temporarily unavailable'],
-    ['Current staged amount', burnStatus ? `${Number(burnStatus.summary?.stagedDisplay || 0).toLocaleString()} WinLEW` : 'Temporarily unavailable'],
+    // The wallet's live balance IS the "awaiting burn" amount — not
+    // burnStatus.summary.stagedDisplay, which sums burn EVENTS explicitly
+    // marked "transferred-to-burn-wallet"/"queued" (a separate, currently-
+    // empty concept) and was always showing a false 0 here. See the same
+    // fix/comment in src/public/burn/js/app.js.
+    ['Current wallet balance (awaiting burn)', burnStatus?.wallet?.ok !== false && burnStatus?.wallet?.winlewBalance != null ? `${Number(burnStatus.wallet.winlewBalance).toLocaleString()} WinLEW` : 'Temporarily unavailable'],
     ['Remaining to target', burnStatus ? `${Number(burnStatus.progress?.remainingDisplay || 0).toLocaleString()} WinLEW` : 'Temporarily unavailable'],
     ['Execution authority', bd.executionAuthority || 'Maintainer, after safety review'],
     ['Execution deadline', bd.executionDeadline || '—'],
@@ -184,7 +189,7 @@ async function loadEligibilityAndVote(proposal) {
     } else if (elig.eligible) {
       setText('yourEligibility', `Eligible (${Number(elig.balance).toLocaleString()} WinLEW)`);
     } else {
-      setText('yourEligibility', elig.reason === 'wallet_not_verified' ? 'Not eligible — verify a wallet' : `Not eligible — below ${elig.minWinlewToVote} WinLEW`);
+      setText('yourEligibility', elig.reason === 'wallet_not_verified' ? 'Not eligible — verify a wallet' : `Not eligible — below ${Number(elig.minWinlewToVote).toLocaleString()} WinLEW`);
     }
 
     // v1.1 — make the snapshot source/timestamp visible rather than
@@ -290,3 +295,12 @@ document.addEventListener('DOMContentLoaded', () => {
   document.getElementById('voteCancelBtn')?.addEventListener('click', () => show('voteConfirm', false));
   loadProposal();
 });
+
+function wireNavWalletConnect() {
+  document.getElementById('navWalletConnect')?.addEventListener('click', (e) => {
+    walletLogin({ triggerBtn: e.currentTarget, onSuccess: () => window.location.reload() });
+  });
+  if (getAuth().session) setConnectedUi(getCachedWallet() || 'connected');
+  refreshWalletBalance();
+}
+document.addEventListener('DOMContentLoaded', wireNavWalletConnect);

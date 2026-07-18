@@ -39,17 +39,18 @@
       ],
     },
     '/modules/': {
-      avatar: '⛏️', tagline: 'MODULES · BUILD · WIN',
+      avatar: '⛏️', tagline: 'MODULES · BUILD · GROW',
       primary: [
         { label: 'Home', path: '/' },
         { label: 'Modules', path: '/modules/' },
         { label: 'Roadmap', path: '/modules/#roadmap' },
-        { label: 'Progress', path: '/modules/#sections' },
+        { label: 'Governance', path: '/governance/' },
         { label: 'About', path: '/modules/#about' },
       ],
     },
     '/burn/': {
       avatar: '🛡️', tagline: 'BURN · VERIFY · TRUST',
+      accent: ['rgba(230,126,74,.55)', 'rgba(150,55,25,.85)', '#e6824a'],
       primary: [
         { label: 'Home', path: '/' },
         { label: 'Burn', path: '/burn/' },
@@ -59,22 +60,24 @@
       ],
     },
     '/transparency/': {
-      avatar: '🛡️', tagline: 'TRANSPARENCY · VERIFY · TRUST',
+      avatar: '🛡️', tagline: 'TRANSPARENCY · CHECK · TRUST',
+      accent: ['rgba(90,205,185,.55)', 'rgba(30,110,100,.85)', '#4ecdb9'],
       primary: [
         { label: 'Home', path: '/' },
         { label: 'Transparency', path: '/transparency/' },
         { label: 'Burn', path: '/burn/' },
-        { label: 'Components', path: '/transparency/#components' },
+        { label: 'Governance', path: '/governance/' },
         { label: 'About', path: '/transparency/#about' },
       ],
     },
     '/whitepaper/': {
       avatar: '🛡️', tagline: 'WHITEPAPER · READ · UNDERSTAND',
+      accent: ['rgba(180,190,205,.55)', 'rgba(95,102,118,.85)', '#b8c2d4'],
       primary: [
         { label: 'Home', path: '/' },
         { label: 'Whitepaper', path: '/whitepaper/' },
         { label: 'Transparency', path: '/transparency/' },
-        { label: 'Burn', path: '/burn/' },
+        { label: 'Governance', path: '/governance/' },
         { label: 'About', path: '/whitepaper/#why' },
       ],
     },
@@ -89,12 +92,12 @@
       ],
     },
     '/partners/': {
-      avatar: '🤝', tagline: 'PARTNERS · CONNECT · GROW',
+      avatar: '🤝', tagline: 'PARTNERS · SUPPORT · EMPOWER',
       primary: [
         { label: 'Home', path: '/' },
         { label: 'Partners', path: '/partners/' },
-        { label: 'Governance', path: '/governance/' },
-        { label: 'Discord Bots', path: '/discord-bots/' },
+        { label: 'Events', path: '/events/' },
+        { label: 'Transparency', path: '/transparency/' },
         { label: 'About', path: '/partners/#about' },
       ],
     },
@@ -119,13 +122,54 @@
       ],
     },
     '/health/': {
-      avatar: '🩺', tagline: 'HEALTH · MONITOR · TRUST',
+      avatar: '🩺', tagline: 'HEALTH · CHECK · CONFIRM',
+      accent: ['rgba(95,220,150,.55)', 'rgba(30,120,80,.85)', '#55f0a5'],
       primary: [
         { label: 'Home', path: '/' },
         { label: 'Health', path: '/health/' },
-        { label: 'Discord Bots', path: '/discord-bots/' },
+        { label: 'Transparency', path: '/transparency/' },
         { label: 'Verify', path: '/verify/' },
         { label: 'About', path: '/health/#about' },
+      ],
+    },
+    '/leaderboards/': {
+      avatar: '🏆', tagline: 'RANKED · EARNED · PROVEN',
+      primary: [
+        { label: 'Home', path: '/' },
+        { label: 'Leaderboards', path: '/leaderboards/' },
+        { label: 'Mole Hub', path: '/mole-hub/' },
+        { label: 'Quiz', path: '/quiz/' },
+        { label: 'Faucet', path: '/faucet/' },
+      ],
+    },
+    '/verify/': {
+      avatar: '🔗', tagline: 'VERIFY · LINK · TRUST',
+      accent: ['rgba(95,175,230,.55)', 'rgba(35,95,150,.85)', '#5fb8e6'],
+      primary: [
+        { label: 'Home', path: '/' },
+        { label: 'The Mole Hub', path: '/mole-hub/' },
+        { label: 'Quiz', path: '/quiz/' },
+        { label: 'Faucet', path: '/faucet/' },
+        { label: 'About', path: '/#what' },
+      ],
+    },
+    '/verify/profile.html': {
+      avatar: '📊', tagline: 'DASHBOARD · TRACK · GROW',
+      primary: [
+        { label: 'Home', path: '/' },
+        { label: 'The Mole Hub', path: '/mole-hub/' },
+        { label: 'Quiz', path: '/quiz/' },
+        { label: 'Faucet', path: '/faucet/' },
+      ],
+    },
+    '/winlew-forge/': {
+      avatar: '⚒️', tagline: 'FORGE · BUILD · CREATE',
+      primary: [
+        { label: 'Home', path: '/' },
+        { label: 'Forge', path: '/winlew-forge/' },
+        { label: 'Modules', path: '/modules/' },
+        { label: 'Discord Bots', path: '/discord-bots/' },
+        { label: 'About', path: '/#what' },
       ],
     },
   };
@@ -137,6 +181,7 @@
         { label: 'The Mole Hub', path: '/mole-hub/' },
         { label: 'Quiz', path: '/quiz/' },
         { label: 'Faucet', path: '/faucet/' },
+        { label: 'Leaderboards', path: '/leaderboards/' },
         { label: 'Community Events', path: '/events/' },
       ],
     },
@@ -168,12 +213,24 @@
       ],
     },
     {
+      // 2026-07-17: was missing 8 of the 12 real policy pages that exist
+      // under discord-bots/ (only the generic pair + Mole Guard's were
+      // listed) — every bot's Terms/Privacy is already linked from its own
+      // card on /discord-bots/index.html; this menu just hadn't caught up.
       title: 'Policies',
       items: [
         { label: 'Terms of Service', path: '/discord-bots/terms.html' },
         { label: 'Privacy Policy', path: '/discord-bots/privacy.html' },
         { label: 'The Mole Guard Terms', path: '/discord-bots/terms-mole.html' },
         { label: 'The Mole Guard Privacy', path: '/discord-bots/privacy-mole.html' },
+        { label: 'WinLEW Utility Bot Terms', path: '/discord-bots/terms-utility.html' },
+        { label: 'WinLEW Utility Bot Privacy', path: '/discord-bots/privacy-utility.html' },
+        { label: 'WinLEW Watch Dog Terms', path: '/discord-bots/terms-watchdog.html' },
+        { label: 'WinLEW Watch Dog Privacy', path: '/discord-bots/privacy-watchdog.html' },
+        { label: 'GeoHackers Terms', path: '/discord-bots/terms-geohackers.html' },
+        { label: 'GeoHackers Privacy', path: '/discord-bots/privacy-geohackers.html' },
+        { label: 'GeoAgora Terms', path: '/discord-bots/terms-geoagora.html' },
+        { label: 'GeoAgora Privacy', path: '/discord-bots/privacy-geoagora.html' },
       ],
     },
   ];
@@ -302,6 +359,14 @@
     avatar.className = 'navAvatar';
     avatar.setAttribute('aria-hidden', 'true');
     avatar.textContent = identity.avatar;
+    // Per-page accent (2026-07-18 Color System pass) — a [c1, c2, taglineColor]
+    // triple for nav.css's --avatar-c1/--avatar-c2/--tagline-c custom
+    // properties. Pages without an `accent` keep nav.css's own defaults
+    // (the original uniform amber, on both the avatar and the tagline).
+    if (identity.accent) {
+      avatar.style.setProperty('--avatar-c1', identity.accent[0]);
+      avatar.style.setProperty('--avatar-c2', identity.accent[1]);
+    }
 
     const stack = document.createElement('span');
     stack.className = 'navBrandStack';
@@ -311,11 +376,29 @@
     const tagline = document.createElement('span');
     tagline.className = 'navTagline';
     tagline.textContent = identity.tagline;
+    if (identity.accent && identity.accent[2]) tagline.style.setProperty('--tagline-c', identity.accent[2]);
     stack.append(wordmark, tagline);
 
     brand.textContent = '';
     brand.classList.add('navBrandWithAvatar');
     brand.append(avatar, stack);
+  }
+
+  // Falls back to a parent section's identity for pages nested under it
+  // that have no exact entry of their own (e.g. /governance/submit/,
+  // /modules/core-infrastructure.html, every /discord-bots/*.html policy
+  // page) — so a whole section's sub-pages inherit its avatar/tagline/
+  // accent/primary-row automatically, without listing each one here.
+  // Never matches '/' as a prefix (every path "starts with" that) — only
+  // directory-style keys actually meant to be a section root.
+  function findParentIdentity(here) {
+    let best = null;
+    for (const key of Object.keys(NAV_PAGE_IDENTITY)) {
+      if (key === '/' || !key.endsWith('/')) continue;
+      if (here === key || !here.startsWith(key)) continue;
+      if (!best || key.length > best.length) best = key;
+    }
+    return best ? NAV_PAGE_IDENTITY[best] : null;
   }
 
   function buildTwoLevelNav(nav) {
@@ -349,7 +432,7 @@
       return;
     }
 
-    const identity = NAV_PAGE_IDENTITY[here];
+    const identity = NAV_PAGE_IDENTITY[here] || findParentIdentity(here);
 
     // Primary row: short, always-visible-on-desktop set. Pages with their
     // own NAV_PAGE_IDENTITY entry get a tailored row (their own section

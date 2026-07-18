@@ -3,7 +3,7 @@
 // which resolves identity server-side from the session — this file never
 // sends a wallet address or claims eligibility itself. Submitting creates
 // a reviewable draft only; nothing here can publish or activate a vote.
-const { hubApiFetch, getAuth } = window.WinLEWAuth;
+const { hubApiFetch, getAuth, walletLogin, setConnectedUi, getCachedWallet, refreshWalletBalance } = window.WinLEWAuth;
 
 function esc(value) {
   return String(value ?? '')
@@ -229,3 +229,12 @@ document.addEventListener('DOMContentLoaded', async () => {
   }
   await loadMyDrafts();
 });
+
+function wireNavWalletConnect() {
+  document.getElementById('navWalletConnect')?.addEventListener('click', (e) => {
+    walletLogin({ triggerBtn: e.currentTarget, onSuccess: () => window.location.reload() });
+  });
+  if (getAuth().session) setConnectedUi(getCachedWallet() || 'connected');
+  refreshWalletBalance();
+}
+document.addEventListener('DOMContentLoaded', wireNavWalletConnect);

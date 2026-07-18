@@ -16,6 +16,15 @@ Searched `docs/`, `src/quiz/`, and `src/mole/*.js` for any existing tournament/g
 
 Nothing else qualified. No verified quiz tournament, AMA, community meetup, sponsored trivia session, or hackathon has evidence in this repository or in the supplied project records. **These are not invented here.** No fake events were added to make the calendar look busier — the honest state of `/events/` on launch is two real completed events, an empty "upcoming" section with a clear explanation, and full infrastructure ready for the next real event whenever one happens.
 
+**Update, 2026-07-16:** a second Raydium WinLEW/SOL farm (`raydium-farm-2025-2`, farm ID `3ew3rB5UTgDNxuLNGm1Bvb4krBscBMzJjptvYbA8R8d7`) was found — a 90-day program run back-to-back after the first (2025-06-16 → 2025-09-14, immediately following the first farm's 2025-03-10 → 2025-06-08). Both farms are now `completed` events; the second one's dates and reward figures are independently verified (Raydium API + the owner's own wallet screenshot), not owner-supplied-only like the first. See `docs/sponsors-and-partners.md` §7 for the full reward-total cross-check.
+
+**Update, 2026-07-17:** two real, currently-`upcoming` (not-yet-triggered) giveaways were found, both milestone-conditional rather than date-scheduled:
+
+1. **`leweveryonewin-500-follower-giveaway`** — @LetEveryOneWin's pinned March 29, 2025 announcement: 1,000,000 WinLEW to one random follower once the account hits 500 followers. Checked, not assumed: the account had 66 followers as of 2026-07-17 (independently confirmed via a live fetch of the account's own profile page, which matched the owner's separately-supplied figure exactly) — the milestone has not been reached, so this is correctly `upcoming`, not `completed`.
+2. **`winlewtoken-holder-milestone-giveaways`** — @WinLewToken's pinned May 3, 2025 announcement: a giveaway at 100 holders, then another at 500 holders. The token had 65 holders as of 2026-07-17 (owner-supplied only — Solscan's holder-count page returned HTTP 403 to automated access this session, so unlike the follower count above, this figure was not independently cross-checked). Neither milestone has been reached.
+
+Both are modeled with `startIso: null` (no scheduled date exists — `classifyEventBucket()` already handles this correctly, bucketing a no-`startIso` record as "upcoming" rather than forcing a fake date onto a milestone-conditional giveaway). Whoever next edits `src/mole/eventsData.js` should update these two records' `status`/`results` once (if) either milestone is actually reached — do not mark either `completed` before that happens, per the same evidence rule every other record here already follows.
+
 ## Event model
 
 `src/mole/eventsData.js` exports:

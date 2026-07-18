@@ -139,19 +139,21 @@ describe('platform-stats: buildPlatformComparison', () => {
   });
 });
 
-describe('platform-stats: tiers (easy/medium/hard/sponsor)', () => {
-  test('emptyTierStats has exactly the four tiers, each a zeroed bucket', () => {
+describe('platform-stats: tiers (easy/medium/hard/sponsor/sponsor-xyo/sponsor-winlew)', () => {
+  test('emptyTierStats has exactly the six tiers (sponsor-xyo/sponsor-winlew added 2026-07-18 for the per-sponsor tile split), each a zeroed bucket', () => {
     const stats = platformStats.emptyTierStats();
-    assert.deepEqual(Object.keys(stats).sort(), ['easy', 'hard', 'medium', 'sponsor']);
+    assert.deepEqual(Object.keys(stats).sort(), ['easy', 'hard', 'medium', 'sponsor', 'sponsor-winlew', 'sponsor-xyo']);
     for (const tier of platformStats.TIERS) {
       assert.equal(stats[tier].total, 0);
       assert.equal(stats[tier].correct, 0);
     }
   });
 
-  test('normalizeTier accepts the four known tiers (case-insensitive)', () => {
+  test('normalizeTier accepts all six known tiers (case-insensitive)', () => {
     assert.equal(platformStats.normalizeTier('Easy'), 'easy');
     assert.equal(platformStats.normalizeTier('SPONSOR'), 'sponsor');
+    assert.equal(platformStats.normalizeTier('Sponsor-XYO'), 'sponsor-xyo');
+    assert.equal(platformStats.normalizeTier('SPONSOR-WINLEW'), 'sponsor-winlew');
   });
 
   test('normalizeTier rejects anything else', () => {

@@ -95,6 +95,107 @@ export const EVENTS = [
     lastUpdatedIso: "2026-07-16",
   },
   {
+    id: "raydium-farm-2025-2",
+    title: "WinLEW/SOL Raydium Liquidity Farm #2",
+    type: EVENT_TYPES.LIQUIDITY_PROGRAM,
+    status: EVENT_STATUSES.COMPLETED,
+    startIso: "2025-06-16T00:00:00Z",
+    endIso: "2025-09-14T00:00:00Z",
+    timezone: "UTC",
+    host: "WinLEW",
+    partnerId: null,
+    description:
+      "A second 90-day WinLEW/SOL LP staking farm on Raydium, run back-to-back after the first farm program ended. LP providers earned ordinary pool trading fees, and staking LP tokens in the farm additionally shared a scheduled WinLEW reward pool.",
+    eligibility: "Anyone who provided WinLEW/SOL liquidity and staked the resulting LP tokens in the farm.",
+    rewards: "Weekly rewards 233,333.0496 WinLEW, total rewards ~2,999,996.35 WinLEW over the 90-day duration — independently confirmed via Raydium's public API and the project owner's own wallet portfolio screenshot (matches the existing ecosystem-support record in src/mole/partnersData.js, id: raydium-farm-2).",
+    rules: "Standard Raydium farm mechanics — reward accrual proportional to staked LP share, for the program's fixed 90-day window.",
+    participationUrl: null,
+    evidence: [
+      { label: "Raydium farm", url: "https://raydium.io/farms/?farmId=3ew3rB5UTgDNxuLNGm1Bvb4krBscBMzJjptvYbA8R8d7" },
+    ],
+    results: {
+      summary: "Program concluded on schedule at the end of its 90-day window.",
+      standingsUrl: null,
+      winners: null,
+      payoutStatus: "not-applicable",
+    },
+    quizTournament: null,
+    lastUpdatedIso: "2026-07-16",
+  },
+  {
+    // Added 2026-07-17. Milestone-conditional, not date-scheduled — no
+    // startIso, so classifyEventBucket() correctly buckets this as
+    // "upcoming" ("announced but no date set yet") rather than forcing a
+    // fake date. Follower count independently cross-checked this session
+    // (WebFetch of the account's live profile page returned 66, matching
+    // the owner's own supplied figure exactly) — a stronger evidence tier
+    // than most entries here, worth noting rather than flattening to the
+    // same "owner-supplied" label used below for the holder-count entry.
+    id: "leweveryonewin-500-follower-giveaway",
+    title: "500-Follower Giveaway — 1,000,000 WinLEW",
+    type: EVENT_TYPES.GIVEAWAY,
+    status: EVENT_STATUSES.UPCOMING,
+    startIso: null,
+    endIso: null,
+    timezone: "UTC",
+    host: "WinLEW",
+    partnerId: null,
+    description:
+      "Announced via the official @LetEveryOneWin X account: when the account reaches 500 followers, one randomly selected follower will receive 1,000,000 WinLEW. As of this writing (2026-07-17), the account has 66 followers — independently confirmed by fetching the account's live profile page, matching the owner's own supplied figure. This giveaway has not yet triggered.",
+    eligibility: "Followers of @LetEveryOneWin at the time the account reaches 500 followers — the exact selection method was not specified in the original announcement.",
+    rewards: "1,000,000 WinLEW to one randomly selected follower, per the original announcement.",
+    rules: "Triggers when @LetEveryOneWin reaches 500 followers — a follower-count milestone, not a scheduled date. No fixed start/end time exists to record.",
+    participationUrl: "https://x.com/LetEveryOneWin",
+    evidence: [
+      { label: "Giveaway announcement (X, March 29, 2025)", url: "https://x.com/LetEveryOneWin/status/1906124922298196250" },
+    ],
+    results: {
+      summary: "Not yet triggered — the account has not reached 500 followers (66 as of 2026-07-17).",
+      standingsUrl: null,
+      winners: null,
+      payoutStatus: "not-applicable",
+    },
+    quizTournament: null,
+    lastUpdatedIso: "2026-07-17",
+  },
+  {
+    // Added 2026-07-17. Same milestone-conditional shape as the entry
+    // above. @WinLewToken is also the wallet behind the X/Twitter faucet —
+    // see the "X (Twitter) Faucet Reserve" component on /transparency/
+    // (relabeled this session) — same account, two different roles
+    // (giveaway host here, faucet reserve there), not duplicated data.
+    // Holder count is owner-supplied only: Solscan's holder-count page
+    // returned HTTP 403 to automated fetches this session and RugCheck's
+    // page didn't expose the figure either, so unlike the follower count
+    // above this was NOT independently cross-checked — stated plainly.
+    id: "winlewtoken-holder-milestone-giveaways",
+    title: "Holder-Milestone Giveaways — 100 Holders, Then 500 Holders",
+    type: EVENT_TYPES.GIVEAWAY,
+    status: EVENT_STATUSES.UPCOMING,
+    startIso: null,
+    endIso: null,
+    timezone: "UTC",
+    host: "WinLEW",
+    partnerId: null,
+    description:
+      "Announced via the @WinLewToken X account: a #WinLewGiveaway is planned when the WinLEW token reaches 100 holders, with a further giveaway planned at 500 holders. As of this writing (2026-07-17), the token has 65 holders (owner-supplied — not independently re-verified this session; Solscan's holder-count page blocked automated access). Neither milestone has triggered yet.",
+    eligibility: "Not fully specified in the original announcement beyond following @WinLewToken and @LetEveryOneWin.",
+    rewards: "Not specified in the original announcement — amount to be determined when each milestone is reached.",
+    rules: "Two-stage: triggers first at 100 holders, then again at 500 holders — a holder-count milestone, not a scheduled date. No fixed start/end time exists to record.",
+    participationUrl: "https://x.com/WinLewToken",
+    evidence: [
+      { label: "Giveaway announcement (X, May 3, 2025)", url: "https://x.com/WinLewToken/status/1918847633944158308" },
+    ],
+    results: {
+      summary: "Not yet triggered — the token has not reached 100 holders (65 as of 2026-07-17, owner-supplied).",
+      standingsUrl: null,
+      winners: null,
+      payoutStatus: "not-applicable",
+    },
+    quizTournament: null,
+    lastUpdatedIso: "2026-07-17",
+  },
+  {
     id: "2brz-partnership-announcement-2025",
     title: "2BRZ / 2 Brotherz Community Partnership Announcement",
     type: EVENT_TYPES.PARTNERSHIP_EVENT,

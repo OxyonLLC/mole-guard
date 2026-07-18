@@ -8,6 +8,7 @@ const DB_FILE = path.join(DATA_DIR, 'db.json');
 const LOCK_FILE = `${DB_FILE}.lock`;
 
 const DEFAULT_CYCLE_LENGTH_DAYS = 91;
+const DEFAULT_CYCLE_PREFIX = 'C';
 const DAY_MS = 24 * 60 * 60 * 1000;
 
 function readPositiveNumberEnv(...keys) {
@@ -52,6 +53,8 @@ function normalizeDb(db) {
     db.meta = {
       cycleEpochMs: Date.now(),
       cycleLengthDays: DEFAULT_CYCLE_LENGTH_DAYS,
+      cyclePrefix: DEFAULT_CYCLE_PREFIX,
+      cycleSchemeHistory: [],
       closedCycles: [],
       wasConfigured: false,
     };
@@ -61,6 +64,11 @@ function normalizeDb(db) {
   if (!db.meta.closedCycles) db.meta.closedCycles = [];
   if (!db.meta.cycleLengthDays) db.meta.cycleLengthDays = DEFAULT_CYCLE_LENGTH_DAYS;
   if (!db.meta.cycleEpochMs) db.meta.cycleEpochMs = Date.now();
+  // Added 2026-07-18 for the quarterly->monthly cycle-cadence switch — every
+  // cycle ID before this field existed was implicitly "C" (91-day), so that's
+  // the correct, backward-compatible default rather than inventing a new one.
+  if (!db.meta.cyclePrefix) db.meta.cyclePrefix = DEFAULT_CYCLE_PREFIX;
+  if (!db.meta.cycleSchemeHistory) db.meta.cycleSchemeHistory = [];
   return db;
 }
 
@@ -169,22 +177,33 @@ function getCycleConfig(db) {
   return {
     cycleEpochMs: db.meta.cycleEpochMs,
     cycleLengthDays: db.meta.cycleLengthDays || DEFAULT_CYCLE_LENGTH_DAYS,
+    cyclePrefix: db.meta.cyclePrefix || DEFAULT_CYCLE_PREFIX,
   };
 }
 
-function computeCycle(nowMs, epochMs, lengthDays) {
+// `prefix` added 2026-07-18 for the quarterly->monthly cadence switch —
+// defaults to the original 'C' so every pre-existing call site (and any
+// caller that never passes it) behaves exactly as before. A cycle's own id
+// is a pure function of (epoch, length, prefix, now) — there is no
+// historical-scheme resolver here by design: switchToMonthlyCycles() below
+// closes out the LAST cycle under the old scheme before ever changing
+// db.meta's active epoch/length/prefix, so this function only ever needs to
+// know about "the current active scheme," never "what scheme applied on
+// some past date." Old, already-closed cycle records keep their own stored
+// id/startMs/endMs regardless of what the active scheme becomes later.
+function computeCycle(nowMs, epochMs, lengthDays, prefix = DEFAULT_CYCLE_PREFIX) {
   const lengthMs = lengthDays * DAY_MS;
   const idx = Math.floor((nowMs - epochMs) / lengthMs);
   const startMs = epochMs + idx * lengthMs;
   const endMs = startMs + lengthMs;
-  const id = `C${idx + 1}`;
+  const id = `${prefix}${idx + 1}`;
   return { id, index: idx, startMs, endMs, lengthMs };
 }
 
 function getCurrentCycle() {
   const db = readDb();
-  const { cycleEpochMs, cycleLengthDays } = getCycleConfig(db);
-  return computeCycle(Date.now(), cycleEpochMs, cycleLengthDays);
+  const { cycleEpochMs, cycleLengthDays, cyclePrefix } = getCycleConfig(db);
+  return computeCycle(Date.now(), cycleEpochMs, cycleLengthDays, cyclePrefix);
 }
 
 function setCycleEpochIfEmpty(epochMs, lengthDays) {
@@ -377,19 +396,25 @@ function buildRedemptionBase({ userId, amount, kind, cycleId = null, cycleStartM
 
 function closeCycle(cycleId) {
   return mutateDb((db) => {
-    const { cycleEpochMs, cycleLengthDays } = getCycleConfig(db);
+    const { cycleEpochMs, cycleLengthDays, cyclePrefix } = getCycleConfig(db);
 
     const now = Date.now();
-    const cur = computeCycle(now, cycleEpochMs, cycleLengthDays);
+    const cur = computeCycle(now, cycleEpochMs, cycleLengthDays, cyclePrefix);
 
     let idx = cur.index;
-    if (cycleId && /^C\d+$/i.test(cycleId)) {
-      idx = Math.max(0, parseInt(cycleId.slice(1), 10) - 1);
+    // Only recognizes the CURRENT active scheme's prefix — closing an id from
+    // a retired scheme (e.g. passing a "C" id after the switch to "M") isn't
+    // supported here by design; that cycle was already closed as part of the
+    // switch itself (see switchToMonthlyCycles()), so there's nothing left to
+    // close under the old scheme.
+    const idPattern = new RegExp(`^${cyclePrefix}\\d+$`, 'i');
+    if (cycleId && idPattern.test(cycleId)) {
+      idx = Math.max(0, parseInt(cycleId.slice(cyclePrefix.length), 10) - 1);
     }
     const lengthMs = cycleCycleLengthMs(cycleLengthDays);
     const startMs = cycleEpochMs + idx * lengthMs;
     const endMs = startMs + lengthMs;
-    const id = `C${idx + 1}`;
+    const id = `${cyclePrefix}${idx + 1}`;
 
     if (db.meta.closedCycles.some(c => c.id === id)) {
       return { ok: false, error: `Cycle ${id} is already closed.` };
@@ -415,6 +440,90 @@ function closeCycle(cycleId) {
     db.meta.closedCycles.push({ id, startMs, endMs, closedMs: Date.now() });
     return { ok: true, id, startMs, endMs, createdCount };
   });
+}
+
+/**
+ * One-time cadence switch (added 2026-07-18, per the project owner's own
+ * request — the 91-day wait was discouraging participation). Two steps, not
+ * one atomic mutateDb, deliberately:
+ *
+ *   1. Close out the LAST cycle under the OLD scheme (reuses closeCycle() —
+ *      the exact same settlement logic /cycleclose already uses, so there is
+ *      no second payout-settlement implementation). If it's already closed
+ *      (e.g. a maintainer ran /cycleclose manually first), that's fine, not
+ *      an error — the goal ("current activity is settled before the switch")
+ *      is already satisfied either way.
+ *   2. Flip db.meta to the NEW scheme (new prefix, epoch = now, new length)
+ *      in a fresh mutateDb, and append an entry to cycleSchemeHistory —
+ *      a permanent, readable record of exactly when and why cycle numbering
+ *      changed, so a future reader (human or code) never has to guess why
+ *      "C7" is immediately followed by "M1" instead of "C8".
+ *
+ * The new prefix must differ from every prefix ever used before — this is
+ * checked directly against cycleSchemeHistory (plus the original default),
+ * not assumed, so a second switch later (e.g. to weekly) can never silently
+ * collide with "M" cycle ids the way reusing "C" would have collided here.
+ * Old "C"-prefixed closedCycles/redemptions records are never touched,
+ * renumbered, or deleted — they remain the permanent historical record of
+ * the quarterly era, exactly as they were before the switch.
+ */
+function switchCycleCadence({ lengthDays, prefix, reason = null } = {}) {
+  if (!Number.isFinite(lengthDays) || lengthDays <= 0) {
+    return { ok: false, error: 'invalid_length_days' };
+  }
+  const newPrefix = String(prefix || '').trim();
+  if (!/^[A-Za-z]{1,4}$/.test(newPrefix)) {
+    return { ok: false, error: 'invalid_prefix' };
+  }
+
+  const before = readDb();
+  const usedPrefixes = new Set([
+    DEFAULT_CYCLE_PREFIX,
+    before.meta.cyclePrefix || DEFAULT_CYCLE_PREFIX,
+    ...(before.meta.cycleSchemeHistory || []).map((h) => h.prefix),
+  ]);
+  if (usedPrefixes.has(newPrefix)) {
+    return { ok: false, error: `prefix_already_used:${newPrefix}` };
+  }
+
+  const cur = getCurrentCycle();
+  const closeResult = closeCycle(cur.id);
+  // "already closed" is a benign outcome here (see doc comment above) — any
+  // OTHER close failure should stop the switch rather than silently proceed
+  // with an unsettled cycle.
+  if (!closeResult.ok && !/already closed/i.test(closeResult.error || '')) {
+    return { ok: false, error: closeResult.error, stage: 'close_previous_cycle' };
+  }
+
+  const switchedAtMs = Date.now();
+  const oldScheme = mutateDb((db) => {
+    const old = {
+      prefix: db.meta.cyclePrefix || DEFAULT_CYCLE_PREFIX,
+      epochMs: db.meta.cycleEpochMs,
+      lengthDays: db.meta.cycleLengthDays || DEFAULT_CYCLE_LENGTH_DAYS,
+    };
+    db.meta.cyclePrefix = newPrefix;
+    db.meta.cycleEpochMs = switchedAtMs;
+    db.meta.cycleLengthDays = lengthDays;
+    db.meta.cycleSchemeHistory.push({
+      prefix: newPrefix,
+      lengthDays,
+      startedAtMs: switchedAtMs,
+      previousPrefix: old.prefix,
+      previousLengthDays: old.lengthDays,
+      reason: reason ? String(reason).slice(0, 300) : null,
+    });
+    return old;
+  });
+
+  const firstNewCycle = computeCycle(switchedAtMs, switchedAtMs, lengthDays, newPrefix);
+  return {
+    ok: true,
+    closedPreviousCycle: closeResult.ok ? closeResult : { id: cur.id, alreadyClosed: true },
+    previousScheme: oldScheme,
+    newScheme: { prefix: newPrefix, lengthDays, epochMs: switchedAtMs },
+    firstNewCycleId: firstNewCycle.id,
+  };
 }
 
 function cycleCycleLengthMs(cycleLengthDays) {
@@ -480,7 +589,7 @@ function addPoints(userId, amount, cycleIdOverride = null) {
     db.users[userId].questionWins += 1;
     db.users[userId].regularQuestionWins += 1;
 
-    const cycleId = cycleIdOverride || computeCycle(Date.now(), db.meta.cycleEpochMs, db.meta.cycleLengthDays || DEFAULT_CYCLE_LENGTH_DAYS).id;
+    const cycleId = cycleIdOverride || computeCycle(Date.now(), db.meta.cycleEpochMs, db.meta.cycleLengthDays || DEFAULT_CYCLE_LENGTH_DAYS, db.meta.cyclePrefix || DEFAULT_CYCLE_PREFIX).id;
     addCyclePoints(db, userId, cycleId, amount);
     db.users[userId].cycleQuestions[cycleId] = Number(db.users[userId].cycleQuestions[cycleId] || 0) + 1;
 
@@ -499,7 +608,7 @@ function addSponsorPoints(userId, sponsor, amount, cycleIdOverride = null) {
     const key = sponsor.toLowerCase();
     db.users[userId].sponsor[key] = (db.users[userId].sponsor[key] || 0) + amount;
 
-    const cycleId = cycleIdOverride || computeCycle(Date.now(), db.meta.cycleEpochMs, db.meta.cycleLengthDays || DEFAULT_CYCLE_LENGTH_DAYS).id;
+    const cycleId = cycleIdOverride || computeCycle(Date.now(), db.meta.cycleEpochMs, db.meta.cycleLengthDays || DEFAULT_CYCLE_LENGTH_DAYS, db.meta.cyclePrefix || DEFAULT_CYCLE_PREFIX).id;
     addCyclePoints(db, userId, cycleId, amount);
     db.users[userId].cycleQuestions[cycleId] = Number(db.users[userId].cycleQuestions[cycleId] || 0) + 1;
 
@@ -888,7 +997,7 @@ module.exports = {
   topUsers, topSponsorUsers, listRedemptions,
   listPendingRedemptions, listFailedRedemptions, markRedemptionPaidById, rejectRedemptionById,
   getCurrentCycle, setCycleEpochIfEmpty, getUserCyclePoints, topCycleUsers, getUserRank,
-  closeCycle, listCyclePayouts, summarizeCyclePayouts, getPayoutRate, estimateWinlewForPoints,
+  closeCycle, switchCycleCadence, listCyclePayouts, summarizeCyclePayouts, getPayoutRate, estimateWinlewForPoints,
   getCycleOutstandingPoints: (userId, cycleId) => {
     const db = readDb();
     return getCycleOutstandingPoints(db, userId, cycleId);

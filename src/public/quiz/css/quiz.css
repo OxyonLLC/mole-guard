@@ -65,6 +65,15 @@
 .tierName { font-weight: 900; font-size: 15px; }
 .tierStat { font-size: 12px; opacity: 0.75; }
 
+/* Sponsor sub-tile group (added 2026-07-18) — spans the full tier grid width
+   so "pick a sponsor" reads as its own step, distinct from the Hard/Medium/
+   Easy difficulty tiles below it. */
+.sponsorTileGroup { grid-column: 1 / -1; }
+.sponsorTileLabel { font-weight: 900; font-size: 15px; }
+.sponsorTileRow { display: flex; gap: 8px; flex-wrap: wrap; }
+.sponsorSubTile { flex: 1 1 120px; padding: 12px 14px; gap: 4px; }
+.sponsorSubTile .tierName { font-size: 14px; }
+
 /* Web-play quiz card */
 .qTimerBar { height: 6px; border-radius: 999px; background: rgba(255,255,255,0.1); overflow: hidden; margin-bottom: 12px; }
 .qTimerFill { height: 100%; width: 100%; background: linear-gradient(90deg, #7c5cff, #55f0a5); transition: width 1s linear; }

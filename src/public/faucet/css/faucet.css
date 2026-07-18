@@ -58,3 +58,30 @@
 .claimStateArea a { color: inherit; text-decoration: underline; }
 
 #claimBtn:disabled { opacity: 0.5; cursor: not-allowed; }
+
+/* Distribution stats + claim history (added 2026-07-18) — same .tabRow/
+   .lbTable pattern quiz/css/quiz.css already uses for its Web vs Discord
+   section, so the two pages read as one visual system. Relies on .pill
+   already having a real base style from mole-hub/css/styles.css (unlike the
+   premium.css pages elsewhere on the site, where bare .pill has no style at
+   all and needs its own fix — not a problem here). */
+.tabRow { display: flex; gap: 8px; flex-wrap: wrap; }
+.platformTab { cursor: pointer; opacity: 0.7; }
+.platformTab.active { opacity: 1; }
+
+.lbWrap { overflow-x: auto; margin-top: 14px; }
+.lbTable { width: 100%; border-collapse: collapse; font-size: 14px; }
+.lbTable th, .lbTable td {
+  text-align: left; padding: 8px 10px; border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+  white-space: nowrap;
+}
+.lbTable th { font-size: 12px; text-transform: uppercase; letter-spacing: 0.4px; opacity: 0.7; }
+.lbTable td.num, .lbTable th.num { text-align: right; font-variant-numeric: tabular-nums; }
+
+.sourceTag {
+  display: inline-flex; align-items: center; gap: 4px; padding: 2px 8px;
+  border-radius: 999px; font-size: 11px; font-weight: 800;
+  border: 1px solid rgba(255, 255, 255, 0.14); background: rgba(255, 255, 255, 0.05);
+}
+.sourceTag.web { color: #86b8ff; border-color: rgba(85, 150, 240, 0.3); background: rgba(85, 150, 240, 0.12); }
+.sourceTag.discord { color: #c7b1ff; border-color: rgba(124, 92, 255, 0.3); background: rgba(124, 92, 255, 0.12); }

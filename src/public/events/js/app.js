@@ -2,7 +2,7 @@
 // what the backend returns. Bucketing (upcoming/live/completed/cancelled)
 // comes from the server's classifyEventBucket() (src/mole/eventsData.js),
 // never recomputed or guessed on the frontend.
-const { hubApiFetch } = window.WinLEWAuth;
+const { hubApiFetch, walletLogin, setConnectedUi, getAuth, getCachedWallet, refreshWalletBalance } = window.WinLEWAuth;
 
 function esc(value) {
   return String(value ?? '')
@@ -147,3 +147,12 @@ document.addEventListener('DOMContentLoaded', () => {
   });
   loadEventsStatus();
 });
+
+function wireNavWalletConnect() {
+  document.getElementById('navWalletConnect')?.addEventListener('click', (e) => {
+    walletLogin({ triggerBtn: e.currentTarget, onSuccess: () => window.location.reload() });
+  });
+  if (getAuth().session) setConnectedUi(getCachedWallet() || 'connected');
+  refreshWalletBalance();
+}
+document.addEventListener('DOMContentLoaded', wireNavWalletConnect);

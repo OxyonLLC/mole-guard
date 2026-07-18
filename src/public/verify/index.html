@@ -45,16 +45,10 @@
       border-bottom:1px solid rgba(255,255,255,.08);
     }
     .navInner{
-      max-width:var(--max);margin:0 auto;padding:14px 22px;
+      max-width:2000px;margin:0 auto;padding:14px 32px;
       display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;
     }
-    .brandMark{display:flex;gap:10px;align-items:center;text-decoration:none;font-weight:950}
-    .chip{
-      font-size:12px;padding:6px 10px;border-radius:999px;
-      background: linear-gradient(90deg, rgba(214,168,102,.18), rgba(125,88,55,.18));
-      border:1px solid var(--line);color:var(--muted);
-    }
-    .glow{text-shadow:0 0 18px rgba(214,168,102,.18)}
+    .navBrand{text-decoration:none;color:var(--text);font-weight:950}
     .navLinks{display:flex;gap:10px;flex-wrap:wrap}
     .pill,.btn{
       display:inline-flex;align-items:center;gap:8px;
@@ -215,16 +209,6 @@
       .heroVisual .walletGrid{grid-template-columns:repeat(2,1fr)}
     }
 
-    /* Below the shared nav's mobile breakpoint (see assets/nav.css), the
-       descriptive tagline chip wrapped onto its own line next to the brand
-       wordmark, pushing this page's nav to ~124px vs ~70-100px elsewhere.
-       Hide the chip and keep just "$WinLEW Verify" so the header stays the
-       same compact height as the rest of the site; the full tagline is
-       still shown on desktop. */
-    @media (max-width: 860px){
-      .brandMark .chip{display:none}
-    }
-
     footer{padding:22px 0 42px;color:var(--muted);font-size:13px}
     code{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}
   </style>
@@ -232,10 +216,7 @@
 <body>
   <div class="nav">
     <div class="navInner">
-      <a class="brandMark" href="/">
-        <span class="chip">Wallet verification • mobile-first</span>
-        <span class="glow">$WinLEW Verify</span>
-      </a>
+      <a class="navBrand" href="/">WinLEW</a>
       <div class="navLinks" id="siteNavLinks">
         <a class="pill" href="/">Home</a>
         <a class="pill" href="/mole-hub/">The Mole Hub</a>
@@ -252,6 +233,8 @@
       </div>
       <div class="navRight">
         <a class="pill navProfile" id="profileNavLink" href="/verify/profile.html">📊 Dashboard</a>
+        <div class="navBalanceChip" aria-label="Your WinLEW balance"><span class="navBalanceIcon">◎</span><span id="navWalletAmount">—</span><span class="navBalanceTicker">LEW</span></div>
+        <button id="navWalletConnect" class="pill" type="button" title="Connect your wallet (links to your Discord-verified wallet)">Connect wallet</button>
         <button class="navToggle" type="button" aria-expanded="false" aria-controls="siteNavLinks" aria-label="Toggle navigation">☰</button>
       </div>
     </div>
@@ -498,6 +481,15 @@
     })();
   </script>
 
+  <script src="/assets/wallet-auth.js"></script>
+  <script>
+    (function () {
+      const { getAuth, setConnectedUi, walletLogin, getCachedWallet, refreshWalletBalance } = window.WinLEWAuth;
+      document.getElementById('navWalletConnect')?.addEventListener('click', (e) => void walletLogin({ triggerBtn: e.currentTarget }));
+      if (getAuth().session) setConnectedUi(getCachedWallet() || 'connected');
+      refreshWalletBalance();
+    })();
+  </script>
   <script src="/verify/link.js"></script>
   <script defer src="/assets/nav.js"></script>
 </body>

@@ -608,8 +608,20 @@
           if (obj.type === 'coin') { const gain = Math.round((10 + Math.min(20, run.combo)) * laneBonus); run.stats.coins += 1; run.score += gain; run.bestCombo = Math.max(run.bestCombo || 0, run.combo || 0); spawnBurst(obj.x, obj.y, '#f8c84e', 7, 0.7); addFloatText(`+${gain}`, obj.x, obj.y - 24, '#f8c84e'); Sound.coin(); }
           if (obj.type === 'worm') { const gain = Math.round((20 + Math.min(24, run.combo)) * laneBonus); run.stats.worms += 1; run.score += gain; run.bestCombo = Math.max(run.bestCombo || 0, run.combo || 0); spawnBurst(obj.x, obj.y, '#80ef7b', 9, 0.75); addFloatText(`WORM +${gain}`, obj.x, obj.y - 24, '#80ef7b'); Sound.coin(); }
           if (obj.type === 'gem') { const gain = Math.round((50 + Math.min(30, run.combo)) * laneBonus); run.stats.gems += 1; run.score += gain; run.bestCombo = Math.max(run.bestCombo || 0, run.combo || 0); spawnBurst(obj.x, obj.y, '#69b7ff', 12, 0.9); addFloatText(`GEM +${gain}`, obj.x, obj.y - 28, '#69b7ff'); Sound.power(); }
-          if (obj.type === 'dash') { run.stats.dashPacks += 1; run.player.dashCooldown = Math.max(0, run.player.dashCooldown - (isMobileLike() ? 2.8 : 2.4)); if (run.player.dashCooldown < 0.12) run.player.dashCooldown = 0; run.score += Math.round(28 * laneBonus); spawnBurst(obj.x, obj.y, '#71d8ff', 14, 0.95); Sound.power(); addFloatText('DASH CHARGE', obj.x, obj.y - 28, '#71d8ff');
-            addLog('Dash charge collected. Cooldown boosted.'); }
+          if (obj.type === 'dash') {
+            // Full reset, not a partial cooldown reduction: two patterns
+            // (charge_dash_gate_forced, late_round_pressure_gate) place a
+            // rock obstacle in the ONLY safe lane, so dashing through it is
+            // not optional — it's the only way to avoid a hit. A partial
+            // reduction left a real gap: a player who'd just dashed shortly
+            // before entering the pattern could still be on cooldown when
+            // they reached the rock, taking an unavoidable hit despite
+            // grabbing the "guaranteed" dash pickup placed there for exactly
+            // that purpose (and costing them the 0-hits Perfect Road/S-grade
+            // bonus through no fault of their own). A full reset guarantees
+            // the pickup actually does what its placement promises.
+            run.stats.dashPacks += 1; run.player.dashCooldown = 0; run.score += Math.round(28 * laneBonus); spawnBurst(obj.x, obj.y, '#71d8ff', 14, 0.95); Sound.power(); addFloatText('DASH CHARGE', obj.x, obj.y - 28, '#71d8ff');
+            addLog('Dash charge collected. Ready to dash.'); }
           if (obj.type === 'heart') { run.stats.hearts += 1; if (run.hearts < run.maxHearts) { run.hearts += 1; addFloatText('+1 HEART', obj.x, obj.y - 28, '#ff7a92');
               addLog(`Heart pickup recovered 1 heart. Hearts ${run.hearts}/${run.maxHearts}.`); } else { run.score += 35; addFloatText('HEART BONUS', obj.x, obj.y - 28, '#ff7a92');
               addLog('Heart pickup converted to bonus score.'); } spawnBurst(obj.x, obj.y, '#ff7a92', 16, 1.0); Sound.win(); }

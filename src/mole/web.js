@@ -32,7 +32,7 @@ import {
 } from "./walletLink.js";
 import { getSplBalance, computeLewcrewFlags, getOwnerTokenSnapshot, getTokenAccountSnapshot, getProgramAccountSnapshot, getMintSnapshot } from "./solana.js";
 import { syncGuildRolesForUser } from "./guildRoles.js";
-import { recordRewardClaim, listRewardClaims, getRewardSummary, getRecentClaimStats, reassignClaims } from "./rewardHistory.js";
+import { recordRewardClaim, listRewardClaims, getRewardSummary, getRecentClaimStats, reassignClaims, getGameLeaderboard, getGamePopularity } from "./rewardHistory.js";
 import { combineProofOfValue, quizSignalsForUser, tierProgress } from "./proofOfValue.js";
 import { computeMilestones } from "./milestones.js";
 import { buildRecentActivity } from "./dashboardActivity.js";
@@ -89,6 +89,8 @@ import {
   getClaimById as getFaucetClaimById,
   getStatusForUser as getFaucetStatusForUser,
   getClaimHistoryForUser,
+  getGlobalFaucetStats,
+  getFaucetLeaderboard,
 } from "../faucet/claimStore.js";
 
 // Web-play question pool: every quiz question tagged with a stable id (hash of
@@ -692,6 +694,43 @@ ${roles.map(r => `• ${r}`).join("\n")}`;
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ content }),
   });
+}
+
+// Governance v1 hardening (2026-07-17 security audit): submission `title`/
+// `category`/`summary` are user-supplied free text, unlike every other
+// interpolated value in this file's webhook messages (Discord user ids,
+// wallet addresses, balances — all server-resolved, never user text). A
+// submitter could otherwise embed "@everyone"/"@here"/a role mention in
+// their own free text and have it actually fire the moment this posts to
+// Discord. `allowed_mentions.parse: []` blocks every mention category by
+// default; `users: [discordUserId]` explicitly re-allows ONLY the one
+// legitimate, system-controlled credit-the-submitter mention below — never
+// anything the free-text fields could inject.
+export async function sendGovernanceSubmissionMessage({ webhookUrl, submission }) {
+  if (!webhookUrl || !isDiscordWebhookUrl(webhookUrl)) return;
+
+  const content = `📝 **New Governance Proposal Submitted**
+👤 <@${submission.discordUserId}>
+🏷️ Category: **${submission.category}**
+📌 ${submission.title}
+
+${submission.summary}
+
+_Submission only — this is a reviewable draft, not a live vote. A maintainer reviews it before anything is published to /governance/._`;
+
+  try {
+    const r = await fetch(webhookUrl, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        content,
+        allowed_mentions: { parse: [], users: [String(submission.discordUserId)] },
+      }),
+    });
+    if (!r.ok) console.warn("[governance] submission webhook failed:", r.status, await r.text().catch(() => ""));
+  } catch (err) {
+    console.warn("[governance] submission webhook failed:", err?.message || err);
+  }
 }
 
 
@@ -1860,6 +1899,26 @@ export async function startWeb() {
   app.get("/api/wallet/challenge", simpleRateLimit({ windowMs: 10_000, max: 25 }), challengeHandler);
   app.post("/api/wallet/challenge", simpleRateLimit({ windowMs: 10_000, max: 25 }), challengeHandler);
 
+  // Lightweight live WinLEW balance for the shared nav's account-area chip
+  // (2026-07-18 design-system unification — every non-arcade page now shows
+  // a "Points or wallet balance" chip, not just Mole Hub/Quiz). Reuses
+  // resolveGovernanceEligibility() with no proposal (a live, non-binding
+  // balance lookup for the session's verified wallet) purely for its
+  // already-existing 60s-per-wallet cache (checkLiveWinlewEligibility) —
+  // no new RPC-calling code, no new cache. Returns balance:null (not 0)
+  // when the wallet isn't verified or the RPC check is temporarily down,
+  // so the client never shows a fabricated "0.00".
+  app.get("/api/wallet/balance", simpleRateLimit({ windowMs: 10_000, max: 40 }), async (req, res) => {
+    const s = getSession(String(req.query.session || ""));
+    if (!s) return res.status(401).json({ ok: false, error: "session_expired" });
+    try {
+      const result = await resolveGovernanceEligibility(s.discordUserId);
+      return res.json({ ok: true, balance: result.balanceCheckOk ? result.balance : null, wallet: result.wallet });
+    } catch (error) {
+      return res.status(500).json({ ok: false, error: error?.message || "wallet_balance_failed" });
+    }
+  });
+
   /**
    * Every valid wallet gets a durable profile and a cycle-length session.
    * Discord verification upgrades the profile to unlock token payouts; it is
@@ -2424,6 +2483,50 @@ app.post("/api/profile/update", simpleRateLimit({ windowMs: 10_000, max: 30 }), 
     }
   });
 
+  // ── Gaming Hub leaderboards (2026-07-19) ────────────────────────────────
+  // Built on src/mole/rewardHistory.js — every game already records a claim
+  // row per reward-boxed round/session (game, discordUserId, payout,
+  // meta.round|level|score). "Web" only: the mini-games don't exist on
+  // Discord yet, so there is no source split to offer here (unlike Quiz/
+  // Faucet). Same masked-name privacy model as Quiz's leaderboard above.
+  const KNOWN_GAME_KEYS = new Set(["rootglide", "burrowblaster", "pacmole", "diglew", "grubdrop"]);
+  app.get("/api/games/leaderboard", simpleRateLimit({ windowMs: 10_000, max: 60 }), async (req, res) => {
+    try {
+      const game = String(req.query.game || "").toLowerCase();
+      if (!KNOWN_GAME_KEYS.has(game)) {
+        return res.status(400).json({ error: "unknown_game" });
+      }
+      const rows = await getGameLeaderboard({ game, limit: req.query.limit });
+      const entries = rows.map((row, i) => ({
+        rank: i + 1,
+        ...quizDisplayName(row.discordUserId),
+        totalEarned: row.totalEarned,
+        topLevel: row.topLevel,
+        topScore: row.topScore,
+        claims: row.claims,
+      }));
+      return res.json({ ok: true, game, entries });
+    } catch (error) {
+      return res.status(500).json({ error: error?.message || "games_leaderboard_failed" });
+    }
+  });
+
+  // Aggregate claim counts per game, across all players — the real signal
+  // behind "most played," used to order the hub's catalog. Cached briefly
+  // since it scans the whole reward-history store on every call.
+  let gamePopularityCache = { at: 0, data: null };
+  app.get("/api/games/popularity", simpleRateLimit({ windowMs: 10_000, max: 60 }), async (_req, res) => {
+    try {
+      const now = Date.now();
+      if (!gamePopularityCache.data || now - gamePopularityCache.at > 60_000) {
+        gamePopularityCache = { at: now, data: await getGamePopularity() };
+      }
+      return res.json({ ok: true, games: gamePopularityCache.data });
+    } catch (error) {
+      return res.status(500).json({ error: error?.message || "games_popularity_failed" });
+    }
+  });
+
   app.get("/api/quiz/compare", simpleRateLimit({ windowMs: 10_000, max: 60 }), (_req, res) => {
     try {
       return res.json({ ok: true, comparison: quizDb.getPlatformComparisonStats() });
@@ -2472,12 +2575,34 @@ app.post("/api/profile/update", simpleRateLimit({ windowMs: 10_000, max: 30 }), 
       address: "zLHYYpKtXFnrwQ52PVxwSU7X87955i14RtgaGsE8SWA",
     },
     {
-      id: "streamflow",
-      label: "Streamflow Lock",
+      // Streamflow's own "Contract ID" for this lock is
+      // EGAWzqjhhXzaHrRv9rcAT1ujaUNmFznUtLyQAciBxTA9 — that's the contract
+      // state account, not the token account. The address below is the
+      // actual escrow token account the contract holds WinLEW in (verified
+      // 2026-07-17 by reading the contract account's raw byte layout and
+      // confirming this pubkey is embedded in it, then confirming its live
+      // balance ~22.07M matches Streamflow's own UI). A full cliff unlock,
+      // not linear vesting — 0% unlocked until Oct 29, 2035.
+      id: "streamflow22m",
+      label: "Streamflow Lock (22M)",
       icon: "🔒",
-      purpose: "Additional supply locked via Streamflow's on-chain vesting contract.",
+      purpose: "Additional supply locked via Streamflow's on-chain vesting contract — full cliff unlock, 0% until Oct 29, 2035. One of two separate Streamflow locks; see also the 7M lock below.",
       kind: "tokenAccount",
       address: "4XnVM4G2xLiKSTfmLeRXTcS1HBnSZPewv1aQcgtpYwv9",
+    },
+    {
+      // Same relationship as the 22M lock above: Streamflow's own "Contract
+      // ID" for this lock is GE75zFkP1cExEtRGDW6BPAQFYtto7sBoxuM73yQzw5V5;
+      // the address below is its actual escrow token account, found and
+      // verified the same way (added 2026-07-17 — this lock was previously
+      // missing from the Transparency Center entirely). Full cliff unlock,
+      // 0% until Oct 29, 2030.
+      id: "streamflow7m",
+      label: "Streamflow Lock (7M)",
+      icon: "🔒",
+      purpose: "A second, separate Streamflow vesting contract — full cliff unlock, 0% until Oct 29, 2030.",
+      kind: "tokenAccount",
+      address: "B4GJSLCH8F5EDXctPynP157FbbF1SbfZ2HsG3bWUYJpz",
     },
     {
       id: "burn",
@@ -2491,18 +2616,30 @@ app.post("/api/profile/update", simpleRateLimit({ windowMs: 10_000, max: 30 }), 
       },
     },
     {
-      id: "faucetReserveWeb",
-      label: "Faucet Reserve",
+      // Corrected 2026-07-17: this wallet does NOT fund website /faucet/
+      // claims — that was a mislabel. It's the wallet behind the @WinLewToken
+      // X/Twitter account (see src/faucet/bot.js's own "WinLewToken Wallet:
+      // Winlew.sol" reply, and the site's own "𝕏 Faucet (@WinLewToken)" link
+      // in src/public/index.html) — a separate program from the website
+      // faucet entirely.
+      id: "xFaucetReserve",
+      label: "X (Twitter) Faucet Reserve",
       icon: "🚰",
-      purpose: "Funds daily website faucet claims (winlew.sol).",
+      purpose: "Funds the separate X/Twitter faucet program run via @WinLewToken (winlew.sol) — not the website's own /faucet/ page. See the Discord & Web Faucet Reserve below for what actually funds /faucet/.",
       kind: "owner",
       address: "GFxz42bib3o6kxmPgK95fMtBxRk16yaTvt5UBwC7EhAp",
     },
     {
-      id: "faucetReserveDiscord",
-      label: "Discord Faucet Reserve",
+      // Corrected 2026-07-17: both the Discord bot AND the website's
+      // /faucet/ payout worker load the same BOT_KEYPAIR_PATH keypair (see
+      // src/faucet/bot.js's BOT_KEYPAIR and src/faucet/payoutExecutor.js's
+      // loadTreasuryKeypair(cfg.botKeypairPath), both reading the identical
+      // env var via src/faucet/config.js) — so this is one shared reserve
+      // for both surfaces, not a Discord-only wallet as previously labeled.
+      id: "faucetReserveDiscordWeb",
+      label: "Discord & Web Faucet Reserve",
       icon: "🚰",
-      purpose: "Funds rewards distributed through the Discord Faucet Bot (diglew.sol) — a separate reserve from the website faucet, documented independently for full transparency. This is also the signer that currently pays out quiz and game rewards.",
+      purpose: "Funds rewards distributed through both the Discord Faucet Bot (diglew.sol) and the website's own /faucet/ page — they share one treasury keypair, not two separate reserves. Currently also the signer that pays out quiz and game rewards.",
       kind: "owner",
       address: "FcEtZqVowuhF2hdysy7qxJYRhu1eNZ8ws2JqHUDmPPjE",
     },
@@ -2634,6 +2771,123 @@ app.post("/api/profile/update", simpleRateLimit({ windowMs: 10_000, max: 30 }), 
       });
     } catch (error) {
       return res.status(500).json({ ok: false, error: error?.message || "partners_status_failed" });
+    }
+  });
+
+  // ── Health / First-Party Route Status ───────────────────────────────────
+  // Backs /health/ — actually probes each first-party route over loopback
+  // rather than assuming "reachable." Self-requests hit this same process
+  // (default bind is 127.0.0.1, see app.listen below), so a route that 404s,
+  // 500s, or hangs shows up honestly instead of the static page's old
+  // hardcoded "100% Reachable" claim.
+  const FIRST_PARTY_ROUTES = [
+    { path: "/verify/", kind: "page" },
+    { path: "/discord-bots/", kind: "page" },
+    { path: "/health/", kind: "page" },
+    // "api" checks go one level deeper than an HTTP 200 — each of these
+    // routes can itself 200 with an internal { ok:false, error } body (e.g.
+    // a failed Solana RPC lookup), so a plain reachability check would miss
+    // that. See the ok/detail parsing below.
+    { path: "/api/transparency/status", kind: "api" },
+    { path: "/api/burn/status", kind: "api" },
+    { path: "/api/partners/status", kind: "api" },
+    { path: "/api/events/status", kind: "api" },
+    { path: "/api/modules/status", kind: "api" },
+  ];
+
+  app.get("/api/health/status", simpleRateLimit({ windowMs: 10_000, max: 30 }), async (_req, res) => {
+    try {
+      const host = process.env.WEB_HOST || process.env.HOST || "127.0.0.1";
+      const routes = await Promise.all(
+        FIRST_PARTY_ROUTES.map(async (route) => {
+          const startedAt = Date.now();
+          const controller = new AbortController();
+          // API checks can involve a live Solana RPC call downstream
+          // (transparency/burn) — give them more room than a static page.
+          const timeout = setTimeout(() => controller.abort(), route.kind === "api" ? 8000 : 3000);
+          try {
+            const r = await fetch(`http://${host}:${cfg.PORT}${route.path}`, { signal: controller.signal });
+            let ok = r.ok;
+            let detail;
+            if (route.kind === "api") {
+              try {
+                const body = await r.json();
+                ok = ok && body?.ok === true;
+                if (!ok && body?.error) detail = body.error;
+              } catch {
+                ok = false;
+                detail = "invalid_json_response";
+              }
+            }
+            return { path: route.path, kind: route.kind, ok, status: r.status, latencyMs: Date.now() - startedAt, detail };
+          } catch (error) {
+            return { path: route.path, kind: route.kind, ok: false, status: null, latencyMs: Date.now() - startedAt, error: error?.message || "request_failed" };
+          } finally {
+            clearTimeout(timeout);
+          }
+        })
+      );
+      return res.json({
+        ok: true,
+        checkedAt: new Date().toISOString(),
+        routes,
+        reachableCount: routes.filter((r) => r.ok).length,
+        totalCount: routes.length,
+      });
+    } catch (error) {
+      return res.status(500).json({ ok: false, error: error?.message || "health_status_failed" });
+    }
+  });
+
+  // ── Discord Bots — Service Reachability (added 2026-07-17) ─────────────
+  // What this does NOT claim, stated up front because it matters: this
+  // checks whether the underlying proxy TARGET (a port on this host) is
+  // reachable and answers an HTTP request at all — it is NOT a Discord
+  // gateway check and cannot confirm a bot is actually connected to
+  // Discord. That signal isn't observable from this process for any of the
+  // 5 bots shown on /discord-bots/ — verified by direct investigation, not
+  // assumed: The Mole Guard's and WinLEW Utility Bot's Discord clients are
+  // local variables inside their own bot processes (src/mole/bot.js,
+  // src/faucet/bot.js), never exported, written to a file, or exposed any
+  // other way this web process could read — so they're deliberately absent
+  // from DISCORD_BOT_SERVICES below rather than given a fake status. Watch
+  // Dog/GeoHackers/GeoAgora at least have a known proxy target to probe.
+  // Any HTTP response at all — including a 404/405 from a route that
+  // doesn't exist on that target — still proves reachability; only a
+  // connection failure or timeout means "not reachable."
+  const DISCORD_BOT_SERVICES = [
+    { id: "watchdog", label: "WinLEW Watch Dog", url: watchdogLocalUrl },
+    { id: "geohackers", label: "GeoHackers", url: geoHackersApiTarget },
+    { id: "geoagora", label: "GeoAgora", url: geoAgoraApiTarget },
+  ];
+
+  async function checkServiceReachable(url, timeoutMs = 3000) {
+    const startedAt = Date.now();
+    const controller = new AbortController();
+    const timeout = setTimeout(() => controller.abort(), timeoutMs);
+    try {
+      const r = await fetch(url, { method: "GET", signal: controller.signal });
+      return { reachable: true, status: r.status, latencyMs: Date.now() - startedAt };
+    } catch (error) {
+      return { reachable: false, status: null, latencyMs: Date.now() - startedAt, error: error?.name === "AbortError" ? "timeout" : "connection_failed" };
+    } finally {
+      clearTimeout(timeout);
+    }
+  }
+
+  app.get("/api/discord-bots/status", simpleRateLimit({ windowMs: 10_000, max: 30 }), async (_req, res) => {
+    try {
+      const services = await Promise.all(
+        DISCORD_BOT_SERVICES.map(async (svc) => ({ id: svc.id, label: svc.label, ...(await checkServiceReachable(svc.url)) }))
+      );
+      return res.json({
+        ok: true,
+        checkedAt: new Date().toISOString(),
+        note: "\"Reachable\" means the underlying service's port answered an HTTP request — it does not confirm the bot is connected to Discord, which isn't observable from this process. The Mole Guard and WinLEW Utility Bot are intentionally absent — there is nothing honest to check for them today.",
+        services,
+      });
+    } catch (error) {
+      return res.status(500).json({ ok: false, error: error?.message || "discord_bots_status_failed" });
     }
   });
 
@@ -2807,6 +3061,12 @@ app.post("/api/profile/update", simpleRateLimit({ windowMs: 10_000, max: 30 }), 
       }
       const result = createSubmission({ discordUserId: s.discordUserId, wallet: verification.wallet, fields: req.body?.fields });
       if (!result.ok) return res.status(400).json({ ok: false, error: result.error, field: result.field, limit: result.limit });
+
+      // Best-effort notification — sendGovernanceSubmissionMessage already
+      // catches its own errors internally, so a webhook outage never fails
+      // the submission itself (the record is already durably written above).
+      sendGovernanceSubmissionMessage({ webhookUrl: cfg.GOVERNANCE_WEBHOOK_URL, submission: result.submission });
+
       return res.json({ ok: true, submission: result.submission });
     } catch (error) {
       return res.status(500).json({ ok: false, error: error?.message || "governance_submission_failed" });
@@ -2990,21 +3250,35 @@ app.post("/api/profile/update", simpleRateLimit({ windowMs: 10_000, max: 30 }), 
       if (requestedLevel && !QUIZ_TIERS.includes(requestedLevel)) {
         return res.status(400).json({ error: "invalid_level" });
       }
+      // Sponsor sub-selection (added 2026-07-18): mirrors Discord's own
+      // `/sponsorquiz sponsor:<xyo|winlew>` option — only meaningful when
+      // level is "sponsor"; ignored otherwise. normalizeSponsorKey() is the
+      // exact same normalizer Discord's /sponsorquiz already uses, so "xyo",
+      // "XYO", and "docs.xyo.network" all resolve identically here too.
+      const requestedSponsor = requestedLevel === "sponsor" && req.body?.sponsor
+        ? quizSponsor.normalizeSponsorKey(req.body.sponsor)
+        : null;
       // Idempotent: hand back the live instance if one is still open FOR THE
-      // SAME TIER the user just picked. A stale instance from a different
-      // tier (left over from switching tiles mid-question) is never returned
-      // — it just expires on its own via sweepQuizInstances; nothing was at
-      // risk since it was never consumed.
+      // SAME TIER (and, for sponsor questions, the SAME sponsor) the user
+      // just picked. A stale instance from a different tier or a different
+      // sponsor (left over from switching tiles mid-question) is never
+      // returned — it just expires on its own via sweepQuizInstances;
+      // nothing was at risk since it was never consumed.
       const active = quizInstances.get(quizActiveByUser.get(userId));
-      if (active && !active.consumed && active.expiresAt > Date.now() && (!requestedLevel || active.level === requestedLevel)) {
-        return res.json({ ok: true, instanceId: active.id, q: active.q, choices: active.choices, points: active.points, level: active.level, expiresAt: active.expiresAt, timeLimitSec: QUIZ_WEB_TTL_SEC, remainingToday });
+      if (
+        active && !active.consumed && active.expiresAt > Date.now() &&
+        (!requestedLevel || active.level === requestedLevel) &&
+        (!requestedSponsor || active.sponsorKey === requestedSponsor)
+      ) {
+        return res.json({ ok: true, instanceId: active.id, q: active.q, choices: active.choices, points: active.points, level: active.level, sponsorKey: active.sponsorKey || null, expiresAt: active.expiresAt, timeLimitSec: QUIZ_WEB_TTL_SEC, remainingToday });
       }
       const cycle = quizDb.getCurrentCycle();
       const answered = new Set(quizDb.getWebAnsweredThisCycle(userId, cycle.id));
       let pool = quizWebPool().filter((item) => !answered.has(item.id));
       if (requestedLevel) pool = pool.filter((item) => item.level === requestedLevel);
+      if (requestedSponsor) pool = pool.filter((item) => item.sponsorKey === requestedSponsor);
       if (!pool.length) {
-        return res.json({ ok: true, done: true, reason: "exhausted", level: requestedLevel || null, remainingToday, capPerDay: QUIZ_WEB_CAP });
+        return res.json({ ok: true, done: true, reason: "exhausted", level: requestedLevel || null, sponsor: requestedSponsor || null, remainingToday, capPerDay: QUIZ_WEB_CAP });
       }
       const pick = pool[Math.floor(Math.random() * pool.length)];
       const shuffled = quizShuffle(pick.raw);
@@ -3016,7 +3290,7 @@ app.post("/api/profile/update", simpleRateLimit({ windowMs: 10_000, max: 30 }), 
       };
       quizInstances.set(id, inst);
       quizActiveByUser.set(userId, id);
-      return res.json({ ok: true, instanceId: id, q: inst.q, choices: inst.choices, points: inst.points, level: inst.level, expiresAt: inst.expiresAt, timeLimitSec: QUIZ_WEB_TTL_SEC, remainingToday });
+      return res.json({ ok: true, instanceId: id, q: inst.q, choices: inst.choices, points: inst.points, level: inst.level, sponsorKey: inst.sponsorKey || null, expiresAt: inst.expiresAt, timeLimitSec: QUIZ_WEB_TTL_SEC, remainingToday });
     } catch (error) {
       return res.status(500).json({ error: error?.message || "quiz_next_failed" });
     }
@@ -3060,6 +3334,14 @@ app.post("/api/profile/update", simpleRateLimit({ windowMs: 10_000, max: 30 }), 
       // same `correct`/`awarded` the player actually saw (expired => false).
       quizDb.recordPlatformAnswer(userId, "web", { correct, points: awarded });
       quizDb.recordTierAnswer(userId, inst.level, { correct, points: awarded });
+      // Also record the sponsor-specific tile's own accuracy (added
+      // 2026-07-18) — the combined "sponsor" bucket above is kept for
+      // continuity with any pre-existing accuracy history, but a player
+      // choosing the XYO or WinLEW tile specifically wants to see THAT
+      // tile's own accuracy, not a blended average across both sponsors.
+      if (inst.level === "sponsor" && (inst.sponsorKey === "xyo" || inst.sponsorKey === "winlew")) {
+        quizDb.recordTierAnswer(userId, `sponsor-${inst.sponsorKey}`, { correct, points: awarded });
+      }
 
       console.log("[quiz-web] answer", JSON.stringify({ userId, questionId: inst.questionId, level: inst.level, correct, expired, awarded }));
       return res.json({ ok: true, correct, expired, awarded, correctIndex: inst.correctIndex, remainingToday: Math.max(0, QUIZ_WEB_CAP - dailyCount) });
@@ -3181,6 +3463,91 @@ app.post("/api/profile/update", simpleRateLimit({ windowMs: 10_000, max: 30 }), 
       });
     } catch (error) {
       return res.status(500).json({ error: error?.message || "faucet_claim_status_failed" });
+    }
+  });
+
+  // Your own past claims — confirmed ones only count toward the total shown
+  // (matches the summary math getRewardSummary/getClaimHistoryForUser
+  // already use elsewhere), oldest-first, capped at 100 for the page (the
+  // Dashboard's own use of this same function requests more; the faucet
+  // page just needs a readable recent history, not a full export).
+  app.get("/api/faucet/history", simpleRateLimit({ windowMs: 10_000, max: 30 }), async (req, res) => {
+    const s = getSession(String(req.query.session || ""));
+    if (!s) return res.status(401).json({ ok: false, error: "session_expired" });
+    try {
+      const history = await getClaimHistoryForUser(s.discordUserId, 100);
+      return res.json({
+        ok: true,
+        summary: {
+          count: history.count,
+          confirmedCount: history.confirmedCount,
+          totalConfirmedAmount: history.totalConfirmedAmount,
+          firstClaimAt: history.firstClaimAt ? new Date(history.firstClaimAt).toISOString() : null,
+          lastConfirmedAt: history.lastConfirmedAt ? new Date(history.lastConfirmedAt).toISOString() : null,
+        },
+        claims: history.claims.map((c) => ({
+          id: c.id,
+          source: c.source,
+          status: c.status,
+          amount: c.amountDisplay,
+          createdAt: new Date(c.createdAt).toISOString(),
+          signature: c.signature || null,
+          explorerUrl: c.signature ? `https://solscan.io/tx/${c.signature}` : null,
+        })),
+      });
+    } catch (error) {
+      return res.status(500).json({ ok: false, error: error?.message || "faucet_history_failed" });
+    }
+  });
+
+  // ── Faucet — global distribution stats (added 2026-07-18) ───────────────
+  // Public, no session required — same "anyone can see the aggregate, only
+  // the account holder sees their own row" boundary the rest of this site
+  // already draws (Burn Center, Transparency, Governance results). Confirmed
+  // claims only, never a projection. 60s cache matches the Burn/Transparency
+  // pattern — this scans the whole confirmed-claims set, not worth doing on
+  // every page load.
+  let _faucetStatsCache = null;
+  const FAUCET_STATS_CACHE_MS = 60_000;
+  app.get("/api/faucet/global-stats", simpleRateLimit({ windowMs: 10_000, max: 30 }), async (_req, res) => {
+    try {
+      if (_faucetStatsCache && Date.now() - _faucetStatsCache.at < FAUCET_STATS_CACHE_MS) {
+        return res.json({ ok: true, ..._faucetStatsCache.data });
+      }
+      const stats = await getGlobalFaucetStats();
+      const data = {
+        generatedAt: new Date().toISOString(),
+        totalConfirmedCount: stats.totalConfirmedCount,
+        totalConfirmedAmount: stats.totalConfirmedAmount,
+        bySource: stats.bySource,
+        firstClaimAt: stats.firstClaimAt ? new Date(stats.firstClaimAt).toISOString() : null,
+        lastClaimAt: stats.lastClaimAt ? new Date(stats.lastClaimAt).toISOString() : null,
+      };
+      _faucetStatsCache = { at: Date.now(), data };
+      return res.json({ ok: true, ...data });
+    } catch (error) {
+      return res.status(500).json({ ok: false, error: error?.message || "faucet_global_stats_failed" });
+    }
+  });
+
+  // Per-user leaderboard (2026-07-19) — total confirmed WinLEW claimed.
+  // ?source=web|discord splits it, mirroring Quiz's platform leaderboard;
+  // omit for a combined "top claimers overall" view. Same masked-name
+  // privacy model as Quiz/Games above.
+  app.get("/api/faucet/leaderboard", simpleRateLimit({ windowMs: 10_000, max: 30 }), async (req, res) => {
+    try {
+      const sourceParam = String(req.query.source || "").toLowerCase();
+      const source = sourceParam === "web" || sourceParam === "discord" ? sourceParam : null;
+      const rows = await getFaucetLeaderboard(req.query.limit, source);
+      const entries = rows.map((row, i) => ({
+        rank: i + 1,
+        ...quizDisplayName(row.discordUserId),
+        totalAmount: row.totalAmount,
+        claims: row.claims,
+      }));
+      return res.json({ ok: true, source: source || "all", entries });
+    } catch (error) {
+      return res.status(500).json({ ok: false, error: error?.message || "faucet_leaderboard_failed" });
     }
   });
 

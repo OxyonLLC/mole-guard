@@ -27,7 +27,7 @@ Before drafting: run `node --test test/mole/governanceData.test.mjs` after addin
   eligibilityRule: {
     authenticatedUser: true,
     verifiedWallet: true,
-    minWinlewBalance: 1,                          // matches GOVERNANCE_CONFIG.minWinlewToVote unless this proposal
+    minWinlewBalance: 1_000_000,                  // matches GOVERNANCE_CONFIG.minWinlewToVote unless this proposal
                                                    // has an explicit, documented reason to differ
     proposalSpecificOverride: null,
   },

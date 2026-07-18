@@ -172,7 +172,22 @@ h1{margin:0 0 10px;font-size:clamp(34px,4.4vw,58px);line-height:1.02;letter-spac
 .mobile-lane{background:linear-gradient(180deg, rgba(214,168,102,.10), rgba(64,37,21,.16))}
 .mobile-card{border-color:rgba(214,168,102,.18)}
 .mobile-game-shell{grid-template-columns:255px minmax(0,1fr) 300px}
-.mobile-play-area canvas{aspect-ratio:9/16;max-height:78vh;object-fit:contain;touch-action:none}
+/* 45/64 == 900/1280, the actual intrinsic size of every canvas that gets this
+   class (glideCanvas/blasterCanvas/grubDropCanvas). This MUST match the real
+   canvas width/height exactly, not just "look close" (9/16 = 0.5625 vs the
+   real 0.703125) — object-fit:contain letterboxes the drawn content inside
+   whatever box aspect-ratio produces, but every game's pointer handler maps
+   taps with a naive full-box stretch (clientY-rect.top)/rect.height*canvas.
+   height, which assumes content fills the box edge-to-edge. With the old
+   9/16 mismatch that letterboxed ~64px of empty space top and bottom on a
+   typical phone width, taps near the visible top/bottom edge of the board
+   landed a full grid row short of where they looked — Grub Drop's precise
+   tile-grid taps made this the "can't select the bottom row" bug; Burrow
+   Blaster's continuous drag-steering had the exact same math error but it
+   was invisible next to its own hitbox clamping. Matching the ratio here
+   removes the letterboxing entirely, so the existing pointer math is
+   correct again without changing any game's input-handling code. */
+.mobile-play-area canvas{aspect-ratio:45/64;max-height:78vh;object-fit:contain;touch-action:none}
 .mobile-side{position:sticky;top:94px;max-height:calc(100vh - 116px);overflow:auto}
 .touch-callout{padding:12px 14px;border-radius:16px;border:1px solid rgba(255,255,255,.10);background:rgba(0,0,0,.18);color:var(--muted);font-size:14px;line-height:1.5}
 .compact-log{max-height:340px}
@@ -195,7 +210,12 @@ h1{margin:0 0 10px;font-size:clamp(34px,4.4vw,58px);line-height:1.02;letter-spac
 .resource-card strong,.stat-card strong{display:block;font-size:20px;margin-top:4px}
 .howto{margin-top:18px;padding-top:18px;border-top:1px solid rgba(255,255,255,.10)}
 .howto p{color:var(--muted);line-height:1.7}
-.play-area{display:flex;flex-direction:column;gap:14px}
+/* position:relative so any absolutely-positioned overlay a game adds inside
+   .play-area (e.g. DigLEW's mobile Road Up/Dash/Road Down buttons,
+   .diglew-touch-controls-v47) anchors to the play area itself. Without this,
+   those controls anchor to the nearest positioned ancestor further up the
+   tree and can render on top of the canvas instead of below it. */
+.play-area{display:flex;flex-direction:column;gap:14px;position:relative}
 .slim{padding:14px 18px}
 .floating-panel{display:flex;align-items:flex-start;justify-content:space-between;gap:16px}
 .floating-panel h3{margin:4px 0 6px;font-size:24px}
@@ -508,6 +528,17 @@ body::after{
   border:1px solid rgba(255,255,255,.10);
 }
 .catalog-card.is-premium{box-shadow:0 0 0 1px rgba(214,168,102,.18), 0 24px 60px rgba(0,0,0,.42)}
+/* .catalog-grid only goes 3-across above 1520px (see the max-width:1520px
+   block below, which is the ONLY other place that touches this), and at
+   that width each card is ~480px — the fixed 252px thumb column (sized for
+   the much wider 1-2 card/row layouts) left as little as ~176px for title +
+   description + the whole 3-column stats row, which is what actually
+   caused "Planned"/long payout ranges to clip or wrap across 4-5 lines.
+   Narrowing the thumb here specifically (not touching the 252px value used
+   everywhere else) gives the content column roughly triple the room. */
+@media (min-width:1521px){
+  .catalog-card{grid-template-columns:170px minmax(0,1fr)}
+}
 .catalog-card.hidden-by-filter{display:none!important}
 .catalog-thumb-wrap{position:relative;min-height:272px}
 .catalog-thumb{
@@ -623,20 +654,28 @@ body::after{
   font-size: 11px;
   letter-spacing: .08em;
 }
+/* Font sizes below were 28/24/20/30px — fine at the wide 2-column tablet/
+   laptop width this was tuned at, but the 3-column desktop grid (>1520px,
+   .catalog-grid) squeezes each card down to ~480px, leaving the Payout
+   column as little as ~50px wide. "Planned" at 30px needed 137px and got
+   clipped to "Plan"/"Planr" depending on exact width — reproduced and
+   measured directly before reducing these. overflow-wrap is a safety net
+   so any future longer value wraps to a second line instead of clipping. */
 .catalog-stats strong{
-  font-size: 28px;
-  line-height: 1;
+  font-size: 20px;
+  line-height: 1.15;
   display: block;
   margin-top: 6px;
+  overflow-wrap: break-word;
 }
 .catalog-stats div:first-child strong{
-  font-size: 24px;
+  font-size: 19px;
 }
 .catalog-stats div:nth-child(2) strong{
-  font-size: 20px;
+  font-size: 18px;
 }
 .catalog-stats div:last-child strong{
-  font-size: 30px;
+  font-size: 18px;
 }
 .catalog-actions-row .btn.ghost,
 .catalog-actions-row button.btn.ghost,
@@ -667,10 +706,10 @@ body::after{
     grid-template-columns: repeat(3, minmax(0, 1fr));
   }
   .catalog-stats strong{
-    font-size: 22px;
+    font-size: 18px;
   }
   .catalog-stats div:last-child strong{
-    font-size: 24px;
+    font-size: 18px;
   }
 }
 
@@ -983,5 +1022,39 @@ body::after{
     min-height:58px;
     font-size:17px;
     padding:8px 4px;
+  }
+}
+
+/* Mobile "active run" focus mode, shared by Root Glide/Burrow Blaster/
+   Pac-Mole/Grub Drop (2026-07-19). DigLEW already hid its sidebar/rightbar
+   on mobile while a run is active (.diglew-active-run above) so the canvas
+   is reachable without a long scroll past the info panel; the other games
+   never got the same treatment, so on mobile they scrolled 800px+ further
+   than DigLEW after tapping "Go" — the exact "jumps down inconsistently"
+   report this fixes. Each game's JS toggles `.hub-active-run` on its view
+   element (root-glide.js/burrow-blaster.js/pac-mole.js/grub-drop.js) the
+   same way DigLEW toggles `.diglew-active-run`. */
+@media (pointer:coarse), (max-width:860px){
+  .view.hub-active-run .sidebar,
+  .view.hub-active-run .rightbar{
+    display:none;
+  }
+  .view.hub-active-run .play-area{
+    min-height:calc(100vh - 132px);
+  }
+  .view.hub-active-run .hud-strip{
+    font-size:12px;
+    gap:8px;
+  }
+  .view.hub-active-run .gameHeader{
+    font-size:12px;
+  }
+  .view.hub-active-run .gameHeader .headerActions{
+    gap:6px;
+    flex-wrap:wrap;
+  }
+  .view.hub-active-run .gameHeader .btn{
+    padding:9px 11px;
+    font-size:12px;
   }
 }

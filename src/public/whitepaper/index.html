@@ -15,7 +15,17 @@
   <style>
     /* The root scroller for the whole document is <html>, not <body> —
        overflow-x:hidden on body alone doesn't stop the page itself from
-       being draggable/scrollable sideways on mobile, so both need it. */
+       being draggable/scrollable sideways on mobile, so both need it.
+       2026-07-18: body's version genuinely IS load-bearing here (unlike 6
+       sibling pages where it was pure redundant belt-and-suspenders) —
+       this page's wide tables (§3/§5/§13) still overflow body's own box at
+       390px even with .tableWrap, and removing body's overflow-x:hidden
+       reproduced a real mobile horizontal-scroll regression (390 -> 529px
+       scrollWidth). So instead of removing it from body, `.wlBodyScroll`
+       (wrapping everything except `.nav`, added just below in the body)
+       carries it instead — same page-overflow protection, scoped to NOT
+       also clip `.nav`'s intentional full-bleed edge-to-edge extension
+       past body's own centered max-width box (see assets/nav.css). */
     html { overflow-x: hidden; }
     body {
       font-family: system-ui, -apple-system, Segoe UI, Roboto, Arial, sans-serif;
@@ -25,11 +35,8 @@
       max-width: 900px;
       margin: auto;
       line-height: 1.7;
-      /* Wide tables scroll within their own .tableWrap container (see
-         above); this is the safety net so the PAGE itself never gains a
-         horizontal scrollbar on mobile even if something else runs wide. */
-      overflow-x: hidden;
     }
+    .wlBodyScroll { overflow-x: hidden; }
     h1, h2, h3 { color: #e7c18f; margin-bottom: 8px; }
     h1 { font-size: clamp(30px, 5vw, 44px); margin-top: 0; }
     h2 { font-size: clamp(20px, 3vw, 26px); margin-top: 0; }
@@ -70,7 +77,7 @@
     /* Site-wide sticky nav (breaks out of the page's own 32px body padding) */
     :root{--line:rgba(255,255,255,.12);--brand:#d6a866;--text:#f6efe8;--ring:0 0 0 3px rgba(214,168,102,.18);--shadow:0 22px 80px rgba(0,0,0,.42)}
     .nav{position:sticky;top:0;z-index:50;margin-left:calc(50% - 50vw);margin-right:calc(50% - 50vw);backdrop-filter:blur(10px);background:linear-gradient(180deg, rgba(19,11,8,.88), rgba(19,11,8,.58));border-bottom:1px solid rgba(255,255,255,.08)}
-    .navInner{max-width:900px;margin:0 auto;padding:14px 22px;display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+    .navInner{max-width:2000px;margin:0 auto;padding:14px 32px;display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
     .navLinks{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
     .navBrand{text-decoration:none;color:#f6efe8;font-weight:950}
     .nav .pill{display:inline-flex;align-items:center;gap:6px;padding:10px 13px;border-radius:999px;background:rgba(255,255,255,.06);border:1px solid var(--line);font-size:13px;font-weight:850;text-decoration:none;margin:0}
@@ -89,7 +96,7 @@
 <body>
 <div class="nav">
   <div class="navInner">
-    <a class="navBrand" href="/">$WinLEW</a>
+    <a class="navBrand" href="/">WinLEW</a>
     <div class="navLinks" id="siteNavLinks">
       <a class="pill" href="/">Home</a>
       <a class="pill" href="/verify/">Verify</a>
@@ -106,11 +113,14 @@
     </div>
     <div class="navRight">
       <a class="pill navProfile" href="/verify/profile.html">📊 Dashboard</a>
+      <div class="navBalanceChip" aria-label="Your WinLEW balance"><span class="navBalanceIcon">◎</span><span id="navWalletAmount">—</span><span class="navBalanceTicker">LEW</span></div>
+      <button id="navWalletConnect" class="pill" type="button" title="Connect your wallet (links to your Discord-verified wallet)">Connect wallet</button>
       <button class="navToggle" type="button" aria-expanded="false" aria-controls="siteNavLinks" aria-label="Toggle navigation">☰</button>
     </div>
   </div>
 </div>
 
+<div class="wlBodyScroll">
 <header class="wlHero">
   <div class="wlHeroMain">
     <span class="wlKicker">📜 Living document · Transparency over hype</span>
@@ -329,7 +339,17 @@
 <footer>
   <a href="/">← Back to WinLEW</a> · <a href="https://discord.gg/dJ7rPhy333" target="_blank" rel="noreferrer">Discord</a>
 </footer>
+</div>
 
+<script src="/assets/wallet-auth.js"></script>
+<script>
+  (function () {
+    const { getAuth, setConnectedUi, walletLogin, getCachedWallet, refreshWalletBalance } = window.WinLEWAuth;
+    document.getElementById('navWalletConnect')?.addEventListener('click', (e) => void walletLogin({ triggerBtn: e.currentTarget, onSuccess: () => window.location.reload() }));
+    if (getAuth().session) setConnectedUi(getCachedWallet() || 'connected');
+    refreshWalletBalance();
+  })();
+</script>
 <script defer src="/assets/nav.js"></script>
 </body>
 </html>

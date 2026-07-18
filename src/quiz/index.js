@@ -318,6 +318,41 @@ const handlers = {
     });
   },
 
+  // Added 2026-07-18 — one-time cadence switch (91-day quarterly -> 30-day
+  // monthly), per the project owner's own request. Requires typing the
+  // literal word CONFIRM as a safety rail (mirrors how other genuinely
+  // hard-to-reverse admin actions in this codebase require deliberate
+  // confirmation, not just a permission check) — this is a one-way door for
+  // the "C" cycle numbering scheme, not something to fire by accident.
+  async cycleswitchmonthly(interaction) {
+    if (!requireManageGuild(interaction)) {
+      return interaction.reply({ content: '❌ You need **Manage Server** to change the cycle cadence.', ephemeral: true });
+    }
+    const confirm = interaction.options.getString('confirm') || '';
+    if (confirm.trim().toUpperCase() !== 'CONFIRM') {
+      const cur = db.getCurrentCycle();
+      return interaction.reply({
+        content:
+          `⚠️ This closes the current cycle **${cur.id}** (settling everyone's points into pending payouts, exactly like \`/cycleclose\`) and permanently switches from 91-day cycles to 30-day cycles going forward, starting from a new **M1, M2, M3…** numbering — the old **C1, C2…** history is kept, never renumbered or deleted, just retired.\n` +
+          `This cannot be undone by running the command again (a prefix can only be used once).\n` +
+          `Re-run with \`confirm:CONFIRM\` to proceed.`,
+        ephemeral: true,
+      });
+    }
+
+    const res = db.switchCycleCadence({ lengthDays: 30, prefix: 'M', reason: `Discord /cycleswitchmonthly by ${interaction.user?.tag || interaction.user?.id}` });
+    if (!res.ok) return interaction.reply({ content: `❌ ${res.error}`, ephemeral: true });
+
+    return interaction.reply({
+      content:
+        `✅ Closed **Cycle ${res.closedPreviousCycle.id}** and switched to **30-day monthly cycles**.\n` +
+        `Created **${res.closedPreviousCycle.createdCount ?? 0}** pending payout records at **${db.getPayoutRate()} WinLEW per point** for the closed cycle.\n` +
+        `New active cycle: **${res.firstNewCycleId}**. The old \`C\`-prefixed cycle history is preserved exactly as-is — only new cycles use the \`M\` prefix from here on.\n` +
+        `Use \`/cyclepayouts\` to list the settled payouts from ${res.closedPreviousCycle.id}.`,
+      ephemeral: false,
+    });
+  },
+
   async cyclepayouts(interaction) {
     if (!requireManageGuild(interaction)) {
       return interaction.reply({ content: '❌ You need **Manage Server** to view cycle payouts.', ephemeral: true });

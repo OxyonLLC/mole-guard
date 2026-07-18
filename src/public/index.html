@@ -59,9 +59,9 @@
       border-bottom:1px solid rgba(255,255,255,.08);
     }
     .navInner{
-      max-width:var(--max);
+      max-width:2000px;
       margin:0 auto;
-      padding:14px 22px;
+      padding:14px 32px;
       display:flex; align-items:center; justify-content:space-between; gap:12px;
     }
     .navBrand{
@@ -784,7 +784,7 @@
   <!-- Sticky Nav -->
   <div class="nav">
     <div class="navInner">
-      <a class="navBrand" href="#top">$WinLEW</a>
+      <a class="navBrand" href="#top">WinLEW</a>
       <div class="navLinks" id="siteNavLinks">
         <a class="pill" href="#what">What</a>
         <a class="pill" href="/verify/">Verify</a>
@@ -804,6 +804,8 @@
       </div>
       <div class="navRight">
         <a class="pill navProfile" href="/verify/profile.html">📊 Dashboard</a>
+        <div class="navBalanceChip" aria-label="Your WinLEW balance"><span class="navBalanceIcon">◎</span><span id="navWalletAmount">—</span><span class="navBalanceTicker">LEW</span></div>
+        <button id="navWalletConnect" class="pill" type="button" title="Connect your wallet (links to your Discord-verified wallet)">Connect wallet</button>
         <button class="navToggle" type="button" aria-expanded="false" aria-controls="siteNavLinks" aria-label="Toggle navigation">☰</button>
       </div>
     </div>
@@ -1823,6 +1825,15 @@
 
 </script>
 
+<script src="/assets/wallet-auth.js"></script>
+<script>
+  (function () {
+    const { getAuth, setConnectedUi, walletLogin, getCachedWallet, refreshWalletBalance } = window.WinLEWAuth;
+    document.getElementById('navWalletConnect')?.addEventListener('click', (e) => void walletLogin({ triggerBtn: e.currentTarget, onSuccess: () => window.location.reload() }));
+    if (getAuth().session) setConnectedUi(getCachedWallet() || 'connected');
+    refreshWalletBalance();
+  })();
+</script>
 <script defer src="/assets/nav.js"></script>
 
 </body>

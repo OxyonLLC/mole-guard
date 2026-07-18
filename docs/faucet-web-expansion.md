@@ -257,6 +257,18 @@ point CSRF is not the weakest link). Flagged as a pre-existing gap in §25.
 - `GET /api/faucet/claim/:id?session=` — poll a specific claim's progress;
   ownership-checked (404s if the claim doesn't belong to the caller's
   session), so claim IDs can't be used to snoop on other users.
+- `GET /api/faucet/history?session=` (added 2026-07-18) — the caller's own
+  past claims (up to 100, oldest-first internally, newest-first on the page),
+  plus a summary (count, confirmed count, total confirmed amount). Thin
+  wrapper around `getClaimHistoryForUser()` (`src/faucet/claimStore.js`),
+  which already existed for the Proof of Value engine — no new aggregation
+  logic, just a new route exposing it to the Faucet page itself.
+- `GET /api/faucet/global-stats` (added 2026-07-18) — public, no session
+  required. All-users, all-time confirmed-claim totals, split by source
+  (web/discord) for the page's "Total given away" section. Confirmed claims
+  only — a reserved/failed/reconciling claim never counts. 60s in-memory
+  cache (matches the Burn Center/Transparency Center pattern) since this
+  scans the full confirmed-claims set.
 
 ## 18. Frontend states (`/faucet/`)
 
@@ -269,6 +281,19 @@ failure, rate-limited, network/unexpected error — all rendered from one
 is disabled immediately on click and stays disabled until a terminal state,
 preventing double-submission client-side (the real protection is
 server-side, via the atomic reservation — this is just UX).
+
+**Added 2026-07-18, per the project owner's own request** ("could we add
+more? maybe past history... start recording how much has been given away"):
+- **"Total given away"** section — public, always visible, no sign-in
+  required. Total confirmed WinLEW distributed all-time, plus a Web vs
+  Discord split, mirroring the Quiz page's existing platform-comparison
+  pattern (`/quiz/`'s `platformCard`) but as a plain stat grid rather than a
+  tabbed leaderboard, since there's no per-user faucet leaderboard to switch
+  between — just the aggregate comparison that was actually asked for.
+- **"Your claim history"** section — signed-in only, hidden otherwise. Every
+  past claim (web and Discord together, since they've always shared one
+  cooldown), newest-first, with source tag, amount, status, and a Solscan
+  link for confirmed ones.
 
 ## 19. Visual assets
 
@@ -283,6 +308,16 @@ redesign wants them. **Not optimized/compressed** — no image tooling
 copied at full original quality/size rather than risk a lossy re-encode
 that couldn't be visually verified. Recommended follow-up: run it through
 whatever image pipeline the rest of `src/public/images/` uses, if any.
+
+**Updated 2026-07-18:** the hero image is now `WinLew-Faucet-banner.png`
+(1254×1254, ~2.6MB, project-owner-supplied — same CSS constraint applies,
+still never stretched). The old `WinLew-Faucet.jpg` was left in place, not
+deleted, in case anything else still references it. The new banner has its
+own baked-in illustrative numbers ("Your balance: 12,540," "Lifetime earned:
+125,300," a countdown clock) — these are decorative marketing copy, not live
+data, and are unrelated to the real live figures the page renders separately
+via `/api/faucet/status` and the new `/api/faucet/global-stats`. Also not
+optimized/compressed, same reasoning as above.
 
 ## 20. Legacy data migration
 

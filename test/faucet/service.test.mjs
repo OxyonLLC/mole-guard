@@ -1,22 +1,29 @@
 process.env.MONGO_ENABLED = 'false';
 process.env.MONGO_URI = '';
 
-import { test, describe, after } from 'node:test';
+import { test, describe } from 'node:test';
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
-import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { claimFaucet } from '../../src/faucet/service.js';
-import * as cs from '../../src/faucet/claimStore.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const REPO_ROOT = path.resolve(__dirname, '..', '..');
 
-after(() => {
-  if (fs.existsSync(cs.FILE_STORE_PATH)) fs.unlinkSync(cs.FILE_STORE_PATH);
-  if (fs.existsSync(cs.FILE_LOCK_PATH)) fs.unlinkSync(cs.FILE_LOCK_PATH);
-});
+// No claimStore cleanup here on purpose: every claimFaucet() case tested
+// below throws during its own top-of-function input validation (see
+// service.js's claimFaucet — discordUserId/source/requestedWallet checks all
+// happen before the first call to reserveClaim), and the two "structural
+// key-isolation" tests only import modules in a fresh child process, which
+// doesn't touch the filesystem store either (claimStore.js never touches disk
+// at module-load time, only inside function calls). So this file never
+// creates src/faucet/data/claims_v3.json. It used to carry a defensive
+// after() that unlinked FILE_STORE_PATH/FILE_LOCK_PATH "just in case"; that
+// raced the real writer (test/faucet/claimStore.test.mjs) over the same
+// shared, non-configurable path — see eligibility.test.mjs's comment for the
+// full story. Only files that actually call reserveClaim() should touch
+// those paths.
 
 describe('service.js: structural key-isolation guarantee', () => {
   // This is the single most important security property in this feature:

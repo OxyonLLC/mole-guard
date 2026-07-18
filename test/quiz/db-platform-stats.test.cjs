@@ -1,36 +1,56 @@
 'use strict';
 
 // Integration test against the REAL src/quiz/db.js — its data directory is not
-// configurable (hardcoded path.join(__dirname, 'data')), so this test backs up
-// the real db.json before running and restores it afterward, no matter what
-// happens, so it never leaves the dev/production quiz database mutated.
+// configurable (hardcoded path.join(__dirname, 'data')), so this test MOVES
+// the real db.json aside for the duration of the run and restores it
+// afterward, no matter what happens, so nothing in this file — including the
+// switchCycleCadence() tests below, which mutate GLOBAL cycle state, not just
+// per-user records — ever touches real user data, even transiently.
+//
+// This file is the ONLY thing in the repo allowed to move/restore db.json.
+// Do NOT add a second test file that also backs up/moves/restores db.json —
+// node --test runs test files concurrently by default, and two files racing
+// to swap the same real, shared, non-configurable path has corrupted this
+// exact file twice already this project (see the getUserRank and
+// redeemQuizPoints comments further down, and the 2026-07 switchCycleCadence
+// merge — a separate db-cycle-cadence.test.cjs raced this file's before/after
+// and left `db.json.test-backup` missing when this file's after() ran). If a
+// new area of db.js needs integration coverage, add it as a new `describe`
+// block in THIS file, sharing this one before/after lifecycle.
 
-const { test, before, after } = require('node:test');
+const { test, before, after, describe } = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 
 const DB_PATH = path.join(__dirname, '..', '..', 'src', 'quiz', 'data', 'db.json');
 const LOCK_PATH = `${DB_PATH}.lock`;
-const BACKUP_PATH = `${DB_PATH}.test-backup`;
+const MOVED_ASIDE_PATH = `${DB_PATH}.real-db-moved-aside-for-test`;
 
 let db;
 let redemption;
+let realDbWasMovedAside = false;
 const TEST_USER = `__test_platform_stats_${Date.now()}_${Math.random().toString(16).slice(2)}__`;
 
 before(() => {
-  fs.copyFileSync(DB_PATH, BACKUP_PATH);
+  if (fs.existsSync(DB_PATH)) {
+    fs.renameSync(DB_PATH, MOVED_ASIDE_PATH);
+    realDbWasMovedAside = true;
+  }
+  if (fs.existsSync(LOCK_PATH)) fs.unlinkSync(LOCK_PATH); // a stale lock must never block the fresh file
   // Fresh require each run so module-level state (none currently, but future-proof).
   delete require.cache[require.resolve(path.join('..', '..', 'src', 'quiz', 'db.js'))];
   delete require.cache[require.resolve(path.join('..', '..', 'src', 'quiz', 'redemption.js'))];
   db = require(path.join('..', '..', 'src', 'quiz', 'db.js'));
   redemption = require(path.join('..', '..', 'src', 'quiz', 'redemption.js'));
+  // db.js's own init() creates a fresh default db.json the first time
+  // anything reads/writes, since DB_PATH doesn't exist right now.
 });
 
 after(() => {
-  fs.copyFileSync(BACKUP_PATH, DB_PATH);
-  fs.unlinkSync(BACKUP_PATH);
+  if (fs.existsSync(DB_PATH)) fs.unlinkSync(DB_PATH); // the synthetic file this suite created
   if (fs.existsSync(LOCK_PATH)) fs.unlinkSync(LOCK_PATH);
+  if (realDbWasMovedAside) fs.renameSync(MOVED_ASIDE_PATH, DB_PATH);
 });
 
 test('recordPlatformAnswer persists and accumulates correctly for one platform', () => {
@@ -126,10 +146,11 @@ test('addSponsorPoints still credits the same payout-eligible points pool as add
   assert.equal(after1.sponsor.xyo, 125, 'and also keep the per-sponsor breakdown');
 });
 
-test('the real db.json file is restored to its original contents after this suite', () => {
-  // Sanity check that the backup mechanism itself is wired correctly — the
-  // actual restore happens in the after() hook above.
-  assert.ok(fs.existsSync(BACKUP_PATH), 'backup file must exist while suite runs');
+test('the real db.json file is moved aside (untouched) while this suite runs', () => {
+  // Sanity check that the move-aside mechanism itself is wired correctly —
+  // the actual restore happens in the after() hook above.
+  assert.equal(realDbWasMovedAside, true, 'a real db.json must have existed and been moved aside for this run');
+  assert.ok(fs.existsSync(MOVED_ASIDE_PATH), 'the real file must still be sitting aside while the suite runs');
 });
 
 // getUserRank (Version 2.2 dashboard) — kept in THIS file rather than a
@@ -321,4 +342,93 @@ test('redeemQuizPoints: linkedWallet preview is null (not a crash) for a user wi
   const res = redemption.redeemQuizPoints({ userId: user, amount: 50, source: 'web' });
   assert.equal(res.ok, true);
   assert.equal(res.linkedWallet, null);
+});
+
+// switchCycleCadence (2026-07-18 quarterly->monthly cycle-cadence switch) —
+// kept in THIS file for the exact same reason getUserRank's and
+// redeemQuizPoints's tests are (see the file-header comment): one shared
+// before/after lifecycle against the real, non-configurable db.json. This is
+// doubly important here since switchCycleCadence() closes the CURRENT cycle
+// and rewrites GLOBAL meta (cyclePrefix/cycleEpochMs/cycleLengthDays) — unlike
+// every other test above, which only touches distinct synthetic user records,
+// this one would settle real pending points into real redemptions for every
+// real user if it ever ran against the real file, even for a moment. A
+// separate db-cycle-cadence.test.cjs file with its own move-aside dance
+// raced this file's before/after over the same db.json — proven while
+// building this feature (this file's after() threw ENOENT trying to restore
+// `db.json.test-backup`, which the other file had swapped out from under it).
+const TEST_PREFIX = 'ZQ'; // not a real cycle-scheme prefix ever used in production
+const CADENCE_TEST_USER = `__test_cadence_${Date.now()}_${Math.random().toString(16).slice(2)}__`;
+
+describe('switchCycleCadence — input validation (no db mutation)', () => {
+  test('rejects a non-positive lengthDays', () => {
+    const before2 = db.getCurrentCycle();
+    const result = db.switchCycleCadence({ lengthDays: 0, prefix: 'AB' });
+    assert.equal(result.ok, false);
+    assert.equal(result.error, 'invalid_length_days');
+    assert.equal(db.getCurrentCycle().id, before2.id, 'a rejected call must never change the active cycle');
+  });
+
+  test('rejects a prefix that is not 1-4 letters', () => {
+    assert.equal(db.switchCycleCadence({ lengthDays: 30, prefix: '' }).ok, false);
+    assert.equal(db.switchCycleCadence({ lengthDays: 30, prefix: '12' }).ok, false);
+    assert.equal(db.switchCycleCadence({ lengthDays: 30, prefix: 'TOOLONG' }).ok, false);
+  });
+
+  test('rejects reusing the default "C" prefix — the collision this whole feature exists to prevent', () => {
+    const result = db.switchCycleCadence({ lengthDays: 30, prefix: 'C' });
+    assert.equal(result.ok, false);
+    assert.match(result.error, /prefix_already_used/);
+  });
+});
+
+describe('switchCycleCadence — the actual transition', () => {
+  test('closes the previous cycle, settling any pending points into a redemption, then activates the new scheme', () => {
+    // Bank real points for the test user under whatever scheme is currently
+    // active, so closeCycle() has something concrete to settle.
+    db.addPoints(CADENCE_TEST_USER, 250);
+    const cycleBefore = db.getCurrentCycle();
+    const redemptionsBefore = db.listRedemptions(CADENCE_TEST_USER).length;
+
+    const result = db.switchCycleCadence({ lengthDays: 30, prefix: TEST_PREFIX, reason: 'test: quarterly -> monthly' });
+    assert.equal(result.ok, true, JSON.stringify(result));
+
+    // The old cycle was actually settled, not skipped.
+    assert.equal(result.closedPreviousCycle.id, cycleBefore.id);
+    assert.equal(result.previousScheme.prefix, cycleBefore.id.replace(/\d+$/, ''));
+
+    // The new scheme is active immediately.
+    assert.equal(result.newScheme.prefix, TEST_PREFIX);
+    assert.equal(result.newScheme.lengthDays, 30);
+    assert.ok(result.firstNewCycleId.startsWith(TEST_PREFIX));
+
+    const cycleAfter = db.getCurrentCycle();
+    assert.ok(cycleAfter.id.startsWith(TEST_PREFIX), `expected the new active cycle to use the new prefix, got ${cycleAfter.id}`);
+    assert.notEqual(cycleAfter.id, cycleBefore.id, 'switching schemes must never keep reusing the exact same cycle id');
+
+    assert.ok(db.listRedemptions(CADENCE_TEST_USER).length > redemptionsBefore, 'closing the previous cycle must create a real redemption record for the banked points');
+  });
+
+  test('a second switch to an already-used prefix (even the one just activated) is rejected — no silent collision', () => {
+    const result = db.switchCycleCadence({ lengthDays: 7, prefix: TEST_PREFIX });
+    assert.equal(result.ok, false);
+    assert.match(result.error, /prefix_already_used/);
+  });
+
+  test('the transition is recorded permanently in cycleSchemeHistory, not just applied silently', () => {
+    const raw = db.readDb();
+    const entry = raw.meta.cycleSchemeHistory.find((h) => h.prefix === TEST_PREFIX);
+    assert.ok(entry, 'the switch must leave a permanent audit record');
+    assert.equal(entry.lengthDays, 30);
+    assert.equal(entry.reason, 'test: quarterly -> monthly');
+    assert.ok(entry.startedAtMs > 0);
+  });
+
+  test('points earned after the switch accrue under the new prefix, never the retired one', () => {
+    const cycleId = db.getCurrentCycle().id;
+    assert.ok(cycleId.startsWith(TEST_PREFIX));
+    db.addPoints(CADENCE_TEST_USER, 40);
+    const pts = db.getUserCyclePoints(CADENCE_TEST_USER, cycleId);
+    assert.equal(pts, 40, 'a fresh cycle under the new scheme must start from zero, not inherit the old cycle\'s balance');
+  });
 });

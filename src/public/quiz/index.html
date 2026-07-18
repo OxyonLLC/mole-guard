@@ -134,10 +134,24 @@
           <p class="muted">Answer crypto questions to bank cycle points — paid in WinLEW each cycle. You have <strong id="playRemainingInline">—</strong> scored answers left today.</p>
           <p id="playIdleMessage" class="muted hidden"></p>
           <div id="tierGrid" class="tierGrid">
-            <button class="tierTile" type="button" data-level="sponsor">
-              <span class="tierName">💠 Sponsor Quiz</span>
-              <span class="tierStat" data-tier-stat="sponsor">—</span>
-            </button>
+            <div class="sponsorTileGroup">
+              <div class="sponsorTileLabel">💠 Sponsor Quiz — pick one</div>
+              <p class="muted fine" style="margin:2px 0 8px;">Each sponsor has its own question pool — pick the one you want to learn, or answer.</p>
+              <div class="sponsorTileRow">
+                <button class="tierTile sponsorSubTile" type="button" data-level="sponsor" data-sponsor="xyo">
+                  <span class="tierName">XYO</span>
+                  <span class="tierStat" data-tier-stat="sponsor-xyo">—</span>
+                </button>
+                <button class="tierTile sponsorSubTile" type="button" data-level="sponsor" data-sponsor="winlew">
+                  <span class="tierName">WinLEW</span>
+                  <span class="tierStat" data-tier-stat="sponsor-winlew">—</span>
+                </button>
+                <button class="tierTile sponsorSubTile" type="button" disabled title="2BRZ questions aren't live yet">
+                  <span class="tierName">2BRZ</span>
+                  <span class="tierStat">🔜 Coming soon</span>
+                </button>
+              </div>
+            </div>
             <button class="tierTile" type="button" data-level="hard">
               <span class="tierName">🔥 Hard Quiz</span>
               <span class="tierStat" data-tier-stat="hard">—</span>

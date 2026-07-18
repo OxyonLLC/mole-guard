@@ -2,7 +2,7 @@
 // renders exactly what the canonical registry (src/mole/modulesData.js)
 // returns. Never hardcodes a status/progress value here — every fact
 // shown on this page comes from that single fetch.
-const { hubApiFetch } = window.WinLEWAuth;
+const { hubApiFetch, walletLogin, setConnectedUi, getAuth, getCachedWallet, refreshWalletBalance } = window.WinLEWAuth;
 
 function esc(value) {
   return String(value ?? '')
@@ -238,3 +238,12 @@ async function loadModules() {
 }
 
 document.addEventListener('DOMContentLoaded', loadModules);
+
+function wireNavWalletConnect() {
+  document.getElementById('navWalletConnect')?.addEventListener('click', (e) => {
+    walletLogin({ triggerBtn: e.currentTarget, onSuccess: () => window.location.reload() });
+  });
+  if (getAuth().session) setConnectedUi(getCachedWallet() || 'connected');
+  refreshWalletBalance();
+}
+document.addEventListener('DOMContentLoaded', wireNavWalletConnect);

@@ -118,7 +118,11 @@ export const GOVERNANCE_CONFIG = Object.freeze({
   // currently holds at least this many WinLEW (display units, not base
   // units — compared directly against getOwnerTokenSnapshot().winlewBalance,
   // which is already a ui-amount float from web3.js's parsed token account).
-  minWinlewToVote: 1,
+  // Raised from 1 to 1,000,000 on 2026-07-17 — 1 WinLEW was a near-zero bar
+  // that let any wallet vote regardless of real commitment to the project;
+  // 1,000,000 is a deliberate, meaningful-but-not-prohibitive floor (not
+  // "cheap," per the project owner's own framing).
+  minWinlewToVote: 1_000_000,
   // Voting method: one verified wallet = one vote. No token-weighting in
   // v1 — see docs/governance-v1.md's "Token snapshot decision" section for
   // why (no historical-balance snapshot infrastructure exists in this

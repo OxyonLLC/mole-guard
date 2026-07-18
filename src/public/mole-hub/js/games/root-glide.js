@@ -21,6 +21,17 @@
   let board = load(Storage.glideBoard, []);
   let meta = load(Storage.glideState, { bestScore: 0, bestDistance: 0, bestRound: 0, plays: 0 });
   if (typeof meta.bestRound !== 'number') meta.bestRound = 0;
+  // Every round makes the next one meaningfully longer + faster (see
+  // getRoundConfig), so surviving rounds 1-4 back to back in one unbroken
+  // life gets exponentially less likely the further a player gets. Without
+  // this, ANY single mistake anywhere sent the player all the way back to
+  // Round 1 (start(1), see below) — so reaching round 4 required a flawless
+  // run through 1-3 first, every single time, which is what actually made
+  // round 4 feel like a wall. Pac-Mole already persists progress the same
+  // way (saveState.unlocked) — this brings Root Glide in line with it: a
+  // fresh life after dying resumes at the furthest round ever reached, not
+  // a full restart. "Reset Progress" still wipes this back to Round 1.
+  function nextUnlockedRound() { return Math.max(1, (meta.bestRound || 0) + 1); }
   let logs = ['Touch-first root glide ready.'];
   let state = null;
   let raf = 0;
@@ -49,7 +60,19 @@
     const progress = safeRound - 1;
     return {
       round: safeRound,
-      targetDistance: 320 + progress * 120,
+      // Halved from +120m/round (2026-07-19, fairness pass) — simulated
+      // 500 runs/round with a predictive bot (see the playtest note below
+      // requestDash-adjacent code isn't relevant here; see maxHearts
+      // comment) and found survival collapsed 95%->55%->11%->0.2%->0% by
+      // round 4, even for near-optimal play, because ANY single mistake
+      // ended the run and longer rounds meant threading far more gaps
+      // with zero margin. Root Glide was the only one of the 5 hub games
+      // with a pure one-hit-death model — DigLEW has 3 hearts, Burrow
+      // Blaster has 5 lives, Pac-Mole has lives too. Halving round-length
+      // growth alone isn't enough by itself (still hits a wall), see
+      // maxHearts below for the other half of the fix.
+      targetDistance: 320 + progress * 60,
+      maxHearts: 3,
       startSpeed: Math.min(265 + progress * 18, 420),
       maxSpeed: Math.min(410 + progress * 22, 560),
       speedGain: Math.min(3.2 + progress * 0.22, 6.4),
@@ -291,6 +314,15 @@
       maxRise: cfg.maxRise,
       maxFall: cfg.maxFall,
       speed: cfg.startSpeed,
+      // Fairness pass (2026-07-19): a 3-heart buffer, matching DigLEW's
+      // hearts / Burrow Blaster's lives — Root Glide was the only real-time
+      // hub game with pure one-hit-death, which is what actually made the
+      // difficulty curve collapse (see getRoundConfig's targetDistance
+      // comment for the simulated evidence). hitInvuln mirrors DigLEW's
+      // HIT_INVULN so a hit can't chain into a second hit the same frame.
+      hearts: cfg.maxHearts,
+      maxHearts: cfg.maxHearts,
+      hitInvuln: 0,
       score: 0,
       distance: 0,
       checkpoints: 0,
@@ -462,12 +494,12 @@
 
   function flap() {
     if (!state) {
-      start(1);
+      start(nextUnlockedRound());
       return;
     }
     if (state.rewardPending) return;
     if (state.over) {
-      start(1);
+      start(nextUnlockedRound());
       return;
     }
     state.paused = false;
@@ -534,8 +566,31 @@
     Sound.hurt();
   }
 
+  // Hearts-aware hit handler (2026-07-19 fairness pass — see createState's
+  // comment). While invulnerable, a hit is fully ignored (no heart lost, no
+  // re-trigger) so a single bad frame near an obstacle can't burn multiple
+  // hearts at once. Nudges Lew back toward the vertical center so the very
+  // next frame doesn't immediately re-collide with the same obstacle.
+  function takeHit(reason) {
+    if (!state || state.hitInvuln > 0) return false;
+    state.hearts -= 1;
+    state.hitInvuln = 1.0;
+    state.y = clamp(state.y, 220, H - 220);
+    state.vy = Math.min(state.vy, 0);
+    glideBurst(playerX, state.y, '#ff9a62', 16);
+    glideFloatText(playerX + 18, state.y - 24, `-1 (${state.hearts}/${state.maxHearts})`, '#ff9a62');
+    addLog(`${reason} Hearts left: ${Math.max(0, state.hearts)}.`);
+    Sound.hurt();
+    if (state.hearts <= 0) {
+      finish(reason);
+      return true;
+    }
+    return false;
+  }
+
   function update(dt) {
     if (!state || state.paused || state.over || state.rewardPending) return;
+    state.hitInvuln = Math.max(0, (state.hitInvuln || 0) - dt);
     state.spawnTimer += dt;
     if (state.spawnTimer >= state.spawnEvery) {
       state.spawnTimer = 0;
@@ -613,8 +668,7 @@
     const hit = getLewHitbox();
     const gapMercy = 12;
     if (hit.y - hit.ry < 46 || hit.y + hit.ry > H - 46) {
-      finish('Lew clipped the cavern wall');
-      return;
+      if (takeHit('Lew clipped the cavern wall.')) return;
     }
     for (const obstacle of state.obstacles) {
       const bounds = getOpenGapBounds(obstacle);
@@ -623,9 +677,7 @@
       if (withinX && !inGap) {
         const blocker = hit.y < (bounds.top + bounds.bottom) * 0.5 ? obstacle.topBlocker : obstacle.bottomBlocker;
         const label = blocker ? glideBlockerLabel(blocker.type) : 'the tunnel terrain';
-        glideBurst(hit.x, hit.y, '#ff9a62', 16);
-        finish(`${label} caught Lew`);
-        return;
+        if (takeHit(`${label} caught Lew.`)) return;
       } else if (withinX && inGap && Math.min(Math.abs(hit.y - bounds.top), Math.abs(hit.y - bounds.bottom)) < 32) {
         if (!obstacle.edgeScored) {
           obstacle.edgeScored = true;
@@ -1690,6 +1742,7 @@
       ['Best Distance', `${meta.bestDistance || 0} m`],
       ['Best Round', `R${meta.bestRound || 0}`],
       ['Run Score', score],
+      ['Hearts', live ? `${Math.max(0, live.hearts)}/${live.maxHearts}` : '—'],
       ['Distance', `${distance} m`],
       ['Round', `R${currentRound}`],
       ['Checkpoints', checkpoints],
@@ -1705,6 +1758,7 @@
     [ $('glideStartBtn'), $('glideStartTop') ].forEach((btn) => { if (btn) btn.textContent = startLabel; });
     renderBoardList(boardEl, board, 'glide');
     if (!logs.length) addLog('Touch-first root glide ready.');
+    views.rootglide.classList.toggle('hub-active-run', Boolean(live && !live.over));
   }
 
   function inputHop(e) {
@@ -1736,9 +1790,9 @@
 
   function startOrResume() {
     if (rewardOverlay && !rewardOverlay.classList.contains('hidden')) return;
-    if (!state) start(1);
+    if (!state) start(nextUnlockedRound());
     else if (state.rewardPending) return;
-    else if (state.over) start(1);
+    else if (state.over) start(nextUnlockedRound());
     else {
       state.paused = false;
       modeEl.textContent = 'Running';

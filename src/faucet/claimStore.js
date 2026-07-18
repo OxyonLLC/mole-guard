@@ -74,6 +74,72 @@ function summarizeClaimHistory(claims) {
   };
 }
 
+// Shared by both backends' getGlobalFaucetStats — `claims` may be the FULL
+// store (any status); this filters to CONFIRMED itself, same "confirmed
+// means actually sent" standard as summarizeClaimHistory above. Split by
+// source ('web'/'discord', the only two values an adapter ever forces — see
+// service.js's own doc comment; anything else, e.g. the legacy-migration
+// marker rows, buckets into 'other' rather than silently vanishing or
+// throwing) for the /faucet/ page's own Web vs Discord comparison, mirroring
+// the Quiz page's existing platform-split pattern.
+function summarizeGlobalFaucetStats(claims) {
+  const confirmed = claims.filter((c) => c.status === CLAIM_STATUSES.CONFIRMED && c.id !== '__migration_marker_v2__');
+  const bySource = {};
+  let totalAmount = 0;
+  let firstClaimAt = null;
+  let lastClaimAt = null;
+  for (const c of confirmed) {
+    const amount = Number(c.amountDisplay) || 0;
+    totalAmount += amount;
+    const src = c.source === 'web' || c.source === 'discord' ? c.source : 'other';
+    if (!bySource[src]) bySource[src] = { count: 0, amount: 0 };
+    bySource[src].count += 1;
+    bySource[src].amount += amount;
+    if (firstClaimAt === null || c.createdAt < firstClaimAt) firstClaimAt = c.createdAt;
+    if (lastClaimAt === null || c.createdAt > lastClaimAt) lastClaimAt = c.createdAt;
+  }
+  for (const key of Object.keys(bySource)) bySource[key].amount = Number(bySource[key].amount.toFixed(4));
+  return {
+    totalConfirmedCount: confirmed.length,
+    totalConfirmedAmount: Number(totalAmount.toFixed(4)),
+    bySource,
+    firstClaimAt,
+    lastClaimAt,
+  };
+}
+
+// Shared by both backends' getFaucetLeaderboard (2026-07-19) — ranks users by
+// total confirmed WinLEW claimed. `source` optionally filters to just
+// 'web' or 'discord' claims (mirrors Quiz's topUsersByPlatform split, for
+// the /leaderboards/ page's Web/Discord tabs per section) — this is safe
+// unlike a per-user identity split, since it's just "which interface did
+// this claim come in through," the same field summarizeGlobalFaucetStats
+// already buckets by. Omitting `source` combines both, for a single
+// "top claimers overall" view.
+function summarizeFaucetLeaderboard(claims, limit = 50, source = null) {
+  const wantSource = source === 'web' || source === 'discord' ? source : null;
+  const confirmed = claims.filter((c) =>
+    c.status === CLAIM_STATUSES.CONFIRMED &&
+    c.id !== '__migration_marker_v2__' &&
+    c.discordUserId &&
+    (!wantSource || c.source === wantSource)
+  );
+  const byUser = new Map();
+  for (const c of confirmed) {
+    const id = String(c.discordUserId);
+    const amount = Number(c.amountDisplay) || 0;
+    const entry = byUser.get(id) || { discordUserId: id, totalAmount: 0, claims: 0 };
+    entry.totalAmount += amount;
+    entry.claims += 1;
+    byUser.set(id, entry);
+  }
+  const safeLimit = Math.max(1, Math.min(100, Number(limit) || 50));
+  return [...byUser.values()]
+    .map((e) => ({ ...e, totalAmount: Number(e.totalAmount.toFixed(4)) }))
+    .sort((a, b) => b.totalAmount - a.totalAmount)
+    .slice(0, safeLimit);
+}
+
 // ─────────────────────────── File-mode backend ─────────────────────────────
 
 function ensureDataDir() {
@@ -250,6 +316,16 @@ function fileGetClaimHistoryForUser(discordUserId, limit = 500) {
     .slice(-limit)
     .map((c) => ({ ...c }));
   return summarizeClaimHistory(claims);
+}
+
+function fileGetGlobalFaucetStats() {
+  const store = readStoreUnlocked();
+  return summarizeGlobalFaucetStats(Object.values(store.claims));
+}
+
+function fileGetFaucetLeaderboard(limit, source) {
+  const store = readStoreUnlocked();
+  return summarizeFaucetLeaderboard(Object.values(store.claims), limit, source);
 }
 
 function fileReleaseAdministratively(claimId, reason) {
@@ -477,6 +553,22 @@ async function mongoGetClaimHistoryForUser(discordUserId, limit = 500) {
   return summarizeClaimHistory(claims);
 }
 
+async function mongoGetGlobalFaucetStats() {
+  const cols = await getMongoCollections();
+  // Filter to CONFIRMED at the query level (cheaper than pulling every
+  // reserved/failed/pending row just to discard it) — summarizeGlobalFaucetStats
+  // still re-checks status itself so file/mongo share one definition of
+  // "confirmed" rather than trusting the query alone.
+  const claims = await cols.claims.find({ status: CLAIM_STATUSES.CONFIRMED }).toArray();
+  return summarizeGlobalFaucetStats(claims);
+}
+
+async function mongoGetFaucetLeaderboard(limit, source) {
+  const cols = await getMongoCollections();
+  const claims = await cols.claims.find({ status: CLAIM_STATUSES.CONFIRMED }).toArray();
+  return summarizeFaucetLeaderboard(claims, limit, source);
+}
+
 async function mongoReleaseAdministratively(claimId, reason) {
   const cols = await getMongoCollections();
   const claim = await cols.claims.findOne({ id: claimId });
@@ -622,6 +714,25 @@ export async function getClaimHistoryForUser(discordUserId, limit = 500) {
   return isMongoEnabled()
     ? mongoGetClaimHistoryForUser(discordUserId, limit)
     : fileGetClaimHistoryForUser(discordUserId, limit);
+}
+
+/**
+ * Global, all-users faucet distribution totals — confirmed claims only, split
+ * by source (web/discord) for the /faucet/ page's "Web vs Discord" comparison
+ * and its running "how much has been given away" total. Added 2026-07-18.
+ */
+export async function getGlobalFaucetStats() {
+  return isMongoEnabled() ? mongoGetGlobalFaucetStats() : fileGetGlobalFaucetStats();
+}
+
+/**
+ * Per-user faucet leaderboard — total confirmed WinLEW claimed, ranked
+ * descending. `source` optionally restricts to 'web' or 'discord' claims
+ * (mirrors Quiz's platform leaderboard split); omit it for a combined
+ * "top claimers overall" view. Added 2026-07-19 for the /leaderboards/ page.
+ */
+export async function getFaucetLeaderboard(limit = 50, source = null) {
+  return isMongoEnabled() ? mongoGetFaucetLeaderboard(limit, source) : fileGetFaucetLeaderboard(limit, source);
 }
 
 /** Admin recovery: force-clears both locks for a claim and marks it released. */

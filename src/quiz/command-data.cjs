@@ -93,6 +93,12 @@ function buildCommandBuilders() {
       .setDefaultMemberPermissions(PermissionFlagsBits.ManageGuild),
 
     new SlashCommandBuilder()
+      .setName('cycleswitchmonthly')
+      .setDescription('One-time switch: close the current cycle, then move from 91-day to 30-day cycles (Manage Server)')
+      .addStringOption(o => o.setName('confirm').setDescription('Type CONFIRM to proceed').setRequired(false))
+      .setDefaultMemberPermissions(PermissionFlagsBits.ManageGuild),
+
+    new SlashCommandBuilder()
       .setName('leaderboardpayout')
       .setDescription('Queue payouts for unpaid non-cycle leaderboard points (500+ only) (Manage Server)')
       .addIntegerOption(o => o.setName('minimum').setDescription('Minimum unpaid non-cycle points to include (floor 500)').setRequired(false))
@@ -130,6 +136,7 @@ const commandInventory = [
   { path: '/payoutstatus', description: 'Show payout worker mode and queue health.', audience: 'admin', category: 'Admin / Cycle' },
   { path: '/rejectredeem id:<id> [reason]', description: 'Reject a pending redeem.', audience: 'admin', category: 'Admin / Cycle' },
   { path: '/cycleclose', description: 'Close the current cycle and generate payouts.', audience: 'admin', category: 'Admin / Cycle' },
+  { path: '/cycleswitchmonthly [confirm:CONFIRM]', description: 'One-time: close the current cycle, then switch from 91-day to 30-day cycles.', audience: 'admin', category: 'Admin / Cycle' },
   { path: '/leaderboardpayout [minimum]', description: 'Queue payouts for unpaid non-cycle leaderboard points (500+ only).', audience: 'admin', category: 'Admin / Cycle' },
   { path: '/leaderboardpayouts', description: 'List leaderboard payout records.', audience: 'admin', category: 'Admin / Cycle' },
   { path: '/cyclepayouts [cycle]', description: 'List pending payouts for a cycle.', audience: 'admin', category: 'Admin / Cycle' },

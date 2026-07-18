@@ -3,7 +3,7 @@
 // figure shows "Temporarily unavailable" — it never falls back to 0. Verified
 // burn events come from src/mole/burnEvents.js (see docs/burn-program.md);
 // this file only renders them, it never computes or invents a burn total.
-const { hubApiFetch } = window.WinLEWAuth;
+const { hubApiFetch, walletLogin, setConnectedUi, getAuth, getCachedWallet, refreshWalletBalance } = window.WinLEWAuth;
 
 function fmtNumber(n, opts) {
   return Number(n || 0).toLocaleString('en-US', opts || { maximumFractionDigits: 2 });
@@ -113,8 +113,18 @@ async function loadBurnStatus() {
     document.getElementById('burnStatusLoading')?.classList.add('hidden');
     document.getElementById('burnStatusData')?.classList.remove('hidden');
 
+    // "Awaiting burn (in wallet, not yet destroyed)" means exactly that —
+    // WinLEW currently sitting in the burn wallet. That's the wallet's live
+    // balance, not data.summary.stagedDisplay (a sum over burn EVENTS
+    // explicitly marked "transferred-to-burn-wallet"/"queued" — a separate,
+    // currently-empty concept, since every seeded event here is already a
+    // confirmed burn). Using the event-derived figure here always showed a
+    // false 0 regardless of what the wallet actually holds.
+    const walletOk = data.wallet && data.wallet.ok !== false;
+    const awaitingBurnText = walletOk ? `${fmtNumber(data.wallet.winlewBalance)} WinLEW` : 'Temporarily unavailable';
+
     document.getElementById('statConfirmedBurned').textContent = `${fmtNumber(data.summary.confirmedBurnedDisplay)} WinLEW`;
-    document.getElementById('statStaged').textContent = `${fmtNumber(data.summary.stagedDisplay)} WinLEW`;
+    document.getElementById('statStaged').textContent = awaitingBurnText;
     document.getElementById('statTarget').textContent = `${fmtNumber(data.progress.targetDisplay)} WinLEW`;
 
     // Hero strip mirrors the same fetched summary — no second data source.
@@ -124,20 +134,13 @@ async function loadBurnStatus() {
     const heroPct = document.getElementById('heroBurnPct');
     if (heroPct) heroPct.textContent = `${heroPctVal}%`;
     const heroStaged = document.getElementById('heroBurnStaged');
-    if (heroStaged) heroStaged.textContent = fmtNumber(data.summary.stagedDisplay);
+    if (heroStaged) heroStaged.textContent = walletOk ? fmtNumber(data.wallet.winlewBalance) : '—';
     const heroTarget = document.getElementById('heroBurnTarget');
     if (heroTarget) heroTarget.textContent = fmtNumber(data.progress.targetDisplay);
     const heroFill = document.getElementById('heroBurnProgressFill');
     if (heroFill) heroFill.style.width = `${Math.max(0, Math.min(100, heroPctVal))}%`;
     const heroProgressLabel = document.getElementById('heroBurnProgressLabel');
     if (heroProgressLabel) heroProgressLabel.textContent = `${fmtNumber(data.summary.confirmedBurnedDisplay)} / ${fmtNumber(data.progress.targetDisplay)} WinLEW verified burned`;
-
-    const walletEl = document.getElementById('statWalletBalance');
-    if (data.wallet && data.wallet.ok !== false) {
-      walletEl.textContent = `${fmtNumber(data.wallet.winlewBalance)} WinLEW`;
-    } else {
-      walletEl.textContent = 'Temporarily unavailable';
-    }
 
     document.getElementById('burnLastVerified').textContent =
       `Live data last generated: ${new Date(data.generatedAt).toLocaleString()}. Burn events verified independently on-chain 2026-07-16 (see docs/burn-program.md).`;
@@ -181,3 +184,12 @@ async function loadBurnStatus() {
 }
 
 document.addEventListener('DOMContentLoaded', loadBurnStatus);
+
+function wireNavWalletConnect() {
+  document.getElementById('navWalletConnect')?.addEventListener('click', (e) => {
+    walletLogin({ triggerBtn: e.currentTarget, onSuccess: () => window.location.reload() });
+  });
+  if (getAuth().session) setConnectedUi(getCachedWallet() || 'connected');
+  refreshWalletBalance();
+}
+document.addEventListener('DOMContentLoaded', wireNavWalletConnect);

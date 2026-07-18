@@ -2,7 +2,7 @@
 // exactly what the backend returns. Status labels are never upgraded on the
 // frontend (e.g. never shown as "Active" unless the record itself says so)
 // — this file only displays what src/mole/partnersData.js records.
-const { hubApiFetch } = window.WinLEWAuth;
+const { hubApiFetch, walletLogin, setConnectedUi, getAuth, getCachedWallet, refreshWalletBalance } = window.WinLEWAuth;
 
 function esc(value) {
   return String(value ?? '')
@@ -46,17 +46,19 @@ function renderPartnerCard(partner) {
     .join('');
 
   const monogram = esc(String(partner.name || '?').trim().charAt(0).toUpperCase() || '?');
+  const monogramTitle = partner.easterEggTooltip ? ` title="${esc(partner.easterEggTooltip)}"` : '';
 
   el.innerHTML = `
     <div class="partnerHead">
       <div class="partnerTitle">
-        <div class="partnerMonogram" aria-hidden="true">${monogram}</div>
+        <div class="partnerMonogram" aria-hidden="true"${monogramTitle}>${monogram}</div>
         <h3>${esc(partner.name)}</h3>
       </div>
       ${statusPill(partner.status, partner.statusLabel)}
     </div>
     <div class="partnerMeta">${esc(partner.type || '')}${dateRange ? ` · ${esc(dateRange)}` : ''}</div>
     <p class="partnerSummary">${esc(partner.summary)}</p>
+    ${partner.announcementQuote ? `<p class="muted" style="font-style:italic;border-left:2px solid #4e3624;padding-left:10px;">"${esc(partner.announcementQuote)}"</p>` : ''}
     ${partner.whatItInvolved ? `<p class="muted"><strong>What this involved:</strong> ${esc(partner.whatItInvolved)}</p>` : ''}
     ${partner.whatIsNotClaimed ? `<p class="muted"><strong>Not claimed:</strong> ${esc(partner.whatIsNotClaimed)}</p>` : ''}
     <div class="partnerLinks">${evidenceLinks}${officialLinks}</div>
@@ -124,3 +126,12 @@ async function loadPartnersStatus() {
 }
 
 document.addEventListener('DOMContentLoaded', loadPartnersStatus);
+
+function wireNavWalletConnect() {
+  document.getElementById('navWalletConnect')?.addEventListener('click', (e) => {
+    walletLogin({ triggerBtn: e.currentTarget, onSuccess: () => window.location.reload() });
+  });
+  if (getAuth().session) setConnectedUi(getCachedWallet() || 'connected');
+  refreshWalletBalance();
+}
+document.addEventListener('DOMContentLoaded', wireNavWalletConnect);

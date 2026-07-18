@@ -3,10 +3,19 @@ process.env.MONGO_URI = '';
 
 import { test, describe } from 'node:test';
 import assert from 'node:assert/strict';
-import fs from 'node:fs';
 import { normalizeWalletAddress, checkEligibility, ELIGIBILITY_REASONS } from '../../src/faucet/eligibility.js';
-import { FILE_STORE_PATH, FILE_LOCK_PATH } from '../../src/faucet/claimStore.js';
 
+// No claimStore cleanup here on purpose: checkEligibility() only calls
+// claimStore's getStatusForUser/getStatusForWallet, both pure reads (no lock
+// acquisition, no write — see fileGetStatusForKey in claimStore.js) — this
+// file never creates or touches src/faucet/data/claims_v3.json. It used to
+// carry a defensive `after()` that unlinked FILE_STORE_PATH/FILE_LOCK_PATH
+// "just in case"; that was actually harmful, not just redundant — node --test
+// runs test files concurrently by default, and that cleanup raced the real
+// writers (test/faucet/claimStore.test.mjs) over the same shared,
+// non-configurable path, intermittently throwing ENOENT when this file's
+// unlink lost the race against theirs. Only files that actually call
+// reserveClaim()/migrateLegacyV2IfNeeded() should touch those paths at all.
 const REQUIRED_ENV = {
   WINLEW_MINT: 'DnrcdQVH7fdbmm4EyD7LjT9mNNozF5HuWMeKcpvjpump',
   DRIP_AMOUNT: '1000',
@@ -15,11 +24,6 @@ const REQUIRED_ENV = {
 for (const [k, v] of Object.entries(REQUIRED_ENV)) {
   if (!process.env[k]) process.env[k] = v;
 }
-
-test.after(() => {
-  if (fs.existsSync(FILE_STORE_PATH)) fs.unlinkSync(FILE_STORE_PATH);
-  if (fs.existsSync(FILE_LOCK_PATH)) fs.unlinkSync(FILE_LOCK_PATH);
-});
 
 describe('eligibility: normalizeWalletAddress', () => {
   test('accepts a valid base58 address and returns it unchanged (never lowercased)', () => {

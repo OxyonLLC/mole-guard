@@ -1,7 +1,7 @@
 // WinLEW Governance landing page — fetches /api/governance/proposals and
 // renders exactly what the backend returns. Results are always the
 // server-computed `results` field; this file never tallies votes itself.
-const { hubApiFetch, getAuth } = window.WinLEWAuth;
+const { hubApiFetch, getAuth, walletLogin, setConnectedUi, getCachedWallet, refreshWalletBalance } = window.WinLEWAuth;
 
 function esc(value) {
   return String(value ?? '')
@@ -122,7 +122,7 @@ async function loadEligibilitySummary() {
     const data = await res.json();
     if (!res.ok) { if (el) el.textContent = res.status === 401 ? 'Sign in to check eligibility.' : 'Eligibility temporarily unavailable.'; return; }
     if (data.eligible === null) { if (el) el.textContent = 'Eligibility temporarily unavailable — try again shortly.'; return; }
-    if (el) el.textContent = data.eligible ? `Yes — verified wallet holds ${Number(data.balance).toLocaleString()} WinLEW.` : (data.reason === 'wallet_not_verified' ? 'Not yet — verify a wallet first.' : `Not yet — holds below the ${data.minWinlewToVote} WinLEW minimum.`);
+    if (el) el.textContent = data.eligible ? `Yes — verified wallet holds ${Number(data.balance).toLocaleString()} WinLEW.` : (data.reason === 'wallet_not_verified' ? 'Not yet — verify a wallet first.' : `Not yet — holds below the ${Number(data.minWinlewToVote).toLocaleString()} WinLEW minimum.`);
   } catch (e) {
     console.warn('[governance] eligibility summary failed:', e);
     if (el) el.textContent = 'Eligibility temporarily unavailable.';
@@ -139,8 +139,8 @@ async function loadProposals() {
     setText('statActive', allProposals.filter((p) => ACTIVE_STATUSES.has(p.status)).length);
     setText('statUpcoming', allProposals.filter((p) => UPCOMING_STATUSES.has(p.status)).length);
     setText('statCompleted', allProposals.filter((p) => CLOSED_STATUSES.has(p.status)).length);
-    setText('statMinBalance', data.config?.minWinlewToVote ?? '—');
-    setText('eligMin', data.config?.minWinlewToVote ?? '1');
+    setText('statMinBalance', data.config?.minWinlewToVote != null ? Number(data.config.minWinlewToVote).toLocaleString() : '—');
+    setText('eligMin', data.config?.minWinlewToVote != null ? Number(data.config.minWinlewToVote).toLocaleString() : '1,000,000');
 
     // Hero strip mirrors the same fetched proposal list — no second data source.
     setText('heroActiveProposals', allProposals.filter((p) => ACTIVE_STATUSES.has(p.status)).length);
@@ -165,3 +165,12 @@ document.addEventListener('DOMContentLoaded', () => {
   });
   loadProposals();
 });
+
+function wireNavWalletConnect() {
+  document.getElementById('navWalletConnect')?.addEventListener('click', (e) => {
+    walletLogin({ triggerBtn: e.currentTarget, onSuccess: () => window.location.reload() });
+  });
+  if (getAuth().session) setConnectedUi(getCachedWallet() || 'connected');
+  refreshWalletBalance();
+}
+document.addEventListener('DOMContentLoaded', wireNavWalletConnect);

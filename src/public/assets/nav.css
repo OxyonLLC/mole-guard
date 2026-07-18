@@ -1,11 +1,28 @@
 /* Shared WinLEW site shell: a short always-visible primary link row, one
    full grouped menu (desktop AND mobile, both toggle-triggered — see
-   src/public/assets/nav.js's buildTwoLevelNav()), a persistent Dashboard
-   chip, and the canonical design tokens. Loads on every page ALONGSIDE that
-   page's own .nav/.navInner/.navLinks/.pill rules — this file adds the
-   behavior + tokens none of them have, so the pattern stays consistent
-   site-wide without duplicating each page's base nav styling. See
-   docs/site-navigation.md and docs/site-design-system.md. */
+   src/public/assets/nav.js's buildTwoLevelNav()), a persistent Dashboard +
+   Connect Wallet account area, and the canonical design tokens. Loads on
+   every page ALONGSIDE that page's own .nav/.navInner/.navLinks/.pill
+   rules — this file adds the behavior + tokens none of them have, so the
+   pattern stays consistent site-wide without duplicating each page's base
+   nav styling. See docs/site-navigation.md and docs/site-design-system.md.
+
+   2026-07-18 design-system unification: every non-arcade page's own
+   `.navInner{max-width:...}` was standardized to a literal 1600px
+   (matching Mole Hub's own arcade grid's max-width, and --wl-content-max
+   below — first tried 1000px, but that wrapped the header onto 2 rows the
+   moment the account area grew a 4th item, see the balance-chip note
+   further down) — previously it ranged 900-1240px per page, which is
+   exactly the "page-specific navigation system" the design
+   doc calls out. Each page's own rule still has to carry the literal value
+   (not `var(--wl-content-max)`) because this stylesheet loads in <head>
+   BEFORE each page's own <style> block, so a shared rule here would always
+   lose the cascade to a page-local one of equal specificity — there's no
+   way to make this file the single source of truth for the value here
+   without also editing every page. Every non-arcade page also now has a
+   Connect Wallet button (`#navWalletConnect`) in `.navRight`, wired via
+   `/assets/wallet-auth.js`'s shared `walletLogin()` — the arcade pages
+   (Quiz/Faucet/Mole Hub) are unaffected, they already had their own. */
 
 /* ── Canonical design tokens ──────────────────────────────────────────────
    Additive, not a replacement for each page's own --line/--brand/--text/
@@ -26,7 +43,7 @@
   --wl-radius-md:14px;
   --wl-radius-lg:22px;
   --wl-shadow-card:0 22px 80px rgba(0,0,0,.42);
-  --wl-content-max:1000px;
+  --wl-content-max:2000px;
   --wl-nav-height:64px;
 }
 
@@ -35,12 +52,41 @@
    stay anchored against navRight instead of floating with even gaps from
    justify-content:space-between. Arcade pages (mole-hub/quiz) keep their
    own 3-column grid nav, untouched by this file. */
+
+/* Nav "Points or wallet balance" chip (2026-07-18 design-system unification)
+   — every non-arcade page's account area. Deliberately sized to match this
+   file's own .pill/.navToggle dimensions (10px 13px padding, 999px radius,
+   13px font), NOT Mole Hub's much larger in-page .walletPill (52px min-
+   height) — the design doc requires every Standard page keep the exact
+   same compact header height as each other; arcade pages are the one
+   documented exception, not a height target to match. */
+.navBalanceChip{
+  display:inline-flex;align-items:center;gap:6px;
+  padding:10px 13px;border-radius:999px;
+  background:rgba(255,255,255,.06);border:1px solid var(--line, var(--wl-border));
+  color:var(--text, var(--wl-text));font-size:13px;font-weight:850;
+  white-space:nowrap;
+}
+.navBalanceChip .navBalanceIcon{opacity:.85}
+.navBalanceChip .navBalanceTicker{opacity:.7;letter-spacing:.1em;font-size:11px}
 /* In-page anchors used by tailored primary-row items (e.g. /modules/#roadmap)
    would otherwise land with their heading tucked behind the sticky .nav —
    scroll-padding-top offsets the browser's own anchor-jump/scrollIntoView
    target by the nav's live measured height (--nav-h, set by setNavHeight()
    below) so the destination heading is always visible after the jump. */
 html{scroll-padding-top:var(--nav-h, 64px)}
+
+/* box-sizing:border-box on .navInner itself — most pages have no global
+   `*{box-sizing:border-box}` reset, so `max-width:1600px` + this file's own
+   `padding:14px 22px` (content-box by default) silently rendered ~44px
+   WIDER than the max-width actually says, since padding was added on top
+   instead of being included in it. Invisible while content stayed well
+   under the available width; became real, visible clipping (brand text
+   and the rightmost account pill both cut off at the edges) the moment
+   content grew close to a real viewport's width — exactly what widening
+   .navInner to 1600px for the 2026-07-18 unification, plus the 4-item
+   account area, finally triggered. */
+.nav .navInner{box-sizing:border-box}
 
 .nav .navInner > .navPrimary{flex:1 1 auto;display:flex}
 
@@ -154,23 +200,39 @@ html{scroll-padding-top:var(--nav-h, 64px)}
 /* ── Per-page brand identity (avatar + tagline) ──────────────────────────
    Injected by nav.js's applyBrandIdentity() only on pages with a
    NAV_PAGE_IDENTITY entry — every other page's .navBrand is untouched
-   plain text, unaffected by this block. */
-.navBrand.navBrandWithAvatar{display:flex;align-items:center;gap:10px;min-width:0}
+   plain text, unaffected by this block.
+
+   2026-07-18, corrected TWICE the same day: v1 (36px avatar, inherited
+   ~16px wordmark, 10px tagline) was much smaller than Mole Hub/Quiz/
+   Faucet's own brand block; v2 (56px/32px/13px) was still visibly smaller
+   and used a circle instead of Mole Hub's rounded-square, and kept the
+   "$" prefix Mole Hub's own wordmark doesn't have ("WinLEW", not
+   "$WinLEW") — caught via a direct side-by-side screenshot comparison the
+   user sent. This version matches Mole Hub's OWN real numbers exactly
+   (.brandAvatar/.brandTitle/.brandSub in mole-hub/css/styles.css: 64px /
+   20px radius / 40px / 15px) rather than a rounded-down approximation. */
+.navBrand.navBrandWithAvatar{display:flex;align-items:center;gap:14px;min-width:0}
 .navAvatar{
   display:inline-flex;align-items:center;justify-content:center;flex-shrink:0;
-  width:36px;height:36px;border-radius:50%;font-size:17px;line-height:1;
-  background:radial-gradient(circle at 35% 30%, rgba(214,168,102,.55), rgba(125,88,55,.85));
+  width:64px;height:64px;border-radius:20px;font-size:32px;line-height:1;
+  /* --avatar-c1/--avatar-c2 are set inline per page by nav.js's
+     applyBrandIdentity() from NAV_PAGE_IDENTITY's `accent` field (2026-07-18
+     Color System pass) — defaults here are the original uniform amber, used
+     by any page whose identity has no accent override. */
+  background:radial-gradient(circle at 35% 30%, var(--avatar-c1, rgba(214,168,102,.55)), var(--avatar-c2, rgba(125,88,55,.85)));
   border:1px solid var(--wl-border-accent);
   box-shadow:0 4px 14px rgba(0,0,0,.3);
 }
-.navBrandStack{display:flex;flex-direction:column;gap:2px;min-width:0;line-height:1.2}
-.navBrandWord{font-weight:inherit;color:inherit;white-space:nowrap}
+.navBrandStack{display:flex;flex-direction:column;gap:4px;min-width:0;line-height:1.2}
+.navBrandWord{font-size:40px;font-weight:1000;letter-spacing:-.05em;line-height:.94;color:inherit;white-space:nowrap}
 .navTagline{
-  font-size:10px;font-weight:850;letter-spacing:.08em;text-transform:uppercase;
-  color:var(--wl-gold);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:220px;
+  font-size:15px;font-weight:900;letter-spacing:.14em;text-transform:uppercase;
+  color:var(--tagline-c, var(--wl-gold));white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:420px;
 }
 @media (max-width:860px){
-  .navTagline{display:none}
+  .navAvatar{width:56px;height:56px;border-radius:18px;font-size:28px}
+  .navBrandWord{font-size:30px}
+  .navTagline{font-size:12px}
 }
 
 /* On pages that put a nowrap tagline chip inside the brand link, that
@@ -215,6 +277,20 @@ html{scroll-padding-top:var(--nav-h, 64px)}
   .navToggle .navToggleLabel{display:none}
   .navToggle{width:40px;padding:0}
   .navLinks.navFullMenuPanel .pill{width:100%}
+
+  /* .navRight's own flex-shrink:0 (desktop default, above) is correct when
+     it shares a row with brand+primary and has room to spare — but once
+     .navPrimary is hidden above, .navRight is often alone on its row with
+     less width available than its now-4-item content (Dashboard, balance
+     chip, Connect Wallet, Menu) needs at 390px. flex-shrink:0 then means it
+     refuses to shrink and instead overflows the viewport (the 2026-07-18
+     regression this fixes: WinLEW Forge and every other newly-4-item page
+     failed the nav e2e suite's "must not cause horizontal page scroll at
+     390px" check). Allowing it to shrink here lets its own flex-wrap:wrap
+     (set above, unconditionally) actually reflow the 4 children onto a
+     second internal row within the real available width, instead of the
+     row itself growing past the viewport. */
+  .navRight{flex-shrink:1;min-width:0;max-width:100%}
 
   /* Arcade pages (Mole Hub/Quiz/Faucet — marked .arcadeLinks) keep their
      own curated row visible at every width, same as desktop — it is NOT

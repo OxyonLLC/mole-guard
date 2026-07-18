@@ -32,6 +32,7 @@ import {
 
 import { listUnpaidClaims, markClaimsPaid } from "../mole/rewardHistory.js";
 import { getLinkedWalletRecord } from "../mole/walletLink.js";
+import { initMoleStorage } from "../mole/storage.js";
 import { buildPayoutPlan, chunkBundles } from "./payoutPlanner.js";
 
 const __filename = fileURLToPath(import.meta.url);
@@ -151,8 +152,26 @@ function writeLedger(record) {
   }
 }
 
-/** One payout run. Returns the plan + per-bundle results. Safe in dry run. */
+/**
+ * One payout run. Returns the plan + per-bundle results. Safe in dry run.
+ *
+ * Bug fixed 2026-07-18: resolveWallet() -> getLinkedWalletRecord() reads
+ * wallet-link data through storage.js's managed-JSON cache (linked_wallets.json),
+ * which is ONLY synced from Mongo by initMoleStorage() — previously called
+ * only by the main `mole` service (src/index.js), never by this standalone
+ * worker process. Without it, the cache falls through to a local on-disk
+ * file this process never populated, so resolveWallet() returned null for
+ * every single user — every claim got skipped with reason "no_wallet",
+ * plan.userCount was always 0, and the nightly summary always read "No
+ * eligible winnings to pay out this run" regardless of how much was
+ * actually pending (confirmed via a live, read-only Mongo check: 39 real
+ * unpaid claims and 7 real linked wallets existed the whole time). Calling
+ * initMoleStorage() here is idempotent (cached bootPromise) and a no-op
+ * when it's already been called in-process, so this is safe for every
+ * caller — the scheduled cron run, GAME_PAYOUT_RUN_NOW, and tests alike.
+ */
 export async function runPayoutBatch() {
+  await initMoleStorage();
   const batchId = `gp-${new Date().toISOString().slice(0, 19).replace(/[:T]/g, "")}`;
   const rows = await listUnpaidClaims();
   const plan = buildPayoutPlan(rows, resolveWallet, { minPayout: config.minPayout });
@@ -214,11 +233,17 @@ export async function runPayoutBatch() {
   return { batchId, dryRun: false, plan, results };
 }
 
-function start() {
+async function start() {
   if (!config.mint) {
     console.error("[game-payout] WINLEW_MINT not set — refusing to start.");
     process.exit(1);
   }
+  // Fail fast and visibly at boot rather than silently at the first cron
+  // fire (which could be many hours later) — runPayoutBatch() also calls
+  // this itself (idempotent), so this is purely for earlier diagnostics.
+  await initMoleStorage().catch((e) => {
+    console.warn("[game-payout] storage bootstrap failed at startup (will retry on first run):", e?.message || e);
+  });
   console.log(
     `[game-payout] scheduled '${config.cronExpr}' ${config.timezone} | mode=${config.dryRun ? "DRY RUN" : "LIVE"} ` +
     `min=${config.minPayout} bundle=${config.bundleSize} rpc=${config.rpcUrl}`,

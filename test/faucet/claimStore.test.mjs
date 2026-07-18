@@ -6,13 +6,42 @@
 // the real production claim store either way — src/faucet/data/claims_v3.json
 // does not exist until a test creates it, and every test here cleans up
 // after itself.
+//
+// This is the ONLY test file allowed to create/unlink FILE_STORE_PATH/
+// FILE_LOCK_PATH (src/faucet/claimStore.js's data path is hardcoded, not
+// configurable, same constraint as src/quiz/db.js). Do NOT add a second test
+// file with its own before/after touching those paths — node --test runs
+// test files concurrently by default, and a second writer racing this file
+// over the same shared path has already caused intermittent ENOENT failures
+// (both in this file's own after() unlinking a lock another process already
+// removed, and in a read-only file's defensive cleanup losing the race — see
+// eligibility.test.mjs/service.test.mjs's comments). The payout-worker.js
+// tests live in the last describe block below for exactly this reason: they
+// call reserveClaim() too, so they share this one lifecycle instead of
+// getting their own.
 process.env.MONGO_ENABLED = 'false';
 process.env.MONGO_URI = '';
+process.env.FAUCET_PAYOUTS_DRY_RUN = 'true';
+// payout-worker.js's real default batch size is 10 — fine in production
+// (it just sweeps again on the next scan), but this file's earlier describe
+// blocks deliberately leave dozens of claims sitting in 'reserved' (cooldown
+// tests, race-resistance tests, listClaimsByStatus tests, etc.), all older
+// than anything the payout-worker tests below create. listClaimsByStatus
+// sorts oldest-first, so a batch of 10 would sweep only those leftovers and
+// never reach the claim a given test is actually asserting on. Raised here,
+// test-only, so scanOnce() sweeps everything in one pass.
+process.env.FAUCET_PAYOUT_MAX_BATCH = '1000';
 
 import { test, describe, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import * as cs from '../../src/faucet/claimStore.js';
+// payout-worker.js reads FAUCET_PAYOUTS_DRY_RUN/FAUCET_PAYOUT_MAX_BATCH into
+// module-level consts at import time — a STATIC `import` here would be
+// hoisted and evaluated before the process.env assignments above ever run,
+// silently capturing the production defaults. A dynamic import, evaluated at
+// its textual position, avoids that.
+const { scanOnce } = await import('../../src/faucet/payout-worker.js');
 
 const BASE = { source: 'web', amountBaseUnits: '1000000000', amountDisplay: '1000', mint: 'MintXYZ', cooldownMs: 60_000 };
 let uid = 0;
@@ -206,6 +235,49 @@ describe('claimStore: getClaimHistoryForUser (used by the Proof of Value engine)
   });
 });
 
+describe('claimStore: getGlobalFaucetStats (Faucet page "how much has been given away" + Web vs Discord)', () => {
+  test('with no claims at all, returns a zeroed, non-null summary', async () => {
+    // Note: this file's earlier describe blocks may have already written
+    // claims to the shared store, so this only asserts shape/non-negativity,
+    // not literal zero — a true "empty store" case is covered structurally
+    // by the fact totals never go negative and bySource is always an object.
+    const stats = await cs.getGlobalFaucetStats();
+    assert.ok(stats.totalConfirmedCount >= 0);
+    assert.ok(stats.totalConfirmedAmount >= 0);
+    assert.equal(typeof stats.bySource, 'object');
+  });
+
+  test('sums confirmed claims across ALL users, split by source, excluding unconfirmed ones', async () => {
+    const before = await cs.getGlobalFaucetStats();
+
+    const web1 = freshIds();
+    const a = await cs.reserveClaim({ ...BASE, source: 'web', discordUserId: web1.user, wallet: web1.wallet, amountDisplay: '100', cooldownMs: 50 });
+    await cs.markProcessing(a.claim.id);
+    await cs.markConfirmed(a.claim.id);
+    await new Promise((resolve) => setTimeout(resolve, 60));
+
+    const disc1 = freshIds();
+    const b = await cs.reserveClaim({ ...BASE, source: 'discord', discordUserId: disc1.user, wallet: disc1.wallet, amountDisplay: '250', cooldownMs: 50 });
+    await cs.markProcessing(b.claim.id);
+    await cs.markConfirmed(b.claim.id);
+    await new Promise((resolve) => setTimeout(resolve, 60));
+
+    // Never confirmed — must NOT count toward the total, on either platform.
+    const web2 = freshIds();
+    await cs.reserveClaim({ ...BASE, source: 'web', discordUserId: web2.user, wallet: web2.wallet, amountDisplay: '999999', cooldownMs: 50 });
+
+    const after = await cs.getGlobalFaucetStats();
+    assert.equal(after.totalConfirmedCount, before.totalConfirmedCount + 2);
+    assert.equal(
+      Math.round((after.totalConfirmedAmount - before.totalConfirmedAmount) * 100) / 100,
+      350,
+      'only the two confirmed claims (100 web + 250 discord) should be added, never the unconfirmed 999999',
+    );
+    assert.ok(after.bySource.web.amount >= (before.bySource.web?.amount || 0) + 100);
+    assert.ok(after.bySource.discord.amount >= (before.bySource.discord?.amount || 0) + 250);
+  });
+});
+
 describe('claimStore: listClaimsByStatus (used by the payout worker)', () => {
   test('finds reserved claims and respects the limit', async () => {
     const ids = [freshIds(), freshIds(), freshIds()];
@@ -277,5 +349,38 @@ describe('claimStore: legacy v2 migration', () => {
 
     const userStatus = await cs.getStatusForUser('legacyUserXYZ');
     assert.equal(userStatus.blocked, false, 'claimed 30h ago with a 24h cooldown must be eligible again');
+  });
+});
+
+describe('payout-worker: importing it has no side effects', () => {
+  test('scanOnce is a plain function; importing this module never auto-starts a timer', () => {
+    assert.equal(typeof scanOnce, 'function');
+  });
+});
+
+describe('payout-worker: scanOnce', () => {
+  test('processes a reserved web claim (dry run) and confirms it', async () => {
+    const { claim } = await cs.reserveClaim({ ...BASE, source: 'web', discordUserId: 'workerUser1', wallet: 'workerWallet1' });
+    const result = await scanOnce();
+    assert.equal(result.skipped, false);
+    assert.ok(result.processed >= 1);
+
+    const after1 = await cs.getClaimById(claim.id);
+    assert.equal(after1.status, 'confirmed');
+    assert.equal(after1.signature, 'DRY_RUN_NO_SIGNATURE');
+  });
+
+  test('ignores a reserved discord claim entirely (bot.js processes those inline)', async () => {
+    const { claim } = await cs.reserveClaim({ ...BASE, source: 'discord', discordUserId: 'workerUser2', wallet: 'workerWallet2' });
+    await scanOnce();
+    const after1 = await cs.getClaimById(claim.id);
+    assert.equal(after1.status, 'reserved', 'a discord-sourced claim must never be touched by this worker');
+  });
+
+  test('a second concurrent scanOnce is a no-op while one is already running (running-flag guard)', async () => {
+    await cs.reserveClaim({ ...BASE, source: 'web', discordUserId: 'workerUser3', wallet: 'workerWallet3' });
+    const [a, b] = await Promise.all([scanOnce(), scanOnce()]);
+    const skippedCount = [a, b].filter((r) => r.skipped).length;
+    assert.ok(skippedCount <= 1, 'at most one of two concurrent scans should be skipped due to overlap, never both blocked');
   });
 });

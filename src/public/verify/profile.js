@@ -309,7 +309,7 @@ function setEditStatus(message) {
 // no GeoWallet support and no mobile deep-link fallback. Reusing the shared
 // connectHubWalletProvider() here means profile-edit re-authorization gets
 // the same wallet coverage as every other app for free.
-const { connectHubWalletProvider, clearSession: clearSharedSession, walletLogin: sharedWalletLogin } = window.WinLEWAuth;
+const { connectHubWalletProvider, clearSession: clearSharedSession, walletLogin: sharedWalletLogin, setConnectedUi, getCachedWallet, refreshWalletBalance } = window.WinLEWAuth;
 
 function providerLabel(provider) {
   if (!provider) return "wallet";
@@ -1075,6 +1075,12 @@ async function boot() {
       onSuccess: () => { window.location.reload(); },
     });
   });
+
+  $("navWalletConnect")?.addEventListener("click", (e) => {
+    sharedWalletLogin({ triggerBtn: e.currentTarget, onSuccess: () => window.location.reload() });
+  });
+  if (getAuth().session) setConnectedUi(getCachedWallet() || "connected");
+  refreshWalletBalance();
 
   $("disconnectBtn")?.addEventListener("click", () => {
     // clearSharedSession() only clears localStorage. This page's own

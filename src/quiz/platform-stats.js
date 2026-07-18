@@ -16,7 +16,16 @@ const PLATFORMS = ['discord', 'web'];
 // per-difficulty-tier accuracy for the web quiz's tile picker (Easy/Medium/
 // Hard/Sponsor). Reuses emptyPlatformBucket/applyAnswerToBucket/accuracyOf
 // as-is below — a tier bucket and a platform bucket are the same shape.
-const TIERS = ['easy', 'medium', 'hard', 'sponsor'];
+//
+// 'sponsor-xyo'/'sponsor-winlew' added 2026-07-18 when the web quiz split
+// its single combined "Sponsor Quiz" tile into per-sponsor tiles (so a
+// player can choose XYO vs WinLEW questions, not get a random mix) — see
+// docs/quiz-web-features.md. The original combined 'sponsor' bucket is kept,
+// not removed: existing accumulated accuracy history stays valid and
+// readable, it just stops being the bucket new sponsor answers are
+// exclusively recorded under (src/mole/web.js now records BOTH the specific
+// sponsor bucket and, for continuity, the legacy combined one).
+const TIERS = ['easy', 'medium', 'hard', 'sponsor', 'sponsor-xyo', 'sponsor-winlew'];
 
 function emptyTierStats() {
   return {
@@ -24,6 +33,8 @@ function emptyTierStats() {
     medium: emptyPlatformBucket(),
     hard: emptyPlatformBucket(),
     sponsor: emptyPlatformBucket(),
+    'sponsor-xyo': emptyPlatformBucket(),
+    'sponsor-winlew': emptyPlatformBucket(),
   };
 }
 
