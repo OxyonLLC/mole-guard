@@ -2726,6 +2726,13 @@ app.post("/api/profile/update", simpleRateLimit({ windowMs: 10_000, max: 30 }), 
       purpose: "Liquidity that lets anyone buy or sell $WinLEW on-chain without a centralized order book.",
       kind: "program",
       address: "5nTz6Cq7U54TArLEFMgFUatcZXh5NG9BVrecqMrJ92Lx",
+      // heldBy/sol fields (added 2026-07-19) flow through the API untouched
+      // and render as "Held by …" identity rows + .sol name chips on
+      // /transparency/ — same disclosure pattern /contribute/'s cause cards
+      // use. Every .sol name was verified resolving on-chain to its address
+      // via SNS before being listed (see docs/contribution-system.md);
+      // program-owned escrows say so explicitly instead of naming a person.
+      heldBy: [{ label: "Raydium AMM (program-owned pool)", url: "https://raydium.io/" }],
       links: {
         raydium: "https://raydium.io/liquidity/increase/?mode=add&pool_id=5nTz6Cq7U54TArLEFMgFUatcZXh5NG9BVrecqMrJ92Lx",
         dexscreener: "https://dexscreener.com/solana/5nTz6Cq7U54TArLEFMgFUatcZXh5NG9BVrecqMrJ92Lx",
@@ -2738,6 +2745,7 @@ app.post("/api/profile/update", simpleRateLimit({ windowMs: 10_000, max: 30 }), 
       purpose: "Long-term supply lock via Jupiter Lock — vests 10M tokens/year, Apr 25 2025 → Apr 24 2030.",
       kind: "owner",
       address: "E8Pu1WNFqnAPbA9HDqxwgHz6xLvwBXQpekeNLRoiKzSo",
+      heldBy: [{ label: "Jupiter Lock escrow (program-owned)", url: "https://lock.jup.ag/" }],
     },
     {
       id: "lock15mTeam",
@@ -2746,6 +2754,7 @@ app.post("/api/profile/update", simpleRateLimit({ windowMs: 10_000, max: 30 }), 
       purpose: "Team allocation lock via Jupiter Lock — vests 7.5M tokens/year, Mar 1 2025 → Mar 1 2027.",
       kind: "owner",
       address: "zLHYYpKtXFnrwQ52PVxwSU7X87955i14RtgaGsE8SWA",
+      heldBy: [{ label: "Jupiter Lock escrow (program-owned)", url: "https://lock.jup.ag/" }],
     },
     {
       // Streamflow's own "Contract ID" for this lock is
@@ -2762,6 +2771,7 @@ app.post("/api/profile/update", simpleRateLimit({ windowMs: 10_000, max: 30 }), 
       purpose: "Additional supply locked via Streamflow's on-chain vesting contract — full cliff unlock, 0% until Oct 29, 2035. One of two separate Streamflow locks; see also the 7M lock below.",
       kind: "tokenAccount",
       address: "4XnVM4G2xLiKSTfmLeRXTcS1HBnSZPewv1aQcgtpYwv9",
+      heldBy: [{ label: "Streamflow vesting escrow (program-owned)", url: "https://app.streamflow.finance/" }],
     },
     {
       // Same relationship as the 22M lock above: Streamflow's own "Contract
@@ -2776,6 +2786,7 @@ app.post("/api/profile/update", simpleRateLimit({ windowMs: 10_000, max: 30 }), 
       purpose: "A second, separate Streamflow vesting contract — full cliff unlock, 0% until Oct 29, 2030.",
       kind: "tokenAccount",
       address: "B4GJSLCH8F5EDXctPynP157FbbF1SbfZ2HsG3bWUYJpz",
+      heldBy: [{ label: "Streamflow vesting escrow (program-owned)", url: "https://app.streamflow.finance/" }],
     },
     {
       id: "burn",
@@ -2784,8 +2795,14 @@ app.post("/api/profile/update", simpleRateLimit({ windowMs: 10_000, max: 30 }), 
       purpose: "Tokens held here are staged for permanent removal from supply. The balance shown is what's currently in the wallet, not yet destroyed — see the Burn Center for verified, independently-confirmed permanent burns (via Solana's actual token burn instruction) and progress toward the 100M long-term target.",
       kind: "owner",
       address: "EX5nxVKgRKaJVZLfDUinXie6HQ5GPhKwkZ419pRGaZ74",
+      sol: ["burn.winlew.sol"],
+      heldBy: [
+        { label: "Project burn wallet", url: "/burn/" },
+        { label: "𝕏 @LetEveryOneWin", url: "https://x.com/LetEveryOneWin" },
+      ],
       links: {
         burnCenter: "/burn/",
+        contribute: "/contribute/?cause=burn",
       },
     },
     {
@@ -2801,6 +2818,11 @@ app.post("/api/profile/update", simpleRateLimit({ windowMs: 10_000, max: 30 }), 
       purpose: "Funds the separate X/Twitter faucet program run via @WinLewToken (winlew.sol) — not the website's own /faucet/ page. See the Discord & Web Faucet Reserve below for what actually funds /faucet/.",
       kind: "owner",
       address: "GFxz42bib3o6kxmPgK95fMtBxRk16yaTvt5UBwC7EhAp",
+      sol: ["winlew.sol"],
+      heldBy: [{ label: "𝕏 @WinLewToken — the X giveaway host account", url: "https://x.com/WinLewToken" }],
+      links: {
+        contribute: "/contribute/?cause=xFaucet",
+      },
     },
     {
       // Corrected 2026-07-17: both the Discord bot AND the website's
@@ -2815,6 +2837,14 @@ app.post("/api/profile/update", simpleRateLimit({ windowMs: 10_000, max: 30 }), 
       purpose: "Funds rewards distributed through both the Discord Faucet Bot (diglew.sol) and the website's own /faucet/ page — they share one treasury keypair, not two separate reserves. Currently also the signer that pays out quiz and game rewards.",
       kind: "owner",
       address: "FcEtZqVowuhF2hdysy7qxJYRhu1eNZ8ws2JqHUDmPPjE",
+      sol: ["diglew.sol"],
+      heldBy: [
+        { label: "WinLEW faucet bot (its Discord account)", url: "https://discord.com/users/1465588126515990692" },
+        { label: "💬 Join the Discord", url: "https://discord.gg/dJ7rPhy333" },
+      ],
+      links: {
+        contribute: "/contribute/?cause=faucet",
+      },
     },
     {
       id: "developer",
@@ -2823,6 +2853,11 @@ app.post("/api/profile/update", simpleRateLimit({ windowMs: 10_000, max: 30 }), 
       purpose: "Development and ecosystem funding.",
       kind: "owner",
       address: "D6d5byBxBcddovgQ2UPUMpPDpJukjyC7C4Hcg3v4FRkZ",
+      sol: ["dev.winlew.sol", "lewsales.sol"],
+      heldBy: [{ label: "𝕏 @LewSales — WinLEW founder & developer", url: "https://x.com/LewSales" }],
+      links: {
+        contribute: "/contribute/?cause=dev",
+      },
     },
   ];
 

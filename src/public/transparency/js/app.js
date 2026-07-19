@@ -25,7 +25,21 @@ function renderComponent(component) {
     if (component.links.raydium) explorerLinks.push(`<a class="btn" href="${component.links.raydium}" target="_blank" rel="noreferrer">Raydium ↗</a>`);
     if (component.links.dexscreener) explorerLinks.push(`<a class="btn" href="${component.links.dexscreener}" target="_blank" rel="noreferrer">DexScreener ↗</a>`);
     if (component.links.burnCenter) explorerLinks.push(`<a class="btn" href="${component.links.burnCenter}">🔥 Burn Center →</a>`);
+    if (component.links.contribute) explorerLinks.push(`<a class="btn" href="${component.links.contribute}">🤝 Contribute →</a>`);
   }
+
+  // .sol name chips + "Held by" identity row — server-supplied (see
+  // TRANSPARENCY_COMPONENTS in src/mole/web.js), same disclosure pattern as
+  // /contribute/'s cause cards. Internal links stay same-tab; external open new.
+  const solChips = (component.sol || [])
+    .map((name) => `<code class="solChip" title="Resolves on-chain to this component's address">${name}</code>`)
+    .join('');
+  const heldByLinks = (component.heldBy || [])
+    .map((who) => who.url.startsWith('http')
+      ? `<a href="${who.url}" target="_blank" rel="noreferrer">${who.label}</a>`
+      : `<a href="${who.url}">${who.label}</a>`)
+    .join(' · ');
+  const whoHtml = heldByLinks ? `<div class="compWho">Held by ${heldByLinks}</div>` : '';
 
   let statsHtml = '';
   if (component.ok === false) {
@@ -55,8 +69,10 @@ function renderComponent(component) {
       ${trustBadge}
     </div>
     <p class="compPurpose muted">${component.purpose}</p>
+    ${whoHtml}
     ${statsHtml}
     <div class="addrRow">
+      ${solChips}
       <code title="${component.address}">${short(component.address)}</code>
       <button class="btn" type="button" data-copy="${component.address}">📋 Copy</button>
     </div>
