@@ -405,6 +405,16 @@
       icon: { type: 'image', src: '/images/WinLEW-Utility-Bot.png', alt: 'WinLEW Discord bots icon' },
     },
     {
+      match: ['/policies/'],
+      nav: NAV_SETS.bots,
+      active: 'bots',
+      metric: 'wallet',
+      subtitle: 'POLICIES • REVIEW • VERIFY',
+      accentRgb: '214,168,102',
+      accentText: '#f0c989',
+      icon: { type: 'image', src: '/images/WinLEW-Utility-Bot.png', alt: 'WinLEW policies icon' },
+    },
+    {
       match: [
         '/discord-bots/terms.html',
         '/discord-bots/privacy.html',
@@ -492,19 +502,13 @@
     },
     {
       title: 'POLICIES',
+      // The 12 individual bot Terms/Privacy docs moved to the /policies/ hub
+      // (2026-07-19) so this menu stays short; only the two site-wide docs
+      // keep direct entries.
       items: [
+        { label: 'All Policies & Legal', path: '/policies/' },
         { label: 'Terms of Service', path: '/discord-bots/terms.html' },
         { label: 'Privacy Policy', path: '/discord-bots/privacy.html' },
-        { label: 'The Mole Guard Terms', path: '/discord-bots/terms-mole.html' },
-        { label: 'The Mole Guard Privacy', path: '/discord-bots/privacy-mole.html' },
-        { label: 'WinLEW Utility Bot Terms', path: '/discord-bots/terms-utility.html' },
-        { label: 'WinLEW Utility Bot Privacy', path: '/discord-bots/privacy-utility.html' },
-        { label: 'WinLEW Watch Dog Terms', path: '/discord-bots/terms-watchdog.html' },
-        { label: 'WinLEW Watch Dog Privacy', path: '/discord-bots/privacy-watchdog.html' },
-        { label: 'GeoHackers Terms', path: '/discord-bots/terms-geohackers.html' },
-        { label: 'GeoHackers Privacy', path: '/discord-bots/privacy-geohackers.html' },
-        { label: 'GeoAgora Terms', path: '/discord-bots/terms-geoagora.html' },
-        { label: 'GeoAgora Privacy', path: '/discord-bots/privacy-geoagora.html' },
       ],
     },
   ];

@@ -43,6 +43,7 @@ const PAGES = [
   { path: '/modules/', label: 'Modules & Roadmap Status' },
   { path: '/modules/core-infrastructure.html', label: 'Module: Core Infrastructure (representative)' },
   { path: '/roadmap/', label: 'Roadmap (living document)' },
+  { path: '/policies/', label: 'Policies & Legal hub' },
   { path: '/contribute/', label: 'Contribute' },
 ];
 
