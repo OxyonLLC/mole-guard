@@ -82,26 +82,27 @@
     .avatarRow{display:flex;gap:12px;justify-content:center;flex-wrap:wrap;margin-top:18px}
     .avatarRow img{width:56px;height:56px;border-radius:16px;border:1px solid var(--line);object-fit:cover;background:var(--bg)}
 
-    /* Bot cards */
-    .bot{display:grid;grid-template-columns:120px 1fr;gap:20px;align-items:center;transition:transform .16s ease, border-color .16s ease}
-    .bot:hover{transform:translateY(-3px);border-color:rgba(214,168,102,.3)}
-    .bot img{width:110px;height:110px;border-radius:50%;border:2px solid var(--line);background:var(--bg);object-fit:cover}
-    .bot .pill{display:inline-block;margin:0 6px 6px 0;padding:4px 12px;font-weight:700;font-size:12px}
-    .botHead{display:flex;align-items:center;gap:10px;flex-wrap:wrap;justify-content:space-between}
-    .bot h2{color:var(--brand);margin:10px 0 6px;font-size:20px}
+    /* Bot cards — 2-column compact grid mirroring /policies/ */
+    .botGrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;margin:16px 0}
+    @media (max-width:760px){.botGrid{grid-template-columns:1fr}}
+    .botCard{
+      padding:18px;border:1px solid var(--line);border-radius:18px;background:rgba(0,0,0,.18);
+      display:flex;flex-direction:column;gap:10px;
+      transition:transform .16s ease, border-color .16s ease;
+    }
+    .botCard:hover{transform:translateY(-3px);border-color:rgba(214,168,102,.3)}
+    .botCardHead{display:flex;align-items:center;gap:12px}
+    .botIcon{width:44px;height:44px;border-radius:14px;object-fit:cover;border:1px solid rgba(214,168,102,.3);flex-shrink:0;background:var(--bg)}
+    .botCardHead h2{color:var(--brand);margin:0;font-size:18px}
+    .botCardHead p{margin:0;font-size:12px}
+    .botCard > p.muted{margin:0;font-size:13px}
+    .botBadges{display:flex;gap:6px;flex-wrap:wrap;align-items:center}
     .officialBadge{display:inline-flex;align-items:center;gap:5px;padding:4px 10px;border-radius:999px;font-size:11px;font-weight:800;border:1px solid rgba(85,240,165,.3);background:rgba(85,240,165,.12);color:#55f0a5;white-space:nowrap}
-    .badgeRow{display:flex;gap:6px;flex-wrap:wrap;align-items:center}
     .servicePill{display:inline-flex;align-items:center;gap:5px;padding:4px 10px;border-radius:999px;font-size:11px;font-weight:800;border:1px solid var(--line);white-space:nowrap;background:rgba(255,255,255,.05);color:var(--muted)}
     .servicePill.reachable{border-color:rgba(85,240,165,.3);background:rgba(85,240,165,.12);color:#55f0a5}
     .servicePill.unreachable{border-color:rgba(255,107,138,.3);background:rgba(255,107,138,.12);color:#ff8fa3}
-    .botActions{display:flex;gap:8px;flex-wrap:wrap;margin-top:14px}
-
-    @media (max-width:720px){
-      .bot{grid-template-columns:1fr;text-align:center}
-      .bot img{margin:auto}
-      .botHead{justify-content:center}
-      .botActions{justify-content:center}
-    }
+    .botLinks{margin-top:auto;padding-top:4px;display:flex;gap:8px;flex-wrap:wrap}
+    .botLinks .btn{font-size:13px;padding:8px 12px}
 
     footer{padding:26px 0 10px;color:var(--muted);font-size:13px;text-align:center}
   </style>
@@ -160,123 +161,85 @@
       </div>
     </header>
 
-    <!-- Mole Guard -->
-    <div class="card bot">
-      <img src="/images/MoleGuardLogo.png" alt="The Mole Guard" />
-      <div>
-        <div class="botHead">
-          <div><div class="pill">Linked Roles</div><div class="pill">Wallet Verification</div></div>
-          <span class="officialBadge">✅ Official</span>
+    <div class="botGrid">
+      <!-- Mole Guard -->
+      <div class="botCard">
+        <div class="botCardHead">
+          <img class="botIcon" src="/images/MoleGuardLogo.png" alt="The Mole Guard" />
+          <div><h2>The Mole Guard</h2><p class="muted">Wallet verification bot</p></div>
         </div>
-
-        <h2>The Mole Guard</h2>
-        <p class="muted">
-          The official WinLEW wallet verification system.
-          One-time signature, role metadata sync, no custody — clean and simple.
-        </p>
-
-        <div class="botActions">
+        <div class="botBadges"><span class="officialBadge">✅ Official</span></div>
+        <p class="muted">The official WinLEW wallet verification system — one-time signature, role metadata sync, no custody.</p>
+        <div class="botLinks">
           <a class="btn primary" href="/verify/">✪ Verify a wallet</a>
-          <a class="btn" href="terms-mole.html">Terms of Service</a>
-          <a class="btn" href="privacy-mole.html">Privacy Policy</a>
+          <a class="btn" href="terms-mole.html">📜 Terms</a>
+          <a class="btn" href="privacy-mole.html">🔒 Privacy</a>
         </div>
       </div>
-    </div>
 
-    <!-- Utility Bot -->
-    <div class="card bot">
-      <img src="/images/WinLEW-Utility-Bot.png" alt="WinLEW Utility Bot" />
-      <div>
-        <div class="botHead">
-          <div><div class="pill">Faucet</div><div class="pill">Quizzes</div><div class="pill">Community Tools</div></div>
-          <span class="officialBadge">✅ Official</span>
+      <!-- Utility Bot -->
+      <div class="botCard">
+        <div class="botCardHead">
+          <img class="botIcon" src="/images/WinLEW-Utility-Bot.png" alt="WinLEW Utility Bot" />
+          <div><h2>WinLEW Utility Bot</h2><p class="muted">Community companion bot</p></div>
         </div>
-
-        <h2>WinLEW Utility Bot</h2>
-        <p class="muted">
-          Your day-to-day WinLEW companion — faucets, quizzes, announcements,
-          and community interactions.
-        </p>
-
-        <div class="botActions">
-          <a class="btn primary" href="/faucet/">🚰 Open Faucet</a>
-          <a class="btn" href="/quiz/">🧠 Open Quiz</a>
-          <a class="btn" href="terms-utility.html">Terms of Service</a>
-          <a class="btn" href="privacy-utility.html">Privacy Policy</a>
+        <div class="botBadges"><span class="officialBadge">✅ Official</span></div>
+        <p class="muted">Your day-to-day WinLEW companion — faucets, quizzes, announcements, and community interactions.</p>
+        <div class="botLinks">
+          <a class="btn primary" href="/faucet/">🚰 Faucet</a>
+          <a class="btn primary" href="/quiz/">🧠 Quiz</a>
+          <a class="btn" href="terms-utility.html">📜 Terms</a>
+          <a class="btn" href="privacy-utility.html">🔒 Privacy</a>
         </div>
       </div>
-    </div>
 
-    <!-- Watch Dog -->
-    <div class="card bot">
-      <img src="/images/WinLEW-Watch Dog.png" alt="WinLEW Watch Dog" />
-      <div>
-        <div class="botHead">
-          <div><div class="pill">Monitoring</div><div class="pill">Alerts</div><div class="pill">Infrastructure</div></div>
-          <div class="badgeRow"><span class="officialBadge">✅ Official</span><span class="servicePill" id="svc-watchdog" data-service="watchdog" title="Checks the underlying service's port, not the Discord connection itself.">Checking service…</span></div>
+      <!-- Watch Dog -->
+      <div class="botCard">
+        <div class="botCardHead">
+          <img class="botIcon" src="/images/WinLEW-Watch%20Dog.png" alt="WinLEW Watch Dog" />
+          <div><h2>WinLEW Watch Dog</h2><p class="muted">Monitoring &amp; alerts bot</p></div>
         </div>
-
-        <h2>WinLEW Watch Dog</h2>
-        <p class="muted">
-          A protective layer for the ecosystem.
-          The Watch Dog barks when services go offline, metrics drift, or issues arise.
-        </p>
-
-        <div class="botActions">
+        <div class="botBadges"><span class="officialBadge">✅ Official</span><span class="servicePill" id="svc-watchdog" data-service="watchdog" title="Checks the underlying service's port, not the Discord connection itself.">Checking service…</span></div>
+        <p class="muted">A protective layer for the ecosystem — the Watch Dog barks when services go offline, metrics drift, or issues arise.</p>
+        <div class="botLinks">
           <a class="btn primary" href="/health/">🩺 Service Health</a>
-          <a class="btn" href="terms-watchdog.html">Terms of Service</a>
-          <a class="btn" href="privacy-watchdog.html">Privacy Policy</a>
+          <a class="btn" href="terms-watchdog.html">📜 Terms</a>
+          <a class="btn" href="privacy-watchdog.html">🔒 Privacy</a>
         </div>
       </div>
-    </div>
 
-    <!-- GeoHackers -->
-    <div class="card bot">
-      <img src="/images/GeoHacker.jpg" alt="GeoHackers" />
-      <div>
-        <div class="botHead">
-          <div><div class="pill">XL1</div><div class="pill">Wallet Verification</div><div class="pill">Games</div></div>
-          <div class="badgeRow"><span class="officialBadge">✅ Official</span><span class="servicePill" id="svc-geohackers" data-service="geohackers" title="Checks the underlying service's port, not the Discord connection itself.">Checking service…</span></div>
+      <!-- GeoHackers -->
+      <div class="botCard">
+        <div class="botCardHead">
+          <img class="botIcon" src="/images/GeoHacker.jpg" alt="GeoHackers" />
+          <div><h2>GeoHackers</h2><p class="muted">XL1 companion bot</p></div>
         </div>
-
-        <h2>GeoHackers</h2>
-        <p class="muted">
-          The WinLEW ecosystem's XL1 companion — wallet verification,
-          on-chain game integrations, and XL1 asset interactions from Discord.
-        </p>
-
-        <div class="botActions">
-          <a class="btn" href="terms-geohackers.html">Terms of Service</a>
-          <a class="btn" href="privacy-geohackers.html">Privacy Policy</a>
+        <div class="botBadges"><span class="officialBadge">✅ Official</span><span class="servicePill" id="svc-geohackers" data-service="geohackers" title="Checks the underlying service's port, not the Discord connection itself.">Checking service…</span></div>
+        <p class="muted">The WinLEW ecosystem's XL1 companion — wallet verification, on-chain game integrations, and XL1 asset interactions from Discord.</p>
+        <div class="botLinks">
+          <a class="btn" href="terms-geohackers.html">📜 Terms</a>
+          <a class="btn" href="privacy-geohackers.html">🔒 Privacy</a>
         </div>
       </div>
-    </div>
 
-    <!-- GeoAgora -->
-    <div class="card bot">
-      <img src="/images/geoagora-night.png" alt="GeoAgora" />
-      <div>
-        <div class="botHead">
-          <div><div class="pill">Marketplace</div><div class="pill">XL1</div><div class="pill">Wallet Verification</div></div>
-          <div class="badgeRow"><span class="officialBadge">✅ Official</span><span class="servicePill" id="svc-geoagora" data-service="geoagora" title="Checks the underlying service's port, not the Discord connection itself.">Checking service…</span></div>
+      <!-- GeoAgora -->
+      <div class="botCard">
+        <div class="botCardHead">
+          <img class="botIcon" src="/images/geoagora-night.png" alt="GeoAgora" />
+          <div><h2>GeoAgora</h2><p class="muted">Marketplace bot</p></div>
         </div>
-
-        <h2>GeoAgora</h2>
-        <p class="muted">
-          The WinLEW ecosystem's marketplace bot — browse listings,
-          manage watch alerts, and check wallet/profile status from Discord.
-        </p>
-
-        <div class="botActions">
-          <a class="btn" href="terms-geoagora.html">Terms of Service</a>
-          <a class="btn" href="privacy-geoagora.html">Privacy Policy</a>
+        <div class="botBadges"><span class="officialBadge">✅ Official</span><span class="servicePill" id="svc-geoagora" data-service="geoagora" title="Checks the underlying service's port, not the Discord connection itself.">Checking service…</span></div>
+        <p class="muted">The WinLEW ecosystem's marketplace bot — browse listings, manage watch alerts, and check wallet/profile status from Discord.</p>
+        <div class="botLinks">
+          <a class="btn" href="terms-geoagora.html">📜 Terms</a>
+          <a class="btn" href="privacy-geoagora.html">🔒 Privacy</a>
         </div>
       </div>
     </div>
 
     <footer>
       <div>© WinLEW • Built with transparency</div>
-      <div>Last updated: July 17, 2026</div>
+      <div>Last updated: July 19, 2026</div>
     </footer>
   </div>
 
