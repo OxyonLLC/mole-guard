@@ -2542,7 +2542,15 @@ app.post("/api/profile/update", simpleRateLimit({ windowMs: 10_000, max: 30 }), 
       const moved = await reassignClaims(guestId, userId);
 
       // One-time migration credit for local winnings that predate guest-id
-      // recording (e.g. the 374.40). Capped + flagged; dedups on roundKey.
+      // recording (e.g. the 374.40). `localTotal` is client-asserted, so the
+      // credit is capped AND deduped ONCE PER DISCORD USER — not per guest.
+      // Security fix 2026-07-19: the roundKey was `migrate:${guest}`, so an
+      // attacker minting fresh guest IDs client-side could reconcile each for
+      // up to the cap (4500) repeatedly. A stable per-user roundKey means a
+      // given account can ever receive exactly one legacy-local credit; every
+      // later reconcile dedups to a no-op. (reassignClaims above still moves
+      // real recorded guest claims for as many guests as legitimately exist —
+      // that moves already-validated winnings, it mints nothing.)
       const localTotal = Math.max(0, Number(req.body?.localTotal || 0));
       const cap = Math.max(0, Number(process.env.REWARD_MIGRATION_CAP || process.env.REWARD_DAILY_MAX_PAYOUT || 4500));
       const gap = Math.max(0, localTotal - guestServerTotal);
@@ -2552,7 +2560,7 @@ app.post("/api/profile/update", simpleRateLimit({ windowMs: 10_000, max: 30 }), 
         const linked = getLinkedWalletRecord(userId);
         const result = await recordRewardClaim({
           discordUserId: userId, app: "mole", game: "migration",
-          roundKey: `migrate:${guest}`, roundLabel: "Local winnings migration",
+          roundKey: "migrate:legacy-local", roundLabel: "Local winnings migration",
           baseReward: credit, multiplier: 1, payout: credit,
           wallet: linked?.wallet || linked?.wallets?.verified?.address || null,
           meta: { migration: { guestId: guest, localTotal, guestServerTotal, requestedGap: gap, credited: credit, capped: gap > cap, flagged: true } },

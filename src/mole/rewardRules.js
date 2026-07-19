@@ -13,12 +13,15 @@
 //      (rolling daily WinLEW + hourly claim count) as coarse anti-farm guards.
 //
 // Enforcement mode (REWARD_VALIDATION_MODE):
-//   shadow (default) — recompute payout (so injection is closed), but treat the
+//   shadow           — recompute payout (so injection is closed), but treat the
 //                      CAPS as log-only: bank baseReward*multiplier, just flag
-//                      cap breaches so we can watch real traffic first.
-//   clamp            — additionally clamp banked amount to the base/per-claim/
+//                      cap breaches. Rollout-only — do NOT run in production:
+//                      a forged baseReward is banked and paid in full.
+//   clamp (default)  — additionally clamp banked amount to the base/per-claim/
 //                      daily caps. No error shown to the player.
 //   reject           — any flag → the claim is refused (caller returns 400).
+// Default moved shadow->clamp 2026-07-19 (security audit): clamp fails safe so
+// an unset/typo'd env var can never silently re-open the drain.
 
 function num(value, fallback = 0) {
   const n = Number(value);
@@ -63,7 +66,7 @@ export function getRewardRulesConfig(env = process.env) {
   // the faucet can earn ~6000/day total. pacmole is the only unbounded scaler
   // (base = 100 + (level-1)*50); a 1250 base cap * 2x box = the 2500 per-claim
   // ceiling, i.e. honest play up to ~level 24 stays unflagged.
-  const mode = String(env.REWARD_VALIDATION_MODE || "shadow").trim().toLowerCase();
+  const mode = String(env.REWARD_VALIDATION_MODE || "clamp").trim().toLowerCase();
   const allowedMultipliers = csvNumbers(env.REWARD_ALLOWED_MULTIPLIERS, [0.5, 1, 1.5, 2]);
   const globalMaxBase = num(env.REWARD_MAX_BASE_REWARD, 1250);
 
@@ -79,7 +82,7 @@ export function getRewardRulesConfig(env = process.env) {
   };
 
   return {
-    mode: ["shadow", "clamp", "reject"].includes(mode) ? mode : "shadow",
+    mode: ["shadow", "clamp", "reject"].includes(mode) ? mode : "clamp",
     allowedMultipliers,
     rewardScale,
     perGameMaxBase,

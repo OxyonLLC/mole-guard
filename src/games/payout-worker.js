@@ -50,6 +50,11 @@ function num(v, dflt) {
 const config = {
   dryRun: bool(process.env.GAME_PAYOUTS_DRY_RUN, true), // default: send nothing
   minPayout: num(process.env.GAME_PAYOUT_MIN, 100),
+  // Defense-in-depth ceiling (2026-07-19 audit): any single user whose nightly
+  // total exceeds this is HELD for review instead of auto-paid. Default 25000
+  // ~= a bit over 5 days at the 4500/day reward cap, so honest accrual across a
+  // few missed runs still pays, but a forged/bugged spike gets caught.
+  maxPayoutPerUser: num(process.env.GAME_PAYOUT_MAX_PER_USER, 25000),
   bundleSize: num(process.env.GAME_PAYOUT_BUNDLE_SIZE, 6),
   cronExpr: process.env.GAME_PAYOUT_CRON || "1 0 0 * * *", // 00:00:01
   timezone: process.env.GAME_PAYOUT_TZ || "UTC",
@@ -174,18 +179,34 @@ export async function runPayoutBatch() {
   await initMoleStorage();
   const batchId = `gp-${new Date().toISOString().slice(0, 19).replace(/[:T]/g, "")}`;
   const rows = await listUnpaidClaims();
-  const plan = buildPayoutPlan(rows, resolveWallet, { minPayout: config.minPayout });
+  const plan = buildPayoutPlan(rows, resolveWallet, {
+    minPayout: config.minPayout,
+    maxPayoutPerUser: config.maxPayoutPerUser,
+  });
 
   console.log(
     `[game-payout] ${config.dryRun ? "DRY RUN" : "LIVE"} batch=${batchId} ` +
     `unpaidClaims=${rows.length} payable=${plan.userCount} total=${plan.totalToPay} WinLEW ` +
-    `skipped=${plan.skipped.length} (min=${config.minPayout})`,
+    `skipped=${plan.skipped.length} held=${plan.held.length} (min=${config.minPayout} max/user=${config.maxPayoutPerUser})`,
   );
   for (const e of plan.entries) {
     console.log(`[game-payout]   → ${e.discordUserId} ${e.amount} WinLEW (${e.claimCount} claims) ${e.wallet}`);
   }
   for (const s of plan.skipped) {
     console.log(`[game-payout]   · skip ${s.discordUserId} ${s.amount} WinLEW — ${s.reason}`);
+  }
+  // Held payouts are a red flag worth a loud, immediate alert — not just a log
+  // line — since the only way to exceed the ceiling is many days of accrual or
+  // an upstream anomaly. Fire it in both dry-run and live.
+  for (const h of plan.held) {
+    console.warn(`[game-payout]   ⛔ HELD ${h.discordUserId} ${h.amount} WinLEW (${h.claimCount} claims) — over ${h.maxPayoutPerUser}/user cap, needs review`);
+  }
+  if (plan.held.length) {
+    await postLog(
+      `⛔ **Game payouts — ${plan.held.length} payout(s) HELD for review** \`${batchId}\`\n` +
+      plan.held.map((h) => `• \`${h.discordUserId}\` — **${h.amount} WinLEW** (${h.claimCount} claims), over the ${h.maxPayoutPerUser}/user cap`).join("\n") +
+      `\nThese rows were left UNPAID. Verify the claims are legitimate, then raise \`GAME_PAYOUT_MAX_PER_USER\` for one run or pay manually.`,
+    );
   }
 
   if (config.dryRun || plan.userCount === 0) {

@@ -19,10 +19,11 @@ export function rowKey(row) {
 /**
  * @param {Array} rows         unpaid reward rows ({ discordUserId, app, game, roundKey, payout, ... })
  * @param {(discordUserId:string)=>string|null} resolveWallet  maps a user to their payout wallet
- * @param {{ minPayout?: number }} opts
+ * @param {{ minPayout?: number, maxPayoutPerUser?: number }} opts
  * @returns {{
  *   entries: Array<{ discordUserId, wallet, amount, rowKeys: string[], claimCount }>,
  *   skipped: Array<{ discordUserId, amount, claimCount, reason }>,
+ *   held: Array<{ discordUserId, amount, claimCount, reason }>,
  *   totalToPay: number,
  *   userCount: number,
  *   claimCount: number,
@@ -30,6 +31,12 @@ export function rowKey(row) {
  */
 export function buildPayoutPlan(rows = [], resolveWallet = () => null, opts = {}) {
   const minPayout = Number.isFinite(Number(opts.minPayout)) ? Number(opts.minPayout) : 100;
+  // Defense-in-depth ceiling (2026-07-19 audit): the worker signs real
+  // transactions, so a single user's nightly total exceeding this is HELD for
+  // human review rather than auto-paid — even a bug or forged claim upstream
+  // can't silently drain the treasury in one run. 0/unset disables the check.
+  // Rows are left unpaid (not lost) so a release is just a later re-run.
+  const maxPayoutPerUser = Number(opts.maxPayoutPerUser) > 0 ? Number(opts.maxPayoutPerUser) : 0;
 
   const byUser = new Map();
   for (const row of rows) {
@@ -44,6 +51,7 @@ export function buildPayoutPlan(rows = [], resolveWallet = () => null, opts = {}
 
   const entries = [];
   const skipped = [];
+  const held = [];
   for (const u of byUser.values()) {
     const amount = round2(u.amount);
     const base = { discordUserId: u.discordUserId, amount, claimCount: u.claimCount };
@@ -56,6 +64,11 @@ export function buildPayoutPlan(rows = [], resolveWallet = () => null, opts = {}
       skipped.push({ ...base, reason: "below_min" }); // carry forward to a future night
       continue;
     }
+    if (maxPayoutPerUser && amount > maxPayoutPerUser) {
+      // Suspicious single-run total — hold for review, do NOT auto-pay.
+      held.push({ ...base, reason: "over_max", maxPayoutPerUser });
+      continue;
+    }
     entries.push({ ...base, wallet, rowKeys: u.rowKeys });
   }
 
@@ -65,6 +78,7 @@ export function buildPayoutPlan(rows = [], resolveWallet = () => null, opts = {}
   return {
     entries,
     skipped,
+    held,
     totalToPay: round2(entries.reduce((sum, e) => sum + e.amount, 0)),
     userCount: entries.length,
     claimCount: entries.reduce((sum, e) => sum + e.claimCount, 0),
