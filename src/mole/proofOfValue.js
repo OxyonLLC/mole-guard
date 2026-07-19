@@ -27,24 +27,36 @@ export const POV_WEIGHTS = Object.freeze({
 // each system (faucet/games are cooldown- or round-gated, so their caps are
 // much smaller numbers than quiz points). Sqrt scaling means the first units
 // of participation matter most, and no one is hard-capped out of the score.
+//
+// Version 2.4 (2026-07-19): caps raised ~5-6x and tier floors lifted after
+// the owner reached Legend within the first week of playing — the old caps
+// (5000/30/50, Legend at 80) measured "showed up," not sustained value.
+// With these numbers, maxing faucet takes ~5 months of daily claims
+// (cooldown-gated), and a strong first week lands mid-Contributor. The
+// sqrt curve is unchanged on purpose: early participation should still
+// feel rewarding — it's the top that needed to move, not the bottom.
 const CAPS = Object.freeze({
-  quizLifetimePoints: 5000,
-  faucetConfirmedClaims: 30,
-  gameClaims: 50,
+  quizLifetimePoints: 25000,
+  faucetConfirmedClaims: 150,
+  gameClaims: 300,
 });
 
 // Max bonus a streak can add on top of the base score, and how much streak
 // "credit" each consecutive correct answer is worth toward that cap.
-const STREAK_MAX_BONUS = 0.15;
-const STREAK_PER_POINT = 0.01;
+// v2.4: halved both — a single good quiz session (15-20 answers) maxing the
+// multiplier made the streak a one-day rubber stamp instead of a habit.
+const STREAK_MAX_BONUS = 0.10;
+const STREAK_PER_POINT = 0.005;
 
-const TIERS = [
-  { min: 80, label: "Legend" },
-  { min: 60, label: "Pillar" },
-  { min: 40, label: "Contributor" },
+// Exported so consumers (milestones.js) can derive tier floors from the one
+// real list instead of re-declaring a number that then drifts.
+export const TIERS = Object.freeze([
+  { min: 90, label: "Legend" },
+  { min: 70, label: "Pillar" },
+  { min: 45, label: "Contributor" },
   { min: 20, label: "Participant" },
   { min: 0, label: "Newcomer" },
-];
+]);
 
 export function sqrtScale(value, cap) {
   const v = Math.max(0, Number(value) || 0);

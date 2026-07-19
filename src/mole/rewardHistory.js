@@ -105,7 +105,12 @@ export async function recordRewardClaim(input) {
 }
 
 export async function listRewardClaims(discordUserId, limit = 25) {
-  const safeLimit = Math.max(1, Math.min(100, Number(limit || 25)));
+  // Clamp raised 100 → 1000 (2026-07-19): Proof of Value's games cap is now
+  // 300 claims (see proofOfValue.js v2.4), and getRewardSummary must be able
+  // to count past it or heavy players' games sub-score would freeze at
+  // sqrt(100/300) ≈ 58 forever — the exact trap docs/proof-of-value.md
+  // warned about when the cap was 50.
+  const safeLimit = Math.max(1, Math.min(1000, Number(limit || 25)));
   const db = await getMongoDb().catch(() => null);
   if (db) {
     try {
@@ -165,7 +170,7 @@ function tallyStats(rows, hourAgo) {
 }
 
 export async function getRewardSummary(discordUserId) {
-  const rows = await listRewardClaims(discordUserId, 250);
+  const rows = await listRewardClaims(discordUserId, 1000);
   const byGame = {};
   let total = 0;
   let paidPayout = 0;

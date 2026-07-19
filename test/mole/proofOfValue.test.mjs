@@ -58,12 +58,12 @@ describe('proofOfValue: tierForScore', () => {
     assert.equal(tierForScore(0), 'Newcomer');
     assert.equal(tierForScore(19), 'Newcomer');
     assert.equal(tierForScore(20), 'Participant');
-    assert.equal(tierForScore(39), 'Participant');
-    assert.equal(tierForScore(40), 'Contributor');
-    assert.equal(tierForScore(59), 'Contributor');
-    assert.equal(tierForScore(60), 'Pillar');
-    assert.equal(tierForScore(79), 'Pillar');
-    assert.equal(tierForScore(80), 'Legend');
+    assert.equal(tierForScore(44), 'Participant');
+    assert.equal(tierForScore(45), 'Contributor');
+    assert.equal(tierForScore(69), 'Contributor');
+    assert.equal(tierForScore(70), 'Pillar');
+    assert.equal(tierForScore(89), 'Pillar');
+    assert.equal(tierForScore(90), 'Legend');
     assert.equal(tierForScore(100), 'Legend');
   });
 });
@@ -90,11 +90,11 @@ describe('proofOfValue: computeStreakMultiplier', () => {
   });
 
   test('a small streak adds a proportional small bonus', () => {
-    assert.equal(computeStreakMultiplier(5), 1.05);
+    assert.equal(computeStreakMultiplier(5), 1.025);
   });
 
   test('the bonus is capped so a huge streak cannot dominate the score', () => {
-    assert.equal(computeStreakMultiplier(1000), 1.15);
+    assert.equal(computeStreakMultiplier(1000), 1.10);
   });
 });
 
@@ -163,7 +163,7 @@ describe('proofOfValue: combineProofOfValue', () => {
     });
     assert.equal(noStreak.baseScore, withStreak.baseScore);
     assert.ok(withStreak.score >= noStreak.score);
-    assert.equal(withStreak.streakMultiplier, 1.1);
+    assert.equal(withStreak.streakMultiplier, 1.05);
   });
 
   test('is pure — the same input always produces the same output, no shared mutable state', () => {
@@ -190,7 +190,7 @@ describe('proofOfValue: tierProgress (Version 2.3)', () => {
     const result = tierProgress(30);
     assert.equal(result.tier, 'Participant');
     assert.equal(result.nextTier, 'Contributor');
-    assert.equal(result.pointsToNextTier, 10);
+    assert.equal(result.pointsToNextTier, 15);
   });
 
   test('at the top tier (Legend), there is no next tier and 0 points remaining', () => {
@@ -201,10 +201,10 @@ describe('proofOfValue: tierProgress (Version 2.3)', () => {
   });
 
   test('exactly at a tier boundary counts as already in that tier, not "0 points from itself"', () => {
-    const result = tierProgress(40);
+    const result = tierProgress(45);
     assert.equal(result.tier, 'Contributor');
     assert.equal(result.nextTier, 'Pillar');
-    assert.equal(result.pointsToNextTier, 20);
+    assert.equal(result.pointsToNextTier, 25);
   });
 
   test('out-of-range/garbage scores are clamped, never negative or NaN', () => {

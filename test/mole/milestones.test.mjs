@@ -93,11 +93,11 @@ describe('milestones: computeMilestones', () => {
     assert.equal(m.progress, 0.5);
   });
 
-  test('pov_contributor progress reuses proofOfValue.js tierProgress()\'s 40-point Contributor threshold (Version 2.3)', () => {
-    const items = computeMilestones({ ...NONE, povTier: 'Newcomer', povScore: 20 });
+  test('pov_contributor progress derives from proofOfValue.js TIERS\' Contributor floor (45 as of v2.4)', () => {
+    const items = computeMilestones({ ...NONE, povTier: 'Newcomer', povScore: 22.5 });
     const m = findMilestone(items, 'pov_contributor');
     assert.equal(m.achieved, false);
-    assert.equal(m.progress, 0.5); // 20 / 40
+    assert.equal(m.progress, 0.5); // 22.5 / 45
   });
 
   test('cause_contributor (2026-07-19) is unachieved by default and flips independently of every other signal', () => {

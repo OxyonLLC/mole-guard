@@ -8,7 +8,7 @@
 // raw values already computed for `achieved` — not a second measurement of
 // anything, just exposing how close an unmet milestone is, for the
 // "you're close to..." dashboard messaging in src/mole/participation.js.
-import { tierProgress } from "./proofOfValue.js";
+import { tierProgress, TIERS } from "./proofOfValue.js";
 
 const QUIZ_POINT_THRESHOLDS = [
   { id: "quiz_points_500", label: "Quiz Point Milestone: 500+", threshold: 500 },
@@ -16,6 +16,10 @@ const QUIZ_POINT_THRESHOLDS = [
 ];
 
 const POV_CONTRIBUTOR_TIERS = ["Contributor", "Pillar", "Legend"];
+// Derived from proofOfValue.js's own TIERS list — previously a hardcoded 40
+// that would have silently drifted when the tier floors were retuned (v2.4
+// moved Contributor to 45).
+const POV_CONTRIBUTOR_MIN = TIERS.find((t) => t.label === "Contributor").min;
 
 function clamp01(n) {
   return Math.max(0, Math.min(1, Number(n) || 0));
@@ -38,10 +42,7 @@ export function computeMilestones({
   hasContributed = false,
 } = {}) {
   const povContributorAchieved = POV_CONTRIBUTOR_TIERS.includes(povTier);
-  // Contributor tier starts at score 40 (see proofOfValue.js's TIERS) —
-  // tierProgress() is the single source of truth for that number, reused
-  // here rather than re-declared.
-  const povProgress = povContributorAchieved ? 1 : clamp01(Number(povScore) / 40);
+  const povProgress = povContributorAchieved ? 1 : clamp01(Number(povScore) / POV_CONTRIBUTOR_MIN);
 
   return [
     // 2026-07-19: a real, verified on-chain contribution (Dev/Faucet/Burn —

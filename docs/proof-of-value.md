@@ -22,11 +22,30 @@ Balanced 25% each, defined in `POV_WEIGHTS` in `src/mole/proofOfValue.js`:
 
 Each component maps its raw signal to a 0–100 sub-score via `sqrtScale(value, cap)` — square-root scaling against a cap constant (`CAPS` in `proofOfValue.js`), so the first units of participation matter most and no one is hard-capped out of the score once they cross the threshold. The four sub-scores are combined with `POV_WEIGHTS` into a `baseScore`.
 
+### v2.4 retune (2026-07-19): the bar was too low
+
+The owner reached the top tier (Legend) within their first week — the original caps
+(`5000` quiz points / `30` faucet claims / `50` game claims, Legend at score 80) measured
+"showed up," not sustained value, and the free 25 base points from verification plus a
+one-session ×1.15 streak did the rest. Retuned:
+
+| Constant | v1 | v2.4 | What 100/100 now takes |
+|---|---|---|---|
+| `quizLifetimePoints` | 5,000 | 25,000 | months of regular quiz play |
+| `faucetConfirmedClaims` | 30 | 150 | ~5 months of daily claims (cooldown-gated) |
+| `gameClaims` | 50 | 300 | months of Gaming Hub sessions |
+| Tier floors | 80/60/40/20 | 90/70/45/20 | Legend is now the long-haul badge |
+| Streak bonus | +15% max, 1%/answer | +10% max, 0.5%/answer | a 20-answer streak, not a lucky session |
+
+The sqrt curve itself is unchanged on purpose — early participation should still feel
+rewarding; it's the top that needed to move. A strong first week now lands mid-Contributor
+(~45-55) instead of Legend.
+
 Verification does not use `sqrtScale` — it is a fixed three-step function (`verificationSubScore`): 100 if currently verified, 40 if a wallet was verified before but has since expired (partial credit — the work was done once), 0 if never linked.
 
 ## 3. Streak multiplier
 
-A small bonus (up to +15%, `STREAK_MAX_BONUS`) is applied on top of `baseScore`, sourced from the quiz system's `currentStreak` (max of Discord/web platform buckets — see `src/quiz/platform-stats.js`). This is a deliberate v1 scope choice, not an oversight: quiz is the only system that tracks a genuine consecutive-participation streak today. If a future system (faucet daily-claim streak, a cross-platform login streak, etc.) adds one, `computeStreakMultiplier` is the single place to extend.
+A small bonus (up to +10% as of v2.4, `STREAK_MAX_BONUS`) is applied on top of `baseScore`, sourced from the quiz system's `currentStreak` (max of Discord/web platform buckets — see `src/quiz/platform-stats.js`). This is a deliberate v1 scope choice, not an oversight: quiz is the only system that tracks a genuine consecutive-participation streak today. If a future system (faucet daily-claim streak, a cross-platform login streak, etc.) adds one, `computeStreakMultiplier` is the single place to extend.
 
 The final `score = round(min(100, baseScore * streakMultiplier))` — clamped so the multiplier can never push a score over 100.
 
@@ -36,7 +55,7 @@ The final `score = round(min(100, baseScore * streakMultiplier))` — clamped so
 
 ## 5. Known v1 limitations
 
-- **Games component caps at 100 claims.** `getRewardSummary` calls `listRewardClaims(id, 250)`, but `listRewardClaims` itself clamps its `limit` parameter to 100 (pre-existing behavior in `rewardHistory.js`, unrelated to this milestone). A user with more than 100 game reward claims will have their games sub-score computed from only their most recent 100 — already at the `CAPS.gameClaims = 50` sqrt-scale ceiling regardless, so this doesn't currently under-score anyone in practice, but is worth knowing if `CAPS.gameClaims` is ever raised well above 50.
+- **Games component caps at 1,000 claims** (was 100 — fixed in the v2.4 retune, exactly the trap this note warned about). `getRewardSummary` now calls `listRewardClaims(id, 1000)` and the clamp in `rewardHistory.js` was raised to match, so the new `CAPS.gameClaims = 300` can actually be reached. A user with more than 1,000 claims would still be counted from their most recent 1,000 — far past the sqrt ceiling, so harmless.
 - **Verification has no tenure signal.** `verified_at` in `walletLink.js` is overwritten on every re-verification (it's "most recently verified," not "first ever verified") — there is no persisted first-verification timestamp anywhere. The verification component therefore rewards *current* status, not *how long* someone has been verified.
 - **The streak multiplier is quiz-only** (see §3) — not a cross-ecosystem consistency signal yet, by design.
 
