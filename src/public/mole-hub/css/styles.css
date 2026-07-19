@@ -1058,3 +1058,8 @@ body::after{
     font-size:12px;
   }
 }
+
+/* Same native-dropdown dark fix as assets/premium.css (this page doesn't
+   load premium.css): without it the open list is white-on-white. */
+select{color-scheme:dark}
+select option{background-color:#1a1208;color:#f6efe8}

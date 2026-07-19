@@ -131,3 +131,10 @@
 .wlQuickNavCard:hover{background:rgba(255,255,255,.08);text-decoration:none;border-color:var(--wl-border-accent)}
 .wlQuickNavCard .num{font-size:11px;color:var(--wl-gold);font-weight:800;letter-spacing:.04em}
 .wlQuickNavCard .label{font-size:13.5px;font-weight:750}
+
+/* Native <select> popup lists render on the OS's own (often white) surface,
+   so the page's light text becomes white-on-white in the open dropdown.
+   color-scheme:dark asks the browser for its dark control surface; the
+   option rule is the fallback for browsers that only honor explicit colors. */
+select{color-scheme:dark}
+select option{background-color:#24150d;color:#f6efe8}
