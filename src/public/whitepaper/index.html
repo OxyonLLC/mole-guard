@@ -31,12 +31,11 @@
       font-family: system-ui, -apple-system, Segoe UI, Roboto, Arial, sans-serif;
       background: radial-gradient(circle at top, #20120c, #130b08 70%);
       color: #f6efe8;
-      padding: 32px;
-      max-width: 900px;
-      margin: auto;
+      padding: 0;
+      margin: 0;
       line-height: 1.7;
     }
-    .wlBodyScroll { overflow-x: hidden; }
+    .wlBodyScroll { max-width: 900px; margin: 0 auto; padding: 32px; overflow-x: hidden; }
     h1, h2, h3 { color: #e7c18f; margin-bottom: 8px; }
     h1 { font-size: clamp(30px, 5vw, 44px); margin-top: 0; }
     h2 { font-size: clamp(20px, 3vw, 26px); margin-top: 0; }
@@ -74,18 +73,10 @@
     .status-note { border-left: 3px solid #d6a866; padding: 10px 14px; background: rgba(214,168,102,.08); border-radius: 0 10px 10px 0; margin-top: 14px; font-size: 14px; }
     footer { margin-top: 40px; font-size: 12px; opacity: 0.75; text-align: center; }
 
-    /* Site-wide sticky nav (breaks out of the page's own 32px body padding) */
-    :root{--line:rgba(255,255,255,.12);--brand:#d6a866;--text:#f6efe8;--ring:0 0 0 3px rgba(214,168,102,.18);--shadow:0 22px 80px rgba(0,0,0,.42)}
-    .nav{position:sticky;top:0;z-index:50;margin-left:calc(50% - 50vw);margin-right:calc(50% - 50vw);backdrop-filter:blur(10px);background:linear-gradient(180deg, rgba(19,11,8,.88), rgba(19,11,8,.58));border-bottom:1px solid rgba(255,255,255,.08)}
-    .navInner{max-width:2000px;margin:0 auto;padding:14px 32px;display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
-    .navLinks{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
-    .navBrand{text-decoration:none;color:#f6efe8;font-weight:950}
-    .nav .pill{display:inline-flex;align-items:center;gap:6px;padding:10px 13px;border-radius:999px;background:rgba(255,255,255,.06);border:1px solid var(--line);font-size:13px;font-weight:850;text-decoration:none;margin:0}
-    .nav .pill:hover{background:rgba(255,255,255,.10);text-decoration:none}
-
     @media print {
       .nav, .toc, .wlQuickNav, .ctaRow, .wlHeroSide { display: none !important; }
-      body { background: #fff; color: #111; max-width: none; padding: 0 24px; }
+      body { background: #fff; color: #111; max-width: none; padding: 0; }
+      .wlBodyScroll { max-width: none; padding: 0 24px; overflow: visible; }
       .box { background: #fff; border: 1px solid #ccc; break-inside: avoid; }
       h1, h2, h3 { color: #111; }
       a { color: #111; }

@@ -18,9 +18,8 @@
       font-family: system-ui, -apple-system, Segoe UI, Roboto, Arial, sans-serif;
       background: radial-gradient(circle at top, #20120c, #130b08 70%);
       color: #f6efe8;
-      padding: 32px;
-      max-width: 1000px;
-      margin: auto;
+      padding: 0;
+      margin: 0;
       line-height: 1.7;
     }
     /* overflow-x:hidden lives on html only, not body — body also has its
@@ -34,6 +33,7 @@
        account area grew wide enough to actually need that bled space and
        the clip became visibly wrong instead of an invisible no-op. */
     html { overflow-x: hidden; }
+    .wlPageShell { max-width: 1000px; margin: 0 auto; padding: 32px; }
     h1, h2, h3 { color: #e7c18f; margin-bottom: 8px; }
     h1 { font-size: clamp(30px, 5vw, 44px); margin-top: 0; }
     h2 { font-size: clamp(18px, 2.6vw, 22px); margin-top: 0; }
@@ -99,13 +99,6 @@
 
     footer { margin-top: 40px; font-size: 12px; opacity: 0.75; text-align: center; }
 
-    :root{--line:rgba(255,255,255,.12);--brand:#d6a866;--text:#f6efe8;--ring:0 0 0 3px rgba(214,168,102,.18);--shadow:0 22px 80px rgba(0,0,0,.42)}
-    .nav{position:sticky;top:0;z-index:50;margin-left:calc(50% - 50vw);margin-right:calc(50% - 50vw);backdrop-filter:blur(10px);background:linear-gradient(180deg, rgba(19,11,8,.88), rgba(19,11,8,.58));border-bottom:1px solid rgba(255,255,255,.08)}
-    .navInner{max-width:2000px;margin:0 auto;padding:14px 32px;display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
-    .navLinks{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
-    .navBrand{text-decoration:none;color:#f6efe8;font-weight:950}
-    .nav .pill{display:inline-flex;align-items:center;gap:6px;padding:10px 13px;border-radius:999px;background:rgba(255,255,255,.06);border:1px solid var(--line);font-size:13px;font-weight:850;text-decoration:none;margin:0}
-    .nav .pill:hover{background:rgba(255,255,255,.10);text-decoration:none}
   </style>
 </head>
 <body>
@@ -134,6 +127,7 @@
   </div>
 </div>
 
+<div class="wlPageShell">
 <header class="wlHero" id="about">
   <div class="wlHeroMain">
     <span class="wlKicker">🎉 Evidence-based record · Not a promotional calendar</span>
@@ -184,6 +178,7 @@
 <footer>
   <a href="/">← Back to WinLEW</a> · <a href="/partners/">Sponsors & Partners</a> · <a href="/transparency/">Transparency Center</a> · <a href="/burn/">Burn Center</a>
 </footer>
+</div>
 
 <script src="/assets/wallet-auth.js"></script>
 <script src="./js/app.js"></script>

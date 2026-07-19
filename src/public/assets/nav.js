@@ -4,220 +4,417 @@
 // .nav > .navInner > .navLinks markup, with a .navToggle button
 // (aria-controls pointing at the .navLinks id). See docs/site-navigation.md.
 (function () {
-  // ── Canonical route directory ─────────────────────────────────────────
-  // Single source of truth for the full menu's grouping and for any
-  // canonical destination a page's own hand-authored .navLinks doesn't
-  // already include (e.g. Discord Bots' shorter local list still gets
-  // Modules/Health/Governance in its full menu). Kept intentionally small —
-  // this is a navigation directory, not the Modules registry; it never
-  // duplicates status/progress data, only title+path+group. See
-  // src/scripts/validate-nav-routes.js for the check that every internal
-  // path here resolves to a real file.
-  const NAV_PRIMARY_PATHS = ['/', '/mole-hub/', '/quiz/', '/faucet/'];
+  const ABOUT_PATH = '/#what';
+  const ROADMAP_PATH = '/modules/#roadmap';
+  const GOVERNANCE_PROPOSALS_PATH = '/governance/#proposals';
+  const GOVERNANCE_VOTE_PATH = '/governance/#eligibility';
+  const BURN_TIMELINE_PATH = '/burn/#timeline';
 
-  // ── Per-page brand identity (avatar + tagline + tailored primary row) ──
-  // Version 2.5 navigation refinement: a handful of section-hub pages get
-  // their OWN short primary row (instead of the universal Home/Mole Hub/
-  // Quiz/Faucet row) plus a themed avatar + tagline in the brand mark, so
-  // each section reads as its own product. Pages not listed here keep the
-  // exact current behavior (plain "$WinLEW" brand, universal primary row) —
-  // this is additive, not a redesign of every page. Grouped by theme so
-  // related pages share one avatar, mirroring how Mole Hub/Quiz/Faucet
-  // already share their own "earn WinLEW" identity outside this map.
-  const NAV_PAGE_IDENTITY = {
-    '/': {
-      avatar: '🪙', tagline: 'MEMEFI • PROOF OF VALUE',
-      // Deliberately identical to the universal NAV_PRIMARY_PATHS row —
-      // Home already has a working canonical primary row + full Menu, the
-      // only thing missing was the avatar/tagline brand treatment every
-      // other page has. See applyBrandIdentity().
-      primary: [
-        { label: 'Home', path: '/' },
-        { label: 'The Mole Hub', path: '/mole-hub/' },
-        { label: 'Quiz', path: '/quiz/' },
-        { label: 'Faucet', path: '/faucet/' },
-      ],
-    },
-    '/modules/': {
-      avatar: '⛏️', tagline: 'MODULES · BUILD · GROW',
-      primary: [
-        { label: 'Home', path: '/' },
-        { label: 'Modules', path: '/modules/' },
-        { label: 'Roadmap', path: '/modules/#roadmap' },
-        { label: 'Governance', path: '/governance/' },
-        { label: 'About', path: '/modules/#about' },
-      ],
-    },
-    '/burn/': {
-      avatar: '🛡️', tagline: 'BURN · VERIFY · TRUST',
-      accent: ['rgba(230,126,74,.55)', 'rgba(150,55,25,.85)', '#e6824a'],
-      primary: [
-        { label: 'Home', path: '/' },
-        { label: 'Burn', path: '/burn/' },
-        { label: 'Transparency', path: '/transparency/' },
-        { label: 'Timeline', path: '/burn/#timeline' },
-        { label: 'About', path: '/burn/#about' },
-      ],
-    },
-    '/transparency/': {
-      avatar: '🛡️', tagline: 'TRANSPARENCY · CHECK · TRUST',
-      accent: ['rgba(90,205,185,.55)', 'rgba(30,110,100,.85)', '#4ecdb9'],
-      primary: [
-        { label: 'Home', path: '/' },
-        { label: 'Transparency', path: '/transparency/' },
-        { label: 'Burn', path: '/burn/' },
-        { label: 'Governance', path: '/governance/' },
-        { label: 'About', path: '/transparency/#about' },
-      ],
-    },
-    '/whitepaper/': {
-      avatar: '🛡️', tagline: 'WHITEPAPER · READ · UNDERSTAND',
-      accent: ['rgba(180,190,205,.55)', 'rgba(95,102,118,.85)', '#b8c2d4'],
-      primary: [
-        { label: 'Home', path: '/' },
-        { label: 'Whitepaper', path: '/whitepaper/' },
-        { label: 'Transparency', path: '/transparency/' },
-        { label: 'Governance', path: '/governance/' },
-        { label: 'About', path: '/whitepaper/#why' },
-      ],
-    },
-    '/governance/': {
-      avatar: '🤝', tagline: 'GOVERNANCE · VOTE · SHAPE',
-      primary: [
-        { label: 'Home', path: '/' },
-        { label: 'Governance', path: '/governance/' },
-        { label: 'Proposals', path: '/governance/#proposals' },
-        { label: 'Vote', path: '/governance/#eligibility' },
-        { label: 'About', path: '/governance/#about' },
-      ],
-    },
-    '/partners/': {
-      avatar: '🤝', tagline: 'PARTNERS · SUPPORT · EMPOWER',
-      primary: [
-        { label: 'Home', path: '/' },
-        { label: 'Partners', path: '/partners/' },
-        { label: 'Events', path: '/events/' },
-        { label: 'Transparency', path: '/transparency/' },
-        { label: 'About', path: '/partners/#about' },
-      ],
-    },
-    '/discord-bots/': {
-      avatar: '🤝', tagline: 'BOTS · CONNECT · PLAY',
-      primary: [
-        { label: 'Home', path: '/' },
-        { label: 'Discord Bots', path: '/discord-bots/' },
-        { label: 'Governance', path: '/governance/' },
-        { label: 'Partners', path: '/partners/' },
-        { label: 'About', path: '/discord-bots/#about' },
-      ],
-    },
-    '/events/': {
-      avatar: '🪙', tagline: 'EVENTS · JOIN · EARN',
-      primary: [
-        { label: 'Home', path: '/' },
-        { label: 'Events', path: '/events/' },
-        { label: 'Mole Hub', path: '/mole-hub/' },
-        { label: 'Quiz', path: '/quiz/' },
-        { label: 'About', path: '/events/#about' },
-      ],
-    },
-    '/health/': {
-      avatar: '🩺', tagline: 'HEALTH · CHECK · CONFIRM',
-      accent: ['rgba(95,220,150,.55)', 'rgba(30,120,80,.85)', '#55f0a5'],
-      primary: [
-        { label: 'Home', path: '/' },
-        { label: 'Health', path: '/health/' },
-        { label: 'Transparency', path: '/transparency/' },
-        { label: 'Verify', path: '/verify/' },
-        { label: 'About', path: '/health/#about' },
-      ],
-    },
-    '/leaderboards/': {
-      avatar: '🏆', tagline: 'RANKED · EARNED · PROVEN',
-      primary: [
-        { label: 'Home', path: '/' },
-        { label: 'Leaderboards', path: '/leaderboards/' },
-        { label: 'Mole Hub', path: '/mole-hub/' },
-        { label: 'Quiz', path: '/quiz/' },
-        { label: 'Faucet', path: '/faucet/' },
-      ],
-    },
-    '/verify/': {
-      avatar: '🔗', tagline: 'VERIFY · LINK · TRUST',
-      accent: ['rgba(95,175,230,.55)', 'rgba(35,95,150,.85)', '#5fb8e6'],
-      primary: [
-        { label: 'Home', path: '/' },
-        { label: 'The Mole Hub', path: '/mole-hub/' },
-        { label: 'Quiz', path: '/quiz/' },
-        { label: 'Faucet', path: '/faucet/' },
-        { label: 'About', path: '/#what' },
-      ],
-    },
-    '/verify/profile.html': {
-      avatar: '📊', tagline: 'DASHBOARD · TRACK · GROW',
-      primary: [
-        { label: 'Home', path: '/' },
-        { label: 'The Mole Hub', path: '/mole-hub/' },
-        { label: 'Quiz', path: '/quiz/' },
-        { label: 'Faucet', path: '/faucet/' },
-      ],
-    },
-    '/winlew-forge/': {
-      avatar: '⚒️', tagline: 'FORGE · BUILD · CREATE',
-      primary: [
-        { label: 'Home', path: '/' },
-        { label: 'Forge', path: '/winlew-forge/' },
-        { label: 'Modules', path: '/modules/' },
-        { label: 'Discord Bots', path: '/discord-bots/' },
-        { label: 'About', path: '/#what' },
-      ],
-    },
+  const NAV_SETS = {
+    home: [
+      { id: 'home', label: 'Home', path: '/' },
+      { id: 'mole-hub', label: 'Mole Hub', path: '/mole-hub/' },
+      { id: 'quiz', label: 'Quiz', path: '/quiz/' },
+      { id: 'faucet', label: 'Faucet', path: '/faucet/' },
+      { id: 'about', label: 'About', path: ABOUT_PATH },
+    ],
+    quiz: [
+      { id: 'quiz', label: 'Quiz', path: '/quiz/' },
+      { id: 'leaderboards', label: 'Leaderboards', path: '/leaderboards/' },
+      { id: 'faucet', label: 'Faucet', path: '/faucet/' },
+      { id: 'about', label: 'About', path: ABOUT_PATH },
+    ],
+    faucet: [
+      { id: 'faucet', label: 'Faucet', path: '/faucet/' },
+      { id: 'games', label: 'Games', path: '/mole-hub/' },
+      { id: 'quiz', label: 'Quiz', path: '/quiz/' },
+      { id: 'verify', label: 'Verify', path: '/verify/' },
+      { id: 'about', label: 'About', path: ABOUT_PATH },
+    ],
+    moleHub: [
+      { id: 'mole-hub', label: 'Home', path: '/mole-hub/' },
+      { id: 'quiz', label: 'Quiz', path: '/quiz/' },
+      { id: 'faucet', label: 'Faucet', path: '/faucet/' },
+      { id: 'about', label: 'About', path: ABOUT_PATH },
+    ],
+    leaderboards: [
+      { id: 'home', label: 'Home', path: '/' },
+      { id: 'leaderboards', label: 'Leaderboards', path: '/leaderboards/' },
+      { id: 'quiz', label: 'Quiz', path: '/quiz/' },
+      { id: 'faucet', label: 'Faucet', path: '/faucet/' },
+      { id: 'about', label: 'About', path: ABOUT_PATH },
+    ],
+    verify: [
+      { id: 'home', label: 'Home', path: '/' },
+      { id: 'mole-hub', label: 'Mole Hub', path: '/mole-hub/' },
+      { id: 'quiz', label: 'Quiz', path: '/quiz/' },
+      { id: 'faucet', label: 'Faucet', path: '/faucet/' },
+      { id: 'about', label: 'About', path: ABOUT_PATH },
+    ],
+    governance: [
+      { id: 'home', label: 'Home', path: '/' },
+      { id: 'governance', label: 'Governance', path: '/governance/' },
+      { id: 'proposals', label: 'Proposals', path: GOVERNANCE_PROPOSALS_PATH },
+      { id: 'vote', label: 'Vote', path: GOVERNANCE_VOTE_PATH },
+      { id: 'about', label: 'About', path: ABOUT_PATH },
+    ],
+    burn: [
+      { id: 'home', label: 'Home', path: '/' },
+      { id: 'burn', label: 'Burn', path: '/burn/' },
+      { id: 'transparency', label: 'Transparency', path: '/transparency/' },
+      { id: 'timeline', label: 'Timeline', path: BURN_TIMELINE_PATH },
+      { id: 'about', label: 'About', path: ABOUT_PATH },
+    ],
+    transparency: [
+      { id: 'home', label: 'Home', path: '/' },
+      { id: 'transparency', label: 'Transparency', path: '/transparency/' },
+      { id: 'burn', label: 'Burn', path: '/burn/' },
+      { id: 'governance', label: 'Governance', path: '/governance/' },
+      { id: 'about', label: 'About', path: ABOUT_PATH },
+    ],
+    events: [
+      { id: 'home', label: 'Home', path: '/' },
+      { id: 'events', label: 'Events', path: '/events/' },
+      { id: 'mole-hub', label: 'Mole Hub', path: '/mole-hub/' },
+      { id: 'quiz', label: 'Quiz', path: '/quiz/' },
+      { id: 'about', label: 'About', path: ABOUT_PATH },
+    ],
+    modules: [
+      { id: 'home', label: 'Home', path: '/' },
+      { id: 'modules', label: 'Modules', path: '/modules/' },
+      { id: 'roadmap', label: 'Roadmap', path: ROADMAP_PATH },
+      { id: 'governance', label: 'Governance', path: '/governance/' },
+      { id: 'about', label: 'About', path: ABOUT_PATH },
+    ],
+    roadmap: [
+      { id: 'home', label: 'Home', path: '/' },
+      { id: 'modules', label: 'Modules', path: '/modules/' },
+      { id: 'roadmap', label: 'Roadmap', path: ROADMAP_PATH },
+      { id: 'transparency', label: 'Transparency', path: '/transparency/' },
+      { id: 'about', label: 'About', path: ABOUT_PATH },
+    ],
+    health: [
+      { id: 'home', label: 'Home', path: '/' },
+      { id: 'health', label: 'Health', path: '/health/' },
+      { id: 'transparency', label: 'Transparency', path: '/transparency/' },
+      { id: 'verify', label: 'Verify', path: '/verify/' },
+      { id: 'about', label: 'About', path: ABOUT_PATH },
+    ],
+    whitepaper: [
+      { id: 'home', label: 'Home', path: '/' },
+      { id: 'whitepaper', label: 'Whitepaper', path: '/whitepaper/' },
+      { id: 'transparency', label: 'Transparency', path: '/transparency/' },
+      { id: 'governance', label: 'Governance', path: '/governance/' },
+      { id: 'about', label: 'About', path: ABOUT_PATH },
+    ],
+    sponsors: [
+      { id: 'home', label: 'Home', path: '/' },
+      { id: 'sponsors', label: 'Sponsors', path: '/partners/' },
+      { id: 'events', label: 'Events', path: '/events/' },
+      { id: 'transparency', label: 'Transparency', path: '/transparency/' },
+      { id: 'about', label: 'About', path: ABOUT_PATH },
+    ],
+    dashboard: [
+      { id: 'home', label: 'Home', path: '/' },
+      { id: 'dashboard', label: 'Dashboard', path: '/verify/profile.html' },
+      { id: 'verify', label: 'Verify', path: '/verify/' },
+      { id: 'governance', label: 'Governance', path: '/governance/' },
+      { id: 'about', label: 'About', path: ABOUT_PATH },
+    ],
+    bots: [
+      { id: 'home', label: 'Home', path: '/' },
+      { id: 'bots', label: 'Discord Bots', path: '/discord-bots/' },
+      { id: 'modules', label: 'Modules', path: '/modules/' },
+      { id: 'health', label: 'Health', path: '/health/' },
+      { id: 'about', label: 'About', path: ABOUT_PATH },
+    ],
+    forge: [
+      { id: 'home', label: 'Home', path: '/' },
+      { id: 'forge', label: 'Forge', path: '/winlew-forge/' },
+      { id: 'modules', label: 'Modules', path: '/modules/' },
+      { id: 'bots', label: 'Discord Bots', path: '/discord-bots/' },
+      { id: 'about', label: 'About', path: ABOUT_PATH },
+    ],
   };
+
+  const PAGE_CONFIGS = [
+    {
+      match: ['/'],
+      nav: NAV_SETS.home,
+      active: 'home',
+      metric: 'wallet',
+      subtitle: 'BUILD • MAP • EMPOWER',
+      accentRgb: '214,168,102',
+      accentText: '#f0c989',
+      icon: { type: 'image', src: '/images/WinLewLogo.png', alt: 'WinLEW home icon' },
+    },
+    {
+      match: ['/quiz/'],
+      nav: NAV_SETS.quiz,
+      active: 'quiz',
+      metric: 'points',
+      subtitle: 'QUIZ • LEARN • WIN',
+      accentRgb: '201,105,255',
+      accentText: '#e2a2ff',
+      icon: { type: 'image', src: '/mole-hub/assets/brand-avatar.png', alt: 'WinLEW quiz icon' },
+      arcade: true,
+    },
+    {
+      match: ['/faucet/'],
+      nav: NAV_SETS.faucet,
+      active: 'faucet',
+      metric: 'wallet',
+      subtitle: 'FAUCET • CLAIM • WIN',
+      accentRgb: '240,176,70',
+      accentText: '#ffcf7a',
+      icon: { type: 'image', src: '/mole-hub/assets/brand-avatar.png', alt: 'WinLEW faucet icon' },
+      arcade: true,
+    },
+    {
+      match: ['/mole-hub/'],
+      nav: NAV_SETS.moleHub,
+      active: 'mole-hub',
+      metric: 'wallet',
+      subtitle: 'ARCADE • PLAY • WIN',
+      accentRgb: '214,168,102',
+      accentText: '#ffcf7a',
+      icon: { type: 'image', src: '/mole-hub/assets/brand-avatar.png', alt: 'WinLEW Mole Hub icon' },
+      arcade: true,
+    },
+    {
+      match: ['/leaderboards/'],
+      nav: NAV_SETS.leaderboards,
+      active: 'leaderboards',
+      metric: 'wallet',
+      subtitle: 'LEADERBOARDS • RANK • PROVE',
+      accentRgb: '201,105,255',
+      accentText: '#e2a2ff',
+      icon: { type: 'glyph', value: '🏆', alt: 'WinLEW leaderboards icon' },
+    },
+    {
+      match: ['/verify/'],
+      nav: NAV_SETS.verify,
+      active: 'home',
+      metric: 'wallet',
+      subtitle: 'VERIFY • LINK • TRUST',
+      accentRgb: '95,184,230',
+      accentText: '#8ad2ff',
+      icon: { type: 'image', src: '/images/MoleGuardLogo.png', alt: 'WinLEW verify icon' },
+    },
+    {
+      match: ['/verify/profile.html', '/profile/'],
+      nav: NAV_SETS.dashboard,
+      active: 'dashboard',
+      metric: 'wallet',
+      subtitle: 'DASHBOARD • TRACK • GROW',
+      accentRgb: '214,168,102',
+      accentText: '#f0c989',
+      icon: { type: 'image', src: '/images/MoleGuardLogo.png', alt: 'WinLEW dashboard icon' },
+    },
+    {
+      match: ['/governance/'],
+      nav: NAV_SETS.governance,
+      active: 'governance',
+      metric: 'wallet',
+      subtitle: 'GOVERNANCE • VOTE • SHAPE',
+      accentRgb: '214,168,102',
+      accentText: '#f0c989',
+      icon: { type: 'glyph', value: '🗳️', alt: 'WinLEW governance icon' },
+    },
+    {
+      match: ['/governance/proposal/'],
+      nav: NAV_SETS.governance,
+      active: 'proposals',
+      metric: 'wallet',
+      subtitle: 'PROPOSALS • REVIEW • VOTE',
+      accentRgb: '214,168,102',
+      accentText: '#f0c989',
+      icon: { type: 'glyph', value: '🗳️', alt: 'WinLEW proposals icon' },
+    },
+    {
+      match: ['/governance/submit/'],
+      nav: NAV_SETS.governance,
+      active: 'proposals',
+      metric: 'wallet',
+      subtitle: 'PROPOSALS • BUILD • SUBMIT',
+      accentRgb: '214,168,102',
+      accentText: '#f0c989',
+      icon: { type: 'glyph', value: '🗳️', alt: 'WinLEW proposals icon' },
+    },
+    {
+      match: ['/burn/'],
+      nav: NAV_SETS.burn,
+      active: 'burn',
+      metric: 'wallet',
+      subtitle: 'BURN • VERIFY • TRUST',
+      accentRgb: '230,126,74',
+      accentText: '#ffb489',
+      icon: { type: 'glyph', value: '🔥', alt: 'WinLEW burn icon' },
+    },
+    {
+      match: ['/transparency/'],
+      nav: NAV_SETS.transparency,
+      active: 'transparency',
+      metric: 'wallet',
+      subtitle: 'TRANSPARENCY • CHECK • TRUST',
+      accentRgb: '78,205,185',
+      accentText: '#8de5d5',
+      icon: { type: 'glyph', value: '🛡️', alt: 'WinLEW transparency icon' },
+    },
+    {
+      match: ['/events/'],
+      nav: NAV_SETS.events,
+      active: 'events',
+      metric: 'wallet',
+      subtitle: 'EVENTS • JOIN • EARN',
+      accentRgb: '214,168,102',
+      accentText: '#f0c989',
+      icon: { type: 'glyph', value: '🎉', alt: 'WinLEW events icon' },
+    },
+    {
+      match: ['/modules/'],
+      nav: NAV_SETS.modules,
+      active: 'modules',
+      metric: 'wallet',
+      subtitle: 'MODULES • BUILD • GROW',
+      accentRgb: '214,168,102',
+      accentText: '#f0c989',
+      icon: { type: 'glyph', value: '🧩', alt: 'WinLEW modules icon' },
+    },
+    {
+      match: [
+        '/modules/games-trivia.html',
+        '/modules/core-infrastructure.html',
+        '/modules/community-ops.html',
+        '/modules/proof-of-value-engine.html',
+        '/modules/quests-progression.html',
+        '/modules/utility-expansion.html',
+      ],
+      nav: NAV_SETS.modules,
+      active: 'modules',
+      metric: 'wallet',
+      subtitle: 'MODULES • BUILD • GROW',
+      accentRgb: '214,168,102',
+      accentText: '#f0c989',
+      icon: { type: 'glyph', value: '🧩', alt: 'WinLEW modules icon' },
+    },
+    {
+      match: ['/health/'],
+      nav: NAV_SETS.health,
+      active: 'health',
+      metric: 'wallet',
+      subtitle: 'HEALTH • CHECK • CONFIRM',
+      accentRgb: '85,240,165',
+      accentText: '#9df7c4',
+      icon: { type: 'glyph', value: '🩺', alt: 'WinLEW health icon' },
+    },
+    {
+      match: ['/whitepaper/'],
+      nav: NAV_SETS.whitepaper,
+      active: 'whitepaper',
+      metric: 'wallet',
+      subtitle: 'WHITEPAPER • READ • UNDERSTAND',
+      accentRgb: '184,194,212',
+      accentText: '#d7deea',
+      icon: { type: 'glyph', value: '📜', alt: 'WinLEW whitepaper icon' },
+    },
+    {
+      match: ['/partners/', '/sponsors/'],
+      nav: NAV_SETS.sponsors,
+      active: 'sponsors',
+      metric: 'wallet',
+      subtitle: 'SPONSORS • SUPPORT • EMPOWER',
+      accentRgb: '214,168,102',
+      accentText: '#f0c989',
+      icon: { type: 'glyph', value: '🤝', alt: 'WinLEW sponsors icon' },
+    },
+    {
+      match: ['/discord-bots/'],
+      nav: NAV_SETS.bots,
+      active: 'bots',
+      metric: 'wallet',
+      subtitle: 'BOTS • CONNECT • OPERATE',
+      accentRgb: '214,168,102',
+      accentText: '#f0c989',
+      icon: { type: 'image', src: '/images/WinLEW-Utility-Bot.png', alt: 'WinLEW Discord bots icon' },
+    },
+    {
+      match: [
+        '/discord-bots/terms.html',
+        '/discord-bots/privacy.html',
+        '/discord-bots/terms-watchdog.html',
+        '/discord-bots/privacy-watchdog.html',
+        '/discord-bots/terms-utility.html',
+        '/discord-bots/privacy-utility.html',
+        '/discord-bots/terms-mole.html',
+        '/discord-bots/privacy-mole.html',
+        '/discord-bots/terms-geohackers.html',
+        '/discord-bots/privacy-geohackers.html',
+        '/discord-bots/terms-geoagora.html',
+        '/discord-bots/privacy-geoagora.html',
+      ],
+      nav: NAV_SETS.bots,
+      active: 'bots',
+      metric: 'wallet',
+      subtitle: 'POLICIES • REVIEW • VERIFY',
+      accentRgb: '214,168,102',
+      accentText: '#f0c989',
+      icon: { type: 'image', src: '/images/WinLEW-Utility-Bot.png', alt: 'WinLEW policy icon' },
+    },
+    {
+      match: ['/winlew-forge/'],
+      nav: NAV_SETS.forge,
+      active: 'forge',
+      metric: 'wallet',
+      subtitle: 'FORGE • BUILD • CREATE',
+      accentRgb: '214,168,102',
+      accentText: '#f0c989',
+      icon: { type: 'glyph', value: '⚒️', alt: 'WinLEW Forge icon' },
+    },
+  ];
 
   const NAV_GROUPS = [
     {
-      title: 'Play & Participate',
+      title: 'PLAY & PARTICIPATE',
       items: [
         { label: 'The Mole Hub', path: '/mole-hub/' },
+        { label: 'Games', path: '/mole-hub/' },
         { label: 'Quiz', path: '/quiz/' },
         { label: 'Faucet', path: '/faucet/' },
-        { label: 'Leaderboards', path: '/leaderboards/' },
         { label: 'Community Events', path: '/events/' },
       ],
     },
     {
-      title: 'Account',
+      title: 'ACCOUNT',
       items: [
-        { label: '📊 Dashboard', path: '/verify/profile.html' },
+        { label: 'Dashboard', path: '/verify/profile.html' },
+        { label: 'Profile', path: '/profile/' },
         { label: 'Verify Wallet', path: '/verify/' },
         { label: 'Governance', path: '/governance/' },
         { label: 'Submit a Proposal', path: '/governance/submit/' },
       ],
     },
     {
-      title: 'Transparency',
+      title: 'TRUST & TRANSPARENCY',
       items: [
         { label: 'Transparency Center', path: '/transparency/' },
         { label: 'Burn Center', path: '/burn/' },
+        { label: 'Health / Status', path: '/health/' },
         { label: 'Whitepaper', path: '/whitepaper/' },
         { label: 'Sponsors & Partners', path: '/partners/' },
-        { label: 'Health / Status', path: '/health/' },
       ],
     },
     {
-      title: 'Explore',
+      title: 'BUILD & EXPLORE',
       items: [
         { label: 'Modules & Roadmap', path: '/modules/' },
         { label: 'Discord Bots', path: '/discord-bots/' },
         { label: 'WinLEW Forge', path: '/winlew-forge/' },
+        { label: 'About', path: ABOUT_PATH },
       ],
     },
     {
-      // 2026-07-17: was missing 8 of the 12 real policy pages that exist
-      // under discord-bots/ (only the generic pair + Mole Guard's were
-      // listed) — every bot's Terms/Privacy is already linked from its own
-      // card on /discord-bots/index.html; this menu just hadn't caught up.
-      title: 'Policies',
+      title: 'POLICIES',
       items: [
         { label: 'Terms of Service', path: '/discord-bots/terms.html' },
         { label: 'Privacy Policy', path: '/discord-bots/privacy.html' },
@@ -312,6 +509,84 @@
     }
   }
 
+  function normalizeCurrentPath() {
+    const here = window.location.pathname.replace(/\/index\.html$/, '/');
+    return here === '' ? '/' : here;
+  }
+
+  function getPageConfig(here) {
+    return PAGE_CONFIGS.find((config) => config.match.includes(here)) || PAGE_CONFIGS[0];
+  }
+
+  function applyAccent(nav, config) {
+    if (!nav || !config) return;
+    nav.style.setProperty('--wl-accent-rgb', config.accentRgb || '214,168,102');
+    nav.style.setProperty('--wl-accent-text', config.accentText || '#f0c989');
+  }
+
+  function buildBrandIdentity(brand, config) {
+    if (!brand || !config) return;
+    brand.classList.add('arcadeBrand');
+    if (brand.classList.contains('navBrand')) brand.classList.add('navBrandShell');
+    brand.href = '/';
+    brand.textContent = '';
+
+    let avatar;
+    if (config.icon && config.icon.type === 'image') {
+      avatar = document.createElement('img');
+      avatar.className = 'brandAvatar';
+      avatar.src = config.icon.src;
+      avatar.alt = config.icon.alt || '';
+    } else {
+      avatar = document.createElement('span');
+      avatar.className = 'brandAvatar brandAvatarGlyph';
+      avatar.setAttribute('aria-hidden', 'true');
+      avatar.textContent = (config.icon && config.icon.value) || '🪙';
+    }
+
+    const copy = document.createElement('span');
+    copy.className = 'brandCopy';
+    const title = document.createElement('span');
+    title.className = 'brandTitle';
+    title.textContent = 'WinLEW';
+    const subtitle = document.createElement('span');
+    subtitle.className = 'brandSub';
+    subtitle.textContent = config.subtitle;
+    copy.append(title, subtitle);
+    brand.append(avatar, copy);
+  }
+
+  function ensureMetricChip(nav, config) {
+    const navRight = nav.querySelector('.navRight');
+    if (!navRight || !config) return;
+    const connectBtn = navRight.querySelector('#navWalletConnect');
+    if (config.metric === 'points') {
+      let chip = navRight.querySelector('#navPointsChip');
+      if (!chip) {
+        chip = document.createElement('div');
+        chip.id = 'navPointsChip';
+        chip.className = 'walletPill navMetricChip';
+        chip.setAttribute('aria-label', 'Your quiz points');
+        chip.innerHTML = '<span class="walletIcon">🧠</span><span id="navPointsAmount">—</span><span class="walletTicker">PTS</span>';
+        if (connectBtn) navRight.insertBefore(chip, connectBtn);
+        else navRight.appendChild(chip);
+      }
+      chip.classList.add('navMetricChip');
+      return;
+    }
+
+    let chip = navRight.querySelector('#navWalletChip, .navBalanceChip');
+    if (!chip) {
+      chip = document.createElement('div');
+      chip.className = 'navBalanceChip navMetricChip';
+      chip.setAttribute('aria-label', 'Your WinLEW balance');
+      chip.innerHTML = '<span class="navBalanceIcon">◎</span><span id="navWalletAmount">—</span><span class="navBalanceTicker">LEW</span>';
+      if (connectBtn) navRight.insertBefore(chip, connectBtn);
+      else navRight.appendChild(chip);
+    }
+    chip.classList.add('navMetricChip');
+  }
+
   // Builds the canonical grouped full-menu panel (every destination in
   // NAV_GROUPS) as a fresh element, independent of whatever a page's own
   // .navLinks markup contained — shared by both the rebuilt-primary-row
@@ -346,67 +621,19 @@
     return panel;
   }
 
-  // Augments a page's existing "$WinLEW"-style navBrand link with a themed
-  // avatar circle + tagline, without altering the page's own wordmark text
-  // or href. Additive DOM wrap, not a markup rewrite — pages not in
-  // NAV_PAGE_IDENTITY never call this and keep their brand mark exactly as
-  // authored.
-  function applyBrandIdentity(navInner, identity) {
-    const brand = navInner.querySelector('.navBrand');
-    if (!brand || brand.querySelector('.navAvatar')) return;
-
-    const avatar = document.createElement('span');
-    avatar.className = 'navAvatar';
-    avatar.setAttribute('aria-hidden', 'true');
-    avatar.textContent = identity.avatar;
-    // Per-page accent (2026-07-18 Color System pass) — a [c1, c2, taglineColor]
-    // triple for nav.css's --avatar-c1/--avatar-c2/--tagline-c custom
-    // properties. Pages without an `accent` keep nav.css's own defaults
-    // (the original uniform amber, on both the avatar and the tagline).
-    if (identity.accent) {
-      avatar.style.setProperty('--avatar-c1', identity.accent[0]);
-      avatar.style.setProperty('--avatar-c2', identity.accent[1]);
-    }
-
-    const stack = document.createElement('span');
-    stack.className = 'navBrandStack';
-    const wordmark = document.createElement('span');
-    wordmark.className = 'navBrandWord';
-    wordmark.textContent = brand.textContent;
-    const tagline = document.createElement('span');
-    tagline.className = 'navTagline';
-    tagline.textContent = identity.tagline;
-    if (identity.accent && identity.accent[2]) tagline.style.setProperty('--tagline-c', identity.accent[2]);
-    stack.append(wordmark, tagline);
-
-    brand.textContent = '';
-    brand.classList.add('navBrandWithAvatar');
-    brand.append(avatar, stack);
-  }
-
-  // Falls back to a parent section's identity for pages nested under it
-  // that have no exact entry of their own (e.g. /governance/submit/,
-  // /modules/core-infrastructure.html, every /discord-bots/*.html policy
-  // page) — so a whole section's sub-pages inherit its avatar/tagline/
-  // accent/primary-row automatically, without listing each one here.
-  // Never matches '/' as a prefix (every path "starts with" that) — only
-  // directory-style keys actually meant to be a section root.
-  function findParentIdentity(here) {
-    let best = null;
-    for (const key of Object.keys(NAV_PAGE_IDENTITY)) {
-      if (key === '/' || !key.endsWith('/')) continue;
-      if (here === key || !here.startsWith(key)) continue;
-      if (!best || key.length > best.length) best = key;
-    }
-    return best ? NAV_PAGE_IDENTITY[best] : null;
-  }
-
   function buildTwoLevelNav(nav) {
     const navInner = nav.querySelector('.navInner');
     const links = nav.querySelector('.navLinks');
     if (!navInner || !links) return;
 
-    const here = window.location.pathname.replace(/\/index\.html$/, '/');
+    const here = normalizeCurrentPath();
+    const config = getPageConfig(here);
+    const brand = nav.querySelector('a.navBrand, a.brandMark');
+
+    navInner.classList.add('navUnified');
+    applyAccent(nav, config);
+    ensureMetricChip(nav, config);
+    buildBrandIdentity(brand, config);
 
     // Arcade pages (Mole Hub, Quiz, Faucet — marked by .arcadeLinks) keep
     // their own hand-curated link row exactly as-authored (How to Play,
@@ -432,35 +659,15 @@
       return;
     }
 
-    const identity = NAV_PAGE_IDENTITY[here] || findParentIdentity(here);
-
-    // Primary row: short, always-visible-on-desktop set. Pages with their
-    // own NAV_PAGE_IDENTITY entry get a tailored row (their own section
-    // plus 2-3 related destinations) so that section reads as its own
-    // product; every other page gets the universal canonical-path row, so
-    // it's identical (and correctly ordered) regardless of that page's
-    // local pill list.
     const primary = document.createElement('div');
     primary.className = 'navPrimary';
-    if (identity) {
-      for (const item of identity.primary) {
-        const a = document.createElement('a');
-        a.className = 'pill';
-        a.href = item.path;
-        a.textContent = item.label;
-        if (item.path === here) a.classList.add('active');
-        primary.appendChild(a);
-      }
-      applyBrandIdentity(navInner, identity);
-    } else {
-      for (const path of NAV_PRIMARY_PATHS) {
-        const a = document.createElement('a');
-        a.className = 'pill';
-        a.href = path;
-        a.textContent = path === '/' ? 'Home' : NAV_GROUPS.flatMap((g) => g.items).find((i) => i.path === path)?.label || path;
-        if (path === here) a.classList.add('active');
-        primary.appendChild(a);
-      }
+    for (const item of config.nav) {
+      const a = document.createElement('a');
+      a.className = 'pill';
+      a.href = item.path;
+      a.textContent = item.label;
+      if (item.id === config.active) a.classList.add('active');
+      primary.appendChild(a);
     }
     navInner.insertBefore(primary, links);
 
@@ -486,7 +693,7 @@
   }
 
   function markActiveLinks() {
-    const here = window.location.pathname.replace(/\/index\.html$/, '/');
+    const here = normalizeCurrentPath();
     document.querySelectorAll('.navPrimary a[href], .navLinks a[href], .arcadeLinks a[href]').forEach((link) => {
       const href = link.getAttribute('href') || '';
       // An in-page anchor (e.g. /modules/#roadmap) targets a section of the
@@ -502,6 +709,12 @@
   document.addEventListener('DOMContentLoaded', () => {
     document.querySelectorAll('.nav').forEach(buildTwoLevelNav);
     setNavHeight();
+    if (window.WinLEWAuth) {
+      window.WinLEWAuth.setConnectedUi(window.WinLEWAuth.getCachedWallet());
+      if (typeof window.WinLEWAuth.refreshWalletBalance === 'function' && document.getElementById('navWalletAmount')) {
+        window.WinLEWAuth.refreshWalletBalance().catch(() => {});
+      }
+    }
     // buildTwoLevelNav() already wires every toggle it touches (both the
     // rebuilt-primary-row path and the arcade path) — this pass only
     // catches any .navToggle it didn't reach for some reason, so a toggle

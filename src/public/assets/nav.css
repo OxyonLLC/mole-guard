@@ -43,8 +43,17 @@
   --wl-radius-md:14px;
   --wl-radius-lg:22px;
   --wl-shadow-card:0 22px 80px rgba(0,0,0,.42);
-  --wl-content-max:2000px;
+  --wl-content-max:1600px;
   --wl-nav-height:64px;
+}
+
+.nav{
+  position:sticky;
+  top:0;
+  z-index:50;
+  background:rgba(19,11,8,.86);
+  backdrop-filter:blur(10px);
+  border-bottom:1px solid rgba(255,255,255,.08);
 }
 
 /* .navInner now has three flex children on standard pages (brand, primary,
@@ -60,21 +69,37 @@
    height) — the design doc requires every Standard page keep the exact
    same compact header height as each other; arcade pages are the one
    documented exception, not a height target to match. */
-.navBalanceChip{
-  display:inline-flex;align-items:center;gap:6px;
-  padding:10px 13px;border-radius:999px;
-  background:rgba(255,255,255,.06);border:1px solid var(--line, var(--wl-border));
-  color:var(--text, var(--wl-text));font-size:13px;font-weight:850;
-  white-space:nowrap;
+.nav .navMetricChip,
+.nav .navBalanceChip,
+.nav .walletPill{
+  box-sizing:border-box;
+  display:inline-flex;align-items:center;gap:12px;
+  min-height:52px;padding:12px 18px;border-radius:18px;
+  background:linear-gradient(180deg, rgba(20,20,28,.84), rgba(8,8,12,.88));
+  border:1px solid rgba(255,255,255,.10);
+  box-shadow:0 16px 44px rgba(0,0,0,.28);
+  color:var(--text, var(--wl-text));font-size:14px;font-weight:950;
+  white-space:nowrap;line-height:1;
 }
-.navBalanceChip .navBalanceIcon{opacity:.85}
-.navBalanceChip .navBalanceTicker{opacity:.7;letter-spacing:.1em;font-size:11px}
+.nav .navMetricChip .walletIcon,
+.nav .navMetricChip .navBalanceIcon,
+.nav .walletPill .walletIcon{
+  display:grid;place-items:center;width:24px;height:24px;border-radius:999px;
+  background:rgba(var(--wl-accent-rgb, 214,168,102), .16);
+  color:var(--wl-accent-text, #f0c989);opacity:1;
+}
+.nav .navMetricChip .walletTicker,
+.nav .navMetricChip .navBalanceTicker,
+.nav .walletPill .walletTicker{
+  opacity:.76;letter-spacing:.18em;font-size:13px;
+}
 /* In-page anchors used by tailored primary-row items (e.g. /modules/#roadmap)
    would otherwise land with their heading tucked behind the sticky .nav —
    scroll-padding-top offsets the browser's own anchor-jump/scrollIntoView
    target by the nav's live measured height (--nav-h, set by setNavHeight()
    below) so the destination heading is always visible after the jump. */
-html{scroll-padding-top:var(--nav-h, 64px)}
+html{scroll-padding-top:var(--nav-h, 64px);overflow-x:hidden}
+body{overflow-x:hidden}
 
 /* box-sizing:border-box on .navInner itself — most pages have no global
    `*{box-sizing:border-box}` reset, so `max-width:1600px` + this file's own
@@ -86,18 +111,32 @@ html{scroll-padding-top:var(--nav-h, 64px)}
    content grew close to a real viewport's width — exactly what widening
    .navInner to 1600px for the 2026-07-18 unification, plus the 4-item
    account area, finally triggered. */
-.nav .navInner{box-sizing:border-box}
+.nav .navInner,
+.nav .navInner.navUnified{box-sizing:border-box}
 
-.nav .navInner > .navPrimary{flex:1 1 auto;display:flex}
+.nav .navInner.navUnified{
+  max-width:var(--wl-content-max);
+  margin:0 auto;
+  padding:14px 32px;
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  gap:20px;
+  flex-wrap:nowrap;
+}
+.nav .navInner.navUnified:not(.navArcade){gap:14px}
 
-.navPrimary{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.nav .navInner.navUnified > .navPrimary{flex:1 1 auto;display:flex;min-width:0}
+.nav .navInner.navUnified:not(.navArcade) > .navPrimary{gap:8px}
 
-.navRight{display:flex;align-items:center;gap:10px;flex-shrink:0;flex-wrap:wrap;justify-content:flex-end}
+.navPrimary{display:flex;align-items:center;gap:10px;flex-wrap:nowrap;justify-content:center}
 
-.navProfile{
+.navRight{display:flex;align-items:center;gap:12px;flex-shrink:0;flex-wrap:wrap;justify-content:flex-end}
+
+.nav .navRight .navProfile{
   display:inline-flex;align-items:center;gap:6px;
-  background:linear-gradient(90deg, rgba(214,168,102,.20), rgba(125,88,55,.22));
-  font-weight:850;white-space:nowrap;
+  background:linear-gradient(180deg, rgba(var(--wl-accent-rgb, 214,168,102), .26), rgba(125,88,55,.24));
+  font-weight:900;white-space:nowrap;
 }
 
 /* The single full-menu trigger — visible and functional at every viewport
@@ -107,21 +146,24 @@ html{scroll-padding-top:var(--nav-h, 64px)}
 .navToggle{
   display:inline-flex;
   align-items:center;justify-content:center;gap:6px;
-  height:40px;padding:0 14px;flex-shrink:0;
-  border-radius:12px;
-  background:rgba(255,255,255,.06);border:1px solid var(--line, var(--wl-border));
+  min-height:48px;padding:12px 16px;flex-shrink:0;
+  border-radius:18px;
+  background:linear-gradient(180deg, rgba(28,28,38,.72), rgba(10,10,16,.82));
+  border:1px solid rgba(255,255,255,.10);
   color:var(--text, var(--wl-text));font-size:14px;font-weight:850;line-height:1;cursor:pointer;
 }
 .navToggle .navToggleLabel{display:inline;font-size:14px}
 .navToggle:hover{background:rgba(255,255,255,.10)}
 .navToggle:focus-visible{outline:none;box-shadow:var(--ring, 0 0 0 3px rgba(214,168,102,.18))}
-.navToggle[aria-expanded="true"]{background:linear-gradient(90deg, rgba(214,168,102,.22), rgba(125,88,55,.20));border-color:var(--wl-border-accent)}
+.navToggle[aria-expanded="true"]{background:linear-gradient(180deg, rgba(var(--wl-accent-rgb, 214,168,102), .26), rgba(125,88,55,.24));border-color:rgba(var(--wl-accent-rgb, 214,168,102), .42)}
 
-.navPrimary .pill.active,
-.navLinks .pill.active,
-.arcadeLinks .pill.active{
-  background:linear-gradient(90deg, rgba(214,168,102,.22), rgba(125,88,55,.20));
-  border-color:rgba(214,168,102,.34);
+.nav .navPrimary .pill.active,
+.nav .navLinks .pill.active,
+.nav .arcadeLinks .pill.active,
+.nav .navRight .pill.active{
+  background:linear-gradient(180deg, rgba(var(--wl-accent-rgb, 214,168,102), .26), rgba(125,88,55,.24));
+  border-color:rgba(var(--wl-accent-rgb, 214,168,102), .42);
+  box-shadow:0 0 0 1px rgba(var(--wl-accent-rgb, 214,168,102), .14), inset 0 1px 0 rgba(255,255,255,.12);
 }
 
 /* ── Full grouped menu panel ──────────────────────────────────────────────
@@ -189,50 +231,47 @@ html{scroll-padding-top:var(--nav-h, 64px)}
    not (.navFullMenuPanel). */
 .navFullMenuPanel .pill{
   display:inline-flex;align-items:center;gap:6px;
-  padding:10px 13px;border-radius:999px;
-  background:var(--wl-panel);border:1px solid var(--line, var(--wl-border));
-  color:var(--text, var(--wl-text));font-size:13px;font-weight:850;
+  min-height:48px;padding:12px 16px;border-radius:18px;
+  background:linear-gradient(180deg, rgba(28,28,38,.72), rgba(10,10,16,.82));
+  border:1px solid rgba(255,255,255,.10);
+  color:var(--text, var(--wl-text));font-size:14px;font-weight:850;
   text-decoration:none;margin:0;
 }
 .navFullMenuPanel .pill:hover{background:rgba(255,255,255,.10);text-decoration:none}
 .navFullMenuPanel .pill:focus-visible{outline:none;box-shadow:var(--ring, 0 0 0 3px rgba(214,168,102,.18))}
 
-/* ── Per-page brand identity (avatar + tagline) ──────────────────────────
-   Injected by nav.js's applyBrandIdentity() only on pages with a
-   NAV_PAGE_IDENTITY entry — every other page's .navBrand is untouched
-   plain text, unaffected by this block.
-
-   2026-07-18, corrected TWICE the same day: v1 (36px avatar, inherited
-   ~16px wordmark, 10px tagline) was much smaller than Mole Hub/Quiz/
-   Faucet's own brand block; v2 (56px/32px/13px) was still visibly smaller
-   and used a circle instead of Mole Hub's rounded-square, and kept the
-   "$" prefix Mole Hub's own wordmark doesn't have ("WinLEW", not
-   "$WinLEW") — caught via a direct side-by-side screenshot comparison the
-   user sent. This version matches Mole Hub's OWN real numbers exactly
-   (.brandAvatar/.brandTitle/.brandSub in mole-hub/css/styles.css: 64px /
-   20px radius / 40px / 15px) rather than a rounded-down approximation. */
-.navBrand.navBrandWithAvatar{display:flex;align-items:center;gap:14px;min-width:0}
-.navAvatar{
+.nav .navBrandShell.arcadeBrand,
+.nav .brandMark.arcadeBrand{
+  display:flex;align-items:center;gap:16px;min-width:0;
+  text-decoration:none;color:var(--wl-text);
+}
+.nav .navBrandShell.arcadeBrand{gap:12px}
+.nav .brandAvatar{
+  box-sizing:border-box;
+  width:64px;height:64px;border-radius:20px;object-fit:cover;flex-shrink:0;
+  border:1px solid rgba(255,255,255,.12);
+  box-shadow:0 18px 40px rgba(0,0,0,.34);
+}
+.nav .brandAvatarGlyph{
+  box-sizing:border-box;
   display:inline-flex;align-items:center;justify-content:center;flex-shrink:0;
   width:64px;height:64px;border-radius:20px;font-size:32px;line-height:1;
-  /* --avatar-c1/--avatar-c2 are set inline per page by nav.js's
-     applyBrandIdentity() from NAV_PAGE_IDENTITY's `accent` field (2026-07-18
-     Color System pass) — defaults here are the original uniform amber, used
-     by any page whose identity has no accent override. */
-  background:radial-gradient(circle at 35% 30%, var(--avatar-c1, rgba(214,168,102,.55)), var(--avatar-c2, rgba(125,88,55,.85)));
-  border:1px solid var(--wl-border-accent);
-  box-shadow:0 4px 14px rgba(0,0,0,.3);
+  background:radial-gradient(circle at 35% 30%, rgba(var(--wl-accent-rgb, 214,168,102), .55), rgba(125,88,55,.85));
+  border:1px solid rgba(var(--wl-accent-rgb, 214,168,102), .34);
+  box-shadow:0 18px 40px rgba(0,0,0,.34);
 }
-.navBrandStack{display:flex;flex-direction:column;gap:4px;min-width:0;line-height:1.2}
-.navBrandWord{font-size:40px;font-weight:1000;letter-spacing:-.05em;line-height:.94;color:inherit;white-space:nowrap}
-.navTagline{
-  font-size:15px;font-weight:900;letter-spacing:.14em;text-transform:uppercase;
-  color:var(--tagline-c, var(--wl-gold));white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:420px;
+.nav .arcadeBrand .brandCopy{display:flex;flex-direction:column;gap:4px;min-width:0}
+.nav .arcadeBrand .brandTitle{font-size:40px;line-height:.94;font-weight:1000;letter-spacing:-.05em}
+.nav .arcadeBrand .brandSub{
+  font-size:15px;letter-spacing:.22em;font-weight:900;
+  color:var(--wl-accent-text, #f0c989);line-height:1;
+  white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
 }
 @media (max-width:860px){
-  .navAvatar{width:56px;height:56px;border-radius:18px;font-size:28px}
-  .navBrandWord{font-size:30px}
-  .navTagline{font-size:12px}
+  .nav .brandAvatar,
+  .nav .brandAvatarGlyph{width:56px;height:56px;border-radius:18px;font-size:28px}
+  .nav .arcadeBrand .brandTitle{font-size:30px}
+  .nav .arcadeBrand .brandSub{font-size:12px;letter-spacing:.18em}
 }
 
 /* On pages that put a nowrap tagline chip inside the brand link, that
@@ -241,8 +280,25 @@ html{scroll-padding-top:var(--nav-h, 64px)}
    flex items don't shrink below their content's natural width by default,
    so the row (and the toggle with it) got pushed wider than the viewport.
    Cap the tagline instead of letting it dictate the row's minimum width. */
-.nav .brandMark{min-width:0}
+.nav .brandMark,
+.nav .navBrand{min-width:0}
 .nav .brandMark .chip{max-width:150px;overflow:hidden;text-overflow:ellipsis}
+
+.nav .navPrimary .pill,
+.nav .navRight .pill{
+  box-sizing:border-box;
+  display:inline-flex;
+  align-items:center;
+  min-height:48px;
+  padding:12px 16px;
+  border-radius:18px;
+  background:linear-gradient(180deg, rgba(28,28,38,.72), rgba(10,10,16,.82));
+  border:1px solid rgba(255,255,255,.10);
+  font-weight:850;
+  font-size:14px;
+  white-space:nowrap;
+  line-height:1;
+}
 
 @media (min-width:861px){
   .navToggle{width:auto}
@@ -266,6 +322,8 @@ html{scroll-padding-top:var(--nav-h, 64px)}
 }
 
 @media (max-width:860px){
+  .nav .navInner.navUnified{flex-wrap:wrap}
+  .navPrimary{flex-wrap:wrap}
   /* Even the short primary row is dropped at mobile widths — brand +
      Dashboard chip + the single menu trigger is the entire always-visible
      bar; every destination (including Home/Mole Hub/Quiz/Faucet) lives in
@@ -275,7 +333,7 @@ html{scroll-padding-top:var(--nav-h, 64px)}
      for .navLinks below. */
   .nav .navInner > .navPrimary{display:none}
   .navToggle .navToggleLabel{display:none}
-  .navToggle{width:40px;padding:0}
+  .navToggle{width:48px;padding:0}
   .navLinks.navFullMenuPanel .pill{width:100%}
 
   /* .navRight's own flex-shrink:0 (desktop default, above) is correct when
