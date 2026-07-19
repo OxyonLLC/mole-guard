@@ -1023,7 +1023,7 @@
       <button class="tbtn" type="button" data-view="ray" aria-selected="false">Ray</button>
     </div>
 
-    <a class="pill" id="statsDexLink" href="https://dexscreener.com/" target="_blank" rel="noreferrer">
+    <a class="pill" id="statsDexLink" href="https://dexscreener.com/solana/5nTz6Cq7U54TArLEFMgFUatcZXh5NG9BVrecqMrJ92Lx/" target="_blank" rel="noreferrer">
       View on DexScreener ↗
     </a>
   </div>
@@ -1570,7 +1570,7 @@
     if (Number(chg24) > 0) changeEl.classList.add("good");
     if (Number(chg24) < 0) changeEl.classList.add("bad");
 
-    el("statsDexLink").href = dexUrl || "https://dexscreener.com/";
+    el("statsDexLink").href = dexUrl || "https://dexscreener.com/solana/5nTz6Cq7U54TArLEFMgFUatcZXh5NG9BVrecqMrJ92Lx/";
     el("statPair").textContent = pairLine || "Pair: —";
 
     const now = new Date();
@@ -1633,7 +1633,7 @@
         const dexUrl =
           (priceSource === "Raydium" && sRay?.url) ? sRay.url :
           (priceSource === "Pump.fun" && sPump?.url) ? sPump.url :
-          (sRay?.url || sPump?.url || "https://dexscreener.com/");
+          (sRay?.url || sPump?.url || "https://dexscreener.com/solana/5nTz6Cq7U54TArLEFMgFUatcZXh5NG9BVrecqMrJ92Lx");
 
         applyUI({
           priceUsd, liquidityUsd, vol24, chg24, mcText, dexUrl,
@@ -1665,7 +1665,7 @@
 
       // RAY mode
       if (CURRENT_VIEW === "ray"){
-        const dexUrl = sRay?.url || "https://dexscreener.com/";
+        const dexUrl = sRay?.url || "https://dexscreener.com/solana/5nTz6Cq7U54TArLEFMgFUatcZXh5NG9BVrecqMrJ92Lx/";
         applyUI({
           priceUsd: sRay?.priceUsd ?? null,
           liquidityUsd: sRay?.liquidityUsd ?? null,
@@ -1688,7 +1688,7 @@
       el("statMcap").textContent = "—";
       el("statPair").textContent = "Mode: —";
       el("statUpdated").textContent = "Updated: —";
-      el("statsDexLink").href = "https://dexscreener.com/";
+      el("statsDexLink").href = "https://dexscreener.com/solana/5nTz6Cq7U54TArLEFMgFUatcZXh5NG9BVrecqMrJ92Lx/";
       status.textContent = "Couldn’t load live stats (temporary). Use DexScreener to verify.";
     }
   }
