@@ -33,7 +33,14 @@ import {
 import { getSplBalance, computeLewcrewFlags, getOwnerTokenSnapshot, getTokenAccountSnapshot, getProgramAccountSnapshot, getMintSnapshot } from "./solana.js";
 import { syncGuildRolesForUser } from "./guildRoles.js";
 import { recordRewardClaim, listRewardClaims, getRewardSummary, getRecentClaimStats, reassignClaims, getGameLeaderboard, getGamePopularity } from "./rewardHistory.js";
-import { CONTRIBUTION_CAUSES, buildContributionTransaction, confirmContribution, getContributionLeaderboard, getUserContributionSummary } from "./contributions.js";
+import {
+  CONTRIBUTION_CAUSES,
+  buildContributionTransaction,
+  confirmContribution,
+  getContributionLeaderboard,
+  getUserContributionSummary,
+  recordExternalSubmission,
+} from "./contributions.js";
 import { combineProofOfValue, quizSignalsForUser, tierProgress } from "./proofOfValue.js";
 import { computeMilestones } from "./milestones.js";
 import { buildRecentActivity } from "./dashboardActivity.js";
@@ -731,6 +738,29 @@ _Submission only — this is a reviewable draft, not a live vote. A maintainer r
     if (!r.ok) console.warn("[governance] submission webhook failed:", r.status, await r.text().catch(() => ""));
   } catch (err) {
     console.warn("[governance] submission webhook failed:", err?.message || err);
+  }
+}
+
+// Contribution system logging (2026-07-19) — every discordUserId/wallet/
+// cause value here is server-resolved (never raw user text), so unlike
+// sendGovernanceSubmissionMessage() above this doesn't need an
+// allowed_mentions restriction for injection safety; `message` (an error
+// string) could in principle come from a wallet/RPC response, so it's
+// still never used to build a mention. Reuses the same already-configured
+// "the-logs" channel webhook the game-payout worker posts to — see
+// config.js's GAME_PAYOUT_LOG_WEBHOOK_URL.
+async function sendContributionLogMessage(content) {
+  const webhookUrl = getConfig().GAME_PAYOUT_LOG_WEBHOOK_URL;
+  if (!webhookUrl || !isDiscordWebhookUrl(webhookUrl)) return;
+  try {
+    const r = await fetch(webhookUrl, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ content: String(content).slice(0, 1900), allowed_mentions: { parse: [] } }),
+    });
+    if (!r.ok) console.warn("[contribute] log webhook failed:", r.status, await r.text().catch(() => ""));
+  } catch (err) {
+    console.warn("[contribute] log webhook failed:", err?.message || err);
   }
 }
 
@@ -1967,11 +1997,37 @@ export async function startWeb() {
         cause: req.body?.cause,
         signature: req.body?.signature,
       });
-      if (!result.ok) return res.status(400).json(result);
+      if (!result.ok) {
+        void sendContributionLogMessage(
+          `⚠️ **Contribution confirm failed** — cause: \`${req.body?.cause}\`, wallet: \`${verification.wallet}\`, signature: \`${req.body?.signature}\`, reason: \`${result.error}\``
+        );
+        return res.status(400).json(result);
+      }
+      void sendContributionLogMessage(
+        `💜 **Contribution confirmed** — ${result.amount?.toLocaleString?.() ?? result.amount} WinLEW to **${result.cause || req.body?.cause}**, wallet: \`${verification.wallet}\`, signature: \`${req.body?.signature}\``
+      );
       return res.json(result);
     } catch (error) {
+      void sendContributionLogMessage(
+        `🚨 **Contribution confirm error** — cause: \`${req.body?.cause}\`, wallet: \`${verification.wallet}\`, signature: \`${req.body?.signature}\`, error: \`${error?.message || error}\``
+      );
       return res.status(500).json({ ok: false, error: error?.message || "contribute_confirm_failed" });
     }
+  });
+
+  // Client-side failures (e.g. the wallet itself blocking or rejecting the
+  // signing request) never reach /confirm at all, so this gives the same
+  // Discord visibility for those — never trusts the reported error beyond
+  // logging it verbatim (truncated), and only ever logs, never acts on it.
+  app.post("/api/contribute/log-client-error", simpleRateLimit({ windowMs: 15_000, max: 20 }), async (req, res) => {
+    const s = getSession(String(req.body?.session || ""));
+    const cause = typeof req.body?.cause === "string" ? req.body.cause.slice(0, 40) : "unknown";
+    const stage = typeof req.body?.stage === "string" ? req.body.stage.slice(0, 60) : "unknown";
+    const message = typeof req.body?.message === "string" ? req.body.message.slice(0, 500) : "unknown error";
+    void sendContributionLogMessage(
+      `🧯 **Contribution client error** — cause: \`${cause}\`, stage: \`${stage}\`, discordUserId: \`${s?.discordUserId || "unauthenticated"}\`, message: \`${message}\``
+    );
+    return res.json({ ok: true });
   });
 
   let _contributionLeaderboardCache = { at: 0, data: null };
@@ -2000,6 +2056,39 @@ export async function startWeb() {
       return res.json({ ok: true, ...summary });
     } catch (error) {
       return res.status(500).json({ ok: false, error: error?.message || "contribute_mine_failed" });
+    }
+  });
+
+  // External growth actions (Jupiter/Streamflow locks & vesting & staking,
+  // Raydium liquidity) happen on third-party programs — there's no reserve
+  // wallet of ours to independently verify a transfer against, so this is a
+  // review-queue submission only (mirrors the governance proposal
+  // submission queue's shape), never an auto-verified/auto-recorded
+  // contribution. A maintainer checks the address on-chain by hand before
+  // ever adding it to /transparency/.
+  app.post("/api/contribute/external-submit", simpleRateLimit({ windowMs: 60_000, max: 6 }), async (req, res) => {
+    const s = getSession(String(req.body?.session || ""));
+    if (!s) return res.status(401).json({ ok: false, error: "session_expired" });
+    const linked = getLinkedWalletRecord(s.discordUserId);
+    const verification = getWalletVerificationStatus(linked);
+    if (!verification.verified || !verification.wallet) {
+      return res.status(400).json({ ok: false, error: "wallet_not_verified" });
+    }
+    try {
+      const result = await recordExternalSubmission({
+        discordUserId: s.discordUserId,
+        wallet: verification.wallet,
+        linkId: req.body?.linkId,
+        address: req.body?.address,
+        note: req.body?.note,
+      });
+      if (!result.ok) return res.status(400).json(result);
+      void sendContributionLogMessage(
+        `📥 **External contribution submitted for review** — platform: **${result.submission.platform}** (${result.submission.type}), address: \`${result.submission.address}\`, wallet: \`${verification.wallet}\`, discordUserId: \`${s.discordUserId}\`. Verify on-chain before adding to /transparency/.`
+      );
+      return res.json(result);
+    } catch (error) {
+      return res.status(500).json({ ok: false, error: error?.message || "contribute_external_submit_failed" });
     }
   });
 

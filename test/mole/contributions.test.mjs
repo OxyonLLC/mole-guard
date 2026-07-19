@@ -12,7 +12,7 @@ delete process.env.MONGO_URI;
 
 import { test, describe } from "node:test";
 import assert from "node:assert/strict";
-import { confirmContribution, CONTRIBUTION_CAUSES } from "../../src/mole/contributions.js";
+import { confirmContribution, CONTRIBUTION_CAUSES, EXTERNAL_CONTRIBUTION_LINKS, recordExternalSubmission } from "../../src/mole/contributions.js";
 
 const WALLET = "TestWalletAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA1";
 const OTHER_WALLET = "TestWalletBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB2";
@@ -144,5 +144,34 @@ describe("confirmContribution — controlled on-chain verification fault injecti
     });
     assert.equal(result.ok, false);
     assert.equal(result.error, "rpc_lookup_failed");
+  });
+});
+
+describe("CONTRIBUTION_CAUSES — the 4 real reserve wallets", () => {
+  test("has exactly dev/faucet/xFaucet/burn, each a plausible base58 address", () => {
+    assert.deepEqual(Object.keys(CONTRIBUTION_CAUSES).sort(), ["burn", "dev", "faucet", "xFaucet"]);
+    for (const cause of Object.values(CONTRIBUTION_CAUSES)) {
+      assert.match(cause.address, /^[1-9A-HJ-NP-Za-km-z]{32,44}$/, `${cause.label} address looks malformed`);
+    }
+  });
+});
+
+describe("recordExternalSubmission — review-queue validation (no storage I/O on these paths)", () => {
+  test("rejects an unknown link id before ever touching storage", async () => {
+    const result = await recordExternalSubmission({ discordUserId: "u1", wallet: WALLET, linkId: "not_a_real_link", address: BURN_ADDRESS });
+    assert.equal(result.ok, false);
+    assert.equal(result.error, "unknown_link");
+  });
+
+  test("rejects a missing/malformed address", async () => {
+    const result = await recordExternalSubmission({ discordUserId: "u1", wallet: WALLET, linkId: "jupiterLock", address: "not-a-real-address!!" });
+    assert.equal(result.ok, false);
+    assert.equal(result.error, "invalid_address");
+  });
+
+  test("every EXTERNAL_CONTRIBUTION_LINKS entry has a platform, type, and https url", () => {
+    for (const link of Object.values(EXTERNAL_CONTRIBUTION_LINKS)) {
+      assert.ok(link.platform && link.type && /^https:\/\//.test(link.url), `${link.label} is missing a required field`);
+    }
   });
 });

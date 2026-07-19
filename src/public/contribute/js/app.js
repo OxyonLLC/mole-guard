@@ -28,6 +28,23 @@ function setStatus(card, message, kind) {
   el.className = `statusLine${kind ? ` ${kind}` : ''}`;
 }
 
+// Best-effort — a client-side failure (e.g. the wallet itself blocking the
+// request) never reaches the server any other way, so this is the only way
+// to get it into the same Discord channel /api/contribute/confirm logs to.
+// Never blocks or delays the UI error message on this call's outcome.
+function logClientError(cause, stage, message) {
+  try {
+    const auth = getAuth();
+    void hubApiFetch('/api/contribute/log-client-error', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ session: auth.session || '', cause, stage, message: String(message || '').slice(0, 500) }),
+    });
+  } catch {
+    // logging is not allowed to break the contribution flow
+  }
+}
+
 // ── Contribution flow ────────────────────────────────────────────────────
 async function submitContribution(card, cause, amount) {
   const btn = card.querySelector('[data-contribute]');
@@ -46,11 +63,13 @@ async function submitContribution(card, cause, amount) {
   }
 
   btn.disabled = true;
+  let stage = 'connect_wallet';
   setStatus(card, 'Building transaction…');
   try {
     const connected = await connectHubWalletProvider();
     if (!connected || !connected.provider) throw new Error('No compatible Solana wallet found');
 
+    stage = 'build';
     const buildRes = await hubApiFetch('/api/contribute/build', {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
@@ -63,8 +82,10 @@ async function submitContribution(card, cause, amount) {
     const raw = Uint8Array.from(atob(buildData.transactionBase64), (c) => c.charCodeAt(0));
     const transaction = window.solanaWeb3.Transaction.from(raw);
 
+    stage = 'sign_and_send';
     const { signature } = await connected.provider.signAndSendTransaction(transaction);
 
+    stage = 'confirm';
     setStatus(card, 'Confirming on-chain…');
     const confirmRes = await hubApiFetch('/api/contribute/confirm', {
       method: 'POST',
@@ -79,6 +100,7 @@ async function submitContribution(card, cause, amount) {
   } catch (error) {
     console.warn('[contribute] flow failed:', error);
     setStatus(card, `⚠️ ${error?.message || 'Something went wrong. Try again.'}`, 'error');
+    logClientError(cause, stage, error?.message || error);
   } finally {
     btn.disabled = false;
   }
@@ -150,6 +172,67 @@ async function loadLeaderboard(cause) {
   }
 }
 
+// ── External growth links (Jupiter/Streamflow/Raydium) ──────────────────
+// These are third-party programs — there's no reserve wallet of ours to
+// verify a transfer against, so clicking "Open" just reveals the reminder
+// to come back and submit the resulting address for manual review.
+function wireExternalLinks() {
+  document.querySelectorAll('[data-external-open]').forEach((link) => {
+    link.addEventListener('click', () => {
+      const card = link.closest('.externalCard');
+      card?.querySelector('[data-external-reminder]')?.classList.add('show');
+      const linkId = card?.dataset.link;
+      const select = document.querySelector('[data-external-platform]');
+      if (linkId && select) select.value = linkId;
+    });
+  });
+
+  const submitBtn = document.querySelector('[data-external-submit]');
+  if (!submitBtn) return;
+  const statusEl = document.querySelector('[data-external-status]');
+  const setExternalStatus = (message, kind) => {
+    if (!statusEl) return;
+    statusEl.textContent = message || '';
+    statusEl.className = `statusLine${kind ? ` ${kind}` : ''}`;
+  };
+
+  submitBtn.addEventListener('click', async () => {
+    const auth = getAuth();
+    if (!auth.session) {
+      setExternalStatus('Connect your wallet first — click "Connect wallet" up top.', 'error');
+      return;
+    }
+    const linkId = document.querySelector('[data-external-platform]')?.value;
+    const address = document.querySelector('[data-external-address]')?.value.trim();
+    const note = document.querySelector('[data-external-note]')?.value.trim();
+    if (!address) {
+      setExternalStatus('Paste the resulting contract/lock address first.', 'error');
+      return;
+    }
+    submitBtn.disabled = true;
+    setExternalStatus('Submitting…');
+    try {
+      const res = await hubApiFetch('/api/contribute/external-submit', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ session: auth.session, linkId, address, note }),
+      });
+      const data = await res.json();
+      if (!res.ok || !data.ok) throw new Error(data.error || 'submit_failed');
+      setExternalStatus('✅ Submitted — thanks! A maintainer will verify it on-chain and add it to Transparency if confirmed.', 'ok');
+      const addressInput = document.querySelector('[data-external-address]');
+      const noteInput = document.querySelector('[data-external-note]');
+      if (addressInput) addressInput.value = '';
+      if (noteInput) noteInput.value = '';
+    } catch (error) {
+      console.warn('[contribute] external submission failed:', error);
+      setExternalStatus(`⚠️ ${error?.message || 'Something went wrong. Try again.'}`, 'error');
+    } finally {
+      submitBtn.disabled = false;
+    }
+  });
+}
+
 function wireLeaderboardTabs() {
   const container = document.querySelector('[data-tabs="clout"]');
   if (!container) return;
@@ -166,6 +249,7 @@ function wireLeaderboardTabs() {
 document.addEventListener('DOMContentLoaded', () => {
   const cards = [...document.querySelectorAll('.causeCard')].map(wireCauseCard);
   wireLeaderboardTabs();
+  wireExternalLinks();
   void loadLeaderboard('');
 
   // Deep-link prefill: /contribute/?cause=burn&amount=100000 (used by the

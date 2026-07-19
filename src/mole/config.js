@@ -43,6 +43,16 @@ const schema = z.object({
   // /governance/submit/. Unset = silently skipped (see postWebhook's
   // no-op-if-unset behavior in web.js), same as every other webhook here.
   GOVERNANCE_WEBHOOK_URL: z.string().url().optional(),
+  // Optional — the same shared "the-logs" channel webhook src/games/
+  // payout-worker.js already posts to (GAME_PAYOUT_LOG_WEBHOOK_URL). Reused
+  // here, not re-created, for the web process's own operational log
+  // messages (2026-07-19: Contribution build/confirm outcomes and
+  // client-side wallet errors like Phantom blocking a request) — one
+  // already-configured channel, not a second webhook to set up.
+  // .env currently ships this unset (empty string) since payout-worker.js
+  // reads it straight from process.env without zod — allow "" here too so
+  // that pre-existing, still-valid config doesn't fail validation.
+  GAME_PAYOUT_LOG_WEBHOOK_URL: z.string().url().or(z.literal("")).optional(),
   // ─────────────────────────────
   // Web / Server
   // ─────────────────────────────

@@ -14,14 +14,15 @@ anything. No client-claimed amount is ever trusted.
 
 ## Flow
 
-1. `/contribute/` — pick a cause (Dev / Faucet / Burn), pick a preset (100K / 1M / 5M) or a custom
-   amount.
+1. `/contribute/` — pick a cause (Dev / Faucet / X Faucet / Burn), pick a preset (100K / 1M / 5M)
+   or a custom amount.
 2. `POST /api/contribute/build` — resolves the caller's verified wallet (`getLinkedWalletRecord` +
    `getWalletVerificationStatus`, same as governance eligibility), calls
    `buildContributionTransaction()` in `src/mole/contributions.js`, which builds an **unsigned**
-   SPL-token transfer (idempotent ATA-create instruction + transfer instruction), fee payer = the
-   user's own wallet (they cover their own network fee — this is a contribution, not a payout).
-   Returns a base64 transaction.
+   SPL-token transfer (a single transfer instruction — see "Phantom flagged the transaction as
+   malicious" below for why there's no ATA-create instruction), fee payer = the user's own wallet
+   (they cover their own network fee — this is a contribution, not a payout). Returns a base64
+   transaction.
 3. Client deserializes it with `@solana/web3.js` (loaded via the official CDN build,
    `unpkg.com/@solana/web3.js@1/lib/index.iife.min.js`, only on this page — first time this site
    has needed client-side transaction signing at all) and calls
@@ -45,17 +46,41 @@ anything client-side).
 
 ## Destination wallets
 
-Reused, not re-derived — the same 3 addresses already independently verified and shown on
+Reused, not re-derived — the same 4 addresses already independently verified and shown on
 `/transparency/`:
 
 - **Dev**: `D6d5byBxBcddovgQ2UPUMpPDpJukjyC7C4Hcg3v4FRkZ`
-- **Faucet**: `FcEtZqVowuhF2hdysy7qxJYRhu1eNZ8ws2JqHUDmPPjE`
+- **Faucet** (Discord + web `/faucet/`, shared treasury keypair): `FcEtZqVowuhF2hdysy7qxJYRhu1eNZ8ws2JqHUDmPPjE`
+- **X Faucet** (separate `@WinLewToken` X/Twitter faucet program, added 2026-07-19): `GFxz42bib3o6kxmPgK95fMtBxRk16yaTvt5UBwC7EhAp`
 - **Burn**: `EX5nxVKgRKaJVZLfDUinXie6HQ5GPhKwkZ419pRGaZ74` (also `src/mole/burnEvents.js`'s
   `BURN_WALLET_ADDRESS`)
 
 These live inside `web.js`'s `TRANSPARENCY_COMPONENTS` closure (not a module-level export), so
 `contributions.js` carries its own small copy in `CONTRIBUTION_CAUSES` — if those addresses ever
 change, both places need updating.
+
+## External growth actions (2026-07-19) — link-out + review queue, not verified transfers
+
+Locking, vesting, staking, and adding liquidity (Jupiter Lock, Streamflow Token Lock/Vesting/
+Staking, Raydium Add Liquidity) all happen on third-party programs we don't control. There is no
+reserve wallet of ours to build a transaction against or check a balance delta on, so these are
+**not** part of `CONTRIBUTION_CAUSES` and never touch the Clout leaderboard.
+
+Instead, `/contribute/`'s "🌱 Grow the Ecosystem" section link out to each platform (opening in a
+new tab); clicking reveals a reminder to save the resulting contract/lock/stream/LP address. A
+small form below lets the user submit that address (+ optional note) via
+`POST /api/contribute/external-submit` (session + verified-wallet required, rate-limited 6/min),
+which calls `recordExternalSubmission()` in `src/mole/contributions.js`:
+- Validates the link id is known and the address is a plausible base58 Solana address (shape check
+  only — not a guarantee).
+- Stores a `status: "pending_review"` record (same dual Mongo/file pattern, collection
+  `mole_external_contributions` / file `external-contributions.json`) — this is a queue, not a
+  verified fact.
+- Posts a Discord log via `sendContributionLogMessage()` so a maintainer sees it.
+
+**Nothing here automatically adds anything to `/transparency/`.** A maintainer checks the
+submitted address on-chain and, only if it holds up, hand-adds it to `TRANSPARENCY_COMPONENTS` —
+same manual process every other transparency entry already goes through.
 
 ## Dashboard integration
 
@@ -83,6 +108,32 @@ overflowed its own container and visually overlapped the account area instead of
 in `nav.css` with `min-width:0` + `overflow:hidden`/`text-overflow:ellipsis` on `.navPrimary .pill`
 — inert (never visibly truncates) at genuinely wide viewports, graceful ellipsis instead of overlap
 at tighter ones.
+
+## Phantom flagged the transaction as malicious (2026-07-19)
+
+First real-world attempt: Phantom blocked the sign request outright with "Request blocked — This
+dApp could be malicious." Root cause: `buildContributionTransaction()` originally included a
+`createAssociatedTokenAccountIdempotentInstruction(ownerKey, destAta, destKey, mint)` ahead of the
+transfer — the fee payer creating a token account for a *different* pubkey is exactly the
+instruction shape drainer/scam kits use, which wallet security scanners (Phantom/Blowfish) flag.
+It was also unnecessary: all 3 reserve wallets already hold confirmed WinLEW balances (see
+`/transparency/`), so their ATAs are guaranteed to already exist. Removed the instruction entirely
+— the transaction is now a single transfer instruction. Not yet re-tested against a live wallet
+since the fix; do that before announcing the feature.
+
+## Discord operational logging (2026-07-19)
+
+`web.js` posts to the same "the-logs" channel webhook `src/games/payout-worker.js` already uses
+(`GAME_PAYOUT_LOG_WEBHOOK_URL`, now also read via `getConfig()` instead of only
+`process.env` directly) for:
+- Every `/api/contribute/confirm` outcome — success, rejection (with reason), or thrown error.
+- `POST /api/contribute/log-client-error` — a new, unauthenticated-but-rate-limited endpoint the
+  client calls when the flow fails *before* ever reaching `/confirm` (e.g. the wallet itself
+  blocking or rejecting the signing request, like the Phantom incident above). `app.js` tracks
+  which `stage` it was in (`connect_wallet` / `build` / `sign_and_send` / `confirm`) and reports
+  that alongside the error message, still capped/truncated, never blocking the UI error path.
+- Never throws or blocks the request/response flow it's attached to — same try/catch +
+  `console.warn` discipline as `sendGovernanceSubmissionMessage()`.
 
 ## Verification
 

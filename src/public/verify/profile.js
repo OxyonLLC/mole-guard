@@ -500,7 +500,7 @@ const GOVERNANCE_ELIGIBILITY_LABELS = {
   wallet_not_verified: "Not eligible — verify a wallet first",
 };
 
-const CONTRIBUTION_CAUSE_LABELS = { dev: "Dev", faucet: "Faucet", burn: "Burn" };
+const CONTRIBUTION_CAUSE_LABELS = { dev: "Dev", faucet: "Faucet", xFaucet: "X Faucet", burn: "Burn" };
 
 function renderContributions(summary = {}) {
   const host = $("contributionsSummary");
@@ -510,7 +510,7 @@ function renderContributions(summary = {}) {
     return;
   }
   if (!summary.total) {
-    host.innerHTML = `<div class="muted">No contributions yet — <a href="/contribute/">give to Dev, Faucet, or Burn</a> to earn Clout.</div>`;
+    host.innerHTML = `<div class="muted">No contributions yet — <a href="/contribute/">give to Dev, Faucet, X Faucet, or Burn</a> to earn Clout.</div>`;
     return;
   }
   const byCause = summary.byCause || {};

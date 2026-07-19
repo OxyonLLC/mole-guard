@@ -10,7 +10,6 @@ import { Connection, PublicKey, Transaction } from "@solana/web3.js";
 import {
   getMint,
   getAssociatedTokenAddress,
-  createAssociatedTokenAccountIdempotentInstruction,
   createTransferInstruction,
 } from "@solana/spl-token";
 import { getMongoDb } from "../lib/mongo.js";
@@ -26,7 +25,38 @@ export const CONTRIBUTION_CAUSES = {
   dev: { label: "Developer Reserve", address: "D6d5byBxBcddovgQ2UPUMpPDpJukjyC7C4Hcg3v4FRkZ" },
   faucet: { label: "Discord & Web Faucet Reserve", address: "FcEtZqVowuhF2hdysy7qxJYRhu1eNZ8ws2JqHUDmPPjE" },
   burn: { label: "Burn Wallet", address: "EX5nxVKgRKaJVZLfDUinXie6HQ5GPhKwkZ419pRGaZ74" },
+  // The wallet behind the separate @WinLewToken X/Twitter faucet program —
+  // NOT the website's own /faucet/ (that's the `faucet` cause above). Same
+  // address already tracked as "xFaucetReserve" in web.js's
+  // TRANSPARENCY_COMPONENTS (2026-07-17).
+  xFaucet: { label: "X (Twitter) Faucet Reserve", address: "GFxz42bib3o6kxmPgK95fMtBxRk16yaTvt5UBwC7EhAp" },
 };
+
+// External growth actions (locking/vesting/staking/liquidity) happen on
+// third-party programs we don't control — Jupiter, Streamflow, Raydium —
+// so there is no destination address we can build+verify a transaction
+// against the way CONTRIBUTION_CAUSES above works. These are link-outs
+// only; recordExternalSubmission() below queues a "please review" record
+// (address self-reported, NOT independently verified) for a maintainer to
+// manually check on-chain before ever adding it to /transparency/. Never
+// treat an entry from here as a confirmed contribution.
+export const EXTERNAL_CONTRIBUTION_LINKS = {
+  jupiterLock: { label: "Jupiter Lock", platform: "Jupiter", type: "lock", url: "https://lock.jup.ag/create", icon: "🔒" },
+  streamflowLock: { label: "Streamflow Token Lock", platform: "Streamflow", type: "lock", url: "https://app.streamflow.finance/token-lock", icon: "🔐" },
+  streamflowVesting: { label: "Streamflow Vesting", platform: "Streamflow", type: "vesting", url: "https://app.streamflow.finance/vesting", icon: "📅" },
+  streamflowStaking: { label: "Streamflow Staking", platform: "Streamflow", type: "staking", url: "https://app.streamflow.finance/staking?created=true", icon: "📈" },
+  raydiumLiquidity: {
+    label: "Raydium Add Liquidity",
+    platform: "Raydium",
+    type: "liquidity",
+    url: "https://raydium.io/liquidity/increase/?mode=add&pool_id=5nTz6Cq7U54TArLEFMgFUatcZXh5NG9BVrecqMrJ92Lx",
+    icon: "💧",
+  },
+};
+
+// Loose base58 Solana-address shape check — not a cryptographic guarantee,
+// just enough to reject obvious junk before it reaches a human reviewer.
+const BASE58_ADDRESS_RE = /^[1-9A-HJ-NP-Za-km-z]{32,44}$/;
 
 function dataDir() {
   return getConfig().DATA_DIR;
@@ -34,12 +64,14 @@ function dataDir() {
 function filePath() {
   return path.join(dataDir(), "contributions.json");
 }
+function externalFilePath() {
+  return path.join(dataDir(), "external-contributions.json");
+}
 function ensureDir() {
   fs.mkdirSync(dataDir(), { recursive: true });
 }
-function readFileDb() {
+function readFileDbAt(file) {
   ensureDir();
-  const file = filePath();
   if (!fs.existsSync(file)) return [];
   try {
     return JSON.parse(fs.readFileSync(file, "utf8")) || [];
@@ -47,12 +79,21 @@ function readFileDb() {
     return [];
   }
 }
-function writeFileDb(rows) {
+function writeFileDbAt(file, rows) {
   ensureDir();
-  fs.writeFileSync(filePath(), JSON.stringify(rows, null, 2));
+  fs.writeFileSync(file, JSON.stringify(rows, null, 2));
+}
+function readFileDb() {
+  return readFileDbAt(filePath());
+}
+function writeFileDb(rows) {
+  writeFileDbAt(filePath(), rows);
 }
 function collName() {
   return process.env.MOLE_CONTRIBUTIONS_COLLECTION || "mole_contributions";
+}
+function externalCollName() {
+  return process.env.MOLE_EXTERNAL_CONTRIBUTIONS_COLLECTION || "mole_external_contributions";
 }
 
 let _conn = null;
@@ -104,11 +145,14 @@ export async function buildContributionTransaction({ wallet, cause, amountWinlew
   const sourceAta = await getAssociatedTokenAddress(mint, ownerKey);
   const destAta = await getAssociatedTokenAddress(mint, destKey);
 
+  // No ATA-creation instruction here on purpose (2026-07-19): all 3 reserve
+  // wallets already hold confirmed WinLEW balances (see /transparency/), so
+  // their ATAs are guaranteed to already exist, and a payer-creates-a-
+  // third-party's-token-account instruction is exactly the shape wallet
+  // security scanners (Phantom/Blowfish) flag as drainer-kit-like — it got
+  // this transaction blocked as "potentially malicious" in practice. A
+  // single transfer instruction is both sufficient and far less suspicious.
   const tx = new Transaction();
-  // Idempotent — a no-op if the reserve wallet's ATA already exists (it does;
-  // these are established, already-funded wallets), but cheap insurance
-  // against ever pointing this at a cause whose ATA hasn't been created yet.
-  tx.add(createAssociatedTokenAccountIdempotentInstruction(ownerKey, destAta, destKey, mint));
   tx.add(createTransferInstruction(sourceAta, destAta, ownerKey, toBaseUnits(amount, decimals)));
 
   const { blockhash } = await conn.getLatestBlockhash();
@@ -284,4 +328,50 @@ export async function getUserContributionSummary(discordUserId) {
     totalContributors: overall.length,
     byCause,
   };
+}
+
+/**
+ * Queues a self-reported external growth action (Jupiter/Streamflow lock,
+ * vesting, staking, or Raydium liquidity) for manual maintainer review —
+ * this is NOT independently verified the way CONTRIBUTION_CAUSES transfers
+ * are (there's no destination we control to check a balance delta against),
+ * so it never touches the Clout leaderboard or recordContribution() above.
+ * A maintainer checks the address on-chain and, only if it holds up, adds
+ * it to /transparency/ by hand — same as every other entry there today.
+ */
+export async function recordExternalSubmission({ discordUserId, wallet, linkId, address, note }) {
+  const link = EXTERNAL_CONTRIBUTION_LINKS[String(linkId || "")];
+  if (!link) return { ok: false, error: "unknown_link" };
+  const addr = String(address || "").trim();
+  if (!BASE58_ADDRESS_RE.test(addr)) return { ok: false, error: "invalid_address" };
+
+  const row = {
+    discordUserId: String(discordUserId || ""),
+    wallet: String(wallet || ""),
+    linkId: String(linkId),
+    platform: link.platform,
+    type: link.type,
+    address: addr,
+    note: String(note || "").slice(0, 500),
+    status: "pending_review",
+    submittedAt: new Date().toISOString(),
+  };
+
+  const db = await getMongoDb().catch((e) => {
+    console.warn("[contributions] mongo unavailable for external submission, using file:", e?.message || e);
+    return null;
+  });
+  if (db) {
+    try {
+      await db.collection(externalCollName()).insertOne(row);
+      return { ok: true, submission: row };
+    } catch (e) {
+      console.warn("[contributions] mongo external submission write failed, using file:", e?.message || e);
+    }
+  }
+
+  const rows = readFileDbAt(externalFilePath());
+  rows.push(row);
+  writeFileDbAt(externalFilePath(), rows);
+  return { ok: true, submission: row };
 }

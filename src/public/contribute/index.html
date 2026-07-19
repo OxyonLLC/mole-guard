@@ -4,7 +4,7 @@
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width,initial-scale=1" />
   <title>WinLEW Contribute</title>
-  <meta name="description" content="Send WinLEW directly to the Dev, Faucet, or Burn reserve — a real, verified on-chain contribution, ranked on the Clout leaderboard." />
+  <meta name="description" content="Send WinLEW directly to the Dev, Faucet, X Faucet, or Burn reserve — a real, verified on-chain contribution, ranked on the Clout leaderboard." />
   <link rel="icon" type="image/x-icon" href="/images/favicon.ico" />
   <link rel="stylesheet" href="/assets/nav.css" />
   <link rel="stylesheet" href="/assets/premium.css" />
@@ -30,8 +30,9 @@
     h1{font-size:clamp(32px,4vw,54px);margin:0 0 10px;line-height:1.02}
     h2{font-size:clamp(20px,2.6vw,26px);margin:0 0 4px}
     .muted{color:var(--muted);line-height:1.7}
-    .causeGrid{display:grid;grid-template-columns:repeat(3,1fr);gap:16px;margin-top:16px}
-    @media (max-width:900px){.causeGrid{grid-template-columns:1fr}}
+    .causeGrid{display:grid;grid-template-columns:repeat(4,1fr);gap:16px;margin-top:16px}
+    @media (max-width:1100px){.causeGrid{grid-template-columns:repeat(2,1fr)}}
+    @media (max-width:600px){.causeGrid{grid-template-columns:1fr}}
     .causeCard{padding:18px;border:1px solid var(--line);border-radius:18px;background:rgba(0,0,0,.18)}
     .causeIcon{font-size:26px}
     .presetRow{display:flex;gap:8px;flex-wrap:wrap;margin-top:14px}
@@ -57,6 +58,21 @@
     .rankCell.top3{color:#d6a866}
     .emptyRow td{color:var(--muted);text-align:center;padding:26px 12px}
     .fine{font-size:12px;color:var(--muted);margin-top:12px}
+    .externalGrid{display:grid;grid-template-columns:repeat(3,1fr);gap:14px;margin-top:16px}
+    @media (max-width:900px){.externalGrid{grid-template-columns:1fr}}
+    .externalCard{padding:16px;border:1px solid var(--line);border-radius:16px;background:rgba(0,0,0,.16)}
+    .externalCard h3{margin:6px 0 4px;font-size:16px}
+    .externalCard .platformTag{font-size:11px;text-transform:uppercase;letter-spacing:.05em;color:var(--muted)}
+    .externalOpenLink{display:inline-flex;align-items:center;gap:6px;margin-top:10px;font-size:13px;font-weight:850;color:#e2c8ff;text-decoration:none}
+    .externalOpenLink:hover{text-decoration:underline}
+    .externalReminder{margin-top:8px;font-size:12px;color:var(--muted);display:none}
+    .externalReminder.show{display:block}
+    .submitReview{margin-top:18px;padding-top:16px;border-top:1px solid var(--line)}
+    .submitReview .row{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
+    .submitReview select,.submitReview input{padding:10px 12px;border-radius:12px;border:1px solid var(--line);background:rgba(255,255,255,.05);color:var(--text);font:inherit}
+    .submitReview select{flex:0 0 auto}
+    .submitReview input[data-external-address]{flex:1;min-width:220px}
+    .submitReview input[data-external-note]{flex:1;min-width:220px}
   </style>
 </head>
 <body>
@@ -82,7 +98,7 @@
       <div class="wlEyebrow">Real, verified on-chain support</div>
       <h1>Contribute<br><span class="wlHeroTitleAccent">Give back. Get Clout.</span></h1>
       <p class="muted">
-        Send WinLEW directly to the Dev, Faucet, or Burn reserve from your own connected wallet. Every
+        Send WinLEW directly to the Dev, Faucet, X Faucet, or Burn reserve from your own connected wallet. Every
         contribution is a real transaction — verified independently on-chain before it's recorded, never a
         typed-in number — and ranks you on the Clout leaderboard below.
       </p>
@@ -137,7 +153,90 @@
         <button class="btn primary contributeBtn" type="button" data-contribute>Contribute</button>
         <div class="statusLine" data-status></div>
       </div>
+
+      <div class="causeCard" data-cause="xFaucet">
+        <div class="causeIcon">𝕏</div>
+        <h2>X Faucet</h2>
+        <p class="muted" style="font-size:13px;">Funds the @WinLewToken X/Twitter faucet program.</p>
+        <div class="presetRow" data-presets>
+          <button class="presetBtn" type="button" data-amount="100000">100K</button>
+          <button class="presetBtn" type="button" data-amount="1000000">1M</button>
+          <button class="presetBtn" type="button" data-amount="5000000">5M</button>
+        </div>
+        <div class="customRow">
+          <input type="number" min="1" step="1" placeholder="Custom amount" data-custom-amount />
+        </div>
+        <button class="btn primary contributeBtn" type="button" data-contribute>Contribute</button>
+        <div class="statusLine" data-status></div>
+      </div>
     </div>
+
+    <section class="card" id="growEcosystem" style="margin-top:16px;">
+      <h2>🌱 Grow the Ecosystem</h2>
+      <p class="muted" style="font-size:13px;">
+        Locking, vesting, staking, and adding liquidity all happen on third-party programs (Jupiter,
+        Streamflow, Raydium) — we can't build or verify those transactions ourselves the way we do for
+        the reserve wallets above. Open one below, complete it in your own wallet, then submit the
+        resulting address so we can check it on-chain and add it to <a href="/transparency/">/transparency/</a>.
+      </p>
+      <div class="externalGrid">
+        <div class="externalCard" data-link="jupiterLock">
+          <div class="platformTag">Jupiter</div>
+          <h3>🔒 Lock</h3>
+          <p class="muted" style="font-size:13px;">Lock WinLEW supply on Jupiter Lock.</p>
+          <a class="externalOpenLink" data-external-open href="https://lock.jup.ag/create" target="_blank" rel="noopener">Open Jupiter Lock ↗</a>
+          <div class="externalReminder" data-external-reminder>📋 After adding funds, copy the resulting contract/lock address and submit it below so we can verify and display it.</div>
+        </div>
+        <div class="externalCard" data-link="streamflowLock">
+          <div class="platformTag">Streamflow</div>
+          <h3>🔐 Token Lock</h3>
+          <p class="muted" style="font-size:13px;">Lock WinLEW supply on Streamflow.</p>
+          <a class="externalOpenLink" data-external-open href="https://app.streamflow.finance/token-lock" target="_blank" rel="noopener">Open Streamflow Lock ↗</a>
+          <div class="externalReminder" data-external-reminder>📋 After adding funds, copy the resulting contract/lock address and submit it below so we can verify and display it.</div>
+        </div>
+        <div class="externalCard" data-link="streamflowVesting">
+          <div class="platformTag">Streamflow</div>
+          <h3>📅 Vesting</h3>
+          <p class="muted" style="font-size:13px;">Create a WinLEW vesting stream.</p>
+          <a class="externalOpenLink" data-external-open href="https://app.streamflow.finance/vesting" target="_blank" rel="noopener">Open Streamflow Vesting ↗</a>
+          <div class="externalReminder" data-external-reminder>📋 After adding funds, copy the resulting contract/stream address and submit it below so we can verify and display it.</div>
+        </div>
+        <div class="externalCard" data-link="streamflowStaking">
+          <div class="platformTag">Streamflow</div>
+          <h3>📈 Staking</h3>
+          <p class="muted" style="font-size:13px;">Stake WinLEW on Streamflow.</p>
+          <a class="externalOpenLink" data-external-open href="https://app.streamflow.finance/staking?created=true" target="_blank" rel="noopener">Open Streamflow Staking ↗</a>
+          <div class="externalReminder" data-external-reminder>📋 After staking, copy the resulting contract/stake address and submit it below so we can verify and display it.</div>
+        </div>
+        <div class="externalCard" data-link="raydiumLiquidity">
+          <div class="platformTag">Raydium</div>
+          <h3>💧 Add Liquidity</h3>
+          <p class="muted" style="font-size:13px;">Add liquidity to the WinLEW/SOL pool.</p>
+          <a class="externalOpenLink" data-external-open href="https://raydium.io/liquidity/increase/?mode=add&amp;pool_id=5nTz6Cq7U54TArLEFMgFUatcZXh5NG9BVrecqMrJ92Lx" target="_blank" rel="noopener">Open Raydium Liquidity ↗</a>
+          <div class="externalReminder" data-external-reminder>📋 After adding liquidity, copy the resulting LP/position address and submit it below so we can verify and display it.</div>
+        </div>
+      </div>
+
+      <div class="submitReview">
+        <h3 style="margin:0 0 4px;font-size:15px;">Submit for review</h3>
+        <p class="muted" style="font-size:12px;margin:0;">Not auto-verified — a maintainer checks this on-chain before it's ever added to Transparency.</p>
+        <div class="row">
+          <select data-external-platform>
+            <option value="jupiterLock">Jupiter Lock</option>
+            <option value="streamflowLock">Streamflow Token Lock</option>
+            <option value="streamflowVesting">Streamflow Vesting</option>
+            <option value="streamflowStaking">Streamflow Staking</option>
+            <option value="raydiumLiquidity">Raydium Add Liquidity</option>
+          </select>
+          <input type="text" placeholder="Resulting contract/lock address" data-external-address />
+        </div>
+        <div class="row">
+          <input type="text" placeholder="Optional note (e.g. amount, duration)" data-external-note />
+          <button class="btn primary" type="button" data-external-submit>Submit for review</button>
+        </div>
+        <div class="statusLine" data-external-status></div>
+      </div>
+    </section>
 
     <section class="card" id="cloutBoard" style="margin-top:16px;">
       <div class="boardHead">
@@ -146,6 +245,7 @@
           <button class="pill active" data-cause="" type="button">Overall</button>
           <button class="pill" data-cause="dev" type="button">Dev</button>
           <button class="pill" data-cause="faucet" type="button">Faucet</button>
+          <button class="pill" data-cause="xFaucet" type="button">X Faucet</button>
           <button class="pill" data-cause="burn" type="button">Burn</button>
         </div>
       </div>
