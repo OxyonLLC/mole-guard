@@ -5,7 +5,7 @@
 // actually enforces the caps.
 import { test, describe } from "node:test";
 import assert from "node:assert/strict";
-import { validateRewardClaim, getRewardRulesConfig } from "../../src/mole/rewardRules.js";
+import { validateRewardClaim, getRewardRulesConfig, resolveRewardMode } from "../../src/mole/rewardRules.js";
 
 // An env with NOTHING set — proves the *default* is safe, since production
 // relies on the default when the var is absent or typo'd.
@@ -18,6 +18,28 @@ describe("rewardRules: safe default mode", () => {
 
   test("a garbage mode value falls back to clamp, never shadow", () => {
     assert.equal(getRewardRulesConfig({ REWARD_VALIDATION_MODE: "banana" }).mode, "clamp");
+  });
+});
+
+describe("rewardRules: resolveRewardMode shadow guard", () => {
+  test("shadow WITHOUT the ack env silently downgrades to clamp", () => {
+    const r = resolveRewardMode({ REWARD_VALIDATION_MODE: "shadow" });
+    assert.equal(r.requested, "shadow");
+    assert.equal(r.effective, "clamp");
+    assert.equal(r.acknowledged, false);
+    // getRewardRulesConfig honors the downgrade too.
+    assert.equal(getRewardRulesConfig({ REWARD_VALIDATION_MODE: "shadow" }).mode, "clamp");
+  });
+
+  test("shadow WITH REWARD_ALLOW_SHADOW=true is honored (deliberate rollout)", () => {
+    const r = resolveRewardMode({ REWARD_VALIDATION_MODE: "shadow", REWARD_ALLOW_SHADOW: "true" });
+    assert.equal(r.effective, "shadow");
+    assert.equal(r.acknowledged, true);
+  });
+
+  test("clamp/reject are unaffected by the ack flag", () => {
+    assert.equal(resolveRewardMode({ REWARD_VALIDATION_MODE: "reject" }).effective, "reject");
+    assert.equal(resolveRewardMode({ REWARD_VALIDATION_MODE: "clamp", REWARD_ALLOW_SHADOW: "true" }).effective, "clamp");
   });
 });
 
@@ -56,10 +78,11 @@ describe("rewardRules: clamp mode enforces the caps (the fix)", () => {
   });
 
   test("shadow mode does NOT clamp — proving why it was unsafe (documents the risk)", () => {
+    // Must explicitly acknowledge shadow now, or the guard downgrades to clamp.
     const v = validateRewardClaim(
       { game: "diglew", baseReward: 1_000_000, multiplier: 2, payout: 0,
         recentStats: { dailyPayout: 0, hourlyClaims: 0 } },
-      getRewardRulesConfig({ REWARD_VALIDATION_MODE: "shadow" }),
+      getRewardRulesConfig({ REWARD_VALIDATION_MODE: "shadow", REWARD_ALLOW_SHADOW: "true" }),
     );
     // Flags are raised but the full amount is still banked — this is the drain.
     assert.ok(v.flags.includes("base_over_cap"));

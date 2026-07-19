@@ -70,7 +70,7 @@ import {
   reviewSubmission,
   withdrawSubmission,
 } from "./governanceSubmissions.js";
-import { validateRewardClaim, getRewardRulesConfig } from "./rewardRules.js";
+import { validateRewardClaim, getRewardRulesConfig, resolveRewardMode } from "./rewardRules.js";
 import { getProfilePrefsByUser, saveProfilePrefs } from "./profilePrefs.js";
 
 /** Robust paths (Windows-safe, cwd-agnostic) */
@@ -1621,6 +1621,30 @@ function normalizeProfileInput(input = {}) {
 export async function startWeb() {
   const cfg = getConfig();
   const app = express();
+
+  // Reward-validation safety guard (2026-07-19 audit). `shadow` mode makes the
+  // anti-cheat caps log-only, so a forged baseReward is banked and paid in
+  // full — it must never be running unnoticed in production. resolveRewardMode
+  // already downgrades an unacknowledged shadow to clamp; this makes whatever
+  // happened impossible to miss in the boot log (and pings the-logs channel).
+  const rewardMode = resolveRewardMode();
+  if (rewardMode.requested === "shadow" && !rewardMode.acknowledged) {
+    const msg =
+      "REWARD_VALIDATION_MODE=shadow was requested but is UNSAFE (caps are log-only, forged " +
+      "payouts bank in full). It has been OVERRIDDEN to `clamp`. To deliberately run shadow " +
+      "for a monitored rollout, also set REWARD_ALLOW_SHADOW=true.";
+    console.error(`\n${"=".repeat(72)}\n⛔ SECURITY: ${msg}\n${"=".repeat(72)}\n`);
+    void sendContributionLogMessage(`⛔ **Reward mode guard** — ${msg}`);
+  } else if (rewardMode.effective === "shadow") {
+    const msg =
+      "REWARD_VALIDATION_MODE=shadow is ACTIVE (acknowledged via REWARD_ALLOW_SHADOW). " +
+      "Reward caps are LOG-ONLY — forged/oversized game payouts will bank and be PAID. " +
+      "Only run this during a deliberate, monitored rollout window, then switch back to `clamp`.";
+    console.error(`\n${"=".repeat(72)}\n🚨 SECURITY: ${msg}\n${"=".repeat(72)}\n`);
+    void sendContributionLogMessage(`🚨 **Reward mode = SHADOW (payouts UNPROTECTED)** — ${msg}`);
+  } else {
+    console.log(`[rewards] validation mode: ${rewardMode.effective} (safe)`);
+  }
 
   app.disable("x-powered-by");
   app.set("trust proxy", true);

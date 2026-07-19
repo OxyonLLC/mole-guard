@@ -42,6 +42,28 @@ function csvNumbers(raw, fallback) {
   return parts.length ? parts : fallback;
 }
 
+function bool(v) {
+  return ["1", "true", "yes", "on"].includes(String(v ?? "").trim().toLowerCase());
+}
+
+/**
+ * Resolve the effective validation mode, with a guard: `shadow` banks forged
+ * amounts in full (caps are log-only), so it is NEVER used unless explicitly
+ * acknowledged with REWARD_ALLOW_SHADOW=true. Otherwise a `shadow` request
+ * silently downgrades to the safe `clamp`. This makes it impossible to leave
+ * the drain open by a single stray env var — you'd have to set two.
+ *
+ * Returns { requested, effective, acknowledged } so the boot guard can tell
+ * the operator whether their shadow request was honored or overridden.
+ */
+export function resolveRewardMode(env = process.env) {
+  const raw = String(env.REWARD_VALIDATION_MODE || "clamp").trim().toLowerCase();
+  const requested = ["shadow", "clamp", "reject"].includes(raw) ? raw : "clamp";
+  const acknowledged = bool(env.REWARD_ALLOW_SHADOW);
+  const effective = requested === "shadow" && !acknowledged ? "clamp" : requested;
+  return { requested, effective, acknowledged };
+}
+
 function nearestAllowed(allowed, value) {
   let best = allowed[0];
   let bestDist = Math.abs(value - best);
@@ -66,7 +88,7 @@ export function getRewardRulesConfig(env = process.env) {
   // the faucet can earn ~6000/day total. pacmole is the only unbounded scaler
   // (base = 100 + (level-1)*50); a 1250 base cap * 2x box = the 2500 per-claim
   // ceiling, i.e. honest play up to ~level 24 stays unflagged.
-  const mode = String(env.REWARD_VALIDATION_MODE || "clamp").trim().toLowerCase();
+  const mode = resolveRewardMode(env).effective;
   const allowedMultipliers = csvNumbers(env.REWARD_ALLOWED_MULTIPLIERS, [0.5, 1, 1.5, 2]);
   const globalMaxBase = num(env.REWARD_MAX_BASE_REWARD, 1250);
 
@@ -82,7 +104,7 @@ export function getRewardRulesConfig(env = process.env) {
   };
 
   return {
-    mode: ["shadow", "clamp", "reject"].includes(mode) ? mode : "clamp",
+    mode,
     allowedMultipliers,
     rewardScale,
     perGameMaxBase,
