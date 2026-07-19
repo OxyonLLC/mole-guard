@@ -2,11 +2,11 @@
 <html lang="en" data-api-base="/verify/api-proxy.php">
 <head>
   <meta charset="UTF-8" />
-  <title>WinLEW Roadmap</title>
+  <title>WinLEW Roadmap — Building WinLEW Together</title>
   <meta name="viewport" content="width=device-width, initial-scale=1.0,viewport-fit=cover" />
-  <meta name="description" content="The WinLEW roadmap: where the platform is headed, how the modules fit together, and where the canonical module status center lives." />
-  <meta property="og:title" content="WinLEW Roadmap" />
-  <meta property="og:description" content="A focused roadmap route for the WinLEW platform, with the full live module registry one click away." />
+  <meta name="description" content="The official WinLEW roadmap — a living document: what's completed, what's actively being built, what's planned, and what's still only research." />
+  <meta property="og:title" content="WinLEW Roadmap — Building WinLEW Together" />
+  <meta property="og:description" content="A transparent look at where we've been, what we're building today, and where we're heading next." />
   <meta property="og:type" content="website" />
   <meta property="og:url" content="https://winlew.co/roadmap/" />
   <link rel="icon" type="image/x-icon" href="/images/favicon.ico" />
@@ -37,40 +37,78 @@
       box-shadow: 0 18px 54px rgba(0,0,0,.32);
     }
     .muted { opacity: 0.85; }
-    .phaseGrid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
-    .phaseCard {
+    .rmGrid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; margin-top: 14px; }
+    .rmGrid.two { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .rmCard {
       padding: 18px;
       border-radius: 18px;
       border: 1px solid rgba(255,255,255,.10);
       background: rgba(255,255,255,.04);
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
     }
-    .phaseCard h3 { font-size: 18px; }
-    .phaseCard p { margin: 0; color: rgba(246,239,232,.78); }
-    .phaseStatus {
+    .rmCard h3 { font-size: 16px; margin: 0; color: #f6efe8; }
+    .rmCard p { margin: 0; font-size: 13px; color: rgba(246,239,232,.78); }
+    .rmCard.hidden, .visionCard.hidden { display: none; }
+    .rmDate { font-size: 11px; color: rgba(246,239,232,.55); }
+    .rmLinks { margin-top: auto; padding-top: 6px; display: flex; gap: 8px; flex-wrap: wrap; }
+    .rmLinks a { font-size: 12px; font-weight: 800; }
+    .statusChip {
       display: inline-flex;
       align-items: center;
       gap: 6px;
-      padding: 6px 11px;
+      align-self: flex-start;
+      padding: 5px 10px;
       border-radius: 999px;
       font-size: 11px;
       font-weight: 800;
-      margin-bottom: 12px;
       border: 1px solid rgba(214,168,102,.28);
       background: rgba(214,168,102,.09);
       color: #e7c18f;
+      white-space: nowrap;
     }
-    .phaseStatus.live { border-color: rgba(85,240,165,.28); background: rgba(85,240,165,.10); color: #a8ffd2; }
-    .phaseStatus.ongoing { border-color: rgba(85,150,240,.28); background: rgba(85,150,240,.10); color: #b7d9ff; }
-    .phaseStatus.planned { border-color: rgba(214,168,102,.28); background: rgba(214,168,102,.09); color: #e7c18f; }
-    .phaseList { margin: 12px 0 0; padding-left: 18px; color: rgba(246,239,232,.78); }
-    .detailGrid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; }
-    .detailItem {
-      padding: 16px;
-      border-radius: 16px;
-      border: 1px solid rgba(255,255,255,.10);
-      background: rgba(255,255,255,.04);
+    .statusChip.complete    { border-color: rgba(85,240,165,.28);  background: rgba(85,240,165,.10);  color: #a8ffd2; }
+    .statusChip.progress    { border-color: rgba(85,150,240,.28);  background: rgba(85,150,240,.10);  color: #b7d9ff; }
+    .statusChip.planned     { border-color: rgba(214,168,102,.28); background: rgba(214,168,102,.09); color: #e7c18f; }
+    .statusChip.research    { border-color: rgba(160,90,230,.30);  background: rgba(160,90,230,.10);  color: #d9baff; }
+    .statusChip.partnership { border-color: rgba(85,220,240,.28);  background: rgba(85,220,240,.10);  color: #aeeef8; }
+    .statusChip.future      { border-color: rgba(240,201,137,.35); background: rgba(240,201,137,.10); color: #f0c989; }
+    .filterRow { display: flex; gap: 8px; flex-wrap: wrap; margin: 14px 0 4px; }
+    .filterBtn {
+      padding: 8px 13px;
+      border-radius: 999px;
+      border: 1px solid rgba(255,255,255,.12);
+      background: rgba(255,255,255,.06);
+      color: #f6efe8;
+      font: inherit;
+      font-size: 13px;
+      font-weight: 850;
+      cursor: pointer;
     }
-    .detailItem strong { display: block; margin-bottom: 6px; color: #f6efe8; }
+    .filterBtn:hover { background: rgba(255,255,255,.10); }
+    .filterBtn.active {
+      background: linear-gradient(180deg, rgba(214,168,102,.30), rgba(214,168,102,.14));
+      border-color: rgba(214,168,102,.5);
+      color: #f0c989;
+    }
+    .quarterTag {
+      display: inline-block;
+      font-size: 11px;
+      font-weight: 800;
+      letter-spacing: .08em;
+      text-transform: uppercase;
+      color: rgba(246,239,232,.55);
+    }
+    .visionGrid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; margin-top: 14px; }
+    .visionCard {
+      padding: 20px;
+      border-radius: 18px;
+      border: 1px solid rgba(214,168,102,.22);
+      background: linear-gradient(180deg, rgba(214,168,102,.08), rgba(214,168,102,.02));
+    }
+    .visionCard h3 { font-size: 20px; }
+    .visionCard p { margin: 0; font-size: 13px; color: rgba(246,239,232,.78); }
     .ctaRow { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 18px; }
     .btn {
       display: inline-flex;
@@ -88,7 +126,7 @@
     .btn:hover { text-decoration: none; filter: brightness(1.08); }
     footer { margin-top: 40px; font-size: 12px; opacity: 0.75; text-align: center; }
     @media (max-width: 900px) {
-      .phaseGrid, .detailGrid { grid-template-columns: 1fr; }
+      .rmGrid, .rmGrid.two, .visionGrid { grid-template-columns: 1fr; }
       .wlPageShell { padding: 22px 16px 32px; }
     }
   </style>
@@ -99,17 +137,10 @@
     <a class="navBrand" href="/">WinLEW</a>
     <div class="navLinks" id="siteNavLinks">
       <a class="pill" href="/">Home</a>
-      <a class="pill" href="/verify/">Verify</a>
-      <a class="pill" href="/mole-hub/">The Mole Hub</a>
-      <a class="pill" href="/quiz/">Quiz</a>
-      <a class="pill" href="/faucet/">Faucet</a>
-      <a class="pill" href="/whitepaper/">Whitepaper</a>
+      <a class="pill" href="/modules/">Modules</a>
+      <a class="pill" href="/roadmap/">Roadmap</a>
       <a class="pill" href="/transparency/">Transparency</a>
-      <a class="pill" href="/burn/">Burn</a>
-      <a class="pill" href="/partners/">Partners</a>
-      <a class="pill" href="/events/">Events</a>
-      <a class="pill" href="/governance/">Governance</a>
-      <a class="pill" href="/discord-bots/">Discord Bots</a>
+      <a class="pill" href="/about/">About</a>
     </div>
     <div class="navRight">
       <a class="pill navProfile" href="/verify/profile.html">📊 Dashboard</a>
@@ -124,99 +155,282 @@
   <header class="wlHero" id="roadmap-overview">
     <div class="wlHeroMain">
       <span class="wlKicker">ROADMAP • BUILD • ADVANCE</span>
-      <h1 class="wlHeroTitle">Where WinLEW is going.<br><span class="wlHeroTitleAccent">Modules explain the system. The roadmap explains the sequence.</span></h1>
-      <p class="wlHeroSub">This route is the focused roadmap surface. The full live registry of shipped, ongoing, and planned work still lives in the Modules status center, but this page gives the clean canonical route the header has been pointing at.</p>
+      <h1 class="wlHeroTitle">Building WinLEW<br><span class="wlHeroTitleAccent">Together</span></h1>
+      <p class="wlHeroSub">A transparent look at where we've been, what we're building today, and where we're heading next.</p>
+      <p class="wlHeroSub">
+        WinLEW is developed publicly. Our roadmap evolves through community feedback, engineering progress,
+        ecosystem opportunities, and real-world testing. Rather than promising dates for everything, we publish
+        our direction, report our progress honestly, and update this page as milestones are completed.
+      </p>
       <div class="wlChipRow">
-        <span class="wlChip">Live work is separated from planned work</span>
-        <span class="wlChip">Modules are the source-of-truth registry</span>
-        <span class="wlChip">Governance and transparency feed future priorities</span>
+        <span class="wlChip">A living document, not marketing</span>
+        <span class="wlChip">Planned ≠ guaranteed — we say which is which</span>
+        <span class="wlChip">Updated as milestones complete</span>
       </div>
       <div class="ctaRow">
         <a class="btn primary" href="/modules/">Open Modules Center</a>
-        <a class="btn" href="/governance/">View Governance</a>
-        <a class="btn" href="/transparency/">Open Transparency</a>
+        <a class="btn" href="/transparency/">View Transparency</a>
+        <a class="btn" href="/governance/submit/">Submit a Proposal</a>
       </div>
     </div>
     <div class="wlHeroSide">
-      <div class="wlEyebrow">How to read it</div>
+      <div class="wlEyebrow">Status legend</div>
       <div class="wlHeroStatGrid">
-        <div class="wlStat"><div class="n">FOUNDATION</div><div class="l">Public routes, identity, live surfaces</div></div>
-        <div class="wlStat"><div class="n">ENGINE</div><div class="l">Proof of Value and participation signals</div></div>
-        <div class="wlStat"><div class="n">LOOPS</div><div class="l">Quests, progression, recurring activity</div></div>
-        <div class="wlStat"><div class="n">EXPANSION</div><div class="l">Tools, automation, community reach</div></div>
+        <div class="wlStat"><div class="n">✅ Complete</div><div class="l">Shipped and live today</div></div>
+        <div class="wlStat"><div class="n">🚧 In Progress</div><div class="l">Active engineering priority</div></div>
+        <div class="wlStat"><div class="n">🗓 Planned</div><div class="l">Direction set, not yet started</div></div>
+        <div class="wlStat"><div class="n">🔬 Research</div><div class="l">Explored — not a commitment</div></div>
+        <div class="wlStat"><div class="n">🤝 Partnership</div><div class="l">Depends on another party too</div></div>
+        <div class="wlStat"><div class="n">🎯 Future Goal</div><div class="l">Long-term direction</div></div>
       </div>
-      <div class="wlHeroNote">This route is intentionally smaller than the Modules page. It is for orientation first and deep status second.</div>
+      <div class="wlHeroNote">If a visitor returns every month, this page should immediately show what's done, what's active, what's planned, and what's still only research.</div>
     </div>
   </header>
 
-  <div class="box wlGlow wlIn">
-    <div class="wlEyebrow">Phase view</div>
-    <h2>Roadmap phases</h2>
-    <div class="phaseGrid">
-      <div class="phaseCard">
-        <div class="phaseStatus live">LIVE NOW</div>
-        <h3>Phase 1: Foundation</h3>
-        <p>First-party routes, shared navigation, wallet verification, the public home, and live status surfaces.</p>
-        <ul class="phaseList">
-          <li>Shared WinLEW shell</li>
-          <li>Verify and Dashboard</li>
-          <li>Health, policy, and support routes</li>
-        </ul>
+  <div class="filterRow" data-roadmap-filters aria-label="Filter roadmap items by status">
+    <button class="filterBtn active" type="button" data-filter="">All</button>
+    <button class="filterBtn" type="button" data-filter="complete">✅ Complete</button>
+    <button class="filterBtn" type="button" data-filter="progress">🚧 In Progress</button>
+    <button class="filterBtn" type="button" data-filter="planned">🗓 Planned</button>
+    <button class="filterBtn" type="button" data-filter="research">🔬 Research</button>
+    <button class="filterBtn" type="button" data-filter="partnership">🤝 Partnership</button>
+    <button class="filterBtn" type="button" data-filter="future">🎯 Future Goal</button>
+  </div>
+
+  <div class="box wlGlow wlIn" id="completed">
+    <div class="wlEyebrow">Section 1</div>
+    <h2>Completed Milestones</h2>
+    <p class="muted" style="font-size:14px;">Everything below is shipped and live — each links to the real surface so you can check it yourself.</p>
+    <div class="rmGrid">
+      <div class="rmCard" data-status="complete">
+        <span class="statusChip complete">✅ Complete</span>
+        <h3>Discord Ecosystem</h3>
+        <p>The WinLEW Discord community — verification, roles, faucet, quiz, and moderation all live in one place.</p>
+        <div class="rmLinks"><a href="/discord-bots/">View Discord Bots →</a></div>
       </div>
-      <div class="phaseCard">
-        <div class="phaseStatus live">LIVE NOW</div>
-        <h3>Phase 2: Proof of Value</h3>
-        <p>Contribution tracking, unified scoring, and the Dashboard surfaces that make those signals visible.</p>
-        <ul class="phaseList">
-          <li>Quiz, Faucet, Games, Verification signals</li>
-          <li>Dashboard progress and milestones</li>
-          <li>Reward logic tied to participation</li>
-        </ul>
+      <div class="rmCard" data-status="complete">
+        <span class="statusChip complete">✅ Complete</span>
+        <h3>Daily Faucet</h3>
+        <p>Daily WinLEW claims through the Discord Faucet Bot.</p>
+        <div class="rmLinks"><a href="/discord-bots/">View Discord Bots →</a></div>
       </div>
-      <div class="phaseCard">
-        <div class="phaseStatus ongoing">PARTIAL</div>
-        <h3>Phase 3: Progression loops</h3>
-        <p>Streaks and milestone signals exist; larger quest ladders and bracketed progression remain a real future track, not a claimed completion.</p>
-        <ul class="phaseList">
-          <li>Milestones and streaks are live</li>
-          <li>Seasonal ladders are not fully built</li>
-          <li>Progression remains an active build area</li>
-        </ul>
+      <div class="rmCard" data-status="complete">
+        <span class="statusChip complete">✅ Complete</span>
+        <h3>Web Faucet</h3>
+        <p>Claim directly from the website — same shared reserve, verified the same way.</p>
+        <div class="rmLinks"><a href="/faucet/">Open Faucet →</a></div>
       </div>
-      <div class="phaseCard">
-        <div class="phaseStatus planned">PLANNED</div>
-        <h3>Phase 4: Broader ecosystem expansion</h3>
-        <p>Forge, bots, proposals, partner surfaces, and other community-facing tools keep extending the platform around the shared core.</p>
-        <ul class="phaseList">
-          <li>WinLEW Forge</li>
-          <li>Discord bot expansion</li>
-          <li>Partner and governance tooling</li>
-        </ul>
+      <div class="rmCard" data-status="complete">
+        <span class="statusChip complete">✅ Complete</span>
+        <h3>Daily Quiz</h3>
+        <p>Learn and earn — educational questions with real WinLEW rewards, on Discord and web.</p>
+        <div class="rmLinks"><a href="/quiz/">Open Quiz →</a></div>
+      </div>
+      <div class="rmCard" data-status="complete">
+        <span class="statusChip complete">✅ Complete</span>
+        <h3>Wallet Verification</h3>
+        <p>Link a Solana wallet to your Discord identity with a signed-message challenge.</p>
+        <div class="rmLinks"><a href="/verify/">Open Verify →</a></div>
+      </div>
+      <div class="rmCard" data-status="complete">
+        <span class="statusChip complete">✅ Complete</span>
+        <h3>Dashboard</h3>
+        <p>Your profile: balances, milestones, streaks, rewards, and contributions in one place.</p>
+        <div class="rmLinks"><a href="/verify/profile.html">Open Dashboard →</a></div>
+      </div>
+      <div class="rmCard" data-status="complete">
+        <span class="statusChip complete">✅ Complete</span>
+        <h3>Mole Hub</h3>
+        <p>The WinLEW arcade — playable games with real reward payouts.</p>
+        <div class="rmLinks"><a href="/mole-hub/">Open Mole Hub →</a></div>
+      </div>
+      <div class="rmCard" data-status="complete">
+        <span class="statusChip complete">✅ Complete</span>
+        <h3>Community Events</h3>
+        <p>Recurring community events with schedules and results published openly.</p>
+        <div class="rmLinks"><a href="/events/">View Events →</a></div>
+      </div>
+      <div class="rmCard" data-status="complete">
+        <span class="statusChip complete">✅ Complete</span>
+        <h3>Transparency Center</h3>
+        <p>Every project wallet, lock, and reserve — independently verifiable, live on-chain data.</p>
+        <div class="rmLinks"><a href="/transparency/">View Transparency →</a></div>
+      </div>
+      <div class="rmCard" data-status="complete">
+        <span class="statusChip complete">✅ Complete</span>
+        <h3>Burn Center</h3>
+        <p>Verified, independently-confirmed permanent burns and progress toward the long-term target.</p>
+        <div class="rmLinks"><a href="/burn/">View Burn Center →</a></div>
+      </div>
+      <div class="rmCard" data-status="complete">
+        <span class="statusChip complete">✅ Complete</span>
+        <h3>Health Center</h3>
+        <p>Live service status for every WinLEW system — checked continuously, shown honestly.</p>
+        <div class="rmLinks"><a href="/health/">View Health →</a></div>
+      </div>
+      <div class="rmCard" data-status="complete">
+        <span class="statusChip complete">✅ Complete</span>
+        <h3>Whitepaper</h3>
+        <p>The full written record of what WinLEW is, how it works, and why.</p>
+        <div class="rmLinks"><a href="/whitepaper/">Open Whitepaper →</a></div>
+      </div>
+      <div class="rmCard" data-status="complete">
+        <span class="statusChip complete">✅ Complete</span>
+        <h3>Discord Bot Integration</h3>
+        <p>Mole Guard, faucet, quiz, and utility bots — integrated with the website's shared identity.</p>
+        <div class="rmLinks"><a href="/discord-bots/">View Discord Bots →</a></div>
+      </div>
+      <div class="rmCard" data-status="complete">
+        <span class="statusChip complete">✅ Complete</span>
+        <h3>WinLEW Website v3.3.3</h3>
+        <p>The current platform release — shared navigation, unified design, and one identity across every page.</p>
+        <div class="rmLinks"><a href="/">Open Home →</a></div>
+      </div>
+      <div class="rmCard" data-status="complete">
+        <span class="statusChip complete">✅ Complete</span>
+        <h3>17 of 23 Platform Modules Live</h3>
+        <p>The module registry tracks every platform capability — most are already shipped.</p>
+        <div class="rmLinks"><a href="/modules/">View Modules →</a></div>
       </div>
     </div>
   </div>
 
-  <div class="box wlIn">
-    <div class="wlEyebrow">Use the right surface</div>
-    <h2>What this page is for</h2>
-    <div class="detailGrid">
-      <div class="detailItem">
-        <strong>Roadmap</strong>
-        <p class="muted">Sequence and direction: what exists, what is partial, and what is legitimately next.</p>
+  <div class="box wlIn" id="current-focus">
+    <div class="wlEyebrow">Section 2</div>
+    <h2>Current Focus</h2>
+    <p class="muted" style="font-size:14px;">Active engineering priorities — being worked on now, in public.</p>
+    <div class="rmGrid two">
+      <div class="rmCard" data-status="progress">
+        <span class="statusChip progress">🚧 In Progress</span>
+        <h3>Partner Expansion</h3>
+        <p>Growing relationships with projects, builders, and communities aligned with WinLEW.</p>
+        <div class="rmLinks"><a href="/partners/">View Partners →</a></div>
       </div>
-      <div class="detailItem">
-        <strong>Modules</strong>
-        <p class="muted">The detailed registry: individual module pages, status, and the canonical implementation map.</p>
+      <div class="rmCard" data-status="progress">
+        <span class="statusChip progress">🚧 In Progress</span>
+        <h3>Mole Hub Expansion</h3>
+        <p>Additional games, polish on existing games, improved artwork, and a more unified experience.</p>
+        <div class="rmLinks"><a href="/mole-hub/">Open Mole Hub →</a></div>
       </div>
-      <div class="detailItem">
-        <strong>Governance</strong>
-        <p class="muted">Where the community can eventually steer priorities, proposals, and participation more directly.</p>
+      <div class="rmCard" data-status="progress">
+        <span class="statusChip progress">🚧 In Progress</span>
+        <h3>Quiz Expansion</h3>
+        <p>Additional quiz categories and more educational questions. The goal is to keep making learning rewarding.</p>
+        <div class="rmLinks"><a href="/quiz/">Open Quiz →</a></div>
+      </div>
+      <div class="rmCard" data-status="progress">
+        <span class="statusChip progress">🚧 In Progress</span>
+        <h3>Platform Optimization</h3>
+        <p>Improving consistency across the website, reducing duplicated systems, and improving responsiveness and performance for a more coherent experience.</p>
+      </div>
+      <div class="rmCard" data-status="progress">
+        <span class="statusChip progress">🚧 In Progress</span>
+        <h3>Security Improvements</h3>
+        <p>Continuing security reviews, improving wallet verification, strengthening anti-abuse systems, and improving transparency.</p>
+        <div class="rmLinks"><a href="/transparency/">View Transparency →</a></div>
+      </div>
+      <div class="rmCard" data-status="progress">
+        <span class="statusChip progress">🚧 In Progress</span>
+        <h3>Community Tools</h3>
+        <p>Improving Discord bots, expanding moderation utilities, and adding quality-of-life improvements requested by the community.</p>
+        <div class="rmLinks"><a href="/discord-bots/">View Discord Bots →</a></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="box wlIn" id="upcoming">
+    <div class="wlEyebrow">Section 3</div>
+    <h2>Upcoming</h2>
+    <p class="muted" style="font-size:14px;">Direction we've committed to — quarters, not fake dates. Planned means planned, not guaranteed.</p>
+    <div class="rmGrid two">
+      <div class="rmCard" data-status="partnership">
+        <span class="statusChip partnership">🤝 Partnership</span>
+        <span class="quarterTag">Q3</span>
+        <h3>Community Collaboration</h3>
+        <p>We plan to welcome @2brz from X into the WinLEW ecosystem. This collaboration is intended to strengthen community engagement and expand educational content.</p>
+      </div>
+      <div class="rmCard" data-status="planned">
+        <span class="statusChip planned">🗓 Planned</span>
+        <span class="quarterTag">Q3 / Q4</span>
+        <h3>More Educational Content</h3>
+        <p>Continue expanding quizzes, improving documentation, and improving guides for new users.</p>
+        <div class="rmLinks"><a href="/quiz/">Open Quiz →</a><a href="/whitepaper/">Open Whitepaper →</a></div>
+      </div>
+      <div class="rmCard" data-status="planned">
+        <span class="statusChip planned">🗓 Planned</span>
+        <span class="quarterTag">Q4</span>
+        <h3>XL1 Integration</h3>
+        <p>One of our largest engineering priorities. Continue integrating WinLEW records into XL1 wherever appropriate — increasing transparency and verifiability, and laying the foundation for future ecosystem features.</p>
+      </div>
+      <div class="rmCard" data-status="partnership">
+        <span class="statusChip partnership">🤝 Partnership</span>
+        <span class="quarterTag">Q4</span>
+        <h3>Sponsorship Announcement</h3>
+        <p>During December we plan to announce an organization or entity that WinLEW will sponsor to help grow their ecosystem. We are intentionally keeping details private until discussions are complete — we have already had the opportunity to test one of their projects and look forward to sharing more when appropriate.</p>
+      </div>
+    </div>
+  </div>
+
+  <div class="box wlIn" id="research">
+    <div class="wlEyebrow">Section 4</div>
+    <h2>Research</h2>
+    <p class="muted" style="font-size:14px;"><strong>Research items are not commitments.</strong> These are areas we're exploring — some will ship, some won't, and we'll say which as we learn.</p>
+    <div class="rmGrid">
+      <div class="rmCard" data-status="research">
+        <span class="statusChip research">🔬 Research</span>
+        <h3>Additional Games</h3>
+        <p>Exploring new game concepts beyond the current Mole Hub lineup.</p>
+      </div>
+      <div class="rmCard" data-status="research">
+        <span class="statusChip research">🔬 Research</span>
+        <h3>Community Incentives</h3>
+        <p>Exploring new ways to reward meaningful participation.</p>
+      </div>
+      <div class="rmCard" data-status="research">
+        <span class="statusChip research">🔬 Research</span>
+        <h3>Expanded Educational Experiences</h3>
+        <p>Exploring formats beyond the quiz for learning that rewards.</p>
+      </div>
+      <div class="rmCard" data-status="research">
+        <span class="statusChip research">🔬 Research</span>
+        <h3>Additional XL1 Capabilities</h3>
+        <p>Exploring what else XL1 could verify or record for the ecosystem.</p>
+      </div>
+      <div class="rmCard" data-status="research">
+        <span class="statusChip research">🔬 Research</span>
+        <h3>More Transparent Reputation Systems</h3>
+        <p>Exploring how participation, contribution, and learning could build verifiable reputation.</p>
+      </div>
+    </div>
+  </div>
+
+  <div class="box wlGlow wlIn" id="vision">
+    <div class="wlEyebrow">Section 5 — Vision</div>
+    <h2>Build • Map • Empower</h2>
+    <p class="muted" style="font-size:14px;">
+      WinLEW is evolving beyond a token. The long-term vision is a community platform where people can:
+    </p>
+    <div class="visionGrid">
+      <div class="visionCard" data-status="future">
+        <span class="statusChip future">🎯 Future Goal</span>
+        <h3>Build</h3>
+        <p>Create projects, communities, partnerships, and tools.</p>
+      </div>
+      <div class="visionCard" data-status="future">
+        <span class="statusChip future">🎯 Future Goal</span>
+        <h3>Map</h3>
+        <p>Connect participation, reputation, learning, achievements, and on-chain records.</p>
+      </div>
+      <div class="visionCard" data-status="future">
+        <span class="statusChip future">🎯 Future Goal</span>
+        <h3>Empower</h3>
+        <p>Reward meaningful participation while supporting transparency, education, and community growth.</p>
       </div>
     </div>
     <div class="ctaRow">
-      <a class="btn primary" href="/modules/">Go to Modules</a>
-      <a class="btn" href="/modules/#roadmap">Open Original Roadmap Section</a>
+      <a class="btn primary" href="/modules/">Open Modules Center</a>
       <a class="btn" href="/governance/submit/">Submit a Proposal</a>
+      <a class="btn" href="/transparency/">View Transparency</a>
     </div>
   </div>
 
@@ -225,6 +439,31 @@
   </footer>
 </div>
 
+<script>
+  // Status filter — hides cards whose data-status doesn't match. "All" (empty
+  // filter) shows everything.
+  document.addEventListener('DOMContentLoaded', () => {
+    const buttons = document.querySelectorAll('[data-roadmap-filters] .filterBtn');
+    buttons.forEach((btn) => {
+      btn.addEventListener('click', () => {
+        buttons.forEach((b) => b.classList.remove('active'));
+        btn.classList.add('active');
+        const filter = btn.dataset.filter || '';
+        document.querySelectorAll('.rmCard[data-status], .visionCard[data-status]').forEach((card) => {
+          card.classList.toggle('hidden', !!filter && card.dataset.status !== filter);
+        });
+        // Collapse sections left with no visible cards so filtering reads
+        // as a view change, not a page full of empty boxes.
+        document.querySelectorAll('.box[id]').forEach((section) => {
+          const cards = section.querySelectorAll('.rmCard[data-status], .visionCard[data-status]');
+          if (!cards.length) return;
+          const anyVisible = [...cards].some((c) => !c.classList.contains('hidden'));
+          section.style.display = anyVisible ? '' : 'none';
+        });
+      });
+    });
+  });
+</script>
 <script src="/assets/wallet-auth.js"></script>
 <script defer src="/assets/nav.js"></script>
 </body>

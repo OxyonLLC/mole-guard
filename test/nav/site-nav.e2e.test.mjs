@@ -42,6 +42,7 @@ const PAGES = [
   { path: '/winlew-forge/', label: 'WinLEW Forge' },
   { path: '/modules/', label: 'Modules & Roadmap Status' },
   { path: '/modules/core-infrastructure.html', label: 'Module: Core Infrastructure (representative)' },
+  { path: '/roadmap/', label: 'Roadmap (living document)' },
   { path: '/contribute/', label: 'Contribute' },
 ];
 
