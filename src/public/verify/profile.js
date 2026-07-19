@@ -392,10 +392,10 @@ function renderRoles(holdings = {}, discord = {}) {
   if (meta) {
     if (holdings.balance === null || holdings.balance === undefined) {
       meta.textContent = holdings.error
-        ? `Live holdings could not be refreshed right now (${holdings.error}).`
-        : "Live holdings are unavailable right now.";
+        ? `Connected wallet LEW could not be refreshed right now (${holdings.error}).`
+        : "Connected wallet LEW is unavailable right now.";
     } else {
-      meta.textContent = `Live WinLEW holding snapshot: ${fmt(holdings.balance)} WinLEW on ${holdings.wallet || "linked wallet"}.`;
+      meta.textContent = `Connected wallet snapshot: ${fmt(holdings.balance)} WinLEW on ${holdings.wallet || "linked wallet"}.`;
     }
   }
 }
@@ -425,8 +425,8 @@ function renderQuizCurrentCycle(quiz = {}) {
   host.innerHTML = `
     <div class="kv"><div class="muted">Cycle</div><div>${esc(cycle.id || "—")}</div></div>
     <div class="kv"><div class="muted">Window</div><div>${esc(cycle.startAt ? `${fmtIso(cycle.startAt)} → ${fmtIso(cycle.endAt)}` : "—")}</div></div>
-    <div class="kv"><div class="muted">Current cycle points</div><div>${fmt(cycle.points || 0)}</div></div>
-    <div class="kv"><div class="muted">Unpaid cycle points</div><div>${fmt(cycle.unpaidPoints || 0)}</div></div>
+    <div class="kv"><div class="muted">Current cycle quiz points</div><div>${fmt(cycle.points || 0)}</div></div>
+    <div class="kv"><div class="muted">Redeemable cycle points</div><div>${fmt(cycle.unpaidPoints || 0)}</div></div>
     <div class="kv"><div class="muted">Estimated cycle payout</div><div>${fmt(cycle.estimatedPayout || 0)} WinLEW</div></div>
   `;
 }
@@ -443,7 +443,7 @@ function renderQuizOverview(quiz = {}) {
   const rankText = quiz.rank ? `#${fmt(quiz.rank.rank)} of ${fmt(quiz.rank.totalRankedPlayers)}` : "Not yet ranked";
   host.innerHTML = `
     <div class="kv"><div class="muted">Lifetime points</div><div>${fmt(quiz.lifetimePoints || 0)}</div></div>
-    <div class="kv"><div class="muted">Unpaid points</div><div>${fmt(quiz.unpaidPoints || 0)}</div></div>
+    <div class="kv"><div class="muted">Redeemable points</div><div>${fmt(quiz.unpaidPoints || 0)}</div></div>
     <div class="kv"><div class="muted">Redeemed points</div><div>${fmt(quiz.redeemedPoints || 0)}</div></div>
     <div class="kv"><div class="muted">Total quizzes won</div><div>${fmt(quiz.questionWins || 0)}</div></div>
     <div class="kv"><div class="muted">Regular wins</div><div>${fmt(quiz.regularQuestionWins || 0)}</div></div>
@@ -499,6 +499,44 @@ const GOVERNANCE_ELIGIBILITY_LABELS = {
   below_minimum_balance: "Not eligible — below the minimum WinLEW balance",
   wallet_not_verified: "Not eligible — verify a wallet first",
 };
+
+const CONTRIBUTION_CAUSE_LABELS = { dev: "Dev", faucet: "Faucet", burn: "Burn" };
+
+function renderContributions(summary = {}) {
+  const host = $("contributionsSummary");
+  if (!host) return;
+  if (summary.ok === false) {
+    host.innerHTML = '<div class="muted">⚠️ Could not load your contributions right now.</div>';
+    return;
+  }
+  if (!summary.total) {
+    host.innerHTML = `<div class="muted">No contributions yet — <a href="/contribute/">give to Dev, Faucet, or Burn</a> to earn Clout.</div>`;
+    return;
+  }
+  const byCause = summary.byCause || {};
+  const rows = Object.keys(CONTRIBUTION_CAUSE_LABELS)
+    .filter((c) => Number(byCause[c] || 0) > 0)
+    .map((c) => `<div class="kv"><div class="muted">${esc(CONTRIBUTION_CAUSE_LABELS[c])}</div><div>${fmt(byCause[c])} WinLEW</div></div>`)
+    .join("");
+  host.innerHTML = `
+    <div class="kv"><div class="muted">Total contributed</div><div>${fmt(summary.total)} WinLEW</div></div>
+    <div class="kv"><div class="muted">Clout rank</div><div>${summary.rank ? `#${fmt(summary.rank)} of ${fmt(summary.totalContributors)}` : "—"}</div></div>
+    ${rows}
+    <div style="margin-top:10px;"><a class="btn" href="/contribute/">Contribute more →</a></div>
+  `;
+}
+
+async function loadContributions() {
+  const auth = getAuth();
+  if (!auth.session) return;
+  try {
+    const summary = await api(`/api/contribute/mine?session=${encodeURIComponent(auth.session)}`);
+    renderContributions(summary);
+  } catch (e) {
+    console.warn("[profile] contributions load failed:", e);
+    renderContributions({ ok: false });
+  }
+}
 
 function renderGovernanceSummary(governance = {}) {
   const host = $("governanceSummary");
@@ -653,9 +691,15 @@ function renderMilestones(milestones = {}) {
     host.innerHTML = '<div class="muted">No milestones available yet.</div>';
     return;
   }
-  host.innerHTML = items.map((m) => `
-    <span class="pillTag" style="opacity:${m.achieved ? 1 : 0.45};">${m.achieved ? "✅" : "⬜"} ${esc(m.label)}</span>
-  `).join("");
+  // "contribution" (a real, verified on-chain contribution to Dev/Faucet/
+  // Burn — see src/mole/contributions.js) always sorts first and renders
+  // purple, standing apart from the green participation milestones below it.
+  const sorted = [...items].sort((a, b) => (b.variant === "contribution") - (a.variant === "contribution"));
+  host.innerHTML = sorted.map((m) => {
+    const isContribution = m.variant === "contribution";
+    const cls = isContribution ? "pillTag pillTagContribution" : "pillTag";
+    return `<span class="${cls}" style="opacity:${m.achieved ? 1 : 0.45};">${m.achieved ? (isContribution ? "💜" : "✅") : "⬜"} ${esc(m.label)}</span>`;
+  }).join("");
 }
 
 // Recent activity is a best-effort merge of existing records (faucet
@@ -858,6 +902,7 @@ function applyProfilePayload(payload) {
   renderGameSummary(games.summary || {});
   renderGovernanceSummary(payload?.governance || {});
   renderGovernanceMyVotes(payload?.governance || {});
+  void loadContributions();
   renderProofOfValue(payload?.proofOfValue || {});
   renderMilestones(payload?.milestones || {});
   renderRecentActivity(payload?.recentActivity || {});

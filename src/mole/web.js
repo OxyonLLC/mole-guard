@@ -33,6 +33,7 @@ import {
 import { getSplBalance, computeLewcrewFlags, getOwnerTokenSnapshot, getTokenAccountSnapshot, getProgramAccountSnapshot, getMintSnapshot } from "./solana.js";
 import { syncGuildRolesForUser } from "./guildRoles.js";
 import { recordRewardClaim, listRewardClaims, getRewardSummary, getRecentClaimStats, reassignClaims, getGameLeaderboard, getGamePopularity } from "./rewardHistory.js";
+import { CONTRIBUTION_CAUSES, buildContributionTransaction, confirmContribution, getContributionLeaderboard, getUserContributionSummary } from "./contributions.js";
 import { combineProofOfValue, quizSignalsForUser, tierProgress } from "./proofOfValue.js";
 import { computeMilestones } from "./milestones.js";
 import { buildRecentActivity } from "./dashboardActivity.js";
@@ -1456,6 +1457,10 @@ async function buildProfilePayload(appKey, discordUserId) {
         verification: verificationSignals,
       });
       proofOfValue = { ok: true, ...povResult };
+      const contributionSummary = await getUserContributionSummary(discordUserId).catch((err) => {
+        console.warn("[dashboard] contribution summary failed:", err?.message || err);
+        return { total: 0 };
+      });
       milestones = {
         ok: true,
         items: computeMilestones({
@@ -1466,6 +1471,7 @@ async function buildProfilePayload(appKey, discordUserId) {
           gameTotalClaims: gameSummary.totalClaims,
           povTier: povResult.tier,
           povScore: povResult.score,
+          hasContributed: Number(contributionSummary.total || 0) > 0,
         }),
       };
     } catch (err) {
@@ -1916,6 +1922,84 @@ export async function startWeb() {
       return res.json({ ok: true, balance: result.balanceCheckOk ? result.balance : null, wallet: result.wallet });
     } catch (error) {
       return res.status(500).json({ ok: false, error: error?.message || "wallet_balance_failed" });
+    }
+  });
+
+  // ── Contribution system ─────────────────────────────────────────────────
+  // Real, verified on-chain contributions to Dev/Faucet/Burn — never a
+  // self-reported number. build/confirm follow the same "server constructs
+  // the exact transaction, client signs it, server independently re-verifies
+  // the confirmed result before recording anything" pattern documented in
+  // src/mole/contributions.js.
+  app.post("/api/contribute/build", simpleRateLimit({ windowMs: 15_000, max: 20 }), async (req, res) => {
+    const s = getSession(String(req.body?.session || req.query.session || ""));
+    if (!s) return res.status(401).json({ ok: false, error: "session_expired" });
+    const linked = getLinkedWalletRecord(s.discordUserId);
+    const verification = getWalletVerificationStatus(linked);
+    if (!verification.verified || !verification.wallet) {
+      return res.status(400).json({ ok: false, error: "wallet_not_verified" });
+    }
+    try {
+      const result = await buildContributionTransaction({
+        wallet: verification.wallet,
+        cause: req.body?.cause,
+        amountWinlew: req.body?.amountWinlew,
+      });
+      if (!result.ok) return res.status(400).json(result);
+      return res.json(result);
+    } catch (error) {
+      return res.status(500).json({ ok: false, error: error?.message || "contribute_build_failed" });
+    }
+  });
+
+  app.post("/api/contribute/confirm", simpleRateLimit({ windowMs: 15_000, max: 20 }), async (req, res) => {
+    const s = getSession(String(req.body?.session || req.query.session || ""));
+    if (!s) return res.status(401).json({ ok: false, error: "session_expired" });
+    const linked = getLinkedWalletRecord(s.discordUserId);
+    const verification = getWalletVerificationStatus(linked);
+    if (!verification.verified || !verification.wallet) {
+      return res.status(400).json({ ok: false, error: "wallet_not_verified" });
+    }
+    try {
+      const result = await confirmContribution({
+        discordUserId: s.discordUserId,
+        wallet: verification.wallet,
+        cause: req.body?.cause,
+        signature: req.body?.signature,
+      });
+      if (!result.ok) return res.status(400).json(result);
+      return res.json(result);
+    } catch (error) {
+      return res.status(500).json({ ok: false, error: error?.message || "contribute_confirm_failed" });
+    }
+  });
+
+  let _contributionLeaderboardCache = { at: 0, data: null };
+  app.get("/api/contribute/leaderboard", simpleRateLimit({ windowMs: 10_000, max: 60 }), async (req, res) => {
+    const cause = req.query.cause ? String(req.query.cause) : null;
+    if (cause && !CONTRIBUTION_CAUSES[cause]) return res.status(400).json({ ok: false, error: "unknown_cause" });
+    try {
+      const now = Date.now();
+      const cacheKey = cause || "overall";
+      if (!_contributionLeaderboardCache.data || _contributionLeaderboardCache.key !== cacheKey || now - _contributionLeaderboardCache.at > 60_000) {
+        const rows = await getContributionLeaderboard({ cause, limit: 50 });
+        const entries = rows.map((r) => ({ ...quizDisplayName(r.discordUserId), total: r.total, contributions: r.contributions }));
+        _contributionLeaderboardCache = { at: now, key: cacheKey, data: entries };
+      }
+      return res.json({ ok: true, cause: cause || "overall", entries: _contributionLeaderboardCache.data });
+    } catch (error) {
+      return res.status(500).json({ ok: false, error: error?.message || "contribute_leaderboard_failed" });
+    }
+  });
+
+  app.get("/api/contribute/mine", simpleRateLimit({ windowMs: 10_000, max: 30 }), async (req, res) => {
+    const s = getSession(String(req.query.session || ""));
+    if (!s) return res.status(401).json({ ok: false, error: "session_expired" });
+    try {
+      const summary = await getUserContributionSummary(s.discordUserId);
+      return res.json({ ok: true, ...summary });
+    } catch (error) {
+      return res.status(500).json({ ok: false, error: error?.message || "contribute_mine_failed" });
     }
   });
 

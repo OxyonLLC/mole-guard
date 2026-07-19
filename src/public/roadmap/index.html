@@ -1,0 +1,231 @@
+<!DOCTYPE html>
+<html lang="en" data-api-base="/verify/api-proxy.php">
+<head>
+  <meta charset="UTF-8" />
+  <title>WinLEW Roadmap</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0,viewport-fit=cover" />
+  <meta name="description" content="The WinLEW roadmap: where the platform is headed, how the modules fit together, and where the canonical module status center lives." />
+  <meta property="og:title" content="WinLEW Roadmap" />
+  <meta property="og:description" content="A focused roadmap route for the WinLEW platform, with the full live module registry one click away." />
+  <meta property="og:type" content="website" />
+  <meta property="og:url" content="https://winlew.co/roadmap/" />
+  <link rel="icon" type="image/x-icon" href="/images/favicon.ico" />
+  <link rel="stylesheet" href="/assets/nav.css" />
+  <link rel="stylesheet" href="/assets/premium.css" />
+  <style>
+    html { overflow-x: hidden; }
+    body {
+      margin: 0;
+      padding: 0;
+      font-family: system-ui, -apple-system, Segoe UI, Roboto, Arial, sans-serif;
+      background: radial-gradient(circle at top, #20120c, #130b08 70%);
+      color: #f6efe8;
+      line-height: 1.7;
+    }
+    .wlPageShell { max-width: 1120px; margin: 0 auto; padding: 32px; }
+    h1, h2, h3 { color: #e7c18f; margin: 0 0 10px; }
+    h1 { font-size: clamp(32px, 4.8vw, 50px); }
+    h2 { font-size: clamp(20px, 2.8vw, 28px); }
+    a { color: #d6a866; text-decoration: none; }
+    a:hover { text-decoration: underline; }
+    .box {
+      background: linear-gradient(180deg, rgba(27,18,14,.94), rgba(19,12,9,.98));
+      border: 1px solid #4e3624;
+      border-radius: 20px;
+      padding: 26px;
+      margin: 18px 0;
+      box-shadow: 0 18px 54px rgba(0,0,0,.32);
+    }
+    .muted { opacity: 0.85; }
+    .phaseGrid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
+    .phaseCard {
+      padding: 18px;
+      border-radius: 18px;
+      border: 1px solid rgba(255,255,255,.10);
+      background: rgba(255,255,255,.04);
+    }
+    .phaseCard h3 { font-size: 18px; }
+    .phaseCard p { margin: 0; color: rgba(246,239,232,.78); }
+    .phaseStatus {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 6px 11px;
+      border-radius: 999px;
+      font-size: 11px;
+      font-weight: 800;
+      margin-bottom: 12px;
+      border: 1px solid rgba(214,168,102,.28);
+      background: rgba(214,168,102,.09);
+      color: #e7c18f;
+    }
+    .phaseStatus.live { border-color: rgba(85,240,165,.28); background: rgba(85,240,165,.10); color: #a8ffd2; }
+    .phaseStatus.ongoing { border-color: rgba(85,150,240,.28); background: rgba(85,150,240,.10); color: #b7d9ff; }
+    .phaseStatus.planned { border-color: rgba(214,168,102,.28); background: rgba(214,168,102,.09); color: #e7c18f; }
+    .phaseList { margin: 12px 0 0; padding-left: 18px; color: rgba(246,239,232,.78); }
+    .detailGrid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; }
+    .detailItem {
+      padding: 16px;
+      border-radius: 16px;
+      border: 1px solid rgba(255,255,255,.10);
+      background: rgba(255,255,255,.04);
+    }
+    .detailItem strong { display: block; margin-bottom: 6px; color: #f6efe8; }
+    .ctaRow { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 18px; }
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 10px 14px;
+      border-radius: 14px;
+      background: rgba(255,255,255,.06);
+      border: 1px solid #4e3624;
+      font-weight: 850;
+      text-decoration: none;
+      color: inherit;
+    }
+    .btn.primary { background: linear-gradient(90deg, rgba(214,168,102,.20), rgba(125,88,55,.22)); }
+    .btn:hover { text-decoration: none; filter: brightness(1.08); }
+    footer { margin-top: 40px; font-size: 12px; opacity: 0.75; text-align: center; }
+    @media (max-width: 900px) {
+      .phaseGrid, .detailGrid { grid-template-columns: 1fr; }
+      .wlPageShell { padding: 22px 16px 32px; }
+    }
+  </style>
+</head>
+<body>
+<div class="nav">
+  <div class="navInner">
+    <a class="navBrand" href="/">WinLEW</a>
+    <div class="navLinks" id="siteNavLinks">
+      <a class="pill" href="/">Home</a>
+      <a class="pill" href="/verify/">Verify</a>
+      <a class="pill" href="/mole-hub/">The Mole Hub</a>
+      <a class="pill" href="/quiz/">Quiz</a>
+      <a class="pill" href="/faucet/">Faucet</a>
+      <a class="pill" href="/whitepaper/">Whitepaper</a>
+      <a class="pill" href="/transparency/">Transparency</a>
+      <a class="pill" href="/burn/">Burn</a>
+      <a class="pill" href="/partners/">Partners</a>
+      <a class="pill" href="/events/">Events</a>
+      <a class="pill" href="/governance/">Governance</a>
+      <a class="pill" href="/discord-bots/">Discord Bots</a>
+    </div>
+    <div class="navRight">
+      <a class="pill navProfile" href="/verify/profile.html">📊 Dashboard</a>
+      <div class="navBalanceChip" aria-label="Your WinLEW balance"><span class="navBalanceIcon">◎</span><span id="navWalletAmount">—</span><span class="navBalanceTicker">LEW</span></div>
+      <button id="navWalletConnect" class="pill" type="button" title="Connect your wallet (links to your Discord-verified wallet)">Connect wallet</button>
+      <button class="navToggle" type="button" aria-expanded="false" aria-controls="siteNavLinks" aria-label="Toggle navigation">☰</button>
+    </div>
+  </div>
+</div>
+
+<div class="wlPageShell">
+  <header class="wlHero" id="roadmap-overview">
+    <div class="wlHeroMain">
+      <span class="wlKicker">ROADMAP • BUILD • ADVANCE</span>
+      <h1 class="wlHeroTitle">Where WinLEW is going.<br><span class="wlHeroTitleAccent">Modules explain the system. The roadmap explains the sequence.</span></h1>
+      <p class="wlHeroSub">This route is the focused roadmap surface. The full live registry of shipped, ongoing, and planned work still lives in the Modules status center, but this page gives the clean canonical route the header has been pointing at.</p>
+      <div class="wlChipRow">
+        <span class="wlChip">Live work is separated from planned work</span>
+        <span class="wlChip">Modules are the source-of-truth registry</span>
+        <span class="wlChip">Governance and transparency feed future priorities</span>
+      </div>
+      <div class="ctaRow">
+        <a class="btn primary" href="/modules/">Open Modules Center</a>
+        <a class="btn" href="/governance/">View Governance</a>
+        <a class="btn" href="/transparency/">Open Transparency</a>
+      </div>
+    </div>
+    <div class="wlHeroSide">
+      <div class="wlEyebrow">How to read it</div>
+      <div class="wlHeroStatGrid">
+        <div class="wlStat"><div class="n">FOUNDATION</div><div class="l">Public routes, identity, live surfaces</div></div>
+        <div class="wlStat"><div class="n">ENGINE</div><div class="l">Proof of Value and participation signals</div></div>
+        <div class="wlStat"><div class="n">LOOPS</div><div class="l">Quests, progression, recurring activity</div></div>
+        <div class="wlStat"><div class="n">EXPANSION</div><div class="l">Tools, automation, community reach</div></div>
+      </div>
+      <div class="wlHeroNote">This route is intentionally smaller than the Modules page. It is for orientation first and deep status second.</div>
+    </div>
+  </header>
+
+  <div class="box wlGlow wlIn">
+    <div class="wlEyebrow">Phase view</div>
+    <h2>Roadmap phases</h2>
+    <div class="phaseGrid">
+      <div class="phaseCard">
+        <div class="phaseStatus live">LIVE NOW</div>
+        <h3>Phase 1: Foundation</h3>
+        <p>First-party routes, shared navigation, wallet verification, the public home, and live status surfaces.</p>
+        <ul class="phaseList">
+          <li>Shared WinLEW shell</li>
+          <li>Verify and Dashboard</li>
+          <li>Health, policy, and support routes</li>
+        </ul>
+      </div>
+      <div class="phaseCard">
+        <div class="phaseStatus live">LIVE NOW</div>
+        <h3>Phase 2: Proof of Value</h3>
+        <p>Contribution tracking, unified scoring, and the Dashboard surfaces that make those signals visible.</p>
+        <ul class="phaseList">
+          <li>Quiz, Faucet, Games, Verification signals</li>
+          <li>Dashboard progress and milestones</li>
+          <li>Reward logic tied to participation</li>
+        </ul>
+      </div>
+      <div class="phaseCard">
+        <div class="phaseStatus ongoing">PARTIAL</div>
+        <h3>Phase 3: Progression loops</h3>
+        <p>Streaks and milestone signals exist; larger quest ladders and bracketed progression remain a real future track, not a claimed completion.</p>
+        <ul class="phaseList">
+          <li>Milestones and streaks are live</li>
+          <li>Seasonal ladders are not fully built</li>
+          <li>Progression remains an active build area</li>
+        </ul>
+      </div>
+      <div class="phaseCard">
+        <div class="phaseStatus planned">PLANNED</div>
+        <h3>Phase 4: Broader ecosystem expansion</h3>
+        <p>Forge, bots, proposals, partner surfaces, and other community-facing tools keep extending the platform around the shared core.</p>
+        <ul class="phaseList">
+          <li>WinLEW Forge</li>
+          <li>Discord bot expansion</li>
+          <li>Partner and governance tooling</li>
+        </ul>
+      </div>
+    </div>
+  </div>
+
+  <div class="box wlIn">
+    <div class="wlEyebrow">Use the right surface</div>
+    <h2>What this page is for</h2>
+    <div class="detailGrid">
+      <div class="detailItem">
+        <strong>Roadmap</strong>
+        <p class="muted">Sequence and direction: what exists, what is partial, and what is legitimately next.</p>
+      </div>
+      <div class="detailItem">
+        <strong>Modules</strong>
+        <p class="muted">The detailed registry: individual module pages, status, and the canonical implementation map.</p>
+      </div>
+      <div class="detailItem">
+        <strong>Governance</strong>
+        <p class="muted">Where the community can eventually steer priorities, proposals, and participation more directly.</p>
+      </div>
+    </div>
+    <div class="ctaRow">
+      <a class="btn primary" href="/modules/">Go to Modules</a>
+      <a class="btn" href="/modules/#roadmap">Open Original Roadmap Section</a>
+      <a class="btn" href="/governance/submit/">Submit a Proposal</a>
+    </div>
+  </div>
+
+  <footer>
+    <a href="/">← Back to WinLEW</a> · <a href="/modules/">Modules</a> · <a href="/about/">About</a> · <a href="/whitepaper/">Whitepaper</a>
+  </footer>
+</div>
+
+<script src="/assets/wallet-auth.js"></script>
+<script defer src="/assets/nav.js"></script>
+</body>
+</html>

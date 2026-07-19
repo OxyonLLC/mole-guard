@@ -12,6 +12,23 @@ const { getAuth, hubApiFetch, setConnectedUi, walletLogin: sharedWalletLogin, Au
 function setText(id, text) { const el = document.getElementById(id); if (el) el.textContent = text; }
 function escapeHtml(s) { return String(s || '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])); }
 function show(id, visible) { document.getElementById(id)?.classList.toggle('hidden', !visible); }
+function setNavFaucetMetric(totalClaimed, totalCount) {
+  const amount = Number(totalClaimed || 0);
+  const count = Number(totalCount || 0);
+  const formatted = fmtAmount(amount);
+  const countLabel = `${count.toLocaleString('en-US')} confirmed claim${count === 1 ? '' : 's'}`;
+  const payload = {
+    amountText: formatted,
+    title: `${formatted} LEW claimed across ${countLabel}`,
+    ariaLabel: `Your confirmed faucet claims total ${formatted} LEW across ${countLabel}`,
+  };
+  window.__winlewPendingPlatformMetric = payload;
+  window.WinLEWNav?.setPlatformMetric?.(payload);
+}
+function clearNavFaucetMetric() {
+  window.__winlewPendingPlatformMetric = { amountText: '—' };
+  window.WinLEWNav?.clearPlatformMetric?.();
+}
 
 function walletLogin(triggerBtn) {
   return sharedWalletLogin({ triggerBtn, onSuccess: () => loadStatus() });
@@ -83,6 +100,7 @@ async function loadStatus() {
   stopCountdown();
 
   if (!auth.session) {
+    clearNavFaucetMetric();
     show('loadingCard', false);
     show('signedOutCard', true);
     return;
@@ -93,10 +111,12 @@ async function loadStatus() {
 
   if (status === 401) {
     localStorage.removeItem(AuthKeys.session);
+    clearNavFaucetMetric();
     show('signedOutCard', true);
     return;
   }
   if (!ok) {
+    clearNavFaucetMetric();
     show('claimCard', true);
     renderClaimState({ state: 'error', html: '❌ <span class="bad">Could not reach the faucet right now.</span> Check your connection and try again.', buttonEnabled: false });
     return;
@@ -211,12 +231,15 @@ function renderHistoryRow(claim) {
 }
 
 async function loadHistory(auth) {
-  if (!auth.session) { show('historyCard', false); return; }
+  if (!auth.session) { clearNavFaucetMetric(); show('historyCard', false); return; }
   const { ok, data } = await getJson(`/api/faucet/history?session=${encodeURIComponent(auth.session)}`);
-  if (!ok || !data?.ok) { show('historyCard', false); return; }
+  if (!ok || !data?.ok) { clearNavFaucetMetric(); show('historyCard', false); return; }
 
   show('historyCard', true);
-  setText('historySummaryChip', `${fmtAmount(data.summary.totalConfirmedAmount)} $WinLEW total`);
+  const totalConfirmedAmount = Number(data.summary?.totalConfirmedAmount || 0);
+  const totalConfirmedCount = Number(data.summary?.totalConfirmedCount ?? data.claims?.length ?? 0);
+  setText('historySummaryChip', `${fmtAmount(totalConfirmedAmount)} $WinLEW total`);
+  setNavFaucetMetric(totalConfirmedAmount, totalConfirmedCount);
 
   const body = document.getElementById('historyBody');
   if (!body) return;

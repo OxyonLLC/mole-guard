@@ -498,7 +498,7 @@
                 meta: { round: run.stage, distance, checkpoint: run.checkpoint, coins: run.stats.coins, worms: run.stats.worms, gems: run.stats.gems, hits: run.stats.hits, dashes: run.stats.dashes, rocksBroken: run.stats.rocksBroken, score, rawBaseReward },
               });
               return {
-                immediate: `Multiplier revealed: <strong>${box.multiplier}x</strong><br>You earned <strong>${payout.toFixed(2)} WinLEW</strong> in-app.<br>Wallet total: <strong>${walletTotal.toFixed(2)} WinLEW</strong>.`,
+                immediate: `Multiplier revealed: <strong>${box.multiplier}x</strong><br>You earned <strong>${payout.toFixed(2)} WinLEW</strong> in-app.<br>Stored total: <strong>${walletTotal.toFixed(2)} WinLEW</strong>.`,
                 sync,
               };
             },

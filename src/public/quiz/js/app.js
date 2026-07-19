@@ -170,6 +170,21 @@ function setPlatformView(platform) {
   else loadPlatformLeaderboard(platform);
 }
 
+function setNavPointsMetric(points) {
+  const formatted = fmtInt(points);
+  const payload = {
+    amountText: formatted,
+    title: `${formatted} PTS`,
+    ariaLabel: `Your redeemable quiz points: ${formatted} PTS`,
+  };
+  window.__winlewPendingPlatformMetric = payload;
+  if (window.WinLEWNav?.setPlatformMetric) {
+    window.WinLEWNav.setPlatformMetric(payload);
+    return;
+  }
+  setText('navPlatformAmount', formatted);
+}
+
 // ── Your standings ───────────────────────────────────────────────────────────
 async function loadMe() {
   const auth = getAuth();
@@ -183,11 +198,12 @@ async function loadMe() {
     myRanks.alltime = data.ranks?.alltime || null;
 
     const cyclePoints = Number(q.currentCycle?.points || 0);
+    const redeemablePoints = Number(q.unpaidPoints ?? q.currentCycle?.unpaidPoints ?? 0);
     setText('mePoints', fmtInt(cyclePoints));
     setText('meRank', myRanks.cycle ? `#${myRanks.cycle}` : '—');
     setText('mePayout', fmtLew(q.currentCycle?.estimatedPayout || 0));
     setText('meLifetime', fmtInt(q.lifetimePoints || 0));
-    setText('navPointsAmount', fmtInt(cyclePoints));
+    setNavPointsMetric(redeemablePoints);
     document.getElementById('meCard')?.classList.remove('hidden');
     renderRedeemCard(q, data.redemption || {});
     setConnectedUi(getCachedWallet() || 'connected');
@@ -366,7 +382,8 @@ async function submitAnswer(choice) {
 
 // ── Web quiz-point redemption (parity with Discord's /redeem) ───────────────
 // Calls the exact same POST /api/quiz/redeem service Discord's /redeem uses
-// (src/quiz/redemption.js -> db.redeemPoints) — same balance, same queue,
+// (src/quiz/redemption.js -> db.redeemPoints) — same redeemable-points
+// balance, same queue,
 // same settlement worker. This never sends any transaction itself; it only
 // creates a pending redemption record, identical to what Discord creates.
 const redeemState = { available: 0, rate: 1, submitting: false };
@@ -406,6 +423,7 @@ function renderRedeemCard(quiz, redemption) {
   redeemState.rate = Number(redemption?.payoutRate || 1);
   setText('redeemAvailable', fmtInt(redeemState.available));
   setText('redeemRate', fmtLew(redeemState.rate));
+  setNavPointsMetric(redeemState.available);
   const walletEl = document.getElementById('redeemWallet');
   if (walletEl) {
     const w = redemption?.linkedWallet;
@@ -471,6 +489,9 @@ async function confirmRedeem() {
     }
     const input = document.getElementById('redeemAmount');
     if (input) input.value = '';
+    redeemState.available = Math.max(0, redeemState.available - amount);
+    setText('redeemAvailable', fmtInt(redeemState.available));
+    setNavPointsMetric(redeemState.available);
     updateRedeemEstimate();
     showRedeemStage('form');
     await loadMe();

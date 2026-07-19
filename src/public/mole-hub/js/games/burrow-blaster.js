@@ -823,7 +823,7 @@
           },
         });
         return {
-          immediate: `Multiplier revealed: <strong>${box.multiplier}x</strong><br>You earned <strong>${payout.toFixed(2)} WinLEW</strong> for clearing Round ${state.round}.<br>Wallet total: <strong>${walletTotal.toFixed(2)} WinLEW</strong>.`,
+          immediate: `Multiplier revealed: <strong>${box.multiplier}x</strong><br>You earned <strong>${payout.toFixed(2)} WinLEW</strong> for clearing Round ${state.round}.<br>Stored total: <strong>${walletTotal.toFixed(2)} WinLEW</strong>.`,
           sync,
         };
       },
@@ -1837,7 +1837,7 @@
       ['Boss', state && state.bossWave ? (state.bossName || getBossProfile(state.round).name) : '--'],
       ['Shield', state && state.shieldTimer > 0 ? `${state.shieldCharges} hit${state.shieldCharges === 1 ? '' : 's'}` : 'Off'],
       ['Power', state && state.specialTimer > 0 ? `${state.weaponMode === 'laser' ? 'Laser' : 'Spread'} ${state.specialTimer.toFixed(1)}s` : state && state.specialCooldown > 0 ? `CD ${state.specialCooldown.toFixed(1)}s` : 'Ready'],
-      ['Wallet WinLEW', loadWallet().toFixed(2)]
+      ['Stored WinLEW', loadWallet().toFixed(2)]
     ];
     statsEl.innerHTML = stats.map(([k,v]) => `<div class="stat"><span>${k}</span><strong>${v}</strong></div>`).join('');
     progressEl.textContent = `Round ${state ? state.round : 1}${state && state.round >= 4 ? ` • Endless +${state.round - 3}` : ''} • Wave: ${state ? state.wave : 1} / 6${state ? ` • ${state.waveTheme || getWaveTheme(state.wave)}` : ''}`;

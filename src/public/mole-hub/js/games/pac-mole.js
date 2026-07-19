@@ -1056,7 +1056,7 @@ function normalizeTemplate(rows) {
         });
 
         return {
-          immediate: `Multiplier revealed: <strong>${box.multiplier}x</strong><br>You earned <strong>${payout.toFixed(2)} WinLEW</strong> in-app.<br>Wallet total: <strong>${walletTotal.toFixed(2)} WinLEW</strong>.`,
+          immediate: `Multiplier revealed: <strong>${box.multiplier}x</strong><br>You earned <strong>${payout.toFixed(2)} WinLEW</strong> in-app.<br>Stored total: <strong>${walletTotal.toFixed(2)} WinLEW</strong>.`,
           sync,
         };
       },
@@ -1084,7 +1084,7 @@ function normalizeTemplate(rows) {
       ['Lives', state ? Math.max(0, state.lives) : 4],
       ['Worms Left', state ? state.wormsLeft : '--'],
       ['Burrow Fuel', state ? `${Math.max(0, collectedWorms - state.dashUsed)}` : '--'],
-      ['Wallet WinLEW', loadWallet().toFixed(2)],
+      ['Stored WinLEW', loadWallet().toFixed(2)],
       ['Best Level', saveState.highLevel]
     ];
     statsEl.innerHTML = stats.map(([k,v]) => `<div class="stat"><span>${k}</span><strong>${v}</strong></div>`).join('');

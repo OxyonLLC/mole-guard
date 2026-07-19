@@ -256,7 +256,7 @@ function initCatalogUi({ games, loadWallet }) {
   const laneButtons = [...document.querySelectorAll('[data-jump-filter]')];
   const sortSelect = document.getElementById('catalogSort');
   const toast = document.getElementById('catalogToast');
-  const walletAmount = document.getElementById('navWalletAmount');
+  const platformAmount = document.getElementById('navPlatformAmount');
   const gatewayHint = document.getElementById('gatewayHint');
   const webLane = document.getElementById('laneWeb');
   const mobileLane = document.getElementById('laneMobile');
@@ -304,7 +304,7 @@ function initCatalogUi({ games, loadWallet }) {
     renderCatalog();
   }
   function refreshWallet() {
-    if (walletAmount && typeof loadWallet === 'function') walletAmount.textContent = Number(loadWallet() || 0).toFixed(2);
+    if (platformAmount && typeof loadWallet === 'function') platformAmount.textContent = Number(loadWallet() || 0).toFixed(2);
   }
   function refreshRecommendations() {
     const profile = detectDeviceProfile();
@@ -376,9 +376,18 @@ function load(key, fallback) {
 
 
 function loadWallet() { return Number(load(Storage.wallet, 0)) || 0; }
+function setNavArcadeMetric(amount) {
+  const formatted = Number(amount || 0).toFixed(2);
+  const payload = {
+    amountText: formatted,
+    title: `${formatted} LEW stored in Mole Hub`,
+    ariaLabel: `Your Mole Hub stored WinLEW: ${formatted} LEW`,
+  };
+  window.__winlewPendingPlatformMetric = payload;
+  window.WinLEWNav?.setPlatformMetric?.(payload);
+}
 function renderWalletDisplays() {
-  const amountEl = $('navWalletAmount');
-  if (amountEl) amountEl.textContent = loadWallet().toFixed(2);
+  setNavArcadeMetric(loadWallet());
   if (window.__catalogUi?.refreshWallet) window.__catalogUi.refreshWallet();
 }
 function saveWallet(value) {

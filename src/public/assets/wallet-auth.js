@@ -320,6 +320,31 @@
     setConnectedUi('');
   }
 
+  function formatCompactBalance(balance) {
+    const amount = Number(balance);
+    if (!Number.isFinite(amount)) return null;
+    const abs = Math.abs(amount);
+    const units = [
+      { value: 1e9, suffix: 'B' },
+      { value: 1e6, suffix: 'M' },
+      { value: 1e3, suffix: 'K' },
+    ];
+    const full = amount.toLocaleString('en-US', {
+      minimumFractionDigits: 2,
+      maximumFractionDigits: 2,
+    });
+    const unit = units.find((entry) => abs >= entry.value);
+    if (!unit) return { short: full, full };
+    const scaled = amount / unit.value;
+    return {
+      short: `${scaled.toLocaleString('en-US', {
+        minimumFractionDigits: scaled >= 100 ? 0 : 2,
+        maximumFractionDigits: scaled >= 100 ? 0 : 2,
+      })}${unit.suffix}`,
+      full,
+    };
+  }
+
   // ── Nav "Points or wallet balance" chip ──────────────────────────────────
   // 2026-07-18 design-system unification: every non-arcade page now shows a
   // live WinLEW balance chip in the account area, not just Mole Hub (whose
@@ -331,17 +356,45 @@
   async function refreshWalletBalance({ amountId = 'navWalletAmount' } = {}) {
     const amountEl = document.getElementById(amountId);
     if (!amountEl) return;
+    const chip = amountEl.closest('.navBalanceChip, .navMetricChip, .walletPill');
     const { session } = getAuth();
-    if (!session) { amountEl.textContent = '—'; return; }
+    if (!session) {
+      amountEl.textContent = '—';
+      amountEl.removeAttribute('title');
+      if (chip) {
+        chip.setAttribute('aria-label', 'Connected wallet balance');
+        chip.title = 'Connected wallet balance';
+      }
+      return;
+    }
     try {
       const res = await hubApiFetch(`/api/wallet/balance?session=${encodeURIComponent(session)}`);
       const data = await readHubApiJson(res, 'wallet_balance_failed');
-      amountEl.textContent = data.ok && data.balance !== null && data.balance !== undefined
-        ? Number(data.balance).toFixed(2)
-        : '—';
+      if (data.ok && data.balance !== null && data.balance !== undefined) {
+        const formatted = formatCompactBalance(data.balance);
+        if (!formatted) throw new Error('wallet_balance_invalid');
+        amountEl.textContent = formatted.short;
+        amountEl.title = `${formatted.full} LEW in connected wallet`;
+        if (chip) {
+          chip.title = `${formatted.full} LEW in connected wallet`;
+          chip.setAttribute('aria-label', `Connected wallet balance: ${formatted.full} LEW`);
+        }
+        return;
+      }
+      amountEl.textContent = '—';
+      amountEl.removeAttribute('title');
+      if (chip) {
+        chip.title = 'Connected wallet balance';
+        chip.setAttribute('aria-label', 'Connected wallet balance');
+      }
     } catch (error) {
       console.warn('[wallet-auth] balance chip refresh failed:', error);
       amountEl.textContent = '—';
+      amountEl.removeAttribute('title');
+      if (chip) {
+        chip.title = 'Connected wallet balance';
+        chip.setAttribute('aria-label', 'Connected wallet balance');
+      }
     }
   }
 

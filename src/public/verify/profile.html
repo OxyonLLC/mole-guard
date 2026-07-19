@@ -78,6 +78,10 @@
     details.collapsible{margin:0}
     .pillList{display:flex;flex-wrap:wrap;gap:8px}
     .pillTag{display:inline-flex;align-items:center;padding:8px 10px;border-radius:999px;border:1px solid var(--line);background:rgba(255,255,255,.06);font-size:13px;font-weight:800}
+    /* A real, verified on-chain contribution (Dev/Faucet/Burn) — deliberately
+       distinct from the green participation milestones around it. Always
+       sorted first by renderMilestones() in profile.js. */
+    .pillTagContribution{border-color:rgba(160,90,230,.45);background:linear-gradient(180deg, rgba(160,90,230,.22), rgba(110,60,180,.14));color:#e2c8ff}
     .ctaBar{display:flex;gap:10px;flex-wrap:wrap;margin-top:14px}
     .ownerOnly.hidden,.publicOnly.hidden{display:none !important}
     .geoBox{padding:16px;border:1px solid var(--line);border-radius:18px;background:rgba(0,0,0,.18);display:flex;flex-direction:column;gap:10px}
@@ -154,6 +158,14 @@
         </div>
 
         <div class="subsection ownerOnly">
+          <details class="collapsible" id="detailsContributions" open>
+            <summary class="sectionTitle">💜 Your Contributions</summary>
+            <div class="help" style="margin-bottom:14px;">Real, on-chain contributions to Dev, Faucet, or Burn — see <a href="/contribute/">the Contribute page</a> to give and rank up.</div>
+            <div id="contributionsSummary" class="stack"><div class="muted">Loading your contributions…</div></div>
+          </details>
+        </div>
+
+        <div class="subsection ownerOnly">
           <details class="collapsible" id="detailsGovernance" open>
             <summary class="sectionTitle">🗳️ Governance</summary>
             <div class="help" style="margin-bottom:14px;">A concise summary only — see <a href="/governance/">the full Governance page</a> for every proposal, live results, and the archive.</div>
@@ -214,7 +226,7 @@
         </div>
         <div class="walletGrid" style="margin-top:14px;">
           <div class="miniCard">
-            <div class="label">Live holdings</div>
+            <div class="label">Connected wallet LEW</div>
             <div id="holdingsBalance" class="value" style="font-size:28px;">—</div>
           </div>
           <div class="miniCard">
@@ -240,7 +252,7 @@
             <div id="rolesList" class="pillList">
               <span class="muted">Loading role flags…</span>
             </div>
-            <div class="help" id="holdingsMeta" style="margin-top:14px;">Live holding snapshot is checked against your linked verified wallet.</div>
+            <div class="help" id="holdingsMeta" style="margin-top:14px;">Connected wallet LEW is checked against your linked verified wallet.</div>
           </details>
         </div>
 
@@ -293,7 +305,7 @@
         <div id="totalPayout" class="value">—</div>
       </div>
       <div class="statBox ownerOnly">
-        <div class="label">Pending redemption</div>
+        <div class="label">Pending game WinLEW</div>
         <div id="pendingPayout" class="value">—</div>
       </div>
       <div class="statBox ownerOnly">
@@ -305,7 +317,7 @@
         <div id="quizLifetime" class="value">—</div>
       </div>
       <div class="statBox">
-        <div class="label">Current cycle points</div>
+        <div class="label">Current cycle quiz points</div>
         <div id="quizCyclePoints" class="value">—</div>
       </div>
       <div class="statBox">

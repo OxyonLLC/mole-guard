@@ -35,6 +35,7 @@ export function computeMilestones({
   gameTotalClaims = 0,
   povTier = null,
   povScore = 0,
+  hasContributed = false,
 } = {}) {
   const povContributorAchieved = POV_CONTRIBUTOR_TIERS.includes(povTier);
   // Contributor tier starts at score 40 (see proofOfValue.js's TIERS) —
@@ -43,6 +44,13 @@ export function computeMilestones({
   const povProgress = povContributorAchieved ? 1 : clamp01(Number(povScore) / 40);
 
   return [
+    // 2026-07-19: a real, verified on-chain contribution (Dev/Faucet/Burn —
+    // see src/mole/contributions.js) — deliberately distinct from
+    // "pov_contributor" below (Proof of Value's activity-based tier), which
+    // is about participation, not money sent. `variant: "contribution"` is
+    // additive: renderMilestones() in verify/profile.js sorts this first and
+    // gives it a purple treatment; nothing else reads or requires this field.
+    { id: "cause_contributor", label: "Contributor", achieved: !!hasContributed, progress: hasContributed ? 1 : 0, variant: "contribution" },
     { id: "wallet_verified", label: "Wallet Verified", achieved: !!verified, progress: verified ? 1 : 0 },
     { id: "first_quiz_completed", label: "First Quiz Completed", achieved: Number(questionWins) >= 1, progress: clamp01(Number(questionWins)) },
     { id: "first_faucet_claim", label: "First Faucet Claim", achieved: Number(faucetConfirmedClaims) >= 1, progress: clamp01(Number(faucetConfirmedClaims)) },

@@ -4,14 +4,50 @@
 // .nav > .navInner > .navLinks markup, with a .navToggle button
 // (aria-controls pointing at the .navLinks id). See docs/site-navigation.md.
 (function () {
-  const ABOUT_PATH = '/#what';
-  const ROADMAP_PATH = '/modules/#roadmap';
+  const ABOUT_PATH = '/about/';
+  const ROADMAP_PATH = '/roadmap/';
   const GOVERNANCE_PROPOSALS_PATH = '/governance/#proposals';
   const GOVERNANCE_VOTE_PATH = '/governance/#eligibility';
   const BURN_TIMELINE_PATH = '/burn/#timeline';
+  const PLATFORM_METRICS = {
+    quiz: {
+      kindLabel: 'Points',
+      iconText: '🧠',
+      iconClass: 'walletIcon',
+      tickerText: 'PTS',
+      tickerClass: 'walletTicker',
+      defaultAriaLabel: 'Your redeemable quiz points',
+      defaultTitle: 'Redeemable quiz points',
+    },
+    faucet: {
+      kindLabel: 'Claimed',
+      iconText: '💧',
+      iconClass: 'walletIcon',
+      tickerText: 'LEW',
+      tickerClass: 'walletTicker',
+      defaultAriaLabel: 'Your confirmed faucet claimed total',
+      defaultTitle: 'Your confirmed faucet claimed total',
+    },
+    moleHub: {
+      kindLabel: 'Stored',
+      iconText: '🎮',
+      iconClass: 'walletIcon',
+      tickerText: 'LEW',
+      tickerClass: 'walletTicker',
+      defaultAriaLabel: 'Your stored Mole Hub WinLEW',
+      defaultTitle: 'Your stored Mole Hub WinLEW',
+    },
+  };
 
   const NAV_SETS = {
     home: [
+      { id: 'home', label: 'Home', path: '/' },
+      { id: 'mole-hub', label: 'Mole Hub', path: '/mole-hub/' },
+      { id: 'quiz', label: 'Quiz', path: '/quiz/' },
+      { id: 'faucet', label: 'Faucet', path: '/faucet/' },
+      { id: 'about', label: 'About', path: ABOUT_PATH },
+    ],
+    about: [
       { id: 'home', label: 'Home', path: '/' },
       { id: 'mole-hub', label: 'Mole Hub', path: '/mole-hub/' },
       { id: 'quiz', label: 'Quiz', path: '/quiz/' },
@@ -135,6 +171,13 @@
       { id: 'bots', label: 'Discord Bots', path: '/discord-bots/' },
       { id: 'about', label: 'About', path: ABOUT_PATH },
     ],
+    contribute: [
+      { id: 'home', label: 'Home', path: '/' },
+      { id: 'contribute', label: 'Contribute', path: '/contribute/' },
+      { id: 'burn', label: 'Burn', path: '/burn/' },
+      { id: 'transparency', label: 'Transparency', path: '/transparency/' },
+      { id: 'about', label: 'About', path: ABOUT_PATH },
+    ],
   };
 
   const PAGE_CONFIGS = [
@@ -149,10 +192,21 @@
       icon: { type: 'image', src: '/images/WinLewLogo.png', alt: 'WinLEW home icon' },
     },
     {
+      match: ['/about/'],
+      nav: NAV_SETS.about,
+      active: 'about',
+      metric: 'wallet',
+      subtitle: 'ABOUT • LEARN • EXPLORE',
+      accentRgb: '214,168,102',
+      accentText: '#f0c989',
+      icon: { type: 'image', src: '/images/WinLewLogo.png', alt: 'WinLEW about icon' },
+    },
+    {
       match: ['/quiz/'],
       nav: NAV_SETS.quiz,
       active: 'quiz',
       metric: 'points',
+      platformMetric: PLATFORM_METRICS.quiz,
       subtitle: 'QUIZ • LEARN • WIN',
       accentRgb: '201,105,255',
       accentText: '#e2a2ff',
@@ -164,6 +218,7 @@
       nav: NAV_SETS.faucet,
       active: 'faucet',
       metric: 'wallet',
+      platformMetric: PLATFORM_METRICS.faucet,
       subtitle: 'FAUCET • CLAIM • WIN',
       accentRgb: '240,176,70',
       accentText: '#ffcf7a',
@@ -175,6 +230,7 @@
       nav: NAV_SETS.moleHub,
       active: 'mole-hub',
       metric: 'wallet',
+      platformMetric: PLATFORM_METRICS.moleHub,
       subtitle: 'ARCADE • PLAY • WIN',
       accentRgb: '214,168,102',
       accentText: '#ffcf7a',
@@ -299,6 +355,16 @@
       icon: { type: 'glyph', value: '🧩', alt: 'WinLEW modules icon' },
     },
     {
+      match: ['/roadmap/'],
+      nav: NAV_SETS.roadmap,
+      active: 'roadmap',
+      metric: 'wallet',
+      subtitle: 'ROADMAP • BUILD • ADVANCE',
+      accentRgb: '214,168,102',
+      accentText: '#f0c989',
+      icon: { type: 'glyph', value: '🧩', alt: 'WinLEW roadmap icon' },
+    },
+    {
       match: ['/health/'],
       nav: NAV_SETS.health,
       active: 'health',
@@ -371,6 +437,16 @@
       accentText: '#f0c989',
       icon: { type: 'glyph', value: '⚒️', alt: 'WinLEW Forge icon' },
     },
+    {
+      match: ['/contribute/'],
+      nav: NAV_SETS.contribute,
+      active: 'contribute',
+      metric: 'wallet',
+      subtitle: 'CONTRIBUTE • GIVE • EARN CLOUT',
+      accentRgb: '160,90,230',
+      accentText: '#e2c8ff',
+      icon: { type: 'glyph', value: '🤲', alt: 'WinLEW contribute icon' },
+    },
   ];
 
   const NAV_GROUPS = [
@@ -388,7 +464,6 @@
       title: 'ACCOUNT',
       items: [
         { label: 'Dashboard', path: '/verify/profile.html' },
-        { label: 'Profile', path: '/profile/' },
         { label: 'Verify Wallet', path: '/verify/' },
         { label: 'Governance', path: '/governance/' },
         { label: 'Submit a Proposal', path: '/governance/submit/' },
@@ -399,6 +474,7 @@
       items: [
         { label: 'Transparency Center', path: '/transparency/' },
         { label: 'Burn Center', path: '/burn/' },
+        { label: 'Contribute', path: '/contribute/' },
         { label: 'Health / Status', path: '/health/' },
         { label: 'Whitepaper', path: '/whitepaper/' },
         { label: 'Sponsors & Partners', path: '/partners/' },
@@ -407,7 +483,8 @@
     {
       title: 'BUILD & EXPLORE',
       items: [
-        { label: 'Modules & Roadmap', path: '/modules/' },
+        { label: 'Modules', path: '/modules/' },
+        { label: 'Roadmap', path: ROADMAP_PATH },
         { label: 'Discord Bots', path: '/discord-bots/' },
         { label: 'WinLEW Forge', path: '/winlew-forge/' },
         { label: 'About', path: ABOUT_PATH },
@@ -552,39 +629,116 @@
     const subtitle = document.createElement('span');
     subtitle.className = 'brandSub';
     subtitle.textContent = config.subtitle;
+    subtitle.title = config.subtitle;
     copy.append(title, subtitle);
     brand.append(avatar, copy);
   }
 
-  function ensureMetricChip(nav, config) {
+  function watchNavHeight() {
+    if (typeof window.ResizeObserver !== 'function') return;
+    const observer = new window.ResizeObserver(() => {
+      setNavHeight();
+    });
+    document.querySelectorAll('.nav').forEach((nav) => observer.observe(nav));
+  }
+
+  function renderMetricChip(chip, options) {
+    chip.className = options.className;
+    chip.setAttribute('aria-label', options.ariaLabel);
+    if (options.title) chip.title = options.title;
+    else chip.removeAttribute('title');
+    chip.innerHTML = `
+      <span class="navMetricKind">${options.kindLabel}</span>
+      <span class="navMetricAmountRow">
+        <span class="${options.iconClass}" aria-hidden="true">${options.iconText}</span>
+        <span id="${options.amountId}">${options.amountText || '—'}</span>
+        <span class="${options.tickerClass}">${options.tickerText}</span>
+      </span>
+    `;
+  }
+
+  function removeChip(navRight, selector) {
+    const chip = navRight.querySelector(selector);
+    if (chip) chip.remove();
+  }
+
+  function ensurePlatformChip(navRight, connectBtn, toggle, metricConfig) {
+    if (!metricConfig) {
+      removeChip(navRight, '#navPlatformChip');
+      removeChip(navRight, '#navPointsChip');
+      return null;
+    }
+    let chip = navRight.querySelector('#navPlatformChip, #navPointsChip');
+    if (!chip) {
+      const legacyChip = navRight.querySelector('#navWalletChip, .navMetricChip, .navBalanceChip, .walletPill');
+      if (legacyChip && legacyChip !== connectBtn && legacyChip !== toggle) chip = legacyChip;
+    }
+    if (!chip) chip = document.createElement('div');
+    chip.id = 'navPlatformChip';
+    renderMetricChip(chip, {
+      amountId: 'navPlatformAmount',
+      amountText: '—',
+      ariaLabel: metricConfig.defaultAriaLabel,
+      title: metricConfig.defaultTitle,
+      className: 'walletPill navPlatformChip navMetricChip',
+      iconClass: metricConfig.iconClass,
+      iconText: metricConfig.iconText,
+      kindLabel: metricConfig.kindLabel,
+      tickerClass: metricConfig.tickerClass,
+      tickerText: metricConfig.tickerText,
+    });
+    navRight.insertBefore(chip, connectBtn || toggle || null);
+    return chip;
+  }
+
+  function ensureWalletChip(navRight, connectBtn, toggle) {
+    let chip = navRight.querySelector('#navWalletChip');
+    if (chip && chip.id === 'navPlatformChip') chip = null;
+    if (!chip) chip = document.createElement('div');
+    chip.id = 'navWalletChip';
+    renderMetricChip(chip, {
+      amountId: 'navWalletAmount',
+      ariaLabel: 'Connected wallet balance',
+      title: 'Connected wallet balance',
+      className: 'walletPill navBalanceChip navMetricChip',
+      iconClass: 'navBalanceIcon',
+      iconText: '◎',
+      kindLabel: 'Wallet',
+      tickerClass: 'navBalanceTicker',
+      tickerText: 'LEW',
+    });
+    navRight.insertBefore(chip, connectBtn || toggle || null);
+    return chip;
+  }
+
+  function ensureAccountChips(nav, config) {
     const navRight = nav.querySelector('.navRight');
     if (!navRight || !config) return;
     const connectBtn = navRight.querySelector('#navWalletConnect');
-    if (config.metric === 'points') {
-      let chip = navRight.querySelector('#navPointsChip');
-      if (!chip) {
-        chip = document.createElement('div');
-        chip.id = 'navPointsChip';
-        chip.className = 'walletPill navMetricChip';
-        chip.setAttribute('aria-label', 'Your quiz points');
-        chip.innerHTML = '<span class="walletIcon">🧠</span><span id="navPointsAmount">—</span><span class="walletTicker">PTS</span>';
-        if (connectBtn) navRight.insertBefore(chip, connectBtn);
-        else navRight.appendChild(chip);
-      }
-      chip.classList.add('navMetricChip');
-      return;
-    }
+    const toggle = navRight.querySelector('.navToggle');
+    ensurePlatformChip(navRight, connectBtn, toggle, config.platformMetric || null);
+    ensureWalletChip(navRight, connectBtn, toggle);
+  }
 
-    let chip = navRight.querySelector('#navWalletChip, .navBalanceChip');
-    if (!chip) {
-      chip = document.createElement('div');
-      chip.className = 'navBalanceChip navMetricChip';
-      chip.setAttribute('aria-label', 'Your WinLEW balance');
-      chip.innerHTML = '<span class="navBalanceIcon">◎</span><span id="navWalletAmount">—</span><span class="navBalanceTicker">LEW</span>';
-      if (connectBtn) navRight.insertBefore(chip, connectBtn);
-      else navRight.appendChild(chip);
-    }
-    chip.classList.add('navMetricChip');
+  function setPlatformMetric(options = {}) {
+    const chip = document.getElementById('navPlatformChip');
+    const amountEl = document.getElementById('navPlatformAmount');
+    if (!chip || !amountEl) return;
+    const amountText = options.amountText || '—';
+    amountEl.textContent = amountText;
+    amountEl.title = options.title || '';
+    if (options.title) chip.title = options.title;
+    else chip.removeAttribute('title');
+    if (options.ariaLabel) chip.setAttribute('aria-label', options.ariaLabel);
+  }
+
+  function clearPlatformMetric() {
+    setPlatformMetric({ amountText: '—' });
+  }
+
+  function applyPendingPlatformMetric() {
+    if (!window.__winlewPendingPlatformMetric) return;
+    setPlatformMetric(window.__winlewPendingPlatformMetric);
   }
 
   // Builds the canonical grouped full-menu panel (every destination in
@@ -599,6 +753,7 @@
     panel.className = 'navLinks navFullMenuPanel';
     panel.setAttribute('role', 'menu');
     if (id) panel.id = id;
+    let hasActiveMenuItem = false;
     for (const group of NAV_GROUPS) {
       const section = document.createElement('div');
       section.className = 'navGroup';
@@ -612,7 +767,10 @@
         a.href = item.path;
         a.textContent = item.label;
         a.setAttribute('role', 'menuitem');
-        if (normalizePath(item.path) === here) a.classList.add('active');
+        if (!hasActiveMenuItem && normalizePath(item.path) === here) {
+          a.classList.add('active');
+          hasActiveMenuItem = true;
+        }
         section.appendChild(a);
       }
       panel.appendChild(section);
@@ -632,7 +790,7 @@
 
     navInner.classList.add('navUnified');
     applyAccent(nav, config);
-    ensureMetricChip(nav, config);
+    ensureAccountChips(nav, config);
     buildBrandIdentity(brand, config);
 
     // Arcade pages (Mole Hub, Quiz, Faucet — marked by .arcadeLinks) keep
@@ -709,6 +867,8 @@
   document.addEventListener('DOMContentLoaded', () => {
     document.querySelectorAll('.nav').forEach(buildTwoLevelNav);
     setNavHeight();
+    watchNavHeight();
+    applyPendingPlatformMetric();
     if (window.WinLEWAuth) {
       window.WinLEWAuth.setConnectedUi(window.WinLEWAuth.getCachedWallet());
       if (typeof window.WinLEWAuth.refreshWalletBalance === 'function' && document.getElementById('navWalletAmount')) {
@@ -726,6 +886,16 @@
   });
 
   window.addEventListener('resize', setNavHeight);
+  window.WinLEWNav = Object.assign(window.WinLEWNav || {}, {
+    setPlatformMetric(options = {}) {
+      window.__winlewPendingPlatformMetric = Object.assign({}, window.__winlewPendingPlatformMetric || {}, options);
+      setPlatformMetric(window.__winlewPendingPlatformMetric);
+    },
+    clearPlatformMetric() {
+      window.__winlewPendingPlatformMetric = { amountText: '—' };
+      clearPlatformMetric();
+    },
+  });
 })();
 
 // ── WinLEW mobile app native bridge (Version 2.4 Mobile Beta) ───────────────

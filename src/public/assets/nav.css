@@ -51,6 +51,7 @@
   position:sticky;
   top:0;
   z-index:50;
+  container-type:inline-size;
   background:rgba(19,11,8,.86);
   backdrop-filter:blur(10px);
   border-bottom:1px solid rgba(255,255,255,.08);
@@ -73,13 +74,25 @@
 .nav .navBalanceChip,
 .nav .walletPill{
   box-sizing:border-box;
-  display:inline-flex;align-items:center;gap:12px;
+  display:inline-flex;flex-direction:column;align-items:flex-start;gap:4px;
+  min-width:0;max-width:190px;flex-shrink:1;
   min-height:52px;padding:12px 18px;border-radius:18px;
   background:linear-gradient(180deg, rgba(20,20,28,.84), rgba(8,8,12,.88));
   border:1px solid rgba(255,255,255,.10);
   box-shadow:0 16px 44px rgba(0,0,0,.28);
   color:var(--text, var(--wl-text));font-size:14px;font-weight:950;
   white-space:nowrap;line-height:1;
+}
+.nav .navMetricKind{
+  font-size:10px;
+  font-weight:800;
+  letter-spacing:.12em;
+  line-height:1;
+  opacity:.72;
+  text-transform:uppercase;
+}
+.nav .navMetricAmountRow{
+  display:inline-flex;align-items:center;gap:12px;min-width:0;
 }
 .nav .navMetricChip .walletIcon,
 .nav .navMetricChip .navBalanceIcon,
@@ -92,6 +105,11 @@
 .nav .navMetricChip .navBalanceTicker,
 .nav .walletPill .walletTicker{
   opacity:.76;letter-spacing:.18em;font-size:13px;
+}
+.nav #navWalletAmount,
+.nav #navPointsAmount,
+.nav #navPlatformAmount{
+  min-width:0;overflow:hidden;text-overflow:ellipsis;
 }
 /* In-page anchors used by tailored primary-row items (e.g. /modules/#roadmap)
    would otherwise land with their heading tucked behind the sticky .nav —
@@ -132,6 +150,8 @@ body{overflow-x:hidden}
 .navPrimary{display:flex;align-items:center;gap:10px;flex-wrap:nowrap;justify-content:center}
 
 .navRight{display:flex;align-items:center;gap:12px;flex-shrink:0;flex-wrap:wrap;justify-content:flex-end}
+.nav .navRight > *{min-width:0}
+.nav #navWalletConnect{max-width:180px;overflow:hidden;text-overflow:ellipsis}
 
 .nav .navRight .navProfile{
   display:inline-flex;align-items:center;gap:6px;
@@ -299,6 +319,18 @@ body{overflow-x:hidden}
   white-space:nowrap;
   line-height:1;
 }
+/* .navPrimary itself has min-width:0 (above) so it CAN shrink below its
+   content's natural width once the row gets tight — but its own children
+   (these pills) are flex items too, and flex items default to
+   min-width:auto (refuse to shrink below their own unwrapped text width)
+   unless told otherwise. Without this, a 5-link primary row on a page with
+   a long label ("Transparency") plus a wide brand block genuinely doesn't
+   fit even at 1440px in the container's ungridded (>1240px container
+   width) mode — the pills overflowed .navPrimary's own box and visually
+   overlapped .navRight instead of the row itself shrinking. Ellipsis is
+   the graceful degradation; it's inert (never visibly truncates) at any
+   width wide enough to show the full label. */
+.nav .navPrimary .pill{min-width:0;overflow:hidden;text-overflow:ellipsis}
 
 @media (min-width:861px){
   .navToggle{width:auto}
@@ -367,9 +399,7 @@ body{overflow-x:hidden}
    page scroll underneath it. Restored the instant the menu closes (see
    closeMenu() in nav.js — every close path, including outside-click and
    Escape, removes this class). */
-@media (max-width:860px){
-  body.navMenuLock{overflow:hidden}
-}
+body.navMenuLock{overflow:hidden}
 
 /* ── WinLEW mobile app native bridge (Version 2.4 Mobile Beta) ────────────
    Safe-area padding is inert (env() resolves to 0px) unless a page's
@@ -386,3 +416,87 @@ body{padding-bottom:env(safe-area-inset-bottom, 0px)}
   border-top:1px solid rgba(255,255,255,0.12);
 }
 .nativeOfflineBanner.hidden{display:none}
+
+/* ── Width-aware header collapse ──────────────────────────────────────────
+   Viewport-only breakpoints are not sufficient for "Desktop site" on a
+   phone, browser zoom, or a narrow split-screen desktop window: those can
+   present a desktop-ish viewport while leaving very little practical space
+   for the header itself. Container queries let the shell respond to its
+   own usable width instead of assuming "desktop viewport means desktop
+   room". */
+@container (max-width:1240px){
+  .nav .navInner.navUnified{
+    display:grid;
+    grid-template-columns:minmax(0, 1fr) auto;
+    align-items:start;
+    gap:16px;
+    padding:14px 20px;
+  }
+  .nav .navInner.navUnified > .navBrandShell,
+  .nav .navInner.navUnified > .brandMark.arcadeBrand{
+    grid-column:1;
+    grid-row:1;
+  }
+  .nav .navInner.navUnified > .navRight{
+    grid-column:2;
+    grid-row:1;
+    justify-self:end;
+    gap:10px;
+    max-width:100%;
+  }
+  .nav .navInner.navUnified > .navPrimary,
+  .nav .navInner.navUnified > .arcadeLinks{
+    grid-column:1 / -1;
+    grid-row:2;
+    justify-content:flex-start;
+    flex-wrap:wrap;
+  }
+}
+
+@container (max-width:1060px){
+  .nav .navInner.navUnified{
+    grid-template-columns:minmax(0, 1fr);
+    gap:12px;
+    padding:12px 16px;
+  }
+  .nav .navInner.navUnified > .navBrandShell,
+  .nav .navInner.navUnified > .brandMark.arcadeBrand{
+    grid-column:1;
+    grid-row:1;
+  }
+  .nav .navInner.navUnified > .navPrimary,
+  .nav .navInner.navUnified > .arcadeLinks{
+    display:none;
+  }
+  .nav .navInner.navUnified > .navRight{
+    grid-column:1;
+    grid-row:2;
+    justify-self:stretch;
+    justify-content:flex-start;
+    flex-shrink:1;
+    gap:8px;
+  }
+  .nav .brandAvatar,
+  .nav .brandAvatarGlyph{width:56px;height:56px;border-radius:18px;font-size:28px}
+  .nav .arcadeBrand .brandTitle{font-size:30px}
+  .nav .arcadeBrand .brandSub{font-size:12px;letter-spacing:.18em}
+  .navToggle .navToggleLabel{display:none}
+  .navToggle{width:48px;padding:0}
+}
+
+@container (max-width:720px){
+  .nav .navMetricChip,
+  .nav .navBalanceChip,
+  .nav .walletPill{
+    max-width:160px;
+    min-height:50px;
+    padding:10px 12px;
+    gap:8px;
+  }
+  .nav .navMetricKind{font-size:9px;letter-spacing:.1em}
+  .nav #navWalletConnect{max-width:150px}
+}
+
+@container (max-width:540px){
+  .nav .arcadeBrand .brandSub{display:none}
+}

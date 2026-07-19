@@ -69,6 +69,7 @@ describe('milestones: computeMilestones', () => {
       faucetConfirmedClaims: 200,
       gameTotalClaims: 300,
       povTier: 'Legend',
+      hasContributed: true,
     });
     assert.ok(items.every((m) => m.achieved === true));
   });
@@ -97,6 +98,20 @@ describe('milestones: computeMilestones', () => {
     const m = findMilestone(items, 'pov_contributor');
     assert.equal(m.achieved, false);
     assert.equal(m.progress, 0.5); // 20 / 40
+  });
+
+  test('cause_contributor (2026-07-19) is unachieved by default and flips independently of every other signal', () => {
+    assert.equal(findMilestone(computeMilestones(NONE), 'cause_contributor').achieved, false);
+    const withContribution = computeMilestones({ ...NONE, hasContributed: true });
+    assert.equal(findMilestone(withContribution, 'cause_contributor').achieved, true);
+    // Unrelated milestones must not cross-trigger from hasContributed.
+    assert.equal(findMilestone(withContribution, 'wallet_verified').achieved, false);
+    assert.equal(findMilestone(withContribution, 'first_quiz_completed').achieved, false);
+  });
+
+  test('cause_contributor carries variant:"contribution" so the dashboard can sort/color it distinctly', () => {
+    const m = findMilestone(computeMilestones({ ...NONE, hasContributed: true }), 'cause_contributor');
+    assert.equal(m.variant, 'contribution');
   });
 
   test('every milestone has a stable id and a human label', () => {

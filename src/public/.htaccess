@@ -20,6 +20,13 @@ RewriteRule ^health(?:\.html)?$ /health/ [R=302,L,NC]
 RewriteCond %{THE_REQUEST} \s/+gaming-hub(?:/|\.html)?[\s?] [NC]
 RewriteRule ^gaming-hub(?:\.html)?/?$ /mole-hub/ [R=302,L,NC]
 
+# The Treasury page was retired in favor of the Transparency Center — the
+# static redirect-stub file (src/public/treasury/index.html) was removed,
+# so this server-level rule is now the only thing keeping old /treasury/
+# links (bookmarks, external posts) from 404ing.
+RewriteCond %{THE_REQUEST} \s/+treasury(?:/|\.html)?[\s?] [NC]
+RewriteRule ^treasury(?:\.html)?/?$ /transparency/ [R=302,L,NC]
+
 RewriteCond %{THE_REQUEST} \s/+geoagora(?:\.html)?[\s?] [NC]
 RewriteRule ^geoagora(?:\.html)?$ /geoagora/ [R=302,L,NC]
 

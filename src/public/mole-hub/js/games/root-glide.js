@@ -464,7 +464,7 @@
           },
         });
         return {
-          immediate: `Multiplier revealed: <strong>${box.multiplier}x</strong><br>You earned <strong>${payout.toFixed(2)} WinLEW</strong> for clearing Round ${state.round}.<br>Wallet total: <strong>${walletTotal.toFixed(2)} WinLEW</strong>.`,
+          immediate: `Multiplier revealed: <strong>${box.multiplier}x</strong><br>You earned <strong>${payout.toFixed(2)} WinLEW</strong> for clearing Round ${state.round}.<br>Stored total: <strong>${walletTotal.toFixed(2)} WinLEW</strong>.`,
           sync,
         };
       },
@@ -1748,7 +1748,7 @@
       ['Checkpoints', checkpoints],
       ['Worms', worms],
       ['Reward Bank', `${live ? live.totalPayout.toFixed(2) : '0.00'} WinLEW`],
-      ['Wallet WinLEW', loadWallet().toFixed(2)]
+      ['Stored WinLEW', loadWallet().toFixed(2)]
     ];
     statsEl.innerHTML = stats.map(([k,v]) => `<div class="stat"><span>${k}</span><strong>${v}</strong></div>`).join('');
     progressEl.textContent = live ? `Round ${live.round}: ${Math.round(live.distance)} / ${live.config.targetDistance} m • Worms ${live.totalWorms + live.wormsCollected}` : 'Round 1 ready';
