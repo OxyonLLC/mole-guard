@@ -1261,7 +1261,7 @@ client.on('messageCreate', async (message) => {
         break;
       }
       case 'geckoterminal': {
-        await message.reply('🦎 View $WinLEW pool on GeckoTerminal:\n<https://www.geckoterminal.com/solana/pools/5nTz6Cq7U54TArLEFMgFUatcZXh5NG9BVrecqMrJ92Lx>');
+        await message.reply('🦎 View $WinLEW pool on GeckoTerminal:\n<https://www.geckoterminal.com/solana/pools/H3HoYtV5tg6a2UZqSJhnCidgWcwX4h3KdNewfJMLMgfg>');
         break;
       }
       case 'cmc': {
@@ -1319,7 +1319,7 @@ client.on('messageCreate', async (message) => {
 ` +
             `• DexScreener: 📊<https://dexscreener.com/solana/h3hoytv5tg6a2uzqsjhncidgwcwx4h3kdnewfjmlmgfg>
 ` +
-            `• GeckoTerminal: 🦎<https://www.geckoterminal.com/solana/pools/5nTz6Cq7U54TArLEFMgFUatcZXh5NG9BVrecqMrJ92Lx>
+            `• GeckoTerminal: 🦎<https://www.geckoterminal.com/solana/pools/H3HoYtV5tg6a2UZqSJhnCidgWcwX4h3KdNewfJMLMgfg>
 ` +
             `• Pump.fun: 🧑‍🚀<https://pump.fun/coin/DnrcdQVH7fdbmm4EyD7LjT9mNNozF5HuWMeKcpvjpump>
 ` +
@@ -1338,7 +1338,7 @@ client.on('messageCreate', async (message) => {
           '🔗 **$WinLEW buy Links:**\n' +
             '• [Buy on Pump.fun]🧑‍🚀(<https://pump.fun/coin/DnrcdQVH7fdbmm4EyD7LjT9mNNozF5HuWMeKcpvjpump>)\n' +
             '• [Swap on Raydium]💱(<https://raydium.io/swap/?inputMint=sol&outputMint=DnrcdQVH7fdbmm4EyD7LjT9mNNozF5HuWMeKcpvjpump>)\n' +
-            '• [The GeckoTerminal Pool]🦎(<https://www.geckoterminal.com/solana/pools/5nTz6Cq7U54TArLEFMgFUatcZXh5NG9BVrecqMrJ92Lx>)\n' +
+            '• [The GeckoTerminal Pool]🦎(<https://www.geckoterminal.com/solana/pools/H3HoYtV5tg6a2UZqSJhnCidgWcwX4h3KdNewfJMLMgfg>)\n' +
             '• [The Dexscreener Chart A]📊(<https://dexscreener.com/solana/h3hoytv5tg6a2uzqsjhncidgwcwx4h3kdnewfjmlmgfg>)\n' +
             '• [The Dexscreener Chart B]📊(<https://dexscreener.com/solana/5nTz6Cq7U54TArLEFMgFUatcZXh5NG9BVrecqMrJ92Lx>)\n' +
             '• [The CoinMarketCap Chart]📈(<https://coinmarketcap.com/dexscan/solana/H3HoYtV5tg6a2UZqSJhnCidgWcwX4h3KdNewfJMLMgfg/>)\n',
