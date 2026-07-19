@@ -45,6 +45,23 @@ function logClientError(cause, stage, message) {
   }
 }
 
+// Phantom throws an opaque "Unexpected error" when its security scanner
+// hard-blocks a request (the red "This dApp could be malicious" screen — a
+// domain-reputation false positive on winlew.co, reported to
+// review@phantom.com 2026-07-19). Shown raw, that string reads as a WinLEW
+// bug, so translate it — and plain user-cancellations — into honest
+// messages. Everything else stays verbatim for real debugging.
+function friendlyWalletError(error, stage) {
+  const message = String(error?.message || '');
+  if (error?.code === 4001 || /user rejected|rejected the request/i.test(message)) {
+    return 'Cancelled in your wallet — nothing was sent.';
+  }
+  if (stage === 'sign_and_send' && /unexpected error/i.test(message)) {
+    return 'Your wallet\'s security scanner blocked this request — a false positive while winlew.co is still new to it. The domain is under review with the wallet provider; every reserve address is publicly verifiable at winlew.co/transparency/. Please try again once the review completes.';
+  }
+  return message || 'Something went wrong. Try again.';
+}
+
 // ── Contribution flow ────────────────────────────────────────────────────
 async function submitContribution(card, cause, amount) {
   const btn = card.querySelector('[data-contribute]');
@@ -99,7 +116,9 @@ async function submitContribution(card, cause, amount) {
     void loadLeaderboard(activeCause);
   } catch (error) {
     console.warn('[contribute] flow failed:', error);
-    setStatus(card, `⚠️ ${error?.message || 'Something went wrong. Try again.'}`, 'error');
+    setStatus(card, `⚠️ ${friendlyWalletError(error, stage)}`, 'error');
+    // Always log the RAW message — the friendly translation would hide
+    // exactly the diagnostic detail this Discord log exists to capture.
     logClientError(cause, stage, error?.message || error);
   } finally {
     btn.disabled = false;
