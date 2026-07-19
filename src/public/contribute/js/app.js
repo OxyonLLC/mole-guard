@@ -125,6 +125,103 @@ async function submitContribution(card, cause, amount) {
   }
 }
 
+// The WinLEW mint — a public constant (same value shown on /, /transparency/,
+// and the whitepaper), displayed so manual senders can confirm they're moving
+// the right token. The server independently re-checks the mint on-chain during
+// confirm regardless of what the user believes they sent.
+const WINLEW_MINT = 'DnrcdQVH7fdbmm4EyD7LjT9mNNozF5HuWMeKcpvjpump';
+
+// /api/contribute/confirm error codes → human explanations for the
+// manual-send claim flow (the codes are contract, see src/mole/contributions.js).
+const CONFIRM_ERROR_TEXT = {
+  signature_required: 'Paste your transaction signature first.',
+  signature_not_found: 'Couldn\'t find that signature on-chain yet — give it a few seconds after sending, then try again.',
+  transaction_failed: 'That transaction failed on-chain, so there\'s nothing to credit.',
+  wallet_mismatch: 'That transaction wasn\'t signed by your verified wallet — send from the wallet linked to your account.',
+  wrong_destination_or_mint: 'That transaction doesn\'t send WinLEW to this card\'s wallet — double-check the address and token.',
+  no_positive_transfer_found: 'No WinLEW actually arrived at this wallet in that transaction.',
+  already_recorded: 'That transaction has already been claimed.',
+};
+
+// "Manually send" — the no-dApp contribution path: the user sends WinLEW from
+// their own wallet's Send screen (nothing for the site to build or sign), then
+// pastes the resulting signature here. Credit goes through the exact same
+// on-chain verification as the in-app flow (/api/contribute/confirm), which
+// never trusts the client — so this adds zero new trust surface.
+function wireManualSend(card, cause) {
+  const toggle = card.querySelector('[data-manual-toggle]');
+  const panel = card.querySelector('[data-manual-panel]');
+  if (!toggle || !panel) return;
+
+  const buildPanel = () => {
+    // Full address comes from the card's own visible copy button — the same
+    // value the user sees, one source of truth per card.
+    const address = card.querySelector('.destAddrRow [data-copy]')?.dataset.copy || '';
+    panel.innerHTML = `
+      <p style="margin:0;">Prefer your own wallet's Send screen? It's a normal transfer — no dApp approval involved.</p>
+      <div><span class="manualLabel">1 · Send WinLEW to</span><br/>
+        <code>${esc(address)}</code>
+        <button class="copyMini" type="button" data-copy="${esc(address)}">📋 Copy</button>
+      </div>
+      <div><span class="manualLabel">Token to send (WinLEW mint)</span><br/>
+        <code>${WINLEW_MINT}</code>
+        <button class="copyMini" type="button" data-copy="${WINLEW_MINT}">📋 Copy</button>
+      </div>
+      <a href="solana:${esc(address)}?spl-token=${WINLEW_MINT}" style="font-weight:700;">📲 Open in wallet app (mobile)</a>
+      <div><span class="manualLabel">2 · Claim your Clout</span>
+        <input type="text" autocomplete="off" spellcheck="false" placeholder="Paste your transaction signature" data-manual-signature />
+      </div>
+      <button class="btn" type="button" data-manual-verify>Verify &amp; claim</button>
+      <div class="statusLine" data-manual-status></div>
+    `;
+    wireCopyButtons(panel);
+
+    const statusEl = panel.querySelector('[data-manual-status]');
+    const setManualStatus = (message, kind) => {
+      statusEl.textContent = message || '';
+      statusEl.className = `statusLine${kind ? ` ${kind}` : ''}`;
+    };
+    const verifyBtn = panel.querySelector('[data-manual-verify]');
+    verifyBtn.addEventListener('click', async () => {
+      const auth = getAuth();
+      if (!auth.session) {
+        setManualStatus('Connect your wallet first — click "Connect wallet" up top.', 'error');
+        return;
+      }
+      const signature = panel.querySelector('[data-manual-signature]').value.trim();
+      if (!signature) {
+        setManualStatus(CONFIRM_ERROR_TEXT.signature_required, 'error');
+        return;
+      }
+      verifyBtn.disabled = true;
+      setManualStatus('Verifying on-chain…');
+      try {
+        const res = await hubApiFetch('/api/contribute/confirm', {
+          method: 'POST',
+          headers: { 'content-type': 'application/json' },
+          body: JSON.stringify({ session: auth.session, cause, signature }),
+        });
+        const data = await res.json();
+        if (!res.ok || !data.ok) throw new Error(data.error || 'confirm_failed');
+        setManualStatus(`✅ Verified — ${data.amount.toLocaleString()} WinLEW credited. Thank you!`, 'ok');
+        void loadLeaderboard(activeCause);
+      } catch (error) {
+        console.warn('[contribute] manual claim failed:', error);
+        setManualStatus(`⚠️ ${CONFIRM_ERROR_TEXT[error?.message] || error?.message || 'Something went wrong. Try again.'}`, 'error');
+        logClientError(cause, 'manual_confirm', error?.message || error);
+      } finally {
+        verifyBtn.disabled = false;
+      }
+    });
+  };
+
+  toggle.addEventListener('click', () => {
+    if (!panel.innerHTML) buildPanel();
+    panel.hidden = !panel.hidden;
+    toggle.textContent = panel.hidden ? 'Manually send' : 'Hide manual send';
+  });
+}
+
 function wireCauseCard(card) {
   const cause = card.dataset.cause;
   const presetButtons = [...card.querySelectorAll('[data-amount]')];
@@ -147,6 +244,7 @@ function wireCauseCard(card) {
   card.querySelector('[data-contribute]').addEventListener('click', () => {
     void submitContribution(card, cause, selectedAmount);
   });
+  wireManualSend(card, cause);
 
   return { presetButtons, customInput, setAmount: (amount) => {
     const match = presetButtons.find((b) => Number(b.dataset.amount) === amount);
@@ -265,8 +363,26 @@ function wireLeaderboardTabs() {
   });
 }
 
+// Same copy-button pattern /burn/ uses for its wallet address row. Takes a
+// root so late-built DOM (the manual-send panels) can wire its own buttons.
+function wireCopyButtons(root = document) {
+  root.querySelectorAll('button[data-copy]').forEach((btn) => {
+    btn.addEventListener('click', async () => {
+      try {
+        await navigator.clipboard.writeText(btn.dataset.copy);
+        const original = btn.textContent;
+        btn.textContent = '✅ Copied';
+        setTimeout(() => { btn.textContent = original; }, 1500);
+      } catch (e) {
+        console.warn('[contribute] copy failed:', e);
+      }
+    });
+  });
+}
+
 document.addEventListener('DOMContentLoaded', () => {
   const cards = [...document.querySelectorAll('.causeCard')].map(wireCauseCard);
+  wireCopyButtons();
   wireLeaderboardTabs();
   wireExternalLinks();
   void loadLeaderboard('');

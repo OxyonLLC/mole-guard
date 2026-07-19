@@ -34,6 +34,28 @@
     @media (max-width:1100px){.causeGrid{grid-template-columns:repeat(2,1fr)}}
     @media (max-width:600px){.causeGrid{grid-template-columns:1fr}}
     .causeCard{padding:18px;border:1px solid var(--line);border-radius:18px;background:rgba(0,0,0,.18)}
+    /* Destination wallet block — every .sol name and address here is verified
+       on-chain (SNS resolution + TRANSPARENCY_COMPONENTS) before being shown. */
+    .destWallet{margin:8px 0 2px;display:flex;flex-direction:column;gap:5px;font-size:12px}
+    .destNames{display:flex;gap:6px;flex-wrap:wrap}
+    .destNames code{background:rgba(214,168,102,.08);border:1px solid rgba(214,168,102,.25);border-radius:8px;padding:2px 8px;font-size:11.5px;color:#e7c18f}
+    .destAddrRow{display:flex;align-items:center;gap:7px;flex-wrap:wrap}
+    .destAddrRow>code{font-size:11.5px;opacity:.85}
+    .copyMini{background:none;border:1px solid var(--line);border-radius:8px;padding:2px 7px;cursor:pointer;color:inherit;font-size:11px;line-height:1.4}
+    .copyMini:hover{border-color:rgba(214,168,102,.4)}
+    .destAddrRow a{font-size:11px;font-weight:700}
+    .destWho{font-size:11.5px;color:rgba(246,239,232,.65)}
+    .destWho a{font-weight:700}
+    .btnRow{display:flex;gap:8px;flex-wrap:wrap;align-items:stretch}
+    .btnRow .contributeBtn{flex:1;min-width:0}
+    .manualBtn{font-size:12.5px;white-space:nowrap}
+    /* "Manually send" panel — the no-dApp path: user sends from their own
+       wallet's Send screen, then pastes the signature for Clout credit. */
+    .manualPanel{margin-top:10px;padding:12px;border:1px solid var(--line);border-radius:12px;background:rgba(255,255,255,.03);display:flex;flex-direction:column;gap:9px;font-size:12px}
+    .manualPanel[hidden]{display:none}
+    .manualPanel code{word-break:break-all;font-size:11px;background:rgba(0,0,0,.25);padding:3px 6px;border-radius:6px;display:inline-block;margin:2px 0}
+    .manualPanel input{width:100%;padding:8px 10px;border-radius:10px;border:1px solid var(--line);background:rgba(0,0,0,.25);color:inherit;font-size:12px;margin-top:4px}
+    .manualLabel{font-weight:800;font-size:10.5px;letter-spacing:.4px;text-transform:uppercase;color:rgba(246,239,232,.55)}
     .causeIcon{font-size:26px}
     .presetRow{display:flex;gap:8px;flex-wrap:wrap;margin-top:14px}
     .presetBtn{padding:8px 12px;border-radius:999px;border:1px solid var(--line);background:rgba(255,255,255,.06);color:var(--text);font-weight:850;cursor:pointer;font-size:13px}
@@ -110,6 +132,16 @@
         <div class="causeIcon">🛠️</div>
         <h2>Dev</h2>
         <p class="muted" style="font-size:13px;">Development and ecosystem funding.</p>
+        <div class="destWallet">
+          <div class="destNames"><code title="Resolves on-chain to the address below">dev.winlew.sol</code><code title="Resolves on-chain to the address below">lewsales.sol</code></div>
+          <div class="destAddrRow">
+            <code title="D6d5byBxBcddovgQ2UPUMpPDpJukjyC7C4Hcg3v4FRkZ">D6d5b…FRkZ</code>
+            <button class="copyMini" type="button" data-copy="D6d5byBxBcddovgQ2UPUMpPDpJukjyC7C4Hcg3v4FRkZ">📋 Copy</button>
+            <a href="https://solscan.io/account/D6d5byBxBcddovgQ2UPUMpPDpJukjyC7C4Hcg3v4FRkZ" target="_blank" rel="noreferrer">Solscan ↗</a>
+            <a href="/transparency/#component-developer">Transparency →</a>
+          </div>
+          <div class="destWho">Held by <a href="https://x.com/LewSales" target="_blank" rel="noreferrer">𝕏 @LewSales</a> — WinLEW founder &amp; developer</div>
+        </div>
         <div class="presetRow" data-presets>
           <button class="presetBtn" type="button" data-amount="100000">100K</button>
           <button class="presetBtn" type="button" data-amount="1000000">1M</button>
@@ -118,7 +150,11 @@
         <div class="customRow">
           <input type="number" min="1" step="1" placeholder="Custom amount" data-custom-amount />
         </div>
-        <button class="btn primary contributeBtn" type="button" data-contribute>Contribute</button>
+        <div class="btnRow">
+          <button class="btn primary contributeBtn" type="button" data-contribute>Contribute</button>
+          <button class="btn manualBtn" type="button" data-manual-toggle>Manually send</button>
+        </div>
+        <div class="manualPanel" data-manual-panel hidden></div>
         <div class="statusLine" data-status></div>
       </div>
 
@@ -126,6 +162,16 @@
         <div class="causeIcon">🚰</div>
         <h2>Faucet</h2>
         <p class="muted" style="font-size:13px;">Funds Discord + Web faucet claims.</p>
+        <div class="destWallet">
+          <div class="destNames"><code title="Resolves on-chain to the address below">diglew.sol</code></div>
+          <div class="destAddrRow">
+            <code title="FcEtZqVowuhF2hdysy7qxJYRhu1eNZ8ws2JqHUDmPPjE">FcEtZ…PPjE</code>
+            <button class="copyMini" type="button" data-copy="FcEtZqVowuhF2hdysy7qxJYRhu1eNZ8ws2JqHUDmPPjE">📋 Copy</button>
+            <a href="https://solscan.io/account/FcEtZqVowuhF2hdysy7qxJYRhu1eNZ8ws2JqHUDmPPjE" target="_blank" rel="noreferrer">Solscan ↗</a>
+            <a href="/transparency/#component-faucetReserveDiscordWeb">Transparency →</a>
+          </div>
+          <div class="destWho">Held by the WinLEW faucet bot (<a href="https://discord.com/users/1465588126515990692" target="_blank" rel="noreferrer">bot profile ↗</a>) — <a href="https://discord.gg/dJ7rPhy333" target="_blank" rel="noreferrer">💬 join the Discord</a></div>
+        </div>
         <div class="presetRow" data-presets>
           <button class="presetBtn" type="button" data-amount="100000">100K</button>
           <button class="presetBtn" type="button" data-amount="1000000">1M</button>
@@ -134,7 +180,11 @@
         <div class="customRow">
           <input type="number" min="1" step="1" placeholder="Custom amount" data-custom-amount />
         </div>
-        <button class="btn primary contributeBtn" type="button" data-contribute>Contribute</button>
+        <div class="btnRow">
+          <button class="btn primary contributeBtn" type="button" data-contribute>Contribute</button>
+          <button class="btn manualBtn" type="button" data-manual-toggle>Manually send</button>
+        </div>
+        <div class="manualPanel" data-manual-panel hidden></div>
         <div class="statusLine" data-status></div>
       </div>
 
@@ -142,6 +192,16 @@
         <div class="causeIcon">🔥</div>
         <h2>Burn</h2>
         <p class="muted" style="font-size:13px;">Permanently removed from supply.</p>
+        <div class="destWallet">
+          <div class="destNames"><code title="Resolves on-chain to the address below">burn.winlew.sol</code></div>
+          <div class="destAddrRow">
+            <code title="EX5nxVKgRKaJVZLfDUinXie6HQ5GPhKwkZ419pRGaZ74">EX5nx…aZ74</code>
+            <button class="copyMini" type="button" data-copy="EX5nxVKgRKaJVZLfDUinXie6HQ5GPhKwkZ419pRGaZ74">📋 Copy</button>
+            <a href="https://solscan.io/account/EX5nxVKgRKaJVZLfDUinXie6HQ5GPhKwkZ419pRGaZ74" target="_blank" rel="noreferrer">Solscan ↗</a>
+            <a href="/transparency/#component-burn">Transparency →</a>
+          </div>
+          <div class="destWho">Project burn wallet — <a href="/burn/">🔥 Burn Center →</a> · <a href="https://x.com/LetEveryOneWin" target="_blank" rel="noreferrer">𝕏 @LetEveryOneWin</a></div>
+        </div>
         <div class="presetRow" data-presets>
           <button class="presetBtn" type="button" data-amount="100000">100K</button>
           <button class="presetBtn" type="button" data-amount="1000000">1M</button>
@@ -150,7 +210,11 @@
         <div class="customRow">
           <input type="number" min="1" step="1" placeholder="Custom amount" data-custom-amount />
         </div>
-        <button class="btn primary contributeBtn" type="button" data-contribute>Contribute</button>
+        <div class="btnRow">
+          <button class="btn primary contributeBtn" type="button" data-contribute>Contribute</button>
+          <button class="btn manualBtn" type="button" data-manual-toggle>Manually send</button>
+        </div>
+        <div class="manualPanel" data-manual-panel hidden></div>
         <div class="statusLine" data-status></div>
       </div>
 
@@ -158,6 +222,16 @@
         <div class="causeIcon">𝕏</div>
         <h2>X Faucet</h2>
         <p class="muted" style="font-size:13px;">Funds the @WinLewToken X/Twitter faucet program.</p>
+        <div class="destWallet">
+          <div class="destNames"><code title="Resolves on-chain to the address below">winlew.sol</code></div>
+          <div class="destAddrRow">
+            <code title="GFxz42bib3o6kxmPgK95fMtBxRk16yaTvt5UBwC7EhAp">GFxz4…EhAp</code>
+            <button class="copyMini" type="button" data-copy="GFxz42bib3o6kxmPgK95fMtBxRk16yaTvt5UBwC7EhAp">📋 Copy</button>
+            <a href="https://solscan.io/account/GFxz42bib3o6kxmPgK95fMtBxRk16yaTvt5UBwC7EhAp" target="_blank" rel="noreferrer">Solscan ↗</a>
+            <a href="/transparency/#component-xFaucetReserve">Transparency →</a>
+          </div>
+          <div class="destWho">Held by <a href="https://x.com/WinLewToken" target="_blank" rel="noreferrer">𝕏 @WinLewToken</a> — the X giveaway host account</div>
+        </div>
         <div class="presetRow" data-presets>
           <button class="presetBtn" type="button" data-amount="100000">100K</button>
           <button class="presetBtn" type="button" data-amount="1000000">1M</button>
@@ -166,7 +240,11 @@
         <div class="customRow">
           <input type="number" min="1" step="1" placeholder="Custom amount" data-custom-amount />
         </div>
-        <button class="btn primary contributeBtn" type="button" data-contribute>Contribute</button>
+        <div class="btnRow">
+          <button class="btn primary contributeBtn" type="button" data-contribute>Contribute</button>
+          <button class="btn manualBtn" type="button" data-manual-toggle>Manually send</button>
+        </div>
+        <div class="manualPanel" data-manual-panel hidden></div>
         <div class="statusLine" data-status></div>
       </div>
     </div>

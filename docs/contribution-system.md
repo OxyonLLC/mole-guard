@@ -59,6 +59,46 @@ These live inside `web.js`'s `TRANSPARENCY_COMPONENTS` closure (not a module-lev
 `contributions.js` carries its own small copy in `CONTRIBUTION_CAUSES` — if those addresses ever
 change, both places need updating.
 
+### On-page display (2026-07-19)
+
+Each cause card on `/contribute/` shows its destination directly (`.destWallet` block): the
+`.sol` names, the truncated raw address with a copy button, a Solscan link, and a deep link to
+that wallet's `/transparency/` component entry. Every `.sol` name was verified to resolve
+on-chain to the exact address before being published (Bonfida SNS resolver, checked
+2026-07-19):
+
+- `dev.winlew.sol` and `lewsales.sol` → Dev
+- `diglew.sol` → Faucet (Discord + web)
+- `winlew.sol` → X Faucet
+- `burn.winlew.sol` → Burn
+
+If a `.sol` domain is ever transferred or re-pointed, the page copy goes stale silently —
+re-verify resolution before trusting these names anywhere new.
+
+Each card also names WHO holds the wallet, with links (added same day, per the owner's Discord
+`!wallet`/`!devwallet`/`!xwallet` bot commands which publish the same associations): Dev →
+[@LewSales](https://x.com/LewSales); Faucet → the faucet bot's own Discord account (user ID
+`1465588126515990692`) + the server invite; Burn → `/burn/` + [@LetEveryOneWin](https://x.com/LetEveryOneWin);
+X Faucet → [@WinLewToken](https://x.com/WinLewToken).
+
+## Manual send + signature claim (2026-07-19)
+
+Every cause card has a **"Manually send"** button next to Contribute, expanding a panel with:
+the full destination address and WinLEW mint (both copyable), a `solana:<address>?spl-token=<mint>`
+deep link for mobile wallet apps, and a signature-paste box ("Verify & claim").
+
+The claim posts the pasted signature to the **existing** `/api/contribute/confirm` — no new
+backend. That endpoint was already provenance-agnostic: it re-fetches the transaction from RPC
+and checks (1) the session's verified wallet is a signer, (2) the destination + mint token-balance
+delta is positive (amount read from the chain, never the client), (3) the signature isn't already
+recorded. A transfer built by the user's own wallet Send screen passes identically to one built
+by `buildContributionTransaction()`, so this path adds zero new trust surface.
+
+Why it exists: genuine transparency (users never have to approve a dApp transaction to
+contribute), and it also happens to be unaffected by the Phantom domain false-positive above —
+a wallet-native send involves no dApp request for Phantom to evaluate. Client error codes from
+confirm are mapped to human text in `app.js`'s `CONFIRM_ERROR_TEXT`.
+
 ## External growth actions (2026-07-19) — link-out + review queue, not verified transfers
 
 Locking, vesting, staking, and adding liquidity (Jupiter Lock, Streamflow Token Lock/Vesting/
