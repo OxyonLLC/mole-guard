@@ -52,6 +52,14 @@
     .value{font-size:38px;font-weight:950;margin-top:14px;line-height:1.08}
     .muted{color:var(--muted)}
     .list,.stack{display:flex;flex-direction:column;gap:12px}
+    /* Long reward/activity lists scroll inside their own card instead of
+       stretching the whole page — capped near the "By game" card's natural
+       height so the 3-column row stays level. gameSummary gets the same cap
+       so it can never become the new tallest column if games multiply. */
+    #historyList,#recentActivityList,#quizRecent,#gameSummary{max-height:440px;overflow-y:auto;padding-right:6px;scrollbar-width:thin;scrollbar-color:rgba(214,168,102,.4) transparent}
+    #historyList::-webkit-scrollbar,#recentActivityList::-webkit-scrollbar,#quizRecent::-webkit-scrollbar,#gameSummary::-webkit-scrollbar{width:8px}
+    #historyList::-webkit-scrollbar-thumb,#recentActivityList::-webkit-scrollbar-thumb,#quizRecent::-webkit-scrollbar-thumb,#gameSummary::-webkit-scrollbar-thumb{background:rgba(214,168,102,.35);border-radius:99px}
+    #historyList::-webkit-scrollbar-track,#recentActivityList::-webkit-scrollbar-track,#quizRecent::-webkit-scrollbar-track,#gameSummary::-webkit-scrollbar-track{background:transparent}
     .row{display:flex;justify-content:space-between;gap:12px;padding:14px;border:1px solid var(--line);border-radius:16px;background:rgba(0,0,0,.18)}
     .field{display:flex;flex-direction:column;gap:8px}
     .field input,.field textarea{width:100%;padding:12px 14px;border-radius:14px;border:1px solid var(--line);background:rgba(255,255,255,.06);color:var(--text);font:inherit}
