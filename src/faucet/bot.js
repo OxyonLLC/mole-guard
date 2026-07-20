@@ -14,13 +14,14 @@ import { TwitterApi } from 'twitter-api-v2';
 import * as splTokenPkg from '@solana/spl-token';
 import { resolve, reverseLookup, getPrimaryDomain } from '@bonfida/spl-name-service';
 import { fetchGeckoTerminalPrice, POOL_ID as GECKO_POOL_ID } from './gecko.js';
+import { fetchCoinGeckoPrices, formatUsdPrice, changeArrow } from './tokenPrices.js';
 import { fetchDexScreenerPrice, POOL_ID as DEXSCREENER_POOL_ID } from './dexscreener.js';
 import { fetchPumpFunPrice, POOL_ID as PUMPFUN_POOL_ID } from './pumpfun.js';
 import { fetchRaydiumPrice, POOL_ID as RAYDIUM_POOL_ID } from './raydium.js';
 import { fetchSolScanPrice, POOL_ID as SOLSCAN_POOL_ID } from './solscan.js';
 import { fetchBestPrice } from './priceTracker.js';
 import { Connection, PublicKey, Keypair } from '@solana/web3.js';
-import { buildHelpOverview, buildCommandsCatalog, buildModHelp, buildNavigationMessage } from '../shared/command-inventory.js';
+import { buildHelpOverview, buildCommandsCatalog, buildModHelp, buildNavigationMessage, buildWebsiteLinks } from '../shared/command-inventory.js';
 import { initFaucetStorage, loadManagedJson, writeManagedJson } from './storage.js';
 import { claimFaucet } from './service.js';
 import { getStatusForUser, getStatusForWallet, migrateLegacyV2IfNeeded } from './claimStore.js';
@@ -41,6 +42,9 @@ const {
   TWITTER_BEARER_TOKEN,
   VOICE_CHANNEL_ID,
   PRICE_CHANNEL_ID,
+  SOL_PRICE_CHANNEL_ID,
+  XYO_PRICE_CHANNEL_ID,
+  XL1_PRICE_CHANNEL_ID,
   BOT_KEYPAIR_PATH,
   VOICE_WEBHOOK_URL,
   PRICE_WEBHOOK_URL,
@@ -76,6 +80,9 @@ const optionalChecks = [
   ['ANNOUNCEMENT_WEBHOOK_URL', ANNOUNCEMENT_WEBHOOK_URL],
   ['VOICE_CHANNEL_ID', VOICE_CHANNEL_ID],
   ['PRICE_CHANNEL_ID', PRICE_CHANNEL_ID],
+  ['SOL_PRICE_CHANNEL_ID', SOL_PRICE_CHANNEL_ID],
+  ['XYO_PRICE_CHANNEL_ID', XYO_PRICE_CHANNEL_ID],
+  ['XL1_PRICE_CHANNEL_ID', XL1_PRICE_CHANNEL_ID],
   ['COMMAND_PREFIX', COMMAND_PREFIX || '!'],
   ['DRIP_AMOUNT', DRIP_AMOUNT],
   ['MOD_IDS', MOD_IDS],
@@ -1269,7 +1276,16 @@ client.on('messageCreate', async (message) => {
         break;
       }
       case 'website': {
-        await message.reply('🖥️ Visit our official site:\n<http://WinLEW.xyZ>');
+        await message.reply(`🖥️ Visit our official site: <https://winlew.co>\nFor every page, run \`${PREFIX}pages\`.`);
+        break;
+      }
+      case 'pages':
+      case 'sitemap':
+      case 'site':
+      case 'webpages':
+      case 'allpages':
+      case 'winlewpages': {
+        await replyInChunks(message, buildWebsiteLinks());
         break;
       }
       case 'rpc': {
@@ -1475,6 +1491,48 @@ function loadLastTweetId() {
         console.error('Price rename error:', e);
       }
     });
+
+  // Sibling-token price voice-channels (SOL / XYO / XL1). Each is optional —
+  // set its *_PRICE_CHANNEL_ID env to enable. Prices come from CoinGecko in a
+  // single call (the $WinLEW channels above use the on-chain fetchBestPrice()
+  // instead, since it isn't on a public price index). Renames are per-channel,
+  // so they don't share Discord's per-channel rename rate limit with each other.
+  const EXTRA_PRICE_CHANNELS = [
+    { label: 'SOL', emoji: '💲', geckoId: 'solana', channelId: SOL_PRICE_CHANNEL_ID },
+    { label: 'XYO', emoji: '💲', geckoId: 'xyo-network', channelId: XYO_PRICE_CHANNEL_ID },
+    { label: 'XL1', emoji: '💲', geckoId: 'xl1', channelId: XL1_PRICE_CHANNEL_ID },
+  ].filter((t) => t.channelId);
+
+  if (EXTRA_PRICE_CHANNELS.length) {
+    cron.schedule('6 * * * *', async () => {
+      let prices;
+      try {
+        prices = await fetchCoinGeckoPrices(EXTRA_PRICE_CHANNELS.map((t) => t.geckoId));
+      } catch (e) {
+        console.error('[CRON] CoinGecko price fetch failed:', e?.message || e);
+        return;
+      }
+      for (const token of EXTRA_PRICE_CHANNELS) {
+        const p = prices[token.geckoId];
+        if (!p) {
+          console.error(`[CRON] No CoinGecko price for ${token.label} (${token.geckoId})`);
+          continue;
+        }
+        try {
+          const channel = await client.channels.fetch(token.channelId);
+          if (!channel || typeof channel.isVoiceBased !== 'function' || !channel.isVoiceBased()) {
+            console.error(`[CRON] ${token.label}_PRICE_CHANNEL_ID is not a voice channel or not found!`);
+            continue;
+          }
+          const name = `${token.emoji} ${token.label}: $${formatUsdPrice(p.usd)} ${changeArrow(p.change24h)} ${Math.abs(Number(p.change24h) || 0).toFixed(2)}%`;
+          await channel.setName(name);
+          console.log(`[CRON] Voice channel renamed to: ${name}`);
+        } catch (e) {
+          console.error(`[CRON] Failed to rename ${token.label} channel:`, e?.message || e);
+        }
+      }
+    });
+  }
 
   client.login(DISCORD_BOT_TOKEN);
 })();

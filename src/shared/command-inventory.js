@@ -58,6 +58,7 @@ const PREFIX_GROUPS = [
       { primary: 'geckoterminal', usage: 'geckoterminal', description: 'Open GeckoTerminal.' },
       { primary: 'cmc', usage: 'cmc', description: 'Open CoinMarketCap DexScan.' },
       { primary: 'website', usage: 'website', description: 'Open the official website.' },
+      { primary: 'pages', aliases: ['sitemap', 'site', 'webpages', 'allpages'], usage: 'pages', description: 'List every winlew.co page (faucet, quiz, transparency, etc.).' },
       { primary: 'rugcheck', usage: 'rugcheck', description: 'Open RugCheck.' },
       { primary: 'rpc', aliases: ['rpcstatus', 'endpoint'], usage: 'rpc', description: 'Show the active Solana RPC endpoint safely.' },
       { primary: 'wallet', usage: 'wallet', description: 'Show the public faucet wallet.' },
@@ -223,6 +224,49 @@ export function buildNavigationMessage({ prefix = '!' } = {}) {
   lines.push('**Watchdog / Ops**');
   lines.push(`• ${WATCHDOG_NOTES[0]}`);
   return lines.join('\n').trim();
+}
+
+// Every first-party winlew.co page, grouped so a Discord user can grab any of
+// them without leaving chat. URLs are wrapped in <…> to suppress 20 embeds.
+// Base URL defaults to the canonical winlew.co (env WEBSITE_BASE_URL overrides).
+export function buildWebsiteLinks({ baseUrl = (process.env.WEBSITE_BASE_URL || 'https://winlew.co') } = {}) {
+  const b = String(baseUrl).replace(/\/+$/, '');
+  const u = (p) => `<${b}${p}>`;
+  return [
+    `🌐 **All $WinLEW website pages** — ${b}`,
+    '',
+    '**🎮 Play & Earn**',
+    `• Faucet — ${u('/faucet/')}`,
+    `• Quiz — ${u('/quiz/')}`,
+    `• The Mole Hub (games) — ${u('/mole-hub/')}`,
+    `• Leaderboards — ${u('/leaderboards/')}`,
+    `• Contribute — ${u('/contribute/')}`,
+    '',
+    '**🔍 Transparency & Token**',
+    `• Transparency Center — ${u('/transparency/')}`,
+    `• Burn Center — ${u('/burn/')}`,
+    `• Governance — ${u('/governance/')}`,
+    '',
+    '**🪪 Your Account**',
+    `• Verify wallet — ${u('/verify/')}`,
+    `• Dashboard — ${u('/verify/profile.html')}`,
+    '',
+    '**📄 Learn & Explore**',
+    `• Whitepaper — ${u('/whitepaper/')}`,
+    `• Roadmap — ${u('/roadmap/')}`,
+    `• Modules — ${u('/modules/')}`,
+    `• Sponsors & Partners — ${u('/partners/')}`,
+    `• Events — ${u('/events/')}`,
+    `• About — ${u('/about/')}`,
+    '',
+    '**🤖 Bots & Policies**',
+    `• Discord Bots — ${u('/discord-bots/')}`,
+    `• Policies & Legal — ${u('/policies/')}`,
+    `• Health / Status — ${u('/health/')}`,
+    `• WinLEW Forge (maintainers) — ${u('/winlew-forge/')}`,
+    '',
+    `🏠 Home — ${u('/')}`,
+  ].join('\n').trim();
 }
 
 export function buildModHelp({ prefix = '!' } = {}) {
