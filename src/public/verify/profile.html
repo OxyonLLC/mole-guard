@@ -77,6 +77,15 @@
     .povGauge{height:7px;border-radius:99px;background:rgba(255,255,255,.10);overflow:hidden;margin-top:12px}
     .povGaugeFill{height:100%;width:0;border-radius:99px;background:linear-gradient(90deg,#e7c18f,#d6a866);transition:width .5s ease}
     .povGaugeLabel{font-size:11px;color:var(--muted);margin-top:7px}
+    /* PoV breakdown rows with inline sub-score bars (2026-07-19) — each
+       component tinted to match its stat tile (quiz purple, faucet teal,
+       games blue, verification green). Populated by renderProofOfValue(). */
+    .povRow{padding:10px 0;border-bottom:1px solid rgba(255,255,255,.08)}
+    .povRow:last-child{border-bottom:none}
+    .povRowTop{display:flex;justify-content:space-between;gap:12px;font-size:13.5px;margin-bottom:8px;align-items:baseline}
+    .povRowVal{font-weight:900;color:var(--text)}
+    .povBar{height:6px;border-radius:99px;background:rgba(255,255,255,.10);overflow:hidden}
+    .povBarFill{height:100%;width:0;border-radius:99px;transition:width .5s ease}
     .muted{color:var(--muted)}
     .list,.stack{display:flex;flex-direction:column;gap:12px}
     /* Long reward/activity lists scroll inside their own card instead of

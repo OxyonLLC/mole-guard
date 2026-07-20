@@ -631,6 +631,15 @@ const POV_COMPONENT_LABELS = {
   verification: "Wallet verification",
 };
 
+// Per-component accent for the inline sub-score bars — matches the stat-tile
+// colour language (quiz purple, faucet teal, games blue, verification green).
+const POV_COMPONENT_COLORS = {
+  quiz: "#c9a2ff",
+  faucet: "#4fd6c0",
+  games: "#6aa8ff",
+  verification: "#55f0a5",
+};
+
 // Mirrors the tier floors in src/mole/proofOfValue.js (TIERS, v2.4). Used only
 // to draw the informational within-tier progress gauge on the PoV tile — the
 // authoritative score/tier always come from the server payload.
@@ -681,10 +690,15 @@ function renderProofOfValue(pov = {}) {
   if (breakdownHost) {
     const rows = Object.keys(POV_COMPONENT_LABELS).map((key) => {
       const part = breakdown[key] || {};
+      const sub = Math.max(0, Math.min(100, Math.round(part.subScore || 0)));
+      const color = POV_COMPONENT_COLORS[key] || "var(--brand)";
       return `
-        <div class="kv">
-          <div class="muted">${esc(POV_COMPONENT_LABELS[key])}</div>
-          <div>${fmt(Math.round(part.subScore || 0))} / 100</div>
+        <div class="povRow">
+          <div class="povRowTop">
+            <span class="muted">${esc(POV_COMPONENT_LABELS[key])}</span>
+            <span class="povRowVal">${fmt(sub)} / 100</span>
+          </div>
+          <div class="povBar"><div class="povBarFill" style="width:${sub}%;background:${color};"></div></div>
         </div>
       `;
     }).join("");
