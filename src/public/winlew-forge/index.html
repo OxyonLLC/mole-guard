@@ -143,7 +143,7 @@
       </div>
       <div class="card heroRight">
         <img src="/images/mole-dirt-hero.png" alt="WinLEW Forge hero art" style="display:block;width:100%;max-width:360px;height:auto;margin:0 auto 14px;border-radius:18px;border:1px solid rgba(255,255,255,.12)" />
-        <div class="status warn">This is a working Forge foundation: OpenAI and Anthropic routing are wired for use when API keys are present. Image generation and Web3 reward helpers are scaffolded as the next layer.</div>
+        <div class="status warn">🚧 The Forge is in active development. This is a preview of the workspace — the AI routing backend isn't connected yet, so "Run selected brain" doesn't return live responses. Image generation and Web3 reward helpers come later.</div>
       </div>
     </section>
 
@@ -152,7 +152,7 @@
       <div class="card panel">
         <div class="moduleHeader">
           <h3>Brain Selector</h3>
-          <span class="tag">AI Router live</span>
+          <span class="tag">In development</span>
         </div>
         <div class="stack">
           <div class="field">
@@ -202,7 +202,7 @@
           <h3>Output panel</h3>
           <span class="tag">Provider response</span>
         </div>
-        <div id="forgeStatus" class="status warn">Choose a brain and run a prompt. Responses will appear here when your API keys are configured.</div>
+        <div id="forgeStatus" class="status warn">Preview only — the Forge AI backend isn't connected yet. Live responses will appear here once it's wired up.</div>
         <div id="forgeMeta" class="muted" style="margin-top:10px;">No request sent yet.</div>
         <div id="forgeResponse" class="response" style="margin-top:12px;">The Forge response panel is ready.</div>
       </div>
@@ -300,10 +300,10 @@
         metaEl.textContent = `${data.result.provider} • ${data.result.model}`;
         responseEl.textContent = data.result.content || 'No content returned.';
       } catch (error) {
-        statusEl.className = 'status bad';
-        statusEl.textContent = 'Forge request failed.';
-        metaEl.textContent = 'Check your API keys and provider settings.';
-        responseEl.textContent = error.message || 'Unknown error.';
+        statusEl.className = 'status warn';
+        statusEl.textContent = 'Not connected yet.';
+        metaEl.textContent = 'The Forge AI backend isn’t wired up yet — this workspace is a preview.';
+        responseEl.textContent = 'Coming soon.';
       }
     });
   </script>
