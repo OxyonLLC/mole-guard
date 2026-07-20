@@ -665,6 +665,174 @@ const SPONSOR_POOLS = {
         "xyo",
         "architecture"
       ]
+    },
+    {
+      "q": "In XYO, an Origin Chain is best described as…",
+      "choices": [
+        "A chronological chain of a device's Bound Witnesses",
+        "A bridge between two separate blockchains",
+        "A staking pool for Geotokens",
+        "A mining-difficulty adjustment"
+      ],
+      "answerIndex": 0,
+      "tags": [
+        "xyo",
+        "architecture"
+      ]
+    },
+    {
+      "q": "XY Find It, XYO's earliest consumer product, was best known for…",
+      "choices": [
+        "Running a decentralized exchange",
+        "Bluetooth item-finding beacons",
+        "Minting NFTs",
+        "Hosting its own Layer-1 blockchain"
+      ],
+      "answerIndex": 1,
+      "tags": [
+        "xyo",
+        "history"
+      ]
+    },
+    {
+      "q": "The COIN app rewards everyday users mainly for…",
+      "choices": [
+        "Providing liquidity on a DEX",
+        "Operating validator nodes",
+        "Collecting geospatial data through participation",
+        "Auditing smart contracts"
+      ],
+      "answerIndex": 2,
+      "tags": [
+        "xyo",
+        "products"
+      ]
+    },
+    {
+      "q": "In XYO World, Geotokens primarily represent…",
+      "choices": [
+        "Gas fees paid to miners",
+        "Wrapped Bitcoin",
+        "Governance-only voting shares",
+        "Ownership of geographic areas"
+      ],
+      "answerIndex": 3,
+      "tags": [
+        "xyo",
+        "tokens"
+      ]
+    },
+    {
+      "q": "A central aim of the XYO network is to turn real-world observations into…",
+      "choices": [
+        "Verifiable evidence",
+        "Advertising revenue",
+        "Proof-of-work hashes",
+        "A national currency"
+      ],
+      "answerIndex": 0,
+      "tags": [
+        "xyo",
+        "concepts"
+      ]
+    },
+    {
+      "q": "XL1 is best described as…",
+      "choices": [
+        "A Bluetooth tracking beacon",
+        "XYO's Layer-One chain for the proof-infrastructure era",
+        "A centralized customer database",
+        "A social media network"
+      ],
+      "answerIndex": 1,
+      "tags": [
+        "xyo",
+        "xl1"
+      ]
+    },
+    {
+      "q": "In XYO, Sentinels are the components that…",
+      "choices": [
+        "Answer questions from stored data",
+        "Store Bound Witnesses long-term",
+        "Create observations from the real world",
+        "Relay data between other nodes"
+      ],
+      "answerIndex": 2,
+      "tags": [
+        "xyo",
+        "roles"
+      ]
+    },
+    {
+      "q": "Which of these best reflects XYO's more recent 'proof infrastructure' direction?",
+      "choices": [
+        "XY Find It beacons",
+        "The original geomining COIN app",
+        "SentinelX hardware finders",
+        "XL1 with smart contracts and modern SDKs"
+      ],
+      "answerIndex": 3,
+      "tags": [
+        "xyo",
+        "xl1"
+      ]
+    },
+    {
+      "q": "In the modern XYO SDK, every 'payload' (its fundamental data unit) must include a…",
+      "choices": [
+        "schema field identifying its type",
+        "private signing key",
+        "USD price quote",
+        "gas limit"
+      ],
+      "answerIndex": 0,
+      "tags": [
+        "xyo",
+        "dev"
+      ]
+    },
+    {
+      "q": "SentinelX, in XYO's history, was a…",
+      "choices": [
+        "Stablecoin",
+        "Hardware device used to contribute observations",
+        "Governance DAO",
+        "Block explorer"
+      ],
+      "answerIndex": 1,
+      "tags": [
+        "xyo",
+        "history"
+      ]
+    },
+    {
+      "q": "XYO's 'Explore' product is, today, primarily focused on…",
+      "choices": [
+        "Bluetooth item tags",
+        "Geomining rewards",
+        "XL1",
+        "Fiat on-ramps"
+      ],
+      "answerIndex": 2,
+      "tags": [
+        "xyo",
+        "products"
+      ]
+    },
+    {
+      "q": "Why does XYO link Bound Witnesses together into Origin Chains?",
+      "choices": [
+        "To mine tokens faster",
+        "To lower Bluetooth power use",
+        "To push ads to nearby users",
+        "To build a tamper-evident history of evidence"
+      ],
+      "answerIndex": 3,
+      "tags": [
+        "xyo",
+        "concepts"
+      ]
     }
   ],
   "winlew": [
