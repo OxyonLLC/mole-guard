@@ -30,6 +30,7 @@ const PAGES = [
   { path: '/transparency/', label: 'Transparency Center' },
   { path: '/burn/', label: 'Burn Center' },
   { path: '/partners/', label: 'Sponsors & Partners' },
+  { path: '/xyo/', label: 'XYO Community Ecosystem' },
   { path: '/events/', label: 'Community Events' },
   { path: '/governance/', label: 'Governance' },
   { path: '/governance/proposal/?id=gov-launch-2026', label: 'Governance proposal detail (Launch record)' },

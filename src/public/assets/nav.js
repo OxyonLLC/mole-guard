@@ -178,6 +178,14 @@
       { id: 'transparency', label: 'Transparency', path: '/transparency/' },
       { id: 'about', label: 'About', path: ABOUT_PATH },
     ],
+    xyo: [
+      { id: 'home', label: 'Home', path: '/' },
+      { id: 'xyo', label: 'XYO', path: '/xyo/' },
+      { id: 'whitepaper', label: 'Whitepaper', path: '/whitepaper/' },
+      { id: 'transparency', label: 'Transparency', path: '/transparency/' },
+      { id: 'partners', label: 'Partners', path: '/partners/' },
+      { id: 'about', label: 'About', path: ABOUT_PATH },
+    ],
   };
 
   const PAGE_CONFIGS = [
@@ -393,6 +401,16 @@
       accentRgb: '214,168,102',
       accentText: '#f0c989',
       icon: { type: 'glyph', value: '🤝', alt: 'WinLEW sponsors icon' },
+    },
+    {
+      match: ['/xyo/'],
+      nav: NAV_SETS.xyo,
+      active: 'xyo',
+      metric: 'wallet',
+      subtitle: 'XYO • BUILD • BELIEVE',
+      accentRgb: '46,204,113',
+      accentText: '#7ee6a8',
+      icon: { type: 'glyph', value: '🧭', alt: 'WinLEW XYO ecosystem icon' },
     },
     {
       match: ['/discord-bots/'],
