@@ -26,8 +26,10 @@ WinLEW's features were not planned in a single design document and then built in
 7. **Web Platform** — the same faucet and quiz mechanics, rebuilt as first-party website pages (`/faucet/`, `/quiz/`) sharing the exact same cooldowns, points, and eligibility rules as their Discord counterparts, so a claim or a quiz answer counts the same regardless of where it happened.
 8. **Dashboard** — a single unified dashboard now exists at [/verify/profile.html](/verify/profile.html): wallet identity, verification, live holdings, Proof of Value, quiz, faucet, and game activity in one place, reusing the same shared authentication as everywhere else on the site rather than a second login. See §11.
 9. **Proof of Value** — the philosophy that ties all of the above together: rewards should track participation, consistency, and contribution — not wallet size. A Proof of Value engine is live: a single 0–100 score, balanced across Quiz, Faucet, Games, and Wallet Verification with a small streak bonus, shown on the Dashboard alongside real-data milestones and a weekly activity summary. See §11.
+10. **Governance** — a live, on-chain-eligibility proposal-voting system ([/governance/](/governance/)). Verified holders above a WinLEW threshold vote on community proposals; eligibility is checked against live on-chain balances using the same wallet-verification layer as the rest of the platform, and every vote is recorded transparently. See §13.
+11. **Contributions** — a real, on-chain way to give back ([/contribute/](/contribute/)): send $WinLEW to the Dev, Faucet, X Faucet, or Burn reserve directly from your own wallet. Each contribution is independently re-verified on-chain before it's recorded and ranks you on a public Clout leaderboard.
 
-This whitepaper is being published at a point where the great majority of the above is live and working: the Transparency Center (§5) is public, and the unified dashboard and Proof of Value engine described above are both live. What remains unbuilt is the broader quests/seasonal-ladder/skill-bracket layer described in the Roadmap (§13) — genuinely locked, not yet started.
+This whitepaper is being published at a point where the great majority of the above is live and working: the Transparency Center (§5) is public, and the unified dashboard, Proof of Value engine, Governance, and Contributions described above are all live. What remains unbuilt is the broader quests/seasonal-ladder/skill-bracket layer described in the Roadmap (§13) — genuinely locked, not yet started.
 
 ## 3. Tokenomics
 
@@ -74,19 +76,20 @@ WinLEW is not held in one wallet. Earlier drafts of this document described a si
 | **Liquidity** (Raydium pool `5nTz6…92Lx`) | Lets anyone buy or sell $WinLEW on-chain, no centralized order book | Standard Raydium CPMM pool |
 | **50M Token Lock** | Long-term supply lock | Jupiter Lock — vests 10M/year, Apr 25 2025 → Apr 24 2030 |
 | **15M Team Lock** | Team allocation, locked rather than liquid at launch | Jupiter Lock — vests 7.5M/year, Mar 1 2025 → Mar 1 2027 |
-| **Streamflow Lock** | Additional supply under vesting | Streamflow on-chain vesting contract, ~22M locked |
-| **Burn Wallet** (`EX5nx…aZ74`) | Permanent removal of supply | Standard wallet — tokens sent here are irrecoverable (§4) |
-| **Faucet Reserve (Web)** (`GFxz4…EhAp`, `winlew.sol`) | Funds daily website faucet claims (§6) | Standard wallet |
-| **Discord Faucet Reserve** (`FcEtZ…PPjE`, `diglew.sol`) | Funds rewards distributed through the Discord Faucet Bot — a separate reserve from the website faucet, documented independently. Currently also the signer that pays out quiz and game rewards. | Standard wallet |
+| **Streamflow Lock (22M)** | Additional supply under vesting | Streamflow on-chain vesting contract — full cliff unlock, 0% until Oct 29 2035; ~22.07M locked |
+| **Streamflow Lock (7M)** | A second, separate supply lock | Streamflow on-chain vesting contract — full cliff unlock, 0% until Oct 29 2030; ~7.01M locked |
+| **Burn Wallet** (`EX5nx…aZ74`, `burn.winlew.sol`) | Permanent removal of supply | Standard wallet — tokens sent here are irrecoverable (§4) |
+| **X (Twitter) Faucet Reserve** (`GFxz4…EhAp`, `winlew.sol`) | Funds the separate X/Twitter faucet program run via @WinLewToken — *not* the website faucet | Standard wallet |
+| **Discord & Web Faucet Reserve** (`FcEtZ…PPjE`, `diglew.sol`) | Funds rewards distributed through *both* the Discord Faucet Bot and the website faucet (§6) — they share one treasury keypair, not two separate reserves. Currently also the signer that pays out quiz and game rewards. | Standard wallet |
 | **Developer Reserve** (`D6d5b…FRkZ`) | Development and ecosystem funding | Standard wallet |
 
-Every address above was independently verified against Solana mainnet (two RPC providers) before being published here or on the Transparency Center — including confirming each lock's actual on-chain balance matches its stated amount (the 50M and 15M locks resolve to token accounts holding exactly 50,000,000 and 15,000,000 $WinLEW respectively; the Streamflow contract resolves to ~22.07M).
+Every address above was independently verified against Solana mainnet (two RPC providers) before being published here or on the Transparency Center — including confirming each lock's actual on-chain balance matches its stated amount (the 50M and 15M locks resolve to token accounts holding exactly 50,000,000 and 15,000,000 $WinLEW respectively; the two Streamflow contracts resolve to ~22.07M and ~7.01M, ~29.08M combined).
 
 **Public accountability.** The point of documenting all of this by address, not just by category, is that none of it has to be taken on faith. Every row in the table above links to Solscan on the Transparency Center; anyone can independently confirm balances, lock schedules, and transaction history themselves.
 
 **On historical figures.** The tokenomics graphic communicated at launch represents the original allocation and is preserved as historical documentation rather than edited retroactively (§3, §13). Allocations have evolved since — the components above reflect the current, real state. Where the two differ, this document says so rather than quietly reconciling them.
 
-A separate 90-day Raydium liquidity farm ran historically (March–June 2025) — LP providers staked WinLEW/SOL LP tokens to share a scheduled WinLEW reward pool on top of ordinary trading fees. That program has ended; it is documented as historical, not currently active, at [Sponsors & Partners](/partners/), alongside the project's community-partnership history.
+Two separate 90-day Raydium liquidity farms ran historically and back-to-back (the first March–June 2025, the second June 16 → September 14 2025) — LP providers staked WinLEW/SOL LP tokens to share a scheduled WinLEW reward pool on top of ordinary trading fees. Both programs have ended; they are documented as historical, not currently active, at [Sponsors & Partners](/partners/), alongside the project's community-partnership history.
 
 ## 6. Faucet
 
@@ -151,7 +154,7 @@ WinLEW's public roadmap (visible at [winlew.co/#roadmap](https://winlew.co/#what
 |---|---|---|
 | **Phase 1 — Foundation & Tokenomics** | Core site, link hub, live market stats, verified contract/pool references | **Live** |
 | **Phase 2 — Core Infrastructure / Proof of Value Engine** | Contribution-signal tracking, unified Proof of Value score, transparency logs, unified Dashboard | **Live** |
-| **Phase 3 — Engagement & Mechanism Rollout** | Games & Trivia Layer (**live**); milestone/streak/weekly-activity visibility (**live**); seasonal ladders, skill brackets (**locked / staged rollout**) | **Partially live** |
+| **Phase 3 — Engagement & Mechanism Rollout** | Games & Trivia Layer (**live**); on-chain Governance proposal voting (**live**, [/governance/](/governance/)); on-chain Contributions & Clout leaderboard (**live**, [/contribute/](/contribute/)); milestone/streak/weekly-activity visibility (**live**); seasonal ladders, skill brackets (**locked / staged rollout**) | **Partially live** |
 | **Phase 4 — Expansion & Sustainability** | Utility Expansion (automation, integrations); Community Ops (events, coordination tooling) | **Coming soon** |
 
 Separately, this document and the accompanying engineering work track three additional near-term milestones that don't change token mechanics but materially affect the platform experience:
