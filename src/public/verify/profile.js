@@ -710,12 +710,19 @@ function renderProofOfValue(pov = {}) {
 
   if (weightsHost) {
     const weights = pov.weights || {};
-    weightsHost.innerHTML = Object.keys(POV_COMPONENT_LABELS).map((key) => `
-      <div class="kv">
-        <div class="muted">${esc(POV_COMPONENT_LABELS[key])}</div>
-        <div>${Math.round((weights[key] || 0) * 100)}%</div>
-      </div>
-    `).join("");
+    weightsHost.innerHTML = Object.keys(POV_COMPONENT_LABELS).map((key) => {
+      const pct = Math.max(0, Math.min(100, Math.round((weights[key] || 0) * 100)));
+      const color = POV_COMPONENT_COLORS[key] || "var(--brand)";
+      return `
+        <div class="povRow">
+          <div class="povRowTop">
+            <span class="muted">${esc(POV_COMPONENT_LABELS[key])}</span>
+            <span class="povRowVal">${pct}%</span>
+          </div>
+          <div class="povBar"><div class="povBarFill" style="width:${pct}%;background:${color};"></div></div>
+        </div>
+      `;
+    }).join("");
   }
 }
 
