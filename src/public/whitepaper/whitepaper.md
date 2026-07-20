@@ -56,6 +56,21 @@ $WinLEW moves through the ecosystem in a few ways:
 - **Burn wallet** — tokens permanently removed from supply, discussed in §4.
 - **Reward payouts** — a day-to-day operational wallet (separate from the locked treasury) funds faucet claims, quiz cycle payouts, and daily game-winnings batches. This wallet is the signer the bot uses to actually send tokens; it is deliberately kept out of the reach of the public web process (see §10, Security).
 
+### Original launch allocation (historical)
+
+At launch, the project communicated an intended allocation through a community tokenomics graphic. It was shared explicitly as an approximate, illustrative breakdown — *"not 100% accurate, but at least an attempt"* — and is preserved here as historical context, **not** as a current, verified statement of holdings. Allocations have evolved since; the live, on-chain, independently-verifiable components are in §5 and at the [Transparency Center](/transparency/).
+
+| Segment (as communicated at launch) | Share |
+|---|---|
+| Community / Utility allocation (≈700,000,000 $WinLEW) | ~70% |
+| Locked liquidity | ~10% |
+| Burn reserve (long-term 100M target — see §4) | ~10% |
+| Faucet reserve | ~5% |
+| Dev & partnerships (incl. 2BRZ, the first partner — 1% sent) | ~5% |
+| Treasury reserve | ~5% |
+
+**On the figures.** As drawn, the launch graphic's segments add to roughly 105%, not a clean 100% — a reflection of its own stated approximate nature, not a precise ledger. It is reproduced here as intent and history rather than silently "corrected." For the actual current state of every liquidity, lock, and reserve component — read live from Solana, address by address — see §5 and the [Transparency Center](/transparency/).
+
 ## 4. Burn History
 
 WinLEW's original tokenomics set aside a **10% burn allocation**, with a long-term goal of permanently burning **100,000,000 $WinLEW** total. Full live status, verified burn events, and progress toward that goal now live at the dedicated **[Burn Center](/burn/)** — this section is a summary, not the canonical source.
