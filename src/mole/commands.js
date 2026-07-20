@@ -2,6 +2,7 @@ import pkg from "discord.js";
 const { SlashCommandBuilder, ActionRowBuilder, ButtonBuilder, ButtonStyle } = pkg;
 
 import { getConfig } from "./config.js";
+import { createSession } from "./sessions.js";
 
 function rolesFromFlags(flags = {}) {
   const roles = ["Verified Wallet"];
@@ -17,6 +18,21 @@ function getGamingHubUrl(cfg) {
   // Existing deployments may still carry the previous value in an untracked
   // .env file. Migrate that value in memory so a git pull is enough.
   return String(configured).replace(/\/gaming-hub\/?$/i, "/mole-hub/");
+}
+
+function buildSessionLinkedGamingHubUrl(cfg, discordUserId) {
+  const url = new URL(getGamingHubUrl(cfg));
+  const session = createSession(discordUserId, cfg.DISCORD_ACTIVITY_SESSION_TTL_SEC);
+  url.searchParams.set("platform", "discord");
+  url.searchParams.set("discord_activity", "1");
+  url.searchParams.set("session", session);
+  url.searchParams.set("app", "mole");
+  return { url: url.toString(), sessionTtlSec: cfg.DISCORD_ACTIVITY_SESSION_TTL_SEC };
+}
+
+function formatSessionWindow(ttlSec) {
+  const hours = Math.max(1, Math.round(Number(ttlSec || 0) / 3600));
+  return hours === 1 ? "about 1 hour" : `about ${hours} hours`;
 }
 
 async function apiJson(url, body) {
@@ -89,20 +105,41 @@ export const commandData = [
 export async function handleGame(interaction) {
   const cfg = getConfig();
   const sub = interaction.options.getSubcommand();
-  const gamingHubUrl = getGamingHubUrl(cfg);
+  const linkedHub = buildSessionLinkedGamingHubUrl(cfg, interaction.user.id);
 
   if (sub === "hub") {
+    if (cfg.DISCORD_ACTIVITY_ENABLED) {
+      const row = new ActionRowBuilder().addComponents(
+        new ButtonBuilder()
+          .setStyle(ButtonStyle.Link)
+          .setLabel("Open Browser Fallback")
+          .setURL(linkedHub.url),
+      );
+
+      await interaction.launchActivity();
+      return interaction.followUp({
+        ephemeral: true,
+        content:
+          `🎮 Discord Activity launched.
+` +
+          `Mole Hub now mints its own Discord rewards session inside the Activity, so WinLEW claims can attach automatically when the Activity opens.
+` +
+          `If the embedded launch has trouble on this client, the fallback button below opens the same hub in your browser with a rewards session pre-attached for ${formatSessionWindow(linkedHub.sessionTtlSec)}.`,
+        components: [row],
+      });
+    }
+
     const row = new ActionRowBuilder().addComponents(
-      new ButtonBuilder().setStyle(ButtonStyle.Link).setLabel("Open Gaming Hub").setURL(gamingHubUrl)
+      new ButtonBuilder().setStyle(ButtonStyle.Link).setLabel("Open Gaming Hub").setURL(linkedHub.url)
     );
 
     return interaction.editReply({
       content:
         `🎮 WinLEW Gaming Hub is ready.
 ` +
-        `Destination: ${gamingHubUrl}
+        `Destination: ${linkedHub.url}
 ` +
-        `This is the website-side play space for DigLEW, Pac-Mole, and future browser games.`,
+        `This link already carries your Discord-linked rewards session for DigLEW, Pac-Mole, and the other Mole Hub games.`,
       components: [row],
     });
   }

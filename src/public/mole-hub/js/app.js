@@ -22,6 +22,26 @@ async function readHubApiJson(response, fallback = 'api_request_failed') {
   return data || {};
 }
 
+function detectRuntimeMode() {
+  try {
+    const url = new URL(window.location.href);
+    const discordFlag = ['discord', '1', 'true', 'activity'].includes(String(url.searchParams.get('platform') || '').trim().toLowerCase())
+      || ['1', 'true', 'yes', 'on'].includes(String(url.searchParams.get('discord_activity') || '').trim().toLowerCase())
+      || ['1', 'true', 'yes', 'on'].includes(String(url.searchParams.get('activity') || '').trim().toLowerCase());
+    return {
+      platform: discordFlag ? 'discord' : 'web',
+      rewardMode: discordFlag ? 'deterministic' : 'random',
+      isDiscordActivity: discordFlag,
+    };
+  } catch {
+    return { platform: 'web', rewardMode: 'random', isDiscordActivity: false };
+  }
+}
+
+const RuntimeMode = detectRuntimeMode();
+document.documentElement.dataset.platform = RuntimeMode.platform;
+document.documentElement.dataset.rewardMode = RuntimeMode.rewardMode;
+
 function resolveCatalogImage(src) {
   if (!src || typeof src !== 'string') return src;
   if (!src.endsWith('.svg')) return src;
@@ -490,6 +510,23 @@ async function refreshWalletVerification() {
 const HubGuestKey = 'winlew.hub.guest';
 const HubReconciledKey = 'winlew.hub.reconciled';
 
+function initDiscordModeNotice() {
+  const notice = document.getElementById('discordModeNotice');
+  const text = document.getElementById('discordModeText');
+  if (!notice || !text || !RuntimeMode.isDiscordActivity) return;
+  text.textContent = 'Discord mode is active. Connecting your Discord rewards session and using deterministic payouts for Activity-safe WinLEW claims.';
+  notice.classList.remove('hidden');
+}
+
+function setDiscordModeNotice(message, verified = false) {
+  const notice = document.getElementById('discordModeNotice');
+  const text = document.getElementById('discordModeText');
+  if (!notice || !text || !RuntimeMode.isDiscordActivity) return;
+  text.textContent = String(message || '');
+  notice.classList.remove('hidden');
+  notice.classList.toggle('verified', !!verified);
+}
+
 function getGuestId() {
   let g = localStorage.getItem(HubGuestKey);
   if (!g || !/^[a-zA-Z0-9_-]{8,64}$/.test(g)) {
@@ -537,10 +574,15 @@ async function syncServerWallet() {
 
 async function postRewardClaim(payload) {
   const auth = getAuthContext();
+  const meta = {
+    ...(payload?.meta && typeof payload.meta === 'object' ? payload.meta : {}),
+    surface: RuntimeMode.platform,
+    rewardMode: RuntimeMode.rewardMode,
+  };
   // Identified → session; anonymous → guest id (still recorded + validated).
   const body = auth.session
-    ? { session: auth.session, app: auth.app, ...payload }
-    : { guestId: getGuestId(), ...payload };
+    ? { session: auth.session, app: auth.app, ...payload, meta }
+    : { guestId: getGuestId(), ...payload, meta };
   try {
     const res = await hubApiFetch('/api/rewards/claim', {
       method: 'POST',
@@ -578,6 +620,45 @@ async function reconcileGuest() {
   } catch (error) {
     console.warn('[reconcile] failed:', error);
   }
+}
+
+function applyDiscordActivitySession(detail = {}) {
+  if (!detail || !detail.session) return;
+  localStorage.setItem(AuthKeys.session, detail.session);
+  localStorage.setItem(AuthKeys.app, detail.app || 'mole');
+  if (detail?.verification?.wallet) {
+    localStorage.setItem(AuthKeys.wallet, detail.verification.wallet);
+    localStorage.setItem(HubWalletKey, detail.verification.wallet);
+    setWalletConnectedUi(detail.verification.wallet);
+  } else {
+    setWalletConnectedUi(localStorage.getItem(AuthKeys.wallet) || localStorage.getItem(HubWalletKey) || 'connected');
+  }
+  if (detail.verification) setWalletVerificationUi(detail.verification, detail.warning || '');
+  setDiscordModeNotice(
+    detail?.verification?.verified
+      ? 'Discord mode is active. Rewards are connected to your verified WinLEW profile, and deterministic Activity payouts are enabled.'
+      : 'Discord mode is active. Your Discord rewards session is connected. Deterministic Activity payouts are enabled; verify your wallet on Discord to unlock token payouts if needed.',
+    !!detail?.verification?.verified,
+  );
+  updateGuestNudge();
+  void reconcileGuest();
+  void syncServerWallet();
+}
+
+function initDiscordActivityAuth() {
+  if (!RuntimeMode.isDiscordActivity) return;
+  const bridge = window.WinLEWDiscordActivity;
+  if (bridge?.state?.status === 'ready' && bridge.state.session) {
+    applyDiscordActivitySession(bridge.state);
+  }
+  window.addEventListener('winlew:discord-activity-ready', (event) => {
+    applyDiscordActivitySession(event.detail || {});
+  });
+  window.addEventListener('winlew:discord-activity-error', (event) => {
+    const detail = event.detail || {};
+    console.warn('[discord-activity] failed:', detail.error || detail);
+    setDiscordModeNotice('Discord mode is active, but the automatic Discord rewards handshake failed. You can still play; claims will fall back until the session reconnects.');
+  });
 }
 
 // ── Wallet connect (web identity) ────────────────────────────────────────
@@ -810,6 +891,12 @@ function showRewardOverlay({ title, badge = 'Reward reveal', text, boxes = [], o
   });
 }
 function buildRewardBoxes() {
+  if (RuntimeMode.rewardMode === 'deterministic') {
+    return [{
+      multiplier: 1,
+      label: '🎯 Claim Discord Reward'
+    }];
+  }
   const multipliers = [0.5, 1, 1.5, 2].sort(() => Math.random() - 0.5);
   return multipliers.map((multiplier, index) => ({
     multiplier,
@@ -1443,6 +1530,8 @@ let grubdrop = createGameInstance('grubdrop', 'grubdrop');
 
 renderHubBoards();
 renderWalletDisplays();
+initDiscordModeNotice();
+initDiscordActivityAuth();
 // Wallet connect (web identity) + restore the durable winnings total from the server.
 initWalletConnect();
 void syncServerWallet();

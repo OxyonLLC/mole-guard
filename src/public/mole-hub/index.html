@@ -53,6 +53,9 @@
       <span>🎮 Playing as guest — your winnings are <strong>saved</strong>. Connect your wallet to link them to your account &amp; cash out.</span>
       <button id="guestNudgeBtn" class="pill" type="button">Connect wallet</button>
     </div>
+    <div id="discordModeNotice" class="wallet-verification-notice hidden" role="status" aria-live="polite">
+      <span id="discordModeText"></span>
+    </div>
     <main>
       <section id="hubView" class="view active">
         <section class="catalog-shell">
@@ -458,6 +461,7 @@
 
 
   <script defer src="/assets/wallet-auth.js"></script>
+  <script type="module" src="./js/discord-activity.js?v=2026-07-20-activity-auth"></script>
   <script defer src="./js/games/diglew.js?v=v51-instant-reward"></script>
   <script defer src="./js/games/pac-mole.js?v=v51-instant-reward"></script>
   <script defer src="./js/games/root-glide.js?v=v51-instant-reward"></script>

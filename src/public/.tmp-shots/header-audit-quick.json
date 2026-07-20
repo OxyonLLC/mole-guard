@@ -1,0 +1,3194 @@
+{
+  "generatedAt": "2026-07-19T05:35:37.054Z",
+  "chrome": "C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe",
+  "port": 8137,
+  "publicRoot": "C:\\Users\\Lando\\Documents\\Projects\\2027\\WinLEW\\WinLEW-2027\\Mole-Guard\\src\\public",
+  "routes": [
+    "/about/",
+    "/",
+    "/burn/",
+    "/discord-bots/",
+    "/events/",
+    "/faucet/",
+    "/governance/",
+    "/governance/proposal/",
+    "/governance/submit/",
+    "/health/",
+    "/leaderboards/",
+    "/modules/",
+    "/mole-hub/",
+    "/partners/",
+    "/quiz/",
+    "/roadmap/",
+    "/transparency/",
+    "/verify/",
+    "/verify/profile.html",
+    "/whitepaper/",
+    "/winlew-forge/"
+  ],
+  "widths": [
+    1440,
+    1024,
+    390
+  ],
+  "zooms": [
+    1,
+    1.5
+  ],
+  "checks": [
+    {
+      "route": "/about/",
+      "width": 1440,
+      "height": 900,
+      "zoom": 1,
+      "issues": [
+        "missing_nav",
+        "brand_hidden",
+        "active_links_undefined",
+        "missing_dashboard",
+        "missing_wallet",
+        "missing_menu"
+      ],
+      "result": {
+        "route": "/about/",
+        "width": 1440,
+        "height": 900,
+        "zoom": 1,
+        "error": "[248:25772:0718/233540.889:ERROR:google_apis\\gcm\\engine\\registration_request.cc:291] Registration response error message: DEPRECATED_ENDPOINT\r\nCreated TensorFlow Lite XNNPACK delegate for CPU.\r\n"
+      }
+    },
+    {
+      "route": "/about/",
+      "width": 1024,
+      "height": 900,
+      "zoom": 1,
+      "issues": [
+        "missing_nav",
+        "brand_hidden",
+        "active_links_undefined",
+        "missing_dashboard",
+        "missing_wallet",
+        "missing_menu"
+      ],
+      "result": {
+        "route": "/about/",
+        "width": 1024,
+        "height": 900,
+        "zoom": 1,
+        "error": "[20900:26520:0718/233555.575:ERROR:google_apis\\gcm\\engine\\registration_request.cc:291] Registration response error message: DEPRECATED_ENDPOINT\r\n"
+      }
+    },
+    {
+      "route": "/about/",
+      "width": 390,
+      "height": 844,
+      "zoom": 1,
+      "issues": [
+        "missing_nav",
+        "brand_hidden",
+        "active_links_undefined",
+        "missing_dashboard",
+        "missing_wallet",
+        "missing_menu"
+      ],
+      "result": {
+        "route": "/about/",
+        "width": 390,
+        "height": 844,
+        "zoom": 1,
+        "error": "[500:24968:0718/233610.676:ERROR:google_apis\\gcm\\engine\\registration_request.cc:291] Registration response error message: DEPRECATED_ENDPOINT\r\nCreated TensorFlow Lite XNNPACK delegate for CPU.\r\n"
+      }
+    },
+    {
+      "route": "/",
+      "width": 1440,
+      "height": 900,
+      "zoom": 1,
+      "issues": [
+        "missing_nav",
+        "brand_hidden",
+        "active_links_undefined",
+        "missing_dashboard",
+        "missing_wallet",
+        "missing_menu"
+      ],
+      "result": {
+        "route": "/",
+        "width": 1440,
+        "height": 900,
+        "zoom": 1,
+        "error": "[22808:23492:0718/233626.194:ERROR:google_apis\\gcm\\engine\\registration_request.cc:291] Registration response error message: DEPRECATED_ENDPOINT\r\nCreated TensorFlow Lite XNNPACK delegate for CPU.\r\n"
+      }
+    },
+    {
+      "route": "/",
+      "width": 1024,
+      "height": 900,
+      "zoom": 1,
+      "issues": [
+        "missing_nav",
+        "brand_hidden",
+        "active_links_undefined",
+        "missing_dashboard",
+        "missing_wallet",
+        "missing_menu"
+      ],
+      "result": {
+        "route": "/",
+        "width": 1024,
+        "height": 900,
+        "zoom": 1,
+        "error": "[25508:26208:0718/233641.078:ERROR:google_apis\\gcm\\engine\\registration_request.cc:291] Registration response error message: DEPRECATED_ENDPOINT\r\nCreated TensorFlow Lite XNNPACK delegate for CPU.\r\n"
+      }
+    },
+    {
+      "route": "/",
+      "width": 390,
+      "height": 844,
+      "zoom": 1,
+      "issues": [
+        "missing_nav",
+        "brand_hidden",
+        "active_links_undefined",
+        "missing_dashboard",
+        "missing_wallet",
+        "missing_menu"
+      ],
+      "result": {
+        "route": "/",
+        "width": 390,
+        "height": 844,
+        "zoom": 1,
+        "error": "[26096:6304:0718/233656.614:ERROR:google_apis\\gcm\\engine\\registration_request.cc:291] Registration response error message: DEPRECATED_ENDPOINT\r\n"
+      }
+    },
+    {
+      "route": "/burn/",
+      "width": 1440,
+      "height": 900,
+      "zoom": 1,
+      "issues": [
+        "missing_nav",
+        "brand_hidden",
+        "active_links_undefined",
+        "missing_dashboard",
+        "missing_wallet",
+        "missing_menu"
+      ],
+      "result": {
+        "route": "/burn/",
+        "width": 1440,
+        "height": 900,
+        "zoom": 1,
+        "error": "[23640:21384:0718/233711.211:ERROR:google_apis\\gcm\\engine\\registration_request.cc:291] Registration response error message: DEPRECATED_ENDPOINT\r\nCreated TensorFlow Lite XNNPACK delegate for CPU.\r\n"
+      }
+    },
+    {
+      "route": "/burn/",
+      "width": 1024,
+      "height": 900,
+      "zoom": 1,
+      "issues": [
+        "missing_nav",
+        "brand_hidden",
+        "active_links_undefined",
+        "missing_dashboard",
+        "missing_wallet",
+        "missing_menu"
+      ],
+      "result": {
+        "route": "/burn/",
+        "width": 1024,
+        "height": 900,
+        "zoom": 1,
+        "error": "[5932:3716:0718/233726.493:ERROR:google_apis\\gcm\\engine\\registration_request.cc:291] Registration response error message: DEPRECATED_ENDPOINT\r\nCreated TensorFlow Lite XNNPACK delegate for CPU.\r\n"
+      }
+    },
+    {
+      "route": "/burn/",
+      "width": 390,
+      "height": 844,
+      "zoom": 1,
+      "issues": [
+        "missing_nav",
+        "brand_hidden",
+        "active_links_undefined",
+        "missing_dashboard",
+        "missing_wallet",
+        "missing_menu"
+      ],
+      "result": {
+        "route": "/burn/",
+        "width": 390,
+        "height": 844,
+        "zoom": 1,
+        "error": "[26320:9272:0718/233741.630:ERROR:google_apis\\gcm\\engine\\registration_request.cc:291] Registration response error message: DEPRECATED_ENDPOINT\r\nCreated TensorFlow Lite XNNPACK delegate for CPU.\r\n"
+      }
+    },
+    {
+      "route": "/discord-bots/",
+      "width": 1440,
+      "height": 900,
+      "zoom": 1,
+      "issues": [
+        "missing_nav",
+        "brand_hidden",
+        "active_links_undefined",
+        "missing_dashboard",
+        "missing_wallet",
+        "missing_menu"
+      ],
+      "result": {
+        "route": "/discord-bots/",
+        "width": 1440,
+        "height": 900,
+        "zoom": 1,
+        "error": "[17540:18852:0718/233756.889:ERROR:google_apis\\gcm\\engine\\registration_request.cc:291] Registration response error message: DEPRECATED_ENDPOINT\r\n"
+      }
+    },
+    {
+      "route": "/discord-bots/",
+      "width": 1024,
+      "height": 900,
+      "zoom": 1,
+      "issues": [
+        "missing_nav",
+        "brand_hidden",
+        "active_links_undefined",
+        "missing_dashboard",
+        "missing_wallet",
+        "missing_menu"
+      ],
+      "result": {
+        "route": "/discord-bots/",
+        "width": 1024,
+        "height": 900,
+        "zoom": 1,
+        "error": "[26568:22332:0718/233811.932:ERROR:google_apis\\gcm\\engine\\registration_request.cc:291] Registration response error message: DEPRECATED_ENDPOINT\r\nCreated TensorFlow Lite XNNPACK delegate for CPU.\r\n"
+      }
+    },
+    {
+      "route": "/discord-bots/",
+      "width": 390,
+      "height": 844,
+      "zoom": 1,
+      "issues": [
+        "missing_nav",
+        "brand_hidden",
+        "active_links_undefined",
+        "missing_dashboard",
+        "missing_wallet",
+        "missing_menu"
+      ],
+      "result": {
+        "route": "/discord-bots/",
+        "width": 390,
+        "height": 844,
+        "zoom": 1,
+        "error": "[18632:22228:0718/233827.431:ERROR:google_apis\\gcm\\engine\\registration_request.cc:291] Registration response error message: DEPRECATED_ENDPOINT\r\n"
+      }
+    },
+    {
+      "route": "/events/",
+      "width": 1440,
+      "height": 900,
+      "zoom": 1,
+      "issues": [
+        "missing_nav",
+        "brand_hidden",
+        "active_links_undefined",
+        "missing_dashboard",
+        "missing_wallet",
+        "missing_menu"
+      ],
+      "result": {
+        "route": "/events/",
+        "width": 1440,
+        "height": 900,
+        "zoom": 1,
+        "error": "[24296:23268:0718/233842.323:ERROR:google_apis\\gcm\\engine\\registration_request.cc:291] Registration response error message: DEPRECATED_ENDPOINT\r\nCreated TensorFlow Lite XNNPACK delegate for CPU.\r\n"
+      }
+    },
+    {
+      "route": "/events/",
+      "width": 1024,
+      "height": 900,
+      "zoom": 1,
+      "issues": [
+        "missing_nav",
+        "brand_hidden",
+        "active_links_undefined",
+        "missing_dashboard",
+        "missing_wallet",
+        "missing_menu"
+      ],
+      "result": {
+        "route": "/events/",
+        "width": 1024,
+        "height": 900,
+        "zoom": 1,
+        "error": "[23988:21064:0718/233857.525:ERROR:google_apis\\gcm\\engine\\registration_request.cc:291] Registration response error message: DEPRECATED_ENDPOINT\r\n[23988:21064:0718/233857.784:ERROR:google_apis\\gcm\\engine\\mcs_client.cc:702]   Error code: 401  Error message: Authentication Failed: wrong_secret\r\n[23988:21064:0718/233857.784:ERROR:google_apis\\gcm\\engine\\mcs_client.cc:704] Failed to log in to GCM, resetting connection.\r\nCreated TensorFlow Lite XNNPACK delegate for CPU.\r\n"
+      }
+    },
+    {
+      "route": "/events/",
+      "width": 390,
+      "height": 844,
+      "zoom": 1,
+      "issues": [
+        "missing_nav",
+        "brand_hidden",
+        "active_links_undefined",
+        "missing_dashboard",
+        "missing_wallet",
+        "missing_menu"
+      ],
+      "result": {
+        "route": "/events/",
+        "width": 390,
+        "height": 844,
+        "zoom": 1,
+        "error": "[24444:12196:0718/233912.587:ERROR:google_apis\\gcm\\engine\\registration_request.cc:291] Registration response error message: DEPRECATED_ENDPOINT\r\nCreated TensorFlow Lite XNNPACK delegate for CPU.\r\n"
+      }
+    },
+    {
+      "route": "/faucet/",
+      "width": 1440,
+      "height": 900,
+      "zoom": 1,
+      "issues": [
+        "missing_nav",
+        "brand_hidden",
+        "active_links_undefined",
+        "missing_dashboard",
+        "missing_wallet",
+        "missing_menu"
+      ],
+      "result": {
+        "route": "/faucet/",
+        "width": 1440,
+        "height": 900,
+        "zoom": 1,
+        "error": "[20460:4668:0718/233928.037:ERROR:google_apis\\gcm\\engine\\registration_request.cc:291] Registration response error message: DEPRECATED_ENDPOINT\r\n"
+      }
+    },
+    {
+      "route": "/faucet/",
+      "width": 1024,
+      "height": 900,
+      "zoom": 1,
+      "issues": [
+        "missing_nav",
+        "brand_hidden",
+        "active_links_undefined",
+        "missing_dashboard",
+        "missing_wallet",
+        "missing_menu"
+      ],
+      "result": {
+        "route": "/faucet/",
+        "width": 1024,
+        "height": 900,
+        "zoom": 1,
+        "error": "[25672:21824:0718/233942.897:ERROR:google_apis\\gcm\\engine\\registration_request.cc:291] Registration response error message: DEPRECATED_ENDPOINT\r\nCreated TensorFlow Lite XNNPACK delegate for CPU.\r\n"
+      }
+    },
+    {
+      "route": "/faucet/",
+      "width": 390,
+      "height": 844,
+      "zoom": 1,
+      "issues": [
+        "missing_nav",
+        "brand_hidden",
+        "active_links_undefined",
+        "missing_dashboard",
+        "missing_wallet",
+        "missing_menu"
+      ],
+      "result": {
+        "route": "/faucet/",
+        "width": 390,
+        "height": 844,
+        "zoom": 1,
+        "error": "[22684:23760:0718/233958.310:ERROR:google_apis\\gcm\\engine\\registration_request.cc:291] Registration response error message: DEPRECATED_ENDPOINT\r\nCreated TensorFlow Lite XNNPACK delegate for CPU.\r\n"
+      }
+    },
+    {
+      "route": "/governance/",
+      "width": 1440,
+      "height": 900,
+      "zoom": 1,
+      "issues": [
+        "missing_nav",
+        "brand_hidden",
+        "active_links_undefined",
+        "missing_dashboard",
+        "missing_wallet",
+        "missing_menu"
+      ],
+      "result": {
+        "route": "/governance/",
+        "width": 1440,
+        "height": 900,
+        "zoom": 1,
+        "error": "[20032:22280:0718/234013.355:ERROR:google_apis\\gcm\\engine\\registration_request.cc:291] Registration response error message: DEPRECATED_ENDPOINT\r\nCreated TensorFlow Lite XNNPACK delegate for CPU.\r\n"
+      }
+    },
+    {
+      "route": "/governance/",
+      "width": 1024,
+      "height": 900,
+      "zoom": 1,
+      "issues": [
+        "missing_nav",
+        "brand_hidden",
+        "active_links_undefined",
+        "missing_dashboard",
+        "missing_wallet",
+        "missing_menu"
+      ],
+      "result": {
+        "route": "/governance/",
+        "width": 1024,
+        "height": 900,
+        "zoom": 1,
+        "error": "[21908:11136:0718/234028.457:ERROR:google_apis\\gcm\\engine\\registration_request.cc:291] Registration response error message: DEPRECATED_ENDPOINT\r\n"
+      }
+    },
+    {
+      "route": "/governance/",
+      "width": 390,
+      "height": 844,
+      "zoom": 1,
+      "issues": [
+        "missing_nav",
+        "brand_hidden",
+        "active_links_undefined",
+        "missing_dashboard",
+        "missing_wallet",
+        "missing_menu"
+      ],
+      "result": {
+        "route": "/governance/",
+        "width": 390,
+        "height": 844,
+        "zoom": 1,
+        "error": "[23584:8132:0718/234043.879:ERROR:google_apis\\gcm\\engine\\registration_request.cc:291] Registration response error message: DEPRECATED_ENDPOINT\r\nCreated TensorFlow Lite XNNPACK delegate for CPU.\r\n"
+      }
+    },
+    {
+      "route": "/governance/proposal/",
+      "width": 1440,
+      "height": 900,
+      "zoom": 1,
+      "issues": [
+        "missing_nav",
+        "brand_hidden",
+        "active_links_undefined",
+        "missing_dashboard",
+        "missing_wallet",
+        "missing_menu"
+      ],
+      "result": {
+        "route": "/governance/proposal/",
+        "width": 1440,
+        "height": 900,
+        "zoom": 1,
+        "error": "[6724:23020:0718/234059.434:ERROR:google_apis\\gcm\\engine\\registration_request.cc:291] Registration response error message: DEPRECATED_ENDPOINT\r\n"
+      }
+    },
+    {
+      "route": "/governance/proposal/",
+      "width": 1024,
+      "height": 900,
+      "zoom": 1,
+      "issues": [
+        "missing_nav",
+        "brand_hidden",
+        "active_links_undefined",
+        "missing_dashboard",
+        "missing_wallet",
+        "missing_menu"
+      ],
+      "result": {
+        "route": "/governance/proposal/",
+        "width": 1024,
+        "height": 900,
+        "zoom": 1,
+        "error": "[5800:23740:0718/234115.354:ERROR:google_apis\\gcm\\engine\\registration_request.cc:291] Registration response error message: DEPRECATED_ENDPOINT\r\n"
+      }
+    },
+    {
+      "route": "/governance/proposal/",
+      "width": 390,
+      "height": 844,
+      "zoom": 1,
+      "issues": [
+        "missing_nav",
+        "brand_hidden",
+        "active_links_undefined",
+        "missing_dashboard",
+        "missing_wallet",
+        "missing_menu"
+      ],
+      "result": {
+        "route": "/governance/proposal/",
+        "width": 390,
+        "height": 844,
+        "zoom": 1,
+        "error": "[10164:25520:0718/234130.037:ERROR:google_apis\\gcm\\engine\\registration_request.cc:291] Registration response error message: DEPRECATED_ENDPOINT\r\n"
+      }
+    },
+    {
+      "route": "/governance/submit/",
+      "width": 1440,
+      "height": 900,
+      "zoom": 1,
+      "issues": [
+        "missing_nav",
+        "brand_hidden",
+        "active_links_undefined",
+        "missing_dashboard",
+        "missing_wallet",
+        "missing_menu"
+      ],
+      "result": {
+        "route": "/governance/submit/",
+        "width": 1440,
+        "height": 900,
+        "zoom": 1,
+        "error": "[11408:13092:0718/234144.719:ERROR:google_apis\\gcm\\engine\\registration_request.cc:291] Registration response error message: DEPRECATED_ENDPOINT\r\n[11408:13092:0718/234144.966:ERROR:google_apis\\gcm\\engine\\mcs_client.cc:702]   Error code: 401  Error message: Authentication Failed: wrong_secret\r\n[11408:13092:0718/234144.966:ERROR:google_apis\\gcm\\engine\\mcs_client.cc:704] Failed to log in to GCM, resetting connection.\r\nCreated TensorFlow Lite XNNPACK delegate for CPU.\r\n"
+      }
+    },
+    {
+      "route": "/governance/submit/",
+      "width": 1024,
+      "height": 900,
+      "zoom": 1,
+      "issues": [
+        "missing_nav",
+        "brand_hidden",
+        "active_links_undefined",
+        "missing_dashboard",
+        "missing_wallet",
+        "missing_menu"
+      ],
+      "result": {
+        "route": "/governance/submit/",
+        "width": 1024,
+        "height": 900,
+        "zoom": 1,
+        "error": "[25252:16960:0718/234159.812:ERROR:google_apis\\gcm\\engine\\registration_request.cc:291] Registration response error message: DEPRECATED_ENDPOINT\r\n"
+      }
+    },
+    {
+      "route": "/governance/submit/",
+      "width": 390,
+      "height": 844,
+      "zoom": 1,
+      "issues": [
+        "missing_nav",
+        "brand_hidden",
+        "active_links_undefined",
+        "missing_dashboard",
+        "missing_wallet",
+        "missing_menu"
+      ],
+      "result": {
+        "route": "/governance/submit/",
+        "width": 390,
+        "height": 844,
+        "zoom": 1,
+        "error": "[26488:18648:0718/234215.554:ERROR:google_apis\\gcm\\engine\\registration_request.cc:291] Registration response error message: DEPRECATED_ENDPOINT\r\n"
+      }
+    },
+    {
+      "route": "/health/",
+      "width": 1440,
+      "height": 900,
+      "zoom": 1,
+      "issues": [
+        "missing_nav",
+        "brand_hidden",
+        "active_links_undefined",
+        "missing_dashboard",
+        "missing_wallet",
+        "missing_menu"
+      ],
+      "result": {
+        "route": "/health/",
+        "width": 1440,
+        "height": 900,
+        "zoom": 1,
+        "error": "[22080:23064:0718/234230.633:ERROR:google_apis\\gcm\\engine\\registration_request.cc:291] Registration response error message: DEPRECATED_ENDPOINT\r\nCreated TensorFlow Lite XNNPACK delegate for CPU.\r\n"
+      }
+    },
+    {
+      "route": "/health/",
+      "width": 1024,
+      "height": 900,
+      "zoom": 1,
+      "issues": [
+        "missing_nav",
+        "brand_hidden",
+        "active_links_undefined",
+        "missing_dashboard",
+        "missing_wallet",
+        "missing_menu"
+      ],
+      "result": {
+        "route": "/health/",
+        "width": 1024,
+        "height": 900,
+        "zoom": 1,
+        "error": "[6156:25420:0718/234245.745:ERROR:google_apis\\gcm\\engine\\registration_request.cc:291] Registration response error message: DEPRECATED_ENDPOINT\r\nCreated TensorFlow Lite XNNPACK delegate for CPU.\r\n"
+      }
+    },
+    {
+      "route": "/health/",
+      "width": 390,
+      "height": 844,
+      "zoom": 1,
+      "issues": [
+        "missing_nav",
+        "brand_hidden",
+        "active_links_undefined",
+        "missing_dashboard",
+        "missing_wallet",
+        "missing_menu"
+      ],
+      "result": {
+        "route": "/health/",
+        "width": 390,
+        "height": 844,
+        "zoom": 1,
+        "error": "[23416:23952:0718/234300.975:ERROR:google_apis\\gcm\\engine\\registration_request.cc:291] Registration response error message: DEPRECATED_ENDPOINT\r\nCreated TensorFlow Lite XNNPACK delegate for CPU.\r\n"
+      }
+    },
+    {
+      "route": "/leaderboards/",
+      "width": 1440,
+      "height": 900,
+      "zoom": 1,
+      "issues": [
+        "missing_nav",
+        "brand_hidden",
+        "active_links_undefined",
+        "missing_dashboard",
+        "missing_wallet",
+        "missing_menu"
+      ],
+      "result": {
+        "route": "/leaderboards/",
+        "width": 1440,
+        "height": 900,
+        "zoom": 1,
+        "error": "[24992:25908:0718/234317.612:ERROR:google_apis\\gcm\\engine\\registration_request.cc:291] Registration response error message: DEPRECATED_ENDPOINT\r\nCreated TensorFlow Lite XNNPACK delegate for CPU.\r\n"
+      }
+    },
+    {
+      "route": "/leaderboards/",
+      "width": 1024,
+      "height": 900,
+      "zoom": 1,
+      "issues": [
+        "missing_nav",
+        "brand_hidden",
+        "active_links_undefined",
+        "missing_dashboard",
+        "missing_wallet",
+        "missing_menu"
+      ],
+      "result": {
+        "route": "/leaderboards/",
+        "width": 1024,
+        "height": 900,
+        "zoom": 1,
+        "error": "[26336:11696:0718/234331.556:ERROR:google_apis\\gcm\\engine\\registration_request.cc:291] Registration response error message: DEPRECATED_ENDPOINT\r\nCreated TensorFlow Lite XNNPACK delegate for CPU.\r\n"
+      }
+    },
+    {
+      "route": "/leaderboards/",
+      "width": 390,
+      "height": 844,
+      "zoom": 1,
+      "issues": [
+        "missing_nav",
+        "brand_hidden",
+        "active_links_undefined",
+        "missing_dashboard",
+        "missing_wallet",
+        "missing_menu"
+      ],
+      "result": {
+        "route": "/leaderboards/",
+        "width": 390,
+        "height": 844,
+        "zoom": 1,
+        "error": "[24864:23628:0718/234347.083:ERROR:google_apis\\gcm\\engine\\registration_request.cc:291] Registration response error message: DEPRECATED_ENDPOINT\r\n"
+      }
+    },
+    {
+      "route": "/modules/",
+      "width": 1440,
+      "height": 900,
+      "zoom": 1,
+      "issues": [
+        "missing_nav",
+        "brand_hidden",
+        "active_links_undefined",
+        "missing_dashboard",
+        "missing_wallet",
+        "missing_menu"
+      ],
+      "result": {
+        "route": "/modules/",
+        "width": 1440,
+        "height": 900,
+        "zoom": 1,
+        "error": "[25804:14524:0718/234402.709:ERROR:google_apis\\gcm\\engine\\registration_request.cc:291] Registration response error message: DEPRECATED_ENDPOINT\r\n"
+      }
+    },
+    {
+      "route": "/modules/",
+      "width": 1024,
+      "height": 900,
+      "zoom": 1,
+      "issues": [
+        "missing_nav",
+        "brand_hidden",
+        "active_links_undefined",
+        "missing_dashboard",
+        "missing_wallet",
+        "missing_menu"
+      ],
+      "result": {
+        "route": "/modules/",
+        "width": 1024,
+        "height": 900,
+        "zoom": 1,
+        "error": "[15364:22284:0718/234417.516:ERROR:google_apis\\gcm\\engine\\registration_request.cc:291] Registration response error message: DEPRECATED_ENDPOINT\r\n"
+      }
+    },
+    {
+      "route": "/modules/",
+      "width": 390,
+      "height": 844,
+      "zoom": 1,
+      "issues": [
+        "missing_nav",
+        "brand_hidden",
+        "active_links_undefined",
+        "missing_dashboard",
+        "missing_wallet",
+        "missing_menu"
+      ],
+      "result": {
+        "route": "/modules/",
+        "width": 390,
+        "height": 844,
+        "zoom": 1,
+        "error": "[26080:26564:0718/234432.634:ERROR:google_apis\\gcm\\engine\\registration_request.cc:291] Registration response error message: DEPRECATED_ENDPOINT\r\n"
+      }
+    },
+    {
+      "route": "/mole-hub/",
+      "width": 1440,
+      "height": 900,
+      "zoom": 1,
+      "issues": [
+        "missing_nav",
+        "brand_hidden",
+        "active_links_undefined",
+        "missing_dashboard",
+        "missing_wallet",
+        "missing_menu"
+      ],
+      "result": {
+        "route": "/mole-hub/",
+        "width": 1440,
+        "height": 900,
+        "zoom": 1,
+        "error": "[17852:23324:0718/234447.806:ERROR:google_apis\\gcm\\engine\\registration_request.cc:291] Registration response error message: DEPRECATED_ENDPOINT\r\n[17852:23324:0718/234448.066:ERROR:google_apis\\gcm\\engine\\mcs_client.cc:702]   Error code: 401  Error message: Authentication Failed: wrong_secret\r\n[17852:23324:0718/234448.066:ERROR:google_apis\\gcm\\engine\\mcs_client.cc:704] Failed to log in to GCM, resetting connection.\r\n"
+      }
+    },
+    {
+      "route": "/mole-hub/",
+      "width": 1024,
+      "height": 900,
+      "zoom": 1,
+      "issues": [
+        "missing_nav",
+        "brand_hidden",
+        "active_links_undefined",
+        "missing_dashboard",
+        "missing_wallet",
+        "missing_menu"
+      ],
+      "result": {
+        "route": "/mole-hub/",
+        "width": 1024,
+        "height": 900,
+        "zoom": 1,
+        "error": "[14888:22660:0718/234503.544:ERROR:google_apis\\gcm\\engine\\registration_request.cc:291] Registration response error message: DEPRECATED_ENDPOINT\r\n"
+      }
+    },
+    {
+      "route": "/mole-hub/",
+      "width": 390,
+      "height": 844,
+      "zoom": 1,
+      "issues": [
+        "missing_nav",
+        "brand_hidden",
+        "active_links_undefined",
+        "missing_dashboard",
+        "missing_wallet",
+        "missing_menu"
+      ],
+      "result": {
+        "route": "/mole-hub/",
+        "width": 390,
+        "height": 844,
+        "zoom": 1,
+        "error": "[15048:14248:0718/234518.112:ERROR:google_apis\\gcm\\engine\\registration_request.cc:291] Registration response error message: DEPRECATED_ENDPOINT\r\nCreated TensorFlow Lite XNNPACK delegate for CPU.\r\n"
+      }
+    },
+    {
+      "route": "/partners/",
+      "width": 1440,
+      "height": 900,
+      "zoom": 1,
+      "issues": [
+        "missing_nav",
+        "brand_hidden",
+        "active_links_undefined",
+        "missing_dashboard",
+        "missing_wallet",
+        "missing_menu"
+      ],
+      "result": {
+        "route": "/partners/",
+        "width": 1440,
+        "height": 900,
+        "zoom": 1,
+        "error": "[25664:18008:0718/234533.927:ERROR:google_apis\\gcm\\engine\\registration_request.cc:291] Registration response error message: DEPRECATED_ENDPOINT\r\nCreated TensorFlow Lite XNNPACK delegate for CPU.\r\n"
+      }
+    },
+    {
+      "route": "/partners/",
+      "width": 1024,
+      "height": 900,
+      "zoom": 1,
+      "issues": [
+        "missing_nav",
+        "brand_hidden",
+        "active_links_undefined",
+        "missing_dashboard",
+        "missing_wallet",
+        "missing_menu"
+      ],
+      "result": {
+        "route": "/partners/",
+        "width": 1024,
+        "height": 900,
+        "zoom": 1,
+        "error": "[23764:19984:0718/234548.857:ERROR:google_apis\\gcm\\engine\\registration_request.cc:291] Registration response error message: DEPRECATED_ENDPOINT\r\n[23764:19984:0718/234549.112:ERROR:google_apis\\gcm\\engine\\mcs_client.cc:702]   Error code: 401  Error message: Authentication Failed: wrong_secret\r\n[23764:19984:0718/234549.112:ERROR:google_apis\\gcm\\engine\\mcs_client.cc:704] Failed to log in to GCM, resetting connection.\r\nCreated TensorFlow Lite XNNPACK delegate for CPU.\r\n"
+      }
+    },
+    {
+      "route": "/partners/",
+      "width": 390,
+      "height": 844,
+      "zoom": 1,
+      "issues": [
+        "missing_nav",
+        "brand_hidden",
+        "active_links_undefined",
+        "missing_dashboard",
+        "missing_wallet",
+        "missing_menu"
+      ],
+      "result": {
+        "route": "/partners/",
+        "width": 390,
+        "height": 844,
+        "zoom": 1,
+        "error": "[26532:24152:0718/234603.815:ERROR:google_apis\\gcm\\engine\\registration_request.cc:291] Registration response error message: DEPRECATED_ENDPOINT\r\nCreated TensorFlow Lite XNNPACK delegate for CPU.\r\n"
+      }
+    },
+    {
+      "route": "/quiz/",
+      "width": 1440,
+      "height": 900,
+      "zoom": 1,
+      "issues": [
+        "missing_nav",
+        "brand_hidden",
+        "active_links_undefined",
+        "missing_dashboard",
+        "missing_wallet",
+        "missing_menu"
+      ],
+      "result": {
+        "route": "/quiz/",
+        "width": 1440,
+        "height": 900,
+        "zoom": 1,
+        "error": "[9688:20580:0718/234619.422:ERROR:google_apis\\gcm\\engine\\registration_request.cc:291] Registration response error message: DEPRECATED_ENDPOINT\r\nCreated TensorFlow Lite XNNPACK delegate for CPU.\r\n"
+      }
+    },
+    {
+      "route": "/quiz/",
+      "width": 1024,
+      "height": 900,
+      "zoom": 1,
+      "issues": [
+        "missing_nav",
+        "brand_hidden",
+        "active_links_undefined",
+        "missing_dashboard",
+        "missing_wallet",
+        "missing_menu"
+      ],
+      "result": {
+        "route": "/quiz/",
+        "width": 1024,
+        "height": 900,
+        "zoom": 1,
+        "error": "[24864:13688:0718/234634.073:ERROR:google_apis\\gcm\\engine\\registration_request.cc:291] Registration response error message: DEPRECATED_ENDPOINT\r\nCreated TensorFlow Lite XNNPACK delegate for CPU.\r\n"
+      }
+    },
+    {
+      "route": "/quiz/",
+      "width": 390,
+      "height": 844,
+      "zoom": 1,
+      "issues": [
+        "missing_nav",
+        "brand_hidden",
+        "active_links_undefined",
+        "missing_dashboard",
+        "missing_wallet",
+        "missing_menu"
+      ],
+      "result": {
+        "route": "/quiz/",
+        "width": 390,
+        "height": 844,
+        "zoom": 1,
+        "error": "[19896:14848:0718/234649.358:ERROR:google_apis\\gcm\\engine\\registration_request.cc:291] Registration response error message: DEPRECATED_ENDPOINT\r\nCreated TensorFlow Lite XNNPACK delegate for CPU.\r\n"
+      }
+    },
+    {
+      "route": "/roadmap/",
+      "width": 1440,
+      "height": 900,
+      "zoom": 1,
+      "issues": [
+        "missing_nav",
+        "brand_hidden",
+        "active_links_undefined",
+        "missing_dashboard",
+        "missing_wallet",
+        "missing_menu"
+      ],
+      "result": {
+        "route": "/roadmap/",
+        "width": 1440,
+        "height": 900,
+        "zoom": 1,
+        "error": "[6752:26228:0718/234705.734:ERROR:google_apis\\gcm\\engine\\registration_request.cc:291] Registration response error message: DEPRECATED_ENDPOINT\r\n"
+      }
+    },
+    {
+      "route": "/roadmap/",
+      "width": 1024,
+      "height": 900,
+      "zoom": 1,
+      "issues": [
+        "missing_nav",
+        "brand_hidden",
+        "active_links_undefined",
+        "missing_dashboard",
+        "missing_wallet",
+        "missing_menu"
+      ],
+      "result": {
+        "route": "/roadmap/",
+        "width": 1024,
+        "height": 900,
+        "zoom": 1,
+        "error": "[18312:25564:0718/234719.590:ERROR:google_apis\\gcm\\engine\\registration_request.cc:291] Registration response error message: DEPRECATED_ENDPOINT\r\n"
+      }
+    },
+    {
+      "route": "/roadmap/",
+      "width": 390,
+      "height": 844,
+      "zoom": 1,
+      "issues": [
+        "missing_nav",
+        "brand_hidden",
+        "active_links_undefined",
+        "missing_dashboard",
+        "missing_wallet",
+        "missing_menu"
+      ],
+      "result": {
+        "route": "/roadmap/",
+        "width": 390,
+        "height": 844,
+        "zoom": 1,
+        "error": "[14008:11408:0718/234735.061:ERROR:google_apis\\gcm\\engine\\registration_request.cc:291] Registration response error message: DEPRECATED_ENDPOINT\r\nCreated TensorFlow Lite XNNPACK delegate for CPU.\r\n"
+      }
+    },
+    {
+      "route": "/transparency/",
+      "width": 1440,
+      "height": 900,
+      "zoom": 1,
+      "issues": [
+        "missing_nav",
+        "brand_hidden",
+        "active_links_undefined",
+        "missing_dashboard",
+        "missing_wallet",
+        "missing_menu"
+      ],
+      "result": {
+        "route": "/transparency/",
+        "width": 1440,
+        "height": 900,
+        "zoom": 1,
+        "error": "[22888:9504:0718/234750.493:ERROR:google_apis\\gcm\\engine\\registration_request.cc:291] Registration response error message: DEPRECATED_ENDPOINT\r\nCreated TensorFlow Lite XNNPACK delegate for CPU.\r\n"
+      }
+    },
+    {
+      "route": "/transparency/",
+      "width": 1024,
+      "height": 900,
+      "zoom": 1,
+      "issues": [
+        "missing_nav",
+        "brand_hidden",
+        "active_links_undefined",
+        "missing_dashboard",
+        "missing_wallet",
+        "missing_menu"
+      ],
+      "result": {
+        "route": "/transparency/",
+        "width": 1024,
+        "height": 900,
+        "zoom": 1,
+        "error": "[25476:3408:0718/234805.443:ERROR:google_apis\\gcm\\engine\\registration_request.cc:291] Registration response error message: DEPRECATED_ENDPOINT\r\n"
+      }
+    },
+    {
+      "route": "/transparency/",
+      "width": 390,
+      "height": 844,
+      "zoom": 1,
+      "issues": [
+        "missing_nav",
+        "brand_hidden",
+        "active_links_undefined",
+        "missing_dashboard",
+        "missing_wallet",
+        "missing_menu"
+      ],
+      "result": {
+        "route": "/transparency/",
+        "width": 390,
+        "height": 844,
+        "zoom": 1,
+        "error": "[21324:24412:0718/234820.875:ERROR:google_apis\\gcm\\engine\\registration_request.cc:291] Registration response error message: DEPRECATED_ENDPOINT\r\n"
+      }
+    },
+    {
+      "route": "/verify/",
+      "width": 1440,
+      "height": 900,
+      "zoom": 1,
+      "issues": [
+        "missing_nav",
+        "brand_hidden",
+        "active_links_undefined",
+        "missing_dashboard",
+        "missing_wallet",
+        "missing_menu"
+      ],
+      "result": {
+        "route": "/verify/",
+        "width": 1440,
+        "height": 900,
+        "zoom": 1,
+        "error": "[14308:17844:0718/234836.040:ERROR:google_apis\\gcm\\engine\\registration_request.cc:291] Registration response error message: DEPRECATED_ENDPOINT\r\n"
+      }
+    },
+    {
+      "route": "/verify/",
+      "width": 1024,
+      "height": 900,
+      "zoom": 1,
+      "issues": [
+        "missing_nav",
+        "brand_hidden",
+        "active_links_undefined",
+        "missing_dashboard",
+        "missing_wallet",
+        "missing_menu"
+      ],
+      "result": {
+        "route": "/verify/",
+        "width": 1024,
+        "height": 900,
+        "zoom": 1,
+        "error": "[9504:25060:0718/234850.823:ERROR:google_apis\\gcm\\engine\\registration_request.cc:291] Registration response error message: DEPRECATED_ENDPOINT\r\nCreated TensorFlow Lite XNNPACK delegate for CPU.\r\n"
+      }
+    },
+    {
+      "route": "/verify/",
+      "width": 390,
+      "height": 844,
+      "zoom": 1,
+      "issues": [
+        "missing_nav",
+        "brand_hidden",
+        "active_links_undefined",
+        "missing_dashboard",
+        "missing_wallet",
+        "missing_menu"
+      ],
+      "result": {
+        "route": "/verify/",
+        "width": 390,
+        "height": 844,
+        "zoom": 1,
+        "error": "[12920:20264:0718/234906.626:ERROR:google_apis\\gcm\\engine\\registration_request.cc:291] Registration response error message: DEPRECATED_ENDPOINT\r\n"
+      }
+    },
+    {
+      "route": "/verify/profile.html",
+      "width": 1440,
+      "height": 900,
+      "zoom": 1,
+      "issues": [
+        "missing_nav",
+        "brand_hidden",
+        "active_links_undefined",
+        "missing_dashboard",
+        "missing_wallet",
+        "missing_menu"
+      ],
+      "result": {
+        "route": "/verify/profile.html",
+        "width": 1440,
+        "height": 900,
+        "zoom": 1,
+        "error": "[21648:20996:0718/234922.179:ERROR:google_apis\\gcm\\engine\\registration_request.cc:291] Registration response error message: DEPRECATED_ENDPOINT\r\n"
+      }
+    },
+    {
+      "route": "/verify/profile.html",
+      "width": 1024,
+      "height": 900,
+      "zoom": 1,
+      "issues": [
+        "missing_nav",
+        "brand_hidden",
+        "active_links_undefined",
+        "missing_dashboard",
+        "missing_wallet",
+        "missing_menu"
+      ],
+      "result": {
+        "route": "/verify/profile.html",
+        "width": 1024,
+        "height": 900,
+        "zoom": 1,
+        "error": "[25684:23260:0718/234936.335:ERROR:google_apis\\gcm\\engine\\registration_request.cc:291] Registration response error message: DEPRECATED_ENDPOINT\r\n"
+      }
+    },
+    {
+      "route": "/verify/profile.html",
+      "width": 390,
+      "height": 844,
+      "zoom": 1,
+      "issues": [
+        "missing_nav",
+        "brand_hidden",
+        "active_links_undefined",
+        "missing_dashboard",
+        "missing_wallet",
+        "missing_menu"
+      ],
+      "result": {
+        "route": "/verify/profile.html",
+        "width": 390,
+        "height": 844,
+        "zoom": 1,
+        "error": "[24960:10732:0718/234951.929:ERROR:google_apis\\gcm\\engine\\registration_request.cc:291] Registration response error message: DEPRECATED_ENDPOINT\r\n"
+      }
+    },
+    {
+      "route": "/whitepaper/",
+      "width": 1440,
+      "height": 900,
+      "zoom": 1,
+      "issues": [
+        "missing_nav",
+        "brand_hidden",
+        "active_links_undefined",
+        "missing_dashboard",
+        "missing_wallet",
+        "missing_menu"
+      ],
+      "result": {
+        "route": "/whitepaper/",
+        "width": 1440,
+        "height": 900,
+        "zoom": 1,
+        "error": "[23604:12652:0718/235009.931:ERROR:google_apis\\gcm\\engine\\registration_request.cc:291] Registration response error message: DEPRECATED_ENDPOINT\r\n"
+      }
+    },
+    {
+      "route": "/whitepaper/",
+      "width": 1024,
+      "height": 900,
+      "zoom": 1,
+      "issues": [
+        "missing_nav",
+        "brand_hidden",
+        "active_links_undefined",
+        "missing_dashboard",
+        "missing_wallet",
+        "missing_menu"
+      ],
+      "result": {
+        "route": "/whitepaper/",
+        "width": 1024,
+        "height": 900,
+        "zoom": 1,
+        "error": "[19152:14932:0718/235025.375:ERROR:google_apis\\gcm\\engine\\registration_request.cc:291] Registration response error message: DEPRECATED_ENDPOINT\r\n"
+      }
+    },
+    {
+      "route": "/whitepaper/",
+      "width": 390,
+      "height": 844,
+      "zoom": 1,
+      "issues": [
+        "missing_nav",
+        "brand_hidden",
+        "active_links_undefined",
+        "missing_dashboard",
+        "missing_wallet",
+        "missing_menu"
+      ],
+      "result": {
+        "route": "/whitepaper/",
+        "width": 390,
+        "height": 844,
+        "zoom": 1,
+        "error": "[26428:26192:0718/235040.268:ERROR:google_apis\\gcm\\engine\\registration_request.cc:291] Registration response error message: DEPRECATED_ENDPOINT\r\nCreated TensorFlow Lite XNNPACK delegate for CPU.\r\n"
+      }
+    },
+    {
+      "route": "/winlew-forge/",
+      "width": 1440,
+      "height": 900,
+      "zoom": 1,
+      "issues": [
+        "missing_nav",
+        "brand_hidden",
+        "active_links_undefined",
+        "missing_dashboard",
+        "missing_wallet",
+        "missing_menu"
+      ],
+      "result": {
+        "route": "/winlew-forge/",
+        "width": 1440,
+        "height": 900,
+        "zoom": 1,
+        "error": "[26136:14052:0718/235055.572:ERROR:google_apis\\gcm\\engine\\registration_request.cc:291] Registration response error message: DEPRECATED_ENDPOINT\r\nCreated TensorFlow Lite XNNPACK delegate for CPU.\r\n"
+      }
+    },
+    {
+      "route": "/winlew-forge/",
+      "width": 1024,
+      "height": 900,
+      "zoom": 1,
+      "issues": [
+        "missing_nav",
+        "brand_hidden",
+        "active_links_undefined",
+        "missing_dashboard",
+        "missing_wallet",
+        "missing_menu"
+      ],
+      "result": {
+        "route": "/winlew-forge/",
+        "width": 1024,
+        "height": 900,
+        "zoom": 1,
+        "error": "[22988:19224:0718/235110.648:ERROR:google_apis\\gcm\\engine\\registration_request.cc:291] Registration response error message: DEPRECATED_ENDPOINT\r\n"
+      }
+    },
+    {
+      "route": "/winlew-forge/",
+      "width": 390,
+      "height": 844,
+      "zoom": 1,
+      "issues": [
+        "missing_nav",
+        "brand_hidden",
+        "active_links_undefined",
+        "missing_dashboard",
+        "missing_wallet",
+        "missing_menu"
+      ],
+      "result": {
+        "route": "/winlew-forge/",
+        "width": 390,
+        "height": 844,
+        "zoom": 1,
+        "error": "[20508:23424:0718/235126.163:ERROR:google_apis\\gcm\\engine\\registration_request.cc:291] Registration response error message: DEPRECATED_ENDPOINT\r\n"
+      }
+    },
+    {
+      "route": "/about/",
+      "width": 1024,
+      "height": 768,
+      "zoom": 1,
+      "issues": [
+        "missing_nav",
+        "brand_hidden",
+        "active_links_undefined",
+        "missing_dashboard",
+        "missing_wallet",
+        "missing_menu"
+      ],
+      "result": {
+        "route": "/about/",
+        "width": 1024,
+        "height": 768,
+        "zoom": 1,
+        "error": "[20612:9872:0718/235141.156:ERROR:google_apis\\gcm\\engine\\registration_request.cc:291] Registration response error message: DEPRECATED_ENDPOINT\r\nCreated TensorFlow Lite XNNPACK delegate for CPU.\r\n"
+      }
+    },
+    {
+      "route": "/about/",
+      "width": 1024,
+      "height": 768,
+      "zoom": 1.5,
+      "issues": [
+        "missing_nav",
+        "brand_hidden",
+        "active_links_undefined",
+        "missing_dashboard",
+        "missing_wallet",
+        "missing_menu"
+      ],
+      "result": {
+        "route": "/about/",
+        "width": 1024,
+        "height": 768,
+        "zoom": 1.5,
+        "error": "[21272:6652:0718/235155.908:ERROR:google_apis\\gcm\\engine\\registration_request.cc:291] Registration response error message: DEPRECATED_ENDPOINT\r\n"
+      }
+    },
+    {
+      "route": "/burn/",
+      "width": 1024,
+      "height": 768,
+      "zoom": 1,
+      "issues": [
+        "missing_nav",
+        "brand_hidden",
+        "active_links_undefined",
+        "missing_dashboard",
+        "missing_wallet",
+        "missing_menu"
+      ],
+      "result": {
+        "route": "/burn/",
+        "width": 1024,
+        "height": 768,
+        "zoom": 1,
+        "error": "[13628:22312:0718/235211.317:ERROR:google_apis\\gcm\\engine\\registration_request.cc:291] Registration response error message: DEPRECATED_ENDPOINT\r\n"
+      }
+    },
+    {
+      "route": "/burn/",
+      "width": 1024,
+      "height": 768,
+      "zoom": 1.5,
+      "issues": [
+        "missing_nav",
+        "brand_hidden",
+        "active_links_undefined",
+        "missing_dashboard",
+        "missing_wallet",
+        "missing_menu"
+      ],
+      "result": {
+        "route": "/burn/",
+        "width": 1024,
+        "height": 768,
+        "zoom": 1.5,
+        "error": "[4884:25432:0718/235226.269:ERROR:google_apis\\gcm\\engine\\registration_request.cc:291] Registration response error message: DEPRECATED_ENDPOINT\r\n"
+      }
+    },
+    {
+      "route": "/health/",
+      "width": 1024,
+      "height": 768,
+      "zoom": 1,
+      "issues": [
+        "missing_nav",
+        "brand_hidden",
+        "active_links_undefined",
+        "missing_dashboard",
+        "missing_wallet",
+        "missing_menu"
+      ],
+      "result": {
+        "route": "/health/",
+        "width": 1024,
+        "height": 768,
+        "zoom": 1,
+        "error": "[14704:20784:0718/235241.657:ERROR:google_apis\\gcm\\engine\\registration_request.cc:291] Registration response error message: DEPRECATED_ENDPOINT\r\n"
+      }
+    },
+    {
+      "route": "/health/",
+      "width": 1024,
+      "height": 768,
+      "zoom": 1.5,
+      "issues": [
+        "missing_nav",
+        "brand_hidden",
+        "active_links_undefined",
+        "missing_dashboard",
+        "missing_wallet",
+        "missing_menu"
+      ],
+      "result": {
+        "route": "/health/",
+        "width": 1024,
+        "height": 768,
+        "zoom": 1.5,
+        "error": "[13976:8824:0718/235256.931:ERROR:google_apis\\gcm\\engine\\registration_request.cc:291] Registration response error message: DEPRECATED_ENDPOINT\r\n"
+      }
+    },
+    {
+      "route": "/quiz/",
+      "width": 1024,
+      "height": 768,
+      "zoom": 1,
+      "issues": [
+        "missing_nav",
+        "brand_hidden",
+        "active_links_undefined",
+        "missing_dashboard",
+        "missing_wallet",
+        "missing_menu"
+      ],
+      "result": {
+        "route": "/quiz/",
+        "width": 1024,
+        "height": 768,
+        "zoom": 1,
+        "error": "[22932:25712:0718/235312.055:ERROR:google_apis\\gcm\\engine\\registration_request.cc:291] Registration response error message: DEPRECATED_ENDPOINT\r\n"
+      }
+    },
+    {
+      "route": "/quiz/",
+      "width": 1024,
+      "height": 768,
+      "zoom": 1.5,
+      "issues": [
+        "missing_nav",
+        "brand_hidden",
+        "active_links_undefined",
+        "missing_dashboard",
+        "missing_wallet",
+        "missing_menu"
+      ],
+      "result": {
+        "route": "/quiz/",
+        "width": 1024,
+        "height": 768,
+        "zoom": 1.5,
+        "error": "[20544:26088:0718/235327.510:ERROR:google_apis\\gcm\\engine\\registration_request.cc:291] Registration response error message: DEPRECATED_ENDPOINT\r\n"
+      }
+    },
+    {
+      "route": "/roadmap/",
+      "width": 1024,
+      "height": 768,
+      "zoom": 1,
+      "issues": [
+        "missing_nav",
+        "brand_hidden",
+        "active_links_undefined",
+        "missing_dashboard",
+        "missing_wallet",
+        "missing_menu"
+      ],
+      "result": {
+        "route": "/roadmap/",
+        "width": 1024,
+        "height": 768,
+        "zoom": 1,
+        "error": "[9272:13092:0718/235342.395:ERROR:google_apis\\gcm\\engine\\registration_request.cc:291] Registration response error message: DEPRECATED_ENDPOINT\r\nCreated TensorFlow Lite XNNPACK delegate for CPU.\r\n"
+      }
+    },
+    {
+      "route": "/roadmap/",
+      "width": 1024,
+      "height": 768,
+      "zoom": 1.5,
+      "issues": [
+        "missing_nav",
+        "brand_hidden",
+        "active_links_undefined",
+        "missing_dashboard",
+        "missing_wallet",
+        "missing_menu"
+      ],
+      "result": {
+        "route": "/roadmap/",
+        "width": 1024,
+        "height": 768,
+        "zoom": 1.5,
+        "error": "[21176:26588:0718/235357.422:ERROR:google_apis\\gcm\\engine\\registration_request.cc:291] Registration response error message: DEPRECATED_ENDPOINT\r\nCreated TensorFlow Lite XNNPACK delegate for CPU.\r\n"
+      }
+    },
+    {
+      "route": "/whitepaper/",
+      "width": 1024,
+      "height": 768,
+      "zoom": 1,
+      "issues": [
+        "missing_nav",
+        "brand_hidden",
+        "active_links_undefined",
+        "missing_dashboard",
+        "missing_wallet",
+        "missing_menu"
+      ],
+      "result": {
+        "route": "/whitepaper/",
+        "width": 1024,
+        "height": 768,
+        "zoom": 1,
+        "error": "[23404:25760:0718/235412.527:ERROR:google_apis\\gcm\\engine\\registration_request.cc:291] Registration response error message: DEPRECATED_ENDPOINT\r\n[23404:25760:0718/235412.759:ERROR:google_apis\\gcm\\engine\\mcs_client.cc:702]   Error code: 401  Error message: Authentication Failed: wrong_secret\r\n[23404:25760:0718/235412.760:ERROR:google_apis\\gcm\\engine\\mcs_client.cc:704] Failed to log in to GCM, resetting connection.\r\n"
+      }
+    },
+    {
+      "route": "/whitepaper/",
+      "width": 1024,
+      "height": 768,
+      "zoom": 1.5,
+      "issues": [
+        "missing_nav",
+        "brand_hidden",
+        "active_links_undefined",
+        "missing_dashboard",
+        "missing_wallet",
+        "missing_menu"
+      ],
+      "result": {
+        "route": "/whitepaper/",
+        "width": 1024,
+        "height": 768,
+        "zoom": 1.5,
+        "error": "[26260:26180:0718/235427.924:ERROR:google_apis\\gcm\\engine\\registration_request.cc:291] Registration response error message: DEPRECATED_ENDPOINT\r\n"
+      }
+    }
+  ],
+  "failures": [
+    {
+      "route": "/about/",
+      "width": 1440,
+      "height": 900,
+      "zoom": 1,
+      "issues": [
+        "missing_nav",
+        "brand_hidden",
+        "active_links_undefined",
+        "missing_dashboard",
+        "missing_wallet",
+        "missing_menu"
+      ],
+      "result": {
+        "route": "/about/",
+        "width": 1440,
+        "height": 900,
+        "zoom": 1,
+        "error": "[248:25772:0718/233540.889:ERROR:google_apis\\gcm\\engine\\registration_request.cc:291] Registration response error message: DEPRECATED_ENDPOINT\r\nCreated TensorFlow Lite XNNPACK delegate for CPU.\r\n"
+      }
+    },
+    {
+      "route": "/about/",
+      "width": 1024,
+      "height": 900,
+      "zoom": 1,
+      "issues": [
+        "missing_nav",
+        "brand_hidden",
+        "active_links_undefined",
+        "missing_dashboard",
+        "missing_wallet",
+        "missing_menu"
+      ],
+      "result": {
+        "route": "/about/",
+        "width": 1024,
+        "height": 900,
+        "zoom": 1,
+        "error": "[20900:26520:0718/233555.575:ERROR:google_apis\\gcm\\engine\\registration_request.cc:291] Registration response error message: DEPRECATED_ENDPOINT\r\n"
+      }
+    },
+    {
+      "route": "/about/",
+      "width": 390,
+      "height": 844,
+      "zoom": 1,
+      "issues": [
+        "missing_nav",
+        "brand_hidden",
+        "active_links_undefined",
+        "missing_dashboard",
+        "missing_wallet",
+        "missing_menu"
+      ],
+      "result": {
+        "route": "/about/",
+        "width": 390,
+        "height": 844,
+        "zoom": 1,
+        "error": "[500:24968:0718/233610.676:ERROR:google_apis\\gcm\\engine\\registration_request.cc:291] Registration response error message: DEPRECATED_ENDPOINT\r\nCreated TensorFlow Lite XNNPACK delegate for CPU.\r\n"
+      }
+    },
+    {
+      "route": "/",
+      "width": 1440,
+      "height": 900,
+      "zoom": 1,
+      "issues": [
+        "missing_nav",
+        "brand_hidden",
+        "active_links_undefined",
+        "missing_dashboard",
+        "missing_wallet",
+        "missing_menu"
+      ],
+      "result": {
+        "route": "/",
+        "width": 1440,
+        "height": 900,
+        "zoom": 1,
+        "error": "[22808:23492:0718/233626.194:ERROR:google_apis\\gcm\\engine\\registration_request.cc:291] Registration response error message: DEPRECATED_ENDPOINT\r\nCreated TensorFlow Lite XNNPACK delegate for CPU.\r\n"
+      }
+    },
+    {
+      "route": "/",
+      "width": 1024,
+      "height": 900,
+      "zoom": 1,
+      "issues": [
+        "missing_nav",
+        "brand_hidden",
+        "active_links_undefined",
+        "missing_dashboard",
+        "missing_wallet",
+        "missing_menu"
+      ],
+      "result": {
+        "route": "/",
+        "width": 1024,
+        "height": 900,
+        "zoom": 1,
+        "error": "[25508:26208:0718/233641.078:ERROR:google_apis\\gcm\\engine\\registration_request.cc:291] Registration response error message: DEPRECATED_ENDPOINT\r\nCreated TensorFlow Lite XNNPACK delegate for CPU.\r\n"
+      }
+    },
+    {
+      "route": "/",
+      "width": 390,
+      "height": 844,
+      "zoom": 1,
+      "issues": [
+        "missing_nav",
+        "brand_hidden",
+        "active_links_undefined",
+        "missing_dashboard",
+        "missing_wallet",
+        "missing_menu"
+      ],
+      "result": {
+        "route": "/",
+        "width": 390,
+        "height": 844,
+        "zoom": 1,
+        "error": "[26096:6304:0718/233656.614:ERROR:google_apis\\gcm\\engine\\registration_request.cc:291] Registration response error message: DEPRECATED_ENDPOINT\r\n"
+      }
+    },
+    {
+      "route": "/burn/",
+      "width": 1440,
+      "height": 900,
+      "zoom": 1,
+      "issues": [
+        "missing_nav",
+        "brand_hidden",
+        "active_links_undefined",
+        "missing_dashboard",
+        "missing_wallet",
+        "missing_menu"
+      ],
+      "result": {
+        "route": "/burn/",
+        "width": 1440,
+        "height": 900,
+        "zoom": 1,
+        "error": "[23640:21384:0718/233711.211:ERROR:google_apis\\gcm\\engine\\registration_request.cc:291] Registration response error message: DEPRECATED_ENDPOINT\r\nCreated TensorFlow Lite XNNPACK delegate for CPU.\r\n"
+      }
+    },
+    {
+      "route": "/burn/",
+      "width": 1024,
+      "height": 900,
+      "zoom": 1,
+      "issues": [
+        "missing_nav",
+        "brand_hidden",
+        "active_links_undefined",
+        "missing_dashboard",
+        "missing_wallet",
+        "missing_menu"
+      ],
+      "result": {
+        "route": "/burn/",
+        "width": 1024,
+        "height": 900,
+        "zoom": 1,
+        "error": "[5932:3716:0718/233726.493:ERROR:google_apis\\gcm\\engine\\registration_request.cc:291] Registration response error message: DEPRECATED_ENDPOINT\r\nCreated TensorFlow Lite XNNPACK delegate for CPU.\r\n"
+      }
+    },
+    {
+      "route": "/burn/",
+      "width": 390,
+      "height": 844,
+      "zoom": 1,
+      "issues": [
+        "missing_nav",
+        "brand_hidden",
+        "active_links_undefined",
+        "missing_dashboard",
+        "missing_wallet",
+        "missing_menu"
+      ],
+      "result": {
+        "route": "/burn/",
+        "width": 390,
+        "height": 844,
+        "zoom": 1,
+        "error": "[26320:9272:0718/233741.630:ERROR:google_apis\\gcm\\engine\\registration_request.cc:291] Registration response error message: DEPRECATED_ENDPOINT\r\nCreated TensorFlow Lite XNNPACK delegate for CPU.\r\n"
+      }
+    },
+    {
+      "route": "/discord-bots/",
+      "width": 1440,
+      "height": 900,
+      "zoom": 1,
+      "issues": [
+        "missing_nav",
+        "brand_hidden",
+        "active_links_undefined",
+        "missing_dashboard",
+        "missing_wallet",
+        "missing_menu"
+      ],
+      "result": {
+        "route": "/discord-bots/",
+        "width": 1440,
+        "height": 900,
+        "zoom": 1,
+        "error": "[17540:18852:0718/233756.889:ERROR:google_apis\\gcm\\engine\\registration_request.cc:291] Registration response error message: DEPRECATED_ENDPOINT\r\n"
+      }
+    },
+    {
+      "route": "/discord-bots/",
+      "width": 1024,
+      "height": 900,
+      "zoom": 1,
+      "issues": [
+        "missing_nav",
+        "brand_hidden",
+        "active_links_undefined",
+        "missing_dashboard",
+        "missing_wallet",
+        "missing_menu"
+      ],
+      "result": {
+        "route": "/discord-bots/",
+        "width": 1024,
+        "height": 900,
+        "zoom": 1,
+        "error": "[26568:22332:0718/233811.932:ERROR:google_apis\\gcm\\engine\\registration_request.cc:291] Registration response error message: DEPRECATED_ENDPOINT\r\nCreated TensorFlow Lite XNNPACK delegate for CPU.\r\n"
+      }
+    },
+    {
+      "route": "/discord-bots/",
+      "width": 390,
+      "height": 844,
+      "zoom": 1,
+      "issues": [
+        "missing_nav",
+        "brand_hidden",
+        "active_links_undefined",
+        "missing_dashboard",
+        "missing_wallet",
+        "missing_menu"
+      ],
+      "result": {
+        "route": "/discord-bots/",
+        "width": 390,
+        "height": 844,
+        "zoom": 1,
+        "error": "[18632:22228:0718/233827.431:ERROR:google_apis\\gcm\\engine\\registration_request.cc:291] Registration response error message: DEPRECATED_ENDPOINT\r\n"
+      }
+    },
+    {
+      "route": "/events/",
+      "width": 1440,
+      "height": 900,
+      "zoom": 1,
+      "issues": [
+        "missing_nav",
+        "brand_hidden",
+        "active_links_undefined",
+        "missing_dashboard",
+        "missing_wallet",
+        "missing_menu"
+      ],
+      "result": {
+        "route": "/events/",
+        "width": 1440,
+        "height": 900,
+        "zoom": 1,
+        "error": "[24296:23268:0718/233842.323:ERROR:google_apis\\gcm\\engine\\registration_request.cc:291] Registration response error message: DEPRECATED_ENDPOINT\r\nCreated TensorFlow Lite XNNPACK delegate for CPU.\r\n"
+      }
+    },
+    {
+      "route": "/events/",
+      "width": 1024,
+      "height": 900,
+      "zoom": 1,
+      "issues": [
+        "missing_nav",
+        "brand_hidden",
+        "active_links_undefined",
+        "missing_dashboard",
+        "missing_wallet",
+        "missing_menu"
+      ],
+      "result": {
+        "route": "/events/",
+        "width": 1024,
+        "height": 900,
+        "zoom": 1,
+        "error": "[23988:21064:0718/233857.525:ERROR:google_apis\\gcm\\engine\\registration_request.cc:291] Registration response error message: DEPRECATED_ENDPOINT\r\n[23988:21064:0718/233857.784:ERROR:google_apis\\gcm\\engine\\mcs_client.cc:702]   Error code: 401  Error message: Authentication Failed: wrong_secret\r\n[23988:21064:0718/233857.784:ERROR:google_apis\\gcm\\engine\\mcs_client.cc:704] Failed to log in to GCM, resetting connection.\r\nCreated TensorFlow Lite XNNPACK delegate for CPU.\r\n"
+      }
+    },
+    {
+      "route": "/events/",
+      "width": 390,
+      "height": 844,
+      "zoom": 1,
+      "issues": [
+        "missing_nav",
+        "brand_hidden",
+        "active_links_undefined",
+        "missing_dashboard",
+        "missing_wallet",
+        "missing_menu"
+      ],
+      "result": {
+        "route": "/events/",
+        "width": 390,
+        "height": 844,
+        "zoom": 1,
+        "error": "[24444:12196:0718/233912.587:ERROR:google_apis\\gcm\\engine\\registration_request.cc:291] Registration response error message: DEPRECATED_ENDPOINT\r\nCreated TensorFlow Lite XNNPACK delegate for CPU.\r\n"
+      }
+    },
+    {
+      "route": "/faucet/",
+      "width": 1440,
+      "height": 900,
+      "zoom": 1,
+      "issues": [
+        "missing_nav",
+        "brand_hidden",
+        "active_links_undefined",
+        "missing_dashboard",
+        "missing_wallet",
+        "missing_menu"
+      ],
+      "result": {
+        "route": "/faucet/",
+        "width": 1440,
+        "height": 900,
+        "zoom": 1,
+        "error": "[20460:4668:0718/233928.037:ERROR:google_apis\\gcm\\engine\\registration_request.cc:291] Registration response error message: DEPRECATED_ENDPOINT\r\n"
+      }
+    },
+    {
+      "route": "/faucet/",
+      "width": 1024,
+      "height": 900,
+      "zoom": 1,
+      "issues": [
+        "missing_nav",
+        "brand_hidden",
+        "active_links_undefined",
+        "missing_dashboard",
+        "missing_wallet",
+        "missing_menu"
+      ],
+      "result": {
+        "route": "/faucet/",
+        "width": 1024,
+        "height": 900,
+        "zoom": 1,
+        "error": "[25672:21824:0718/233942.897:ERROR:google_apis\\gcm\\engine\\registration_request.cc:291] Registration response error message: DEPRECATED_ENDPOINT\r\nCreated TensorFlow Lite XNNPACK delegate for CPU.\r\n"
+      }
+    },
+    {
+      "route": "/faucet/",
+      "width": 390,
+      "height": 844,
+      "zoom": 1,
+      "issues": [
+        "missing_nav",
+        "brand_hidden",
+        "active_links_undefined",
+        "missing_dashboard",
+        "missing_wallet",
+        "missing_menu"
+      ],
+      "result": {
+        "route": "/faucet/",
+        "width": 390,
+        "height": 844,
+        "zoom": 1,
+        "error": "[22684:23760:0718/233958.310:ERROR:google_apis\\gcm\\engine\\registration_request.cc:291] Registration response error message: DEPRECATED_ENDPOINT\r\nCreated TensorFlow Lite XNNPACK delegate for CPU.\r\n"
+      }
+    },
+    {
+      "route": "/governance/",
+      "width": 1440,
+      "height": 900,
+      "zoom": 1,
+      "issues": [
+        "missing_nav",
+        "brand_hidden",
+        "active_links_undefined",
+        "missing_dashboard",
+        "missing_wallet",
+        "missing_menu"
+      ],
+      "result": {
+        "route": "/governance/",
+        "width": 1440,
+        "height": 900,
+        "zoom": 1,
+        "error": "[20032:22280:0718/234013.355:ERROR:google_apis\\gcm\\engine\\registration_request.cc:291] Registration response error message: DEPRECATED_ENDPOINT\r\nCreated TensorFlow Lite XNNPACK delegate for CPU.\r\n"
+      }
+    },
+    {
+      "route": "/governance/",
+      "width": 1024,
+      "height": 900,
+      "zoom": 1,
+      "issues": [
+        "missing_nav",
+        "brand_hidden",
+        "active_links_undefined",
+        "missing_dashboard",
+        "missing_wallet",
+        "missing_menu"
+      ],
+      "result": {
+        "route": "/governance/",
+        "width": 1024,
+        "height": 900,
+        "zoom": 1,
+        "error": "[21908:11136:0718/234028.457:ERROR:google_apis\\gcm\\engine\\registration_request.cc:291] Registration response error message: DEPRECATED_ENDPOINT\r\n"
+      }
+    },
+    {
+      "route": "/governance/",
+      "width": 390,
+      "height": 844,
+      "zoom": 1,
+      "issues": [
+        "missing_nav",
+        "brand_hidden",
+        "active_links_undefined",
+        "missing_dashboard",
+        "missing_wallet",
+        "missing_menu"
+      ],
+      "result": {
+        "route": "/governance/",
+        "width": 390,
+        "height": 844,
+        "zoom": 1,
+        "error": "[23584:8132:0718/234043.879:ERROR:google_apis\\gcm\\engine\\registration_request.cc:291] Registration response error message: DEPRECATED_ENDPOINT\r\nCreated TensorFlow Lite XNNPACK delegate for CPU.\r\n"
+      }
+    },
+    {
+      "route": "/governance/proposal/",
+      "width": 1440,
+      "height": 900,
+      "zoom": 1,
+      "issues": [
+        "missing_nav",
+        "brand_hidden",
+        "active_links_undefined",
+        "missing_dashboard",
+        "missing_wallet",
+        "missing_menu"
+      ],
+      "result": {
+        "route": "/governance/proposal/",
+        "width": 1440,
+        "height": 900,
+        "zoom": 1,
+        "error": "[6724:23020:0718/234059.434:ERROR:google_apis\\gcm\\engine\\registration_request.cc:291] Registration response error message: DEPRECATED_ENDPOINT\r\n"
+      }
+    },
+    {
+      "route": "/governance/proposal/",
+      "width": 1024,
+      "height": 900,
+      "zoom": 1,
+      "issues": [
+        "missing_nav",
+        "brand_hidden",
+        "active_links_undefined",
+        "missing_dashboard",
+        "missing_wallet",
+        "missing_menu"
+      ],
+      "result": {
+        "route": "/governance/proposal/",
+        "width": 1024,
+        "height": 900,
+        "zoom": 1,
+        "error": "[5800:23740:0718/234115.354:ERROR:google_apis\\gcm\\engine\\registration_request.cc:291] Registration response error message: DEPRECATED_ENDPOINT\r\n"
+      }
+    },
+    {
+      "route": "/governance/proposal/",
+      "width": 390,
+      "height": 844,
+      "zoom": 1,
+      "issues": [
+        "missing_nav",
+        "brand_hidden",
+        "active_links_undefined",
+        "missing_dashboard",
+        "missing_wallet",
+        "missing_menu"
+      ],
+      "result": {
+        "route": "/governance/proposal/",
+        "width": 390,
+        "height": 844,
+        "zoom": 1,
+        "error": "[10164:25520:0718/234130.037:ERROR:google_apis\\gcm\\engine\\registration_request.cc:291] Registration response error message: DEPRECATED_ENDPOINT\r\n"
+      }
+    },
+    {
+      "route": "/governance/submit/",
+      "width": 1440,
+      "height": 900,
+      "zoom": 1,
+      "issues": [
+        "missing_nav",
+        "brand_hidden",
+        "active_links_undefined",
+        "missing_dashboard",
+        "missing_wallet",
+        "missing_menu"
+      ],
+      "result": {
+        "route": "/governance/submit/",
+        "width": 1440,
+        "height": 900,
+        "zoom": 1,
+        "error": "[11408:13092:0718/234144.719:ERROR:google_apis\\gcm\\engine\\registration_request.cc:291] Registration response error message: DEPRECATED_ENDPOINT\r\n[11408:13092:0718/234144.966:ERROR:google_apis\\gcm\\engine\\mcs_client.cc:702]   Error code: 401  Error message: Authentication Failed: wrong_secret\r\n[11408:13092:0718/234144.966:ERROR:google_apis\\gcm\\engine\\mcs_client.cc:704] Failed to log in to GCM, resetting connection.\r\nCreated TensorFlow Lite XNNPACK delegate for CPU.\r\n"
+      }
+    },
+    {
+      "route": "/governance/submit/",
+      "width": 1024,
+      "height": 900,
+      "zoom": 1,
+      "issues": [
+        "missing_nav",
+        "brand_hidden",
+        "active_links_undefined",
+        "missing_dashboard",
+        "missing_wallet",
+        "missing_menu"
+      ],
+      "result": {
+        "route": "/governance/submit/",
+        "width": 1024,
+        "height": 900,
+        "zoom": 1,
+        "error": "[25252:16960:0718/234159.812:ERROR:google_apis\\gcm\\engine\\registration_request.cc:291] Registration response error message: DEPRECATED_ENDPOINT\r\n"
+      }
+    },
+    {
+      "route": "/governance/submit/",
+      "width": 390,
+      "height": 844,
+      "zoom": 1,
+      "issues": [
+        "missing_nav",
+        "brand_hidden",
+        "active_links_undefined",
+        "missing_dashboard",
+        "missing_wallet",
+        "missing_menu"
+      ],
+      "result": {
+        "route": "/governance/submit/",
+        "width": 390,
+        "height": 844,
+        "zoom": 1,
+        "error": "[26488:18648:0718/234215.554:ERROR:google_apis\\gcm\\engine\\registration_request.cc:291] Registration response error message: DEPRECATED_ENDPOINT\r\n"
+      }
+    },
+    {
+      "route": "/health/",
+      "width": 1440,
+      "height": 900,
+      "zoom": 1,
+      "issues": [
+        "missing_nav",
+        "brand_hidden",
+        "active_links_undefined",
+        "missing_dashboard",
+        "missing_wallet",
+        "missing_menu"
+      ],
+      "result": {
+        "route": "/health/",
+        "width": 1440,
+        "height": 900,
+        "zoom": 1,
+        "error": "[22080:23064:0718/234230.633:ERROR:google_apis\\gcm\\engine\\registration_request.cc:291] Registration response error message: DEPRECATED_ENDPOINT\r\nCreated TensorFlow Lite XNNPACK delegate for CPU.\r\n"
+      }
+    },
+    {
+      "route": "/health/",
+      "width": 1024,
+      "height": 900,
+      "zoom": 1,
+      "issues": [
+        "missing_nav",
+        "brand_hidden",
+        "active_links_undefined",
+        "missing_dashboard",
+        "missing_wallet",
+        "missing_menu"
+      ],
+      "result": {
+        "route": "/health/",
+        "width": 1024,
+        "height": 900,
+        "zoom": 1,
+        "error": "[6156:25420:0718/234245.745:ERROR:google_apis\\gcm\\engine\\registration_request.cc:291] Registration response error message: DEPRECATED_ENDPOINT\r\nCreated TensorFlow Lite XNNPACK delegate for CPU.\r\n"
+      }
+    },
+    {
+      "route": "/health/",
+      "width": 390,
+      "height": 844,
+      "zoom": 1,
+      "issues": [
+        "missing_nav",
+        "brand_hidden",
+        "active_links_undefined",
+        "missing_dashboard",
+        "missing_wallet",
+        "missing_menu"
+      ],
+      "result": {
+        "route": "/health/",
+        "width": 390,
+        "height": 844,
+        "zoom": 1,
+        "error": "[23416:23952:0718/234300.975:ERROR:google_apis\\gcm\\engine\\registration_request.cc:291] Registration response error message: DEPRECATED_ENDPOINT\r\nCreated TensorFlow Lite XNNPACK delegate for CPU.\r\n"
+      }
+    },
+    {
+      "route": "/leaderboards/",
+      "width": 1440,
+      "height": 900,
+      "zoom": 1,
+      "issues": [
+        "missing_nav",
+        "brand_hidden",
+        "active_links_undefined",
+        "missing_dashboard",
+        "missing_wallet",
+        "missing_menu"
+      ],
+      "result": {
+        "route": "/leaderboards/",
+        "width": 1440,
+        "height": 900,
+        "zoom": 1,
+        "error": "[24992:25908:0718/234317.612:ERROR:google_apis\\gcm\\engine\\registration_request.cc:291] Registration response error message: DEPRECATED_ENDPOINT\r\nCreated TensorFlow Lite XNNPACK delegate for CPU.\r\n"
+      }
+    },
+    {
+      "route": "/leaderboards/",
+      "width": 1024,
+      "height": 900,
+      "zoom": 1,
+      "issues": [
+        "missing_nav",
+        "brand_hidden",
+        "active_links_undefined",
+        "missing_dashboard",
+        "missing_wallet",
+        "missing_menu"
+      ],
+      "result": {
+        "route": "/leaderboards/",
+        "width": 1024,
+        "height": 900,
+        "zoom": 1,
+        "error": "[26336:11696:0718/234331.556:ERROR:google_apis\\gcm\\engine\\registration_request.cc:291] Registration response error message: DEPRECATED_ENDPOINT\r\nCreated TensorFlow Lite XNNPACK delegate for CPU.\r\n"
+      }
+    },
+    {
+      "route": "/leaderboards/",
+      "width": 390,
+      "height": 844,
+      "zoom": 1,
+      "issues": [
+        "missing_nav",
+        "brand_hidden",
+        "active_links_undefined",
+        "missing_dashboard",
+        "missing_wallet",
+        "missing_menu"
+      ],
+      "result": {
+        "route": "/leaderboards/",
+        "width": 390,
+        "height": 844,
+        "zoom": 1,
+        "error": "[24864:23628:0718/234347.083:ERROR:google_apis\\gcm\\engine\\registration_request.cc:291] Registration response error message: DEPRECATED_ENDPOINT\r\n"
+      }
+    },
+    {
+      "route": "/modules/",
+      "width": 1440,
+      "height": 900,
+      "zoom": 1,
+      "issues": [
+        "missing_nav",
+        "brand_hidden",
+        "active_links_undefined",
+        "missing_dashboard",
+        "missing_wallet",
+        "missing_menu"
+      ],
+      "result": {
+        "route": "/modules/",
+        "width": 1440,
+        "height": 900,
+        "zoom": 1,
+        "error": "[25804:14524:0718/234402.709:ERROR:google_apis\\gcm\\engine\\registration_request.cc:291] Registration response error message: DEPRECATED_ENDPOINT\r\n"
+      }
+    },
+    {
+      "route": "/modules/",
+      "width": 1024,
+      "height": 900,
+      "zoom": 1,
+      "issues": [
+        "missing_nav",
+        "brand_hidden",
+        "active_links_undefined",
+        "missing_dashboard",
+        "missing_wallet",
+        "missing_menu"
+      ],
+      "result": {
+        "route": "/modules/",
+        "width": 1024,
+        "height": 900,
+        "zoom": 1,
+        "error": "[15364:22284:0718/234417.516:ERROR:google_apis\\gcm\\engine\\registration_request.cc:291] Registration response error message: DEPRECATED_ENDPOINT\r\n"
+      }
+    },
+    {
+      "route": "/modules/",
+      "width": 390,
+      "height": 844,
+      "zoom": 1,
+      "issues": [
+        "missing_nav",
+        "brand_hidden",
+        "active_links_undefined",
+        "missing_dashboard",
+        "missing_wallet",
+        "missing_menu"
+      ],
+      "result": {
+        "route": "/modules/",
+        "width": 390,
+        "height": 844,
+        "zoom": 1,
+        "error": "[26080:26564:0718/234432.634:ERROR:google_apis\\gcm\\engine\\registration_request.cc:291] Registration response error message: DEPRECATED_ENDPOINT\r\n"
+      }
+    },
+    {
+      "route": "/mole-hub/",
+      "width": 1440,
+      "height": 900,
+      "zoom": 1,
+      "issues": [
+        "missing_nav",
+        "brand_hidden",
+        "active_links_undefined",
+        "missing_dashboard",
+        "missing_wallet",
+        "missing_menu"
+      ],
+      "result": {
+        "route": "/mole-hub/",
+        "width": 1440,
+        "height": 900,
+        "zoom": 1,
+        "error": "[17852:23324:0718/234447.806:ERROR:google_apis\\gcm\\engine\\registration_request.cc:291] Registration response error message: DEPRECATED_ENDPOINT\r\n[17852:23324:0718/234448.066:ERROR:google_apis\\gcm\\engine\\mcs_client.cc:702]   Error code: 401  Error message: Authentication Failed: wrong_secret\r\n[17852:23324:0718/234448.066:ERROR:google_apis\\gcm\\engine\\mcs_client.cc:704] Failed to log in to GCM, resetting connection.\r\n"
+      }
+    },
+    {
+      "route": "/mole-hub/",
+      "width": 1024,
+      "height": 900,
+      "zoom": 1,
+      "issues": [
+        "missing_nav",
+        "brand_hidden",
+        "active_links_undefined",
+        "missing_dashboard",
+        "missing_wallet",
+        "missing_menu"
+      ],
+      "result": {
+        "route": "/mole-hub/",
+        "width": 1024,
+        "height": 900,
+        "zoom": 1,
+        "error": "[14888:22660:0718/234503.544:ERROR:google_apis\\gcm\\engine\\registration_request.cc:291] Registration response error message: DEPRECATED_ENDPOINT\r\n"
+      }
+    },
+    {
+      "route": "/mole-hub/",
+      "width": 390,
+      "height": 844,
+      "zoom": 1,
+      "issues": [
+        "missing_nav",
+        "brand_hidden",
+        "active_links_undefined",
+        "missing_dashboard",
+        "missing_wallet",
+        "missing_menu"
+      ],
+      "result": {
+        "route": "/mole-hub/",
+        "width": 390,
+        "height": 844,
+        "zoom": 1,
+        "error": "[15048:14248:0718/234518.112:ERROR:google_apis\\gcm\\engine\\registration_request.cc:291] Registration response error message: DEPRECATED_ENDPOINT\r\nCreated TensorFlow Lite XNNPACK delegate for CPU.\r\n"
+      }
+    },
+    {
+      "route": "/partners/",
+      "width": 1440,
+      "height": 900,
+      "zoom": 1,
+      "issues": [
+        "missing_nav",
+        "brand_hidden",
+        "active_links_undefined",
+        "missing_dashboard",
+        "missing_wallet",
+        "missing_menu"
+      ],
+      "result": {
+        "route": "/partners/",
+        "width": 1440,
+        "height": 900,
+        "zoom": 1,
+        "error": "[25664:18008:0718/234533.927:ERROR:google_apis\\gcm\\engine\\registration_request.cc:291] Registration response error message: DEPRECATED_ENDPOINT\r\nCreated TensorFlow Lite XNNPACK delegate for CPU.\r\n"
+      }
+    },
+    {
+      "route": "/partners/",
+      "width": 1024,
+      "height": 900,
+      "zoom": 1,
+      "issues": [
+        "missing_nav",
+        "brand_hidden",
+        "active_links_undefined",
+        "missing_dashboard",
+        "missing_wallet",
+        "missing_menu"
+      ],
+      "result": {
+        "route": "/partners/",
+        "width": 1024,
+        "height": 900,
+        "zoom": 1,
+        "error": "[23764:19984:0718/234548.857:ERROR:google_apis\\gcm\\engine\\registration_request.cc:291] Registration response error message: DEPRECATED_ENDPOINT\r\n[23764:19984:0718/234549.112:ERROR:google_apis\\gcm\\engine\\mcs_client.cc:702]   Error code: 401  Error message: Authentication Failed: wrong_secret\r\n[23764:19984:0718/234549.112:ERROR:google_apis\\gcm\\engine\\mcs_client.cc:704] Failed to log in to GCM, resetting connection.\r\nCreated TensorFlow Lite XNNPACK delegate for CPU.\r\n"
+      }
+    },
+    {
+      "route": "/partners/",
+      "width": 390,
+      "height": 844,
+      "zoom": 1,
+      "issues": [
+        "missing_nav",
+        "brand_hidden",
+        "active_links_undefined",
+        "missing_dashboard",
+        "missing_wallet",
+        "missing_menu"
+      ],
+      "result": {
+        "route": "/partners/",
+        "width": 390,
+        "height": 844,
+        "zoom": 1,
+        "error": "[26532:24152:0718/234603.815:ERROR:google_apis\\gcm\\engine\\registration_request.cc:291] Registration response error message: DEPRECATED_ENDPOINT\r\nCreated TensorFlow Lite XNNPACK delegate for CPU.\r\n"
+      }
+    },
+    {
+      "route": "/quiz/",
+      "width": 1440,
+      "height": 900,
+      "zoom": 1,
+      "issues": [
+        "missing_nav",
+        "brand_hidden",
+        "active_links_undefined",
+        "missing_dashboard",
+        "missing_wallet",
+        "missing_menu"
+      ],
+      "result": {
+        "route": "/quiz/",
+        "width": 1440,
+        "height": 900,
+        "zoom": 1,
+        "error": "[9688:20580:0718/234619.422:ERROR:google_apis\\gcm\\engine\\registration_request.cc:291] Registration response error message: DEPRECATED_ENDPOINT\r\nCreated TensorFlow Lite XNNPACK delegate for CPU.\r\n"
+      }
+    },
+    {
+      "route": "/quiz/",
+      "width": 1024,
+      "height": 900,
+      "zoom": 1,
+      "issues": [
+        "missing_nav",
+        "brand_hidden",
+        "active_links_undefined",
+        "missing_dashboard",
+        "missing_wallet",
+        "missing_menu"
+      ],
+      "result": {
+        "route": "/quiz/",
+        "width": 1024,
+        "height": 900,
+        "zoom": 1,
+        "error": "[24864:13688:0718/234634.073:ERROR:google_apis\\gcm\\engine\\registration_request.cc:291] Registration response error message: DEPRECATED_ENDPOINT\r\nCreated TensorFlow Lite XNNPACK delegate for CPU.\r\n"
+      }
+    },
+    {
+      "route": "/quiz/",
+      "width": 390,
+      "height": 844,
+      "zoom": 1,
+      "issues": [
+        "missing_nav",
+        "brand_hidden",
+        "active_links_undefined",
+        "missing_dashboard",
+        "missing_wallet",
+        "missing_menu"
+      ],
+      "result": {
+        "route": "/quiz/",
+        "width": 390,
+        "height": 844,
+        "zoom": 1,
+        "error": "[19896:14848:0718/234649.358:ERROR:google_apis\\gcm\\engine\\registration_request.cc:291] Registration response error message: DEPRECATED_ENDPOINT\r\nCreated TensorFlow Lite XNNPACK delegate for CPU.\r\n"
+      }
+    },
+    {
+      "route": "/roadmap/",
+      "width": 1440,
+      "height": 900,
+      "zoom": 1,
+      "issues": [
+        "missing_nav",
+        "brand_hidden",
+        "active_links_undefined",
+        "missing_dashboard",
+        "missing_wallet",
+        "missing_menu"
+      ],
+      "result": {
+        "route": "/roadmap/",
+        "width": 1440,
+        "height": 900,
+        "zoom": 1,
+        "error": "[6752:26228:0718/234705.734:ERROR:google_apis\\gcm\\engine\\registration_request.cc:291] Registration response error message: DEPRECATED_ENDPOINT\r\n"
+      }
+    },
+    {
+      "route": "/roadmap/",
+      "width": 1024,
+      "height": 900,
+      "zoom": 1,
+      "issues": [
+        "missing_nav",
+        "brand_hidden",
+        "active_links_undefined",
+        "missing_dashboard",
+        "missing_wallet",
+        "missing_menu"
+      ],
+      "result": {
+        "route": "/roadmap/",
+        "width": 1024,
+        "height": 900,
+        "zoom": 1,
+        "error": "[18312:25564:0718/234719.590:ERROR:google_apis\\gcm\\engine\\registration_request.cc:291] Registration response error message: DEPRECATED_ENDPOINT\r\n"
+      }
+    },
+    {
+      "route": "/roadmap/",
+      "width": 390,
+      "height": 844,
+      "zoom": 1,
+      "issues": [
+        "missing_nav",
+        "brand_hidden",
+        "active_links_undefined",
+        "missing_dashboard",
+        "missing_wallet",
+        "missing_menu"
+      ],
+      "result": {
+        "route": "/roadmap/",
+        "width": 390,
+        "height": 844,
+        "zoom": 1,
+        "error": "[14008:11408:0718/234735.061:ERROR:google_apis\\gcm\\engine\\registration_request.cc:291] Registration response error message: DEPRECATED_ENDPOINT\r\nCreated TensorFlow Lite XNNPACK delegate for CPU.\r\n"
+      }
+    },
+    {
+      "route": "/transparency/",
+      "width": 1440,
+      "height": 900,
+      "zoom": 1,
+      "issues": [
+        "missing_nav",
+        "brand_hidden",
+        "active_links_undefined",
+        "missing_dashboard",
+        "missing_wallet",
+        "missing_menu"
+      ],
+      "result": {
+        "route": "/transparency/",
+        "width": 1440,
+        "height": 900,
+        "zoom": 1,
+        "error": "[22888:9504:0718/234750.493:ERROR:google_apis\\gcm\\engine\\registration_request.cc:291] Registration response error message: DEPRECATED_ENDPOINT\r\nCreated TensorFlow Lite XNNPACK delegate for CPU.\r\n"
+      }
+    },
+    {
+      "route": "/transparency/",
+      "width": 1024,
+      "height": 900,
+      "zoom": 1,
+      "issues": [
+        "missing_nav",
+        "brand_hidden",
+        "active_links_undefined",
+        "missing_dashboard",
+        "missing_wallet",
+        "missing_menu"
+      ],
+      "result": {
+        "route": "/transparency/",
+        "width": 1024,
+        "height": 900,
+        "zoom": 1,
+        "error": "[25476:3408:0718/234805.443:ERROR:google_apis\\gcm\\engine\\registration_request.cc:291] Registration response error message: DEPRECATED_ENDPOINT\r\n"
+      }
+    },
+    {
+      "route": "/transparency/",
+      "width": 390,
+      "height": 844,
+      "zoom": 1,
+      "issues": [
+        "missing_nav",
+        "brand_hidden",
+        "active_links_undefined",
+        "missing_dashboard",
+        "missing_wallet",
+        "missing_menu"
+      ],
+      "result": {
+        "route": "/transparency/",
+        "width": 390,
+        "height": 844,
+        "zoom": 1,
+        "error": "[21324:24412:0718/234820.875:ERROR:google_apis\\gcm\\engine\\registration_request.cc:291] Registration response error message: DEPRECATED_ENDPOINT\r\n"
+      }
+    },
+    {
+      "route": "/verify/",
+      "width": 1440,
+      "height": 900,
+      "zoom": 1,
+      "issues": [
+        "missing_nav",
+        "brand_hidden",
+        "active_links_undefined",
+        "missing_dashboard",
+        "missing_wallet",
+        "missing_menu"
+      ],
+      "result": {
+        "route": "/verify/",
+        "width": 1440,
+        "height": 900,
+        "zoom": 1,
+        "error": "[14308:17844:0718/234836.040:ERROR:google_apis\\gcm\\engine\\registration_request.cc:291] Registration response error message: DEPRECATED_ENDPOINT\r\n"
+      }
+    },
+    {
+      "route": "/verify/",
+      "width": 1024,
+      "height": 900,
+      "zoom": 1,
+      "issues": [
+        "missing_nav",
+        "brand_hidden",
+        "active_links_undefined",
+        "missing_dashboard",
+        "missing_wallet",
+        "missing_menu"
+      ],
+      "result": {
+        "route": "/verify/",
+        "width": 1024,
+        "height": 900,
+        "zoom": 1,
+        "error": "[9504:25060:0718/234850.823:ERROR:google_apis\\gcm\\engine\\registration_request.cc:291] Registration response error message: DEPRECATED_ENDPOINT\r\nCreated TensorFlow Lite XNNPACK delegate for CPU.\r\n"
+      }
+    },
+    {
+      "route": "/verify/",
+      "width": 390,
+      "height": 844,
+      "zoom": 1,
+      "issues": [
+        "missing_nav",
+        "brand_hidden",
+        "active_links_undefined",
+        "missing_dashboard",
+        "missing_wallet",
+        "missing_menu"
+      ],
+      "result": {
+        "route": "/verify/",
+        "width": 390,
+        "height": 844,
+        "zoom": 1,
+        "error": "[12920:20264:0718/234906.626:ERROR:google_apis\\gcm\\engine\\registration_request.cc:291] Registration response error message: DEPRECATED_ENDPOINT\r\n"
+      }
+    },
+    {
+      "route": "/verify/profile.html",
+      "width": 1440,
+      "height": 900,
+      "zoom": 1,
+      "issues": [
+        "missing_nav",
+        "brand_hidden",
+        "active_links_undefined",
+        "missing_dashboard",
+        "missing_wallet",
+        "missing_menu"
+      ],
+      "result": {
+        "route": "/verify/profile.html",
+        "width": 1440,
+        "height": 900,
+        "zoom": 1,
+        "error": "[21648:20996:0718/234922.179:ERROR:google_apis\\gcm\\engine\\registration_request.cc:291] Registration response error message: DEPRECATED_ENDPOINT\r\n"
+      }
+    },
+    {
+      "route": "/verify/profile.html",
+      "width": 1024,
+      "height": 900,
+      "zoom": 1,
+      "issues": [
+        "missing_nav",
+        "brand_hidden",
+        "active_links_undefined",
+        "missing_dashboard",
+        "missing_wallet",
+        "missing_menu"
+      ],
+      "result": {
+        "route": "/verify/profile.html",
+        "width": 1024,
+        "height": 900,
+        "zoom": 1,
+        "error": "[25684:23260:0718/234936.335:ERROR:google_apis\\gcm\\engine\\registration_request.cc:291] Registration response error message: DEPRECATED_ENDPOINT\r\n"
+      }
+    },
+    {
+      "route": "/verify/profile.html",
+      "width": 390,
+      "height": 844,
+      "zoom": 1,
+      "issues": [
+        "missing_nav",
+        "brand_hidden",
+        "active_links_undefined",
+        "missing_dashboard",
+        "missing_wallet",
+        "missing_menu"
+      ],
+      "result": {
+        "route": "/verify/profile.html",
+        "width": 390,
+        "height": 844,
+        "zoom": 1,
+        "error": "[24960:10732:0718/234951.929:ERROR:google_apis\\gcm\\engine\\registration_request.cc:291] Registration response error message: DEPRECATED_ENDPOINT\r\n"
+      }
+    },
+    {
+      "route": "/whitepaper/",
+      "width": 1440,
+      "height": 900,
+      "zoom": 1,
+      "issues": [
+        "missing_nav",
+        "brand_hidden",
+        "active_links_undefined",
+        "missing_dashboard",
+        "missing_wallet",
+        "missing_menu"
+      ],
+      "result": {
+        "route": "/whitepaper/",
+        "width": 1440,
+        "height": 900,
+        "zoom": 1,
+        "error": "[23604:12652:0718/235009.931:ERROR:google_apis\\gcm\\engine\\registration_request.cc:291] Registration response error message: DEPRECATED_ENDPOINT\r\n"
+      }
+    },
+    {
+      "route": "/whitepaper/",
+      "width": 1024,
+      "height": 900,
+      "zoom": 1,
+      "issues": [
+        "missing_nav",
+        "brand_hidden",
+        "active_links_undefined",
+        "missing_dashboard",
+        "missing_wallet",
+        "missing_menu"
+      ],
+      "result": {
+        "route": "/whitepaper/",
+        "width": 1024,
+        "height": 900,
+        "zoom": 1,
+        "error": "[19152:14932:0718/235025.375:ERROR:google_apis\\gcm\\engine\\registration_request.cc:291] Registration response error message: DEPRECATED_ENDPOINT\r\n"
+      }
+    },
+    {
+      "route": "/whitepaper/",
+      "width": 390,
+      "height": 844,
+      "zoom": 1,
+      "issues": [
+        "missing_nav",
+        "brand_hidden",
+        "active_links_undefined",
+        "missing_dashboard",
+        "missing_wallet",
+        "missing_menu"
+      ],
+      "result": {
+        "route": "/whitepaper/",
+        "width": 390,
+        "height": 844,
+        "zoom": 1,
+        "error": "[26428:26192:0718/235040.268:ERROR:google_apis\\gcm\\engine\\registration_request.cc:291] Registration response error message: DEPRECATED_ENDPOINT\r\nCreated TensorFlow Lite XNNPACK delegate for CPU.\r\n"
+      }
+    },
+    {
+      "route": "/winlew-forge/",
+      "width": 1440,
+      "height": 900,
+      "zoom": 1,
+      "issues": [
+        "missing_nav",
+        "brand_hidden",
+        "active_links_undefined",
+        "missing_dashboard",
+        "missing_wallet",
+        "missing_menu"
+      ],
+      "result": {
+        "route": "/winlew-forge/",
+        "width": 1440,
+        "height": 900,
+        "zoom": 1,
+        "error": "[26136:14052:0718/235055.572:ERROR:google_apis\\gcm\\engine\\registration_request.cc:291] Registration response error message: DEPRECATED_ENDPOINT\r\nCreated TensorFlow Lite XNNPACK delegate for CPU.\r\n"
+      }
+    },
+    {
+      "route": "/winlew-forge/",
+      "width": 1024,
+      "height": 900,
+      "zoom": 1,
+      "issues": [
+        "missing_nav",
+        "brand_hidden",
+        "active_links_undefined",
+        "missing_dashboard",
+        "missing_wallet",
+        "missing_menu"
+      ],
+      "result": {
+        "route": "/winlew-forge/",
+        "width": 1024,
+        "height": 900,
+        "zoom": 1,
+        "error": "[22988:19224:0718/235110.648:ERROR:google_apis\\gcm\\engine\\registration_request.cc:291] Registration response error message: DEPRECATED_ENDPOINT\r\n"
+      }
+    },
+    {
+      "route": "/winlew-forge/",
+      "width": 390,
+      "height": 844,
+      "zoom": 1,
+      "issues": [
+        "missing_nav",
+        "brand_hidden",
+        "active_links_undefined",
+        "missing_dashboard",
+        "missing_wallet",
+        "missing_menu"
+      ],
+      "result": {
+        "route": "/winlew-forge/",
+        "width": 390,
+        "height": 844,
+        "zoom": 1,
+        "error": "[20508:23424:0718/235126.163:ERROR:google_apis\\gcm\\engine\\registration_request.cc:291] Registration response error message: DEPRECATED_ENDPOINT\r\n"
+      }
+    },
+    {
+      "route": "/about/",
+      "width": 1024,
+      "height": 768,
+      "zoom": 1,
+      "issues": [
+        "missing_nav",
+        "brand_hidden",
+        "active_links_undefined",
+        "missing_dashboard",
+        "missing_wallet",
+        "missing_menu"
+      ],
+      "result": {
+        "route": "/about/",
+        "width": 1024,
+        "height": 768,
+        "zoom": 1,
+        "error": "[20612:9872:0718/235141.156:ERROR:google_apis\\gcm\\engine\\registration_request.cc:291] Registration response error message: DEPRECATED_ENDPOINT\r\nCreated TensorFlow Lite XNNPACK delegate for CPU.\r\n"
+      }
+    },
+    {
+      "route": "/about/",
+      "width": 1024,
+      "height": 768,
+      "zoom": 1.5,
+      "issues": [
+        "missing_nav",
+        "brand_hidden",
+        "active_links_undefined",
+        "missing_dashboard",
+        "missing_wallet",
+        "missing_menu"
+      ],
+      "result": {
+        "route": "/about/",
+        "width": 1024,
+        "height": 768,
+        "zoom": 1.5,
+        "error": "[21272:6652:0718/235155.908:ERROR:google_apis\\gcm\\engine\\registration_request.cc:291] Registration response error message: DEPRECATED_ENDPOINT\r\n"
+      }
+    },
+    {
+      "route": "/burn/",
+      "width": 1024,
+      "height": 768,
+      "zoom": 1,
+      "issues": [
+        "missing_nav",
+        "brand_hidden",
+        "active_links_undefined",
+        "missing_dashboard",
+        "missing_wallet",
+        "missing_menu"
+      ],
+      "result": {
+        "route": "/burn/",
+        "width": 1024,
+        "height": 768,
+        "zoom": 1,
+        "error": "[13628:22312:0718/235211.317:ERROR:google_apis\\gcm\\engine\\registration_request.cc:291] Registration response error message: DEPRECATED_ENDPOINT\r\n"
+      }
+    },
+    {
+      "route": "/burn/",
+      "width": 1024,
+      "height": 768,
+      "zoom": 1.5,
+      "issues": [
+        "missing_nav",
+        "brand_hidden",
+        "active_links_undefined",
+        "missing_dashboard",
+        "missing_wallet",
+        "missing_menu"
+      ],
+      "result": {
+        "route": "/burn/",
+        "width": 1024,
+        "height": 768,
+        "zoom": 1.5,
+        "error": "[4884:25432:0718/235226.269:ERROR:google_apis\\gcm\\engine\\registration_request.cc:291] Registration response error message: DEPRECATED_ENDPOINT\r\n"
+      }
+    },
+    {
+      "route": "/health/",
+      "width": 1024,
+      "height": 768,
+      "zoom": 1,
+      "issues": [
+        "missing_nav",
+        "brand_hidden",
+        "active_links_undefined",
+        "missing_dashboard",
+        "missing_wallet",
+        "missing_menu"
+      ],
+      "result": {
+        "route": "/health/",
+        "width": 1024,
+        "height": 768,
+        "zoom": 1,
+        "error": "[14704:20784:0718/235241.657:ERROR:google_apis\\gcm\\engine\\registration_request.cc:291] Registration response error message: DEPRECATED_ENDPOINT\r\n"
+      }
+    },
+    {
+      "route": "/health/",
+      "width": 1024,
+      "height": 768,
+      "zoom": 1.5,
+      "issues": [
+        "missing_nav",
+        "brand_hidden",
+        "active_links_undefined",
+        "missing_dashboard",
+        "missing_wallet",
+        "missing_menu"
+      ],
+      "result": {
+        "route": "/health/",
+        "width": 1024,
+        "height": 768,
+        "zoom": 1.5,
+        "error": "[13976:8824:0718/235256.931:ERROR:google_apis\\gcm\\engine\\registration_request.cc:291] Registration response error message: DEPRECATED_ENDPOINT\r\n"
+      }
+    },
+    {
+      "route": "/quiz/",
+      "width": 1024,
+      "height": 768,
+      "zoom": 1,
+      "issues": [
+        "missing_nav",
+        "brand_hidden",
+        "active_links_undefined",
+        "missing_dashboard",
+        "missing_wallet",
+        "missing_menu"
+      ],
+      "result": {
+        "route": "/quiz/",
+        "width": 1024,
+        "height": 768,
+        "zoom": 1,
+        "error": "[22932:25712:0718/235312.055:ERROR:google_apis\\gcm\\engine\\registration_request.cc:291] Registration response error message: DEPRECATED_ENDPOINT\r\n"
+      }
+    },
+    {
+      "route": "/quiz/",
+      "width": 1024,
+      "height": 768,
+      "zoom": 1.5,
+      "issues": [
+        "missing_nav",
+        "brand_hidden",
+        "active_links_undefined",
+        "missing_dashboard",
+        "missing_wallet",
+        "missing_menu"
+      ],
+      "result": {
+        "route": "/quiz/",
+        "width": 1024,
+        "height": 768,
+        "zoom": 1.5,
+        "error": "[20544:26088:0718/235327.510:ERROR:google_apis\\gcm\\engine\\registration_request.cc:291] Registration response error message: DEPRECATED_ENDPOINT\r\n"
+      }
+    },
+    {
+      "route": "/roadmap/",
+      "width": 1024,
+      "height": 768,
+      "zoom": 1,
+      "issues": [
+        "missing_nav",
+        "brand_hidden",
+        "active_links_undefined",
+        "missing_dashboard",
+        "missing_wallet",
+        "missing_menu"
+      ],
+      "result": {
+        "route": "/roadmap/",
+        "width": 1024,
+        "height": 768,
+        "zoom": 1,
+        "error": "[9272:13092:0718/235342.395:ERROR:google_apis\\gcm\\engine\\registration_request.cc:291] Registration response error message: DEPRECATED_ENDPOINT\r\nCreated TensorFlow Lite XNNPACK delegate for CPU.\r\n"
+      }
+    },
+    {
+      "route": "/roadmap/",
+      "width": 1024,
+      "height": 768,
+      "zoom": 1.5,
+      "issues": [
+        "missing_nav",
+        "brand_hidden",
+        "active_links_undefined",
+        "missing_dashboard",
+        "missing_wallet",
+        "missing_menu"
+      ],
+      "result": {
+        "route": "/roadmap/",
+        "width": 1024,
+        "height": 768,
+        "zoom": 1.5,
+        "error": "[21176:26588:0718/235357.422:ERROR:google_apis\\gcm\\engine\\registration_request.cc:291] Registration response error message: DEPRECATED_ENDPOINT\r\nCreated TensorFlow Lite XNNPACK delegate for CPU.\r\n"
+      }
+    },
+    {
+      "route": "/whitepaper/",
+      "width": 1024,
+      "height": 768,
+      "zoom": 1,
+      "issues": [
+        "missing_nav",
+        "brand_hidden",
+        "active_links_undefined",
+        "missing_dashboard",
+        "missing_wallet",
+        "missing_menu"
+      ],
+      "result": {
+        "route": "/whitepaper/",
+        "width": 1024,
+        "height": 768,
+        "zoom": 1,
+        "error": "[23404:25760:0718/235412.527:ERROR:google_apis\\gcm\\engine\\registration_request.cc:291] Registration response error message: DEPRECATED_ENDPOINT\r\n[23404:25760:0718/235412.759:ERROR:google_apis\\gcm\\engine\\mcs_client.cc:702]   Error code: 401  Error message: Authentication Failed: wrong_secret\r\n[23404:25760:0718/235412.760:ERROR:google_apis\\gcm\\engine\\mcs_client.cc:704] Failed to log in to GCM, resetting connection.\r\n"
+      }
+    },
+    {
+      "route": "/whitepaper/",
+      "width": 1024,
+      "height": 768,
+      "zoom": 1.5,
+      "issues": [
+        "missing_nav",
+        "brand_hidden",
+        "active_links_undefined",
+        "missing_dashboard",
+        "missing_wallet",
+        "missing_menu"
+      ],
+      "result": {
+        "route": "/whitepaper/",
+        "width": 1024,
+        "height": 768,
+        "zoom": 1.5,
+        "error": "[26260:26180:0718/235427.924:ERROR:google_apis\\gcm\\engine\\registration_request.cc:291] Registration response error message: DEPRECATED_ENDPOINT\r\n"
+      }
+    }
+  ],
+  "totalChecks": 75,
+  "failureCount": 75
+}

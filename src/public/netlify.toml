@@ -1,0 +1,27 @@
+# Netlify deploy for the GeoWallet PWA (apps/web). Import this repo in Netlify with
+# the Base directory left BLANK (repo root) — if Netlify picked apps/extension,
+# clear it in Site configuration → Build & deploy → Build settings.
+# pnpm is auto-selected from the root package.json "packageManager" (Corepack).
+# `turbo … --filter=@geowallet/web` builds the workspace dep packages first, then
+# the web app — building only @geowallet/web fails because packages/* aren't
+# compiled. SPA fallback comes from apps/web/public/_redirects.
+[build]
+  # Force the repo root as the base. Netlify auto-detected apps/extension during
+  # import, which made `publish` resolve to apps/extension/apps/web/dist (missing).
+  # If this alone doesn't take effect, clear "Base directory" in the Netlify UI.
+  base = "."
+  command = "pnpm turbo run build --filter=@geowallet/web"
+  publish = "apps/web/dist"
+
+[build.environment]
+  NODE_VERSION = "20"
+
+# Serve the web app manifest with the correct MIME type (Netlify defaults to
+# application/octet-stream for .webmanifest, which some installability checks flag).
+[[headers]]
+  for = "/manifest.webmanifest"
+  [headers.values]
+    Content-Type = "application/manifest+json"
+  # Optional: enable WalletConnect by setting this in Netlify → Site settings →
+  # Environment variables (a free id from cloud.reown.com):
+  # VITE_WALLETCONNECT_PROJECT_ID = "your-id"

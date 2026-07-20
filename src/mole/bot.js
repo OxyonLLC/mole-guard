@@ -18,8 +18,14 @@ export async function startBot() {
     if (!interaction.isChatInputCommand()) return;
     if (!['mole', 'game'].includes(interaction.commandName)) return;
     try {
+      const subcommand = interaction.options.getSubcommand(false);
+      const launchActivityDirectly =
+        interaction.commandName === 'game'
+        && subcommand === 'hub'
+        && cfg.DISCORD_ACTIVITY_ENABLED;
+
       // Discord requires *some* response quickly. Defer immediately.
-      if (!interaction.deferred && !interaction.replied) {
+      if (!launchActivityDirectly && !interaction.deferred && !interaction.replied) {
         await interaction.deferReply({ ephemeral: true });
       }
       if (interaction.commandName === 'mole') await handleMole(interaction);

@@ -543,6 +543,45 @@ function safeEqual(a, b) {
   if (aa.length !== bb.length) return false;
   return crypto.timingSafeEqual(aa, bb);
 }
+
+function isDiscordActivityDocumentRequest(req) {
+  const path = String(req?.path || "");
+  return /^(?:\/mole-hub(?:\/(?:index\.html)?)?)$/i.test(path);
+}
+
+function buildHelmetOptions(cfg, { activityEmbed = false } = {}) {
+  return {
+    // Some devtools extensions inject scripts; CSP will block them (good).
+    // Keep this enabled; only loosen if you must.
+    contentSecurityPolicy: {
+      useDefaults: true,
+      directives: {
+        defaultSrc: ["'self'"],
+        scriptSrc: activityEmbed ? ["'self'", "https://cdn.jsdelivr.net"] : ["'self'"],
+        scriptSrcAttr: ["'none'"],
+        styleSrc: ["'self'", "'unsafe-inline'"],
+        imgSrc: ["'self'", "data:", "https://api.qrserver.com", "https://cdn.discordapp.com"],
+        connectSrc: [
+          "'self'",
+          "https://discord.com",
+          "https://*.discord.com",
+          "https://solana-rpc.publicnode.com",
+          "https://api.mainnet-beta.solana.com",
+          "https://api.devnet.solana.com",
+          ...(cfg.SOLANA_RPC ? [cfg.SOLANA_RPC] : []),
+        ],
+        frameAncestors: activityEmbed
+          ? ["'self'", "https://discord.com", "https://*.discord.com"]
+          : ["'none'"],
+        baseUri: ["'self'"],
+        objectSrc: ["'none'"],
+      },
+    },
+    crossOriginEmbedderPolicy: false,
+    frameguard: activityEmbed ? false : { action: "sameorigin" },
+  };
+}
+
 function getOAuthApp(appKey) {
   const app = OAUTH_APPS[appKey];
   if (!app) throw new Error(`unknown_oauth_app:${appKey}`);
@@ -580,13 +619,13 @@ async function putRoleConnectionWithRetry(accessToken, appId, payload, maxRetrie
  * OAuth token helpers that support multiple Discord apps.
  * (Avoids tying token exchange/refresh to a single DISCORD_CLIENT_ID/SECRET in discordApi.js)
  */
-async function exchangeCodeForTokenWithApp(code, app) {
+async function exchangeCodeForTokenWithApp(code, app, { includeRedirectUri = true } = {}) {
   const body = new URLSearchParams();
   body.set("client_id", app.clientId);
   body.set("client_secret", app.clientSecret);
   body.set("grant_type", "authorization_code");
   body.set("code", code);
-  body.set("redirect_uri", app.redirectUri);
+  if (includeRedirectUri) body.set("redirect_uri", app.redirectUri);
 
   const r = await fetch("https://discord.com/api/oauth2/token", {
     method: "POST",
@@ -1669,37 +1708,13 @@ export async function startWeb() {
   next();
   
 });
-  /** Helmet, but with a CSP that matches your app */
-  app.use(
-    helmet({
-      // Some devtools extensions inject scripts; CSP will block them (good).
-      // Keep this enabled; only loosen if you must.
-      contentSecurityPolicy: {
-        useDefaults: true,
-        directives: {
-          defaultSrc: ["'self'"],
-          scriptSrc: ["'self'"],
-          scriptSrcAttr: ["'none'"],
-          styleSrc: ["'self'", "'unsafe-inline'"], // you inline CSS in the page
-          imgSrc: ["'self'", "data:", "https://api.qrserver.com"],
-          connectSrc: [
-            "'self'",
-            "https://discord.com",
-            "https://*.discord.com",
-            "https://solana-rpc.publicnode.com",
-            "https://api.mainnet-beta.solana.com",
-            "https://api.devnet.solana.com",
-            // allow whatever RPC you set in env (best effort)
-            ...(cfg.SOLANA_RPC ? [cfg.SOLANA_RPC] : []),
-          ],
-          frameAncestors: ["'none'"],
-          baseUri: ["'self'"],
-          objectSrc: ["'none'"],
-        },
-      },
-      crossOriginEmbedderPolicy: false, // avoids breaking some wallet/provider behaviors in dev
-    })
-  );
+  /** Helmet, with a Discord-embeddable variant for the Activity document only. */
+  const defaultSecurityHeaders = helmet(buildHelmetOptions(cfg));
+  const activitySecurityHeaders = helmet(buildHelmetOptions(cfg, { activityEmbed: true }));
+  app.use((req, res, next) => {
+    const useActivityHeaders = cfg.DISCORD_ACTIVITY_ENABLED && isDiscordActivityDocumentRequest(req);
+    return (useActivityHeaders ? activitySecurityHeaders : defaultSecurityHeaders)(req, res, next);
+  });
 
   app.use(morgan("dev"));
 
@@ -1845,6 +1860,74 @@ export async function startWeb() {
 
 
   app.get("/health", (_req, res) => res.json({ ok: true }));
+
+  app.get("/api/discord/activity/config", simpleRateLimit({ windowMs: 10_000, max: 60 }), (_req, res) => {
+    if (!cfg.DISCORD_ACTIVITY_ENABLED) {
+      return res.json({ ok: true, enabled: false });
+    }
+    try {
+      const oauth = getOAuthApp("mole");
+      return res.json({
+        ok: true,
+        enabled: true,
+        app: "mole",
+        clientId: oauth.clientId,
+        scopes: ["identify"],
+      });
+    } catch (error) {
+      return res.json({
+        ok: true,
+        enabled: false,
+        error: error?.message || "activity_oauth_unavailable",
+      });
+    }
+  });
+
+  app.post("/api/discord/activity/auth", simpleRateLimit({ windowMs: 15_000, max: 40 }), async (req, res) => {
+    if (!cfg.DISCORD_ACTIVITY_ENABLED) {
+      return res.status(503).json({ error: "discord_activity_disabled" });
+    }
+
+    const code = String(req.body?.code || "").trim();
+    const appKey = String(req.body?.app || "mole").trim() || "mole";
+    if (!code) return res.status(400).json({ error: "missing_code" });
+
+    try {
+      const oauth = getOAuthApp(appKey);
+      const t = await exchangeCodeForTokenWithApp(code, oauth, { includeRedirectUri: false });
+      const now = Math.floor(Date.now() / 1000);
+      const expires_at = now + Number(t.expires_in || 0);
+      const me = await discordMe(t.access_token);
+
+      setUserTokensForApp(appKey, me.id, {
+        access_token: t.access_token,
+        token_type: t.token_type,
+        refresh_token: t.refresh_token,
+        expires_at,
+        scope: t.scope,
+        app: appKey,
+      });
+
+      const verification = getWalletVerificationStatus(getLinkedWalletRecord(me.id));
+      const session = createSession(me.id, cfg.DISCORD_ACTIVITY_SESSION_TTL_SEC);
+
+      return res.json({
+        ok: true,
+        session,
+        app: appKey,
+        discordUserId: me.id,
+        verification,
+        warning: walletVerificationWarning(verification),
+        access_token: t.access_token,
+        expires_at,
+        scope: t.scope,
+      });
+    } catch (error) {
+      const message = String(error?.message || error);
+      const status = /oauth_token_exchange_failed|discord_me_failed|unknown_oauth_app|oauth_app_incomplete/.test(message) ? 400 : 500;
+      return res.status(status).json({ error: message || "discord_activity_auth_failed" });
+    }
+  });
 
   /** Linked Roles Verification URL entrypoint: starts OAuth */
   // Linked Roles "Connect account" entrypoint.

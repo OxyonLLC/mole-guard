@@ -61,6 +61,8 @@ const schema = z.object({
   VERIFY_UI_URL: z.string().url().default("https://winlew.co/verify/"),
   BOT_SERVICES_URL: z.string().url().default("https://winlew.co/discord-bots/"),
   GAMING_HUB_URL: z.string().url().optional(),
+  DISCORD_ACTIVITY_ENABLED: z.coerce.boolean().default(false),
+  DISCORD_ACTIVITY_SESSION_TTL_SEC: z.coerce.number().int().positive().default(21_600),
   CORS_ALLOWED_ORIGINS: z.string().default("https://winlew.co,https://www.winlew.co"),
   PORT: z.coerce.number().int().positive().default(8787),
 
