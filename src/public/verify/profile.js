@@ -631,11 +631,40 @@ const POV_COMPONENT_LABELS = {
   verification: "Wallet verification",
 };
 
+// Mirrors the tier floors in src/mole/proofOfValue.js (TIERS, v2.4). Used only
+// to draw the informational within-tier progress gauge on the PoV tile — the
+// authoritative score/tier always come from the server payload.
+const POV_TIER_FLOORS = [
+  { min: 90, label: "Legend" },
+  { min: 70, label: "Pillar" },
+  { min: 45, label: "Contributor" },
+  { min: 20, label: "Participant" },
+  { min: 0, label: "Newcomer" },
+];
+
+function renderPovGauge(pov = {}) {
+  const fill = $("povGaugeFill");
+  const label = $("povGaugeLabel");
+  if (!fill || !label) return;
+  if (pov.ok === false) { fill.style.width = "0%"; label.textContent = ""; return; }
+  const score = Math.max(0, Math.min(100, Number(pov.score || 0)));
+  const asc = [...POV_TIER_FLOORS].sort((a, b) => a.min - b.min);
+  const next = asc.find((t) => t.min > score);
+  const currentFloor = [...asc].reverse().find((t) => t.min <= score) || asc[0];
+  const pct = next ? ((score - currentFloor.min) / (next.min - currentFloor.min)) * 100 : 100;
+  fill.style.width = `${Math.max(0, Math.min(100, pct))}%`;
+  label.textContent = next
+    ? `${Math.max(0, next.min - score)} to ${next.label}`
+    : "Top tier reached 🏆";
+}
+
 function renderProofOfValue(pov = {}) {
   const scoreEl = $("povScore");
   const tierEl = $("povTier");
   const breakdownHost = $("povBreakdown");
   const weightsHost = $("povWeights");
+
+  renderPovGauge(pov);
 
   if (pov.ok === false) {
     if (scoreEl) scoreEl.textContent = "—";
@@ -697,7 +726,11 @@ function renderMilestones(milestones = {}) {
   const sorted = [...items].sort((a, b) => (b.variant === "contribution") - (a.variant === "contribution"));
   host.innerHTML = sorted.map((m) => {
     const isContribution = m.variant === "contribution";
-    const cls = isContribution ? "pillTag pillTagContribution" : "pillTag";
+    // Contribution = purple; other earned milestones = gold "unlocked"; not-yet
+    // earned = plain + dimmed so the earned ones clearly stand out.
+    const cls = isContribution
+      ? "pillTag pillTagContribution"
+      : (m.achieved ? "pillTag pillTagAchieved" : "pillTag");
     return `<span class="${cls}" style="opacity:${m.achieved ? 1 : 0.45};">${m.achieved ? (isContribution ? "💜" : "✅") : "⬜"} ${esc(m.label)}</span>`;
   }).join("");
 }

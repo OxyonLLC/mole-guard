@@ -71,6 +71,12 @@
     /* Proof of Value is the marquee metric — give its whole tile the accent wash. */
     .statBox.a-pov{--accent:#e7c18f;--accent-soft:rgba(231,193,143,.2);--accent-line:rgba(231,193,143,.5);--accent-text:#ffe6b0;
       background:linear-gradient(180deg, rgba(231,193,143,.12), rgba(0,0,0,.14))}
+    /* PoV tier-progress gauge (2026-07-19) — fill = how far the score has come
+       from the current tier's floor toward the next tier. Populated by
+       renderProofOfValue() in profile.js. */
+    .povGauge{height:7px;border-radius:99px;background:rgba(255,255,255,.10);overflow:hidden;margin-top:12px}
+    .povGaugeFill{height:100%;width:0;border-radius:99px;background:linear-gradient(90deg,#e7c18f,#d6a866);transition:width .5s ease}
+    .povGaugeLabel{font-size:11px;color:var(--muted);margin-top:7px}
     .muted{color:var(--muted)}
     .list,.stack{display:flex;flex-direction:column;gap:12px}
     /* Long reward/activity lists scroll inside their own card instead of
@@ -112,6 +118,9 @@
        distinct from the green participation milestones around it. Always
        sorted first by renderMilestones() in profile.js. */
     .pillTagContribution{border-color:rgba(160,90,230,.45);background:linear-gradient(180deg, rgba(160,90,230,.22), rgba(110,60,180,.14));color:#e2c8ff}
+    /* Achieved (non-contribution) milestones get a gold "earned" state so they
+       read as unlocked at a glance vs the dim, unearned ones. */
+    .pillTagAchieved{border-color:rgba(214,168,102,.5);background:linear-gradient(180deg, rgba(214,168,102,.22), rgba(125,88,55,.12));color:#ffe6b0}
     .ctaBar{display:flex;gap:10px;flex-wrap:wrap;margin-top:14px}
     .ownerOnly.hidden,.publicOnly.hidden{display:none !important}
     .geoBox{padding:16px;border:1px solid var(--line);border-radius:18px;background:rgba(0,0,0,.18);display:flex;flex-direction:column;gap:10px}
@@ -354,6 +363,8 @@
         <div class="statHead"><span class="statIcon">🏆</span><div class="label">Proof of Value</div></div>
         <div id="povScore" class="value">—</div>
         <div id="povTier" class="muted" style="margin-top:6px;">—</div>
+        <div class="povGauge"><div id="povGaugeFill" class="povGaugeFill"></div></div>
+        <div id="povGaugeLabel" class="povGaugeLabel"></div>
       </div>
     </div>
 
