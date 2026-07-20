@@ -143,7 +143,7 @@
       </div>
       <div class="card heroRight">
         <img src="/images/mole-dirt-hero.png" alt="WinLEW Forge hero art" style="display:block;width:100%;max-width:360px;height:auto;margin:0 auto 14px;border-radius:18px;border:1px solid rgba(255,255,255,.12)" />
-        <div class="status warn">🚧 The Forge is in active development. This is a preview of the workspace — the AI routing backend isn't connected yet, so "Run selected brain" doesn't return live responses. Image generation and Web3 reward helpers come later.</div>
+        <div class="status warn">🔒 Internal, owner-only studio. The AI routing backend is live — but running a brain requires a connected WinLEW <strong>maintainer</strong> wallet, since it uses the project's own API keys. Anyone can view the workspace; only maintainers can run it. Image generation and Web3 reward helpers come later.</div>
       </div>
     </section>
 
@@ -152,7 +152,7 @@
       <div class="card panel">
         <div class="moduleHeader">
           <h3>Brain Selector</h3>
-          <span class="tag">In development</span>
+          <span class="tag">🔒 Maintainer only</span>
         </div>
         <div class="stack">
           <div class="field">
@@ -202,7 +202,7 @@
           <h3>Output panel</h3>
           <span class="tag">Provider response</span>
         </div>
-        <div id="forgeStatus" class="status warn">Preview only — the Forge AI backend isn't connected yet. Live responses will appear here once it's wired up.</div>
+        <div id="forgeStatus" class="status warn">Connect a maintainer wallet, choose a brain, and run a prompt. Live responses appear here.</div>
         <div id="forgeMeta" class="muted" style="margin-top:10px;">No request sent yet.</div>
         <div id="forgeResponse" class="response" style="margin-top:12px;">The Forge response panel is ready.</div>
       </div>
@@ -276,11 +276,13 @@
       metaEl.textContent = 'Sending request to the Forge router.';
       responseEl.textContent = 'Waiting for provider response...';
 
+      const auth = window.WinLEWAuth?.getAuth?.() || {};
       try {
         const res = await fetch('/api/forge/ai', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
+            session: auth.session || '',
             provider: provider.value,
             task: task.value,
             prompt: prompt.value,
@@ -290,20 +292,20 @@
           }),
         });
 
-        const data = await res.json();
-        if (!res.ok || !data?.ok) {
-          throw new Error(data?.error || 'Forge request failed.');
-        }
+        const data = await res.json().catch(() => ({}));
+        if (res.status === 401) throw new Error('Connect your maintainer wallet first — use "Connect wallet" up top.');
+        if (res.status === 403) throw new Error('Owner-only tool: your account isn’t a WinLEW maintainer, so the Forge won’t run a brain for it.');
+        if (!res.ok || !data?.ok) throw new Error(data?.error || 'Forge request failed.');
 
         statusEl.className = 'status ok';
         statusEl.textContent = 'Forge response ready.';
         metaEl.textContent = `${data.result.provider} • ${data.result.model}`;
         responseEl.textContent = data.result.content || 'No content returned.';
       } catch (error) {
-        statusEl.className = 'status warn';
-        statusEl.textContent = 'Not connected yet.';
-        metaEl.textContent = 'The Forge AI backend isn’t wired up yet — this workspace is a preview.';
-        responseEl.textContent = 'Coming soon.';
+        statusEl.className = 'status bad';
+        statusEl.textContent = 'Forge request failed.';
+        metaEl.textContent = '';
+        responseEl.textContent = error.message || 'Unknown error.';
       }
     });
   </script>

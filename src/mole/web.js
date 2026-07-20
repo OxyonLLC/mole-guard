@@ -71,6 +71,7 @@ import {
   withdrawSubmission,
 } from "./governanceSubmissions.js";
 import { validateRewardClaim, getRewardRulesConfig, resolveRewardMode } from "./rewardRules.js";
+import { normalizeForgeRequest, routeForgePrompt } from "../winlew-forge/ai-router.js";
 import { getProfilePrefsByUser, saveProfilePrefs } from "./profilePrefs.js";
 
 /** Robust paths (Windows-safe, cwd-agnostic) */
@@ -1976,6 +1977,26 @@ export async function startWeb() {
       return res.json({ ok: true, balance: result.balanceCheckOk ? result.balance : null, wallet: result.wallet });
     } catch (error) {
       return res.status(500).json({ ok: false, error: error?.message || "wallet_balance_failed" });
+    }
+  });
+
+  // ── WinLEW Forge (internal, owner-only AI router) ────────────────────────
+  // Proxies a prompt to OpenAI/Anthropic using the SERVER's API keys, so it is
+  // gated to WinLEW maintainers (MOD_IDS, same check governance uses) — an open
+  // proxy here would let anyone burn the owner's paid API credits. Rate-limited
+  // on top. Never returns the raw provider payload, only provider/model/content.
+  app.post("/api/forge/ai", simpleRateLimit({ windowMs: 15_000, max: 10 }), async (req, res) => {
+    const s = getSession(String(req.body?.session || ""));
+    if (!s) return res.status(401).json({ ok: false, error: "session_expired" });
+    if (!isGovernanceMaintainer(s.discordUserId)) {
+      return res.status(403).json({ ok: false, error: "maintainer_required" });
+    }
+    try {
+      const input = normalizeForgeRequest(req.body || {});
+      const result = await routeForgePrompt(input);
+      return res.json({ ok: true, result: { provider: result.provider, model: result.model, content: result.content } });
+    } catch (error) {
+      return res.status(400).json({ ok: false, error: error?.message || "forge_failed" });
     }
   });
 

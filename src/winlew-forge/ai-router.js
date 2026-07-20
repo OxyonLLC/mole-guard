@@ -3,7 +3,7 @@ import { sendAnthropic } from './providers/anthropic.js';
 
 const DEFAULTS = {
   openai: 'gpt-4o-mini',
-  anthropic: 'claude-3-5-sonnet-latest',
+  anthropic: (process.env.CLAUDE_MODEL || 'claude-opus-4-8'),
 };
 
 export function normalizeForgeRequest(body = {}) {
