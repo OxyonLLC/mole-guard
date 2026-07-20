@@ -52,7 +52,10 @@
 /* Tier picker (Sponsor/Hard/Medium/Easy) — replaces the old single "Start
    question" button so players choose a tier and can see their own accuracy
    per tier before committing. */
-.tierGrid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 14px; }
+/* 3 columns so the three difficulty tiles (hard/medium/easy) sit in one
+   row. The sponsor group spans the full width above them (grid-column:
+   1 / -1). minmax(0,1fr) keeps long labels from blowing the tracks out. */
+.tierGrid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; margin-top: 14px; }
 @media (max-width: 560px) { .tierGrid { grid-template-columns: 1fr; } }
 .tierTile {
   display: flex; flex-direction: column; align-items: flex-start; gap: 6px;
