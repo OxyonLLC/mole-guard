@@ -42,7 +42,10 @@ const schema = z.object({
   // community member submits a new governance proposal idea via
   // /governance/submit/. Unset = silently skipped (see postWebhook's
   // no-op-if-unset behavior in web.js), same as every other webhook here.
-  GOVERNANCE_WEBHOOK_URL: z.string().url().optional(),
+  // .env may ship this unset as an empty string rather than absent — allow
+  // "" here too (same fix as GAME_PAYOUT_LOG_WEBHOOK_URL below) so a blank
+  // line in .env doesn't fail validation and take the whole process down.
+  GOVERNANCE_WEBHOOK_URL: z.string().url().or(z.literal("")).optional(),
   // Optional — the same shared "the-logs" channel webhook src/games/
   // payout-worker.js already posts to (GAME_PAYOUT_LOG_WEBHOOK_URL). Reused
   // here, not re-created, for the web process's own operational log
