@@ -88,6 +88,24 @@ export const BURN_EVENTS = [
     verifiedAtIso: "2026-07-16T00:00:00.000Z",
     explorerUrl: "https://solscan.io/tx/2KmuXS7CWQskiU6MxyuwfhYfjvyfckQ47u9obQeLpLRWUz4t2eXZwMeU24gNoFp4P4KZDH43FGikhwdWfGspkoNY",
   },
+  {
+    // NOT independently verified against a specific transaction — see
+    // notes/evidenceSource. status is deliberately PENDING_VERIFICATION so
+    // this never counts toward confirmed progress (see
+    // PROGRESS_COUNTED_STATUSES) until a real signature is found.
+    id: "burn-2026-07-pumpfun-boost",
+    dateIso: "2026-07-22T16:06:56.000Z",
+    amountBaseUnits: "22921636800396",
+    signature: null,
+    sourceWallet: null,
+    destinationWallet: null,
+    status: BURN_EVENT_STATUSES.PENDING_VERIFICATION,
+    eventType: "pumpfun-boost-buyback-burn",
+    notes: "pump.fun's own \"BOOST\" feature on WinLEW's coin page reports a completed buy-back-and-burn (17.58/17.58 SOL, 100%), stating \"every repurchased token was burned, permanently reducing the circulating supply.\" The WinLEW mint's total supply independently dropped by ~22.92M between a 2026-07-16 audit (987,799,895.134250) and a 2026-07-24 re-check (964,878,258.333854) — consistent with that claim, since supply can only fall via an actual burn instruction (mint authority is renounced, so no offsetting mint is possible). The amount above is that supply delta, not a sum of specific transaction signatures. Checked and ruled out as the source: the July 22 graduation/migration transaction itself (a clean transfer of the 206.9M bonding-curve reserve, no burn) and the bonding-curve reserve token account's entire lifetime history (zero WinLEW burn instructions found). BOOST's actual burn mechanism/vault was not located.",
+    evidenceSource: "pump.fun coin page UI (BOOST graduation status, self-reported by pump.fun's platform) for the claim; Solana mainnet getTokenSupply (api.mainnet-beta.solana.com) for the independently-verified supply delta; both checked 2026-07-24. No specific burn signature found despite searching the two most likely on-chain locations.",
+    verifiedAtIso: "2026-07-24T00:00:00.000Z",
+    explorerUrl: null,
+  },
 ];
 
 /**

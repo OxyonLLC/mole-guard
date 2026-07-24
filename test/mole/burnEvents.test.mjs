@@ -26,9 +26,14 @@ describe('burnEvents: seeded data integrity', () => {
     }
   });
 
-  test('every seeded event has a real explorer URL containing its own signature', () => {
+  test('every confirmed-burn event has a real explorer URL containing its own signature', () => {
+    // Only CONFIRMED_BURN carries this guarantee. A PENDING_VERIFICATION
+    // event (e.g. a claimed burn reconstructed from a supply delta rather
+    // than a located transaction) legitimately has no signature yet — that
+    // gap is exactly why it isn't CONFIRMED_BURN.
     for (const event of BURN_EVENTS) {
-      assert.ok(event.explorerUrl.includes(event.signature), `${event.id}'s explorerUrl must reference its own signature`);
+      if (event.status !== BURN_EVENT_STATUSES.CONFIRMED_BURN) continue;
+      assert.ok(event.explorerUrl?.includes(event.signature), `${event.id}'s explorerUrl must reference its own signature`);
     }
   });
 

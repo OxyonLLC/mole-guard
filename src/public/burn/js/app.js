@@ -68,7 +68,7 @@ function renderEventsTable(events) {
         <td>${fmtNumber(event.amountDisplay)} WinLEW</td>
         <td>${statusPill(event.status)}</td>
         <td>${esc(event.eventType || '—')}</td>
-        <td><a href="${esc(event.explorerUrl)}" target="_blank" rel="noreferrer">Solscan ↗</a></td>
+        <td>${event.explorerUrl ? `<a href="${esc(event.explorerUrl)}" target="_blank" rel="noreferrer">Solscan ↗</a>` : '<span class="muted">No signature located</span>'}</td>
         <td class="muted" style="white-space:normal;max-width:280px;">${esc(event.notes || '')}</td>
       </tr>
     `)
