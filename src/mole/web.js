@@ -55,6 +55,8 @@ import {
   computeBurnProgress,
 } from "./burnEvents.js";
 import { baseUnitsToDecimalString } from "../faucet/amount.js";
+import { COMMUNITY_LIQUIDITY_EVENTS, summarizeCommunityLiquidity } from "./communityLiquidity.js";
+import { BOUNTIES, summarizeBounties } from "./bounties.js";
 import { PARTNERS, ECOSYSTEM_SUPPORT } from "./partnersData.js";
 import { EVENTS, groupEventsByBucket, getEventsForPartner } from "./eventsData.js";
 import { getModulesStatusPayload } from "./modulesData.js";
@@ -3015,7 +3017,24 @@ app.post("/api/profile/update", simpleRateLimit({ windowMs: 10_000, max: 30 }), 
         }
       }),
     );
-    return { mint, components };
+
+    // Community Liquidity Providers — verified, structured records (see
+    // src/mole/communityLiquidity.js), not a live RPC lookup like the
+    // components above: each entry is anchored to its own already-confirmed
+    // deposit transaction, so there's no "current balance" to re-query.
+    const communityLiquidity = {
+      events: COMMUNITY_LIQUIDITY_EVENTS.map((event) => ({
+        ...event,
+        winlewAmountDisplay: baseUnitsToDecimalString(event.winlewAmountBaseUnits, WINLEW_DECIMALS),
+      })),
+      summary: summarizeCommunityLiquidity().map((row) => ({
+        ...row,
+        totalWinlewDisplay: baseUnitsToDecimalString(row.totalWinlewBaseUnits, WINLEW_DECIMALS),
+      })),
+      poolAddress: TRANSPARENCY_COMPONENTS.find((c) => c.id === "liquidity")?.address || null,
+    };
+
+    return { mint, components, communityLiquidity };
   }
 
   app.get("/api/transparency/status", simpleRateLimit({ windowMs: 10_000, max: 30 }), async (_req, res) => {
@@ -3093,6 +3112,31 @@ app.post("/api/profile/update", simpleRateLimit({ windowMs: 10_000, max: 30 }), 
     }
   });
 
+  // ── Bug Bounties ─────────────────────────────────────────────────────────
+  // Pure static data (src/mole/bounties.js) — a bounty's existence, amount,
+  // and paid/pending status is a maintainer decision, not chain state, so
+  // (like Partners below) there's no RPC/cache handling needed here.
+  app.get("/api/bounties/status", simpleRateLimit({ windowMs: 10_000, max: 30 }), (_req, res) => {
+    try {
+      const summary = summarizeBounties(BOUNTIES);
+      return res.json({
+        ok: true,
+        generatedAt: new Date().toISOString(),
+        bounties: BOUNTIES.map((bounty) => ({
+          ...bounty,
+          amountDisplay: baseUnitsToDecimalString(bounty.amountBaseUnits, WINLEW_DECIMALS),
+        })),
+        summary: {
+          ...summary,
+          pendingDisplay: baseUnitsToDecimalString(summary.pendingBaseUnits, WINLEW_DECIMALS),
+          paidDisplay: baseUnitsToDecimalString(summary.paidBaseUnits, WINLEW_DECIMALS),
+        },
+      });
+    } catch (error) {
+      return res.status(500).json({ ok: false, error: error?.message || "bounties_status_failed" });
+    }
+  });
+
   // ── Sponsors & Partners ─────────────────────────────────────────────────
   // Pure static data (src/mole/partnersData.js, see docs/sponsors-and-partners.md)
   // — no RPC/live dependency, so no cache/timeout handling is needed here.
@@ -3128,6 +3172,7 @@ app.post("/api/profile/update", simpleRateLimit({ windowMs: 10_000, max: 30 }), 
     { path: "/verify/", kind: "page" },
     { path: "/discord-bots/", kind: "page" },
     { path: "/health/", kind: "page" },
+    { path: "/bounties/", kind: "page" },
     // "api" checks go one level deeper than an HTTP 200 — each of these
     // routes can itself 200 with an internal { ok:false, error } body (e.g.
     // a failed Solana RPC lookup), so a plain reachability check would miss
@@ -3137,6 +3182,7 @@ app.post("/api/profile/update", simpleRateLimit({ windowMs: 10_000, max: 30 }), 
     { path: "/api/partners/status", kind: "api" },
     { path: "/api/events/status", kind: "api" },
     { path: "/api/modules/status", kind: "api" },
+    { path: "/api/bounties/status", kind: "api" },
   ];
 
   app.get("/api/health/status", simpleRateLimit({ windowMs: 10_000, max: 30 }), async (_req, res) => {

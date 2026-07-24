@@ -96,6 +96,39 @@ function wireCopyButtons(root) {
   });
 }
 
+function renderCommunityLiquidityRow(event) {
+  const date = event.dateIso ? new Date(event.dateIso).toLocaleDateString('en-US', { year: 'numeric', month: 'short', day: 'numeric' }) : '—';
+  return `
+    <tr>
+      <td>${date}</td>
+      <td>${event.discordHandle || '—'}</td>
+      <td><code title="${event.wallet}">${short(event.wallet)}</code></td>
+      <td>${fmtNumber(event.winlewAmountDisplay)}</td>
+      <td><a href="${event.explorerUrl}" target="_blank" rel="noreferrer noopener">Solscan ↗</a></td>
+    </tr>`;
+}
+
+function renderCommunityLiquidity(communityLiquidity) {
+  const body = document.getElementById('communityLiquidityBody');
+  const events = communityLiquidity?.events || [];
+  if (body) {
+    body.innerHTML = events.length
+      ? events.map(renderCommunityLiquidityRow).join('')
+      : '<tr><td colspan="5" class="muted">No community liquidity contributions on record yet.</td></tr>';
+  }
+
+  const summary = communityLiquidity?.summary || [];
+  const totalWinlew = summary.reduce((sum, row) => sum + Number(row.totalWinlewDisplay || 0), 0);
+  const totalSolLamports = summary.reduce((sum, row) => sum + Number(row.totalSolLamports || 0), 0);
+
+  const statProviders = document.getElementById('lpStatProviders');
+  if (statProviders) statProviders.textContent = summary.length || '—';
+  const statWinlew = document.getElementById('lpStatWinlew');
+  if (statWinlew) statWinlew.textContent = fmtNumber(totalWinlew);
+  const statSol = document.getElementById('lpStatSol');
+  if (statSol) statSol.textContent = fmtNumber(totalSolLamports / 1e9, { maximumFractionDigits: 4 });
+}
+
 async function loadTransparencyStatus() {
   try {
     const res = await hubApiFetch('/api/transparency/status');
@@ -130,6 +163,8 @@ async function loadTransparencyStatus() {
     if (heroCount) heroCount.textContent = (data.components || []).length || '—';
     const heroVerified = document.getElementById('heroVerifiedNow');
     if (heroVerified) heroVerified.textContent = (data.components || []).filter((c) => c.ok !== false).length;
+
+    renderCommunityLiquidity(data.communityLiquidity);
     wireCopyButtons(document);
   } catch (e) {
     console.warn('[transparency] status load failed:', e);

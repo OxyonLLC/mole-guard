@@ -112,6 +112,7 @@
       <a class="pill active" href="/transparency/">Transparency</a>
       <a class="pill" href="/burn/">Burn</a>
       <a class="pill" href="/partners/">Partners</a>
+      <a class="pill" href="/bounties/">Bounties</a>
       <a class="pill" href="/events/">Events</a>
       <a class="pill" href="/governance/">Governance</a>
     </div>
@@ -279,6 +280,30 @@
   </div>
 </div>
 <div id="componentGrid" class="componentGrid"></div>
+
+<div class="box wlIn" id="community-liquidity">
+  <div class="wlEyebrow">Community</div>
+  <h2>💧 Community Liquidity Providers</h2>
+  <p class="muted">Holders who added WinLEW + SOL liquidity to the Raydium pool above, from their own wallet. Every entry here was independently verified by reading the deposit transaction itself (Raydium's own <code>Deposit</code> instruction and token-balance delta) — not transcribed from a screenshot or claim.</p>
+  <div class="compStats">
+    <div class="statBox"><div class="statVal" id="lpStatProviders">—</div><div class="statLbl">Providers tracked</div></div>
+    <div class="statBox"><div class="statVal" id="lpStatWinlew">—</div><div class="statLbl">Total $WinLEW deposited</div></div>
+    <div class="statBox"><div class="statVal" id="lpStatSol">—</div><div class="statLbl">Total SOL deposited</div></div>
+  </div>
+  <div class="tableWrap">
+    <table>
+      <thead>
+        <tr><th>Date</th><th>Provider</th><th>Wallet</th><th>$WinLEW</th><th>Evidence</th></tr>
+      </thead>
+      <tbody id="communityLiquidityBody">
+        <tr><td colspan="5" class="muted">Loading…</td></tr>
+      </tbody>
+    </table>
+  </div>
+  <div class="status-note" style="margin-top:16px;">
+    <strong>Added liquidity and don't see it here?</strong> Message a mod in <a href="https://discord.gg/dJ7rPhy333" target="_blank" rel="noreferrer noopener">Discord</a> with your transaction signature — every entry above is added by hand after independent on-chain verification, the same standard as the rest of this page.
+  </div>
+</div>
 
 <div class="box wlIn">
   <div class="wlEyebrow">Reference</div>
