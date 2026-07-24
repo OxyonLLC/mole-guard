@@ -20,10 +20,10 @@ function renderComponent(component) {
   el.className = 'component';
   el.id = `component-${component.id}`;
 
-  const explorerLinks = [`<a class="btn" href="https://solscan.io/account/${encodeURIComponent(component.address)}" target="_blank" rel="noreferrer">Solscan ↗</a>`];
+  const explorerLinks = [`<a class="btn" href="https://solscan.io/account/${encodeURIComponent(component.address)}" target="_blank" rel="noreferrer noopener">Solscan ↗</a>`];
   if (component.links) {
-    if (component.links.raydium) explorerLinks.push(`<a class="btn" href="${component.links.raydium}" target="_blank" rel="noreferrer">Raydium ↗</a>`);
-    if (component.links.dexscreener) explorerLinks.push(`<a class="btn" href="${component.links.dexscreener}" target="_blank" rel="noreferrer">DexScreener ↗</a>`);
+    if (component.links.raydium) explorerLinks.push(`<a class="btn" href="${component.links.raydium}" target="_blank" rel="noreferrer noopener">Raydium ↗</a>`);
+    if (component.links.dexscreener) explorerLinks.push(`<a class="btn" href="${component.links.dexscreener}" target="_blank" rel="noreferrer noopener">DexScreener ↗</a>`);
     if (component.links.burnCenter) explorerLinks.push(`<a class="btn" href="${component.links.burnCenter}">🔥 Burn Center →</a>`);
     if (component.links.contribute) explorerLinks.push(`<a class="btn" href="${component.links.contribute}">🤝 Contribute →</a>`);
   }
@@ -36,7 +36,7 @@ function renderComponent(component) {
     .join('');
   const heldByLinks = (component.heldBy || [])
     .map((who) => who.url.startsWith('http')
-      ? `<a href="${who.url}" target="_blank" rel="noreferrer">${who.label}</a>`
+      ? `<a href="${who.url}" target="_blank" rel="noreferrer noopener">${who.label}</a>`
       : `<a href="${who.url}">${who.label}</a>`)
     .join(' · ');
   const whoHtml = heldByLinks ? `<div class="compWho">Held by ${heldByLinks}</div>` : '';
@@ -107,7 +107,9 @@ async function loadTransparencyStatus() {
     if (data.mint && !data.mint.error) {
       document.getElementById('mintData')?.classList.remove('hidden');
       document.getElementById('mintSupply').textContent = fmtNumber(data.mint.supply);
+      document.getElementById('mintDecimalsStat').textContent = data.mint.decimals ?? '—';
       document.getElementById('mintAuthorityStat').textContent = data.mint.mintAuthority ? short(data.mint.mintAuthority) : 'Renounced';
+      document.getElementById('freezeAuthorityStat').textContent = data.mint.freezeAuthority ? short(data.mint.freezeAuthority) : 'None';
       const heroAuthority = document.getElementById('heroMintAuthority');
       if (heroAuthority) heroAuthority.textContent = data.mint.mintAuthority ? 'Active' : 'Renounced';
       const heroSupply = document.getElementById('heroTotalSupply');

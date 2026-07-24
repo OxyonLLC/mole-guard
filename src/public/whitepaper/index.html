@@ -126,7 +126,7 @@
     <div class="ctaRow" style="margin-top:16px;">
       <a class="btn primary" href="./whitepaper.md" download>⬇ Download Markdown</a>
       <a class="btn" href="#" onclick="window.print(); return false;">🖨 Print / Save as PDF</a>
-      <a class="btn" href="https://discord.gg/dJ7rPhy333" target="_blank" rel="noreferrer">💬 Discord</a>
+      <a class="btn" href="https://discord.gg/dJ7rPhy333" target="_blank" rel="noreferrer noopener">💬 Discord</a>
     </div>
   </div>
   <div class="wlHeroSide">
@@ -186,6 +186,7 @@
     <li><strong>Contributions</strong> — a real, on-chain way to give back (<a href="/contribute/">/contribute/</a>): send $WinLEW to the Dev, Faucet, X Faucet, or Burn reserve directly from your own wallet. Each contribution is independently re-verified on-chain before it's recorded and ranks you on a public Clout leaderboard.</li>
   </ol>
   <p class="muted">This whitepaper is being published at a point where the great majority of the above is live and working: the Transparency Center (§5) is public, and the unified dashboard, Proof of Value engine, Governance, and Contributions described above are all live. What remains unbuilt is the broader quests/seasonal-ladder/skill-bracket layer described in the Roadmap (§13) — genuinely locked, not yet started.</p>
+  <p class="muted">This history now includes a new market milestone. On <strong>July 22, 2026</strong>, the verified post-graduation PumpSwap market for the permanent WinLEW mint went live. What changed was the active market structure, not the token identity: the mint remained <code>DnrcdQVH7fdbmm4EyD7LjT9mNNozF5HuWMeKcpvjpump</code>, existing holders kept the same token, the established Raydium pool remained available, and the launch-stage pump.fun infrastructure is preserved as historical documentation rather than erased. Search for <code>$WinLEW</code>, <code>WinLEW</code>, or verify with the official mint; availability varies by platform.</p>
 </div>
 
 <div class="box" id="tokenomics">
@@ -196,19 +197,21 @@
     <tr><td>Network</td><td>Solana (SPL Token)</td></tr>
     <tr><td>Mint address</td><td><code>DnrcdQVH7fdbmm4EyD7LjT9mNNozF5HuWMeKcpvjpump</code></td></tr>
     <tr><td>Decimals</td><td>6</td></tr>
-    <tr><td>Total supply</td><td>987,799,895.13425 $WinLEW</td></tr>
+    <tr><td>Total supply</td><td>964,878,258.333854 $WinLEW</td></tr>
     <tr><td>Mint authority</td><td>None (renounced — no further tokens can ever be minted)</td></tr>
     <tr><td>Freeze authority</td><td>None</td></tr>
   </table></div>
-  <p class="muted">These figures are read directly from the mint account on Solana mainnet, not asserted here as static text. Verify independently:
-    <a href="https://solscan.io/token/DnrcdQVH7fdbmm4EyD7LjT9mNNozF5HuWMeKcpvjpump" target="_blank" rel="noreferrer">Solscan</a> ·
-    <a href="https://dexscreener.com/solana/h3hoytv5tg6a2uzqsjhncidgwcwx4h3kdnewfjmlmgfg" target="_blank" rel="noreferrer">DexScreener</a> ·
-    <a href="https://rugcheck.xyz/tokens/DnrcdQVH7fdbmm4EyD7LjT9mNNozF5HuWMeKcpvjpump" target="_blank" rel="noreferrer">RugCheck</a>.
+  <p class="muted">These token-identity fields were last manually checked against the mint on <strong>July 24, 2026</strong>. For live confirmation, verify on-chain:
+    <a href="https://solscan.io/token/DnrcdQVH7fdbmm4EyD7LjT9mNNozF5HuWMeKcpvjpump" target="_blank" rel="noreferrer noopener">Solscan</a> ·
+    <a href="https://dexscreener.com/solana/Hmif58VXfzzjHmWnX7dDcRh6MKwoz5cTw676HbvSgFtL" target="_blank" rel="noreferrer noopener">DexScreener</a> ·
+    <a href="https://www.geckoterminal.com/solana/pools/Hmif58VXfzzjHmWnX7dDcRh6MKwoz5cTw676HbvSgFtL" target="_blank" rel="noreferrer noopener">GeckoTerminal</a> ·
+    <a href="https://rugcheck.xyz/tokens/DnrcdQVH7fdbmm4EyD7LjT9mNNozF5HuWMeKcpvjpump" target="_blank" rel="noreferrer noopener">RugCheck</a>.
   </p>
   <p>Because mint authority is renounced, the total supply figure above is a hard ceiling — it can only go down (via burns, §4), never up.</p>
+  <p><strong>Always verify the mint. Symbols and names can be copied.</strong></p>
   <h3>Where tokens go</h3>
   <ul>
-    <li><strong>Circulating supply</strong> — held by the community, traded on Raydium/Pump.fun.</li>
+    <li><strong>Circulating supply</strong> — held by the community, traded via the post-graduation PumpSwap market and the established Raydium pool.</li>
     <li><strong>Liquidity, locks, and reserves</strong> — several distinct components, not one wallet, discussed in §5.</li>
     <li><strong>Burn wallet</strong> — tokens permanently removed from supply, discussed in §4.</li>
     <li><strong>Reward payouts</strong> — a day-to-day operational wallet (separate from the locked treasury) funds faucet claims, quiz cycle payouts, and daily game-winnings batches. This wallet is the signer the bot uses to actually send tokens; it is deliberately kept out of the reach of the public web process (see §10, Security).</li>
@@ -232,7 +235,7 @@
   <p>WinLEW's original tokenomics set aside a <strong>10% burn allocation</strong>, with a long-term goal of permanently burning <strong>100,000,000 $WinLEW</strong> total. Full live status, verified burn events, and progress toward that goal now live at the dedicated <strong><a href="/burn/">Burn Center</a></strong> — this section is a summary, not the canonical source.</p>
   <ul>
     <li><strong>Burn wallet address:</strong> <code>EX5nxVKgRKaJVZLfDUinXie6HQ5GPhKwkZ419pRGaZ74</code> (<code>burn.winlew.sol</code>)</li>
-    <li><strong>Verify independently:</strong> <a href="https://solscan.io/account/EX5nxVKgRKaJVZLfDUinXie6HQ5GPhKwkZ419pRGaZ74" target="_blank" rel="noreferrer">Solscan ↗</a></li>
+    <li><strong>Verify independently:</strong> <a href="https://solscan.io/account/EX5nxVKgRKaJVZLfDUinXie6HQ5GPhKwkZ419pRGaZ74" target="_blank" rel="noreferrer noopener">Solscan ↗</a></li>
   </ul>
   <p><strong>Two things are tracked separately, not collapsed into one number:</strong> tokens currently <em>held</em> in the burn wallet (~6.62M as of this writing — still part of total supply, not yet destroyed) versus tokens <em>independently verified as permanently destroyed</em> via Solana's actual token <code>burn</code> instruction (~11.9M confirmed across two verified transactions, both checked directly against their on-chain instruction data — not assumed from "sent to the burn wallet"). See the <a href="/burn/">Burn Center</a> for the full breakdown, verified transaction links, and progress toward the 100M target.</p>
   <div class="status-note">These figures change over time as more tokens are burned. The Burn Center reads the wallet's live balance directly from Solana rather than relying on a snapshot that will go stale.</div>
@@ -241,9 +244,10 @@
 <div class="box" id="treasury">
   <h2>5. Ecosystem Architecture: Liquidity, Locks, and Reserves</h2>
   <p>WinLEW is not held in one wallet. Earlier drafts of this document described a single "treasury" — that framing was inaccurate and has been corrected. In reality, supply is distributed across several distinct, independently-verifiable on-chain components, each with a different job. All of them are documented — with live balances read directly from Solana, not typed in as static numbers — at <strong><a href="/transparency/">/transparency/</a></strong>, this project's Transparency Center.</p>
+  <p class="muted">Public trading now spans two current, verified market surfaces: the post-graduation PumpSwap market tied to the permanent mint, plus the established Raydium pool below. The original pump.fun launch-stage market remains documented historically at the Transparency Center rather than being silently relabeled as the active venue.</p>
   <div class="tableWrap"><table>
     <tr><th>Component</th><th>Purpose</th><th>Mechanism</th></tr>
-    <tr><td><strong>Liquidity</strong> (Raydium pool <code>5nTz4…92Lx</code>)</td><td>Lets anyone buy or sell $WinLEW on-chain, no centralized order book</td><td>Standard Raydium CPMM pool</td></tr>
+    <tr><td><strong>Liquidity</strong> (Raydium pool <code>5nTz6…92Lx</code>)</td><td>Lets anyone buy or sell $WinLEW on-chain, no centralized order book</td><td>Standard Raydium CPMM pool</td></tr>
     <tr><td><strong>50M Token Lock</strong></td><td>Long-term supply lock</td><td>Jupiter Lock — vests 10M/year, Apr 25 2025 → Apr 24 2030</td></tr>
     <tr><td><strong>15M Team Lock</strong></td><td>Team allocation, locked rather than liquid at launch</td><td>Jupiter Lock — vests 7.5M/year, Mar 1 2025 → Mar 1 2027</td></tr>
     <tr><td><strong>Streamflow Lock (22M)</strong></td><td>Additional supply under vesting</td><td>Streamflow on-chain vesting contract — full cliff unlock, 0% until Oct 29 2035; ~22.07M locked</td></tr>
@@ -344,7 +348,7 @@
 <p class="muted" style="text-align:center;">This whitepaper is a living document. For the most current on-chain figures, verify directly against the addresses listed above rather than relying on any number printed here.</p>
 
 <footer>
-  <a href="/">← Back to WinLEW</a> · <a href="https://discord.gg/dJ7rPhy333" target="_blank" rel="noreferrer">Discord</a>
+  <a href="/">← Back to WinLEW</a> · <a href="https://discord.gg/dJ7rPhy333" target="_blank" rel="noreferrer noopener">Discord</a>
 </footer>
 </div>
 

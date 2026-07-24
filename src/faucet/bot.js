@@ -62,6 +62,24 @@ const EFFECTIVE_TOKEN_SYMBOL = TOKEN_SYMBOL || 'WinLEW';
 const DISABLE_HOLDER_CHECK = ['1', 'true', 'yes', 'on'].includes(
   String(DISABLE_FAUCET_HOLDER_CHECK || '').toLowerCase(),
 );
+const WINLEW_MINT_ADDRESS = WINLEW_MINT || 'DnrcdQVH7fdbmm4EyD7LjT9mNNozF5HuWMeKcpvjpump';
+const WINLEW_MARKET_LINKS = {
+  primaryPair: 'Hmif58VXfzzjHmWnX7dDcRh6MKwoz5cTw676HbvSgFtL',
+  historicalPair: 'H3HoYtV5tg6a2UZqSJhnCidgWcwX4h3KdNewfJMLMgfg',
+  raydiumPair: '5nTz6Cq7U54TArLEFMgFUatcZXh5NG9BVrecqMrJ92Lx',
+  pumpCoin: `https://pump.fun/coin/${WINLEW_MINT_ADDRESS}`,
+  dexscreenerPrimary: 'https://dexscreener.com/solana/Hmif58VXfzzjHmWnX7dDcRh6MKwoz5cTw676HbvSgFtL',
+  geckoPrimary: 'https://www.geckoterminal.com/solana/pools/Hmif58VXfzzjHmWnX7dDcRh6MKwoz5cTw676HbvSgFtL',
+  geckoHistorical: 'https://www.geckoterminal.com/solana/pools/H3HoYtV5tg6a2UZqSJhnCidgWcwX4h3KdNewfJMLMgfg',
+  raydiumSwap: `https://raydium.io/swap/?inputMint=sol&outputMint=${WINLEW_MINT_ADDRESS}`,
+  raydiumLiquidity: 'https://raydium.io/liquidity/increase/?mode=add&pool_id=5nTz6Cq7U54TArLEFMgFUatcZXh5NG9BVrecqMrJ92Lx',
+  rugcheck: `https://rugcheck.xyz/tokens/${WINLEW_MINT_ADDRESS}`,
+  solscanToken: `https://solscan.io/token/${WINLEW_MINT_ADDRESS}`,
+  solscanPrimary: 'https://solscan.io/account/Hmif58VXfzzjHmWnX7dDcRh6MKwoz5cTw676HbvSgFtL',
+  solscanHistorical: 'https://solscan.io/account/H3HoYtV5tg6a2UZqSJhnCidgWcwX4h3KdNewfJMLMgfg',
+  coinMarketCap: `https://dex.coinmarketcap.com/token/solana/${WINLEW_MINT_ADDRESS}/`,
+  mexcDex: `https://www.mexc.com/dex/onchain/sol/${WINLEW_MINT_ADDRESS}`,
+};
 
 const addressCache = new Map();
 
@@ -1003,19 +1021,19 @@ client.on('messageCreate', async (message) => {
         const [gecko, dexscreener, raydium, pumpfun] = await Promise.allSettled([
           (async () => {
             const { fetchGeckoTerminalPrice } = await import('./gecko.js');
-            return fetchGeckoTerminalPrice(process.env.GECKO_PAIR_ID);
+            return fetchGeckoTerminalPrice(GECKO_POOL_ID);
           })(),
           (async () => {
             const { fetchDexScreenerPrice } = await import('./dexscreener.js');
-            return fetchDexScreenerPrice(process.env.DEXSCREENER_PAIR_ID);
+            return fetchDexScreenerPrice(DEXSCREENER_POOL_ID);
           })(),
           (async () => {
             const { fetchRaydiumPrice } = await import('./raydium.js');
-            return fetchRaydiumPrice(process.env.RAYDIUM_POOL_ID);
+            return fetchRaydiumPrice(RAYDIUM_POOL_ID);
           })(),
           (async () => {
             const { fetchPumpFunPrice } = await import('./pumpfun.js');
-            return fetchPumpFunPrice(process.env.PUMPFUN_POOL_ID);
+            return fetchPumpFunPrice(PUMPFUN_POOL_ID);
           })(),
         ]);
 
@@ -1070,13 +1088,13 @@ client.on('messageCreate', async (message) => {
         if (pumpfun.status === 'fulfilled' && pumpfun.value?.price) {
           const info = pumpfun.value;
           out +=
-            `🧑‍🚀 **Pump.Fun**\n` +
+            `🏁 **Pump.fun / PumpSwap**\n` +
             `• Price: $${info.price.toFixed(6)}\n` +
             (info.symbol ? `• Symbol: ${info.symbol}\n` : '') +
             (info.name ? `• Name: ${info.name}\n` : '') +
             `• [View Coin](${info.url})\n`;
         } else {
-          out += `🧑‍🚀 **Pump.Fun:** ❌ Error: ${pumpfun.reason?.message || pumpfun.reason || 'Unavailable'}\n`;
+          out += `🏁 **Pump.fun / PumpSwap:** ❌ Error: ${pumpfun.reason?.message || pumpfun.reason || 'Unavailable'}\n`;
         }
 
         if (out.length > 1900) out = `${out.slice(0, 1900)}…`;
@@ -1093,31 +1111,31 @@ client.on('messageCreate', async (message) => {
         try {
           await import(`./priceTracker.js?${Date.now()}`);
           try {
-            const solscan = await fetchSolScanPrice(process.env.SOLSCAN_POOL_ID);
+            const solscan = await fetchSolScanPrice(SOLSCAN_POOL_ID);
             out += `Solscan ✅: $${solscan}\n`;
           } catch (e) {
             out += `Solscan ❌: ${e.message}\n`;
           }
           try {
-            const raydium = await fetchRaydiumPrice(process.env.RAYDIUM_POOL_ID);
+            const raydium = await fetchRaydiumPrice(RAYDIUM_POOL_ID);
             out += `💱Raydium ✅: $${raydium}\n`;
           } catch (e) {
             out += `💱Raydium ❌: ${e.message}\n`;
           }
           try {
-            const pumpfun = await fetchPumpFunPrice(process.env.PUMPFUN_POOL_ID);
+            const pumpfun = await fetchPumpFunPrice(PUMPFUN_POOL_ID);
             out += `🧑‍🚀Pump.Fun ✅: $${pumpfun}\n`;
           } catch (e) {
             out += `🧑‍🚀Pump.Fun ❌: ${e.message}\n`;
           }
           try {
-            const dexscreener = await fetchDexScreenerPrice(process.env.DEXSCREENER_PAIR_ID);
+            const dexscreener = await fetchDexScreenerPrice(DEXSCREENER_POOL_ID);
             out += `📊Dexscreener ✅: $${dexscreener}\n`;
           } catch (e) {
             out += `📊Dexscreener ❌: ${e.message}\n`;
           }
           try {
-            const gecko = await fetchGeckoTerminalPrice(process.env.GECKO_PAIR_ID);
+            const gecko = await fetchGeckoTerminalPrice(GECKO_POOL_ID);
             out += `🦎GeckoTerminal ✅: $${gecko}\n`;
           } catch (e) {
             out += `🦎GeckoTerminal ❌: ${e.message}\n`;
@@ -1159,8 +1177,8 @@ client.on('messageCreate', async (message) => {
             `🦎 **GeckoTerminal $${EFFECTIVE_TOKEN_SYMBOL} Stats**\n` +
               `• **Price**: $${info.price.toFixed(6)}\n` +
               `• **Pool**: ${info.poolName}\n` +
-              `• **Base**: ${info.baseSymbol} (${info.baseAddress})\n` +
-              `• **Quote**: ${info.quoteSymbol}\n` +
+              (info.baseSymbol ? `• **Base**: ${info.baseSymbol}${info.baseAddress ? ` (${info.baseAddress})` : ''}\n` : '') +
+              (info.quoteSymbol ? `• **Quote**: ${info.quoteSymbol}${info.quoteAddress ? ` (${info.quoteAddress})` : ''}\n` : '') +
               `• **FDV**: $${Number(info.fdv).toLocaleString(undefined, { maximumFractionDigits: 0 })}\n` +
               `• **24h Volume**: $${Number(info.volume24h).toLocaleString(undefined, { maximumFractionDigits: 0 })}\n` +
               `• [View on GeckoTerminal](${info.url})`,
@@ -1204,7 +1222,7 @@ client.on('messageCreate', async (message) => {
             break;
           }
           await message.reply(
-            `🧑‍🚀 **Pump.fun $${EFFECTIVE_TOKEN_SYMBOL} Stats**\n` +
+            `🏁 **Pump.fun / PumpSwap $${EFFECTIVE_TOKEN_SYMBOL} Stats**\n` +
               `• **Price**: $${info.price.toFixed(6)}\n` +
               (info.symbol ? `• **Symbol**: ${info.symbol}\n` : '') +
               (info.name ? `• **Name**: ${info.name}\n` : '') +
@@ -1252,11 +1270,11 @@ client.on('messageCreate', async (message) => {
         break;
       }
       case 'buy': {
-        await message.reply('🚀 Buy $WinLEW now on Pump.fun:\n<https://pump.fun/coin/DnrcdQVH7fdbmm4EyD7LjT9mNNozF5HuWMeKcpvjpump>');
+        await message.reply(`🏁 Open the verified $WinLEW pump.fun coin page / PumpSwap market:\n<${WINLEW_MARKET_LINKS.pumpCoin}>`);
         break;
       }
       case 'dexscreener': {
-        await message.reply('📊 Check $WinLEW charts and stats on DexScreener:\n<https://dexscreener.com/solana/h3hoytv5tg6a2uzqsjhncidgwcwx4h3kdnewfjmlmgfg>');
+        await message.reply(`📊 Check the primary post-graduation $WinLEW market on DexScreener:\n<${WINLEW_MARKET_LINKS.dexscreenerPrimary}>`);
         break;
       }
       case 'rugcheck': {
@@ -1264,15 +1282,15 @@ client.on('messageCreate', async (message) => {
         break;
       }
       case 'swap': {
-        await message.reply('💱 Swap your tokens for $WinLEW using Raydium:\n<https://raydium.io/swap/?inputMint=sol&outputMint=DnrcdQVH7fdbmm4EyD7LjT9mNNozF5HuWMeKcpvjpump>');
+        await message.reply(`💱 Swap your tokens for $WinLEW using Raydium:\n<${WINLEW_MARKET_LINKS.raydiumSwap}>`);
         break;
       }
       case 'geckoterminal': {
-        await message.reply('🦎 View $WinLEW pool on GeckoTerminal:\n<https://www.geckoterminal.com/solana/pools/H3HoYtV5tg6a2UZqSJhnCidgWcwX4h3KdNewfJMLMgfg>');
+        await message.reply(`🦎 View the primary post-graduation $WinLEW market on GeckoTerminal:\n<${WINLEW_MARKET_LINKS.geckoPrimary}>`);
         break;
       }
       case 'cmc': {
-        await message.reply('📈 Track $WinLEW on CoinMarketCap:\n<https://coinmarketcap.com/dexscan/solana/H3HoYtV5tg6a2UZqSJhnCidgWcwX4h3KdNewfJMLMgfg/>');
+        await message.reply(`📈 Track $WinLEW on CoinMarketCap Dexscan:\n<${WINLEW_MARKET_LINKS.coinMarketCap}>`);
         break;
       }
       case 'website': {
@@ -1331,19 +1349,23 @@ client.on('messageCreate', async (message) => {
 ` +
             `
 ` +
-            `• CoinMarketCap: 📈<https://coinmarketcap.com/dexscan/solana/H3HoYtV5tg6a2UZqSJhnCidgWcwX4h3KdNewfJMLMgfg/>
+            `• CoinMarketCap Dexscan: 📈<${WINLEW_MARKET_LINKS.coinMarketCap}>
 ` +
-            `• DexScreener: 📊<https://dexscreener.com/solana/h3hoytv5tg6a2uzqsjhncidgwcwx4h3kdnewfjmlmgfg>
+            `• DexScreener (Primary PumpSwap): 📊<${WINLEW_MARKET_LINKS.dexscreenerPrimary}>
 ` +
-            `• GeckoTerminal: 🦎<https://www.geckoterminal.com/solana/pools/H3HoYtV5tg6a2UZqSJhnCidgWcwX4h3KdNewfJMLMgfg>
+            `• GeckoTerminal (Primary PumpSwap): 🦎<${WINLEW_MARKET_LINKS.geckoPrimary}>
 ` +
-            `• Pump.fun: 🧑‍🚀<https://pump.fun/coin/DnrcdQVH7fdbmm4EyD7LjT9mNNozF5HuWMeKcpvjpump>
+            `• pump.fun Coin Page: 🏁<${WINLEW_MARKET_LINKS.pumpCoin}>
 ` +
-            `• Raydium: 💱<https://raydium.io/swap/?inputMint=sol&outputMint=DnrcdQVH7fdbmm4EyD7LjT9mNNozF5HuWMeKcpvjpump>
+            `• Raydium Swap: 💱<${WINLEW_MARKET_LINKS.raydiumSwap}>
 ` +
-            `• RugCheck: 🔒<https://rugcheck.xyz/tokens/DnrcdQVH7fdbmm4EyD7LjT9mNNozF5HuWMeKcpvjpump>
+            `• Historical launch market: 🧩<${WINLEW_MARKET_LINKS.solscanHistorical}>
 ` +
-            `• SolScan: 🔗<https://solscan.io/token/DnrcdQVH7fdbmm4EyD7LjT9mNNozF5HuWMeKcpvjpump>
+            `• MEXC DEX: 🔎<${WINLEW_MARKET_LINKS.mexcDex}>
+` +
+            `• RugCheck: 🔒<${WINLEW_MARKET_LINKS.rugcheck}>
+` +
+            `• SolScan: 🔗<${WINLEW_MARKET_LINKS.solscanToken}>
 `,
         );
         break;
@@ -1352,12 +1374,13 @@ client.on('messageCreate', async (message) => {
       case 'buylinks': {
         await message.reply(
           '🔗 **$WinLEW buy Links:**\n' +
-            '• [Buy on Pump.fun]🧑‍🚀(<https://pump.fun/coin/DnrcdQVH7fdbmm4EyD7LjT9mNNozF5HuWMeKcpvjpump>)\n' +
-            '• [Swap on Raydium]💱(<https://raydium.io/swap/?inputMint=sol&outputMint=DnrcdQVH7fdbmm4EyD7LjT9mNNozF5HuWMeKcpvjpump>)\n' +
-            '• [The GeckoTerminal Pool]🦎(<https://www.geckoterminal.com/solana/pools/H3HoYtV5tg6a2UZqSJhnCidgWcwX4h3KdNewfJMLMgfg>)\n' +
-            '• [The Dexscreener Chart A]📊(<https://dexscreener.com/solana/h3hoytv5tg6a2uzqsjhncidgwcwx4h3kdnewfjmlmgfg>)\n' +
-            '• [The Dexscreener Chart B]📊(<https://dexscreener.com/solana/5nTz6Cq7U54TArLEFMgFUatcZXh5NG9BVrecqMrJ92Lx>)\n' +
-            '• [The CoinMarketCap Chart]📈(<https://coinmarketcap.com/dexscan/solana/H3HoYtV5tg6a2UZqSJhnCidgWcwX4h3KdNewfJMLMgfg/>)\n',
+            `• [Open pump.fun Coin Page]🏁(<${WINLEW_MARKET_LINKS.pumpCoin}>)\n` +
+            `• [Primary PumpSwap Chart]📊(<${WINLEW_MARKET_LINKS.dexscreenerPrimary}>)\n` +
+            `• [Primary GeckoTerminal Market]🦎(<${WINLEW_MARKET_LINKS.geckoPrimary}>)\n` +
+            `• [Swap on Raydium]💱(<${WINLEW_MARKET_LINKS.raydiumSwap}>)\n` +
+            `• [Add Raydium Liquidity]🤝(<${WINLEW_MARKET_LINKS.raydiumLiquidity}>)\n` +
+            `• [Historical Launch Market]🧩(<${WINLEW_MARKET_LINKS.solscanHistorical}>)\n` +
+            `• [CoinMarketCap Dexscan]📈(<${WINLEW_MARKET_LINKS.coinMarketCap}>)\n`,
         );
         break;
       }

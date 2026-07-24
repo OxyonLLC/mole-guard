@@ -4,9 +4,9 @@
   <meta charset="UTF-8" />
   <title>WinLEW Transparency Center</title>
   <meta name="viewport" content="width=device-width, initial-scale=1.0,viewport-fit=cover" />
-  <meta name="description" content="Every major on-chain component of the WinLEW ecosystem — token, liquidity, locks, burn wallet, and reserves — with live balances read directly from Solana." />
+  <meta name="description" content="WinLEW's official mint, graduation milestone, active markets, historical launch records, and live on-chain ecosystem balances in one place." />
   <meta property="og:title" content="WinLEW Transparency Center" />
-  <meta property="og:description" content="No rugs, no hidden wallets — inspect every on-chain component yourself." />
+  <meta property="og:description" content="Official mint, verified active markets, preserved launch history, and live on-chain transparency." />
   <meta property="og:type" content="website" />
   <meta property="og:url" content="https://winlew.co/transparency/" />
   <link rel="icon" type="image/x-icon" href="/images/favicon.ico" />
@@ -84,6 +84,15 @@
     .compWho a { font-weight: 700; }
     .solChip { background: rgba(214,168,102,.08); border: 1px solid rgba(214,168,102,.25); border-radius: 8px; padding: 2px 8px; font-size: 11.5px; color: #e7c18f; }
     .compError { color: #ffb347; font-size: 13px; margin-top: 10px; }
+    .tableWrap { overflow-x: auto; -webkit-overflow-scrolling: touch; margin-top: 12px; }
+    .tableWrap table { width: 100%; border-collapse: collapse; font-size: 13px; }
+    .tableWrap th, .tableWrap td { text-align: left; padding: 10px; border-bottom: 1px solid #4e3624; vertical-align: top; }
+    .tableWrap th { color: #e7c18f; font-size: 11px; text-transform: uppercase; letter-spacing: 0.4px; white-space: nowrap; }
+    .marketStatus { display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px; border-radius: 999px; font-size: 11px; font-weight: 900; white-space: nowrap; border: 1px solid #4e3624; }
+    .marketStatus.active { background: rgba(85,240,165,.12); border-color: rgba(85,240,165,.3); color: #55f0a5; }
+    .marketStatus.secondary { background: rgba(93,173,255,.12); border-color: rgba(93,173,255,.3); color: #8fc0ff; }
+    .marketStatus.historical { background: rgba(255,179,71,.12); border-color: rgba(255,179,71,.3); color: #ffcf88; }
+    .marketLinks { display: flex; flex-wrap: wrap; gap: 8px; }
 
     footer { margin-top: 40px; font-size: 12px; opacity: 0.75; text-align: center; }
 
@@ -120,7 +129,7 @@
   <div class="wlHeroMain">
     <span class="wlKicker">🛡️ Trust dashboard · Live from Solana</span>
     <h1 class="wlHeroTitle">Transparency Center<br><span class="wlHeroTitleAccent">No rugs, no hidden wallets.</span></h1>
-    <p class="wlHeroSub">Every major on-chain component of the WinLEW ecosystem, in one place — 🪙 token, 💧 liquidity, 🔒 locks, 🔥 burn wallet, and 🚰🛠️ reserves. Anyone — community member, investor, or skeptic — can inspect each one directly. Nothing below is typed in as a static number.</p>
+    <p class="wlHeroSub">Every major on-chain component of the WinLEW ecosystem, in one place — the permanent mint, verified active markets, preserved launch-stage history, plus live liquidity, locks, burn wallet, and reserves. Anyone can inspect each one directly.</p>
     <div class="wlChipRow">
       <span class="wlChip">🪙 Live token supply</span>
       <span class="wlChip">🔒 Every lock verified</span>
@@ -144,56 +153,116 @@
 </header>
 
 <div class="box wlGlow wlIn">
-  <div class="wlEyebrow">Token</div>
-  <h2>🪙 Token</h2>
+  <div class="wlEyebrow">Official token identity</div>
+  <h2>🪙 Official Token Identity</h2>
+  <p class="muted">The WinLEW mint remains the permanent token identity before and after graduation. Holder verification, faucet payouts, quiz rewards, contribution detection, Proof of Value calculations, and all supply accounting still key to this mint.</p>
   <div id="mintLoading" class="muted">Loading live supply data…</div>
   <div id="mintData" class="hidden">
     <div class="compStats">
       <div class="statBox"><div class="statVal" id="mintSupply">—</div><div class="statLbl">Total supply</div></div>
+      <div class="statBox"><div class="statVal" id="mintDecimalsStat">—</div><div class="statLbl">Decimals</div></div>
       <div class="statBox"><div class="statVal" id="mintAuthorityStat">—</div><div class="statLbl">Mint authority</div></div>
+      <div class="statBox"><div class="statVal" id="freezeAuthorityStat">—</div><div class="statLbl">Freeze authority</div></div>
     </div>
     <div class="addrRow">
       <code id="mintAddress">DnrcdQVH7fdbmm4EyD7LjT9mNNozF5HuWMeKcpvjpump</code>
       <button class="btn" type="button" data-copy="DnrcdQVH7fdbmm4EyD7LjT9mNNozF5HuWMeKcpvjpump">📋 Copy</button>
     </div>
     <div class="compLinks">
-      <a class="btn" href="https://solscan.io/token/DnrcdQVH7fdbmm4EyD7LjT9mNNozF5HuWMeKcpvjpump" target="_blank" rel="noreferrer">Solscan ↗</a>
-      <a class="btn" href="https://rugcheck.xyz/tokens/DnrcdQVH7fdbmm4EyD7LjT9mNNozF5HuWMeKcpvjpump" target="_blank" rel="noreferrer">RugCheck ↗</a>
-      <a class="btn" href="https://www.coinbase.com/price/lets-everyone-win-solana-dnrcdqvh7fdbmm4eyd7ljt9mnnozf5huwmekcpvjpump-token" target="_blank" rel="noreferrer">Coinbase ↗</a>
-      <a class="btn" href="https://pump.fun/coin/DnrcdQVH7fdbmm4EyD7LjT9mNNozF5HuWMeKcpvjpump" target="_blank" rel="noreferrer">Buy on Pump.fun ↗</a>
-      <a class="btn" href="https://raydium.io/swap/?inputMint=sol&outputMint=DnrcdQVH7fdbmm4EyD7LjT9mNNozF5HuWMeKcpvjpump" target="_blank" rel="noreferrer">Swap on Raydium ↗</a>
-      <a class="btn" href="https://www.mexc.com/dex/pumpfun-mexc?ca=DnrcdQVH7fdbmm4EyD7LjT9mNNozF5HuWMeKcpvjpump&currency=SOL" target="_blank" rel="noreferrer">MEXC DEX ↗</a>
+      <a class="btn" href="https://solscan.io/token/DnrcdQVH7fdbmm4EyD7LjT9mNNozF5HuWMeKcpvjpump" target="_blank" rel="noreferrer noopener">Solscan ↗</a>
+      <a class="btn" href="https://rugcheck.xyz/tokens/DnrcdQVH7fdbmm4EyD7LjT9mNNozF5HuWMeKcpvjpump" target="_blank" rel="noreferrer noopener">RugCheck ↗</a>
+      <a class="btn" href="https://dex.coinmarketcap.com/token/solana/DnrcdQVH7fdbmm4EyD7LjT9mNNozF5HuWMeKcpvjpump/" target="_blank" rel="noreferrer noopener">CMC Dexscan ↗</a>
+      <a class="btn" href="https://www.mexc.com/dex/onchain/sol/DnrcdQVH7fdbmm4EyD7LjT9mNNozF5HuWMeKcpvjpump" target="_blank" rel="noreferrer noopener">MEXC DEX ↗</a>
     </div>
+    <div class="status-note"><strong>Always verify the mint.</strong> Symbols and names can be copied.</div>
   </div>
 </div>
 
 <div class="box wlIn">
-  <div class="wlEyebrow">Pump.fun</div>
-  <h2>🧑‍🚀 Pump.fun Account</h2>
-  <div class="addrRow">
-    <code id="pumpAddress">H3HoYtV5tg6a2UZqSJhnCidgWcwX4h3KdNewfJMLMgfg</code>
-    <button class="btn" type="button" data-copy="H3HoYtV5tg6a2UZqSJhnCidgWcwX4h3KdNewfJMLMgfg">📋 Copy</button>
+  <div class="wlEyebrow">Graduation</div>
+  <h2>🎓 Graduation Milestone</h2>
+  <p><strong>Confirmed milestone date:</strong> July 22, 2026.</p>
+  <p class="muted">That date is based on the creation time of the verified PumpSwap market for the permanent WinLEW mint, now surfaced by pump.fun, DexScreener, and GeckoTerminal.</p>
+  <div class="status-note">
+    <strong>What changed:</strong> WinLEW moved beyond its original pump.fun launch phase into a post-graduation market structure with a verified PumpSwap market and continued Raydium availability.
   </div>
-  <div class="compLinks">
-    <a class="btn" href="https://dexscreener.com/solana/h3hoytv5tg6a2uzqsjhncidgwcwx4h3kdnewfjmlmgfg" target="_blank" rel="noreferrer">DexScreener ↗</a>
-    <a class="btn" href="https://coinmarketcap.com/dexscan/solana/H3HoYtV5tg6a2UZqSJhnCidgWcwX4h3KdNewfJMLMgfg/" target="_blank" rel="noreferrer">CMC Dexscan ↗</a>
-    <a class="btn" href="https://www.geckoterminal.com/solana/pools/H3HoYtV5tg6a2UZqSJhnCidgWcwX4h3KdNewfJMLMgfg" target="_blank" rel="noreferrer">GeckoTerminal ↗</a>
+  <div class="status-note">
+    <strong>What did not change:</strong> the official mint stayed the same, existing holders kept the same token, and all wallet checks, payouts, and supply accounting still use the permanent mint.
+  </div>
+  <p class="muted">Search for <code>$WinLEW</code>, <code>WinLEW</code>, or verify with the official mint. Availability varies by platform.</p>
+</div>
+
+<div class="box wlIn">
+  <div class="wlEyebrow">Markets</div>
+  <h2>📈 Active Markets</h2>
+  <p class="muted">Market references last manually verified: 2026-07-24.</p>
+  <div class="tableWrap">
+    <table>
+      <thead>
+        <tr><th>DEX</th><th>Pair / Pool</th><th>Token Pair</th><th>Status</th><th>Links</th><th>Role</th></tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td><strong>PumpSwap</strong></td>
+          <td><code>Hmif58VXfzzjHmWnX7dDcRh6MKwoz5cTw676HbvSgFtL</code> <button class="btn" type="button" data-copy="Hmif58VXfzzjHmWnX7dDcRh6MKwoz5cTw676HbvSgFtL">📋 Copy</button></td>
+          <td>WinLEW / SOL</td>
+          <td><span class="marketStatus active">Active · primary</span></td>
+          <td>
+            <div class="marketLinks">
+              <a class="btn" href="https://dexscreener.com/solana/Hmif58VXfzzjHmWnX7dDcRh6MKwoz5cTw676HbvSgFtL" target="_blank" rel="noreferrer noopener">DexScreener ↗</a>
+              <a class="btn" href="https://www.geckoterminal.com/solana/pools/Hmif58VXfzzjHmWnX7dDcRh6MKwoz5cTw676HbvSgFtL" target="_blank" rel="noreferrer noopener">GeckoTerminal ↗</a>
+              <a class="btn" href="https://solscan.io/account/Hmif58VXfzzjHmWnX7dDcRh6MKwoz5cTw676HbvSgFtL" target="_blank" rel="noreferrer noopener">Solscan ↗</a>
+              <a class="btn" href="https://pump.fun/coin/DnrcdQVH7fdbmm4EyD7LjT9mNNozF5HuWMeKcpvjpump" target="_blank" rel="noreferrer noopener">pump.fun Coin ↗</a>
+              <a class="btn" href="https://dex.coinmarketcap.com/token/solana/DnrcdQVH7fdbmm4EyD7LjT9mNNozF5HuWMeKcpvjpump/" target="_blank" rel="noreferrer noopener">CMC Dexscan ↗</a>
+            </div>
+          </td>
+          <td>Current post-graduation market for the permanent mint.</td>
+        </tr>
+        <tr>
+          <td><strong>Raydium</strong></td>
+          <td><code>5nTz6Cq7U54TArLEFMgFUatcZXh5NG9BVrecqMrJ92Lx</code> <button class="btn" type="button" data-copy="5nTz6Cq7U54TArLEFMgFUatcZXh5NG9BVrecqMrJ92Lx">📋 Copy</button></td>
+          <td>WinLEW / SOL</td>
+          <td><span class="marketStatus secondary">Active · established</span></td>
+          <td>
+            <div class="marketLinks">
+              <a class="btn" href="https://raydium.io/swap/?inputMint=sol&outputMint=DnrcdQVH7fdbmm4EyD7LjT9mNNozF5HuWMeKcpvjpump" target="_blank" rel="noreferrer noopener">Raydium Swap ↗</a>
+              <a class="btn" href="https://raydium.io/liquidity/increase/?mode=add&pool_id=5nTz6Cq7U54TArLEFMgFUatcZXh5NG9BVrecqMrJ92Lx" target="_blank" rel="noreferrer noopener">Add Liquidity ↗</a>
+              <a class="btn" href="https://www.geckoterminal.com/solana/pools/5nTz6Cq7U54TArLEFMgFUatcZXh5NG9BVrecqMrJ92Lx" target="_blank" rel="noreferrer noopener">GeckoTerminal ↗</a>
+              <a class="btn" href="https://dexscreener.com/solana/5nTz6Cq7U54TArLEFMgFUatcZXh5NG9BVrecqMrJ92Lx" target="_blank" rel="noreferrer noopener">DexScreener ↗</a>
+              <a class="btn" href="https://solscan.io/account/5nTz6Cq7U54TArLEFMgFUatcZXh5NG9BVrecqMrJ92Lx" target="_blank" rel="noreferrer noopener">Solscan ↗</a>
+            </div>
+          </td>
+          <td>Established secondary market that remains available after graduation.</td>
+        </tr>
+      </tbody>
+    </table>
   </div>
 </div>
 
 <div class="box wlIn">
-  <div class="wlEyebrow">Raydium</div>
-  <h2>💧 Raydium Pool</h2>
-  <div class="addrRow">
-    <code id="raydiumAddress">5nTz6Cq7U54TArLEFMgFUatcZXh5NG9BVrecqMrJ92Lx</code>
-    <button class="btn" type="button" data-copy="5nTz6Cq7U54TArLEFMgFUatcZXh5NG9BVrecqMrJ92Lx">📋 Copy</button>
-  </div>
-  <div class="compLinks">
-    <a class="btn" href="https://dexscreener.com/solana/5nTz6Cq7U54TArLEFMgFUatcZXh5NG9BVrecqMrJ92Lx" target="_blank" rel="noreferrer">DexScreener ↗</a>
-    <a class="btn" href="https://coinmarketcap.com/dexscan/solana/5nTz6Cq7U54TArLEFMgFUatcZXh5NG9BVrecqMrJ92Lx/" target="_blank" rel="noreferrer">CMC Dexscan ↗</a>
-    <!-- GeckoTerminal's page for this Raydium pool 404s now (verified 2026-07-19);
-         GT only serves the pump.fun AMM pool (H3Ho…) — linked in the box above. -->
-    <a class="btn" href="https://raydium.io/liquidity/increase/?mode=add&pool_id=5nTz6Cq7U54TArLEFMgFUatcZXh5NG9BVrecqMrJ92Lx" target="_blank" rel="noreferrer">Add Liquidity ↗</a>
+  <div class="wlEyebrow">History</div>
+  <h2>🧑‍🚀 Historical Launch Infrastructure</h2>
+  <p class="muted">Launch-stage infrastructure is preserved here so WinLEW does not rewrite or hide its history.</p>
+  <div class="tableWrap">
+    <table>
+      <thead>
+        <tr><th>Infrastructure</th><th>Address</th><th>Status</th><th>Links</th><th>Role</th></tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td><strong>Historical pump.fun launch market</strong></td>
+          <td><code id="pumpAddress">H3HoYtV5tg6a2UZqSJhnCidgWcwX4h3KdNewfJMLMgfg</code> <button class="btn" type="button" data-copy="H3HoYtV5tg6a2UZqSJhnCidgWcwX4h3KdNewfJMLMgfg">📋 Copy</button></td>
+          <td><span class="marketStatus historical">Historical / superseded</span></td>
+          <td>
+            <div class="marketLinks">
+              <a class="btn" href="https://solscan.io/account/H3HoYtV5tg6a2UZqSJhnCidgWcwX4h3KdNewfJMLMgfg" target="_blank" rel="noreferrer noopener">Solscan ↗</a>
+              <a class="btn" href="https://www.geckoterminal.com/solana/pools/H3HoYtV5tg6a2UZqSJhnCidgWcwX4h3KdNewfJMLMgfg" target="_blank" rel="noreferrer noopener">GeckoTerminal ↗</a>
+            </div>
+          </td>
+          <td>Historical launch-stage market currently reporting no liquidity, preserved for transparency and not labeled as the active trade route.</td>
+        </tr>
+      </tbody>
+    </table>
   </div>
 </div>
 
@@ -218,7 +287,7 @@
 </div>
 
 <footer>
-  <a href="/">← Back to WinLEW</a> · <a href="/whitepaper/">Whitepaper</a> · <a href="https://discord.gg/dJ7rPhy333" target="_blank" rel="noreferrer">Discord</a>
+  <a href="/">← Back to WinLEW</a> · <a href="/whitepaper/">Whitepaper</a> · <a href="https://discord.gg/dJ7rPhy333" target="_blank" rel="noreferrer noopener">Discord</a>
 </footer>
 </div>
 

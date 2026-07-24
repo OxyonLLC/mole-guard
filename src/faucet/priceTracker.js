@@ -2,11 +2,11 @@
 import dotenv from 'dotenv';
 dotenv.config();
 
-import { fetchGeckoTerminalPrice } from './gecko.js';
-import { fetchRaydiumPrice } from './raydium.js';
-import { fetchPumpFunPrice } from './pumpfun.js';
-import { fetchDexScreenerPrice } from './dexscreener.js';
-import { fetchSolScanPrice } from './solscan.js';
+import { fetchGeckoTerminalPrice, POOL_ID as GECKO_DEFAULT_ID } from './gecko.js';
+import { fetchRaydiumPrice, POOL_ID as RAYDIUM_DEFAULT_ID } from './raydium.js';
+import { fetchPumpFunPrice, POOL_ID as PUMPFUN_DEFAULT_ID } from './pumpfun.js';
+import { fetchDexScreenerPrice, POOL_ID as DEXSCREENER_DEFAULT_ID } from './dexscreener.js';
+import { fetchSolScanPrice, POOL_ID as SOLSCAN_DEFAULT_ID } from './solscan.js';
 
 // ─── Gather All Relevant IDs from .env ──────────────────────────────
 const {
@@ -45,11 +45,11 @@ async function tryFetchWithIds(label, fetcher, ids) {
 // ─── Main Fetch Best Price: Tries All Sources and IDs ───────────────
 export async function fetchBestPrice() {
   // Add/remove/adjust IDs to match your .env and preference
-  const geckoIds = uniq([GECKO_PAIR_ID, RAYDIUM_POOL_ID, WINLEW_POOL_ID, WINLEW2_POOL_ID]);
-  const solscanIds = uniq([WINLEW_MINT, SOLSCAN_RAYDIUM_ID, SOLSCAN_PUMP_ID]);
-  const raydiumIds = uniq([RAYDIUM_POOL_ID, WINLEW2_POOL_ID, WINLEW_POOL_ID]);
-  const pumpfunIds = uniq([PUMPFUN_POOL_ID, WINLEW2_POOL_ID, WINLEW_POOL_ID]);
-  const dexscreenerIds = uniq([DEXSCREENER_PAIR_ID, WINLEW2_POOL_ID, WINLEW_POOL_ID]);
+  const geckoIds = uniq([GECKO_PAIR_ID, GECKO_DEFAULT_ID, RAYDIUM_POOL_ID, RAYDIUM_DEFAULT_ID, WINLEW_POOL_ID, WINLEW2_POOL_ID]);
+  const solscanIds = uniq([WINLEW_MINT, SOLSCAN_POOL_ID, SOLSCAN_DEFAULT_ID, SOLSCAN_RAYDIUM_ID, SOLSCAN_PUMP_ID]);
+  const raydiumIds = uniq([RAYDIUM_POOL_ID, RAYDIUM_DEFAULT_ID, WINLEW2_POOL_ID, WINLEW_POOL_ID]);
+  const pumpfunIds = uniq([PUMPFUN_POOL_ID, PUMPFUN_DEFAULT_ID, WINLEW2_POOL_ID, WINLEW_POOL_ID]);
+  const dexscreenerIds = uniq([DEXSCREENER_PAIR_ID, DEXSCREENER_DEFAULT_ID, WINLEW2_POOL_ID, WINLEW_POOL_ID]);
 
   // Fallback between sources, trying all IDs for each
   try {
@@ -76,15 +76,15 @@ export async function fetchPriceBySource(sourceName, id) {
   switch (sourceName.toLowerCase()) {
     case 'gecko':
     case 'geckoterminal':
-      return await tryFetchWithIds('GeckoTerminal', fetchGeckoTerminalPrice, id ? [id] : uniq([GECKO_PAIR_ID, RAYDIUM_POOL_ID, WINLEW_POOL_ID, WINLEW2_POOL_ID]));
+      return await tryFetchWithIds('GeckoTerminal', fetchGeckoTerminalPrice, id ? [id] : uniq([GECKO_PAIR_ID, GECKO_DEFAULT_ID, RAYDIUM_POOL_ID, RAYDIUM_DEFAULT_ID, WINLEW_POOL_ID, WINLEW2_POOL_ID]));
     case 'raydium':
-      return await tryFetchWithIds('Raydium', fetchRaydiumPrice, id ? [id] : uniq([RAYDIUM_POOL_ID, WINLEW2_POOL_ID, WINLEW_POOL_ID]));
+      return await tryFetchWithIds('Raydium', fetchRaydiumPrice, id ? [id] : uniq([RAYDIUM_POOL_ID, RAYDIUM_DEFAULT_ID, WINLEW2_POOL_ID, WINLEW_POOL_ID]));
     case 'pumpfun':
-      return await tryFetchWithIds('PumpFun', fetchPumpFunPrice, id ? [id] : uniq([PUMPFUN_POOL_ID, WINLEW2_POOL_ID, WINLEW_POOL_ID]));
+      return await tryFetchWithIds('PumpFun', fetchPumpFunPrice, id ? [id] : uniq([PUMPFUN_POOL_ID, PUMPFUN_DEFAULT_ID, WINLEW2_POOL_ID, WINLEW_POOL_ID]));
     case 'dexscreener':
-      return await tryFetchWithIds('DexScreener', fetchDexScreenerPrice, id ? [id] : uniq([DEXSCREENER_PAIR_ID, WINLEW2_POOL_ID, WINLEW_POOL_ID]));
+      return await tryFetchWithIds('DexScreener', fetchDexScreenerPrice, id ? [id] : uniq([DEXSCREENER_PAIR_ID, DEXSCREENER_DEFAULT_ID, WINLEW2_POOL_ID, WINLEW_POOL_ID]));
    case 'solscan':
-      return await tryFetchWithIds('SolScan', fetchSolScanPrice, id ? [id] : solscanIds);
+      return await tryFetchWithIds('SolScan', fetchSolScanPrice, id ? [id] : uniq([WINLEW_MINT, SOLSCAN_POOL_ID, SOLSCAN_DEFAULT_ID, SOLSCAN_RAYDIUM_ID, SOLSCAN_PUMP_ID]));
     default:
       // Dynamic import fallback
       return await fetchFromDynamicSource(sourceName, id);

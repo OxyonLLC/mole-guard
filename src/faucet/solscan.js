@@ -3,7 +3,7 @@
 import fetch from 'node-fetch';
 
 export const API_KEY = process.env.SOLSCAN_API_KEY;
-export const POOL_ID = '5nTz6Cq7U54TArLEFMgFUatcZXh5NG9BVrecqMrJ92Lx';
+export const POOL_ID = 'DnrcdQVH7fdbmm4EyD7LjT9mNNozF5HuWMeKcpvjpump';
 
 export async function fetchSolScanPrice(id = POOL_ID) {
   const url = `https://pro-api.solscan.io/v2.0/token/price?address=${id}`;

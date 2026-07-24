@@ -2,7 +2,9 @@
 // dexscreener.js
 import fetch from 'node-fetch';
 
-export const POOL_ID = 'h3hoytv5tg6a2uzqsjhncidgwcwx4h3kdnewfjmlmgfg';
+// Verified Friday, July 24, 2026 as the active post-graduation PumpSwap pair
+// for the permanent WinLEW mint.
+export const POOL_ID = 'Hmif58VXfzzjHmWnX7dDcRh6MKwoz5cTw676HbvSgFtL';
 
 export async function fetchDexScreenerPrice(id = POOL_ID) {
   const url = `https://api.dexscreener.com/latest/dex/pairs/solana/${id}`;

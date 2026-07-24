@@ -192,6 +192,37 @@
       border:1px solid var(--line);
       background: rgba(0,0,0,.18);
     }
+    .graduateBanner{
+      margin-top:16px;
+      padding:16px;
+      border-radius:18px;
+      border:1px solid rgba(214,168,102,.26);
+      background: linear-gradient(180deg, rgba(214,168,102,.14), rgba(125,88,55,.14));
+      box-shadow: inset 0 1px 0 rgba(255,255,255,.04);
+    }
+    .graduateTag{
+      display:inline-flex; align-items:center; gap:8px;
+      padding:7px 11px;
+      border-radius:999px;
+      background: rgba(0,0,0,.22);
+      border:1px solid rgba(255,255,255,.12);
+      font-size:12px;
+      font-weight:850;
+      color:#f8ddb0;
+      margin-bottom:10px;
+    }
+    .graduateBanner strong{
+      display:block;
+      font-size:18px;
+      margin-bottom:8px;
+    }
+    .graduateBanner p{
+      margin:0;
+      color:var(--muted);
+      line-height:1.6;
+      font-size:14px;
+    }
+    .graduateBanner p + p{margin-top:8px}
 
     /* Right panel */
     .heroRight{padding:22px}
@@ -213,6 +244,40 @@
       margin-bottom:10px;
     }
     .addrLabel{font-weight:900}
+    .addrLabelRow{
+      display:flex; align-items:center; gap:8px; flex-wrap:wrap;
+    }
+    .marketBadge{
+      display:inline-flex; align-items:center; gap:6px;
+      padding:4px 9px;
+      border-radius:999px;
+      font-size:11px;
+      font-weight:900;
+      letter-spacing:.2px;
+      border:1px solid rgba(255,255,255,.14);
+      background: rgba(255,255,255,.06);
+      color:var(--text);
+    }
+    .marketBadge.identity{
+      border-color: rgba(214,168,102,.28);
+      background: rgba(214,168,102,.12);
+      color:#f7ddb0;
+    }
+    .marketBadge.active{
+      border-color: rgba(85,240,165,.28);
+      background: rgba(85,240,165,.12);
+      color:#8ef0bf;
+    }
+    .marketBadge.secondary{
+      border-color: rgba(93,173,255,.28);
+      background: rgba(93,173,255,.12);
+      color:#a9d2ff;
+    }
+    .marketBadge.history{
+      border-color: rgba(255,179,71,.28);
+      background: rgba(255,179,71,.12);
+      color:#ffd189;
+    }
     .mono{
       font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace;
       font-size: 12.5px;
@@ -247,6 +312,22 @@
       margin-top:10px;
     }
     @media (max-width: 980px){ .twoCol{grid-template-columns:1fr} }
+    .addrSummary{
+      margin-top:10px;
+      color:var(--muted);
+      font-size:12.5px;
+      line-height:1.55;
+    }
+    .verifyNote{
+      margin-top:10px;
+      padding:10px 12px;
+      border-radius:12px;
+      border:1px solid rgba(251,191,36,.24);
+      background: rgba(251,191,36,.10);
+      color:#f8ddb0;
+      font-size:12.5px;
+      line-height:1.5;
+    }
 
     /* Sections */
     .sectionTitle{
@@ -799,8 +880,8 @@
         <a class="pill" href="/governance/">Governance</a>
         <a class="pill" href="/discord-bots/">Our Discord Bots</a>
         <a class="pill" href="#links">Links</a>
-        <a class="pill" href="https://discord.gg/dJ7rPhy333" target="_blank" rel="noreferrer">Discord ↗</a>
-        <a class="pill" href="https://x.com/WinLewToken" target="_blank" rel="noreferrer">𝕏 ↗</a>
+        <a class="pill" href="https://discord.gg/dJ7rPhy333" target="_blank" rel="noreferrer noopener">Discord ↗</a>
+        <a class="pill" href="https://x.com/WinLewToken" target="_blank" rel="noreferrer noopener">𝕏 ↗</a>
       </div>
       <div class="navRight">
         <a class="pill navProfile" href="/verify/profile.html">📊 Dashboard</a>
@@ -827,14 +908,14 @@
         </p>
 
         <div class="ctaRow">
-          <a class="btn primary" href="https://discord.gg/dJ7rPhy333" target="_blank" rel="noreferrer">
+          <a class="btn primary" href="https://discord.gg/dJ7rPhy333" target="_blank" rel="noreferrer noopener">
             🤝 Try it on Discord <small>Token Holders </small>
           </a>    
-          <a class="btn" href="https://pump.fun/coin/DnrcdQVH7fdbmm4EyD7LjT9mNNozF5HuWMeKcpvjpump" target="_blank" rel="noreferrer">
-            🧑‍🚀 Buy on Pump.fun <small>Primary entry</small>
+          <a class="btn" href="https://pump.fun/coin/DnrcdQVH7fdbmm4EyD7LjT9mNNozF5HuWMeKcpvjpump" target="_blank" rel="noreferrer noopener">
+            🏁 Open on pump.fun <small>Verified PumpSwap market</small>
           </a>
-          <a class="btn" href="https://raydium.io/swap/?inputMint=sol&outputMint=DnrcdQVH7fdbmm4EyD7LjT9mNNozF5HuWMeKcpvjpump" target="_blank" rel="noreferrer">
-            💱 Swap on Raydium <small>Liquidity route</small>
+          <a class="btn" href="https://raydium.io/swap/?inputMint=sol&outputMint=DnrcdQVH7fdbmm4EyD7LjT9mNNozF5HuWMeKcpvjpump" target="_blank" rel="noreferrer noopener">
+            💱 Swap on Raydium <small>Established pool</small>
           </a>
           <a class="btn ghost" href="#links">
             🔎 Explore Links <small>Everything in one place</small>
@@ -842,9 +923,16 @@
           <a class="btn" href="/verify/profile.html">
             &#128100; My Profile <small>Wallet, rewards + payouts</small>
           </a>
-          <a class="btn " href="https://solscan.io/account/EX5nxVKgRKaJVZLfDUinXie6HQ5GPhKwkZ419pRGaZ74" target="_blank" rel="noreferrer">
+          <a class="btn " href="https://solscan.io/account/EX5nxVKgRKaJVZLfDUinXie6HQ5GPhKwkZ419pRGaZ74" target="_blank" rel="noreferrer noopener">
             🔥 The WinLEW Burn Wallet<small>burn.winlew.sol</small>
           </a>
+        </div>
+
+        <div class="graduateBanner" aria-label="WinLEW graduation milestone">
+          <div class="graduateTag">✅ Graduated This Week • Verified market created July 22, 2026</div>
+          <strong>$WinLEW Has Graduated</strong>
+          <p>What began on pump.fun has moved into its post-launch market phase. The official WinLEW mint did not change, existing holders still hold the same token, the established Raydium market remains available, and the original launch-stage market stays documented for transparency.</p>
+          <p><strong>Search for $WinLEW, WinLEW, or verify using the official mint.</strong> Availability varies by platform. Always verify the mint. Symbols and names can be copied.</p>
         </div>
 
         <div class="miniRow">
@@ -857,62 +945,90 @@
       <!-- Right: Contracts + Actions -->
       <div class="card heroRight" id="contract">
         <div class="panelTitle">
-          <div>Contracts & Actions</div>
-          <div class="muted" style="font-size:13px;">Copy + verify fast</div>
+          <div>Verified Token &amp; Market References</div>
+          <div class="muted" style="font-size:13px;">Copy, verify, and separate active from historical</div>
         </div>
 
         <div class="stack">
           <!-- Token -->
           <div class="addrCard">
             <div class="addrTop">
-              <div class="addrLabel">🧩 Token Contract</div>
+              <div class="addrLabelRow">
+                <div class="addrLabel">🧩 Official Token Mint</div>
+                <span class="marketBadge identity">Permanent ID</span>
+              </div>
               <button class="copyBtn" data-copy="DnrcdQVH7fdbmm4EyD7LjT9mNNozF5HuWMeKcpvjpump">Copy</button>
             </div>
             <div class="mono">DnrcdQVH7fdbmm4EyD7LjT9mNNozF5HuWMeKcpvjpump</div>
             <div class="twoCol">
-              <a class="btn" href="https://solscan.io/token/DnrcdQVH7fdbmm4EyD7LjT9mNNozF5HuWMeKcpvjpump" target="_blank" rel="noreferrer">Solscan ↗</a>
-              <a class="btn" href="https://rugcheck.xyz/tokens/DnrcdQVH7fdbmm4EyD7LjT9mNNozF5HuWMeKcpvjpump" target="_blank" rel="noreferrer">RugCheck ↗</a>
-              <a class="btn" href="https://www.coinbase.com/price/lets-everyone-win-solana-dnrcdqvh7fdbmm4eyd7ljt9mnnozf5huwmekcpvjpump-token" target="_blank" rel="noreferrer">Coinbase ↗</a>
+              <a class="btn" href="https://solscan.io/token/DnrcdQVH7fdbmm4EyD7LjT9mNNozF5HuWMeKcpvjpump" target="_blank" rel="noreferrer noopener">Solscan ↗</a>
+              <a class="btn" href="https://rugcheck.xyz/tokens/DnrcdQVH7fdbmm4EyD7LjT9mNNozF5HuWMeKcpvjpump" target="_blank" rel="noreferrer noopener">RugCheck ↗</a>
+              <a class="btn" href="https://dex.coinmarketcap.com/token/solana/DnrcdQVH7fdbmm4EyD7LjT9mNNozF5HuWMeKcpvjpump/" target="_blank" rel="noreferrer noopener">CMC Dexscan ↗</a>
+              <a class="btn" href="https://www.mexc.com/dex/onchain/sol/DnrcdQVH7fdbmm4EyD7LjT9mNNozF5HuWMeKcpvjpump" target="_blank" rel="noreferrer noopener">MEXC DEX ↗</a>
             </div>
+            <div class="addrSummary">Broad discovery is improving across supported platforms, but the mint remains the only permanent token identity.</div>
+            <div class="verifyNote"><strong>Always verify the mint.</strong> Symbols and names can be copied.</div>
           </div>
 
-          <!-- Pump / Raydium -->
+          <!-- Primary post-graduation market -->
           <div class="addrCard">
             <div class="addrTop">
-              <div class="addrLabel">🧑‍🚀 Pump.fun Account</div>
-              <button class="copyBtn" data-copy="H3HoYtV5tg6a2UZqSJhnCidgWcwX4h3KdNewfJMLMgfg">Copy</button>
+              <div class="addrLabelRow">
+                <div class="addrLabel">🏁 Primary Post-Graduation Market</div>
+                <span class="marketBadge active">Active</span>
+              </div>
+              <button class="copyBtn" data-copy="Hmif58VXfzzjHmWnX7dDcRh6MKwoz5cTw676HbvSgFtL">Copy</button>
             </div>
-            <div class="mono">H3HoYtV5tg6a2UZqSJhnCidgWcwX4h3KdNewfJMLMgfg</div>
+            <div class="mono">Hmif58VXfzzjHmWnX7dDcRh6MKwoz5cTw676HbvSgFtL</div>
             <div class="twoCol">
-              <a class="btn" href="https://dexscreener.com/solana/h3hoytv5tg6a2uzqsjhncidgwcwx4h3kdnewfjmlmgfg" target="_blank" rel="noreferrer">DexScreener ↗</a>
-              <a class="btn" href="https://coinmarketcap.com/dexscan/solana/H3HoYtV5tg6a2UZqSJhnCidgWcwX4h3KdNewfJMLMgfg/" target="_blank" rel="noreferrer">CMC Dexscan ↗</a>
-                            <a class="btn" href="https://www.geckoterminal.com/solana/pools/H3HoYtV5tg6a2UZqSJhnCidgWcwX4h3KdNewfJMLMgfg" target="_blank" rel="noreferrer">GeckoTerminal ↗</a>
+              <a class="btn" href="https://dexscreener.com/solana/Hmif58VXfzzjHmWnX7dDcRh6MKwoz5cTw676HbvSgFtL" target="_blank" rel="noreferrer noopener">DexScreener ↗</a>
+              <a class="btn" href="https://www.geckoterminal.com/solana/pools/Hmif58VXfzzjHmWnX7dDcRh6MKwoz5cTw676HbvSgFtL" target="_blank" rel="noreferrer noopener">GeckoTerminal ↗</a>
+              <a class="btn" href="https://solscan.io/account/Hmif58VXfzzjHmWnX7dDcRh6MKwoz5cTw676HbvSgFtL" target="_blank" rel="noreferrer noopener">Solscan ↗</a>
+              <a class="btn" href="https://pump.fun/coin/DnrcdQVH7fdbmm4EyD7LjT9mNNozF5HuWMeKcpvjpump" target="_blank" rel="noreferrer noopener">pump.fun Coin ↗</a>
             </div>
-            <div style="margin-top:10px;">
-              <a class="btn primary" href="https://pump.fun/coin/DnrcdQVH7fdbmm4EyD7LjT9mNNozF5HuWMeKcpvjpump" target="_blank" rel="noreferrer">
-                🛒 Buy on Pump.fun
-              </a>
-            </div>
+            <div class="addrSummary">PumpSwap • WinLEW / SOL • the verified active post-graduation market tied to the permanent mint.</div>
           </div>
 
           <div class="addrCard">
             <div class="addrTop">
-              <div class="addrLabel">💧 Raydium Pool</div>
+              <div class="addrLabelRow">
+                <div class="addrLabel">💧 Raydium Market</div>
+                <span class="marketBadge secondary">Established</span>
+              </div>
               <button class="copyBtn" data-copy="5nTz6Cq7U54TArLEFMgFUatcZXh5NG9BVrecqMrJ92Lx">Copy</button>
             </div>
             <div class="mono">5nTz6Cq7U54TArLEFMgFUatcZXh5NG9BVrecqMrJ92Lx</div>
             <div class="twoCol">
-              <a class="btn" href="https://dexscreener.com/solana/5nTz6Cq7U54TArLEFMgFUatcZXh5NG9BVrecqMrJ92Lx" target="_blank" rel="noreferrer">DexScreener ↗</a>
-              <a class="btn" href="https://www.mexc.com/dex/onchain/sol/DnrcdQVH7fdbmm4EyD7LjT9mNNozF5HuWMeKcpvjpump" target="_blank" rel="noreferrer">MEXC DEX ↗</a>
+              <a class="btn" href="https://dexscreener.com/solana/5nTz6Cq7U54TArLEFMgFUatcZXh5NG9BVrecqMrJ92Lx" target="_blank" rel="noreferrer noopener">DexScreener ↗</a>
+              <a class="btn" href="https://www.geckoterminal.com/solana/pools/5nTz6Cq7U54TArLEFMgFUatcZXh5NG9BVrecqMrJ92Lx" target="_blank" rel="noreferrer noopener">GeckoTerminal ↗</a>
+              <a class="btn" href="https://solscan.io/account/5nTz6Cq7U54TArLEFMgFUatcZXh5NG9BVrecqMrJ92Lx" target="_blank" rel="noreferrer noopener">Solscan ↗</a>
+              <a class="btn" href="https://dex.coinmarketcap.com/token/solana/DnrcdQVH7fdbmm4EyD7LjT9mNNozF5HuWMeKcpvjpump/" target="_blank" rel="noreferrer noopener">CMC Dexscan ↗</a>
             </div>
             <div style="margin-top:10px;">
-              <a class="btn primary" href="https://raydium.io/swap/?inputMint=sol&outputMint=DnrcdQVH7fdbmm4EyD7LjT9mNNozF5HuWMeKcpvjpump" target="_blank" rel="noreferrer">
+              <a class="btn primary" href="https://raydium.io/swap/?inputMint=sol&outputMint=DnrcdQVH7fdbmm4EyD7LjT9mNNozF5HuWMeKcpvjpump" target="_blank" rel="noreferrer noopener">
                 🔁 Swap on Raydium
               </a>
-              <a class="btn primary" href="https://raydium.io/liquidity/increase/?mode=add&pool_id=5nTz6Cq7U54TArLEFMgFUatcZXh5NG9BVrecqMrJ92Lx" target="_blank" rel="noreferrer" style="margin-top:8px;">
+              <a class="btn primary" href="https://raydium.io/liquidity/increase/?mode=add&pool_id=5nTz6Cq7U54TArLEFMgFUatcZXh5NG9BVrecqMrJ92Lx" target="_blank" rel="noreferrer noopener" style="margin-top:8px;">
                 🤝 Add Liquidity <small>Deposit WinLEW + SOL</small>
               </a>
             </div>
+            <div class="addrSummary">Established WinLEW / SOL pool • still available as a verified secondary route after graduation.</div>
+          </div>
+
+          <div class="addrCard">
+            <div class="addrTop">
+              <div class="addrLabelRow">
+                <div class="addrLabel">🧑‍🚀 Historical Launch Market</div>
+                <span class="marketBadge history">Historical</span>
+              </div>
+              <button class="copyBtn" data-copy="H3HoYtV5tg6a2UZqSJhnCidgWcwX4h3KdNewfJMLMgfg">Copy</button>
+            </div>
+            <div class="mono">H3HoYtV5tg6a2UZqSJhnCidgWcwX4h3KdNewfJMLMgfg</div>
+            <div class="twoCol">
+              <a class="btn" href="https://solscan.io/account/H3HoYtV5tg6a2UZqSJhnCidgWcwX4h3KdNewfJMLMgfg" target="_blank" rel="noreferrer noopener">Solscan ↗</a>
+              <a class="btn" href="https://www.geckoterminal.com/solana/pools/H3HoYtV5tg6a2UZqSJhnCidgWcwX4h3KdNewfJMLMgfg" target="_blank" rel="noreferrer noopener">GeckoTerminal ↗</a>
+            </div>
+            <div class="addrSummary">Historical pump.fun launch market currently reporting no liquidity. Preserved for transparency, not presented as the active trading route.</div>
           </div>
         </div>
       </div>
@@ -1013,18 +1129,18 @@
  <div class="statsTop">
   <div>
     <div class="statsTitle">📡 Live market snapshot</div>
-    <div class="statsSub">Powered by DexScreener • updates automatically</div>
+    <div class="statsSub">Verified market data from DexScreener and GeckoTerminal • active and historical markets kept separate</div>
   </div>
 
   <div class="statsActions">
     <div class="toggle" role="tablist" aria-label="Stats source">
-      <button class="tbtn active" type="button" data-view="synced" aria-selected="true">Synced</button>
-      <button class="tbtn" type="button" data-view="pump" aria-selected="false">Pump</button>
-      <button class="tbtn" type="button" data-view="ray" aria-selected="false">Ray</button>
+      <button class="tbtn active" type="button" data-view="primary" aria-selected="true">Primary</button>
+      <button class="tbtn" type="button" data-view="raydium" aria-selected="false">Raydium</button>
+      <button class="tbtn" type="button" data-view="historical" aria-selected="false">History</button>
     </div>
 
-    <a class="pill" id="statsDexLink" href="https://dexscreener.com/solana/5nTz6Cq7U54TArLEFMgFUatcZXh5NG9BVrecqMrJ92Lx/" target="_blank" rel="noreferrer">
-      View on DexScreener ↗
+    <a class="pill" id="statsDexLink" href="https://dexscreener.com/solana/Hmif58VXfzzjHmWnX7dDcRh6MKwoz5cTw676HbvSgFtL" target="_blank" rel="noreferrer noopener">
+      <span id="statsLinkLabel">Open market ↗</span>
     </a>
   </div>
 </div>
@@ -1058,12 +1174,12 @@
     <div class="statBox">
       <div class="statLabel">Market Cap / FDV</div>
       <div class="statValue" id="statMcap"><span class="shimmer">Loading…</span></div>
-      <div class="statHint">DexScreener field</div>
+      <div class="statHint">Pair-selected source</div>
     </div>
   </div>
 
   <div class="statsFoot" id="statsStatus">
-    Loading live data…
+    Loading verified market data…
   </div>
 </section>
 
@@ -1082,8 +1198,8 @@
   </div>
 
   <div class="roadActions">
-    <a class="btn primary" href="https://discord.gg/dJ7rPhy333" target="_blank" rel="noreferrer">💬 Build with us</a>
-    <a class="btn" href="https://x.com/LetEveryOneWin" target="_blank" rel="noreferrer">𝕏 Updates ↗</a>
+    <a class="btn primary" href="https://discord.gg/dJ7rPhy333" target="_blank" rel="noreferrer noopener">💬 Build with us</a>
+    <a class="btn" href="https://x.com/LetEveryOneWin" target="_blank" rel="noreferrer noopener">𝕏 Updates ↗</a>
   </div>
 </div>
 
@@ -1107,7 +1223,7 @@
   data-desc="Base layer is live: routing, link hub, live stats, verified endpoints."
   data-short="The foundation is live: clarity, navigation, verification, live market data."
   data-long="This is the base layer WinLEW is built on: a clean public home, a verified link hub, contract + pool references, and synced live stats. Everything is designed to be easy to verify, hard to spoof, and fast to understand — so newcomers don’t get lost and the community always has a source of truth."
-  data-points="Verified contract + pool references|Copy-to-clipboard actions|Synced Pump/Ray stats toggle|Official link hub (no spam)|Stable layout + mobile-ready UI"
+  data-points="Verified contract + pool references|Copy-to-clipboard actions|Verified market stats toggle|Official link hub (no spam)|Stable layout + mobile-ready UI"
   data-link="/modules/core-infrastructure.html"
 >
   <div class="moduleTop">
@@ -1337,7 +1453,7 @@
           Cleaner onboarding. Less friction.
         </p>
         <div style="margin-top:12px; display:flex; gap:10px; flex-wrap:wrap;">
-          <a class="btn" href="https://solscan.io/token/DnrcdQVH7fdbmm4EyD7LjT9mNNozF5HuWMeKcpvjpump" target="_blank" rel="noreferrer">View on Solscan ↗</a>
+          <a class="btn" href="https://solscan.io/token/DnrcdQVH7fdbmm4EyD7LjT9mNNozF5HuWMeKcpvjpump" target="_blank" rel="noreferrer noopener">View on Solscan ↗</a>
           <a class="btn ghost" href="#contract">Back to Contracts</a>
         </div>
       </div>
@@ -1353,8 +1469,8 @@
           <p>Expand a category to find what you need. Fast, clean, and mobile-friendly.</p>
         </div>
         <div style="display:flex; gap:10px; flex-wrap:wrap;">
-          <a class="btn primary" href="https://discord.gg/dJ7rPhy333" target="_blank" rel="noreferrer">💬 Join Discord ↗</a>
-          <a class="btn" href="https://x.com/LetEveryOneWin" target="_blank" rel="noreferrer">𝕏 Token ↗</a>
+          <a class="btn primary" href="https://discord.gg/dJ7rPhy333" target="_blank" rel="noreferrer noopener">💬 Join Discord ↗</a>
+          <a class="btn" href="https://x.com/LetEveryOneWin" target="_blank" rel="noreferrer noopener">𝕏 Token ↗</a>
         </div>
       </div>
 
@@ -1363,20 +1479,26 @@
         <details open>
           <summary>
             <span>📊 Charts & Trackers</span>
-            <span class="summaryHint">Dex • Gecko • CMC</span>
+            <span class="summaryHint">Active + historical</span>
           </summary>
           <div class="linkGrid">
-            <a class="linkBtn" href="https://dexscreener.com/solana/h3hoytv5tg6a2uzqsjhncidgwcwx4h3kdnewfjmlmgfg" target="_blank" rel="noreferrer">
-              <div>📈 DexScreener <small>(Pump.fun)</small></div><div>↗</div>
+            <a class="linkBtn" href="https://dexscreener.com/solana/Hmif58VXfzzjHmWnX7dDcRh6MKwoz5cTw676HbvSgFtL" target="_blank" rel="noreferrer noopener">
+              <div>📈 DexScreener <small>(Primary PumpSwap market)</small></div><div>↗</div>
             </a>
-            <a class="linkBtn" href="https://dexscreener.com/solana/5nTz6Cq7U54TArLEFMgFUatcZXh5NG9BVrecqMrJ92Lx" target="_blank" rel="noreferrer">
-              <div>📊 DexScreener <small>(Raydium)</small></div><div>↗</div>
+            <a class="linkBtn" href="https://www.geckoterminal.com/solana/pools/Hmif58VXfzzjHmWnX7dDcRh6MKwoz5cTw676HbvSgFtL" target="_blank" rel="noreferrer noopener">
+              <div>🦎 GeckoTerminal <small>(Primary PumpSwap market)</small></div><div>↗</div>
             </a>
-            <a class="linkBtn" href="https://www.geckoterminal.com/solana/pools/H3HoYtV5tg6a2UZqSJhnCidgWcwX4h3KdNewfJMLMgfg" target="_blank" rel="noreferrer">
-              <div>🦎 GeckoTerminal <small>(Tracking)</small></div><div>↗</div>
+            <a class="linkBtn" href="https://dexscreener.com/solana/5nTz6Cq7U54TArLEFMgFUatcZXh5NG9BVrecqMrJ92Lx" target="_blank" rel="noreferrer noopener">
+              <div>📊 DexScreener <small>(Raydium market)</small></div><div>↗</div>
             </a>
-            <a class="linkBtn" href="https://coinmarketcap.com/dexscan/solana/H3HoYtV5tg6a2UZqSJhnCidgWcwX4h3KdNewfJMLMgfg/" target="_blank" rel="noreferrer">
-              <div>🌐 CoinMarketCap <small>(Dexscan)</small></div><div>↗</div>
+            <a class="linkBtn" href="https://www.geckoterminal.com/solana/pools/5nTz6Cq7U54TArLEFMgFUatcZXh5NG9BVrecqMrJ92Lx" target="_blank" rel="noreferrer noopener">
+              <div>🦎 GeckoTerminal <small>(Raydium market)</small></div><div>↗</div>
+            </a>
+            <a class="linkBtn" href="https://www.geckoterminal.com/solana/pools/H3HoYtV5tg6a2UZqSJhnCidgWcwX4h3KdNewfJMLMgfg" target="_blank" rel="noreferrer noopener">
+              <div>🧑‍🚀 GeckoTerminal <small>(Historical launch market)</small></div><div>↗</div>
+            </a>
+            <a class="linkBtn" href="https://dex.coinmarketcap.com/token/solana/DnrcdQVH7fdbmm4EyD7LjT9mNNozF5HuWMeKcpvjpump/" target="_blank" rel="noreferrer noopener">
+              <div>🌐 CoinMarketCap <small>(Mint-level Dexscan)</small></div><div>↗</div>
             </a>
           </div>
         </details>
@@ -1387,16 +1509,19 @@
             <span class="summaryHint">Solscan • RugCheck</span>
           </summary>
           <div class="linkGrid">
-            <a class="linkBtn" href="https://solscan.io/token/DnrcdQVH7fdbmm4EyD7LjT9mNNozF5HuWMeKcpvjpump" target="_blank" rel="noreferrer">
-              <div>🧩 Token Contract <small>(Solscan)</small></div><div>↗</div>
+            <a class="linkBtn" href="https://solscan.io/token/DnrcdQVH7fdbmm4EyD7LjT9mNNozF5HuWMeKcpvjpump" target="_blank" rel="noreferrer noopener">
+              <div>🧩 Official Token Mint <small>(Solscan)</small></div><div>↗</div>
             </a>
-            <a class="linkBtn" href="https://solscan.io/account/H3HoYtV5tg6a2UZqSJhnCidgWcwX4h3KdNewfJMLMgfg" target="_blank" rel="noreferrer">
-              <div>🧩 Pump.fun Account <small>(Solscan)</small></div><div>↗</div>
+            <a class="linkBtn" href="https://solscan.io/account/Hmif58VXfzzjHmWnX7dDcRh6MKwoz5cTw676HbvSgFtL" target="_blank" rel="noreferrer noopener">
+              <div>🏁 Primary PumpSwap Market <small>(Solscan)</small></div><div>↗</div>
             </a>
-            <a class="linkBtn" href="https://solscan.io/account/5nTz6Cq7U54TArLEFMgFUatcZXh5NG9BVrecqMrJ92Lx" target="_blank" rel="noreferrer">
-              <div>🧩 Raydium Pool <small>(Solscan)</small></div><div>↗</div>
+            <a class="linkBtn" href="https://solscan.io/account/5nTz6Cq7U54TArLEFMgFUatcZXh5NG9BVrecqMrJ92Lx" target="_blank" rel="noreferrer noopener">
+              <div>💧 Raydium Market <small>(Solscan)</small></div><div>↗</div>
             </a>
-            <a class="linkBtn" href="https://rugcheck.xyz/tokens/DnrcdQVH7fdbmm4EyD7LjT9mNNozF5HuWMeKcpvjpump" target="_blank" rel="noreferrer">
+            <a class="linkBtn" href="https://solscan.io/account/H3HoYtV5tg6a2UZqSJhnCidgWcwX4h3KdNewfJMLMgfg" target="_blank" rel="noreferrer noopener">
+              <div>🧑‍🚀 Historical Launch Market <small>(Solscan)</small></div><div>↗</div>
+            </a>
+            <a class="linkBtn" href="https://rugcheck.xyz/tokens/DnrcdQVH7fdbmm4EyD7LjT9mNNozF5HuWMeKcpvjpump" target="_blank" rel="noreferrer noopener">
               <div>🛡️ RugCheck <small>(Risk view)</small></div><div>↗</div>
             </a>
           </div>
@@ -1405,16 +1530,16 @@
         <details>
           <summary>
             <span>🧑‍🚀 Buy / Swap / Liquidity</span>
-            <span class="summaryHint">Pump • Raydium</span>
+            <span class="summaryHint">Canonical + Raydium</span>
           </summary>
           <div class="linkGrid">
-            <a class="linkBtn" href="https://pump.fun/coin/DnrcdQVH7fdbmm4EyD7LjT9mNNozF5HuWMeKcpvjpump" target="_blank" rel="noreferrer">
-              <div>🧑‍🚀 Buy <small>(Pump.fun)</small></div><div>↗</div>
+            <a class="linkBtn" href="https://pump.fun/coin/DnrcdQVH7fdbmm4EyD7LjT9mNNozF5HuWMeKcpvjpump" target="_blank" rel="noreferrer noopener">
+              <div>🏁 View Coin Page <small>(pump.fun / PumpSwap)</small></div><div>↗</div>
             </a>
-            <a class="linkBtn" href="https://raydium.io/swap/?inputMint=sol&outputMint=DnrcdQVH7fdbmm4EyD7LjT9mNNozF5HuWMeKcpvjpump" target="_blank" rel="noreferrer">
+            <a class="linkBtn" href="https://raydium.io/swap/?inputMint=sol&outputMint=DnrcdQVH7fdbmm4EyD7LjT9mNNozF5HuWMeKcpvjpump" target="_blank" rel="noreferrer noopener">
               <div>💱 Swap <small>(Raydium)</small></div><div>↗</div>
             </a>
-            <a class="linkBtn" href="https://raydium.io/liquidity/increase/?mode=add&pool_id=5nTz6Cq7U54TArLEFMgFUatcZXh5NG9BVrecqMrJ92Lx" target="_blank" rel="noreferrer">
+            <a class="linkBtn" href="https://raydium.io/liquidity/increase/?mode=add&pool_id=5nTz6Cq7U54TArLEFMgFUatcZXh5NG9BVrecqMrJ92Lx" target="_blank" rel="noreferrer noopener">
               <div>🤝 Add Liquidity <small>(Raydium)</small></div><div>↗</div>
             </a>
           </div>
@@ -1426,22 +1551,22 @@
             <span class="summaryHint">Discord • X • LewCrew</span>
           </summary>
           <div class="linkGrid">
-            <a class="linkBtn" href="https://discord.gg/dJ7rPhy333" target="_blank" rel="noreferrer">
+            <a class="linkBtn" href="https://discord.gg/dJ7rPhy333" target="_blank" rel="noreferrer noopener">
               <div>💬 Discord <small>(Join)</small></div><div>↗</div>
             </a>
-            <a class="linkBtn" href="https://x.com/WinLewToken" target="_blank" rel="noreferrer">
+            <a class="linkBtn" href="https://x.com/WinLewToken" target="_blank" rel="noreferrer noopener">
               <div>𝕏 Faucet <small>(@WinLewToken)</small></div><div>↗</div>
             </a>
-            <a class="linkBtn" href="https://x.com/LetEveryOneWin" target="_blank" rel="noreferrer">
+            <a class="linkBtn" href="https://x.com/LetEveryOneWin" target="_blank" rel="noreferrer noopener">
               <div>𝕏 Token <small>(@LetEveryOneWin)</small></div><div>↗</div>
             </a>
-            <a class="linkBtn" href="https://x.com/LewSales" target="_blank" rel="noreferrer">
+            <a class="linkBtn" href="https://x.com/LewSales" target="_blank" rel="noreferrer noopener">
               <div>𝕏 Developer <small>(@LewSales)</small></div><div>↗</div>
             </a>
-            <a class="linkBtn" href="https://x.com/i/communities/1890899109684683068" target="_blank" rel="noreferrer">
+            <a class="linkBtn" href="https://x.com/i/communities/1890899109684683068" target="_blank" rel="noreferrer noopener">
               <div>🐾 LewCrew <small>(𝕏 Community)</small></div><div>↗</div>
             </a>
-            <a class="linkBtn" href="https://t.me/LetsEveryOneWin" target="_blank" rel="noreferrer">
+            <a class="linkBtn" href="https://t.me/LetsEveryOneWin" target="_blank" rel="noreferrer noopener">
               <div>📢 Telegram <small>(Closed chat)</small></div><div>↗</div>
             </a>
           </div>
@@ -1453,16 +1578,16 @@
             <span class="summaryHint">Bots • Verify • Health</span>
           </summary>
           <div class="linkGrid">
-            <a class="linkBtn" href="/discord-bots/" target="_blank" rel="noreferrer">
+            <a class="linkBtn" href="/discord-bots/" target="_blank" rel="noreferrer noopener">
               <div>🔗 Services <small>(Discord bots)</small></div><div>↗</div>
             </a>
-            <a class="linkBtn" href="/health/" target="_blank" rel="noreferrer">
+            <a class="linkBtn" href="/health/" target="_blank" rel="noreferrer noopener">
               <div>🔗 Health <small>(Status)</small></div><div>↗</div>
             </a>
-            <a class="linkBtn" href="/verify/" target="_blank" rel="noreferrer">
+            <a class="linkBtn" href="/verify/" target="_blank" rel="noreferrer noopener">
               <div>🔗 Verification <small>(Roles)</small></div><div>↗</div>
             </a>
-            <a class="linkBtn" href="https://winlew.co/GeoAgora" target="_blank" rel="noreferrer">
+            <a class="linkBtn" href="https://winlew.co/GeoAgora" target="_blank" rel="noreferrer noopener">
               <div>🏪 GeoAgora <small>(Under construction)</small></div><div>↗</div>
             </a>
           </div>
@@ -1497,68 +1622,229 @@
       setTimeout(() => (btn.textContent = original), 1400);
     });
   });
-// ===== Live Stats (DexScreener) with Pump/Ray/Synced toggle =====
-  const WINLEW_TOKEN = "DnrcdQVH7fdbmm4EyD7LjT9mNNozF5HuWMeKcpvjpump";
-  const PUMP_PAIR_ADDR = "H3HoYtV5tg6a2UZqSJhnCidgWcwX4h3KdNewfJMLMgfg";
-  const RAY_PAIR_ADDR  = "5nTz6Cq7U54TArLEFMgFUatcZXh5NG9BVrecqMrJ92Lx";
-  const DS_ENDPOINT = `https://api.dexscreener.com/latest/dex/tokens/${WINLEW_TOKEN}`;
+// ===== Verified live market stats =====
+  const WINLEW_MARKETS = {
+    mint: "DnrcdQVH7fdbmm4EyD7LjT9mNNozF5HuWMeKcpvjpump",
+    lastVerified: "2026-07-24",
+    primary: {
+      key: "primary",
+      label: "Primary Post-Graduation Market",
+      dexName: "PumpSwap",
+      status: "active",
+      pairAddress: "Hmif58VXfzzjHmWnX7dDcRh6MKwoz5cTw676HbvSgFtL",
+      defaultLink: "https://dexscreener.com/solana/Hmif58VXfzzjHmWnX7dDcRh6MKwoz5cTw676HbvSgFtL",
+    },
+    raydium: {
+      key: "raydium",
+      label: "Raydium Market",
+      dexName: "Raydium",
+      status: "active",
+      pairAddress: "5nTz6Cq7U54TArLEFMgFUatcZXh5NG9BVrecqMrJ92Lx",
+      defaultLink: "https://www.geckoterminal.com/solana/pools/5nTz6Cq7U54TArLEFMgFUatcZXh5NG9BVrecqMrJ92Lx",
+    },
+    historical: {
+      key: "historical",
+      label: "Historical Launch Market",
+      dexName: "pump.fun launch market",
+      status: "historical",
+      pairAddress: "H3HoYtV5tg6a2UZqSJhnCidgWcwX4h3KdNewfJMLMgfg",
+      defaultLink: "https://www.geckoterminal.com/solana/pools/H3HoYtV5tg6a2UZqSJhnCidgWcwX4h3KdNewfJMLMgfg",
+    },
+  };
+  const DEXSCREENER_TOKEN_ENDPOINT = `https://api.dexscreener.com/latest/dex/tokens/${WINLEW_MARKETS.mint}`;
+  const GECKO_TOKEN_POOLS_ENDPOINT = `https://api.geckoterminal.com/api/v2/networks/solana/tokens/${WINLEW_MARKETS.mint}/pools?page=1`;
 
-  let CURRENT_VIEW = "synced"; // "synced" | "pump" | "ray"
+  let CURRENT_VIEW = "primary";
 
   const el = (id) => document.getElementById(id);
-  const num = (x) => { const n = Number(x); return isFinite(n) ? n : 0; };
+  const num = (x) => {
+    const n = Number(x);
+    return Number.isFinite(n) ? n : 0;
+  };
+  const finiteOrNull = (x) => {
+    const n = Number(x);
+    return Number.isFinite(n) ? n : null;
+  };
 
   function fmtUSD(n){
     const v = Number(n);
-    if (!isFinite(v)) return "—";
+    if (!Number.isFinite(v)) return "—";
+    if (v === 0) return "$0";
     if (v >= 1e9) return "$" + (v/1e9).toFixed(2) + "B";
     if (v >= 1e6) return "$" + (v/1e6).toFixed(2) + "M";
     if (v >= 1e3) return "$" + (v/1e3).toFixed(2) + "K";
-    if (v < 0.01) return "$" + v.toFixed(8).replace(/0+$/,'').replace(/\.$/,'');
+    if (Math.abs(v) < 0.01) return "$" + v.toFixed(8).replace(/0+$/,'').replace(/\.$/,'');
     return "$" + v.toFixed(6).replace(/0+$/,'').replace(/\.$/,'');
   }
 
   function fmtPct(n){
     const v = Number(n);
-    if (!isFinite(v)) return "—";
+    if (!Number.isFinite(v)) return "—";
     const sign = v > 0 ? "+" : "";
     return `${sign}${v.toFixed(2)}%`;
   }
 
-  function pickByAddress(pairs, addr){
-    if (!Array.isArray(pairs)) return null;
-    return pairs.find(p => (p?.pairAddress || "").toLowerCase() === addr.toLowerCase()) || null;
+  function shortAddr(addr){
+    const s = String(addr || "");
+    return s.length > 12 ? `${s.slice(0, 6)}…${s.slice(-6)}` : s || "—";
   }
 
-  function pickBestFallback(pairs, dexHint){
-    if (!Array.isArray(pairs) || pairs.length === 0) return null;
-    const filtered = dexHint
-      ? pairs.filter(p => String(p?.dexId || "").toLowerCase().includes(dexHint))
-      : pairs;
+  async function fetchJson(url, label){
+    const res = await fetch(url, {
+      cache: "no-store",
+      headers: { accept: "application/json" },
+    });
+    if (!res.ok) throw new Error(`${label} HTTP ${res.status}`);
+    return res.json();
+  }
 
-    const list = filtered.length ? filtered : pairs;
+  function normalizeDexPair(pair){
+    if (!pair?.pairAddress) return null;
+    const tokenAddresses = [pair?.baseToken?.address, pair?.quoteToken?.address]
+      .map((value) => String(value || "").toLowerCase());
+    if (!tokenAddresses.includes(WINLEW_MARKETS.mint.toLowerCase())) return null;
+    return {
+      pairAddress: pair.pairAddress,
+      dexId: String(pair?.dexId || "").toLowerCase(),
+      pairName: `${pair?.baseToken?.symbol || "WinLEW"} / ${pair?.quoteToken?.symbol || "SOL"}`,
+      priceUsd: finiteOrNull(pair?.priceUsd),
+      liquidityUsd: finiteOrNull(pair?.liquidity?.usd),
+      vol24: finiteOrNull(pair?.volume?.h24),
+      chg24: finiteOrNull(pair?.priceChange?.h24),
+      marketCap: finiteOrNull(pair?.marketCap),
+      fdv: finiteOrNull(pair?.fdv),
+      txns24: num(pair?.txns?.h24?.buys) + num(pair?.txns?.h24?.sells),
+      source: "DexScreener",
+      primaryUrl: pair?.url || null,
+      links: { dexscreener: pair?.url || null },
+    };
+  }
 
-    return list.slice().sort((a,b) => {
-      const la = num(a?.liquidity?.usd), lb = num(b?.liquidity?.usd);
-      if (lb !== la) return lb - la;
-      return num(b?.volume?.h24) - num(a?.volume?.h24);
-    })[0];
+  function normalizeGeckoPool(pool){
+    const attrs = pool?.attributes || {};
+    const address = String(attrs.address || "");
+    if (!address) return null;
+    const baseId = String(pool?.relationships?.base_token?.data?.id || "").replace(/^solana_/, "");
+    const quoteId = String(pool?.relationships?.quote_token?.data?.id || "").replace(/^solana_/, "");
+    const tokenAddresses = [baseId, quoteId].map((value) => value.toLowerCase());
+    if (!tokenAddresses.includes(WINLEW_MARKETS.mint.toLowerCase())) return null;
+    return {
+      pairAddress: address,
+      dexId: String(pool?.relationships?.dex?.data?.id || "").toLowerCase(),
+      pairName: attrs.name || attrs.pool_name || "WinLEW / SOL",
+      priceUsd: finiteOrNull(attrs.base_token_price_usd ?? attrs.token_price_usd),
+      liquidityUsd: finiteOrNull(attrs.reserve_in_usd),
+      vol24: finiteOrNull(attrs.volume_usd?.h24 ?? attrs.volume_usd_24h),
+      chg24: finiteOrNull(attrs.price_change_percentage?.h24),
+      marketCap: finiteOrNull(attrs.market_cap_usd),
+      fdv: finiteOrNull(attrs.fdv_usd),
+      txns24: num(attrs.transactions?.h24?.buys) + num(attrs.transactions?.h24?.sells),
+      source: "GeckoTerminal",
+      primaryUrl: `https://www.geckoterminal.com/solana/pools/${address}`,
+      links: {
+        geckoterminal: `https://www.geckoterminal.com/solana/pools/${address}`,
+      },
+    };
+  }
+
+  function mergePairData(dexPairs, geckoPools){
+    const marketMap = new Map();
+    dexPairs
+      .map(normalizeDexPair)
+      .filter(Boolean)
+      .forEach((snapshot) => {
+        marketMap.set(snapshot.pairAddress.toLowerCase(), {
+          ...snapshot,
+          links: { ...snapshot.links },
+        });
+      });
+
+    geckoPools
+      .map(normalizeGeckoPool)
+      .filter(Boolean)
+      .forEach((snapshot) => {
+        const key = snapshot.pairAddress.toLowerCase();
+        const existing = marketMap.get(key);
+        if (!existing) {
+          marketMap.set(key, snapshot);
+          return;
+        }
+        const merged = {
+          ...existing,
+          links: { ...existing.links, ...snapshot.links },
+          pairName: existing.pairName || snapshot.pairName,
+          dexId: existing.dexId || snapshot.dexId,
+          primaryUrl: existing.primaryUrl || snapshot.primaryUrl,
+        };
+        ["priceUsd", "liquidityUsd", "vol24", "chg24", "marketCap", "fdv"].forEach((field) => {
+          if (merged[field] == null && snapshot[field] != null) merged[field] = snapshot[field];
+        });
+        if (!merged.txns24 && snapshot.txns24) merged.txns24 = snapshot.txns24;
+        marketMap.set(key, merged);
+      });
+    return marketMap;
+  }
+
+  function isUsableLiveMarket(snapshot){
+    return !!snapshot && num(snapshot.liquidityUsd) > 0;
+  }
+
+  function getViewSnapshot(view, marketMap){
+    const preferredMarket = WINLEW_MARKETS[view] || WINLEW_MARKETS.primary;
+    const preferredSnapshot = marketMap.get(preferredMarket.pairAddress.toLowerCase()) || null;
+    if (preferredSnapshot) return { market: preferredMarket, snapshot: preferredSnapshot, fallback: false };
+    if (view !== "primary") return { market: preferredMarket, snapshot: null, fallback: false };
+
+    const fallback = [WINLEW_MARKETS.primary, WINLEW_MARKETS.raydium]
+      .map((market) => ({ market, snapshot: marketMap.get(market.pairAddress.toLowerCase()) || null }))
+      .filter((entry) => isUsableLiveMarket(entry.snapshot))
+      .sort((a, b) => {
+        const priorityA = a.market.key === "primary" ? 0 : 1;
+        const priorityB = b.market.key === "primary" ? 0 : 1;
+        if (priorityA !== priorityB) return priorityA - priorityB;
+        const liqDiff = num(b.snapshot?.liquidityUsd) - num(a.snapshot?.liquidityUsd);
+        if (liqDiff) return liqDiff;
+        return num(b.snapshot?.vol24) - num(a.snapshot?.vol24);
+      })[0];
+
+    return fallback || { market: preferredMarket, snapshot: null, fallback: false };
+  }
+
+  function buildMarketLink(snapshot, market){
+    if (snapshot?.source === "DexScreener" && snapshot?.links?.dexscreener) {
+      return { href: snapshot.links.dexscreener, label: "View on DexScreener ↗" };
+    }
+    if (snapshot?.source === "GeckoTerminal" && snapshot?.links?.geckoterminal) {
+      return { href: snapshot.links.geckoterminal, label: "View on GeckoTerminal ↗" };
+    }
+    if (snapshot?.links?.dexscreener) {
+      return { href: snapshot.links.dexscreener, label: "View on DexScreener ↗" };
+    }
+    if (snapshot?.links?.geckoterminal) {
+      return { href: snapshot.links.geckoterminal, label: "View on GeckoTerminal ↗" };
+    }
+    return { href: market.defaultLink, label: "Open reference ↗" };
+  }
+
+  function marketCapText(snapshot){
+    if (snapshot?.marketCap != null) return fmtUSD(snapshot.marketCap);
+    if (snapshot?.fdv != null) return fmtUSD(snapshot.fdv);
+    return "—";
   }
 
   function setToggle(view){
     CURRENT_VIEW = view;
 
-    document.querySelectorAll(".tbtn").forEach(b => {
-      const on = b.getAttribute("data-view") === view;
-      b.classList.toggle("active", on);
-      b.setAttribute("aria-selected", on ? "true" : "false");
+    document.querySelectorAll(".tbtn").forEach((button) => {
+      const on = button.getAttribute("data-view") === view;
+      button.classList.toggle("active", on);
+      button.setAttribute("aria-selected", on ? "true" : "false");
     });
 
-    // refresh instantly on toggle
     loadStats(true);
   }
 
-  function applyUI({ priceUsd, liquidityUsd, vol24, chg24, mcText, dexUrl, pairLine, footerHtml }){
+  function applyUI({ priceUsd, liquidityUsd, vol24, chg24, mcText, linkMeta, pairLine, footerHtml }){
     el("statPrice").textContent = priceUsd != null ? fmtUSD(priceUsd) : "—";
     el("statLiquidity").textContent = liquidityUsd != null ? fmtUSD(liquidityUsd) : "—";
     el("statVol24").textContent = vol24 != null ? fmtUSD(vol24) : "—";
@@ -1570,126 +1856,102 @@
     if (Number(chg24) > 0) changeEl.classList.add("good");
     if (Number(chg24) < 0) changeEl.classList.add("bad");
 
-    el("statsDexLink").href = dexUrl || "https://dexscreener.com/solana/5nTz6Cq7U54TArLEFMgFUatcZXh5NG9BVrecqMrJ92Lx/";
+    el("statsDexLink").href = linkMeta?.href || WINLEW_MARKETS.primary.defaultLink;
+    el("statsLinkLabel").textContent = linkMeta?.label || "Open market ↗";
     el("statPair").textContent = pairLine || "Pair: —";
 
     const now = new Date();
     el("statUpdated").textContent = `Updated: ${now.toLocaleTimeString()}`;
+    el("statsStatus").innerHTML = footerHtml || "Verified market data loaded.";
+  }
 
-    el("statsStatus").innerHTML = footerHtml || "Live stats loaded. Auto-refresh every 30s.";
+  function applyUnavailableStats(statusMessage, market){
+    el("statPrice").textContent = "—";
+    el("statLiquidity").textContent = "—";
+    el("statVol24").textContent = "—";
+    el("statChange").textContent = "—";
+    el("statChange").classList.remove("good","bad");
+    el("statMcap").textContent = "—";
+    el("statPair").textContent = market ? `${market.label} • unavailable` : "Pair: —";
+    el("statUpdated").textContent = "Updated: —";
+    el("statsDexLink").href = market?.defaultLink || WINLEW_MARKETS.primary.defaultLink;
+    el("statsLinkLabel").textContent = market?.status === "historical" ? "Open historical reference ↗" : "Open market reference ↗";
+    el("statsStatus").textContent = statusMessage;
   }
 
   async function loadStats(fromToggle=false){
     const status = el("statsStatus");
     try{
-      if (!fromToggle) status.textContent = "Loading live data…";
+      if (!fromToggle) status.textContent = "Loading verified market data…";
 
-      const res = await fetch(DS_ENDPOINT, { cache: "no-store" });
-      if (!res.ok) throw new Error(`HTTP ${res.status}`);
-      const data = await res.json();
-      const pairs = Array.isArray(data?.pairs) ? data.pairs : [];
+      const [dexResult, geckoResult] = await Promise.allSettled([
+        fetchJson(DEXSCREENER_TOKEN_ENDPOINT, "DexScreener"),
+        fetchJson(GECKO_TOKEN_POOLS_ENDPOINT, "GeckoTerminal"),
+      ]);
 
-      // Known pairs
-      const pPump = pickByAddress(pairs, PUMP_PAIR_ADDR) || pickBestFallback(pairs, "pump");
-      const pRay  = pickByAddress(pairs, RAY_PAIR_ADDR)  || pickBestFallback(pairs, "raydium");
+      const dexPairs = dexResult.status === "fulfilled" && Array.isArray(dexResult.value?.pairs)
+        ? dexResult.value.pairs
+        : [];
+      const geckoPools = geckoResult.status === "fulfilled" && Array.isArray(geckoResult.value?.data)
+        ? geckoResult.value.data
+        : [];
+      const marketMap = mergePairData(dexPairs, geckoPools);
+      const entry = getViewSnapshot(CURRENT_VIEW, marketMap);
 
-      // helper to compute per-pair stats safely
-      function statsFromPair(p){
-        if (!p) return null;
-        const priceUsd = isFinite(Number(p?.priceUsd)) ? Number(p.priceUsd) : null;
-        const liquidityUsd = isFinite(Number(p?.liquidity?.usd)) ? Number(p.liquidity.usd) : null;
-        const vol24 = isFinite(Number(p?.volume?.h24)) ? Number(p.volume.h24) : null;
-        const chg24 = isFinite(Number(p?.priceChange?.h24)) ? Number(p.priceChange.h24) : null;
-        const marketCap = isFinite(Number(p?.marketCap)) ? Number(p.marketCap) : null;
-        const fdv = isFinite(Number(p?.fdv)) ? Number(p.fdv) : null;
-        const mcText = marketCap != null ? fmtUSD(marketCap) : (fdv != null ? fmtUSD(fdv) : "—");
-        return { priceUsd, liquidityUsd, vol24, chg24, mcText, url: p?.url || null, dexId: p?.dexId || "dex" };
-      }
-
-      const sPump = statsFromPair(pPump);
-      const sRay  = statsFromPair(pRay);
-
-      // SYNCHED mode = Price preferred Ray → Pump, Vol = sum, Liq = max, Change = from higher vol pair
-      if (CURRENT_VIEW === "synced"){
-        const priceSource = (sRay?.priceUsd != null) ? "Raydium" : (sPump?.priceUsd != null ? "Pump.fun" : "—");
-
-        const priceUsd =
-          (sRay?.priceUsd != null) ? sRay.priceUsd :
-          (sPump?.priceUsd != null) ? sPump.priceUsd :
-          null;
-
-        const liquidityUsd = Math.max(num(sPump?.liquidityUsd), num(sRay?.liquidityUsd)) || null;
-        const vol24 = (num(sPump?.vol24) + num(sRay?.vol24)) || null;
-
-        // choose change from the higher volume source
-        const chgFrom = (num(sRay?.vol24) >= num(sPump?.vol24)) ? sRay : sPump;
-        const chg24 = (chgFrom && chgFrom.chg24 != null) ? chgFrom.chg24 : null;
-
-        // mcap/fdv max across both
-        const mcapMax = Math.max(num(pPump?.marketCap), num(pRay?.marketCap)) || 0;
-        const fdvMax  = Math.max(num(pPump?.fdv), num(pRay?.fdv)) || 0;
-        const mcText  = mcapMax ? fmtUSD(mcapMax) : (fdvMax ? fmtUSD(fdvMax) : "—");
-
-        const dexUrl =
-          (priceSource === "Raydium" && sRay?.url) ? sRay.url :
-          (priceSource === "Pump.fun" && sPump?.url) ? sPump.url :
-          (sRay?.url || sPump?.url || "https://dexscreener.com/solana/5nTz6Cq7U54TArLEFMgFUatcZXh5NG9BVrecqMrJ92Lx");
-
-        applyUI({
-          priceUsd, liquidityUsd, vol24, chg24, mcText, dexUrl,
-          pairLine: `Mode: Synced • Price: ${priceSource} • Vol: Pump+Ray • Liquidity: max(Pump, Ray)`,
-          footerHtml: `
-            Live stats loaded. Auto-refresh every 30s.
-            <span style="opacity:.9">• Pump 24h: ${fmtUSD(sPump?.vol24)} • Liq: ${fmtUSD(sPump?.liquidityUsd)}</span>
-            <span style="opacity:.9">• Ray 24h: ${fmtUSD(sRay?.vol24)} • Liq: ${fmtUSD(sRay?.liquidityUsd)}</span>
-          `
-        });
+      if (!entry?.snapshot) {
+        const failures = [dexResult, geckoResult]
+          .filter((result) => result.status === "rejected")
+          .map((result) => result.reason?.message || "market data unavailable");
+        applyUnavailableStats(
+          failures.length
+            ? `Couldn’t load the ${entry.market.label.toLowerCase()} right now. ${failures.join(" • ")}. Market references last manually verified: ${WINLEW_MARKETS.lastVerified}.`
+            : `Couldn’t find live data for the ${entry.market.label.toLowerCase()} right now. Market references last manually verified: ${WINLEW_MARKETS.lastVerified}.`,
+          entry.market,
+        );
         return;
       }
 
-      // PUMP mode
-      if (CURRENT_VIEW === "pump"){
-        const dexUrl = sPump?.url || "https://dexscreener.com/";
-        applyUI({
-          priceUsd: sPump?.priceUsd ?? null,
-          liquidityUsd: sPump?.liquidityUsd ?? null,
-          vol24: sPump?.vol24 ?? null,
-          chg24: sPump?.chg24 ?? null,
-          mcText: sPump?.mcText || "—",
-          dexUrl,
-          pairLine: "Mode: Pump.fun • Using Pump pair metrics only",
-          footerHtml: `Showing Pump only. <span style="opacity:.9">• Ray data ignored in this view.</span>`
-        });
-        return;
+      const { market, snapshot, fallback } = entry;
+      const linkMeta = buildMarketLink(snapshot, market);
+      const footerParts = [];
+      footerParts.push(`Source: ${snapshot.source || "market data"}`);
+      footerParts.push(`Pair: ${shortAddr(snapshot.pairAddress)}`);
+
+      if (market.key === "primary") {
+        footerParts.push("Selected by official mint + verified post-graduation pair address");
+      } else if (market.key === "raydium") {
+        footerParts.push("Established Raydium market kept separate from the post-graduation market");
+      } else {
+        footerParts.push("Historical launch reference only");
       }
 
-      // RAY mode
-      if (CURRENT_VIEW === "ray"){
-        const dexUrl = sRay?.url || "https://dexscreener.com/solana/5nTz6Cq7U54TArLEFMgFUatcZXh5NG9BVrecqMrJ92Lx/";
-        applyUI({
-          priceUsd: sRay?.priceUsd ?? null,
-          liquidityUsd: sRay?.liquidityUsd ?? null,
-          vol24: sRay?.vol24 ?? null,
-          chg24: sRay?.chg24 ?? null,
-          mcText: sRay?.mcText || "—",
-          dexUrl,
-          pairLine: "Mode: Raydium • Using Raydium pool metrics only",
-          footerHtml: `Showing Ray only. <span style="opacity:.9">• Pump data ignored in this view.</span>`
-        });
-        return;
+      if (market.key === "historical") {
+        footerParts.push(`Current reported liquidity: ${fmtUSD(snapshot.liquidityUsd)}`);
+        footerParts.push(`24h volume: ${fmtUSD(snapshot.vol24)}`);
       }
 
+      if (fallback) {
+        footerParts.unshift(`Primary view fallback: showing ${market.label}`);
+      }
+
+      footerParts.push(`Market references last manually verified: ${WINLEW_MARKETS.lastVerified}`);
+
+      applyUI({
+        priceUsd: snapshot.priceUsd,
+        liquidityUsd: snapshot.liquidityUsd,
+        vol24: snapshot.vol24,
+        chg24: snapshot.chg24,
+        mcText: marketCapText(snapshot),
+        linkMeta,
+        pairLine: `${market.label} • ${snapshot.pairName || "WinLEW / SOL"} • Source: ${snapshot.source || "market data"}`,
+        footerHtml: footerParts.join(' <span style="opacity:.85">•</span> '),
+      });
     } catch(err){
       console.error(err);
-      el("statPrice").textContent = "—";
-      el("statLiquidity").textContent = "—";
-      el("statVol24").textContent = "—";
-      el("statChange").textContent = "—";
-      el("statMcap").textContent = "—";
-      el("statPair").textContent = "Mode: —";
-      el("statUpdated").textContent = "Updated: —";
-      el("statsDexLink").href = "https://dexscreener.com/solana/5nTz6Cq7U54TArLEFMgFUatcZXh5NG9BVrecqMrJ92Lx/";
-      status.textContent = "Couldn’t load live stats (temporary). Use DexScreener to verify.";
+      applyUnavailableStats(
+        `Couldn’t load verified market data right now. Use the active market links above to verify. Market references last manually verified: ${WINLEW_MARKETS.lastVerified}.`,
+        WINLEW_MARKETS[CURRENT_VIEW] || WINLEW_MARKETS.primary,
+      );
     }
   }
 

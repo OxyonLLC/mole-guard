@@ -31,6 +31,8 @@ WinLEW's features were not planned in a single design document and then built in
 
 This whitepaper is being published at a point where the great majority of the above is live and working: the Transparency Center (§5) is public, and the unified dashboard, Proof of Value engine, Governance, and Contributions described above are all live. What remains unbuilt is the broader quests/seasonal-ladder/skill-bracket layer described in the Roadmap (§13) — genuinely locked, not yet started.
 
+This history now includes a new market milestone. On **July 22, 2026**, the verified post-graduation PumpSwap market for the permanent WinLEW mint went live. What changed was the active market structure, not the token identity: the mint remained `DnrcdQVH7fdbmm4EyD7LjT9mNNozF5HuWMeKcpvjpump`, existing holders kept the same token, the established Raydium pool remained available, and the launch-stage pump.fun infrastructure is preserved as historical documentation rather than erased. Search for `$WinLEW`, `WinLEW`, or verify with the official mint; availability varies by platform.
+
 ## 3. Tokenomics
 
 | Property | Value |
@@ -39,19 +41,21 @@ This whitepaper is being published at a point where the great majority of the ab
 | Network | Solana (SPL Token) |
 | Mint address | `DnrcdQVH7fdbmm4EyD7LjT9mNNozF5HuWMeKcpvjpump` |
 | Decimals | 6 |
-| Total supply | 987,799,895.13425 $WinLEW |
+| Total supply | 964,878,258.333854 $WinLEW |
 | Mint authority | None (renounced — no further tokens can ever be minted) |
 | Freeze authority | None |
 
-These figures are read directly from the mint account on Solana mainnet, not asserted here as static text. Anyone can verify them independently: [Solscan](https://solscan.io/token/DnrcdQVH7fdbmm4EyD7LjT9mNNozF5HuWMeKcpvjpump), [DexScreener](https://dexscreener.com/solana/h3hoytv5tg6a2uzqsjhncidgwcwx4h3kdnewfjmlmgfg), [RugCheck](https://rugcheck.xyz/tokens/DnrcdQVH7fdbmm4EyD7LjT9mNNozF5HuWMeKcpvjpump).
+These token-identity fields were last manually checked against the mint on **July 24, 2026**. For live confirmation, verify on-chain: [Solscan](https://solscan.io/token/DnrcdQVH7fdbmm4EyD7LjT9mNNozF5HuWMeKcpvjpump), [DexScreener](https://dexscreener.com/solana/Hmif58VXfzzjHmWnX7dDcRh6MKwoz5cTw676HbvSgFtL), [GeckoTerminal](https://www.geckoterminal.com/solana/pools/Hmif58VXfzzjHmWnX7dDcRh6MKwoz5cTw676HbvSgFtL), [RugCheck](https://rugcheck.xyz/tokens/DnrcdQVH7fdbmm4EyD7LjT9mNNozF5HuWMeKcpvjpump).
 
 Because mint authority is renounced, the total supply figure above is a hard ceiling — it can only go down (via burns, §4), never up.
+
+**Always verify the mint. Symbols and names can be copied.**
 
 ### Where tokens go
 
 $WinLEW moves through the ecosystem in a few ways:
 
-- **Circulating supply** — held by the community, traded on Raydium/Pump.fun.
+- **Circulating supply** — held by the community, traded via the post-graduation PumpSwap market and the established Raydium pool.
 - **Liquidity, locks, and reserves** — several distinct components, not one wallet, discussed in §5.
 - **Burn wallet** — tokens permanently removed from supply, discussed in §4.
 - **Reward payouts** — a day-to-day operational wallet (separate from the locked treasury) funds faucet claims, quiz cycle payouts, and daily game-winnings batches. This wallet is the signer the bot uses to actually send tokens; it is deliberately kept out of the reach of the public web process (see §10, Security).
@@ -85,6 +89,8 @@ These figures change over time as more tokens are burned. The Burn Center reads 
 ## 5. Ecosystem Architecture: Liquidity, Locks, and Reserves
 
 WinLEW is not held in one wallet. Earlier drafts of this document described a single "treasury" — that framing was inaccurate and has been corrected. In reality, supply is distributed across several distinct, independently-verifiable on-chain components, each with a different job. All of them are documented — with live balances read directly from Solana, not typed in as static numbers — at **[`/transparency/`](https://winlew.co/transparency/)**, this project's Transparency Center.
+
+Public trading now spans two current, verified market surfaces: the post-graduation PumpSwap market tied to the permanent mint, plus the established Raydium pool below. The original pump.fun launch-stage market remains documented historically at the Transparency Center rather than being silently relabeled as the active venue.
 
 | Component | Purpose | Mechanism |
 |---|---|---|

@@ -2857,9 +2857,9 @@ app.post("/api/profile/update", simpleRateLimit({ windowMs: 10_000, max: 30 }), 
   const TRANSPARENCY_COMPONENTS = [
     {
       id: "liquidity",
-      label: "Primary Raydium Pool",
+      label: "Established Raydium Pool",
       icon: "💧",
-      purpose: "Liquidity that lets anyone buy or sell $WinLEW on-chain without a centralized order book.",
+      purpose: "The established Raydium WinLEW/SOL pool that remains available as a verified secondary market route after graduation.",
       kind: "program",
       address: "5nTz6Cq7U54TArLEFMgFUatcZXh5NG9BVrecqMrJ92Lx",
       // heldBy/sol fields (added 2026-07-19) flow through the API untouched

@@ -126,7 +126,7 @@ export const ECOSYSTEM_SUPPORT = [
     id: "winlew-token-registration",
     label: "winlew.token Domain Registration",
     category: "Infrastructure",
-    summary: "Registration of the winlew.token domain as part of the project's official-domain footprint (alongside winlew.co and winlew.xyz).",
+    summary: "Registration of the winlew.token domain as part of the project's official-domain footprint alongside winlew.co.",
     dateIso: null,
     evidence: [],
     verification: "owner-supplied",

@@ -26,5 +26,6 @@ for (const file of required) {
   console.log(`${fs.existsSync(full) ? '✅' : '❌'} ${file}`);
 }
 
-console.log('
-If running inside Mole-Guard, copy these files into src/faucet and keep the root package.json authoritative.');
+console.log(
+  '\nIf running inside Mole-Guard, copy these files into src/faucet and keep the root package.json authoritative.',
+);
