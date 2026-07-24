@@ -66,6 +66,21 @@ export async function claimFaucet({ discordUserId, source, requestId = null, req
 
   const eligibility = await checkEligibility({ discordUserId, wallet: walletOverride });
   if (!eligibility.eligible) {
+    // eligibility.js's own cooldown pre-check (an early bail-out before ever
+    // attempting a reservation) nests its fields under `eligibility.cooldown`.
+    // reserveClaim()'s cooldown result (below) puts the same two fields at
+    // the top level. Both adapters (bot.js, web.js) only read the top-level
+    // shape, so flatten here — otherwise this path reports a claim time of
+    // `undefined - Date.now()` (NaN) and an unknown claim source.
+    if (eligibility.reason === 'cooldown') {
+      return {
+        ok: false,
+        reason: eligibility.reason,
+        eligibility,
+        nextEligibleAt: eligibility.cooldown?.nextEligibleAt ?? null,
+        lastClaimSource: eligibility.cooldown?.lastClaimSource ?? null,
+      };
+    }
     return { ok: false, reason: eligibility.reason, eligibility };
   }
 

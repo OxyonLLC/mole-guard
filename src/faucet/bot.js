@@ -167,6 +167,22 @@ client.once('clientReady', () => {
   console.log(`🤖 Logged in as ${client.user.tag}`);
 });
 
+// pm2 (autorestart, `pm2 restart`, `pm2 stop`) signals shutdown with
+// SIGTERM/SIGINT. Without this, Node's default handling drops the process
+// without telling Discord to end the gateway session, so a fast pm2 respawn
+// can briefly run alongside the still-live old session and double-reply to
+// the same message.
+let shuttingDown = false;
+async function shutdown(signal) {
+  if (shuttingDown) return;
+  shuttingDown = true;
+  console.log(`${signal} received — closing Discord session before exit.`);
+  await client.destroy().catch(() => {});
+  process.exit(0);
+}
+process.on('SIGTERM', () => shutdown('SIGTERM'));
+process.on('SIGINT', () => shutdown('SIGINT'));
+
 async function replyInChunks(message, content, maxLength = 1900) {
   const text = String(content || '');
   if (text.length <= maxLength) {
@@ -643,8 +659,24 @@ async function resolveSolanaAddress(address, conn = null) {
 const COOLDOWN_MS = FAUCET_COOLDOWN_MS;
 const lastUsed = new Map();
 
+// Guards against replying twice to the same message — e.g. a brief overlap
+// where an old process is still connected to Discord while pm2 has already
+// started its replacement (both sessions receive the same MESSAGE_CREATE).
+const handledMessageIds = new Map();
+const MESSAGE_DEDUPE_TTL_MS = 60_000;
+function alreadyHandledMessage(messageId) {
+  const now = Date.now();
+  for (const [id, expiresAt] of handledMessageIds) {
+    if (expiresAt <= now) handledMessageIds.delete(id);
+  }
+  if (handledMessageIds.has(messageId)) return true;
+  handledMessageIds.set(messageId, now + MESSAGE_DEDUPE_TTL_MS);
+  return false;
+}
+
 client.on('messageCreate', async (message) => {
   if (message.author.bot || !message.content.startsWith(PREFIX)) return;
+  if (alreadyHandledMessage(message.id)) return;
   const [rawCmd, ...args] = message.content.slice(PREFIX.length).trim().split(/\s+/);
   const cmd = (rawCmd || '').toLowerCase();
   const commandAliases = {
@@ -676,6 +708,7 @@ client.on('messageCreate', async (message) => {
           break;
         }
         await message.reply('♻️ Restarting bot...');
+        await client.destroy().catch(() => {});
         process.exit(0);
         break;
       }
