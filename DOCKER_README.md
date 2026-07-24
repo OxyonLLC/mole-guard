@@ -31,8 +31,12 @@ docker compose up --build
 Then open:
 
 - Mole / API: `http://localhost:8787`
-- Public site: `http://localhost:8788`
+- WinLEW Forge helper server: `http://localhost:8788`
 - Watchdog: `http://localhost:8790`
+
+Use `8787` for the main WinLEW site (`/faucet/`, `/quiz/`, `/verify/`, etc.). Port `8788`
+is intentionally scoped to the Forge helper server so Docker does not expose a second copy of
+the site on a different port.
 
 ## Local-only mode without ngrok
 
