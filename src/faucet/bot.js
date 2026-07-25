@@ -1399,7 +1399,10 @@ client.on('messageCreate', async (message) => {
             `• RugCheck: 🔒<${WINLEW_MARKET_LINKS.rugcheck}>
 ` +
             `• SolScan: 🔗<${WINLEW_MARKET_LINKS.solscanToken}>
-`,
+` +
+            `
+` +
+            `For every winlew.co page (bounties, governance, GeoAgora, etc.), run \`${PREFIX}pages\`.`,
         );
         break;
       }
