@@ -100,6 +100,8 @@
     .factStrip { display: grid; grid-template-columns: repeat(4, minmax(0,1fr)); gap: 14px; margin-top: 16px; }
     .factStrip .n { font-size: 22px; font-weight: 950; color: #f6efe8; line-height: 1.1; }
     .factStrip .l { font-size: 11px; text-transform: uppercase; letter-spacing: .05em; color: rgba(246,239,232,.62); margin-top: 4px; }
+    .addrLabel { font-size: 12px; font-weight: 800; color: rgba(246,239,232,.72); margin: 18px 0 6px; }
+    .addrLabel:first-of-type { margin-top: 10px; }
     footer { margin-top: 40px; font-size: 12px; opacity: 0.75; text-align: center; }
     @media (max-width: 900px) {
       .linkGrid, .factStrip { grid-template-columns: 1fr 1fr; }
@@ -151,6 +153,7 @@
         <a class="btn primary" href="https://discord.gg/dJ7rPhy333" target="_blank" rel="noreferrer noopener">💬 Talk to us on Discord ↗</a>
         <a class="btn" href="/transparency/">Open Transparency Center</a>
         <a class="btn" href="/whitepaper/">Read the Whitepaper</a>
+        <a class="btn" href="/about/">See the full platform →</a>
       </div>
     </div>
     <div class="wlHeroSide">
@@ -205,19 +208,80 @@
 
   <div class="box wlIn">
     <div class="wlEyebrow">On-chain proof</div>
-    <h2>Don't take our word for it — check the chain</h2>
-    <p class="muted">The official WinLEW mint. Verify it independently before trusting any link, chart, or wallet request:</p>
+    <h2>Every wallet &amp; contract, in one place</h2>
+    <p class="muted">Don't take our word for it — every address below is real, on-chain, and independently checkable. We're putting them here so nobody has to go dig for them.</p>
+
+    <div class="addrLabel">Token mint (contract address)</div>
     <div class="addressRow">
-      <span id="mintAddr">DnrcdQVH7fdbmm4EyD7LjT9mNNozF5HuWMeKcpvjpump</span>
+      <span>DnrcdQVH7fdbmm4EyD7LjT9mNNozF5HuWMeKcpvjpump</span>
       <button class="btn" type="button" data-copy="DnrcdQVH7fdbmm4EyD7LjT9mNNozF5HuWMeKcpvjpump">📋 Copy</button>
       <a class="btn" href="https://solscan.io/token/DnrcdQVH7fdbmm4EyD7LjT9mNNozF5HuWMeKcpvjpump" target="_blank" rel="noreferrer noopener">Solscan ↗</a>
     </div>
-    <ul class="checklist">
-      <li>Every dev, faucet, and burn reserve wallet is listed by address on <a href="/transparency/">Transparency Center</a> — live balances, read directly from Solana, not self-reported figures.</li>
+
+    <div class="addrLabel">Developer Reserve — dev.winlew.sol / lewsales.sol — held by @LewSales</div>
+    <div class="addressRow">
+      <span>D6d5byBxBcddovgQ2UPUMpPDpJukjyC7C4Hcg3v4FRkZ</span>
+      <button class="btn" type="button" data-copy="D6d5byBxBcddovgQ2UPUMpPDpJukjyC7C4Hcg3v4FRkZ">📋 Copy</button>
+      <a class="btn" href="https://solscan.io/account/D6d5byBxBcddovgQ2UPUMpPDpJukjyC7C4Hcg3v4FRkZ" target="_blank" rel="noreferrer noopener">Solscan ↗</a>
+    </div>
+
+    <div class="addrLabel">Discord &amp; Web Faucet Reserve — diglew.sol</div>
+    <div class="addressRow">
+      <span>FcEtZqVowuhF2hdysy7qxJYRhu1eNZ8ws2JqHUDmPPjE</span>
+      <button class="btn" type="button" data-copy="FcEtZqVowuhF2hdysy7qxJYRhu1eNZ8ws2JqHUDmPPjE">📋 Copy</button>
+      <a class="btn" href="https://solscan.io/account/FcEtZqVowuhF2hdysy7qxJYRhu1eNZ8ws2JqHUDmPPjE" target="_blank" rel="noreferrer noopener">Solscan ↗</a>
+    </div>
+
+    <div class="addrLabel">Burn Wallet — burn.winlew.sol</div>
+    <div class="addressRow">
+      <span>EX5nxVKgRKaJVZLfDUinXie6HQ5GPhKwkZ419pRGaZ74</span>
+      <button class="btn" type="button" data-copy="EX5nxVKgRKaJVZLfDUinXie6HQ5GPhKwkZ419pRGaZ74">📋 Copy</button>
+      <a class="btn" href="https://solscan.io/account/EX5nxVKgRKaJVZLfDUinXie6HQ5GPhKwkZ419pRGaZ74" target="_blank" rel="noreferrer noopener">Solscan ↗</a>
+    </div>
+
+    <div class="addrLabel">X (Twitter) Faucet Reserve — winlew.sol — held by @WinLewToken</div>
+    <div class="addressRow">
+      <span>GFxz42bib3o6kxmPgK95fMtBxRk16yaTvt5UBwC7EhAp</span>
+      <button class="btn" type="button" data-copy="GFxz42bib3o6kxmPgK95fMtBxRk16yaTvt5UBwC7EhAp">📋 Copy</button>
+      <a class="btn" href="https://solscan.io/account/GFxz42bib3o6kxmPgK95fMtBxRk16yaTvt5UBwC7EhAp" target="_blank" rel="noreferrer noopener">Solscan ↗</a>
+    </div>
+
+    <ul class="checklist" style="margin-top:16px;">
       <li>Every confirmed burn (34.8M+ WinLEW so far, toward a public 100M target) is listed with its own transaction signature on <a href="/burn/">Burn Center</a> — click "view transaction" on any entry and read it yourself.</li>
-      <li>Team and community token locks (Jupiter Lock, Streamflow) are on-chain, program-owned escrow accounts — also listed on Transparency Center, not a promise.</li>
+      <li>Team and community token locks (50M Jupiter Lock, 15M Team Lock, two Streamflow vesting contracts) are on-chain, program-owned escrow accounts, each with its own address — full detail on <a href="/transparency/">Transparency Center</a>.</li>
       <li>Mint authority is renounced — supply can only ever go down (via a real burn instruction), never be inflated.</li>
     </ul>
+  </div>
+
+  <div class="box wlIn">
+    <div class="wlEyebrow">Verify $WinLEW anywhere</div>
+    <h2>Not just our word — check it on every major tracker</h2>
+    <div class="linkGrid">
+      <a class="linkCard" href="https://dex.coinmarketcap.com/token/solana/DnrcdQVH7fdbmm4EyD7LjT9mNNozF5HuWMeKcpvjpump/" target="_blank" rel="noreferrer noopener">
+        <strong>📈 CoinMarketCap</strong>
+        <span>Dexscan listing, live price and volume.</span>
+      </a>
+      <a class="linkCard" href="https://dexscreener.com/solana/Hmif58VXfzzjHmWnX7dDcRh6MKwoz5cTw676HbvSgFtL" target="_blank" rel="noreferrer noopener">
+        <strong>📊 DexScreener</strong>
+        <span>The primary post-graduation PumpSwap market.</span>
+      </a>
+      <a class="linkCard" href="https://www.geckoterminal.com/solana/pools/Hmif58VXfzzjHmWnX7dDcRh6MKwoz5cTw676HbvSgFtL" target="_blank" rel="noreferrer noopener">
+        <strong>🦎 GeckoTerminal</strong>
+        <span>Independent chart and pool data.</span>
+      </a>
+      <a class="linkCard" href="https://rugcheck.xyz/tokens/DnrcdQVH7fdbmm4EyD7LjT9mNNozF5HuWMeKcpvjpump" target="_blank" rel="noreferrer noopener">
+        <strong>🔒 RugCheck</strong>
+        <span>Automated contract &amp; holder-risk scan.</span>
+      </a>
+      <a class="linkCard" href="https://solscan.io/token/DnrcdQVH7fdbmm4EyD7LjT9mNNozF5HuWMeKcpvjpump" target="_blank" rel="noreferrer noopener">
+        <strong>🔗 Solscan</strong>
+        <span>Full mint history, holders, and every transaction.</span>
+      </a>
+      <a class="linkCard" href="https://gmgn.ai/sol/token/DnrcdQVH7fdbmm4EyD7LjT9mNNozF5HuWMeKcpvjpump" target="_blank" rel="noreferrer noopener">
+        <strong>🐊 GMGN.AI</strong>
+        <span>Trading terminal view — security scan, holder breakdown.</span>
+      </a>
+    </div>
   </div>
 
   <div class="box wlGlow wlIn">
@@ -235,7 +299,7 @@
   </div>
 
   <footer>
-    <a href="/">← Back to WinLEW</a> · <a href="/transparency/">Transparency</a> · <a href="/burn/">Burn Center</a> · <a href="/whitepaper/">Whitepaper</a> · <a href="/policies/">Policies</a>
+    <a href="/">← Back to WinLEW</a> · <a href="/about/">About the platform</a> · <a href="/transparency/">Transparency</a> · <a href="/burn/">Burn Center</a> · <a href="/whitepaper/">Whitepaper</a> · <a href="/policies/">Policies</a>
   </footer>
 </div>
 
