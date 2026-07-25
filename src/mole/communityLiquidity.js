@@ -162,7 +162,7 @@ export const COMMUNITY_LIQUIDITY_EVENTS = [
   },
   {
     id: "lp-2025-02-10-64spqf-deposit-1",
-    discordHandle: null,
+    discordHandle: "FreeCryptoA",
     role: "community",
     wallet: "64SpqFh68V3Yn5qa43Hfc8esnQhj3LHi2kJs7umR3kTp",
     type: LIQUIDITY_EVENT_TYPES.DEPOSIT,
@@ -210,7 +210,7 @@ export const COMMUNITY_LIQUIDITY_EVENTS = [
   },
   {
     id: "lp-2025-02-21-64spqf-deposit-2",
-    discordHandle: null,
+    discordHandle: "FreeCryptoA",
     role: "community",
     wallet: "64SpqFh68V3Yn5qa43Hfc8esnQhj3LHi2kJs7umR3kTp",
     type: LIQUIDITY_EVENT_TYPES.DEPOSIT,
@@ -386,7 +386,7 @@ export const COMMUNITY_LIQUIDITY_EVENTS = [
   },
   {
     id: "lp-2025-03-08-9jgvjo-deposit-1",
-    discordHandle: null,
+    discordHandle: "jimTheExplorer",
     role: "community",
     wallet: "9JGvjo1bu4WAiuSCB2neW6aKniqFECGuJ3DLvSawB39k",
     type: LIQUIDITY_EVENT_TYPES.DEPOSIT,
@@ -418,7 +418,7 @@ export const COMMUNITY_LIQUIDITY_EVENTS = [
   },
   {
     id: "lp-2025-03-10-64spqf-deposit-3",
-    discordHandle: null,
+    discordHandle: "FreeCryptoA",
     role: "community",
     wallet: "64SpqFh68V3Yn5qa43Hfc8esnQhj3LHi2kJs7umR3kTp",
     type: LIQUIDITY_EVENT_TYPES.DEPOSIT,
@@ -674,7 +674,7 @@ export const COMMUNITY_LIQUIDITY_EVENTS = [
   },
   {
     id: "lp-2025-04-23-64spqf-deposit-4",
-    discordHandle: null,
+    discordHandle: "FreeCryptoA",
     role: "community",
     wallet: "64SpqFh68V3Yn5qa43Hfc8esnQhj3LHi2kJs7umR3kTp",
     type: LIQUIDITY_EVENT_TYPES.DEPOSIT,
@@ -690,7 +690,7 @@ export const COMMUNITY_LIQUIDITY_EVENTS = [
   },
   {
     id: "lp-2025-04-26-64spqf-deposit-5",
-    discordHandle: null,
+    discordHandle: "FreeCryptoA",
     role: "community",
     wallet: "64SpqFh68V3Yn5qa43Hfc8esnQhj3LHi2kJs7umR3kTp",
     type: LIQUIDITY_EVENT_TYPES.DEPOSIT,
@@ -738,7 +738,7 @@ export const COMMUNITY_LIQUIDITY_EVENTS = [
   },
   {
     id: "lp-2025-06-16-9jgvjo-withdraw-2",
-    discordHandle: null,
+    discordHandle: "jimTheExplorer",
     role: "community",
     wallet: "9JGvjo1bu4WAiuSCB2neW6aKniqFECGuJ3DLvSawB39k",
     type: LIQUIDITY_EVENT_TYPES.WITHDRAW,
@@ -850,7 +850,7 @@ export const COMMUNITY_LIQUIDITY_EVENTS = [
   },
   {
     id: "lp-2025-09-19-64spqf-withdraw-6",
-    discordHandle: null,
+    discordHandle: "FreeCryptoA",
     role: "community",
     wallet: "64SpqFh68V3Yn5qa43Hfc8esnQhj3LHi2kJs7umR3kTp",
     type: LIQUIDITY_EVENT_TYPES.WITHDRAW,
