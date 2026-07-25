@@ -187,7 +187,7 @@ Separately, this document and the accompanying engineering work track three addi
 
 ## 14. A Note on Transparency
 
-Parts of this document describe things that are still incomplete — the treasury's on-chain visibility, the unified dashboard, the Proof of Value Engine's more advanced scoring. That's intentional. A whitepaper that only describes finished, polished features isn't transparent, it's marketing. This one will be updated as those pieces ship, and the update history will be visible in this project's public GitHub repository rather than silently edited.
+Parts of this document describe things that are still incomplete — the treasury's on-chain visibility, the unified dashboard, the Proof of Value Engine's more advanced scoring. That's intentional. A whitepaper that only describes finished, polished features isn't transparent, it's marketing. This one will be updated as those pieces ship. The project's codebase was open-source through version 3.3.3; the repository is currently private while active development continues, and this document's update history is tracked internally rather than silently edited.
 
 ---
 
