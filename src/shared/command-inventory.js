@@ -247,6 +247,7 @@ export function buildWebsiteLinks({ baseUrl = (process.env.WEBSITE_BASE_URL || '
     `• Burn Center — ${u('/burn/')}`,
     `• Governance — ${u('/governance/')}`,
     `• Bug Bounties — ${u('/bounties/')}`,
+    `• Who We Are — ${u('/who-we-are/')}`,
     '',
     '**🪪 Your Account**',
     `• Verify wallet — ${u('/verify/')}`,

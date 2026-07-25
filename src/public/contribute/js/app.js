@@ -57,7 +57,7 @@ function friendlyWalletError(error, stage) {
     return 'Cancelled in your wallet — nothing was sent.';
   }
   if (stage === 'sign_and_send' && /unexpected error/i.test(message)) {
-    return 'Your wallet\'s security scanner blocked this request — a false positive while winlew.co is still new to it. The domain is under review with the wallet provider; every reserve address is publicly verifiable at winlew.co/transparency/. Please try again once the review completes.';
+    return 'Your wallet\'s security scanner blocked this request — a false positive while winlew.co is still new to it. The domain is under review with the wallet provider; every reserve address is publicly verifiable at winlew.co/transparency/, and winlew.co/who-we-are/ has everything a wallet reviewer needs to confirm this is a real, non-custodial project. Please try again once the review completes.';
   }
   return message || 'Something went wrong. Try again.';
 }

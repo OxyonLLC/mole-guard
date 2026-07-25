@@ -503,6 +503,7 @@
         { label: 'Transparency Center', path: '/transparency/' },
         { label: 'Burn Center', path: '/burn/' },
         { label: 'Contribute', path: '/contribute/' },
+        { label: 'Who We Are', path: '/who-we-are/' },
         { label: 'Health / Status', path: '/health/' },
         { label: 'Whitepaper', path: '/whitepaper/' },
         { label: 'Sponsors & Partners', path: '/partners/' },
