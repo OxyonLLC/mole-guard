@@ -1,7 +1,39 @@
 # Investigation: WinLEW-UtilityBot double-replying (rogue second session)
 
 Date started: 2026-07-24
-Status: **unresolved — second session not yet located**
+Status: **root cause found and fixed locally — pending a restart-verification test before committing/pushing anything**
+
+## Resolution (2026-07-24, later the same day)
+
+The "second session running on unreachable infrastructure" conclusion below was **wrong** — found the real cause shortly after writing it. The user ran `docker compose up --build` on this same PC (Docker Desktop, Windows host, WSL2 backend) to test something unrelated. `docker-compose.yml` mounts the real root `.env` and `src/faucet/.env` (see its `env_file:` list) and runs `command: yarn dev:all`, which starts a **full second copy of every service** — Mole Guard, WinLEW-UtilityBot, Watchdog, the faucet payout worker (`dryRun=false`) — all authenticating with the exact same real Discord tokens and connecting to the exact same real MongoDB (`mole_guard`) as the pm2-managed processes already running on this machine. Confirmed directly from the container's own logs:
+
+```
+[start:all] ✅ Logged in as WinLEW-UtilityBot#5306
+[start:all] 🧿 Watchdog online as WinLEW-Watch Dog#4280
+[start:all] 🕵️‍♂️ The Mole Guard online as The Mole Gaurd#6400
+[start:all] [mongo] Mole-Guard connected to mole_guard
+[start:all] [faucet-payouts] starting — scan every 5000ms, batch 10, dryRun=false
+```
+
+That's the entire mystery: not a remote rogue deployment, a **local Docker container racing the pm2 processes with identical production credentials**, on this exact PC. It explains every symptom that had been observed (`!drip` x2, `!help` x2, watchdog audit x2, and even `!nav` only replying once *if* the container happened to be running older code without that command — never independently confirmed, and now moot).
+
+Ran `docker compose down` — container stopped and removed, confirmed via `docker ps` (empty) and via `!uptime` in Discord going back to a single reply.
+
+**No code changes were needed or made for this specific bug** — the fix was operational (stop the container), not a code fix. The earlier `!restart`/dedupe-guard fix (still described below) was a real, separate, already-shipped fix for a different failure mode (a brief overlap during a pm2-driven restart) — it remains correct and in place, just wasn't the cause of *this* symptom.
+
+### Standing risk not yet addressed
+
+`docker-compose.yml` has no isolation from production — running it on this machine at any point in the future will recreate this exact problem (duplicate bots + duplicate live payout worker against real funds) unless something changes. Not fixed yet; flagged in the "what to do next" section below. Options to consider later: separate dev-only Discord bot tokens/guild for the Docker path, a distinct dev MongoDB database, or at minimum a giant warning in `DOCKER_README.md` / `docker-compose.yml` never to run it while pm2 is also running on the same host.
+
+## Pending verification (before pushing anything)
+
+The user is about to power this PC off entirely, check Discord while it's off (expectation: **the bots should show fully offline** — no `!uptime` reply from anyone, since this PC is the only thing that has ever hosted them, confirmed above), then power back on and confirm pm2 auto-starts everything and `!uptime` gives exactly one reply again.
+
+**Do not commit or push based on this document's "root cause found" claim alone — wait for the user to confirm the restart test came back clean first.** If the bots do *not* go fully offline while this PC is off, that would mean a genuinely separate instance exists somewhere after all, and the conclusion above is incomplete.
+
+## Original investigation notes (superseded by "Resolution" above, kept for the record)
+
+Status at time of writing: **unresolved — second session not yet located**
 
 ## Symptom
 
