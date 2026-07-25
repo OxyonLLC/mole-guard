@@ -55,6 +55,8 @@ import {
   computeBurnProgress,
 } from "./burnEvents.js";
 import { baseUnitsToDecimalString } from "../faucet/amount.js";
+import { loadBurnScanCheckpoint } from "./evidence/burnCheckpoint.js";
+import { reconcileBurnRecords } from "./evidence/burnScanner.js";
 import { COMMUNITY_LIQUIDITY_EVENTS, summarizeCommunityLiquidity } from "./communityLiquidity.js";
 import { BOUNTIES, summarizeBounties } from "./bounties.js";
 import { PARTNERS, ECOSYSTEM_SUPPORT } from "./partnersData.js";
@@ -3062,6 +3064,33 @@ app.post("/api/profile/update", simpleRateLimit({ windowMs: 10_000, max: 30 }), 
   const BURN_HISTORY_NOTICE =
     "Historical burn reconciliation remains in progress. The entries shown are verified, but may not yet represent the complete lifetime history.";
 
+  function buildBackupScanSummary() {
+    const checkpoint = loadBurnScanCheckpoint();
+    if (!checkpoint) return null;
+    const reconciliation = reconcileBurnRecords(
+      { records: checkpoint.records, mint: checkpoint.mint },
+      BURN_EVENTS,
+      checkpoint.unresolvedSignatures || [],
+    );
+    return {
+      lastSuccessfulScanAt: checkpoint.lastSuccessfulScanAt || null,
+      lastFullScanAt: checkpoint.lastFullScanAt || null,
+      address: checkpoint.address || BURN_WALLET_ADDRESS,
+      signaturesScanned: checkpoint.signaturesScanned ?? null,
+      burnInstructionsFound: checkpoint.records.length,
+      totalUiBurned: checkpoint.totalUiBurned || null,
+      rpcSourceUsed: checkpoint.rpcSourceUsed || null,
+      scanVersion: checkpoint.scanVersion || null,
+      reconciliation: {
+        matchedCount: reconciliation.matched.length,
+        missingFromRpcScanCount: reconciliation.missingFromRpcScan.length,
+        missingButUnresolvedCount: reconciliation.missingButUnresolved.length,
+        missingFromStoredHistoryCount: reconciliation.missingFromStoredHistory.length,
+        amountMismatchCount: reconciliation.amountMismatches.length,
+      },
+    };
+  }
+
   async function buildBurnSnapshot() {
     const summary = summarizeBurnEvents(BURN_EVENTS);
     const progress = computeBurnProgress(summary.confirmedBurnedBaseUnits, BURN_TARGET_BASE_UNITS);
@@ -3096,6 +3125,11 @@ app.post("/api/profile/update", simpleRateLimit({ windowMs: 10_000, max: 30 }), 
       },
       benchmark: BURN_BENCHMARK,
       historyNotice: BURN_HISTORY_NOTICE,
+      // Reads the last locally-run `npm run burn:scan` checkpoint, if any —
+      // NEVER triggers a live scan from this (public) route. See
+      // src/scripts/burn-scan.js and docs/burn-history-scanner.md. null
+      // until someone has run the scanner at least once on this machine.
+      backupScan: buildBackupScanSummary(),
     };
   }
 

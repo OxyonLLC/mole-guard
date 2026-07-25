@@ -29,6 +29,7 @@
     "register:linkedroles": "node src/mole/register-role-metadata.js",
     "register:roles": "node src/mole/register-role-metadata.js",
     "modules:validate": "node src/scripts/validate-modules.js",
+    "burn:scan": "node src/scripts/burn-scan.js",
     "test": "node --test test/**/*.test.cjs test/**/*.test.mjs",
     "docker:build": "docker compose build",
     "docker:dev": "docker compose up --build",
