@@ -84,9 +84,12 @@ describe('burnEvents: summarizeBurnEvents', () => {
   });
 
   test('the real seeded BURN_EVENTS sum to the independently-verified on-chain total', () => {
+    // 2 original 2025 burns + 29 BOOST TWAP burns (2026-07-22, promoted from
+    // PENDING_VERIFICATION once independently located and verified — see
+    // docs/burn-program.md §7).
     const summary = summarizeBurnEvents();
-    assert.equal(summary.confirmedBurnedBaseUnits, '11907305720911');
-    assert.equal(summary.confirmedEventCount, 2);
+    assert.equal(summary.confirmedBurnedBaseUnits, '34828845977231');
+    assert.equal(summary.confirmedEventCount, 31);
   });
 
   test('default parameter uses the real seeded BURN_EVENTS when called with no arguments', () => {
@@ -120,10 +123,10 @@ describe('burnEvents: computeBurnProgress', () => {
     assert.equal(progress.percentOfTarget, 33.3);
   });
 
-  test('the real seeded total against the real 100M target is 11.9%', () => {
-    const progress = computeBurnProgress('11907305720911', BURN_TARGET_BASE_UNITS);
-    assert.equal(progress.percentOfTarget, 11.9);
-    assert.equal(progress.remainingBaseUnits, '88092694279089');
+  test('the real seeded total against the real 100M target is 34.8%', () => {
+    const progress = computeBurnProgress('34828845977231', BURN_TARGET_BASE_UNITS);
+    assert.equal(progress.percentOfTarget, 34.8);
+    assert.equal(progress.remainingBaseUnits, '65171154022769');
   });
 
   test('a non-positive target never divides by zero or throws', () => {
