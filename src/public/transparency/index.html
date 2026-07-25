@@ -94,6 +94,18 @@
     .marketStatus.historical { background: rgba(255,179,71,.12); border-color: rgba(255,179,71,.3); color: #ffcf88; }
     .marketLinks { display: flex; flex-wrap: wrap; gap: 8px; }
 
+    .providerGrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 12px; margin: 14px 0 20px; }
+    .providerCard { background: rgba(255,255,255,.04); border: 1px solid #4e3624; border-radius: 14px; padding: 14px; }
+    .providerCard .pName { font-weight: 900; color: #f6efe8; font-size: 14px; }
+    .providerCard .pWallet { font-size: 11px; color: rgba(246,239,232,.55); margin-top: 2px; }
+    .providerCard .pAmt { font-size: 15px; font-weight: 850; color: #e7c18f; margin-top: 8px; }
+    .providerCard .pBadges { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+    .statusPill { display: inline-flex; align-items: center; gap: 4px; padding: 3px 9px; border-radius: 999px; font-size: 10.5px; font-weight: 900; white-space: nowrap; border: 1px solid #4e3624; }
+    .statusPill.active { background: rgba(85,240,165,.12); border-color: rgba(85,240,165,.3); color: #55f0a5; }
+    .statusPill.withdrawn { background: rgba(255,255,255,.06); border-color: rgba(255,255,255,.14); color: rgba(246,239,232,.68); }
+    .statusPill.founder { background: rgba(214,168,102,.16); border-color: rgba(214,168,102,.36); color: #e7c18f; }
+    .roundChip { background: rgba(93,173,255,.10); border: 1px solid rgba(93,173,255,.28); border-radius: 8px; padding: 2px 8px; font-size: 10.5px; color: #8fc0ff; }
+
     footer { margin-top: 40px; font-size: 12px; opacity: 0.75; text-align: center; }
 
   </style>
@@ -284,25 +296,33 @@
 <div class="box wlIn" id="community-liquidity">
   <div class="wlEyebrow">Community</div>
   <h2>💧 Community Liquidity Providers</h2>
-  <p class="muted">Holders who added WinLEW + SOL liquidity to the Raydium pool above, from their own wallet. Every entry here was independently verified by reading the deposit transaction itself (Raydium's own <code>Deposit</code> instruction and token-balance delta) — not transcribed from a screenshot or claim.</p>
+  <p class="muted">Holders who added WinLEW + SOL liquidity to the Raydium pool above, from their own wallet — plus, where applicable, staked those same LP tokens into one of the project's two liquidity farms. Every entry here was independently verified by reading the deposit/withdraw transaction itself (Raydium's own <code>Deposit</code>/<code>Withdraw</code> instructions and token-balance deltas) — not transcribed from a screenshot or claim. History is preserved permanently: a provider who has since withdrawn everything still shows here, clearly marked, rather than disappearing.</p>
   <div class="compStats">
     <div class="statBox"><div class="statVal" id="lpStatProviders">—</div><div class="statLbl">Providers tracked</div></div>
-    <div class="statBox"><div class="statVal" id="lpStatWinlew">—</div><div class="statLbl">Total $WinLEW deposited</div></div>
-    <div class="statBox"><div class="statVal" id="lpStatSol">—</div><div class="statLbl">Total SOL deposited</div></div>
+    <div class="statBox"><div class="statVal" id="lpStatWinlew">—</div><div class="statLbl">Total $WinLEW ever deposited</div></div>
+    <div class="statBox"><div class="statVal" id="lpStatSol">—</div><div class="statLbl">Total SOL ever deposited</div></div>
   </div>
+  <div class="providerGrid" id="communityLiquidityProviders"></div>
   <div class="tableWrap">
     <table>
       <thead>
-        <tr><th>Date</th><th>Provider</th><th>Wallet</th><th>$WinLEW</th><th>Evidence</th></tr>
+        <tr><th>Date</th><th>Provider</th><th>Wallet</th><th>Type</th><th>$WinLEW</th><th>Evidence</th></tr>
       </thead>
       <tbody id="communityLiquidityBody">
-        <tr><td colspan="5" class="muted">Loading…</td></tr>
+        <tr><td colspan="6" class="muted">Loading…</td></tr>
       </tbody>
     </table>
   </div>
   <div class="status-note" style="margin-top:16px;">
     <strong>Added liquidity and don't see it here?</strong> Message a mod in <a href="https://discord.gg/dJ7rPhy333" target="_blank" rel="noreferrer noopener">Discord</a> with your transaction signature — every entry above is added by hand after independent on-chain verification, the same standard as the rest of this page.
   </div>
+</div>
+
+<div class="box wlIn" id="liquidity-farms">
+  <div class="wlEyebrow">Community</div>
+  <h2>🌾 Liquidity Farm Rounds</h2>
+  <p class="muted">Two Raydium staking farms let WinLEW/SOL LP token holders earn extra rewards on top of ordinary trading fees. Both farm accounts are still live on-chain — neither has been closed — so either can be refunded and reopened by the project at any time. Staking requires holding LP tokens from the pool above first.</p>
+  <div class="componentGrid" id="farmProgramsGrid"></div>
 </div>
 
 <div class="box wlIn">

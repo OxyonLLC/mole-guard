@@ -98,14 +98,81 @@ function wireCopyButtons(root) {
 
 function renderCommunityLiquidityRow(event) {
   const date = event.dateIso ? new Date(event.dateIso).toLocaleDateString('en-US', { year: 'numeric', month: 'short', day: 'numeric' }) : '—';
+  const isWithdraw = event.type === 'withdraw';
+  const name = event.role === 'founder' ? 'Founder/dev wallet' : (event.discordHandle || '—');
   return `
     <tr>
       <td>${date}</td>
-      <td>${event.discordHandle || '—'}</td>
+      <td>${name}</td>
       <td><code title="${event.wallet}">${short(event.wallet)}</code></td>
+      <td><span class="statusPill ${isWithdraw ? 'withdrawn' : 'active'}">${isWithdraw ? '↙ Withdraw' : '↗ Deposit'}</span></td>
       <td>${fmtNumber(event.winlewAmountDisplay)}</td>
       <td><a href="${event.explorerUrl}" target="_blank" rel="noreferrer noopener">Solscan ↗</a></td>
     </tr>`;
+}
+
+const FARM_ROUND_LABELS = { farm1: 'Round 1', farm2: 'Round 2' };
+
+function renderProviderCard(row) {
+  const name = row.role === 'founder' ? 'Founder/dev wallet' : (row.discordHandle || short(row.wallet));
+  // Gross lifetime deposited, not a live net balance: an AMM LP position
+  // earns a share of trading fees while it's in the pool, so a fully
+  // withdrawn wallet's total-withdrawn can slightly EXCEED total-deposited
+  // (that's a real, correct fee credit, not a bug) — netting the two would
+  // print a confusing negative number for exactly the providers who earned
+  // the most in fees. The status pill already conveys active vs withdrawn.
+  const grossWinlew = fmtNumber(Number(row.totalWinlewDepositedDisplay || 0));
+  const statusHtml = row.role === 'founder'
+    ? `<span class="statusPill founder">🛠️ Founder</span>`
+    : `<span class="statusPill ${row.status === 'active' ? 'active' : 'withdrawn'}">${row.status === 'active' ? '● Active' : '○ Withdrawn'}</span>`;
+  const roundChips = (row.farmPrograms || [])
+    .map((key) => `<span class="roundChip">${FARM_ROUND_LABELS[key] || key}</span>`)
+    .join('');
+  return `
+    <div class="providerCard">
+      <div class="pName">${name}</div>
+      <div class="pWallet"><code title="${row.wallet}">${short(row.wallet)}</code></div>
+      <div class="pAmt">${grossWinlew} WinLEW contributed</div>
+      <div class="pBadges">${statusHtml}${roundChips}</div>
+    </div>`;
+}
+
+function renderFarmCard(farm) {
+  const statusBadge = {
+    closed: '<span class="trustBadge warn">Closed / drained</span>',
+    dormant: '<span class="trustBadge warn">Dormant</span>',
+    reopening: '<span class="trustBadge">Reopening soon</span>',
+  }[farm.status] || '';
+  const reopenNote = farm.plannedReopenWindowLabel
+    ? `<div class="compWho">Planned reopen: <strong>${farm.plannedReopenWindowLabel}</strong></div>`
+    : '';
+  const depositBtn = farm.depositUrl
+    ? `<a class="btn primary" href="${farm.depositUrl}" target="_blank" rel="noreferrer noopener">💧 Add Liquidity to Pool ↗</a>`
+    : '';
+  const stakeBtn = farm.stakeUrl
+    ? `<a class="btn" href="${farm.stakeUrl}" target="_blank" rel="noreferrer noopener">🌾 Stake in this Farm ↗</a>`
+    : `<span class="muted" style="font-size:12px;">No live Raydium staking link found for this farm yet — check Discord for the current process.</span>`;
+  return `
+    <div class="component">
+      <div class="compHead">
+        <h3><span class="compIcon">🌾</span> ${farm.label}</h3>
+        ${statusBadge}
+      </div>
+      <p class="compPurpose">${farm.description}</p>
+      <div class="compWho">Window: ${farm.windowLabel}</div>
+      ${reopenNote}
+      <div class="addrRow"><code title="${farm.address}">${short(farm.address)}</code>
+        <a class="btn" href="https://solscan.io/account/${encodeURIComponent(farm.address)}" target="_blank" rel="noreferrer noopener">Solscan ↗</a>
+      </div>
+      <div class="compLinks">${depositBtn}${stakeBtn}</div>
+    </div>`;
+}
+
+function renderFarmPrograms(farmPrograms) {
+  const grid = document.getElementById('farmProgramsGrid');
+  if (!grid) return;
+  const farms = Object.values(farmPrograms || {});
+  grid.innerHTML = farms.length ? farms.map(renderFarmCard).join('') : '<p class="muted">No farm data available.</p>';
 }
 
 function renderCommunityLiquidity(communityLiquidity) {
@@ -114,12 +181,19 @@ function renderCommunityLiquidity(communityLiquidity) {
   if (body) {
     body.innerHTML = events.length
       ? events.map(renderCommunityLiquidityRow).join('')
-      : '<tr><td colspan="5" class="muted">No community liquidity contributions on record yet.</td></tr>';
+      : '<tr><td colspan="6" class="muted">No community liquidity contributions on record yet.</td></tr>';
   }
 
   const summary = communityLiquidity?.summary || [];
-  const totalWinlew = summary.reduce((sum, row) => sum + Number(row.totalWinlewDisplay || 0), 0);
-  const totalSolLamports = summary.reduce((sum, row) => sum + Number(row.totalSolLamports || 0), 0);
+  const providerGrid = document.getElementById('communityLiquidityProviders');
+  if (providerGrid) {
+    providerGrid.innerHTML = summary.length
+      ? summary.map(renderProviderCard).join('')
+      : '<p class="muted">No providers tracked yet.</p>';
+  }
+
+  const totalWinlew = summary.reduce((sum, row) => sum + Number(row.totalWinlewDepositedDisplay || 0), 0);
+  const totalSolLamports = summary.reduce((sum, row) => sum + Number(row.totalSolDepositedLamports || 0), 0);
 
   const statProviders = document.getElementById('lpStatProviders');
   if (statProviders) statProviders.textContent = summary.length || '—';
@@ -127,6 +201,8 @@ function renderCommunityLiquidity(communityLiquidity) {
   if (statWinlew) statWinlew.textContent = fmtNumber(totalWinlew);
   const statSol = document.getElementById('lpStatSol');
   if (statSol) statSol.textContent = fmtNumber(totalSolLamports / 1e9, { maximumFractionDigits: 4 });
+
+  renderFarmPrograms(communityLiquidity?.farmPrograms);
 }
 
 async function loadTransparencyStatus() {

@@ -57,7 +57,7 @@ import {
 import { baseUnitsToDecimalString } from "../faucet/amount.js";
 import { loadBurnScanCheckpoint } from "./evidence/burnCheckpoint.js";
 import { reconcileBurnRecords } from "./evidence/burnScanner.js";
-import { COMMUNITY_LIQUIDITY_EVENTS, summarizeCommunityLiquidity } from "./communityLiquidity.js";
+import { COMMUNITY_LIQUIDITY_EVENTS, summarizeCommunityLiquidity, FARM_PROGRAMS } from "./communityLiquidity.js";
 import { BOUNTIES, summarizeBounties } from "./bounties.js";
 import { PARTNERS, ECOSYSTEM_SUPPORT } from "./partnersData.js";
 import { EVENTS, groupEventsByBucket, getEventsForPartner } from "./eventsData.js";
@@ -3031,9 +3031,11 @@ app.post("/api/profile/update", simpleRateLimit({ windowMs: 10_000, max: 30 }), 
       })),
       summary: summarizeCommunityLiquidity().map((row) => ({
         ...row,
-        totalWinlewDisplay: baseUnitsToDecimalString(row.totalWinlewBaseUnits, WINLEW_DECIMALS),
+        totalWinlewDepositedDisplay: baseUnitsToDecimalString(row.totalWinlewDepositedBaseUnits, WINLEW_DECIMALS),
+        totalWinlewWithdrawnDisplay: baseUnitsToDecimalString(row.totalWinlewWithdrawnBaseUnits, WINLEW_DECIMALS),
       })),
       poolAddress: TRANSPARENCY_COMPONENTS.find((c) => c.id === "liquidity")?.address || null,
+      farmPrograms: FARM_PROGRAMS,
     };
 
     return { mint, components, communityLiquidity };
