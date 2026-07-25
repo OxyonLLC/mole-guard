@@ -557,6 +557,7 @@
   function labelToggle(toggle) {
     toggle.textContent = '';
     const icon = document.createElement('span');
+    icon.className = 'navToggleIcon';
     icon.setAttribute('aria-hidden', 'true');
     icon.textContent = '☰';
     const label = document.createElement('span');
@@ -872,6 +873,51 @@
     }
   }
 
+  // Shared site footer: same NAV_GROUPS data as the mega-menu (buildGroupedPanel
+  // above), rendered as an always-visible sitemap at the bottom of every page
+  // instead of behind the Menu toggle — for anyone who's scrolled deep into a
+  // long page and won't scroll back to the header, or didn't clock the Menu
+  // button in the first place. One function, one data source, injected on
+  // every page that loads nav.js (no per-page HTML to keep in sync).
+  function buildSiteFooter() {
+    if (document.querySelector('.wlSiteFooter')) return;
+
+    const footer = document.createElement('footer');
+    footer.className = 'wlSiteFooter';
+
+    const grid = document.createElement('div');
+    grid.className = 'wlSiteFooterGrid';
+    for (const group of NAV_GROUPS) {
+      const col = document.createElement('div');
+      col.className = 'wlSiteFooterGroup';
+      const heading = document.createElement('div');
+      heading.className = 'wlSiteFooterGroupTitle';
+      heading.textContent = group.title;
+      col.appendChild(heading);
+      for (const item of group.items) {
+        const a = document.createElement('a');
+        a.href = item.path;
+        a.textContent = item.label;
+        col.appendChild(a);
+      }
+      grid.appendChild(col);
+    }
+    footer.appendChild(grid);
+
+    const bottom = document.createElement('div');
+    bottom.className = 'wlSiteFooterBottom';
+    const home = document.createElement('a');
+    home.className = 'wlSiteFooterBrand';
+    home.href = '/';
+    home.textContent = 'WinLEW';
+    const copy = document.createElement('span');
+    copy.textContent = `© ${new Date().getFullYear()} WinLEW • #LetsEveryOneWin`;
+    bottom.append(home, copy);
+    footer.appendChild(bottom);
+
+    document.body.appendChild(footer);
+  }
+
   function markActiveLinks() {
     const here = normalizeCurrentPath();
     document.querySelectorAll('.navPrimary a[href], .navLinks a[href], .arcadeLinks a[href]').forEach((link) => {
@@ -888,6 +934,7 @@
 
   document.addEventListener('DOMContentLoaded', () => {
     document.querySelectorAll('.nav').forEach(buildTwoLevelNav);
+    buildSiteFooter();
     setNavHeight();
     watchNavHeight();
     applyPendingPlatformMetric();

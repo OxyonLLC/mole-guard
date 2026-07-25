@@ -500,3 +500,88 @@ body{padding-bottom:env(safe-area-inset-bottom, 0px)}
 @container (max-width:540px){
   .nav .arcadeBrand .brandSub{display:none}
 }
+
+/* ── Shared site footer ───────────────────────────────────────────────────
+   Built by nav.js's buildSiteFooter() from the exact same NAV_GROUPS data
+   as the mega-menu, injected as the last child of <body> on every page that
+   loads nav.js — a discoverability fallback for anyone who scrolled past
+   the header and won't scroll back up, or never noticed the Menu toggle at
+   all. A handful of pages already have their own small page-local
+   <footer> with a one-line copyright note (see src/public/index.html) —
+   left untouched; this one is a distinct, later element, so both can
+   coexist without a markup change to those pages. */
+.wlSiteFooter{
+  box-sizing:border-box;
+  margin-top:56px;
+  padding:40px 32px 28px;
+  border-top:1px solid var(--wl-border);
+  background:var(--wl-bg-elevated);
+}
+.wlSiteFooterGrid{
+  box-sizing:border-box;
+  max-width:var(--wl-content-max);
+  margin:0 auto;
+  display:grid;
+  grid-template-columns:repeat(auto-fit, minmax(160px, 1fr));
+  gap:28px 24px;
+}
+.wlSiteFooterGroup{display:flex;flex-direction:column;gap:9px;min-width:0}
+.wlSiteFooterGroupTitle{
+  font-size:11px;font-weight:850;letter-spacing:.5px;text-transform:uppercase;
+  color:var(--wl-gold);opacity:.9;margin-bottom:2px;
+}
+.wlSiteFooterGroup a{
+  color:var(--wl-text-muted);
+  font-size:14px;font-weight:650;
+  text-decoration:none;
+  min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;
+}
+.wlSiteFooterGroup a:hover,
+.wlSiteFooterGroup a:focus-visible{color:var(--wl-text);text-decoration:underline}
+.wlSiteFooterBottom{
+  box-sizing:border-box;
+  max-width:var(--wl-content-max);
+  margin:32px auto 0;
+  padding-top:20px;
+  border-top:1px solid rgba(255,255,255,.08);
+  display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px;
+}
+.wlSiteFooterBrand{font-weight:900;color:var(--wl-gold);text-decoration:none;font-size:15px}
+.wlSiteFooterBrand:hover{text-decoration:underline}
+.wlSiteFooterBottom span{color:var(--wl-text-muted);font-size:13px}
+
+@media (max-width:640px){
+  .wlSiteFooter{padding:32px 20px 22px}
+  .wlSiteFooterGrid{grid-template-columns:repeat(2, minmax(0, 1fr));gap:24px 16px}
+  .wlSiteFooterGroup a{white-space:normal}
+  .wlSiteFooterBottom{flex-direction:column;align-items:flex-start;gap:8px}
+}
+
+/* ── Mobile menu-toggle visibility bump ───────────────────────────────────
+   At ≤860px (and the equivalent narrow-container case below) the toggle
+   collapses to an icon-only 48px square — the label text stays hidden on
+   purpose (re-showing it here risks reintroducing the exact 390px
+   horizontal-overflow regression documented above, "2026-07-18 regression
+   this fixes"). Visibility is bumped by color/weight/icon-size instead,
+   which costs no extra width: a persistent gold tint (previously gold only
+   applied once opened, via [aria-expanded="true"]) so the one button that
+   holds the entire site directory doesn't visually blend into the plain
+   dark Dashboard/wallet pills next to it, plus a larger glyph to fill the
+   same fixed box. */
+@media (max-width:860px){
+  .navToggle{
+    background:linear-gradient(180deg, rgba(var(--wl-accent-rgb, 214,168,102), .30), rgba(125,88,55,.32));
+    border-color:rgba(var(--wl-accent-rgb, 214,168,102), .55);
+    box-shadow:0 4px 16px rgba(var(--wl-accent-rgb, 214,168,102), .22);
+  }
+  .navToggle .navToggleIcon{font-size:20px}
+}
+
+@container (max-width:1060px){
+  .navToggle{
+    background:linear-gradient(180deg, rgba(var(--wl-accent-rgb, 214,168,102), .30), rgba(125,88,55,.32));
+    border-color:rgba(var(--wl-accent-rgb, 214,168,102), .55);
+    box-shadow:0 4px 16px rgba(var(--wl-accent-rgb, 214,168,102), .22);
+  }
+  .navToggle .navToggleIcon{font-size:20px}
+}
