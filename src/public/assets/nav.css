@@ -214,6 +214,15 @@ body{overflow-x:hidden}
      mobile panel into newspaper-style columns once its content exceeded
      max-height, instead of a normal scrolling single column. */
   flex-direction:column;flex-wrap:nowrap;gap:14px;
+  /* align-items:stretch explicit, same reasoning as flex-wrap above: several
+     pages' own unscoped ".navLinks{align-items:center}" rule (their old
+     desktop pill row) otherwise leaks through on this property alone, since
+     this rule never used to set it. That silently shrank every .navGroup to
+     its own content width and centered it independently — each group a
+     different width, sitting at a different left offset — instead of every
+     group stretching to fill the single-column mobile sheet edge-to-edge,
+     found via a real mobile screenshot during the 2026-07-25 IA refactor. */
+  align-items:stretch;
   padding:16px;border-radius:16px;
   background:var(--wl-panel-strong);border:1px solid var(--line, var(--wl-border));
   box-shadow:var(--shadow, var(--wl-shadow-card));

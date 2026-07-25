@@ -32,6 +32,8 @@ const PAGES = [
   { path: '/partners/', label: 'Sponsors & Partners' },
   { path: '/xyo/', label: 'XYO Community Ecosystem' },
   { path: '/events/', label: 'Community Events' },
+  { path: '/bounties/', label: 'Bounties' },
+  { path: '/who-we-are/', label: 'Who We Are' },
   { path: '/governance/', label: 'Governance' },
   { path: '/governance/proposal/?id=gov-launch-2026', label: 'Governance proposal detail (Launch record)' },
   { path: '/governance/submit/', label: 'Governance submit a proposal' },

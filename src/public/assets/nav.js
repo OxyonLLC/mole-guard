@@ -186,6 +186,30 @@
       { id: 'partners', label: 'Partners', path: '/partners/' },
       { id: 'about', label: 'About', path: ABOUT_PATH },
     ],
+    bounties: [
+      { id: 'home', label: 'Home', path: '/' },
+      { id: 'bounties', label: 'Bounties', path: '/bounties/' },
+      { id: 'quiz', label: 'Quiz', path: '/quiz/' },
+      { id: 'faucet', label: 'Faucet', path: '/faucet/' },
+      { id: 'about', label: 'About', path: ABOUT_PATH },
+    ],
+    whoWeAre: [
+      { id: 'home', label: 'Home', path: '/' },
+      { id: 'who-we-are', label: 'Who We Are', path: '/who-we-are/' },
+      { id: 'transparency', label: 'Transparency', path: '/transparency/' },
+      { id: 'whitepaper', label: 'Whitepaper', path: '/whitepaper/' },
+      { id: 'about', label: 'About', path: ABOUT_PATH },
+    ],
+    // Was reusing NAV_SETS.bots (copy-paste) — gave /policies/ its own
+    // primary row so it stops highlighting "Discord Bots" as its own active
+    // link. See docs/site-navigation.md's 2026-07 changelog entry.
+    policies: [
+      { id: 'home', label: 'Home', path: '/' },
+      { id: 'policies', label: 'Policies', path: '/policies/' },
+      { id: 'terms', label: 'Terms', path: '/discord-bots/terms.html' },
+      { id: 'privacy', label: 'Privacy', path: '/discord-bots/privacy.html' },
+      { id: 'about', label: 'About', path: ABOUT_PATH },
+    ],
   };
 
   const PAGE_CONFIGS = [
@@ -424,8 +448,8 @@
     },
     {
       match: ['/policies/'],
-      nav: NAV_SETS.bots,
-      active: 'bots',
+      nav: NAV_SETS.policies,
+      active: 'policies',
       metric: 'wallet',
       subtitle: 'POLICIES • REVIEW • VERIFY',
       accentRgb: '214,168,102',
@@ -475,48 +499,80 @@
       accentText: '#e2c8ff',
       icon: { type: 'glyph', value: '🤲', alt: 'WinLEW contribute icon' },
     },
+    // Previously had no entry here at all — silently fell back to
+    // PAGE_CONFIGS[0] (Home's identity/tagline/accent/primary row). Same
+    // default amber every other undecorated page uses, not a new color.
+    {
+      match: ['/bounties/'],
+      nav: NAV_SETS.bounties,
+      active: 'bounties',
+      metric: 'wallet',
+      subtitle: 'BOUNTIES • EARN • COMPETE',
+      accentRgb: '214,168,102',
+      accentText: '#f0c989',
+      icon: { type: 'glyph', value: '🎯', alt: 'WinLEW bounties icon' },
+    },
+    {
+      match: ['/who-we-are/'],
+      nav: NAV_SETS.whoWeAre,
+      active: 'who-we-are',
+      metric: 'wallet',
+      subtitle: 'WHO WE ARE • TEAM • TRUST',
+      accentRgb: '214,168,102',
+      accentText: '#f0c989',
+      icon: { type: 'glyph', value: '🧑‍🤝‍🧑', alt: 'WinLEW who we are icon' },
+    },
   ];
 
+  // Site-wide IA (2026-07-25 refactor — see docs/site-navigation.md): 5
+  // groups answering, in order, "What can I do? / Can I trust this? / How
+  // can I help? / How is everything built? / What are the legal policies?"
+  // — user-intent order, not internal project structure. This ONE array
+  // drives the desktop mega-menu, the mobile panel, AND the footer (see
+  // buildGroupedPanel() and buildSiteFooter() below) — editing it here is
+  // the only change needed for all three surfaces to stay in sync.
   const NAV_GROUPS = [
     {
       title: 'PLAY & PARTICIPATE',
       items: [
+        { label: 'Dashboard', path: '/verify/profile.html' },
         { label: 'The Mole Hub', path: '/mole-hub/' },
-        { label: 'Games', path: '/mole-hub/' },
+        { label: 'Verify Wallet', path: '/verify/' },
         { label: 'Quiz', path: '/quiz/' },
         { label: 'Faucet', path: '/faucet/' },
+        { label: 'Bounties', path: '/bounties/' },
+        { label: 'Leaderboards', path: '/leaderboards/' },
         { label: 'Community Events', path: '/events/' },
-      ],
-    },
-    {
-      title: 'ACCOUNT',
-      items: [
-        { label: 'Dashboard', path: '/verify/profile.html' },
-        { label: 'Verify Wallet', path: '/verify/' },
-        { label: 'Governance', path: '/governance/' },
-        { label: 'Submit a Proposal', path: '/governance/submit/' },
       ],
     },
     {
       title: 'TRUST & TRANSPARENCY',
       items: [
+        { label: 'Who We Are', path: '/who-we-are/' },
         { label: 'Transparency Center', path: '/transparency/' },
         { label: 'Burn Center', path: '/burn/' },
         { label: 'Contribute', path: '/contribute/' },
-        { label: 'Who We Are', path: '/who-we-are/' },
         { label: 'Health / Status', path: '/health/' },
         { label: 'Whitepaper', path: '/whitepaper/' },
+      ],
+    },
+    {
+      title: 'GOVERNANCE',
+      items: [
+        { label: 'Governance', path: '/governance/' },
+        { label: 'Submit a Proposal', path: '/governance/submit/' },
         { label: 'Sponsors & Partners', path: '/partners/' },
+        { label: 'XYO Partnership', path: '/xyo/' },
       ],
     },
     {
       title: 'BUILD & EXPLORE',
       items: [
-        { label: 'Modules', path: '/modules/' },
-        { label: 'Roadmap', path: ROADMAP_PATH },
-        { label: 'Discord Bots', path: '/discord-bots/' },
-        { label: 'WinLEW Forge', path: '/winlew-forge/' },
         { label: 'About', path: ABOUT_PATH },
+        { label: 'Roadmap', path: ROADMAP_PATH },
+        { label: 'Modules', path: '/modules/' },
+        { label: 'WinLEW Forge', path: '/winlew-forge/' },
+        { label: 'Discord Bots', path: '/discord-bots/' },
       ],
     },
     {

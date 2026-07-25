@@ -32,7 +32,9 @@ const MIME_TYPES = {
 const DEFAULT_ROUTES = [
   '/about/',
   '/',
+  '/bounties/',
   '/burn/',
+  '/contribute/',
   '/discord-bots/',
   '/events/',
   '/faucet/',
@@ -44,13 +46,16 @@ const DEFAULT_ROUTES = [
   '/modules/',
   '/mole-hub/',
   '/partners/',
+  '/policies/',
   '/quiz/',
   '/roadmap/',
   '/transparency/',
   '/verify/',
   '/verify/profile.html',
+  '/who-we-are/',
   '/whitepaper/',
   '/winlew-forge/',
+  '/xyo/',
 ];
 
 const DEFAULT_WIDTHS = [1920, 1440, 1280, 1024, 768, 430, 390, 360];

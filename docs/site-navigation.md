@@ -15,13 +15,20 @@ The full menu itself is never hand-authored per page. `nav.js`'s `buildTwoLevelN
 
 ## Route groups
 
+Five groups, in an order chosen to answer a first-time visitor's questions in
+sequence — "What can I do? → Can I trust this? → How can I help? → How is
+everything built? → What are the legal policies?" — rather than mirroring
+internal project structure. There is no standalone "Account" group: Dashboard
+and Verify Wallet are the *start* of participation, not account management,
+so they live in Play & Participate.
+
 | Group | Destinations |
 |---|---|
-| Play & Participate | The Mole Hub, Quiz, Faucet, Community Events |
-| Account | Dashboard, Verify Wallet, Governance, Submit a Proposal |
-| Transparency | Transparency Center, Burn Center, Whitepaper, Sponsors & Partners, Health / Status |
-| Explore | Modules & Roadmap, Discord Bots, WinLEW Forge |
-| Policies | Terms of Service, Privacy Policy, The Mole Guard Terms, The Mole Guard Privacy |
+| Play & Participate | Dashboard, The Mole Hub, Verify Wallet, Quiz, Faucet, Bounties, Leaderboards, Community Events |
+| Trust & Transparency | Who We Are, Transparency Center, Burn Center, Contribute, Health / Status, Whitepaper |
+| Governance | Governance, Submit a Proposal, Sponsors & Partners, XYO Partnership |
+| Build & Explore | About, Roadmap, Modules, WinLEW Forge, Discord Bots |
+| Policies | All Policies & Legal, Terms of Service, Privacy Policy |
 
 No deferred/未-built capability (Cross-Chain Bridge, Platform v2 analytics) has a menu entry — those stay purely informational on `/modules/`, never a fake application link.
 
@@ -75,6 +82,10 @@ Two related layout bugs surfaced and were fixed in the same pass:
 
 Nothing in the public menu requires authentication to be *visible* — Dashboard, Verify Wallet, Submit a Proposal all render for signed-out visitors, since each of those destination pages already handles its own "sign in first" state (see e.g. `/governance/submit/`'s `#signedOutBlock`). The menu itself never conditionally renders a link based on session state — that keeps `buildTwoLevelNav()` simple and avoids a second place session logic could drift from the page it's linking to.
 
+## Footer
+
+`nav.js`'s `buildSiteFooter()` renders the exact same `NAV_GROUPS` data as the mega-menu — same 5 groups, same order, same labels — as an always-visible sitemap injected at the end of `<body>` on every page that loads `nav.js` (guarded by `document.querySelector('.wlSiteFooter')` so it never double-renders). This is deliberate: desktop, mobile, and footer are one data source with three renderers, not three things a future edit could let drift apart. A handful of pages also have their own small page-local `<footer>` with a one-line copyright note (e.g. `src/public/index.html`) — left untouched, since `buildSiteFooter()`'s output is a distinct, later element and the two coexist without a markup change to those pages.
+
 ## 2026-07-18: design-system unification
 
 User-provided "WinLEW Design System" spec + screenshots showed the site still read as "two different websites": Verify's header was visibly broken (bespoke `chip`/`glow` brand markup instead of the standard avatar+tagline block, and no `NAV_PAGE_IDENTITY` entry at all), and every non-arcade page (Home, Dashboard, Governance, Burn, Transparency, Whitepaper, Health, Modules, Events, Partners, Discord Bots, Forge, Leaderboards) had `Dashboard` + `Menu` in `.navRight` but no Connect Wallet control — only Quiz/Faucet/Mole Hub had one.
@@ -108,3 +119,77 @@ What changed:
 - Arcade pages (Quiz/Faucet/Mole Hub) were **not** touched — they remain the canonical reference per the spec.
 
 Verified via `test/nav/site-nav.e2e.test.mjs` (60/60) after each phase, plus manual Playwright screenshots of Verify/Governance/Home/Forge confirming the avatar+tagline+Connect Wallet render correctly with zero console errors.
+
+## 2026-07-25: information-architecture refactor (Account removed, Governance added)
+
+Requested as a full IA pass: navigation should read by user intent ("What can I
+do? → Can I trust this? → How can I help? → How is everything built? →
+policies"), not internal project categories. Changed `NAV_GROUPS` only — since
+it's the single data source behind the mega-menu, the mobile panel, AND the
+footer (`buildGroupedPanel()` / `buildSiteFooter()`), this one edit updated
+all three surfaces identically with zero risk of desktop/mobile/footer drift.
+
+- **Removed the `Account` group.** Dashboard and Verify Wallet moved into
+  `Play & Participate` (per the requesting brief: they're the *start* of
+  participating, not account management). Governance and Submit a Proposal
+  moved into a new standalone `Governance` group.
+- **New `Governance` group**: Governance, Submit a Proposal, Sponsors &
+  Partners (moved out of Trust & Transparency), XYO Partnership (moved from
+  its own unlisted spot — previously reachable only via its own page's
+  primary row, not the mega-menu/footer at all).
+- **Fixed a real duplicate**: `Play & Participate` had both "The Mole Hub" and
+  "Games" pointing at the identical `/mole-hub/` URL. Kept one entry under the
+  site's established brand name.
+- **Fixed a real orphan**: `/leaderboards/` had never had a mega-menu/footer
+  entry in any group (reachable only from a couple of pages' own primary
+  rows) — added to Play & Participate.
+- **Contribute** stays in Trust & Transparency (asked the user directly since
+  it isn't mentioned anywhere in the requesting brief's explicit item lists;
+  they chose to leave it where it already was rather than move it to
+  Governance or Play & Participate), repositioned right after Burn Center.
+- **Two more real orphans found during the audit, unrelated to the menu/footer
+  IA itself**: `/bounties/` and `/who-we-are/` had no `PAGE_CONFIGS` entry at
+  all, so both silently rendered the Homepage's own tagline/accent/primary-row
+  (fallback to `PAGE_CONFIGS[0]`) instead of their own identity. Gave each a
+  proper entry (own `active` id, short primary row, subtitle) — same default
+  amber accent every other undecorated page already uses, not a new color
+  choice. Both also added to `test/nav/site-nav.e2e.test.mjs`'s `PAGES` list
+  (81 tests now — 27 pages × 3 viewports, was 75) and
+  `scripts/header-audit.mjs`'s route list, since neither tool had ever
+  covered them.
+- **Fixed a pre-existing active-state bug found in the same audit**: the
+  `/policies/` page's `PAGE_CONFIGS` entry had been copy-pasted from Discord
+  Bots (`nav: NAV_SETS.bots`, `active: 'bots'`), so visiting `/policies/`
+  highlighted "Discord Bots" as its own active primary-row link instead of
+  itself. Added a small `NAV_SETS.policies` (Home, Policies, Terms, Privacy,
+  About) and pointed the entry at `active: 'policies'`. Icon/accent left
+  unchanged — a branding choice, not part of this fix.
+- Column sizes are now 8/6/4/5/3 across the 5 groups (was 5/4/7/5/3 with
+  `Account`) — no CSS change needed for this; `.wlSiteFooterGrid` and
+  `.navFullMenuPanel` already lay out groups as equal-width `1fr` grid columns
+  (`repeat(auto-fit, minmax(...,1fr))`), so a more even item count per group
+  is a data-only improvement.
+- **One real CSS bug found and fixed while eyeballing the result at 390px**:
+  `.navLinks.navFullMenuPanel` (nav.css) never explicitly set `align-items`,
+  so a page's own leftover unscoped `.navLinks{align-items:center}` rule (its
+  old pre-shell desktop pill row) leaked through on that one property —
+  exactly the same "CSS cascades per-property, not per-rule" trap this file's
+  comments already call out twice for `flex-wrap` and `box-sizing`/
+  `min-width`. Net effect: on mobile/tablet, every `.navGroup` shrank to its
+  own content's width and centered itself independently instead of
+  stretching edge-to-edge — Dashboard/Faucet/etc pills 332px wide, "Build &
+  Explore"'s pills only 148px and shifted right, not aligned with its
+  neighbors above/below. Fixed with one explicit `align-items:stretch` on the
+  base rule (mirrors the existing `flex-wrap:nowrap` fix immediately above
+  it). Confirmed via `getBoundingClientRect()` on every `.navGroup`: all 5
+  now report the identical 332px width and 29px left offset at 390px width
+  (was 5 different widths/offsets before). This was latent before this pass
+  too — not something the group-count/label change caused — just newly
+  visible because Play & Participate now has enough items to make the
+  misalignment obvious at a glance instead of a couple-pixel discrepancy.
+- No colors, typography, spacing, animation, or component styling changed
+  otherwise — only `NAV_GROUPS` content, the 3 new/fixed `PAGE_CONFIGS`/
+  `NAV_SETS` entries above, the one `align-items` layout-mechanics fix above,
+  this doc, and the two test/audit-tool page lists.
+
+Verified via `test/nav/site-nav.e2e.test.mjs` (81/81 across 390/768/1440px), a manual link-inventory grep confirming every `NAV_GROUPS` path resolves to a real file/directory, and a grep confirming `/mole-hub/` now appears exactly once in `NAV_GROUPS`.
