@@ -562,7 +562,11 @@
         { label: 'Governance', path: '/governance/' },
         { label: 'Submit a Proposal', path: '/governance/submit/' },
         { label: 'Sponsors & Partners', path: '/partners/' },
-        { label: 'XYO Partnership', path: '/xyo/' },
+        // Never "Partnership" — the page's own FAQ explicitly disclaims any
+        // official partnership/endorsement (see /xyo/'s "Is WinLEW officially
+        // partnered with XYO?" answer). "Ecosystem" matches its own H1
+        // ("Supporting the XYO Ecosystem") without implying one.
+        { label: 'XYO Ecosystem', path: '/xyo/' },
       ],
     },
     {

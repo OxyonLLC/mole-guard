@@ -26,7 +26,7 @@ so they live in Play & Participate.
 |---|---|
 | Play & Participate | Dashboard, The Mole Hub, Verify Wallet, Quiz, Faucet, Bounties, Leaderboards, Community Events |
 | Trust & Transparency | Who We Are, Transparency Center, Burn Center, Contribute, Health / Status, Whitepaper |
-| Governance | Governance, Submit a Proposal, Sponsors & Partners, XYO Partnership |
+| Governance | Governance, Submit a Proposal, Sponsors & Partners, XYO Ecosystem |
 | Build & Explore | About, Roadmap, Modules, WinLEW Forge, Discord Bots |
 | Policies | All Policies & Legal, Terms of Service, Privacy Policy |
 
@@ -134,9 +134,17 @@ all three surfaces identically with zero risk of desktop/mobile/footer drift.
   participating, not account management). Governance and Submit a Proposal
   moved into a new standalone `Governance` group.
 - **New `Governance` group**: Governance, Submit a Proposal, Sponsors &
-  Partners (moved out of Trust & Transparency), XYO Partnership (moved from
+  Partners (moved out of Trust & Transparency), XYO Ecosystem (moved from
   its own unlisted spot — previously reachable only via its own page's
   primary row, not the mega-menu/footer at all).
+- **2026-07-25 correction, same day**: this entry originally read "XYO
+  Partnership" — flagged by the user as confusable with an actual official
+  partnership, which directly contradicts `/xyo/`'s own FAQ ("Is WinLEW
+  officially partnered with XYO? No... No official partnership has been
+  announced, and none should be assumed"). Renamed to "XYO Ecosystem",
+  matching that same page's own H1 ("Supporting the XYO Ecosystem") and its
+  `<title>` ("WinLEW × XYO — Community Ecosystem") — neither of which ever
+  used the word "Partnership" either. Label-only change, same `/xyo/` path.
 - **Fixed a real duplicate**: `Play & Participate` had both "The Mole Hub" and
   "Games" pointing at the identical `/mole-hub/` URL. Kept one entry under the
   site's established brand name.
