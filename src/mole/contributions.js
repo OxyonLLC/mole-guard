@@ -40,6 +40,18 @@ export const CONTRIBUTION_CAUSES = {
 // (address self-reported, NOT independently verified) for a maintainer to
 // manually check on-chain before ever adding it to /transparency/. Never
 // treat an entry from here as a confirmed contribution.
+//
+// `directTransfer` is the odd one out: it's not a third-party platform at
+// all — it's for a holder who sent WinLEW straight to one of our OWN
+// reserve wallets (Dev/Faucet/xFaucet/Burn) away from the Contribute page,
+// so /api/contribute/confirm's automatic on-chain verification never ran
+// against it (no session, or it happened before ever connecting). Same
+// review-queue mechanics as the third-party rows, but the self-reported
+// value is a transaction signature, not a contract/lock address — see
+// EXTERNAL_VERIFIED_CONTRIBUTIONS below for where a verified one of these
+// ends up. Exactly how "WinLEW's #1 Holder"'s 50M burn transfer (2026-07-25)
+// was found and added, generalized so a maintainer doesn't have to
+// hand-discover the next one.
 export const EXTERNAL_CONTRIBUTION_LINKS = {
   jupiterLock: { label: "Jupiter Lock", platform: "Jupiter", type: "lock", url: "https://lock.jup.ag/create", icon: "🔒" },
   streamflowLock: { label: "Streamflow Token Lock", platform: "Streamflow", type: "lock", url: "https://app.streamflow.finance/token-lock", icon: "🔐" },
@@ -52,11 +64,44 @@ export const EXTERNAL_CONTRIBUTION_LINKS = {
     url: "https://raydium.io/liquidity/increase/?mode=add&pool_id=5nTz6Cq7U54TArLEFMgFUatcZXh5NG9BVrecqMrJ92Lx",
     icon: "💧",
   },
+  directTransfer: {
+    label: "Direct Transfer (sent outside Contribute)",
+    platform: "WinLEW",
+    type: "direct-transfer",
+    url: "https://winlew.co/contribute/",
+    icon: "💜",
+  },
 };
 
-// Loose base58 Solana-address shape check — not a cryptographic guarantee,
-// just enough to reject obvious junk before it reaches a human reviewer.
-const BASE58_ADDRESS_RE = /^[1-9A-HJ-NP-Za-km-z]{32,44}$/;
+// Historical contributions sent directly on-chain, away from this site's own
+// Contribute flow — so there was never a linked Discord session for
+// recordContribution() to attach them to — but independently verified the
+// same way as everything else here. Manually curated by a maintainer after
+// on-chain verification, never accepted as a user-submitted claim (that's
+// what recordExternalSubmission() below is for). See
+// src/mole/burnEvents.js's "transfer-2026-07-25-holder-to-burn-wallet" entry
+// for the full verification trail behind this exact transaction.
+export const EXTERNAL_VERIFIED_CONTRIBUTIONS = [
+  {
+    id: "external-2026-07-25-holder-burn",
+    cause: "burn",
+    amount: 50000000,
+    name: "WinLEW's #1 Holder",
+    wallet: "D8oJSdqoYk6heQsf36217mDm3Yf95umjnXaJiLYA5ZEz",
+    signature: "4iBFXv2NJvy6ejznafRngZgyz3L5ZbY1kpnqHUVTY28JkeHKoKidM4og36jsLmEMdietLsnzfmkUA9EPk2nCSfw4",
+    explorerUrl: "https://solscan.io/tx/4iBFXv2NJvy6ejznafRngZgyz3L5ZbY1kpnqHUVTY28JkeHKoKidM4og36jsLmEMdietLsnzfmkUA9EPk2nCSfw4",
+    contributedAt: "2026-07-25T06:05:02.000Z",
+    // Same tx as burnEvents.js's matching entry: raises this Clout total, but
+    // — exactly as on /burn/ — does NOT mean the tokens have been burned yet,
+    // only that they were voluntarily sent to the burn wallet.
+  },
+];
+
+// Loose base58 shape check — not a cryptographic guarantee, just enough to
+// reject obvious junk before it reaches a human reviewer. Covers both a
+// Solana address (32-44 chars) and a transaction signature (~86-88 chars,
+// the directTransfer submission case above) with one range.
+const BASE58_ADDRESS_RE = /^[1-9A-HJ-NP-Za-km-z]{32,90}$/;
 
 function dataDir() {
   return getConfig().DATA_DIR;
@@ -267,43 +312,83 @@ async function recordContribution({ discordUserId, wallet, cause, amount, signat
   return { ok: true, row };
 }
 
+// Same explorer used throughout /burn/ and /transparency/ — every entry the
+// Clout leaderboard shows a tx for links here, never a bare signature string.
+function solscanTxUrl(signature) {
+  return `https://solscan.io/tx/${signature}`;
+}
+
+// Folds EXTERNAL_VERIFIED_CONTRIBUTIONS into a leaderboard's rows, keyed by
+// wallet (not discordUserId — these have no linked Discord session) so
+// multiple off-platform entries from the same holder merge into one row,
+// same as normal contributions merge by discordUserId.
+function externalRowsForCause(causeFilter) {
+  const byWallet = new Map();
+  for (const ext of EXTERNAL_VERIFIED_CONTRIBUTIONS) {
+    if (causeFilter && ext.cause !== causeFilter) continue;
+    const key = ext.wallet || ext.id;
+    const entry = byWallet.get(key) || {
+      externalId: key,
+      name: ext.name,
+      total: 0,
+      contributions: 0,
+      externalVerified: true,
+      signatures: [],
+    };
+    entry.total += Number(ext.amount || 0);
+    entry.contributions += 1;
+    if (ext.signature) entry.signatures.push(ext.signature);
+    byWallet.set(key, entry);
+  }
+  return [...byWallet.values()];
+}
+
 /** Per-cause + overall totals, ranked — the "Clout" leaderboard. */
 export async function getContributionLeaderboard({ cause, limit = 50 } = {}) {
   const safeLimit = Math.max(1, Math.min(100, Number(limit) || 50));
   const causeFilter = cause ? String(cause) : null;
 
+  let rows = null;
   const db = await getMongoDb().catch(() => null);
   if (db) {
     try {
       const coll = db.collection(collName());
       const match = causeFilter ? { cause: causeFilter } : {};
-      const rows = await coll.aggregate([
+      const aggRows = await coll.aggregate([
         { $match: match },
-        { $group: { _id: "$discordUserId", total: { $sum: "$amount" }, contributions: { $sum: 1 } } },
-        { $sort: { total: -1 } },
-        { $limit: safeLimit },
+        { $group: { _id: "$discordUserId", total: { $sum: "$amount" }, contributions: { $sum: 1 }, signatures: { $push: "$signature" } } },
       ]).toArray();
-      return rows.map((r) => ({
+      rows = aggRows.map((r) => ({
         discordUserId: String(r._id || ""),
-        total: Number((r.total || 0).toFixed(2)),
+        total: Number(r.total || 0),
         contributions: Number(r.contributions || 0),
+        signatures: (r.signatures || []).filter(Boolean),
       }));
     } catch (e) {
       console.warn("[contributions] mongo leaderboard read failed, using file:", e?.message || e);
     }
   }
 
-  const byUser = new Map();
-  for (const row of readFileDb()) {
-    if (causeFilter && row.cause !== causeFilter) continue;
-    const id = String(row.discordUserId);
-    const entry = byUser.get(id) || { discordUserId: id, total: 0, contributions: 0 };
-    entry.total += Number(row.amount || 0);
-    entry.contributions += 1;
-    byUser.set(id, entry);
+  if (rows === null) {
+    const byUser = new Map();
+    for (const row of readFileDb()) {
+      if (causeFilter && row.cause !== causeFilter) continue;
+      const id = String(row.discordUserId);
+      const entry = byUser.get(id) || { discordUserId: id, total: 0, contributions: 0, signatures: [] };
+      entry.total += Number(row.amount || 0);
+      entry.contributions += 1;
+      if (row.signature) entry.signatures.push(row.signature);
+      byUser.set(id, entry);
+    }
+    rows = [...byUser.values()];
   }
-  return [...byUser.values()]
-    .map((e) => ({ ...e, total: Number(e.total.toFixed(2)) }))
+
+  return [...rows, ...externalRowsForCause(causeFilter)]
+    .map((r) => ({
+      ...r,
+      total: Number((r.total || 0).toFixed(2)),
+      evidenceUrls: (r.signatures || []).map(solscanTxUrl),
+    }))
     .sort((a, b) => b.total - a.total)
     .slice(0, safeLimit);
 }

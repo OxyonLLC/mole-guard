@@ -274,33 +274,57 @@ async function loadLeaderboard(cause) {
     }
     const rows = entries.map((entry, i) => {
       const rank = i + 1;
-      const nameHtml = `${esc(entry.name)}${entry.masked ? ' <span class="muted" style="font-size:11px;">(unverified)</span>' : ''}`;
+      const nameHtml = `${esc(entry.name)}${entry.masked ? ' <span class="muted" style="font-size:11px;">(unverified)</span>' : ''}${entry.externalVerified ? ' <span class="muted" style="font-size:11px;">(off-platform, verified)</span>' : ''}`;
+      const urls = Array.isArray(entry.evidenceUrls) ? entry.evidenceUrls : [];
+      const evidenceHtml = urls.length
+        ? urls.map((url, txIdx) => `<a href="${esc(url)}" target="_blank" rel="noreferrer noopener" title="View this transaction on Solscan">Solscan${urls.length > 1 ? ` #${txIdx + 1}` : ''} ↗</a>`).join(' · ')
+        : '<span class="muted">—</span>';
       return `<tr class="${entry.masked ? 'masked' : ''}">
         <td><span class="${rankClass(rank)}">${rank}</span></td>
         <td>${nameHtml}</td>
         <td class="num">${Number(entry.total).toLocaleString(undefined, { maximumFractionDigits: 2 })} WinLEW</td>
         <td class="num">${entry.contributions}</td>
+        <td>${evidenceHtml}</td>
       </tr>`;
     }).join('');
-    wrap.innerHTML = `<table><thead><tr><th>#</th><th>Contributor</th><th class="num">Total</th><th class="num">Count</th></tr></thead><tbody>${rows}</tbody></table>`;
+    wrap.innerHTML = `<table><thead><tr><th>#</th><th>Contributor</th><th class="num">Total</th><th class="num">Count</th><th>Evidence</th></tr></thead><tbody>${rows}</tbody></table>`;
   } catch (e) {
     console.warn('[contribute] leaderboard load failed:', e);
     if (wrap) wrap.innerHTML = '<p class="muted">⚠️ Could not load the leaderboard right now.</p>';
   }
 }
 
-// ── External growth links (Jupiter/Streamflow/Raydium) ──────────────────
-// These are third-party programs — there's no reserve wallet of ours to
-// verify a transfer against, so clicking "Open" just reveals the reminder
-// to come back and submit the resulting address for manual review.
+// ── External growth links (Jupiter/Streamflow/Raydium) + direct transfers ──
+// Jupiter/Streamflow/Raydium are third-party programs — there's no reserve
+// wallet of ours to verify a transfer against, so clicking "Open" just
+// reveals the reminder to come back and submit the resulting address for
+// manual review. "directTransfer" is the odd one out (see
+// EXTERNAL_CONTRIBUTION_LINKS in src/mole/contributions.js): it's for a
+// holder who sent WinLEW straight to one of OUR OWN reserve wallets away
+// from this page's buttons, so the field it needs is a transaction
+// signature, not a contract/lock address — same review queue, different
+// input shape, hence the placeholder swap below.
 function wireExternalLinks() {
+  const addressInput = document.querySelector('[data-external-address]');
+  const platformSelect = document.querySelector('[data-external-platform]');
+  const updateAddressPlaceholder = () => {
+    if (!addressInput) return;
+    addressInput.placeholder = platformSelect?.value === 'directTransfer'
+      ? 'Transaction signature (not an address)'
+      : 'Resulting contract/lock address';
+  };
+  platformSelect?.addEventListener('change', updateAddressPlaceholder);
+  updateAddressPlaceholder();
+
   document.querySelectorAll('[data-external-open]').forEach((link) => {
     link.addEventListener('click', () => {
       const card = link.closest('.externalCard');
       card?.querySelector('[data-external-reminder]')?.classList.add('show');
       const linkId = card?.dataset.link;
-      const select = document.querySelector('[data-external-platform]');
-      if (linkId && select) select.value = linkId;
+      if (linkId && platformSelect) {
+        platformSelect.value = linkId;
+        updateAddressPlaceholder();
+      }
     });
   });
 
@@ -319,11 +343,13 @@ function wireExternalLinks() {
       setExternalStatus('Connect your wallet first — click "Connect wallet" up top.', 'error');
       return;
     }
-    const linkId = document.querySelector('[data-external-platform]')?.value;
-    const address = document.querySelector('[data-external-address]')?.value.trim();
+    const linkId = platformSelect?.value;
+    const address = addressInput?.value.trim();
     const note = document.querySelector('[data-external-note]')?.value.trim();
     if (!address) {
-      setExternalStatus('Paste the resulting contract/lock address first.', 'error');
+      setExternalStatus(linkId === 'directTransfer'
+        ? 'Paste the transaction signature first.'
+        : 'Paste the resulting contract/lock address first.', 'error');
       return;
     }
     submitBtn.disabled = true;
@@ -336,10 +362,11 @@ function wireExternalLinks() {
       });
       const data = await res.json();
       if (!res.ok || !data.ok) throw new Error(data.error || 'submit_failed');
-      setExternalStatus('✅ Submitted — thanks! A maintainer will verify it on-chain and add it to Transparency if confirmed.', 'ok');
-      const addressInput = document.querySelector('[data-external-address]');
-      const noteInput = document.querySelector('[data-external-note]');
+      setExternalStatus(linkId === 'directTransfer'
+        ? '✅ Submitted — thanks! A maintainer will verify it on-chain and add it to the Clout leaderboard if confirmed.'
+        : '✅ Submitted — thanks! A maintainer will verify it on-chain and add it to Transparency if confirmed.', 'ok');
       if (addressInput) addressInput.value = '';
+      const noteInput = document.querySelector('[data-external-note]');
       if (noteInput) noteInput.value = '';
     } catch (error) {
       console.warn('[contribute] external submission failed:', error);

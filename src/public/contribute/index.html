@@ -293,11 +293,18 @@
           <a class="externalOpenLink" data-external-open href="https://raydium.io/liquidity/increase/?mode=add&amp;pool_id=5nTz6Cq7U54TArLEFMgFUatcZXh5NG9BVrecqMrJ92Lx" target="_blank" rel="noreferrer noopener">Open Raydium Liquidity ↗</a>
           <div class="externalReminder" data-external-reminder>📋 After adding liquidity, copy the resulting LP/position address and submit it below so we can verify and display it.</div>
         </div>
+        <div class="externalCard" data-link="directTransfer">
+          <div class="platformTag">WinLEW</div>
+          <h3>💜 Already Sent Directly?</h3>
+          <p class="muted" style="font-size:13px;">Sent WinLEW straight to a reserve wallet above without using the Contribute buttons — e.g. before connecting a wallet?</p>
+          <a class="externalOpenLink" data-external-open href="#causeGrid">↑ Back to reserve wallets</a>
+          <div class="externalReminder" data-external-reminder>📋 Paste the transaction signature below (not an address) so we can verify it on-chain and credit it on the Clout leaderboard.</div>
+        </div>
       </div>
 
       <div class="submitReview">
         <h3 style="margin:0 0 4px;font-size:15px;">Submit for review</h3>
-        <p class="muted" style="font-size:12px;margin:0;">Not auto-verified — a maintainer checks this on-chain before it's ever added to Transparency.</p>
+        <p class="muted" style="font-size:12px;margin:0;">Not auto-verified — a maintainer checks this on-chain before it's ever credited (added to Clout for a direct transfer, or to Transparency for a lock/vesting/staking/liquidity position).</p>
         <div class="row">
           <select data-external-platform>
             <option value="jupiterLock">Jupiter Lock</option>
@@ -305,6 +312,7 @@
             <option value="streamflowVesting">Streamflow Vesting</option>
             <option value="streamflowStaking">Streamflow Staking</option>
             <option value="raydiumLiquidity">Raydium Add Liquidity</option>
+            <option value="directTransfer">Direct Transfer (sent outside Contribute)</option>
           </select>
           <input type="text" placeholder="Resulting contract/lock address" data-external-address />
         </div>

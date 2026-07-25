@@ -2122,6 +2122,15 @@ export async function startWeb() {
     if (!verification.verified || !verification.wallet) {
       return res.status(400).json({ ok: false, error: "wallet_not_verified" });
     }
+    // A bare signature in a Discord log is just text a maintainer has to
+    // copy-paste into an explorer by hand — this turns it into a one-click
+    // Solscan link instead, same explorer used across /burn/ and
+    // /transparency/. Empty on a signature-less failure (e.g.
+    // signature_required), so the sentence just omits the link cleanly.
+    const sigLink = (() => {
+      const sig = String(req.body?.signature || "").trim();
+      return sig ? ` ([Solscan ↗](https://solscan.io/tx/${sig}))` : "";
+    })();
     try {
       const result = await confirmContribution({
         discordUserId: s.discordUserId,
@@ -2131,17 +2140,17 @@ export async function startWeb() {
       });
       if (!result.ok) {
         void sendContributionLogMessage(
-          `⚠️ **Contribution confirm failed** — cause: \`${req.body?.cause}\`, wallet: \`${verification.wallet}\`, signature: \`${req.body?.signature}\`, reason: \`${result.error}\``
+          `⚠️ **Contribution confirm failed** — cause: \`${req.body?.cause}\`, wallet: \`${verification.wallet}\`, signature: \`${req.body?.signature}\`${sigLink}, reason: \`${result.error}\``
         );
         return res.status(400).json(result);
       }
       void sendContributionLogMessage(
-        `💜 **Contribution confirmed** — ${result.amount?.toLocaleString?.() ?? result.amount} WinLEW to **${result.cause || req.body?.cause}**, wallet: \`${verification.wallet}\`, signature: \`${req.body?.signature}\``
+        `💜 **Contribution confirmed** — ${result.amount?.toLocaleString?.() ?? result.amount} WinLEW to **${result.cause || req.body?.cause}**, wallet: \`${verification.wallet}\`, signature: \`${req.body?.signature}\`${sigLink}`
       );
       return res.json(result);
     } catch (error) {
       void sendContributionLogMessage(
-        `🚨 **Contribution confirm error** — cause: \`${req.body?.cause}\`, wallet: \`${verification.wallet}\`, signature: \`${req.body?.signature}\`, error: \`${error?.message || error}\``
+        `🚨 **Contribution confirm error** — cause: \`${req.body?.cause}\`, wallet: \`${verification.wallet}\`, signature: \`${req.body?.signature}\`${sigLink}, error: \`${error?.message || error}\``
       );
       return res.status(500).json({ ok: false, error: error?.message || "contribute_confirm_failed" });
     }
@@ -2171,7 +2180,14 @@ export async function startWeb() {
       const cacheKey = cause || "overall";
       if (!_contributionLeaderboardCache.data || _contributionLeaderboardCache.key !== cacheKey || now - _contributionLeaderboardCache.at > 60_000) {
         const rows = await getContributionLeaderboard({ cause, limit: 50 });
-        const entries = rows.map((r) => ({ ...quizDisplayName(r.discordUserId), total: r.total, contributions: r.contributions }));
+        // externalVerified rows (see contributions.js's
+        // EXTERNAL_VERIFIED_CONTRIBUTIONS) already carry their own display
+        // name — they have no discordUserId to resolve via quizDisplayName().
+        // Every row (external or not) carries evidenceUrls — one Solscan
+        // link per underlying on-chain transaction that rolled into the total.
+        const entries = rows.map((r) => r.externalVerified
+          ? { name: r.name, masked: false, externalVerified: true, evidenceUrls: r.evidenceUrls, total: r.total, contributions: r.contributions }
+          : { ...quizDisplayName(r.discordUserId), evidenceUrls: r.evidenceUrls, total: r.total, contributions: r.contributions });
         _contributionLeaderboardCache = { at: now, key: cacheKey, data: entries };
       }
       return res.json({ ok: true, cause: cause || "overall", entries: _contributionLeaderboardCache.data });
@@ -2215,8 +2231,17 @@ export async function startWeb() {
         note: req.body?.note,
       });
       if (!result.ok) return res.status(400).json(result);
+      // directTransfer submissions report a tx signature for a send straight
+      // to one of OUR reserve wallets (missed by /api/contribute/confirm's
+      // automatic check, e.g. no session at send time) — route those to
+      // Clout, not /transparency/, and link the signature directly so a
+      // maintainer can one-click verify (same pattern as the confirm-flow
+      // Discord log above).
+      const isDirectTransfer = result.submission.linkId === "directTransfer";
       void sendContributionLogMessage(
-        `📥 **External contribution submitted for review** — platform: **${result.submission.platform}** (${result.submission.type}), address: \`${result.submission.address}\`, wallet: \`${verification.wallet}\`, discordUserId: \`${s.discordUserId}\`. Verify on-chain before adding to /transparency/.`
+        isDirectTransfer
+          ? `📥 **Direct-transfer contribution submitted for review** — signature: \`${result.submission.address}\` ([Solscan ↗](https://solscan.io/tx/${result.submission.address})), wallet: \`${verification.wallet}\`, discordUserId: \`${s.discordUserId}\`, note: \`${result.submission.note || "(none)"}\`. Verify on-chain (destination cause + amount), then credit it — either through the normal contribution flow if it matches this wallet, or as an EXTERNAL_VERIFIED_CONTRIBUTIONS entry in src/mole/contributions.js if it doesn't (see the 2026-07-25 50M-burn entry for the pattern).`
+          : `📥 **External contribution submitted for review** — platform: **${result.submission.platform}** (${result.submission.type}), address: \`${result.submission.address}\`, wallet: \`${verification.wallet}\`, discordUserId: \`${s.discordUserId}\`. Verify on-chain before adding to /transparency/.`
       );
       return res.json(result);
     } catch (error) {
