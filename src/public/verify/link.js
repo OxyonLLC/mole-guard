@@ -87,6 +87,22 @@ function buildProfileHref() {
   }
 }
 
+// Shown proactively on load if there's no usable session, and again if a
+// user manages to reach Generate/Verify without one (e.g. the URL's session
+// expired mid-flow) — one visible recovery path instead of a dead-end alert
+// with nothing to click. Reuses the server's existing Discord Linked Roles
+// OAuth entrypoint (/linked-role/mole), which already mints a session and
+// redirects back here — this page never had a self-serve way to start that
+// flow, only documentation saying to go find the Discord bot link instead.
+function showNoSessionBanner() {
+  const el = $("noSessionBanner");
+  if (el) el.style.display = "block";
+}
+
+function hasUsableSession() {
+  return !!new URLSearchParams(window.location.search).get("session");
+}
+
 function wireProfileLinks() {
   const href = buildProfileHref();
   const nav = document.getElementById('profileNavLink');
@@ -100,6 +116,128 @@ function setStatus(msg, cls) {
   el.classList.remove("ok", "warn", "bad");
   if (cls) el.classList.add(cls);
   el.textContent = msg;
+}
+
+// ---------- Solana Wallet Standard discovery ----------
+// Jupiter's browser extension (and a growing set of newer Solana wallets)
+// integrate via the Wallet Standard event handshake, NOT a legacy injected
+// global like window.solana/window.jupiter — so getJupiter() below could
+// never detect it before this, extension installed or not. Contract per
+// the spec (github.com/wallet-standard/wallet-standard, packages/core/base/
+// src/window.ts, verified 2026-07-25): a wallet dispatches
+// "wallet-standard:register-wallet" with `detail` set to a callback the app
+// must invoke with an API object exposing `register(wallet)`; the app also
+// dispatches "wallet-standard:app-ready" with that same API directly as
+// `detail`, so wallets that loaded before the app's listener attached can
+// still register. Both directions are wired below so load order never
+// matters.
+const STANDARD_WALLETS = new Map(); // name -> raw Wallet Standard wallet object
+
+function registerStandardWallet(wallet) {
+  if (!wallet || !wallet.name) return () => {};
+  STANDARD_WALLETS.set(wallet.name, wallet);
+  return () => STANDARD_WALLETS.delete(wallet.name);
+}
+
+function initWalletStandard() {
+  try {
+    const appReadyApi = { register: registerStandardWallet };
+    window.addEventListener("wallet-standard:register-wallet", (event) => {
+      try { event.detail?.(appReadyApi); } catch {}
+    });
+    window.dispatchEvent(new CustomEvent("wallet-standard:app-ready", { detail: appReadyApi }));
+  } catch {}
+}
+initWalletStandard();
+
+// Minimal base58 (Bitcoin/Solana alphabet) encoder — Wallet Standard
+// accounts expose publicKey as raw bytes (Uint8Array), never a base58
+// string or a @solana/web3.js PublicKey, and this page loads neither a
+// base58 library nor web3.js. Verified byte-for-byte against the `bs58`
+// package (already a project dependency, server-side) across randomized
+// and leading-zero-byte cases before use here.
+const BASE58_ALPHABET = "123456789ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz";
+function base58Encode(bytes) {
+  if (!bytes || !bytes.length) return "";
+  const digits = [0];
+  for (let i = 0; i < bytes.length; i++) {
+    let carry = bytes[i];
+    for (let j = 0; j < digits.length; j++) {
+      carry += digits[j] * 256;
+      digits[j] = carry % 58;
+      carry = Math.floor(carry / 58);
+    }
+    while (carry > 0) {
+      digits.push(carry % 58);
+      carry = Math.floor(carry / 58);
+    }
+  }
+  let zeros = 0;
+  while (zeros < bytes.length && bytes[zeros] === 0) zeros++;
+  let out = BASE58_ALPHABET[0].repeat(zeros);
+  for (let i = digits.length - 1; i >= 0; i--) out += BASE58_ALPHABET[digits[i]];
+  return out;
+}
+
+// Wraps a raw Wallet Standard wallet into the same connect()/publicKey/
+// signMessage() shape every other provider in this file already exposes,
+// so getProviderByKey()/connectWallet()/signMessage() need no branching for
+// it. Only "usable" if it has both standard:connect and solana:signMessage
+// — this flow never builds or sends a transaction, so nothing else here is
+// required (matches the page's own "signature only" security note).
+function adaptStandardWallet(wallet) {
+  if (!wallet) return null;
+  const connectFeature = wallet.features?.["standard:connect"];
+  const signMessageFeature = wallet.features?.["solana:signMessage"];
+  if (!connectFeature?.connect || !signMessageFeature?.signMessage) return null;
+
+  const currentAccount = () => wallet.accounts?.[0] || null;
+
+  return {
+    isStandardWallet: true,
+    standardWalletName: wallet.name,
+    get publicKey() {
+      const acc = currentAccount();
+      if (!acc?.publicKey) return null;
+      const address = base58Encode(acc.publicKey);
+      return { toString: () => address, toBase58: () => address };
+    },
+    async connect() {
+      const result = await connectFeature.connect();
+      const acc = result?.accounts?.[0] || currentAccount();
+      if (!acc?.publicKey) return { publicKey: null };
+      const address = base58Encode(acc.publicKey);
+      return { publicKey: { toString: () => address, toBase58: () => address } };
+    },
+    async signMessage(message) {
+      const acc = currentAccount();
+      if (!acc) throw new Error("wallet_standard_no_account");
+      const [output] = await signMessageFeature.signMessage({ account: acc, message });
+      return { signature: output.signature };
+    },
+  };
+}
+
+// First Wallet Standard wallet whose name contains `query` (case-insensitive) —
+// used to find Jupiter's extension by name rather than a hardcoded identifier,
+// since the spec has no fixed "id" field, only a human-readable `name`.
+function findStandardWalletAdapterByName(query) {
+  const needle = String(query || "").toLowerCase();
+  for (const wallet of STANDARD_WALLETS.values()) {
+    if (String(wallet.name || "").toLowerCase().includes(needle)) {
+      const adapted = adaptStandardWallet(wallet);
+      if (adapted) return adapted;
+    }
+  }
+  return null;
+}
+
+function anyStandardWalletAdapter() {
+  for (const wallet of STANDARD_WALLETS.values()) {
+    const adapted = adaptStandardWallet(wallet);
+    if (adapted) return adapted;
+  }
+  return null;
 }
 
 // ---------- Wallet detection ----------
@@ -121,7 +259,10 @@ function getSolflare() {
 function getJupiter() {
   const j = window?.jupiter;
   if (j && typeof j.connect === "function") return j;
-  return null;
+  // Jupiter's real browser extension registers via the Wallet Standard
+  // handshake above, not window.jupiter — this is the path that actually
+  // finds it on desktop (2026-07-25 fix).
+  return findStandardWalletAdapterByName("jupiter");
 }
 
 // GeoWallet exposes its Solana surface at window.geowallet.solana
@@ -137,8 +278,9 @@ function getAutoProvider() {
   const s = window?.solana;
   if (s && typeof s.connect === "function" && typeof s.signMessage === "function") return s;
 
-  // fallback to GeoWallet / solflare / phantom
-  return getGeoWallet() || getPhantom() || getSolflare() || null;
+  // fallback to GeoWallet / solflare / phantom / any Wallet-Standard wallet
+  // (Jupiter's extension and others that don't inject a legacy global)
+  return getGeoWallet() || getPhantom() || getSolflare() || anyStandardWalletAdapter() || null;
 }
 
 function getProviderByKey(key) {
@@ -156,6 +298,7 @@ function providerLabel(provider) {
   if (provider.isPhantom) return "Phantom";
   if (provider.isSolflare) return "Solflare";
   if (provider.isJupiter) return "Jupiter";
+  if (provider.isStandardWallet) return provider.standardWalletName || "Wallet";
   return "Wallet";
 }
 
@@ -362,13 +505,17 @@ function updateDetectTags() {
   setTag("tag_geowallet", !!getGeoWallet(), "Detected", "Not found");
   setTag("tag_phantom", !!getPhantom(), "Detected", "Not found");
   setTag("tag_solflare", !!getSolflare(), "Detected", "Not found");
-  setTag("tag_jupiter", true, "Handoff ready", "Handoff ready");
+  setTag("tag_jupiter", !!getJupiter(), "Detected", "Handoff ready");
   setTag("tag_auto", !!getAutoProvider(), "Recommended", "Auto detect");
 }
 
 // ---------- Flow ----------
 async function connectWallet() {
-  if (String(SELECTED_WALLET).toLowerCase() === "jupiter") {
+  // Only fall back to the copy-link mobile handoff when there's no real
+  // Jupiter provider to connect to — a Jupiter extension detected via
+  // Wallet Standard (getJupiter(), 2026-07-25) should connect normally like
+  // any other wallet, not skip straight to "copy this link" every time.
+  if (String(SELECTED_WALLET).toLowerCase() === "jupiter" && !getJupiter()) {
     openWalletBrowser("jupiter");
     return;
   }
@@ -409,7 +556,8 @@ async function getChallenge() {
     const wallet = $("wallet").value.trim();
 
     if (!session) {
-      alert("Session missing/expired. Please restart from the Discord verification link.");
+      showNoSessionBanner();
+      alert("Session missing/expired. Use the \"Verify with Discord\" button above to start a fresh session, then try again.");
       return;
     }
     if (!wallet) {
@@ -508,7 +656,8 @@ async function verifyAndSync() {
   const app = params.get("app") || "mole";
 
   if (!session) {
-    alert("Session missing/expired. Please restart from the Discord verification link.");
+    showNoSessionBanner();
+    alert("Session missing/expired. Use the \"Verify with Discord\" button above to start a fresh session, then try again.");
     return;
   }
 
@@ -556,6 +705,7 @@ function escapeHtml(s) {
 window.addEventListener("DOMContentLoaded", () => {
   syncStoredSession();
   wireProfileLinks();
+  if (!hasUsableSession()) showNoSessionBanner();
   // wallet tiles
   document.querySelectorAll(".walletTile").forEach((btn) => {
     btn.addEventListener("click", () => setSelectedWallet(btn.getAttribute("data-provider")));

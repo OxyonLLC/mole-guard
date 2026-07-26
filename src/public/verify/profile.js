@@ -360,6 +360,24 @@ function renderProfileMeta(profile = {}, holdings = {}, auth = getAuth()) {
   host.innerHTML = parts.join("");
 }
 
+// Wallet nicknames are purely local (this device only, no server round-trip)
+// — the point is helping a multi-wallet holder recognize their own wallets
+// at a glance in the list below, not a synced/shared identity field. Keyed
+// by address so it survives re-renders and works across every account this
+// browser has ever viewed (owner-only section anyway).
+const WALLET_NICKNAME_KEY = "winlew.walletNicknames";
+function loadWalletNicknames() {
+  try { return JSON.parse(localStorage.getItem(WALLET_NICKNAME_KEY) || "{}"); } catch { return {}; }
+}
+function saveWalletNickname(address, nickname) {
+  try {
+    const map = loadWalletNicknames();
+    const trimmed = String(nickname || "").trim().slice(0, 40);
+    if (trimmed) map[address] = trimmed; else delete map[address];
+    localStorage.setItem(WALLET_NICKNAME_KEY, JSON.stringify(map));
+  } catch {}
+}
+
 function renderWallets(wallets = {}) {
   const host = $("knownWallets");
   if (!host) return;
@@ -368,13 +386,39 @@ function renderWallets(wallets = {}) {
     host.innerHTML = '<div class="muted">No linked wallets were found yet.</div>';
     return;
   }
-  host.innerHTML = rows.map((row) => `
+  const nicknames = loadWalletNicknames();
+  host.innerHTML = rows.map((row) => {
+    const nickname = nicknames[row.address] || "";
+    return `
     <div class="walletCard">
-      <div class="label">${esc(String(row.kind || "wallet").replace(/_/g, " "))}</div>
+      <div class="label">${esc(String(row.kind || "wallet").replace(/_/g, " "))}${nickname ? ` • <strong>${esc(nickname)}</strong>` : ""}</div>
       <div class="walletAddr" title="${esc(row.address)}">${esc(row.address)}</div>
       <div class="muted" style="margin-top:8px;">Source: ${esc(row.source || "linked")} ${row.updatedAt ? `• updated ${esc(fmtIso(row.updatedAt))}` : ""}</div>
+      <div class="field" style="margin-top:10px;max-width:280px;">
+        <input class="walletNicknameInput" type="text" maxlength="40" placeholder="Add a nickname (this device only)" value="${esc(nickname)}" data-wallet-address="${esc(row.address)}" />
+      </div>
+      <div class="actions">
+        <button class="btn ghost walletNicknameSaveBtn" type="button" data-wallet-address="${esc(row.address)}">💾 Save nickname</button>
+      </div>
     </div>
-  `).join("");
+  `;
+  }).join("");
+
+  const commit = (address) => {
+    const input = host.querySelector(`.walletNicknameInput[data-wallet-address="${CSS.escape(address)}"]`);
+    saveWalletNickname(address, input?.value || "");
+    renderWallets(wallets);
+  };
+  host.querySelectorAll(".walletNicknameSaveBtn").forEach((btn) => {
+    btn.addEventListener("click", () => commit(btn.getAttribute("data-wallet-address")));
+  });
+  host.querySelectorAll(".walletNicknameInput").forEach((input) => {
+    input.addEventListener("keydown", (e) => {
+      if (e.key !== "Enter") return;
+      e.preventDefault();
+      commit(input.getAttribute("data-wallet-address"));
+    });
+  });
 }
 
 function renderRoles(holdings = {}, discord = {}) {

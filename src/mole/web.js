@@ -1995,7 +1995,13 @@ export async function startWeb() {
   app: appKey,
 });
 
-    const session = createSession(me.id);
+    // Same TTL as the Discord bot's own /mole verify command (commands.js) —
+    // this route is now ALSO reachable directly from a "Verify with Discord"
+    // button on /verify/ itself (see link.js), not just Discord's Linked
+    // Roles "Verification URL" callback, so both paths into this page should
+    // give the user the same session lifetime rather than this one quietly
+    // defaulting to createSession()'s much shorter 15-minute fallback.
+    const session = createSession(me.id, cfg.DISCORD_ACTIVITY_SESSION_TTL_SEC);
     const next = buildUiUrl(cfg.VERIFY_UI_URL || `${cfg.SITE_BASE_URL}/verify/`, { session, app: appKey });
 
     res.setHeader("Cache-Control", "no-store");

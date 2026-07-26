@@ -287,6 +287,14 @@
             </div>
           </div>
         </div>
+        <div id="noSessionBanner" class="note" style="display:none;border-color:rgba(241,194,125,.4);margin-top:16px;">
+          <strong>Didn't come from a Discord link?</strong> That's fine — start here instead. This opens Discord's
+          own login page, then brings you right back to this page ready to connect a wallet.
+          <div class="actions" style="margin-top:10px;">
+            <a class="btn primary" href="/linked-role/mole">🔗 Verify with Discord</a>
+          </div>
+        </div>
+
         <details id="desktopHandoff" class="handoffDetails" style="display:none;">
           <summary><span>Finish on phone if needed</span><span class="summaryHint">desktop backup</span></summary>
           <div class="muted" style="margin:10px 0 12px;line-height:1.6;">On desktop, scan the verify link with your phone if you want to finish inside a mobile wallet.</div>
@@ -414,7 +422,7 @@
         <div class="actionBox">
           <div style="font-weight:950;margin-bottom:8px;">Before you start</div>
           <ul class="muted" style="margin:0;padding-left:18px;line-height:1.7;">
-            <li>Open this page from the Discord verification link so the <code>session</code> query string is present.</li>
+            <li>Open this page from the Discord verification link so the <code>session</code> query string is present — or use <strong>Verify with Discord</strong> above if you started here directly.</li>
             <li>The signature is only proof of ownership. It is not a transaction and cannot move funds.</li>
             <li>For mobile wallets, the in-app browser is the smoothest path.</li>
             <li>Need a specific wallet? Manual wallet options are available below as a backup.</li>
