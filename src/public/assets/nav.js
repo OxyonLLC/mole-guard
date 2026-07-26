@@ -214,14 +214,29 @@
 
   const PAGE_CONFIGS = [
     {
+      // Public first-visit landing page (2026-07-26 landing/hub split) —
+      // the old single "/" homepage moved to /home/ below, unchanged.
       match: ['/'],
+      nav: NAV_SETS.home,
+      active: 'home',
+      metric: 'wallet',
+      subtitle: 'WELCOME • LEARN • BEGIN',
+      accentRgb: '214,168,102',
+      accentText: '#f0c989',
+      icon: { type: 'image', src: '/images/WinLewLogo.png', alt: 'WinLEW home icon' },
+    },
+    {
+      // Returning-user ecosystem hub — this is the ORIGINAL "/" homepage
+      // content, moved here as-is (2026-07-26). Same identity/subtitle it
+      // always had at "/".
+      match: ['/home/'],
       nav: NAV_SETS.home,
       active: 'home',
       metric: 'wallet',
       subtitle: 'BUILD • MAP • EMPOWER',
       accentRgb: '214,168,102',
       accentText: '#f0c989',
-      icon: { type: 'image', src: '/images/WinLewLogo.png', alt: 'WinLEW home icon' },
+      icon: { type: 'image', src: '/images/WinLewLogo.png', alt: 'WinLEW home hub icon' },
     },
     {
       match: ['/about/'],
@@ -521,6 +536,20 @@
       accentRgb: '214,168,102',
       accentText: '#f0c989',
       icon: { type: 'glyph', value: '🧑‍🤝‍🧑', alt: 'WinLEW who we are icon' },
+    },
+    {
+      // Deterrent page shown in place of an asset-folder's raw file listing
+      // (2026-07-26) — not a destination anyone navigates to intentionally,
+      // but still gets a correct nav identity rather than silently falling
+      // back to Home's.
+      match: ['/no-thank-you/'],
+      nav: NAV_SETS.home,
+      active: 'home',
+      metric: 'wallet',
+      subtitle: 'NOTHING TO SEE HERE',
+      accentRgb: '214,168,102',
+      accentText: '#f0c989',
+      icon: { type: 'image', src: '/images/WinLewLogo.png', alt: 'WinLEW icon' },
     },
   ];
 
