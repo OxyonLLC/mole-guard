@@ -242,7 +242,7 @@
       subtitle: 'QUIZ • LEARN • WIN',
       accentRgb: '201,105,255',
       accentText: '#e2a2ff',
-      icon: { type: 'image', src: '/mole-hub/assets/brand-avatar.png', alt: 'WinLEW quiz icon' },
+      icon: { type: 'image', src: '/images/page-icons/quiz.png', alt: 'WinLEW quiz icon' },
       arcade: true,
     },
     {
@@ -254,7 +254,7 @@
       subtitle: 'FAUCET • CLAIM • WIN',
       accentRgb: '240,176,70',
       accentText: '#ffcf7a',
-      icon: { type: 'image', src: '/mole-hub/assets/brand-avatar.png', alt: 'WinLEW faucet icon' },
+      icon: { type: 'image', src: '/images/page-icons/faucet.png', alt: 'WinLEW faucet icon' },
       arcade: true,
     },
     {
@@ -287,7 +287,7 @@
       subtitle: 'VERIFY • LINK • TRUST',
       accentRgb: '95,184,230',
       accentText: '#8ad2ff',
-      icon: { type: 'image', src: '/images/MoleGuardLogo.png', alt: 'WinLEW verify icon' },
+      icon: { type: 'image', src: '/images/page-icons/verify.png', alt: 'WinLEW verify icon' },
     },
     {
       match: ['/verify/profile.html', '/profile/'],
@@ -297,7 +297,7 @@
       subtitle: 'DASHBOARD • TRACK • GROW',
       accentRgb: '214,168,102',
       accentText: '#f0c989',
-      icon: { type: 'image', src: '/images/MoleGuardLogo.png', alt: 'WinLEW dashboard icon' },
+      icon: { type: 'image', src: '/images/page-icons/dashboard.png', alt: 'WinLEW dashboard icon' },
     },
     {
       match: ['/governance/'],
@@ -307,7 +307,7 @@
       subtitle: 'GOVERNANCE • VOTE • SHAPE',
       accentRgb: '214,168,102',
       accentText: '#f0c989',
-      icon: { type: 'glyph', value: '🗳️', alt: 'WinLEW governance icon' },
+      icon: { type: 'image', src: '/images/page-icons/governance.png', alt: 'WinLEW governance icon' },
     },
     {
       match: ['/governance/proposal/'],
@@ -317,7 +317,7 @@
       subtitle: 'PROPOSALS • REVIEW • VOTE',
       accentRgb: '214,168,102',
       accentText: '#f0c989',
-      icon: { type: 'glyph', value: '🗳️', alt: 'WinLEW proposals icon' },
+      icon: { type: 'image', src: '/images/page-icons/governance.png', alt: 'WinLEW proposals icon' },
     },
     {
       match: ['/governance/submit/'],
@@ -327,7 +327,7 @@
       subtitle: 'PROPOSALS • BUILD • SUBMIT',
       accentRgb: '214,168,102',
       accentText: '#f0c989',
-      icon: { type: 'glyph', value: '🗳️', alt: 'WinLEW proposals icon' },
+      icon: { type: 'image', src: '/images/page-icons/governance-submit.png', alt: 'WinLEW proposals icon' },
     },
     {
       match: ['/burn/'],
@@ -337,7 +337,7 @@
       subtitle: 'BURN • VERIFY • TRUST',
       accentRgb: '230,126,74',
       accentText: '#ffb489',
-      icon: { type: 'glyph', value: '🔥', alt: 'WinLEW burn icon' },
+      icon: { type: 'image', src: '/images/page-icons/burn.png', alt: 'WinLEW burn icon' },
     },
     {
       match: ['/transparency/'],
@@ -347,7 +347,7 @@
       subtitle: 'TRANSPARENCY • CHECK • TRUST',
       accentRgb: '78,205,185',
       accentText: '#8de5d5',
-      icon: { type: 'glyph', value: '🛡️', alt: 'WinLEW transparency icon' },
+      icon: { type: 'image', src: '/images/page-icons/transparency.png', alt: 'WinLEW transparency icon' },
     },
     {
       match: ['/events/'],
@@ -357,7 +357,7 @@
       subtitle: 'EVENTS • JOIN • EARN',
       accentRgb: '214,168,102',
       accentText: '#f0c989',
-      icon: { type: 'glyph', value: '🎉', alt: 'WinLEW events icon' },
+      icon: { type: 'image', src: '/images/page-icons/events.png', alt: 'WinLEW events icon' },
     },
     {
       match: ['/modules/'],
@@ -367,7 +367,7 @@
       subtitle: 'MODULES • BUILD • GROW',
       accentRgb: '214,168,102',
       accentText: '#f0c989',
-      icon: { type: 'glyph', value: '🧩', alt: 'WinLEW modules icon' },
+      icon: { type: 'image', src: '/images/page-icons/modules.png', alt: 'WinLEW modules icon' },
     },
     {
       match: [
@@ -384,7 +384,7 @@
       subtitle: 'MODULES • BUILD • GROW',
       accentRgb: '214,168,102',
       accentText: '#f0c989',
-      icon: { type: 'glyph', value: '🧩', alt: 'WinLEW modules icon' },
+      icon: { type: 'image', src: '/images/page-icons/modules.png', alt: 'WinLEW modules icon' },
     },
     {
       match: ['/roadmap/'],
@@ -394,7 +394,7 @@
       subtitle: 'ROADMAP • BUILD • ADVANCE',
       accentRgb: '214,168,102',
       accentText: '#f0c989',
-      icon: { type: 'glyph', value: '🧩', alt: 'WinLEW roadmap icon' },
+      icon: { type: 'image', src: '/images/page-icons/modules.png', alt: 'WinLEW roadmap icon' },
     },
     {
       match: ['/health/'],
@@ -404,7 +404,7 @@
       subtitle: 'HEALTH • CHECK • CONFIRM',
       accentRgb: '85,240,165',
       accentText: '#9df7c4',
-      icon: { type: 'glyph', value: '🩺', alt: 'WinLEW health icon' },
+      icon: { type: 'image', src: '/images/page-icons/health.png', alt: 'WinLEW health icon' },
     },
     {
       match: ['/whitepaper/'],
@@ -414,7 +414,7 @@
       subtitle: 'WHITEPAPER • READ • UNDERSTAND',
       accentRgb: '184,194,212',
       accentText: '#d7deea',
-      icon: { type: 'glyph', value: '📜', alt: 'WinLEW whitepaper icon' },
+      icon: { type: 'image', src: '/images/page-icons/whitepaper.png', alt: 'WinLEW whitepaper icon' },
     },
     {
       match: ['/partners/', '/sponsors/'],
@@ -424,7 +424,7 @@
       subtitle: 'SPONSORS • SUPPORT • EMPOWER',
       accentRgb: '214,168,102',
       accentText: '#f0c989',
-      icon: { type: 'glyph', value: '🤝', alt: 'WinLEW sponsors icon' },
+      icon: { type: 'image', src: '/images/page-icons/partners.png', alt: 'WinLEW sponsors icon' },
     },
     {
       match: ['/xyo/'],
@@ -444,7 +444,7 @@
       subtitle: 'BOTS • CONNECT • OPERATE',
       accentRgb: '214,168,102',
       accentText: '#f0c989',
-      icon: { type: 'image', src: '/images/WinLEW-Utility-Bot.png', alt: 'WinLEW Discord bots icon' },
+      icon: { type: 'image', src: '/images/page-icons/discord-bots.png', alt: 'WinLEW Discord bots icon' },
     },
     {
       match: ['/policies/'],
@@ -487,7 +487,7 @@
       subtitle: 'FORGE • BUILD • CREATE',
       accentRgb: '214,168,102',
       accentText: '#f0c989',
-      icon: { type: 'glyph', value: '⚒️', alt: 'WinLEW Forge icon' },
+      icon: { type: 'image', src: '/images/page-icons/winlew-forge.png', alt: 'WinLEW Forge icon' },
     },
     {
       match: ['/contribute/'],
