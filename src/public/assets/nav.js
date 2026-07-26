@@ -609,6 +609,29 @@
       ],
     },
     {
+      title: 'BEYOND WINLEW',
+      // Sister projects from the same team, not WinLEW itself — kept in
+      // their own group so "is this an official WinLEW page?" is never
+      // ambiguous. `soon: true` items have no real page yet (2026-07-26)
+      // and render as a non-clickable label with a "Soon" tag instead of a
+      // link, so this section never points at a 404. `external: true`
+      // opens in a new tab since it's a different site.
+      // CryptoSpades is NOT a confirmed WinLEW product — whether it becomes
+      // one is an open governance vote (see /governance/) — so it gets no
+      // "Beta" tag, just its plain name, `indent: true` under GeoHackers
+      // (the project it's built for) rather than its own top-level item.
+      items: [
+        { label: 'GeoWallet', path: '/wallet/', tag: 'Beta' },
+        { label: 'GeoAgora', soon: true },
+        { label: 'GeoHackers', soon: true },
+        { label: 'CryptoSpades', path: 'https://cryptospades.netlify.app/', external: true, indent: true },
+        { label: 'GeoJustice', soon: true },
+        { label: 'GeoPresence', soon: true },
+        { label: 'GeoProof', soon: true },
+        { label: 'uBlock', soon: true },
+      ],
+    },
+    {
       title: 'POLICIES',
       // The 12 individual bot Terms/Privacy docs moved to the /policies/ hub
       // (2026-07-19) so this menu stays short; only the two site-wide docs
@@ -620,6 +643,48 @@
       ],
     },
   ];
+
+  // Shared by buildGroupedPanel() (mega-menu) and buildSiteFooter() so both
+  // surfaces render `soon`/`external`/`tag`/`indent` NAV_GROUPS items
+  // identically. `soon` items have no real page yet — a <span>, not an
+  // <a>, so this section can never point at a 404.
+  function buildNavItemNode(item, { anchorClassName = '', here = null } = {}) {
+    const node = document.createElement(item.soon ? 'span' : 'a');
+    if (anchorClassName) node.className = anchorClassName;
+    if (item.indent) node.classList.add('navItemIndent');
+
+    const label = document.createElement('span');
+    label.className = 'navItemLabel';
+    label.textContent = item.label;
+    node.appendChild(label);
+
+    const tagText = item.soon ? 'Soon' : item.tag;
+    if (tagText) {
+      const tag = document.createElement('span');
+      tag.className = 'navItemTag';
+      tag.textContent = tagText;
+      node.appendChild(tag);
+    }
+
+    let isActive = false;
+    if (item.soon) {
+      node.classList.add('navItemSoon');
+      node.setAttribute('aria-disabled', 'true');
+    } else {
+      node.href = item.path;
+      if (item.external) {
+        node.target = '_blank';
+        node.rel = 'noopener noreferrer';
+      }
+      // External destinations are a different site — their pathname (e.g.
+      // "/" for a bare origin URL) must never be compared against this
+      // site's own current path, or a root-path external link falsely
+      // lights up as "active" whenever the current page is "/".
+      isActive = !item.external && here != null && normalizePath(item.path) === here;
+      if (isActive) node.classList.add('active');
+    }
+    return { node, isActive };
+  }
 
   function setNavHeight() {
     const nav = document.querySelector('.nav');
@@ -875,16 +940,10 @@
       heading.textContent = group.title;
       section.appendChild(heading);
       for (const item of group.items) {
-        const a = document.createElement('a');
-        a.className = 'pill';
-        a.href = item.path;
-        a.textContent = item.label;
-        a.setAttribute('role', 'menuitem');
-        if (!hasActiveMenuItem && normalizePath(item.path) === here) {
-          a.classList.add('active');
-          hasActiveMenuItem = true;
-        }
-        section.appendChild(a);
+        const { node, isActive } = buildNavItemNode(item, { anchorClassName: 'pill', here });
+        node.setAttribute('role', 'menuitem');
+        if (isActive && !hasActiveMenuItem) hasActiveMenuItem = true;
+        section.appendChild(node);
       }
       panel.appendChild(section);
     }
@@ -985,10 +1044,8 @@
       heading.textContent = group.title;
       col.appendChild(heading);
       for (const item of group.items) {
-        const a = document.createElement('a');
-        a.href = item.path;
-        a.textContent = item.label;
-        col.appendChild(a);
+        const { node } = buildNavItemNode(item, { anchorClassName: '' });
+        col.appendChild(node);
       }
       grid.appendChild(col);
     }
@@ -1017,6 +1074,11 @@
       // active top-level link, or every tailored-primary-row anchor would
       // light up alongside (or instead of) the page's own identity link.
       if (href.includes('#')) return;
+      // An external destination's pathname (e.g. "/" for a bare origin URL
+      // like CryptoSpades') must never be compared against this site's own
+      // current path, or a root-path external link falsely lights up as
+      // "active" whenever the current page is "/".
+      if (/^https?:\/\//i.test(href)) return;
       const linkPath = normalizePath(href);
       if (linkPath && linkPath === here) link.classList.add('active');
     });
