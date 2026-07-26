@@ -1572,7 +1572,10 @@ function normalizeTemplate(rows) {
     else if (state.cleared && state.num < 20) start(state.num + 1);
     else if (state.cleared && state.num >= 20) start(1);
     else { state.paused = false; modeEl.textContent = 'Running'; hintEl.textContent = 'Running — clear the maze, use glow-grubs for power mode, and keep the beetles in play.'; }
-    window.scrollTo({ top: 0, behavior: 'auto' });
+    // Bring the canvas into view, not the top of the whole site — scrolling
+    // to page-top here (as this used to) jumps away from the game itself
+    // whenever Start/Resume is tapped mid-session, not just on first launch.
+    canvas.scrollIntoView({ block: 'start', behavior: 'auto' });
   }
   function resetPacRun() {
     if (document.activeElement && typeof document.activeElement.blur === 'function') document.activeElement.blur();

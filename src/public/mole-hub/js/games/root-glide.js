@@ -1798,7 +1798,10 @@
       modeEl.textContent = 'Running';
       renderAll();
     }
-    window.scrollTo({ top: 0, behavior: 'auto' });
+    // Bring the canvas into view, not the top of the whole site — scrolling
+    // to page-top here (as this used to) jumps away from the game itself
+    // whenever Start/Resume is tapped mid-session, not just on first launch.
+    canvas.scrollIntoView({ block: 'start', behavior: 'auto' });
   }
 
   function continueRoundAfterReward() {
