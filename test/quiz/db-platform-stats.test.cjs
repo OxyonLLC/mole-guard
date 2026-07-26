@@ -206,67 +206,123 @@ test('getUserRank: rank agrees exactly with topUsers ordering for both test user
 // intermittently throwing ENOENT — proven while building this feature.
 const redeemUid = (label) => `__test_redeem_${label}_${Date.now()}_${Math.random().toString(16).slice(2)}__`;
 
-test('redeemQuizPoints: unauthenticated/missing user id is rejected', () => {
-  const res = redemption.redeemQuizPoints({ userId: '', amount: 10, source: 'web' });
+// Holder-only gate (2026-07-26, see src/quiz/redemption.js) — every test
+// below that needs a redemption to actually SUCCEED must inject a wallet +
+// a passing balance, since the real getLinkedWallet()/getSplBalance() would
+// otherwise either find no linked wallet for a synthetic test user, or make
+// a real Solana RPC call. Tests exercising a REJECTION path (bad input,
+// insufficient points, no wallet, zero balance, RPC failure) either don't
+// need an override or deliberately pass one that fails, per the same
+// dependency-injection pattern already used by
+// src/mole/contributions.js's confirmContribution() tests.
+const HOLDER_OK = {
+  resolveLinkedWallet: () => ({ address: 'Test1WalletAddressXXXXXXXXXXXXXXXXXXXXXXXXX', source: 'test' }),
+  getBalance: async () => 1000,
+};
+
+test('redeemQuizPoints: unauthenticated/missing user id is rejected', async () => {
+  const res = await redemption.redeemQuizPoints({ userId: '', amount: 10, source: 'web' });
   assert.equal(res.ok, false);
 });
 
-test('redeemQuizPoints: invalid source is rejected (only discord/web are valid callers)', () => {
+test('redeemQuizPoints: invalid source is rejected (only discord/web are valid callers)', async () => {
   const user = redeemUid('badsource');
   db.addPoints(user, 500);
-  const res = redemption.redeemQuizPoints({ userId: user, amount: 10, source: 'mobile-app' });
+  const res = await redemption.redeemQuizPoints({ userId: user, amount: 10, source: 'mobile-app' });
   assert.equal(res.ok, false);
   assert.match(res.error, /source/i);
 });
 
-test('redeemQuizPoints: insufficient points is rejected with the same message Discord has always shown', () => {
+test('redeemQuizPoints: insufficient points is rejected with the same message Discord has always shown', async () => {
   const user = redeemUid('poor');
-  const res = redemption.redeemQuizPoints({ userId: user, amount: 50, source: 'web' });
+  const res = await redemption.redeemQuizPoints({ userId: user, amount: 50, source: 'web' });
   assert.equal(res.ok, false);
   assert.equal(res.error, 'Not enough points.');
 });
 
-test('redeemQuizPoints: zero or negative amount is rejected', () => {
+test('redeemQuizPoints: zero or negative amount is rejected', async () => {
   const user = redeemUid('zero');
   db.addPoints(user, 500);
-  assert.equal(redemption.redeemQuizPoints({ userId: user, amount: 0, source: 'web' }).ok, false);
-  assert.equal(redemption.redeemQuizPoints({ userId: user, amount: -10, source: 'web' }).ok, false);
+  assert.equal((await redemption.redeemQuizPoints({ userId: user, amount: 0, source: 'web' })).ok, false);
+  assert.equal((await redemption.redeemQuizPoints({ userId: user, amount: -10, source: 'web' })).ok, false);
 });
 
-test('redeemQuizPoints: non-integer / malformed amount is rejected (NaN, string, float)', () => {
+test('redeemQuizPoints: non-integer / malformed amount is rejected (NaN, string, float)', async () => {
   const user = redeemUid('malformed');
   db.addPoints(user, 500);
-  assert.equal(redemption.redeemQuizPoints({ userId: user, amount: NaN, source: 'web' }).ok, false);
-  assert.equal(redemption.redeemQuizPoints({ userId: user, amount: 'lots', source: 'web' }).ok, false);
-  assert.equal(redemption.redeemQuizPoints({ userId: user, amount: 10.5, source: 'web' }).ok, false);
+  assert.equal((await redemption.redeemQuizPoints({ userId: user, amount: NaN, source: 'web' })).ok, false);
+  assert.equal((await redemption.redeemQuizPoints({ userId: user, amount: 'lots', source: 'web' })).ok, false);
+  assert.equal((await redemption.redeemQuizPoints({ userId: user, amount: 10.5, source: 'web' })).ok, false);
 });
 
-test('redeemQuizPoints: a brand-new user (never played, malformed/empty stored data) fails safely, not with a crash', () => {
+test('redeemQuizPoints: a brand-new user (never played, malformed/empty stored data) fails safely, not with a crash', async () => {
   const user = redeemUid('never-played');
-  const res = redemption.redeemQuizPoints({ userId: user, amount: 1, source: 'web' });
+  const res = await redemption.redeemQuizPoints({ userId: user, amount: 1, source: 'web' });
   assert.equal(res.ok, false);
   assert.equal(res.error, 'Not enough points.');
 });
 
-test('redeemQuizPoints: exact-minimum request (1 point) succeeds when eligible — no invented minimum beyond positive integer', () => {
+test('redeemQuizPoints: enough points but no linked wallet is rejected (holder-only gate, points are never deducted)', async () => {
+  const user = redeemUid('no-wallet');
+  db.addPoints(user, 100);
+  const before = db.getUser(user);
+  const res = await redemption.redeemQuizPoints({ userId: user, amount: 50, source: 'web' });
+  assert.equal(res.ok, false);
+  assert.match(res.error, /link a wallet/i);
+  const after = db.getUser(user);
+  assert.equal(after.unpaidPoints, before.unpaidPoints, 'a rejected redemption must never deduct points');
+});
+
+test('redeemQuizPoints: linked wallet with zero WinLEW balance is rejected (holder-only gate, points are never deducted)', async () => {
+  const user = redeemUid('zero-balance');
+  db.addPoints(user, 100);
+  const before = db.getUser(user);
+  const res = await redemption.redeemQuizPoints({
+    userId: user,
+    amount: 50,
+    source: 'web',
+    resolveLinkedWallet: () => ({ address: 'Test2WalletAddressXXXXXXXXXXXXXXXXXXXXXXXXX', source: 'test' }),
+    getBalance: async () => 0,
+  });
+  assert.equal(res.ok, false);
+  assert.match(res.error, /holder-only/i);
+  const after = db.getUser(user);
+  assert.equal(after.unpaidPoints, before.unpaidPoints, 'a rejected redemption must never deduct points');
+});
+
+test('redeemQuizPoints: a balance-check RPC failure fails closed (rejected, not treated as eligible)', async () => {
+  const user = redeemUid('rpc-fail');
+  db.addPoints(user, 100);
+  const res = await redemption.redeemQuizPoints({
+    userId: user,
+    amount: 50,
+    source: 'web',
+    resolveLinkedWallet: () => ({ address: 'Test3WalletAddressXXXXXXXXXXXXXXXXXXXXXXXXX', source: 'test' }),
+    getBalance: async () => { throw new Error('rpc_timeout'); },
+  });
+  assert.equal(res.ok, false);
+});
+
+test('redeemQuizPoints: exact-minimum request (1 point) succeeds when eligible — no invented minimum beyond positive integer', async () => {
   const user = redeemUid('exact-one');
   db.addPoints(user, 5);
-  const res = redemption.redeemQuizPoints({ userId: user, amount: 1, source: 'web' });
+  const res = await redemption.redeemQuizPoints({ userId: user, amount: 1, source: 'web', ...HOLDER_OK });
   assert.equal(res.ok, true);
   assert.equal(res.amount, 1);
 });
 
-test('redeemQuizPoints: successful web redemption deducts points once, creates one pending record, tags requestSource', () => {
+test('redeemQuizPoints: successful web redemption deducts points once, creates one pending record, tags requestSource', async () => {
   const user = redeemUid('success');
   db.addPoints(user, 300);
   const before1 = db.getUser(user);
-  const res = redemption.redeemQuizPoints({ userId: user, amount: 200, source: 'web' });
+  const res = await redemption.redeemQuizPoints({ userId: user, amount: 200, source: 'web', ...HOLDER_OK });
   assert.equal(res.ok, true);
   assert.equal(res.amount, 200);
   assert.equal(res.estimatedWinlew, db.estimateWinlewForPoints(200));
   assert.equal(res.redemption.status, 'pending');
   assert.equal(res.redemption.kind, 'user_redeem');
   assert.equal(res.redemption.requestSource, 'web');
+  assert.equal(res.linkedWallet.address, HOLDER_OK.resolveLinkedWallet().address);
 
   const after1 = db.getUser(user);
   assert.equal(after1.unpaidPoints, before1.unpaidPoints - 200, 'points deducted exactly once');
@@ -276,19 +332,19 @@ test('redeemQuizPoints: successful web redemption deducts points once, creates o
   assert.equal(redeemRows.length, 1, 'no double record created');
 });
 
-test('redeemQuizPoints: successful discord-sourced redemption tags requestSource=discord (Discord command now calls the same service)', () => {
+test('redeemQuizPoints: successful discord-sourced redemption tags requestSource=discord (Discord command now calls the same service)', async () => {
   const user = redeemUid('discord-source');
   db.addPoints(user, 300);
-  const res = redemption.redeemQuizPoints({ userId: user, amount: 100, source: 'discord' });
+  const res = await redemption.redeemQuizPoints({ userId: user, amount: 100, source: 'discord', ...HOLDER_OK });
   assert.equal(res.ok, true);
   assert.equal(res.redemption.requestSource, 'discord');
 });
 
-test('redeemQuizPoints: two legitimate redemptions covering the full balance both succeed as distinct records (matches existing Discord semantics — no artificial single-pending-per-user lock)', () => {
+test('redeemQuizPoints: two legitimate redemptions covering the full balance both succeed as distinct records (matches existing Discord semantics — no artificial single-pending-per-user lock)', async () => {
   const user = redeemUid('two-legit');
   db.addPoints(user, 200);
-  const first = redemption.redeemQuizPoints({ userId: user, amount: 100, source: 'web' });
-  const second = redemption.redeemQuizPoints({ userId: user, amount: 100, source: 'web' });
+  const first = await redemption.redeemQuizPoints({ userId: user, amount: 100, source: 'web', ...HOLDER_OK });
+  const second = await redemption.redeemQuizPoints({ userId: user, amount: 100, source: 'web', ...HOLDER_OK });
   assert.equal(first.ok, true);
   assert.equal(second.ok, true);
   assert.notEqual(first.redemption.id, second.redemption.id);
@@ -296,11 +352,11 @@ test('redeemQuizPoints: two legitimate redemptions covering the full balance bot
   assert.equal(after1.unpaidPoints, 0);
 });
 
-test('redeemQuizPoints: duplicate submission beyond the real balance — the second one is rejected, at most one redemption wins', () => {
+test('redeemQuizPoints: duplicate submission beyond the real balance — the second one is rejected, at most one redemption wins', async () => {
   const user = redeemUid('dup-reject');
   db.addPoints(user, 100);
-  const first = redemption.redeemQuizPoints({ userId: user, amount: 100, source: 'web' });
-  const second = redemption.redeemQuizPoints({ userId: user, amount: 100, source: 'web' });
+  const first = await redemption.redeemQuizPoints({ userId: user, amount: 100, source: 'web', ...HOLDER_OK });
+  const second = await redemption.redeemQuizPoints({ userId: user, amount: 100, source: 'web', ...HOLDER_OK });
   assert.equal(first.ok, true);
   assert.equal(second.ok, false);
   assert.equal(second.error, 'Not enough points.');
@@ -310,8 +366,8 @@ test('redeemQuizPoints: simultaneous web + Discord requests racing for the same 
   const user = redeemUid('race');
   db.addPoints(user, 100);
   const [webResult, discordResult] = await Promise.all([
-    Promise.resolve().then(() => redemption.redeemQuizPoints({ userId: user, amount: 100, source: 'web' })),
-    Promise.resolve().then(() => redemption.redeemQuizPoints({ userId: user, amount: 100, source: 'discord' })),
+    redemption.redeemQuizPoints({ userId: user, amount: 100, source: 'web', ...HOLDER_OK }),
+    redemption.redeemQuizPoints({ userId: user, amount: 100, source: 'discord', ...HOLDER_OK }),
   ]);
   const oks = [webResult, discordResult].filter((r) => r.ok);
   assert.equal(oks.length, 1, 'exactly one of the two simultaneous redemptions must succeed');
@@ -319,29 +375,21 @@ test('redeemQuizPoints: simultaneous web + Discord requests racing for the same 
   assert.equal(after1.unpaidPoints, 0, 'balance must reflect only the one winning redemption');
 });
 
-test('redeemQuizPoints: redemption never touches lifetimePoints (only unpaid/redeemable points move)', () => {
+test('redeemQuizPoints: redemption never touches lifetimePoints (only unpaid/redeemable points move)', async () => {
   const user = redeemUid('lifetime-stable');
   db.addPoints(user, 300);
   const before1 = db.getUser(user);
-  redemption.redeemQuizPoints({ userId: user, amount: 150, source: 'web' });
+  await redemption.redeemQuizPoints({ userId: user, amount: 150, source: 'web', ...HOLDER_OK });
   const after1 = db.getUser(user);
   assert.equal(after1.lifetimePoints, before1.lifetimePoints, 'lifetime points must be unaffected by redemption');
 });
 
-test('redeemQuizPoints: response never includes any secret material (keypair, token, private key fields)', () => {
+test('redeemQuizPoints: response never includes any secret material (keypair, token, private key fields)', async () => {
   const user = redeemUid('no-secrets');
   db.addPoints(user, 100);
-  const res = redemption.redeemQuizPoints({ userId: user, amount: 50, source: 'web' });
+  const res = await redemption.redeemQuizPoints({ userId: user, amount: 50, source: 'web', ...HOLDER_OK });
   const serialized = JSON.stringify(res).toLowerCase();
   assert.doesNotMatch(serialized, /privatekey|secretkey|seedphrase|keypair|discord_token|bottoken/);
-});
-
-test('redeemQuizPoints: linkedWallet preview is null (not a crash) for a user with no linked wallet anywhere', () => {
-  const user = redeemUid('no-wallet');
-  db.addPoints(user, 100);
-  const res = redemption.redeemQuizPoints({ userId: user, amount: 50, source: 'web' });
-  assert.equal(res.ok, true);
-  assert.equal(res.linkedWallet, null);
 });
 
 // switchCycleCadence (2026-07-18 quarterly->monthly cycle-cadence switch) —

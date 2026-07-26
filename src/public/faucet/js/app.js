@@ -59,6 +59,23 @@ function startCountdown(targetMs, onTick) {
   countdownTimer = setInterval(tick, 1000);
 }
 
+// ── Buy WinLEW (holder-only gate, 2026-07-26) ───────────────────────────────
+// Same mint + platforms already used site-wide (src/public/index.html,
+// src/public/home/index.html) — shown whenever eligibility fails specifically
+// because the wallet doesn't hold enough WinLEW, so there's always a real
+// next step, not just a rejection.
+const WINLEW_MINT = 'DnrcdQVH7fdbmm4EyD7LjT9mNNozF5HuWMeKcpvjpump';
+function buyWinlewLinksHtml() {
+  const links = [
+    ['🏁 pump.fun', `https://pump.fun/coin/${WINLEW_MINT}`],
+    ['🔁 Swap on pump.fun', `https://swap.pump.fun/?input=So11111111111111111111111111111111111111112&output=${WINLEW_MINT}`],
+    ['🔁 Swap on Raydium', `https://raydium.io/swap/?inputMint=sol&outputMint=${WINLEW_MINT}`],
+  ];
+  const buttons = links.map(([label, url]) => `<a class="btn" href="${url}" target="_blank" rel="noreferrer noopener">${label}</a>`).join(' ');
+  return `<div class="fine muted" style="margin-top:10px;">Buy on whichever platform you prefer — always double-check the mint (<code>${WINLEW_MINT}</code>) before swapping.</div>
+    <div style="margin-top:8px;display:flex;gap:8px;flex-wrap:wrap;">${buttons}</div>`;
+}
+
 // ── Claim state rendering ────────────────────────────────────────────────────
 const REASON_COPY = {
   not_enabled: () => '🚧 <span class="warn">The faucet is temporarily disabled.</span> Please check back later.',
@@ -165,7 +182,7 @@ async function loadStatus() {
   if (reason === 'below_holder_minimum') {
     renderClaimState({
       state: 'error',
-      html: `❌ <span class="bad">Holder-only faucet.</span> Your wallet must hold at least ${escapeHtml(String(data.faucet?.minimumHolderBalance))} ${escapeHtml(data.faucet?.tokenSymbol || '')}. Current balance: ${escapeHtml(String(data.eligibility?.currentBalance ?? 0))}.`,
+      html: `❌ <span class="bad">Holder-only faucet.</span> Your wallet must hold at least ${escapeHtml(String(data.faucet?.minimumHolderBalance))} ${escapeHtml(data.faucet?.tokenSymbol || '')}. Current balance: ${escapeHtml(String(data.eligibility?.currentBalance ?? 0))}.${buyWinlewLinksHtml()}`,
       buttonEnabled: false,
     });
     return;

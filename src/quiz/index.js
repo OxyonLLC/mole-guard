@@ -23,7 +23,8 @@ const {
 const { getPool } = require('./questions');
 const { getSponsorPool } = require('./sponsor');
 const db = require('./db');
-const { redeemQuizPoints } = require('./redemption');
+const { redeemQuizPoints, REDEMPTION_REASONS } = require('./redemption');
+const { buildBuyWinlewButtonsRow, BUY_WINLEW_NOTE } = require('./buyWinlewLinks');
 const recentHistory = require('./recent-history');
 const { resolvePayoutConfig, payoutModeLabel } = require('./payout-config');
 const { commandInventory: quizCommandInventory } = require('./command-data.cjs');
@@ -700,9 +701,19 @@ async markredeempaid(interaction) {
 
   async redeem(interaction) {
     const amount = interaction.options.getInteger('amount');
-    const res = redeemQuizPoints({ userId: interaction.user.id, amount, source: 'discord' });
+    const res = await redeemQuizPoints({ userId: interaction.user.id, amount, source: 'discord' });
     if (!res.ok) {
-      return interaction.reply({ content: res.error, ephemeral: true });
+      // Holder-only gate (2026-07-26): NO_WALLET and ZERO_BALANCE both mean
+      // "you need to hold real WinLEW to redeem" — show exactly how, on
+      // whichever platform they'd rather use, instead of a bare rejection.
+      if (res.code === REDEMPTION_REASONS.NO_WALLET || res.code === REDEMPTION_REASONS.ZERO_BALANCE) {
+        return interaction.reply({
+          content: `❌ ${res.error}\n\nWinLEW redemption is holder-only. ${BUY_WINLEW_NOTE}`,
+          components: [buildBuyWinlewButtonsRow({ ActionRowBuilder, ButtonBuilder, ButtonStyle })],
+          ephemeral: true,
+        });
+      }
+      return interaction.reply({ content: `❌ ${res.error}`, ephemeral: true });
     }
 
     return interaction.reply(`✅ Redemption request created for **${res.amount}** points (**${res.estimatedWinlew} WinLEW** at the current rate).`);

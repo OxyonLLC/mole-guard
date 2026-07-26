@@ -3661,12 +3661,16 @@ app.post("/api/profile/update", simpleRateLimit({ windowMs: 10_000, max: 30 }), 
   // that worker changed. Session-authenticated only: identity comes from
   // getSession()'s discordUserId, never from a client-supplied wallet/user
   // id, so public-profile mode (no session) cannot reach this route.
-  app.post("/api/quiz/redeem", simpleRateLimit({ windowMs: 15_000, max: 8 }), (req, res) => {
+  app.post("/api/quiz/redeem", simpleRateLimit({ windowMs: 15_000, max: 8 }), async (req, res) => {
     const s = getSession(String(req.body?.session || ""));
     if (!s) return res.status(401).json({ error: "session_expired" });
     try {
-      const result = redeemQuizPoints({ userId: s.discordUserId, amount: req.body?.amount, source: "web" });
-      if (!result.ok) return res.status(400).json({ error: result.error });
+      const result = await redeemQuizPoints({ userId: s.discordUserId, amount: req.body?.amount, source: "web" });
+      // `code` (added 2026-07-26 alongside the holder-only gate) lets the
+      // frontend distinguish "you need to buy WinLEW" from every other
+      // rejection reason, instead of string-matching the human-readable
+      // `error` text.
+      if (!result.ok) return res.status(400).json({ error: result.error, code: result.code });
       return res.json(result);
     } catch (error) {
       return res.status(500).json({ error: error?.message || "quiz_redeem_failed" });
