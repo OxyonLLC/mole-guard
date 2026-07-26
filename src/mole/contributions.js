@@ -49,8 +49,8 @@ export const CONTRIBUTION_CAUSES = {
 // review-queue mechanics as the third-party rows, but the self-reported
 // value is a transaction signature, not a contract/lock address — see
 // EXTERNAL_VERIFIED_CONTRIBUTIONS below for where a verified one of these
-// ends up. Exactly how "WinLEW's #1 Holder"'s 50M burn transfer (2026-07-25)
-// was found and added, generalized so a maintainer doesn't have to
+// ends up. Exactly how millerknoll's 50M burn transfer (2026-07-25) was
+// found and added, generalized so a maintainer doesn't have to
 // hand-discover the next one.
 export const EXTERNAL_CONTRIBUTION_LINKS = {
   jupiterLock: { label: "Jupiter Lock", platform: "Jupiter", type: "lock", url: "https://lock.jup.ag/create", icon: "🔒" },
@@ -86,7 +86,7 @@ export const EXTERNAL_VERIFIED_CONTRIBUTIONS = [
     id: "external-2026-07-25-holder-burn",
     cause: "burn",
     amount: 50000000,
-    name: "WinLEW's #1 Holder",
+    name: "millerknoll",
     wallet: "D8oJSdqoYk6heQsf36217mDm3Yf95umjnXaJiLYA5ZEz",
     signature: "4iBFXv2NJvy6ejznafRngZgyz3L5ZbY1kpnqHUVTY28JkeHKoKidM4og36jsLmEMdietLsnzfmkUA9EPk2nCSfw4",
     explorerUrl: "https://solscan.io/tx/4iBFXv2NJvy6ejznafRngZgyz3L5ZbY1kpnqHUVTY28JkeHKoKidM4og36jsLmEMdietLsnzfmkUA9EPk2nCSfw4",
@@ -94,6 +94,22 @@ export const EXTERNAL_VERIFIED_CONTRIBUTIONS = [
     // Same tx as burnEvents.js's matching entry: raises this Clout total, but
     // — exactly as on /burn/ — does NOT mean the tokens have been burned yet,
     // only that they were voluntarily sent to the burn wallet.
+  },
+  {
+    id: "external-2026-07-25-lewsales-xfaucet-to-faucet",
+    cause: "faucet",
+    amount: 2000000,
+    name: "LewSales",
+    wallet: "GFxz42bib3o6kxmPgK95fMtBxRk16yaTvt5UBwC7EhAp",
+    signature: "5pqvuyfshha5w7pxvj58X35hGnqTkXTgZacqgFcp54kiHww5KnAiL6QFZ4w4iv7RKjnVhth8oH3wLyTcDkXbwDZ8",
+    explorerUrl: "https://solscan.io/tx/5pqvuyfshha5w7pxvj58X35hGnqTkXTgZacqgFcp54kiHww5KnAiL6QFZ4w4iv7RKjnVhth8oH3wLyTcDkXbwDZ8",
+    contributedAt: "2026-07-25T05:50:56.000Z",
+    // A direct transfer from the X Faucet Reserve (GFxz42...EhAp, "Winlew.sol",
+    // owned by the same person as the Dev wallet) into the Discord & Web
+    // Faucet Reserve — a genuine spl-token transferChecked instruction for
+    // exactly 2,000,000.000000 WinLEW, independently verified on-chain. Not
+    // built through /contribute/'s own flow, so recorded here the same way
+    // as the millerknoll entry above.
   },
 ];
 
