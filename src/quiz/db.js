@@ -229,6 +229,29 @@ function addCyclePoints(db, userId, cycleId, amount) {
   db.users[userId].cycles[cycleId] = Number(db.users[userId].cycles[cycleId] || 0) + amount;
 }
 
+// Manual redemption pays out of the same points pool that closeCycle() later
+// pays from (via user.cycles[cycleId]), so without this, a user who redeems
+// early gets paid again in full when their cycle closes. Draws down OPEN
+// (not yet closed) cycle balances, oldest-earned first (object key order,
+// since addCyclePoints only ever appends), so closeCycle() only ever pays
+// whatever's left over after any early manual redemptions. Closed cycles'
+// records are never touched — they're historical and closeCycle() already
+// refuses to re-process them.
+function drawDownOpenCyclePoints(db, userId, amount) {
+  const closedIds = new Set((db.meta.closedCycles || []).map((c) => c.id));
+  const cycles = db.users[userId].cycles || {};
+  let remaining = amount;
+  for (const id of Object.keys(cycles)) {
+    if (remaining <= 0) break;
+    if (closedIds.has(id)) continue;
+    const bal = Number(cycles[id] || 0);
+    if (bal <= 0) continue;
+    const draw = Math.min(bal, remaining);
+    cycles[id] = bal - draw;
+    remaining -= draw;
+  }
+}
+
 function sumPaidRedemptionPoints(db, userId, kind = null, cycleId = null) {
   return (db.redemptions || [])
     .filter((row) => {
@@ -623,6 +646,7 @@ function redeemPoints(userId, amount, requestSource = null) {
 
     db.users[userId].points -= amount;
     db.users[userId].redeemed += amount;
+    drawDownOpenCyclePoints(db, userId, amount);
 
     const rec = buildRedemptionBase({ userId, amount, kind: 'user_redeem', requestSource });
     db.redemptions.push(rec);

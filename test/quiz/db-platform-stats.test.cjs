@@ -408,6 +408,56 @@ test('redeemQuizPoints: response never includes any secret material (keypair, to
 const TEST_PREFIX = 'ZQ'; // not a real cycle-scheme prefix ever used in production
 const CADENCE_TEST_USER = `__test_cadence_${Date.now()}_${Math.random().toString(16).slice(2)}__`;
 
+// Regression coverage for a real double-payout bug found in production data
+// (2026-07-26): closeCycle() pays out user.cycles[cycleId] directly, and
+// redeemPoints() used to only decrement user.points/redeemed — never
+// user.cycles[cycleId] — so a user who manually /redeem'd early was paid
+// again in full when their cycle later closed. Deliberately does NOT call
+// closeCycle() or switchCycleCadence() itself, so it can never race the
+// switchCycleCadence block below over what "the current cycle" is.
+describe('redeemPoints — must draw down the open cycle ledger so a later cycle close cannot pay the same points twice', () => {
+  test('a full manual redemption drains the open cycle balance to zero', () => {
+    const user = `__test_drawdown_full_${Date.now()}_${Math.random().toString(16).slice(2)}__`;
+    db.addPoints(user, 500);
+    const cycleId = db.getCurrentCycle().id;
+    assert.equal(db.getUserCyclePoints(user, cycleId), 500);
+
+    const result = db.redeemPoints(user, 500);
+    assert.equal(result.ok, true, JSON.stringify(result));
+
+    assert.equal(
+      db.getUserCyclePoints(user, cycleId),
+      0,
+      'the open cycle balance must be drawn down by the redeemed amount, or a later cycle close would pay it again in full'
+    );
+  });
+
+  test('a partial manual redemption only drains what was actually redeemed', () => {
+    const user = `__test_drawdown_partial_${Date.now()}_${Math.random().toString(16).slice(2)}__`;
+    db.addPoints(user, 300);
+    const cycleId = db.getCurrentCycle().id;
+
+    const result = db.redeemPoints(user, 120);
+    assert.equal(result.ok, true, JSON.stringify(result));
+
+    assert.equal(
+      db.getUserCyclePoints(user, cycleId),
+      180,
+      'only the redeemed 120 should be drawn down, leaving the true remainder still owed at cycle close'
+    );
+  });
+
+  test('redeeming more than the current cycle holds still succeeds and never drives the cycle balance negative', () => {
+    const user = `__test_drawdown_overdraw_${Date.now()}_${Math.random().toString(16).slice(2)}__`;
+    db.addPoints(user, 50); // lifetime/points balance can exceed any single open cycle's contribution
+    const cycleId = db.getCurrentCycle().id;
+
+    const result = db.redeemPoints(user, 50);
+    assert.equal(result.ok, true, JSON.stringify(result));
+    assert.equal(db.getUserCyclePoints(user, cycleId), 0);
+  });
+});
+
 describe('switchCycleCadence — input validation (no db mutation)', () => {
   test('rejects a non-positive lengthDays', () => {
     const before2 = db.getCurrentCycle();
