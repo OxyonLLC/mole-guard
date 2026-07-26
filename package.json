@@ -1,6 +1,6 @@
 {
   "name": "the-mole-guard",
-  "version": "3.3.3",
+  "version": "3.3.4",
   "private": true,
   "type": "module",
   "description": "The Mole Guard — Linked Roles + WinLEW mainnet verification + Watchdog heartbeat",
