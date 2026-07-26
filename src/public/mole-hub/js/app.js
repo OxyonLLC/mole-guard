@@ -89,7 +89,7 @@ const catalogGames = [
     title: 'Pac-Mole',
     launch: 'pacmole',
     platform: 'web',
-    subtitle: 'Mobile / Arcade Maze',
+    subtitle: 'Web / Arcade Maze',
     description: 'Flow-loop maze rebuild with fewer dead ends, less rim repetition, smoother enemy pressure, rotating beetle dens, and useful Burrow routes.',
     stats: [['Difficulty', '2/5'], ['Levels', '20'], ['Payout', '10–420 LEW']],
     tags: ['web', 'popular', 'live'],
@@ -144,10 +144,11 @@ const catalogGames = [
     tags: ['mobile', 'new', 'live'],
     status: 'live',
     featuredOrder: 3,
-    // Cache-busted (2026-07-19 rebrand) — the filename itself never changes,
-    // so a browser that already cached the old flat-colored-squares art
-    // would otherwise keep serving it indefinitely after this update.
-    thumb: './assets/grubdrop-card.png?v=2026-07-19-rebrand2',
+    // Cache-busted (2026-07-25: real illustrated art, replacing the
+    // hand-drawn SVG-rendered thumbnail) — the filename itself never
+    // changes, so a browser that already cached the old art would
+    // otherwise keep serving it indefinitely after this update.
+    thumb: './assets/grubdrop-card.png?v=2026-07-25-realart',
     badge: 'NEW',
     pill: 'Puzzle lane',
     shareText: 'Grub Drop is the WinLEW mole-themed tap puzzle — pop grub clumps, chain combos, and bank a reward box.',
