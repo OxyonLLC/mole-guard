@@ -56,6 +56,8 @@
     .btn.ghost{background:rgba(0,0,0,.18)}
     .hero{display:grid;grid-template-columns:1.06fr .94fr;gap:16px;padding-top:18px}
     @media (max-width: 980px){.hero{grid-template-columns:1fr}}
+    .pageBanner{grid-column:1 / -1;border-radius:20px;overflow:hidden;border:1px solid rgba(255,255,255,.12)}
+    .pageBanner img{display:block;width:100%;height:auto}
     .card{background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);box-shadow:var(--shadow);overflow:hidden;position:relative}
     .card::before{content:"";position:absolute;inset:-2px;pointer-events:none;opacity:.8;background:radial-gradient(740px 230px at 20% 0%, rgba(214,168,102,.18), transparent 55%),radial-gradient(700px 230px at 82% 0%, rgba(125,88,55,.18), transparent 55%);filter:blur(18px)}
     .card > *{position:relative}
@@ -126,6 +128,7 @@
 
   <div class="wrap">
     <section class="hero">
+      <div class="pageBanner"><img src="/images/page-headers/winlew-forge.png" alt="WinLEW Forge — tools, resources, and utilities for builders" loading="lazy" /></div>
       <div class="card heroLeft">
         <div class="kicker">🛠️ Internal studio dashboard • Multi-AI routing • WinLEW game systems</div>
         <h1>The $WinLEW Forge.</h1>

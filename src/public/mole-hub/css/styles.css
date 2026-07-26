@@ -551,6 +551,15 @@ body::after{
 .games-banner img{
   display:block;width:100%;height:auto;
 }
+/* Generic top-of-page banner — same treatment as .games-banner, shared
+   here since this stylesheet is loaded by both Mole Hub and Quiz. */
+.hub-banner{
+  border-radius:24px;overflow:hidden;border:1px solid rgba(255,255,255,.14);
+  margin-bottom:20px;
+}
+.hub-banner img{
+  display:block;width:100%;height:auto;
+}
 .catalog-thumb-wrap{position:relative;min-height:272px}
 .catalog-thumb{
   width:100%;height:100%;object-fit:cover;border-radius:20px;

@@ -68,6 +68,8 @@
       display:grid;grid-template-columns:1.05fr .95fr;gap:16px;padding-top:18px;
     }
     @media (max-width: 980px){.grid{grid-template-columns:1fr}}
+    .pageBanner{border-radius:20px;overflow:hidden;border:1px solid var(--line);margin-top:14px}
+    .pageBanner img{display:block;width:100%;height:auto}
     .card{
       background:var(--panel);
       border:1px solid var(--line);
@@ -242,6 +244,7 @@
   </div>
 
   <div class="wrap">
+    <div class="pageBanner"><img src="/images/page-headers/verify.png" alt="Verify Wallet — verify your wallet to unlock all features" loading="lazy" /></div>
     <section class="grid">
       <div class="card heroCopy">
         <div class="kicker">🪵 Dirt theme • linked roles • wallet handoff</div>

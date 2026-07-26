@@ -102,6 +102,8 @@
     .field textarea{min-height:120px;resize:vertical}
     .actions{display:flex;gap:10px;flex-wrap:wrap;margin-top:14px}
     .help{padding:12px 14px;border:1px dashed rgba(255,255,255,.12);border-radius:14px;background:rgba(0,0,0,.14);color:var(--muted);line-height:1.6}
+    .dashboardBanner{border-radius:20px;overflow:hidden;border:1px solid var(--line);margin-bottom:14px}
+    .dashboardBanner img{display:block;width:100%;height:auto}
     .walletGrid{display:grid;grid-template-columns:1fr 1fr;gap:12px}
     @media (max-width:720px){.walletGrid{grid-template-columns:1fr}}
     .walletCard,.miniCard{padding:16px;border:1px solid var(--line);border-radius:18px;background:rgba(0,0,0,.18)}
@@ -176,6 +178,7 @@
   <div class="wrap">
     <section class="hero">
       <div class="card panel" id="overviewCard">
+        <div class="dashboardBanner"><img src="/images/page-headers/dashboard.png" alt="Dashboard — track your activity, rewards, and progress" loading="lazy" /></div>
         <div class="kicker">🪵 verify-linked • faucet • quiz • reward history</div>
         <div class="profileHead">
           <img id="avatar" class="avatar" alt="Profile avatar" />
