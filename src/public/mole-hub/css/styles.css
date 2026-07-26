@@ -540,6 +540,17 @@ body::after{
   .catalog-card{grid-template-columns:170px minmax(0,1fr)}
 }
 .catalog-card.hidden-by-filter{display:none!important}
+/* Decorative banner above the games grid — scoped to Mole Hub's own design
+   system (not premium.css's .wlHeroBanner: this page deliberately doesn't
+   load premium.css, per its own "arcade identity" split from the
+   transparency/governance family of pages). */
+.games-banner{
+  border-radius:24px;overflow:hidden;border:1px solid rgba(255,255,255,.14);
+  margin-bottom:20px;
+}
+.games-banner img{
+  display:block;width:100%;height:auto;
+}
 .catalog-thumb-wrap{position:relative;min-height:272px}
 .catalog-thumb{
   width:100%;height:100%;object-fit:cover;border-radius:20px;

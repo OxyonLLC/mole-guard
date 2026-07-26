@@ -15,6 +15,21 @@
   display:grid;grid-template-columns:1.15fr .85fr;gap:20px;
   align-items:stretch;margin:4px 0 22px;
 }
+/* Full-width illustrated banner, spanning both .wlHero columns — a sibling
+   of .wlHeroMain/.wlHeroSide, not a replacement. .wlHeroSide already holds
+   each page's own live stats (e.g. Burn's "Verified progress" grid), so the
+   banner gets its own row above rather than displacing that. Optional: a
+   page only gets one when it has a real image to show — omitting this
+   element leaves .wlHero exactly as it was before. */
+.wlHeroBanner{
+  grid-column:1 / -1;
+  border-radius:var(--wl-radius-lg);
+  overflow:hidden;
+  border:1px solid var(--wl-border-accent);
+}
+.wlHeroBanner img{
+  display:block;width:100%;height:auto;
+}
 .wlHeroMain{padding:6px 4px}
 .wlKicker{
   display:inline-flex;align-items:center;gap:8px;
