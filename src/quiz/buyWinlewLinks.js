@@ -14,6 +14,17 @@ const BUY_WINLEW_LINKS = Object.freeze([
   { label: '🔁 Swap on Raydium', url: `https://raydium.io/swap/?inputMint=sol&outputMint=${WINLEW_MINT}` },
 ]);
 
+// The actual reason for the holder-only requirement, framed as the fair
+// trade it is (project owner's own words, 2026-07-26): a wallet's very
+// first WinLEW transfer requires creating its token account on-chain,
+// which costs real SOL — paid by us, out of the faucet/quiz treasury, for
+// every brand-new zero-balance wallet, forever, if we don't ask for this.
+// Holding any amount already means that account exists. The "after ~10
+// redemptions it pays for itself" line is the owner's own reassurance that
+// this isn't about limiting rewards for real participants — only about not
+// paying that one-time cost for a wallet that never comes back.
+const WHY_HOLDER_ONLY = "It's a fair trade: you cover the one-time cost of getting your first $WinLEW (creating your own token account), and we'll gladly keep sending you $WinLEW for faucet claims and quiz rewards after that — usually within about 10 redemptions, we've already broken even on that cost.";
+
 const BUY_WINLEW_NOTE = 'Buy on whichever platform you prefer — always double-check the mint address before swapping:\n' +
   `\`${WINLEW_MINT}\``;
 
@@ -28,4 +39,4 @@ function buildBuyWinlewButtonsRow({ ActionRowBuilder, ButtonBuilder, ButtonStyle
   return row;
 }
 
-module.exports = { WINLEW_MINT, BUY_WINLEW_LINKS, BUY_WINLEW_NOTE, buildBuyWinlewButtonsRow };
+module.exports = { WINLEW_MINT, BUY_WINLEW_LINKS, BUY_WINLEW_NOTE, WHY_HOLDER_ONLY, buildBuyWinlewButtonsRow };

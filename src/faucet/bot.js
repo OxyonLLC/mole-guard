@@ -10,7 +10,7 @@ dotenv.config({ path: path.resolve(process.cwd(), '.env'), override: false });
 import fs from 'fs';
 import cron from 'node-cron';
 import { Client, GatewayIntentBits, Partials, WebhookClient, ActionRowBuilder, ButtonBuilder, ButtonStyle } from 'discord.js';
-import { buildBuyWinlewButtonsRow, BUY_WINLEW_NOTE } from './buyWinlewLinks.js';
+import { buildBuyWinlewButtonsRow, BUY_WINLEW_NOTE, WHY_HOLDER_ONLY } from './buyWinlewLinks.js';
 import { TwitterApi } from 'twitter-api-v2';
 import * as splTokenPkg from '@solana/spl-token';
 import { resolve, reverseLookup, getPrimaryDomain } from '@bonfida/spl-name-service';
@@ -808,7 +808,7 @@ client.on('messageCreate', async (message) => {
               await message.reply({
                 content:
                   `❌ Holder-only faucet: your saved wallet must already hold at least ${e.config.minHolderBalance} $${e.config.tokenSymbol}.\n` +
-                  `Wallet: \`${e.wallet.address}\`\nCurrent balance: ${e.balance}\n\n${BUY_WINLEW_NOTE}`,
+                  `Wallet: \`${e.wallet.address}\`\nCurrent balance: ${e.balance}\n\n${WHY_HOLDER_ONLY}\n\n${BUY_WINLEW_NOTE}`,
                 components: [buildBuyWinlewButtonsRow({ ActionRowBuilder, ButtonBuilder, ButtonStyle })],
               });
               break;

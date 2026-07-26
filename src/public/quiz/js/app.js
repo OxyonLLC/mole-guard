@@ -447,6 +447,11 @@ function showRedeemStage(stage) {
 // linked wallet doesn't hold WinLEW (holder-only gate, 2026-07-26), so
 // there's always a real next step, not just a rejection.
 const WINLEW_MINT = 'DnrcdQVH7fdbmm4EyD7LjT9mNNozF5HuWMeKcpvjpump';
+// Same reasoning the project owner posted publicly (2026-07-26): a wallet's
+// first-ever WinLEW transfer requires creating its token account on-chain,
+// which costs real SOL out of the faucet/quiz treasury — holding any
+// amount already means that account exists.
+const WHY_HOLDER_ONLY = "It's a fair trade: you cover the one-time cost of getting your first $WinLEW (creating your own token account), and we'll gladly keep sending you $WinLEW for faucet claims and quiz rewards after that — usually within about 10 redemptions, we've already broken even on that cost.";
 function buyWinlewLinksHtml() {
   const links = [
     ['🏁 pump.fun', `https://pump.fun/coin/${WINLEW_MINT}`],
@@ -454,7 +459,8 @@ function buyWinlewLinksHtml() {
     ['🔁 Swap on Raydium', `https://raydium.io/swap/?inputMint=sol&outputMint=${WINLEW_MINT}`],
   ];
   const buttons = links.map(([label, url]) => `<a class="btn" href="${url}" target="_blank" rel="noreferrer noopener">${label}</a>`).join(' ');
-  return `<div class="fine muted" style="margin-top:8px;">Buy on whichever platform you prefer — always double-check the mint (<code>${WINLEW_MINT}</code>) before swapping.</div>
+  return `<div class="fine muted" style="margin-top:8px;">${escapeHtml(WHY_HOLDER_ONLY)}</div>
+    <div class="fine muted" style="margin-top:6px;">Buy on whichever platform you prefer — always double-check the mint (<code>${WINLEW_MINT}</code>) before swapping.</div>
     <div style="margin-top:8px;display:flex;gap:8px;flex-wrap:wrap;">${buttons}</div>`;
 }
 const HOLDER_ONLY_CODES = new Set(['no_wallet', 'zero_balance']);

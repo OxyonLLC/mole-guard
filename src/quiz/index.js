@@ -24,7 +24,7 @@ const { getPool } = require('./questions');
 const { getSponsorPool } = require('./sponsor');
 const db = require('./db');
 const { redeemQuizPoints, REDEMPTION_REASONS } = require('./redemption');
-const { buildBuyWinlewButtonsRow, BUY_WINLEW_NOTE } = require('./buyWinlewLinks');
+const { buildBuyWinlewButtonsRow, BUY_WINLEW_NOTE, WHY_HOLDER_ONLY } = require('./buyWinlewLinks');
 const recentHistory = require('./recent-history');
 const { resolvePayoutConfig, payoutModeLabel } = require('./payout-config');
 const { commandInventory: quizCommandInventory } = require('./command-data.cjs');
@@ -708,7 +708,7 @@ async markredeempaid(interaction) {
       // whichever platform they'd rather use, instead of a bare rejection.
       if (res.code === REDEMPTION_REASONS.NO_WALLET || res.code === REDEMPTION_REASONS.ZERO_BALANCE) {
         return interaction.reply({
-          content: `❌ ${res.error}\n\nWinLEW redemption is holder-only. ${BUY_WINLEW_NOTE}`,
+          content: `❌ ${res.error}\n\n${WHY_HOLDER_ONLY}\n\n${BUY_WINLEW_NOTE}`,
           components: [buildBuyWinlewButtonsRow({ ActionRowBuilder, ButtonBuilder, ButtonStyle })],
           ephemeral: true,
         });
