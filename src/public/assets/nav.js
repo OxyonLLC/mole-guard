@@ -612,23 +612,28 @@
       title: 'BEYOND WINLEW',
       // Sister projects from the same team, not WinLEW itself — kept in
       // their own group so "is this an official WinLEW page?" is never
-      // ambiguous. `soon: true` items have no real page yet (2026-07-26)
-      // and render as a non-clickable label with a "Soon" tag instead of a
-      // link, so this section never points at a 404. `external: true`
-      // opens in a new tab since it's a different site.
+      // ambiguous. GeoAgora/GeoHackers/GeoJustice/GeoPresence/GeoProof/
+      // uBlock already have real builds elsewhere, but per the project
+      // owner (2026-07-26) they are deliberately not ready to be exposed
+      // publicly yet — these `path`s point ONLY at a WinLEW-hosted teaser
+      // page (/ecosystem/<slug>/) that explains the vision, never at the
+      // actual app/build. `tag: 'Soon'` reuses the same visual badge the
+      // old non-clickable `soon: true` items had, now on a real link.
+      // `external: true` opens in a new tab since it's a different site.
       // CryptoSpades is NOT a confirmed WinLEW product — whether it becomes
       // one is an open governance vote (see /governance/) — so it gets no
-      // "Beta" tag, just its plain name, `indent: true` under GeoHackers
-      // (the project it's built for) rather than its own top-level item.
+      // tag, just its plain name, `indent: true` under GeoHackers (the
+      // project it's built for) rather than its own top-level item, and
+      // links straight to its own live site rather than a WinLEW page.
       items: [
-        { label: 'GeoWallet', path: '/wallet/', tag: 'Beta' },
-        { label: 'GeoAgora', soon: true },
-        { label: 'GeoHackers', soon: true },
+        { label: 'GeoWallet', path: '/ecosystem/geowallet/', tag: 'Beta' },
+        { label: 'GeoAgora', path: '/ecosystem/geoagora/', tag: 'Soon' },
+        { label: 'GeoHackers', path: '/ecosystem/geohackers/', tag: 'Soon' },
         { label: 'CryptoSpades', path: 'https://cryptospades.netlify.app/', external: true, indent: true },
-        { label: 'GeoJustice', soon: true },
-        { label: 'GeoPresence', soon: true },
-        { label: 'GeoProof', soon: true },
-        { label: 'uBlock', soon: true },
+        { label: 'GeoJustice', path: '/ecosystem/geojustice/', tag: 'Soon' },
+        { label: 'GeoPresence', path: '/ecosystem/geopresence/', tag: 'Soon' },
+        { label: 'GeoProof', path: '/ecosystem/geoproof/', tag: 'Soon' },
+        { label: 'uBlock', path: '/ecosystem/ublock/', tag: 'Soon' },
       ],
     },
     {
