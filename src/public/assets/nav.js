@@ -214,12 +214,8 @@
 
   const PAGE_CONFIGS = [
     {
-      // The public storefront and permanent entry point (2026-07-27 landing
-      // rework) — CA/buy/charts/stats/full ecosystem directory all live
-      // here now. /home/ (the old single "/" homepage, briefly split out
-      // 2026-07-26) was retired and redirects back here — its unique
-      // content had no presence anywhere in NAV_GROUPS, so it was only
-      // ever reachable via two links living on this exact page.
+      // Public first-visit landing page / storefront (2026-07-27 rework) —
+      // CA/buy/charts/stats/full ecosystem directory live here now.
       match: ['/'],
       nav: NAV_SETS.home,
       active: 'home',
@@ -228,6 +224,18 @@
       accentRgb: '214,168,102',
       accentText: '#f0c989',
       icon: { type: 'image', src: '/images/WinLewLogo.png', alt: 'WinLEW home icon' },
+    },
+    {
+      // Returning-user ecosystem hub — the original "/" homepage content,
+      // live at /home/. Kept as a distinct, real page (not a redirect).
+      match: ['/home/'],
+      nav: NAV_SETS.home,
+      active: 'home',
+      metric: 'wallet',
+      subtitle: 'BUILD • MAP • EMPOWER',
+      accentRgb: '214,168,102',
+      accentText: '#f0c989',
+      icon: { type: 'image', src: '/images/WinLewLogo.png', alt: 'WinLEW home hub icon' },
     },
     {
       match: ['/about/'],
