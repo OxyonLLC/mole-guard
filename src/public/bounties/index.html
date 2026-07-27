@@ -43,6 +43,7 @@
     .ctaRow { display: flex; gap: 10px; justify-content: center; flex-wrap: wrap; margin: 18px 0 0; }
     .status-note { border-left: 3px solid #d6a866; padding: 10px 14px; background: rgba(214,168,102,.08); border-radius: 0 10px 10px 0; margin-top: 14px; font-size: 14px; }
     .status-note.pending { border-left-color: #ffb347; background: rgba(255,179,71,.10); }
+    .status-note.open { border-left-color: #55f0a5; background: rgba(85,240,165,.10); }
 
     .compStats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
     @media (max-width: 560px) { .compStats { grid-template-columns: 1fr; } }
@@ -101,9 +102,13 @@
     <h1 class="wlHeroTitle">Bug Bounties<br><span class="wlHeroTitleAccent">Owed, and paid, in the open.</span></h1>
     <p class="wlHeroSub">A transparent ledger of bounties awarded for finding real bugs across the WinLEW ecosystem — what's pending, what's been paid, and the transaction proof once it has. See <a href="/transparency/">the Transparency Center</a> for the rest of the ecosystem's on-chain components.</p>
     <div class="wlChipRow">
+      <span class="wlChip">🟢 Reporting is open</span>
       <span class="wlChip">🐛 Real bugs, real bounties</span>
       <span class="wlChip">🔒 Paid from the Developer Reserve</span>
       <span class="wlChip">🔍 Verified once paid</span>
+    </div>
+    <div class="ctaRow" style="justify-content:flex-start;margin-top:16px;">
+      <a class="btn primary" href="https://discord.gg/dJ7rPhy333" target="_blank" rel="noreferrer">🐛 Found a bug? Report it on Discord</a>
     </div>
   </div>
   <div class="wlHeroSide">
@@ -122,6 +127,9 @@
   <div class="wlEyebrow">Context</div>
   <h2>Why this page exists</h2>
   <p>WinLEW pays real bounties to holders who find and report real bugs — in the Mole Hub, the faucet, or elsewhere across the ecosystem. This page exists so a bounty being <strong>owed</strong> is just as visible as a bounty being <strong>paid</strong> — the same "evidence over assumptions" standard as the <a href="/burn/">Burn Center</a> and <a href="/transparency/">Transparency Center</a>.</p>
+  <div class="status-note open">
+    <strong>The bounty program itself is always open.</strong> A ledger with zero pending rows means everything owed has been paid — not that reporting is closed. If you find a real bug anywhere in the ecosystem, report it on <a href="https://discord.gg/dJ7rPhy333" target="_blank" rel="noreferrer">Discord</a> and it can become the next entry here.
+  </div>
   <div class="status-note pending">
     <strong>Pending means owed, not forgotten.</strong> A bounty shown as Pending has been publicly committed to but not yet paid out on-chain. Once it is, this page is updated with the payout transaction — the same day the status changes from Pending to Paid.
   </div>
