@@ -3085,6 +3085,127 @@ app.post("/api/profile/update", simpleRateLimit({ windowMs: 10_000, max: 30 }), 
     }
   });
 
+  // ── Live Price ──────────────────────────────────────────────────────────
+  // Added 2026-07-27: the landing page and /home/'s "Live Stats" widget used
+  // to call DexScreener/GeckoTerminal directly from the browser. That has
+  // two real problems, confirmed live rather than assumed: GeckoTerminal's
+  // public API sends no Access-Control-Allow-Origin header at all (a
+  // browser blocks reading the response even though the request itself
+  // succeeds), and DexScreener's own API is genuinely flaky for this token
+  // — it returned real data on one request and {pairs:null} on the very
+  // next request in testing, no code change in between. Fetching
+  // server-side sidesteps the CORS gap entirely (irrelevant server-to-
+  // server) and lets a real multi-source fallback chain paper over any one
+  // source's flakiness, instead of the browser giving up after one blocked
+  // call. pump.fun's own API is the last resort — confirmed its own
+  // price/market-cap fields stop updating live once a coin graduates off
+  // the bonding curve (its own `updated_at` lagged ~40h behind "now" in
+  // testing), so a result from it is explicitly flagged `stale` rather than
+  // presented as fresh.
+  const PRICE_MARKETS = {
+    primary: { pool: "Hmif58VXfzzjHmWnX7dDcRh6MKwoz5cTw676HbvSgFtL", label: "Primary Post-Graduation Market", allowPumpFun: true },
+    raydium: { pool: "5nTz6Cq7U54TArLEFMgFUatcZXh5NG9BVrecqMrJ92Lx", label: "Raydium Market", allowPumpFun: false },
+    historical: { pool: "H3HoYtV5tg6a2UZqSJhnCidgWcwX4h3KdNewfJMLMgfg", label: "Historical Launch Market", allowPumpFun: false },
+  };
+
+  async function fetchGeckoTerminalMarket(pool) {
+    const res = await fetch(`https://api.geckoterminal.com/api/v2/networks/solana/pools/${pool}`);
+    if (!res.ok) throw new Error(`geckoterminal_http_${res.status}`);
+    const data = await res.json();
+    const attrs = data?.data?.attributes;
+    const priceUsd = Number(attrs?.base_token_price_usd);
+    if (!priceUsd || !Number.isFinite(priceUsd)) throw new Error("geckoterminal_no_price");
+    return {
+      source: "geckoterminal",
+      priceUsd,
+      marketCapUsd: Number(attrs.market_cap_usd ?? attrs.fdv_usd) || null,
+      volume24hUsd: Number(attrs.volume_usd?.h24) || null,
+      liquidityUsd: Number(attrs.reserve_in_usd) || null,
+      priceChange24h: Number(attrs.price_change_percentage?.h24) || null,
+      stale: false,
+    };
+  }
+
+  async function fetchDexScreenerMarket(pool) {
+    const res = await fetch(`https://api.dexscreener.com/latest/dex/tokens/${cfg.WINLEW_MINT}`);
+    if (!res.ok) throw new Error(`dexscreener_http_${res.status}`);
+    const data = await res.json();
+    const pairs = Array.isArray(data.pairs) ? data.pairs : [];
+    const pair = pairs.find((p) => p.pairAddress === pool);
+    const priceUsd = Number(pair?.priceUsd);
+    if (!priceUsd || !Number.isFinite(priceUsd)) throw new Error("dexscreener_no_price");
+    return {
+      source: "dexscreener",
+      priceUsd,
+      marketCapUsd: Number(pair.marketCap ?? pair.fdv) || null,
+      volume24hUsd: Number(pair.volume?.h24) || null,
+      liquidityUsd: Number(pair.liquidity?.usd) || null,
+      priceChange24h: Number(pair.priceChange?.h24) || null,
+      stale: false,
+    };
+  }
+
+  async function fetchPumpFunMarket() {
+    const res = await fetch(`https://frontend-api-v3.pump.fun/coins/${cfg.WINLEW_MINT}`);
+    if (!res.ok) throw new Error(`pumpfun_http_${res.status}`);
+    const data = await res.json();
+    const circulating = Number(data.total_supply) / 10 ** WINLEW_DECIMALS;
+    const marketCapUsd = Number(data.usd_market_cap);
+    const priceUsd = circulating > 0 ? marketCapUsd / circulating : NaN;
+    if (!priceUsd || !Number.isFinite(priceUsd)) throw new Error("pumpfun_no_price");
+    const updatedAgeMs = data.updated_at ? Date.now() - Number(data.updated_at) * 1000 : null;
+    return {
+      source: "pumpfun",
+      priceUsd,
+      marketCapUsd: Number.isFinite(marketCapUsd) ? marketCapUsd : null,
+      volume24hUsd: null,
+      liquidityUsd: null,
+      priceChange24h: null,
+      stale: updatedAgeMs == null || updatedAgeMs > 10 * 60 * 1000,
+    };
+  }
+
+  async function buildPriceSnapshot(marketKey) {
+    const market = PRICE_MARKETS[marketKey];
+    if (!market) throw new Error("unknown_market");
+    const attempts = [
+      () => fetchGeckoTerminalMarket(market.pool),
+      () => fetchDexScreenerMarket(market.pool),
+      ...(market.allowPumpFun ? [() => fetchPumpFunMarket()] : []),
+    ];
+    const errors = [];
+    for (const attempt of attempts) {
+      try {
+        const result = await attempt();
+        return { ...result, market: marketKey, pool: market.pool, label: market.label, fetchedAt: new Date().toISOString() };
+      } catch (error) {
+        errors.push(error?.message || String(error));
+      }
+    }
+    throw new Error(`all_price_sources_failed: ${errors.join("; ")}`);
+  }
+
+  const _priceCache = {}; // one slot per market key — { at, data }
+  const PRICE_CACHE_MS = 30_000;
+
+  app.get("/api/price/status", simpleRateLimit({ windowMs: 10_000, max: 60 }), async (req, res) => {
+    const marketKey = String(req.query.market || "primary").toLowerCase();
+    if (!PRICE_MARKETS[marketKey]) {
+      return res.status(400).json({ ok: false, error: "unknown_market", markets: Object.keys(PRICE_MARKETS) });
+    }
+    try {
+      const cached = _priceCache[marketKey];
+      if (cached && Date.now() - cached.at < PRICE_CACHE_MS) {
+        return res.json({ ok: true, ...cached.data });
+      }
+      const snapshot = await buildPriceSnapshot(marketKey);
+      _priceCache[marketKey] = { at: Date.now(), data: snapshot };
+      return res.json({ ok: true, ...snapshot });
+    } catch (error) {
+      return res.status(500).json({ ok: false, error: error?.message || "price_status_failed" });
+    }
+  });
+
   // ── Burn Program ────────────────────────────────────────────────────────
   // Reuses getOwnerTokenSnapshot() — the exact same live-wallet-balance
   // function the Transparency Center's "burn" component already calls, so

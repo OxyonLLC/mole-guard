@@ -173,7 +173,7 @@
       <div><div class="n" id="statBurn">—</div><div class="l">Burn Progress</div></div>
       <div><div class="n" id="statSupply">—</div><div class="l">Circulating Supply</div></div>
     </div>
-    <p class="muted" style="font-size:12px;margin-top:10px;">Live figures pulled directly from DexScreener/GeckoTerminal and this site's own <a href="/burn/">Burn</a>/<a href="/transparency/">Transparency</a> data — refresh the page for the latest. Not financial advice.</p>
+    <p class="muted" style="font-size:12px;margin-top:10px;">Live figures sourced from DexScreener/GeckoTerminal (whichever responds) plus this site's own <a href="/burn/">Burn</a>/<a href="/transparency/">Transparency</a> data — refresh the page for the latest. Not financial advice.</p>
   </div>
 
   <!-- PLAIN-LANGUAGE EXPLANATION -->
@@ -275,40 +275,33 @@
   });
 
   (async function loadLiveStats() {
-    const MINT = 'DnrcdQVH7fdbmm4EyD7LjT9mNNozF5HuWMeKcpvjpump';
-    const PRIMARY_POOL = 'Hmif58VXfzzjHmWnX7dDcRh6MKwoz5cTw676HbvSgFtL';
     const set = (id, text) => { const el = document.getElementById(id); if (el && text != null) el.textContent = text; };
     const fmtUsd = (n) => Number.isFinite(n) ? `$${n.toLocaleString('en-US', { maximumFractionDigits: n < 1 ? 6 : 2 })}` : null;
     const fmtCompact = (n) => Number.isFinite(n) ? Number(n).toLocaleString('en-US', { maximumFractionDigits: 0 }) : null;
 
+    // Fetched via this site's own /api/price/status (src/mole/web.js), not
+    // DexScreener/GeckoTerminal directly — GeckoTerminal's API sends no
+    // CORS header at all (a browser can't read the response even though
+    // the request succeeds), and DexScreener's own API proved flaky for
+    // this token in testing (real data one request, {pairs:null} the very
+    // next, no code change in between). The server tries both plus
+    // pump.fun and picks whichever actually returns a price.
     try {
-      const res = await fetch(`https://api.dexscreener.com/latest/dex/tokens/${MINT}`);
+      const res = await fetch('/api/price/status?market=primary');
       const data = await res.json();
-      const pair = (data.pairs || []).find((p) => p.pairAddress === PRIMARY_POOL) || (data.pairs || [])[0];
-      if (pair) {
-        set('statPrice', fmtUsd(Number(pair.priceUsd)));
-        set('statMcap', fmtCompact(Number(pair.marketCap ?? pair.fdv)) ? `$${fmtCompact(Number(pair.marketCap ?? pair.fdv))}` : null);
-        set('statVol', fmtCompact(Number(pair.volume?.h24)) ? `$${fmtCompact(Number(pair.volume?.h24))}` : null);
-        set('statLiq', fmtCompact(Number(pair.liquidity?.usd)) ? `$${fmtCompact(Number(pair.liquidity?.usd))}` : null);
+      if (data?.ok) {
+        set('statPrice', fmtUsd(Number(data.priceUsd)));
+        const mcap = fmtCompact(Number(data.marketCapUsd));
+        const vol = fmtCompact(Number(data.volume24hUsd));
+        const liq = fmtCompact(Number(data.liquidityUsd));
+        if (mcap) set('statMcap', `$${mcap}`);
+        if (vol) set('statVol', `$${vol}`);
+        if (liq) set('statLiq', `$${liq}`);
+      } else {
+        console.warn('[landing] price status unavailable', data?.error);
       }
     } catch (err) {
-      console.warn('[landing] DexScreener fetch failed, trying GeckoTerminal', err);
-      try {
-        const res = await fetch(`https://api.geckoterminal.com/api/v2/networks/solana/pools/${PRIMARY_POOL}`);
-        const data = await res.json();
-        const attrs = data?.data?.attributes;
-        if (attrs) {
-          set('statPrice', fmtUsd(Number(attrs.base_token_price_usd)));
-          const mcap = fmtCompact(Number(attrs.market_cap_usd ?? attrs.fdv_usd));
-          const vol = fmtCompact(Number(attrs.volume_usd?.h24));
-          const liq = fmtCompact(Number(attrs.reserve_in_usd));
-          if (mcap) set('statMcap', `$${mcap}`);
-          if (vol) set('statVol', `$${vol}`);
-          if (liq) set('statLiq', `$${liq}`);
-        }
-      } catch (err2) {
-        console.warn('[landing] GeckoTerminal fallback also failed', err2);
-      }
+      console.warn('[landing] price status fetch failed', err);
     }
 
     try {

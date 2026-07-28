@@ -1664,20 +1664,9 @@
       defaultLink: "https://www.geckoterminal.com/solana/pools/H3HoYtV5tg6a2UZqSJhnCidgWcwX4h3KdNewfJMLMgfg",
     },
   };
-  const DEXSCREENER_TOKEN_ENDPOINT = `https://api.dexscreener.com/latest/dex/tokens/${WINLEW_MARKETS.mint}`;
-  const GECKO_TOKEN_POOLS_ENDPOINT = `https://api.geckoterminal.com/api/v2/networks/solana/tokens/${WINLEW_MARKETS.mint}/pools?page=1`;
-
   let CURRENT_VIEW = "primary";
 
   const el = (id) => document.getElementById(id);
-  const num = (x) => {
-    const n = Number(x);
-    return Number.isFinite(n) ? n : 0;
-  };
-  const finiteOrNull = (x) => {
-    const n = Number(x);
-    return Number.isFinite(n) ? n : null;
-  };
 
   function fmtUSD(n){
     const v = Number(n);
@@ -1711,139 +1700,17 @@
     return res.json();
   }
 
-  function normalizeDexPair(pair){
-    if (!pair?.pairAddress) return null;
-    const tokenAddresses = [pair?.baseToken?.address, pair?.quoteToken?.address]
-      .map((value) => String(value || "").toLowerCase());
-    if (!tokenAddresses.includes(WINLEW_MARKETS.mint.toLowerCase())) return null;
-    return {
-      pairAddress: pair.pairAddress,
-      dexId: String(pair?.dexId || "").toLowerCase(),
-      pairName: `${pair?.baseToken?.symbol || "WinLEW"} / ${pair?.quoteToken?.symbol || "SOL"}`,
-      priceUsd: finiteOrNull(pair?.priceUsd),
-      liquidityUsd: finiteOrNull(pair?.liquidity?.usd),
-      vol24: finiteOrNull(pair?.volume?.h24),
-      chg24: finiteOrNull(pair?.priceChange?.h24),
-      marketCap: finiteOrNull(pair?.marketCap),
-      fdv: finiteOrNull(pair?.fdv),
-      txns24: num(pair?.txns?.h24?.buys) + num(pair?.txns?.h24?.sells),
-      source: "DexScreener",
-      primaryUrl: pair?.url || null,
-      links: { dexscreener: pair?.url || null },
-    };
-  }
-
-  function normalizeGeckoPool(pool){
-    const attrs = pool?.attributes || {};
-    const address = String(attrs.address || "");
-    if (!address) return null;
-    const baseId = String(pool?.relationships?.base_token?.data?.id || "").replace(/^solana_/, "");
-    const quoteId = String(pool?.relationships?.quote_token?.data?.id || "").replace(/^solana_/, "");
-    const tokenAddresses = [baseId, quoteId].map((value) => value.toLowerCase());
-    if (!tokenAddresses.includes(WINLEW_MARKETS.mint.toLowerCase())) return null;
-    return {
-      pairAddress: address,
-      dexId: String(pool?.relationships?.dex?.data?.id || "").toLowerCase(),
-      pairName: attrs.name || attrs.pool_name || "WinLEW / SOL",
-      priceUsd: finiteOrNull(attrs.base_token_price_usd ?? attrs.token_price_usd),
-      liquidityUsd: finiteOrNull(attrs.reserve_in_usd),
-      vol24: finiteOrNull(attrs.volume_usd?.h24 ?? attrs.volume_usd_24h),
-      chg24: finiteOrNull(attrs.price_change_percentage?.h24),
-      marketCap: finiteOrNull(attrs.market_cap_usd),
-      fdv: finiteOrNull(attrs.fdv_usd),
-      txns24: num(attrs.transactions?.h24?.buys) + num(attrs.transactions?.h24?.sells),
-      source: "GeckoTerminal",
-      primaryUrl: `https://www.geckoterminal.com/solana/pools/${address}`,
-      links: {
-        geckoterminal: `https://www.geckoterminal.com/solana/pools/${address}`,
-      },
-    };
-  }
-
-  function mergePairData(dexPairs, geckoPools){
-    const marketMap = new Map();
-    dexPairs
-      .map(normalizeDexPair)
-      .filter(Boolean)
-      .forEach((snapshot) => {
-        marketMap.set(snapshot.pairAddress.toLowerCase(), {
-          ...snapshot,
-          links: { ...snapshot.links },
-        });
-      });
-
-    geckoPools
-      .map(normalizeGeckoPool)
-      .filter(Boolean)
-      .forEach((snapshot) => {
-        const key = snapshot.pairAddress.toLowerCase();
-        const existing = marketMap.get(key);
-        if (!existing) {
-          marketMap.set(key, snapshot);
-          return;
-        }
-        const merged = {
-          ...existing,
-          links: { ...existing.links, ...snapshot.links },
-          pairName: existing.pairName || snapshot.pairName,
-          dexId: existing.dexId || snapshot.dexId,
-          primaryUrl: existing.primaryUrl || snapshot.primaryUrl,
-        };
-        ["priceUsd", "liquidityUsd", "vol24", "chg24", "marketCap", "fdv"].forEach((field) => {
-          if (merged[field] == null && snapshot[field] != null) merged[field] = snapshot[field];
-        });
-        if (!merged.txns24 && snapshot.txns24) merged.txns24 = snapshot.txns24;
-        marketMap.set(key, merged);
-      });
-    return marketMap;
-  }
-
-  function isUsableLiveMarket(snapshot){
-    return !!snapshot && num(snapshot.liquidityUsd) > 0;
-  }
-
-  function getViewSnapshot(view, marketMap){
-    const preferredMarket = WINLEW_MARKETS[view] || WINLEW_MARKETS.primary;
-    const preferredSnapshot = marketMap.get(preferredMarket.pairAddress.toLowerCase()) || null;
-    if (preferredSnapshot) return { market: preferredMarket, snapshot: preferredSnapshot, fallback: false };
-    if (view !== "primary") return { market: preferredMarket, snapshot: null, fallback: false };
-
-    const fallback = [WINLEW_MARKETS.primary, WINLEW_MARKETS.raydium]
-      .map((market) => ({ market, snapshot: marketMap.get(market.pairAddress.toLowerCase()) || null }))
-      .filter((entry) => isUsableLiveMarket(entry.snapshot))
-      .sort((a, b) => {
-        const priorityA = a.market.key === "primary" ? 0 : 1;
-        const priorityB = b.market.key === "primary" ? 0 : 1;
-        if (priorityA !== priorityB) return priorityA - priorityB;
-        const liqDiff = num(b.snapshot?.liquidityUsd) - num(a.snapshot?.liquidityUsd);
-        if (liqDiff) return liqDiff;
-        return num(b.snapshot?.vol24) - num(a.snapshot?.vol24);
-      })[0];
-
-    return fallback || { market: preferredMarket, snapshot: null, fallback: false };
-  }
-
-  function buildMarketLink(snapshot, market){
-    if (snapshot?.source === "DexScreener" && snapshot?.links?.dexscreener) {
-      return { href: snapshot.links.dexscreener, label: "View on DexScreener ↗" };
-    }
-    if (snapshot?.source === "GeckoTerminal" && snapshot?.links?.geckoterminal) {
-      return { href: snapshot.links.geckoterminal, label: "View on GeckoTerminal ↗" };
-    }
-    if (snapshot?.links?.dexscreener) {
-      return { href: snapshot.links.dexscreener, label: "View on DexScreener ↗" };
-    }
-    if (snapshot?.links?.geckoterminal) {
-      return { href: snapshot.links.geckoterminal, label: "View on GeckoTerminal ↗" };
-    }
-    return { href: market.defaultLink, label: "Open reference ↗" };
-  }
-
-  function marketCapText(snapshot){
-    if (snapshot?.marketCap != null) return fmtUSD(snapshot.marketCap);
-    if (snapshot?.fdv != null) return fmtUSD(snapshot.fdv);
-    return "—";
-  }
+  // Fixed 2026-07-27: this used to fetch DexScreener+GeckoTerminal directly
+  // from the browser and merge them client-side. Two confirmed real
+  // problems with that: GeckoTerminal's public API sends no
+  // Access-Control-Allow-Origin header (a browser silently can't read the
+  // response even though the request succeeds), and DexScreener's own API
+  // is genuinely flaky for this token — it returned real data on one
+  // request and {pairs:null} on the very next request in testing, no code
+  // change in between. loadStats() below now calls this site's own
+  // /api/price/status (src/mole/web.js), which does the same multi-source
+  // fallback server-side, where CORS doesn't apply and one source's
+  // flakiness doesn't sink the whole widget.
 
   function setToggle(view){
     CURRENT_VIEW = view;
@@ -1894,41 +1761,31 @@
 
   async function loadStats(fromToggle=false){
     const status = el("statsStatus");
+    const market = WINLEW_MARKETS[CURRENT_VIEW] || WINLEW_MARKETS.primary;
     try{
       if (!fromToggle) status.textContent = "Loading verified market data…";
 
-      const [dexResult, geckoResult] = await Promise.allSettled([
-        fetchJson(DEXSCREENER_TOKEN_ENDPOINT, "DexScreener"),
-        fetchJson(GECKO_TOKEN_POOLS_ENDPOINT, "GeckoTerminal"),
-      ]);
+      const data = await fetchJson(`/api/price/status?market=${market.key}`, "Price");
 
-      const dexPairs = dexResult.status === "fulfilled" && Array.isArray(dexResult.value?.pairs)
-        ? dexResult.value.pairs
-        : [];
-      const geckoPools = geckoResult.status === "fulfilled" && Array.isArray(geckoResult.value?.data)
-        ? geckoResult.value.data
-        : [];
-      const marketMap = mergePairData(dexPairs, geckoPools);
-      const entry = getViewSnapshot(CURRENT_VIEW, marketMap);
-
-      if (!entry?.snapshot) {
-        const failures = [dexResult, geckoResult]
-          .filter((result) => result.status === "rejected")
-          .map((result) => result.reason?.message || "market data unavailable");
+      if (!data?.ok) {
         applyUnavailableStats(
-          failures.length
-            ? `Couldn’t load the ${entry.market.label.toLowerCase()} right now. ${failures.join(" • ")}. Market references last manually verified: ${WINLEW_MARKETS.lastVerified}.`
-            : `Couldn’t find live data for the ${entry.market.label.toLowerCase()} right now. Market references last manually verified: ${WINLEW_MARKETS.lastVerified}.`,
-          entry.market,
+          `Couldn’t load the ${market.label.toLowerCase()} right now. ${data?.error || "market data unavailable"}. Market references last manually verified: ${WINLEW_MARKETS.lastVerified}.`,
+          market,
         );
         return;
       }
 
-      const { market, snapshot, fallback } = entry;
-      const linkMeta = buildMarketLink(snapshot, market);
+      const sourceLabel = data.source === "geckoterminal" ? "GeckoTerminal" : data.source === "dexscreener" ? "DexScreener" : "pump.fun";
+      const linkMeta = data.source === "dexscreener"
+        ? { href: `https://dexscreener.com/solana/${market.pairAddress}`, label: "View on DexScreener ↗" }
+        : { href: market.defaultLink, label: data.source === "geckoterminal" ? "View on GeckoTerminal ↗" : "Open reference ↗" };
+
       const footerParts = [];
-      footerParts.push(`Source: ${snapshot.source || "market data"}`);
-      footerParts.push(`Pair: ${shortAddr(snapshot.pairAddress)}`);
+      if (data.stale) {
+        footerParts.push("⚠️ This source's own snapshot may lag behind live trading — treat as approximate");
+      }
+      footerParts.push(`Source: ${sourceLabel}`);
+      footerParts.push(`Pair: ${shortAddr(market.pairAddress)}`);
 
       if (market.key === "primary") {
         footerParts.push("Selected by official mint + verified post-graduation pair address");
@@ -1939,31 +1796,27 @@
       }
 
       if (market.key === "historical") {
-        footerParts.push(`Current reported liquidity: ${fmtUSD(snapshot.liquidityUsd)}`);
-        footerParts.push(`24h volume: ${fmtUSD(snapshot.vol24)}`);
-      }
-
-      if (fallback) {
-        footerParts.unshift(`Primary view fallback: showing ${market.label}`);
+        footerParts.push(`Current reported liquidity: ${fmtUSD(data.liquidityUsd)}`);
+        footerParts.push(`24h volume: ${fmtUSD(data.volume24hUsd)}`);
       }
 
       footerParts.push(`Market references last manually verified: ${WINLEW_MARKETS.lastVerified}`);
 
       applyUI({
-        priceUsd: snapshot.priceUsd,
-        liquidityUsd: snapshot.liquidityUsd,
-        vol24: snapshot.vol24,
-        chg24: snapshot.chg24,
-        mcText: marketCapText(snapshot),
+        priceUsd: data.priceUsd,
+        liquidityUsd: data.liquidityUsd,
+        vol24: data.volume24hUsd,
+        chg24: data.priceChange24h,
+        mcText: data.marketCapUsd != null ? fmtUSD(data.marketCapUsd) : "—",
         linkMeta,
-        pairLine: `${market.label} • ${snapshot.pairName || "WinLEW / SOL"} • Source: ${snapshot.source || "market data"}`,
+        pairLine: `${market.label} • ${market.dexName} • Source: ${sourceLabel}`,
         footerHtml: footerParts.join(' <span style="opacity:.85">•</span> '),
       });
     } catch(err){
       console.error(err);
       applyUnavailableStats(
         `Couldn’t load verified market data right now. Use the active market links above to verify. Market references last manually verified: ${WINLEW_MARKETS.lastVerified}.`,
-        WINLEW_MARKETS[CURRENT_VIEW] || WINLEW_MARKETS.primary,
+        market,
       );
     }
   }
