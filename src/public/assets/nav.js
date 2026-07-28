@@ -210,6 +210,20 @@
       { id: 'privacy', label: 'Privacy', path: '/discord-bots/privacy.html' },
       { id: 'about', label: 'About', path: ABOUT_PATH },
     ],
+    links: [
+      { id: 'home', label: 'Home', path: '/' },
+      { id: 'links', label: 'Links', path: '/links/' },
+      { id: 'who-we-are', label: 'Who We Are', path: '/who-we-are/' },
+      { id: 'faucet', label: 'Faucet', path: '/faucet/' },
+      { id: 'quiz', label: 'Quiz', path: '/quiz/' },
+    ],
+    proofOfValue: [
+      { id: 'home', label: 'Home', path: '/' },
+      { id: 'proof-of-value', label: 'Proof of Value', path: '/proof-of-value/' },
+      { id: 'quiz', label: 'Quiz', path: '/quiz/' },
+      { id: 'faucet', label: 'Faucet', path: '/faucet/' },
+      { id: 'about', label: 'About', path: ABOUT_PATH },
+    ],
   };
 
   const PAGE_CONFIGS = [
@@ -537,6 +551,26 @@
       icon: { type: 'glyph', value: '🧑‍🤝‍🧑', alt: 'WinLEW who we are icon' },
     },
     {
+      match: ['/links/'],
+      nav: NAV_SETS.links,
+      active: 'links',
+      metric: 'wallet',
+      subtitle: 'LINKS • BUY • VERIFY',
+      accentRgb: '214,168,102',
+      accentText: '#f0c989',
+      icon: { type: 'glyph', value: '🔗', alt: 'WinLEW links icon' },
+    },
+    {
+      match: ['/proof-of-value/'],
+      nav: NAV_SETS.proofOfValue,
+      active: 'proof-of-value',
+      metric: 'wallet',
+      subtitle: 'PROOF OF VALUE • NOT WEALTH',
+      accentRgb: '214,168,102',
+      accentText: '#f0c989',
+      icon: { type: 'glyph', value: '🏆', alt: 'WinLEW proof of value icon' },
+    },
+    {
       // Deterrent page shown in place of an asset-folder's raw file listing
       // (2026-07-26) — not a destination anyone navigates to intentionally,
       // but still gets a correct nav identity rather than silently falling
@@ -574,6 +608,7 @@
         { label: 'Home', path: '/home/' },
         { label: 'About', path: ABOUT_PATH },
         { label: 'Who We Are', path: '/who-we-are/' },
+        { label: 'Links', path: '/links/' },
         { label: 'Discord Bots', path: '/discord-bots/' },
         { label: 'Policies', path: '/policies/' },
       ],
@@ -600,6 +635,7 @@
       title: 'PLAY & PARTICIPATE',
       items: [
         { label: 'Dashboard', path: '/verify/profile.html' },
+        { label: 'Proof of Value', path: '/proof-of-value/' },
         { label: 'The Mole Hub', path: '/mole-hub/' },
         { label: 'Verify Wallet', path: '/verify/' },
         { label: 'Quiz', path: '/quiz/' },
