@@ -1,10 +1,13 @@
 import quizCommandModule from '../quiz/command-data.cjs';
 import { commandInventory as geoAgoraSlashInventory } from '../geoagora/commands.js';
 import { commandInventory as moleSlashInventory } from '../mole/commands.js';
+import pkg from '../../package.json' with { type: 'json' };
 
 const { commandInventory: quizSlashInventory = [] } = quizCommandModule;
 
-export const RELEASE_VERSION = 'v3.3.3';
+// Read from package.json, not hardcoded — a hardcoded string here is
+// exactly what silently went stale (v3.3.3) through the v3.3.4 release.
+export const RELEASE_VERSION = `v${pkg.version}`;
 
 const PREFIX_GROUPS = [
   {

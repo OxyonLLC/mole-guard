@@ -561,6 +561,42 @@
   // the only change needed for all three surfaces to stay in sync.
   const NAV_GROUPS = [
     {
+      // First group, deliberately (2026-07-28, direct project-owner
+      // request): orientation before participation. Home/About/Who We
+      // Are/Discord Bots/Policies used to be scattered across three
+      // different groups (and Home had no entry anywhere at all) — the
+      // reported real-world result was people never finding out who WinLEW
+      // even is before asking, despite all of it already being published.
+      // Play & Participate moving off the top spot is intentional, not an
+      // oversight — see the same request for why.
+      title: 'START HERE',
+      items: [
+        { label: 'Home', path: '/home/' },
+        { label: 'About', path: ABOUT_PATH },
+        { label: 'Who We Are', path: '/who-we-are/' },
+        { label: 'Discord Bots', path: '/discord-bots/' },
+        { label: 'Policies', path: '/policies/' },
+      ],
+    },
+    {
+      title: 'TRUST & TRANSPARENCY',
+      items: [
+        { label: 'Transparency Center', path: '/transparency/' },
+        { label: 'Burn Center', path: '/burn/' },
+        { label: 'Contribute', path: '/contribute/' },
+        { label: 'Health / Status', path: '/health/' },
+        { label: 'Whitepaper', path: '/whitepaper/' },
+      ],
+    },
+    {
+      title: 'BUILD & EXPLORE',
+      items: [
+        { label: 'Roadmap', path: ROADMAP_PATH },
+        { label: 'Modules', path: '/modules/' },
+        { label: 'WinLEW Forge', path: '/winlew-forge/' },
+      ],
+    },
+    {
       title: 'PLAY & PARTICIPATE',
       items: [
         { label: 'Dashboard', path: '/verify/profile.html' },
@@ -574,17 +610,6 @@
       ],
     },
     {
-      title: 'TRUST & TRANSPARENCY',
-      items: [
-        { label: 'Who We Are', path: '/who-we-are/' },
-        { label: 'Transparency Center', path: '/transparency/' },
-        { label: 'Burn Center', path: '/burn/' },
-        { label: 'Contribute', path: '/contribute/' },
-        { label: 'Health / Status', path: '/health/' },
-        { label: 'Whitepaper', path: '/whitepaper/' },
-      ],
-    },
-    {
       title: 'GOVERNANCE',
       items: [
         { label: 'Governance', path: '/governance/' },
@@ -595,16 +620,6 @@
         // partnered with XYO?" answer). "Ecosystem" matches its own H1
         // ("Supporting the XYO Ecosystem") without implying one.
         { label: 'XYO Ecosystem', path: '/xyo/' },
-      ],
-    },
-    {
-      title: 'BUILD & EXPLORE',
-      items: [
-        { label: 'About', path: ABOUT_PATH },
-        { label: 'Roadmap', path: ROADMAP_PATH },
-        { label: 'Modules', path: '/modules/' },
-        { label: 'WinLEW Forge', path: '/winlew-forge/' },
-        { label: 'Discord Bots', path: '/discord-bots/' },
       ],
     },
     {
@@ -633,17 +648,6 @@
         { label: 'GeoPresence', path: '/ecosystem/geopresence/', tag: 'Soon' },
         { label: 'GeoProof', path: '/ecosystem/geoproof/', tag: 'Soon' },
         { label: 'uBlock', path: '/ecosystem/ublock/', tag: 'Soon' },
-      ],
-    },
-    {
-      title: 'POLICIES',
-      // The 12 individual bot Terms/Privacy docs moved to the /policies/ hub
-      // (2026-07-19) so this menu stays short; only the two site-wide docs
-      // keep direct entries.
-      items: [
-        { label: 'All Policies & Legal', path: '/policies/' },
-        { label: 'Terms of Service', path: '/discord-bots/terms.html' },
-        { label: 'Privacy Policy', path: '/discord-bots/privacy.html' },
       ],
     },
   ];

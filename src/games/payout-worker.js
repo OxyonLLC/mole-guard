@@ -244,7 +244,9 @@ export async function runPayoutBatch() {
   const paidUsers = okBundles.reduce((n, r) => n + (r.users?.length || 0), 0);
   const paidTotal = Math.round(okBundles.reduce((s, r) => s + (r.amount || 0), 0) * 100) / 100;
   const failed = results.length - okBundles.length;
-  const txList = okBundles.map((r) => r.tx).filter(Boolean).slice(0, 5).join(", ") || "none";
+  const txList = okBundles.map((r) => r.tx).filter(Boolean).slice(0, 5)
+    .map((sig) => `[${sig.slice(0, 8)}…](https://solscan.io/tx/${sig})`)
+    .join(", ") || "none";
   await postLog(
     `💸 **Game payouts sent** \`${batchId}\`\n` +
     `Paid **${paidUsers}** player(s), total **${paidTotal} WinLEW** across ${okBundles.length}/${bundles.length} bundle(s)` +

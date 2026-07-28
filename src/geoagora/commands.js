@@ -7,6 +7,7 @@ import {
   listGuildSubscriptions,
   removeGuildSubscription,
 } from './storage.js';
+import manifest from '../../package.json' with { type: 'json' };
 
 const {
   SlashCommandBuilder,
@@ -18,7 +19,9 @@ const {
   ChannelType,
 } = pkg;
 
-const RELEASE_VERSION = 'v3.3.3';
+// Read from package.json, not hardcoded — a hardcoded string here is
+// exactly what silently went stale (v3.3.3) through the v3.3.4 release.
+const RELEASE_VERSION = `v${manifest.version}`;
 
 function trimSlash(url = '') {
   return String(url || '').replace(/\/+$/, '');
