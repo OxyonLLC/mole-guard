@@ -128,11 +128,23 @@ export function getRewardRulesConfig(env = process.env) {
  *     baseReward, multiplier, serverMultiplier,
  *   }
  */
-export function validateRewardClaim({ game, baseReward, multiplier, payout, recentStats } = {}, config = getRewardRulesConfig()) {
+export function validateRewardClaim({ game, baseReward, multiplier, payout, recentStats, rewardMultiplier = 1 } = {}, config = getRewardRulesConfig()) {
   const flags = [];
   const rawBase = Math.max(0, num(baseReward, 0));
   const scale = typeof config.rewardScale === "function" ? config.rewardScale(game) : 1;
-  const base = round2(rawBase * scale);
+  // clientComparableBase (no reward multiplier) is what an honest client
+  // could actually have computed — it has no way to know its own PoV/Clout
+  // standing server-side, so the payout_mismatch check below must compare
+  // against THIS, not the boosted `base`, or every legitimately-multiplied
+  // claim would flag as tampered. `base` (WITH the multiplier) is what
+  // drives every cap comparison and the banked amount instead — baked in
+  // BEFORE those caps, so maxBase/perClaimMaxPayout/dailyMaxPayout already
+  // account for it. Never applied after the caps — that would let a
+  // boosted amount bypass the 2026-07-19 audit's ceilings instead of
+  // riding inside them.
+  const safeRewardMultiplier = Math.max(1, num(rewardMultiplier, 1));
+  const clientComparableBase = round2(rawBase * scale);
+  const base = round2(clientComparableBase * safeRewardMultiplier);
   const claimedMult = num(multiplier, 1);
   const clientPayout = round2(payout);
   const stats = recentStats || {};
@@ -146,9 +158,13 @@ export function validateRewardClaim({ game, baseReward, multiplier, payout, rece
     serverMultiplier = nearestAllowed(config.allowedMultipliers, claimedMult);
   }
 
-  // (1) Recompute payout. This is what an honest client also computed.
+  // (1) Recompute payout. `clientComparablePayout` is what an honest client
+  // also computed (no reward multiplier knowledge) — compared against
+  // clientPayout for tamper detection. `recomputed` (WITH the multiplier)
+  // is the server-authoritative amount used everywhere below.
+  const clientComparablePayout = round2(clientComparableBase * serverMultiplier);
   const recomputed = round2(base * serverMultiplier);
-  if (Math.abs(clientPayout - recomputed) > 0.01) flags.push("payout_mismatch");
+  if (Math.abs(clientPayout - clientComparablePayout) > 0.01) flags.push("payout_mismatch");
 
   // (3) Coarse caps — flagged always; enforced per mode below.
   const maxBase = config.perGameMaxBase(game);
@@ -182,5 +198,6 @@ export function validateRewardClaim({ game, baseReward, multiplier, payout, rece
     baseReward: base,
     multiplier: claimedMult,
     serverMultiplier,
+    rewardMultiplier: safeRewardMultiplier,
   };
 }

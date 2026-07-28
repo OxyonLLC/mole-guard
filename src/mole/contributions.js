@@ -14,6 +14,7 @@ import {
 } from "@solana/spl-token";
 import { getMongoDb } from "../lib/mongo.js";
 import { getConfig } from "./config.js";
+import { findLinkedProfileByWallet } from "./walletLink.js";
 
 // Same 3 addresses already independently verified and shown on /transparency/
 // (src/mole/web.js's TRANSPARENCY_COMPONENTS) and src/mole/burnEvents.js's
@@ -31,6 +32,39 @@ export const CONTRIBUTION_CAUSES = {
   // TRANSPARENCY_COMPONENTS (2026-07-17).
   xFaucet: { label: "X (Twitter) Faucet Reserve", address: "GFxz42bib3o6kxmPgK95fMtBxRk16yaTvt5UBwC7EhAp" },
 };
+
+// Second, separate reward multiplier (stacks with proofOfValue.js's
+// povRewardMultiplier, multiplicatively) based on lifetime Clout
+// (getUserContributionSummary().total, already a verified running total —
+// see recordContribution() below). Same small, capped philosophy as PoV's
+// own multiplier: a thank-you nudge for real reserve contributions, not a
+// wealth multiplier. Applied at each system's own payout chokepoint, never
+// here.
+const CONTRIBUTION_REWARD_TIERS = Object.freeze([
+  { min: 5000000, multiplier: 1.05 },
+  { min: 500000, multiplier: 1.03 },
+  { min: 0, multiplier: 1 },
+]);
+
+export function contributionRewardMultiplier(totalContributed) {
+  const total = Math.max(0, Number(totalContributed) || 0);
+  return (CONTRIBUTION_REWARD_TIERS.find((t) => total >= t.min) || { multiplier: 1 }).multiplier;
+}
+
+/**
+ * Convenience wrapper for payout call sites — mirrors
+ * proofOfValue.js's getPovRewardMultiplier(). Failure-safe: any lookup
+ * error falls back to 1 (no bonus, never a penalty).
+ */
+export async function getContributionRewardMultiplier(discordUserId) {
+  try {
+    const { total } = await getUserContributionSummary(discordUserId);
+    return contributionRewardMultiplier(total);
+  } catch (err) {
+    console.warn("[contributions] getContributionRewardMultiplier failed, defaulting to 1:", err?.message || err);
+    return 1;
+  }
+}
 
 // External growth actions (locking/vesting/staking/liquidity) happen on
 // third-party programs we don't control — Jupiter, Streamflow, Raydium —
@@ -335,9 +369,16 @@ function solscanTxUrl(signature) {
 }
 
 // Folds EXTERNAL_VERIFIED_CONTRIBUTIONS into a leaderboard's rows, keyed by
-// wallet (not discordUserId — these have no linked Discord session) so
-// multiple off-platform entries from the same holder merge into one row,
-// same as normal contributions merge by discordUserId.
+// wallet (these are hand-added for off-platform transfers, not written
+// through the normal /contribute/ flow, so they carry no discordUserId of
+// their own). Each row's discordUserId is backfilled here — dynamically, not
+// stored — via findLinkedProfileByWallet(), the same wallet->Discord lookup
+// already used for verification elsewhere. This is what lets
+// getUserContributionSummary() (below) find these on a user's own Dashboard;
+// previously it couldn't, since it filters strictly by discordUserId and
+// these rows never had one. Self-healing for any future manual entry, and
+// correctly resolves to null (no match) for rows whose wallet is a shared
+// reserve address rather than a personal, linked wallet.
 function externalRowsForCause(causeFilter) {
   const byWallet = new Map();
   for (const ext of EXTERNAL_VERIFIED_CONTRIBUTIONS) {
@@ -346,6 +387,7 @@ function externalRowsForCause(causeFilter) {
     const entry = byWallet.get(key) || {
       externalId: key,
       name: ext.name,
+      discordUserId: findLinkedProfileByWallet(ext.wallet)?.discordUserId || null,
       total: 0,
       contributions: 0,
       externalVerified: true,

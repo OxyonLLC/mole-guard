@@ -68,6 +68,41 @@ export function tierForScore(score) {
   return TIERS.find((t) => score >= t.min)?.label || "Newcomer";
 }
 
+// v3.4 — the one deliberate exception to "PoV never touches a payout-eligible
+// field": a small, capped reward multiplier by tier, applied at each
+// system's own payout chokepoint (faucet/service.js, quiz/db.js,
+// rewardRules.js), never here. Kept at the same order of magnitude as the
+// existing quiz streak bonus (STREAK_MAX_BONUS above, +10%) on purpose — a
+// participation nudge, not a wealth multiplier. Newcomer/Participant get
+// nothing; the bonus only starts once a user is a genuine Contributor.
+export const POV_REWARD_MULTIPLIERS = Object.freeze({
+  Legend: 1.12,
+  Pillar: 1.08,
+  Contributor: 1.05,
+  Participant: 1,
+  Newcomer: 1,
+});
+
+export function povRewardMultiplier(tier) {
+  return POV_REWARD_MULTIPLIERS[tier] ?? 1;
+}
+
+/**
+ * Convenience wrapper for payout call sites: computes this user's live PoV
+ * score and returns just the reward multiplier for their current tier.
+ * Failure-safe — any lookup error falls back to 1 (no bonus, never a
+ * penalty) rather than letting a PoV outage block a real claim.
+ */
+export async function getPovRewardMultiplier(discordUserId) {
+  try {
+    const { tier } = await getProofOfValueScore(discordUserId);
+    return povRewardMultiplier(tier);
+  } catch (err) {
+    console.warn("[proofOfValue] getPovRewardMultiplier failed, defaulting to 1:", err?.message || err);
+    return 1;
+  }
+}
+
 // Version 2.3 — "progress toward the next tier" reuses these exact TIERS
 // thresholds (the same ones tierForScore() already uses), so it can never
 // drift out of sync with what tier a score actually lands in. No second

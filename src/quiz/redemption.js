@@ -110,7 +110,7 @@ async function redeemQuizPoints({
     };
   }
 
-  const result = db.redeemPoints(uid, amt, source);
+  const result = await db.redeemPoints(uid, amt, source);
   if (!result.ok) return result;
 
   return {

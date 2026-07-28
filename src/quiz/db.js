@@ -22,6 +22,30 @@ function readPositiveNumberEnv(...keys) {
 }
 
 const WINLEW_PER_POINT = readPositiveNumberEnv('QUIZ_WINLEW_PER_POINT', 'WINLEW_PER_POINT') || 1;
+
+// Hard ceiling on any single on-demand redemption's winlewDue, applied AFTER
+// the PoV/Contribute reward multiplier below — closes the gap flagged during
+// the 2026-07-19 payout audit (games already had layered ceilings; faucet
+// and quiz never did). Env-configurable, defaults to a modest 20% headroom
+// over the combined multiplier's own ceiling (src/shared/rewardMultipliers.js's
+// MAX_COMBINED_REWARD_MULTIPLIER, 1.25) so it only ever catches something
+// that's actually gone wrong, not a legitimately large real redemption.
+const QUIZ_MAX_REDEMPTION_WINLEW = readPositiveNumberEnv('QUIZ_MAX_REDEMPTION_WINLEW') || 100000;
+
+// src/shared/rewardMultipliers.js is ESM; this file is CommonJS, so it's
+// loaded via a dynamic import — same pattern as redemption.js's
+// fetchSplBalance() for src/mole/solana.js. Failure-safe: any error (or an
+// unresolvable/never-verified user) falls back to 1 (no bonus), it never
+// blocks or rejects a real redemption.
+async function fetchCombinedRewardMultiplier(userId) {
+  try {
+    const { getCombinedRewardMultiplier } = await import('../shared/rewardMultipliers.js');
+    return await getCombinedRewardMultiplier(userId);
+  } catch (err) {
+    console.warn('[quiz/db] fetchCombinedRewardMultiplier failed, defaulting to 1:', err?.message || err);
+    return 1;
+  }
+}
 const SPONSOR_POINT_VALUE = readPositiveNumberEnv('SPONSOR_BASE_POINTS') || 125;
 const REGULAR_POINT_VALUES = [100, 150, 225];
 const ANY_POINT_VALUES = [100, 125, 150, 225];
@@ -383,7 +407,16 @@ function getCyclesPlayedCount(db, userId) {
   return ids.size;
 }
 
-function buildRedemptionBase({ userId, amount, kind, cycleId = null, cycleStartMs = null, cycleEndMs = null, requestSource = null }) {
+function buildRedemptionBase({ userId, amount, kind, cycleId = null, cycleStartMs = null, cycleEndMs = null, requestSource = null, rewardMultiplier = 1 }) {
+  // Multiplier applied once, here, at record creation — never recomputed at
+  // settlement (src/quiz/payout-worker.js reads winlewDue as-is). Baking it
+  // in at the one snapshot point this way, rather than at settlement time,
+  // is what keeps this safe under the same point-ledger accounting the
+  // 2026-07-18 double-payout fix (drawDownOpenCyclePoints) depends on — see
+  // the file-level comment above that function. Only ever >= 1 (no penalty)
+  // and clamped to QUIZ_MAX_REDEMPTION_WINLEW regardless of amount*rate.
+  const safeMultiplier = Math.max(1, Number(rewardMultiplier) || 1);
+  const winlewDue = Math.min(QUIZ_MAX_REDEMPTION_WINLEW, amount * WINLEW_PER_POINT * safeMultiplier);
   return {
     id: makeId(),
     userId,
@@ -403,7 +436,8 @@ function buildRedemptionBase({ userId, amount, kind, cycleId = null, cycleStartM
     // for every redemption that predates this field.
     requestSource,
     payoutRate: WINLEW_PER_POINT,
-    winlewDue: amount * WINLEW_PER_POINT,
+    rewardMultiplier: safeMultiplier,
+    winlewDue,
     cycleStartMs,
     cycleEndMs,
     attempts: 0,
@@ -639,7 +673,15 @@ function addSponsorPoints(userId, sponsor, amount, cycleIdOverride = null) {
   });
 }
 
-function redeemPoints(userId, amount, requestSource = null) {
+// async: fetches the caller's combined PoV/Contribute reward multiplier
+// BEFORE acquiring mutateDb()'s (synchronous) file lock — mutateDb itself
+// stays untouched, since only this one on-demand redemption path needs the
+// multiplier (see the 2026-07-28 scoping decision: cycle-close and
+// leaderboard payouts are automatic/batch, not a user actively redeeming,
+// and were deliberately left flat rather than threading a per-user
+// pre-fetch through those multi-user batch loops too).
+async function redeemPoints(userId, amount, requestSource = null) {
+  const rewardMultiplier = await fetchCombinedRewardMultiplier(userId);
   return mutateDb((db) => {
     ensureUser(db, userId);
     if (db.users[userId].points < amount) return { ok: false, error: 'Not enough points.' };
@@ -648,7 +690,7 @@ function redeemPoints(userId, amount, requestSource = null) {
     db.users[userId].redeemed += amount;
     drawDownOpenCyclePoints(db, userId, amount);
 
-    const rec = buildRedemptionBase({ userId, amount, kind: 'user_redeem', requestSource });
+    const rec = buildRedemptionBase({ userId, amount, kind: 'user_redeem', requestSource, rewardMultiplier });
     db.redemptions.push(rec);
 
     return { ok: true, redemption: rec };

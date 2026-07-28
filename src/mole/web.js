@@ -30,7 +30,7 @@ import {
   issueProfileEditGrant,
   verifyProfileEditGrant,
 } from "./walletLink.js";
-import { getSplBalance, computeLewcrewFlags, getOwnerTokenSnapshot, getTokenAccountSnapshot, getProgramAccountSnapshot, getMintSnapshot } from "./solana.js";
+import { getSplBalance, computeLewcrewFlags, getOwnerTokenSnapshot, getTokenAccountSnapshot, getProgramAccountSnapshot, getMintSnapshot, resolveWalletSnsName } from "./solana.js";
 import { syncGuildRolesForUser } from "./guildRoles.js";
 import { recordRewardClaim, listRewardClaims, getRewardSummary, getRecentClaimStats, reassignClaims, getGameLeaderboard, getGamePopularity } from "./rewardHistory.js";
 import {
@@ -75,6 +75,7 @@ import {
   withdrawSubmission,
 } from "./governanceSubmissions.js";
 import { validateRewardClaim, getRewardRulesConfig, resolveRewardMode } from "./rewardRules.js";
+import { getCombinedRewardMultiplier } from "../shared/rewardMultipliers.js";
 import { normalizeForgeRequest, routeForgePrompt } from "../winlew-forge/ai-router.js";
 import { getProfilePrefsByUser, saveProfilePrefs } from "./profilePrefs.js";
 
@@ -1450,7 +1451,22 @@ async function buildProfilePayload(appKey, discordUserId) {
   const prefs = getProfilePrefsByUser(discordUserId) || {};
   const provisionalWallets = buildWalletSnapshot(linked, prefs, null);
 
-  const [discord, faucet, gameHistory, gameSummary, faucetHistoryResult] = await Promise.all([
+  // SNS (.sol domain) resolution for every wallet address this payload might
+  // show (primary + Known Wallets list) — best-effort, cosmetic, so it runs
+  // CONCURRENTLY with the main Promise.all below rather than after it (never
+  // adds sequential latency to a dashboard load). Uses provisionalWallets'
+  // addresses since faucet data essentially never changes which wallets are
+  // known, only enriches their metadata — see buildWalletSnapshot(). Each
+  // lookup is independently timeout-bounded (src/mole/solana.js's
+  // resolveWalletSnsName, 3s) and never throws.
+  const addressesToResolveSns = [...new Set(
+    [provisionalWallets.primaryWallet, ...provisionalWallets.knownWallets.map((w) => w.address)].filter(Boolean)
+  )];
+  const snsLookup = Promise.all(
+    addressesToResolveSns.map(async (addr) => [addr, await resolveWalletSnsName(addr)])
+  ).then((pairs) => Object.fromEntries(pairs.filter(([, name]) => name)));
+
+  const [discord, faucet, gameHistory, gameSummary, faucetHistoryResult, snsByAddress] = await Promise.all([
     getDiscordProfileForUser(appKey, discordUserId),
     buildFaucetSnapshot(discordUserId, provisionalWallets.knownWallets),
     listRewardClaims(discordUserId, 50),
@@ -1461,9 +1477,12 @@ async function buildProfilePayload(appKey, discordUserId) {
         console.warn("[dashboard] faucet claim history unavailable:", err?.message || err);
         return { ok: false, error: err?.message || String(err) };
       }),
+    snsLookup,
   ]);
 
   const wallets = buildWalletSnapshot(linked, prefs, faucet);
+  wallets.primaryWalletSnsName = snsByAddress[wallets.primaryWallet] || null;
+  wallets.knownWallets = wallets.knownWallets.map((w) => ({ ...w, snsName: snsByAddress[w.address] || null }));
   const verification = getWalletVerificationStatus(linked);
   if (!verification.wallet && wallets.primaryWallet) verification.wallet = wallets.primaryWallet;
   const holdings = await getLiveHoldingsSnapshot(wallets.verifiedWallet || wallets.primaryWallet);
@@ -2641,8 +2660,15 @@ app.post("/api/profile/update", simpleRateLimit({ windowMs: 10_000, max: 30 }), 
       // according to REWARD_VALIDATION_MODE (shadow | clamp | reject).
       const rules = getRewardRulesConfig();
       const recentStats = await getRecentClaimStats(identityId).catch(() => ({ dailyPayout: 0, hourlyClaims: 0 }));
+      // Guests (no linked Discord session) structurally can't have a PoV/Clout
+      // history yet, so skip the fetch entirely rather than looking up a
+      // "guest:<id>" string — getCombinedRewardMultiplier would just fail-safe
+      // to 1 anyway, but this avoids the pointless lookups.
+      const rewardMultiplier = s
+        ? await getCombinedRewardMultiplier(s.discordUserId).catch(() => 1)
+        : 1;
       const verdict = validateRewardClaim(
-        { game, baseReward, multiplier, payout, recentStats },
+        { game, baseReward, multiplier, payout, recentStats, rewardMultiplier },
         rules,
       );
 

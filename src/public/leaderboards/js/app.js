@@ -24,7 +24,12 @@ function rankClass(rank) {
 }
 
 function nameCell(entry) {
-  return `${esc(entry.name)}${entry.masked ? ' <span class="muted" style="font-size:11px;">(unverified)</span>' : ''}`;
+  // "masked" here means "no display name saved" (src/mole/web.js's
+  // quizDisplayName()) — unrelated to wallet-verification status. Was
+  // labeled "(unverified)" until 2026-07-28, which falsely implied it, so a
+  // fully verified, actively-playing user with no display name set would
+  // misleadingly read as unverified.
+  return `${esc(entry.name)}${entry.masked ? ' <span class="muted" style="font-size:11px;">(no name set)</span>' : ''}`;
 }
 
 function renderTable(wrapId, columns, entries, emptyMessage) {

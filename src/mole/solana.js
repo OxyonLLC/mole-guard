@@ -1,4 +1,5 @@
 import { Connection, PublicKey } from '@solana/web3.js';
+import { resolveSolanaName } from '../shared/solanaNames.js';
 
 const BASE58_RE = /^[1-9A-HJ-NP-Za-km-z]+$/;
 
@@ -20,11 +21,29 @@ import { getConfig } from './config.js';
 // that one component "temporarily unavailable" instead of showing a wrong
 // balance for it).
 const RPC_TIMEOUT_MS = 8000;
-function withTimeout(promise, label) {
+function withTimeout(promise, label, timeoutMs = RPC_TIMEOUT_MS) {
   return Promise.race([
     promise,
-    new Promise((_, reject) => setTimeout(() => reject(new Error(`rpc_timeout:${label}`)), RPC_TIMEOUT_MS)),
+    new Promise((_, reject) => setTimeout(() => reject(new Error(`rpc_timeout:${label}`)), timeoutMs)),
   ]);
+}
+
+// The website's own SNS (.sol domain) lookup — src/faucet/bot.js has always
+// been able to do this for a Discord reply; the website never has. Best-
+// effort, short timeout (cosmetic display enhancement, not real data — a
+// slow/dead RPC here must never hold up a wallet display that would
+// otherwise render instantly with the raw address). Returns null on any
+// failure, timeout, or wallet with no registered .sol domain.
+const SNS_LOOKUP_TIMEOUT_MS = 3000;
+export async function resolveWalletSnsName(ownerAddress) {
+  try {
+    const { SOLANA_RPC } = getConfig();
+    const conn = new Connection(String(SOLANA_RPC || '').trim(), 'confirmed');
+    const ownerStr = assertBase58('owner', ownerAddress);
+    return await withTimeout(resolveSolanaName(ownerStr, conn), 'sns_lookup', SNS_LOOKUP_TIMEOUT_MS);
+  } catch {
+    return null;
+  }
 }
 
 export async function getSplBalance(ownerAddress, mintAddress) {

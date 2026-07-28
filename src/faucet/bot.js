@@ -13,7 +13,8 @@ import { Client, GatewayIntentBits, Partials, WebhookClient, ActionRowBuilder, B
 import { buildBuyWinlewButtonsRow, BUY_WINLEW_NOTE, WHY_HOLDER_ONLY } from './buyWinlewLinks.js';
 import { TwitterApi } from 'twitter-api-v2';
 import * as splTokenPkg from '@solana/spl-token';
-import { resolve, reverseLookup, getPrimaryDomain } from '@bonfida/spl-name-service';
+import { resolve } from '@bonfida/spl-name-service';
+import { resolveSolanaName as sharedResolveSolanaName } from '../shared/solanaNames.js';
 import { fetchGeckoTerminalPrice, POOL_ID as GECKO_POOL_ID } from './gecko.js';
 import { fetchCoinGeckoPrices, formatUsdPrice, changeArrow } from './tokenPrices.js';
 import { fetchDexScreenerPrice, POOL_ID as DEXSCREENER_POOL_ID } from './dexscreener.js';
@@ -608,19 +609,7 @@ function looksLikeSnsDomain(value) {
 }
 
 async function resolveSolanaName(pubkeyString, conn = connection) {
-  try {
-    const pubkey = new PublicKey(pubkeyString);
-    try {
-      const primary = await getPrimaryDomain(conn, pubkey);
-      if (primary?.domain) return primary.domain;
-    } catch {}
-    const name = await reverseLookup(conn, pubkey);
-    return name ? `${name}.sol` : null;
-  } catch (err) {
-    if (err.message && err.message.match(/Account does not exist/i)) return null;
-    if (err.type === 'AccountDoesNotExist') return null;
-    return null;
-  }
+  return sharedResolveSolanaName(pubkeyString, conn);
 }
 
 async function resolveSolanaAddress(address, conn = null) {

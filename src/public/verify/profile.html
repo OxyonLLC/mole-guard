@@ -102,8 +102,15 @@
     .field textarea{min-height:120px;resize:vertical}
     .actions{display:flex;gap:10px;flex-wrap:wrap;margin-top:14px}
     .help{padding:12px 14px;border:1px dashed rgba(255,255,255,.12);border-radius:14px;background:rgba(0,0,0,.14);color:var(--muted);line-height:1.6}
-    .dashboardBanner{border-radius:20px;overflow:hidden;border:1px solid var(--line);margin-bottom:14px}
-    .dashboardBanner img{display:block;width:100%;height:auto}
+    /* 2026-07-28: bigger, hero-style presentation (was a thin ~162px strip)
+       — a taller frame with a bottom gradient scrim + an overlaid title, so
+       each zone (Dashboard vs Profile) reads as its own clear destination
+       instead of a small decorative image sitting above generic copy. */
+    .dashboardBanner{position:relative;border-radius:20px;overflow:hidden;border:1px solid var(--line);margin-bottom:18px;min-height:180px;background:#0d0704}
+    .dashboardBanner img{display:block;width:100%;height:100%;object-fit:cover;position:absolute;inset:0}
+    .dashboardBanner .bannerScrim{position:absolute;inset:0;background:linear-gradient(180deg, rgba(13,7,4,0) 40%, rgba(13,7,4,.88) 100%);display:flex;align-items:flex-end;padding:18px 22px}
+    .dashboardBanner .bannerTitle{position:relative;font-size:clamp(22px,3vw,30px);font-weight:950;letter-spacing:-.4px;text-shadow:0 2px 12px rgba(0,0,0,.6)}
+    .dashboardBanner .bannerTitle small{display:block;font-size:13px;font-weight:700;color:var(--muted);margin-top:4px;text-shadow:none}
     .walletGrid{display:grid;grid-template-columns:1fr 1fr;gap:12px}
     @media (max-width:720px){.walletGrid{grid-template-columns:1fr}}
     .walletCard,.miniCard{padding:16px;border:1px solid var(--line);border-radius:18px;background:rgba(0,0,0,.18)}
@@ -145,6 +152,18 @@
        no longer a separate outer card. */
     .subsection{margin-top:22px;padding-top:20px;border-top:1px solid var(--line)}
     .subsection:first-of-type{margin-top:22px}
+    /* "Save Your Profile" modal (2026-07-28) — same overlay pattern as
+       mole-hub's #gameLaunchModal (fixed backdrop + centered scrollable
+       panel), reimplemented with this page's own design tokens rather than
+       importing mole-hub's stylesheet. Surfaces the existing
+       editDisplayName -> /api/profile/update-signed flow (unchanged, just
+       relocated here) much earlier than the buried Profile settings
+       section it's still also available in. */
+    .saveProfileModal{position:fixed;inset:0;z-index:9999;display:flex;align-items:flex-start;justify-content:center;padding:24px 16px;overflow-y:auto}
+    .saveProfileModal.hidden{display:none !important}
+    .saveProfileBackdrop{position:absolute;inset:0;background:rgba(4,6,12,.78);backdrop-filter:blur(8px)}
+    .saveProfilePanel{position:relative;z-index:1;width:min(520px, calc(100vw - 32px));margin:auto 0;padding:26px;border-radius:22px;background:linear-gradient(180deg, var(--bg2), var(--bg));border:1px solid var(--line);box-shadow:var(--shadow)}
+    .saveProfileClose{position:absolute;top:14px;right:14px;width:32px;height:32px;border-radius:50%;border:1px solid var(--line);background:rgba(255,255,255,.06);color:var(--text);font-size:18px;cursor:pointer;line-height:1}
   </style>
 </head>
 <body>
@@ -178,7 +197,10 @@
   <div class="wrap">
     <section class="hero">
       <div class="card panel" id="overviewCard">
-        <div class="dashboardBanner"><img src="/images/page-headers/dashboard.png" alt="Dashboard — track your activity, rewards, and progress" loading="lazy" /></div>
+        <div class="dashboardBanner">
+          <img src="/images/page-headers/dashboard.png" alt="Dashboard — track your activity, rewards, and progress" loading="lazy" />
+          <div class="bannerScrim"><div class="bannerTitle">Dashboard<small>Track your activity, rewards, and progress</small></div></div>
+        </div>
         <div class="kicker">🪵 verify-linked • faucet • quiz • reward history</div>
         <div class="profileHead">
           <img id="avatar" class="avatar" alt="Profile avatar" />
@@ -209,59 +231,6 @@
           </details>
         </div>
 
-        <div class="subsection ownerOnly">
-          <details class="collapsible" id="detailsContributions" open>
-            <summary class="sectionTitle">💜 Your Contributions</summary>
-            <div class="help" style="margin-bottom:14px;">Real, on-chain contributions to Dev, Faucet, or Burn — see <a href="/contribute/">the Contribute page</a> to give and rank up.</div>
-            <div id="contributionsSummary" class="stack"><div class="muted">Loading your contributions…</div></div>
-          </details>
-        </div>
-
-        <div class="subsection ownerOnly">
-          <details class="collapsible" id="detailsGovernance" open>
-            <summary class="sectionTitle">🗳️ Governance</summary>
-            <div class="help" style="margin-bottom:14px;">A concise summary only — see <a href="/governance/">the full Governance page</a> for every proposal, live results, and the archive.</div>
-            <div id="governanceSummary" class="stack"><div class="muted">Loading governance state…</div></div>
-            <div class="sectionTitle" style="margin-top:18px;">Your votes</div>
-            <div id="governanceMyVotes" class="stack"><div class="muted">Loading your votes…</div></div>
-          </details>
-        </div>
-
-        <div class="subsection ownerOnly" id="profileSettingsSection">
-          <details class="collapsible" id="detailsProfileSettings" open>
-            <summary class="sectionTitle">Profile settings</summary>
-            <div class="field">
-              <label for="editDisplayName">Display name</label>
-              <input id="editDisplayName" type="text" placeholder="How your profile should appear" />
-            </div>
-            <div class="field" style="margin-top:12px;">
-              <label for="editBio">Bio</label>
-              <textarea id="editBio" placeholder="Add a short bio for your WinLEW profile"></textarea>
-            </div>
-            <div class="field" style="margin-top:12px;">
-              <label for="editAvatarUrl">Avatar URL</label>
-              <input id="editAvatarUrl" type="text" placeholder="Optional custom avatar image URL" />
-            </div>
-            <div class="actions">
-              <button class="btn primary" id="saveProfileBtn" type="button">Save changes</button>
-              <button class="btn" id="saveLocalProfileBtn" type="button">Save on this device</button>
-              <button class="btn ghost" id="resetProfileDraftBtn" type="button">Reset draft</button>
-            </div>
-            <div id="profileEditStatus" class="help" style="margin-top:10px;">Protected profile changes need a wallet signature the first time, then this browser can stay approved for one cycle (91 days).</div>
-          </details>
-        </div>
-
-        <div class="subsection">
-          <details class="collapsible" id="detailsPublicProfile" open>
-            <summary class="sectionTitle">Public profile & ecosystem links</summary>
-            <div class="help" id="publicProfileHelp">Your public WinLEW profile is read-only and safe to share. It highlights platform progress, holdings, rewards, and — when available — your linked GeoAgora identity without exposing editing controls.</div>
-            <div class="actions">
-              <a class="btn" id="publicProfileOpenInline" href="#" target="_blank" rel="noreferrer">🌍 Public profile</a>
-              <button class="btn ghost" id="copyPublicLinkBtn" type="button">📋 Copy public link</button>
-            </div>
-            <div class="help" id="publicProfileStatus" style="margin-top:12px;">Profile sharing becomes available once a linked wallet is present.</div>
-          </details>
-        </div>
       </div>
 
       <div class="card panel">
@@ -287,27 +256,6 @@
           </div>
         </div>
 
-        <!-- 2026-07-20: Known wallets + Roles & holding tiers moved in here
-             (used to be their own outer section) — right above GeoAgora
-             link, each still its own clearly-divided block. -->
-        <div class="subsection ownerOnly">
-          <details class="collapsible" id="detailsKnownWallets" open>
-            <summary class="sectionTitle">Known wallets</summary>
-            <div id="knownWallets" class="stack">
-              <div class="muted">Loading wallet map…</div>
-            </div>
-          </details>
-        </div>
-        <div class="subsection ownerOnly">
-          <details class="collapsible" id="detailsRoles" open>
-            <summary class="sectionTitle">Roles & holding tiers</summary>
-            <div id="rolesList" class="pillList">
-              <span class="muted">Loading role flags…</span>
-            </div>
-            <div class="help" id="holdingsMeta" style="margin-top:14px;">Connected wallet LEW is checked against your linked verified wallet.</div>
-          </details>
-        </div>
-
         <div class="geoBox subsection">
           <div class="sectionTitle" style="margin:0;">GeoAgora link</div>
           <div id="geoAgoraStatus" class="muted">Checking for an XL1-connected GeoAgora profile…</div>
@@ -326,6 +274,99 @@
           </div>
           <div id="geoAgoraMeta" class="help">A GeoAgora profile link only appears when an XL1 wallet is tied to this member identity.</div>
         </div>
+      </div>
+    </section>
+
+    <!-- 2026-07-28: Profile zone — its own card, own banner (the "Profile"
+         tile from HEADER-Template.png, never cut out until now — see
+         page-headers/profile.png). Everything about MANAGING your identity
+         (display name, contributions, governance votes, known wallets,
+         roles, public sharing) lives here, separate from the Dashboard
+         zone above (activity/rewards/progress). Every inner id/class is
+         unchanged from where these blocks used to live — profile.js's
+         document.getElementById() lookups don't care about DOM position,
+         so relocating them here is purely visual, not a data-layer change. -->
+    <section class="card panel" style="margin-top:16px;" id="profileZoneCard">
+      <div class="dashboardBanner">
+        <img src="/images/page-headers/profile.png" alt="Profile — manage your profile, settings, and preferences" loading="lazy" />
+        <div class="bannerScrim"><div class="bannerTitle">Profile<small>Manage your profile, settings, and preferences</small></div></div>
+      </div>
+
+      <div class="heroNotice hidden" id="saveProfileNudge">
+        👋 You haven't set a display name yet — you're showing up as <strong>"Player ••XXXX"</strong> on leaderboards. <button class="btn primary" id="openSaveProfileModalBtn" type="button" style="margin-left:8px;">✏️ Save your profile</button>
+      </div>
+
+      <div class="subsection ownerOnly" id="profileSettingsSection" style="margin-top:18px;">
+        <details class="collapsible" id="detailsProfileSettings" open>
+          <summary class="sectionTitle">Profile settings</summary>
+          <div class="field">
+            <label for="editDisplayName">Display name</label>
+            <input id="editDisplayName" type="text" placeholder="How your profile should appear" />
+          </div>
+          <div class="field" style="margin-top:12px;">
+            <label for="editBio">Bio</label>
+            <textarea id="editBio" placeholder="Add a short bio for your WinLEW profile"></textarea>
+          </div>
+          <div class="field" style="margin-top:12px;">
+            <label for="editAvatarUrl">Avatar URL</label>
+            <input id="editAvatarUrl" type="text" placeholder="Optional custom avatar image URL" />
+          </div>
+          <div class="actions">
+            <button class="btn primary" id="saveProfileBtn" type="button">Save changes</button>
+            <button class="btn" id="saveLocalProfileBtn" type="button">Save on this device</button>
+            <button class="btn ghost" id="resetProfileDraftBtn" type="button">Reset draft</button>
+          </div>
+          <div id="profileEditStatus" class="help" style="margin-top:10px;">Protected profile changes need a wallet signature the first time, then this browser can stay approved for one cycle (91 days).</div>
+        </details>
+      </div>
+
+      <div class="subsection ownerOnly">
+        <details class="collapsible" id="detailsContributions" open>
+          <summary class="sectionTitle">💜 Your Contributions</summary>
+          <div class="help" style="margin-bottom:14px;">Real, on-chain contributions to Dev, Faucet, or Burn — see <a href="/contribute/">the Contribute page</a> to give and rank up.</div>
+          <div id="contributionsSummary" class="stack"><div class="muted">Loading your contributions…</div></div>
+        </details>
+      </div>
+
+      <div class="subsection ownerOnly">
+        <details class="collapsible" id="detailsGovernance" open>
+          <summary class="sectionTitle">🗳️ Governance</summary>
+          <div class="help" style="margin-bottom:14px;">A concise summary only — see <a href="/governance/">the full Governance page</a> for every proposal, live results, and the archive.</div>
+          <div id="governanceSummary" class="stack"><div class="muted">Loading governance state…</div></div>
+          <div class="sectionTitle" style="margin-top:18px;">Your votes</div>
+          <div id="governanceMyVotes" class="stack"><div class="muted">Loading your votes…</div></div>
+        </details>
+      </div>
+
+      <div class="subsection ownerOnly">
+        <details class="collapsible" id="detailsKnownWallets" open>
+          <summary class="sectionTitle">Known wallets</summary>
+          <div id="knownWallets" class="stack">
+            <div class="muted">Loading wallet map…</div>
+          </div>
+        </details>
+      </div>
+
+      <div class="subsection ownerOnly">
+        <details class="collapsible" id="detailsRoles" open>
+          <summary class="sectionTitle">Roles & holding tiers</summary>
+          <div id="rolesList" class="pillList">
+            <span class="muted">Loading role flags…</span>
+          </div>
+          <div class="help" id="holdingsMeta" style="margin-top:14px;">Connected wallet LEW is checked against your linked verified wallet.</div>
+        </details>
+      </div>
+
+      <div class="subsection">
+        <details class="collapsible" id="detailsPublicProfile" open>
+          <summary class="sectionTitle">Public profile & ecosystem links</summary>
+          <div class="help" id="publicProfileHelp">Your public WinLEW profile is read-only and safe to share. It highlights platform progress, holdings, rewards, and — when available — your linked GeoAgora identity without exposing editing controls.</div>
+          <div class="actions">
+            <a class="btn" id="publicProfileOpenInline" href="#" target="_blank" rel="noreferrer">🌍 Public profile</a>
+            <button class="btn ghost" id="copyPublicLinkBtn" type="button">📋 Copy public link</button>
+          </div>
+          <div class="help" id="publicProfileStatus" style="margin-top:12px;">Profile sharing becomes available once a linked wallet is present.</div>
+        </details>
       </div>
     </section>
 
@@ -482,6 +523,26 @@
       <div>Built to connect verify, faucet, quiz, gameplay, and reward history into one user-facing profile.</div>
     </footer>
   </div>
+
+  <div id="saveProfileModal" class="saveProfileModal hidden" aria-hidden="true">
+    <div class="saveProfileBackdrop" data-close-save-profile-modal="true"></div>
+    <div class="saveProfilePanel card" role="dialog" aria-modal="true" aria-labelledby="saveProfileModalTitle">
+      <button id="saveProfileModalClose" class="saveProfileClose" type="button" aria-label="Close">×</button>
+      <div class="kicker">🏆 Show up on leaderboards</div>
+      <h2 id="saveProfileModalTitle" style="margin:0 0 8px;font-size:26px;">Save your profile</h2>
+      <div class="sub" style="margin-top:0;">Right now you show up as <strong>"Player ••XXXX"</strong> on Quiz, Faucet, Games, and Clout leaderboards. Pick a display name and it replaces that everywhere, instantly.</div>
+      <div class="field" style="margin-top:16px;">
+        <label for="modalDisplayName">Display name</label>
+        <input id="modalDisplayName" type="text" placeholder="How your profile should appear" />
+      </div>
+      <div class="actions">
+        <button class="btn primary" id="modalSaveProfileBtn" type="button">Save changes</button>
+        <button class="btn ghost" id="modalSkipProfileBtn" type="button">Maybe later</button>
+      </div>
+      <div id="modalProfileEditStatus" class="help" style="margin-top:10px;">Protected profile changes need a wallet signature the first time, then this browser can stay approved for one cycle (91 days).</div>
+    </div>
+  </div>
+
   <script src="/assets/wallet-auth.js"></script>
   <script src="/verify/profile.js"></script>
   <script defer src="/assets/nav.js"></script>
@@ -506,6 +567,67 @@
           else collapsed.add(el.id);
           try { localStorage.setItem(STORAGE_KEY, JSON.stringify([...collapsed])); } catch {}
         });
+      });
+    })();
+  </script>
+  <script>
+    // "Save Your Profile" modal (2026-07-28) — deliberately separate from
+    // profile.js, same reasoning as the collapsible-sections script above:
+    // this is UI glue, not data fetching/rendering. Reuses the EXISTING
+    // save flow verbatim (syncs into #editDisplayName, then clicks the real
+    // #saveProfileBtn) rather than duplicating any of saveProfileRemote()'s
+    // signature/challenge/grant logic.
+    (function () {
+      const modal = document.getElementById('saveProfileModal');
+      const nudge = document.getElementById('saveProfileNudge');
+      if (!modal || !nudge) return;
+      const SKIP_KEY = 'winlew.dashboard.skipSaveProfileNudge';
+
+      function openModal() {
+        document.getElementById('modalDisplayName').value = document.getElementById('editDisplayName')?.value || '';
+        document.getElementById('modalProfileEditStatus').textContent =
+          'Protected profile changes need a wallet signature the first time, then this browser can stay approved for one cycle (91 days).';
+        modal.classList.remove('hidden');
+        modal.setAttribute('aria-hidden', 'false');
+      }
+      function closeModal() {
+        modal.classList.add('hidden');
+        modal.setAttribute('aria-hidden', 'true');
+      }
+
+      document.getElementById('openSaveProfileModalBtn')?.addEventListener('click', openModal);
+      document.getElementById('saveProfileModalClose')?.addEventListener('click', closeModal);
+      modal.querySelector('[data-close-save-profile-modal]')?.addEventListener('click', closeModal);
+      document.getElementById('modalSkipProfileBtn')?.addEventListener('click', () => {
+        try { sessionStorage.setItem(SKIP_KEY, '1'); } catch {}
+        closeModal();
+      });
+
+      // Mirrors setEditStatus()'s output (profile.js only ever writes to
+      // #profileEditStatus) into the modal's own status line, since the
+      // modal triggers that exact same save flow via a synthetic click.
+      const statusEl = document.getElementById('profileEditStatus');
+      if (statusEl && 'MutationObserver' in window) {
+        new MutationObserver(() => {
+          if (!modal.classList.contains('hidden')) {
+            document.getElementById('modalProfileEditStatus').textContent = statusEl.textContent;
+          }
+        }).observe(statusEl, { childList: true, characterData: true, subtree: true });
+      }
+
+      document.getElementById('modalSaveProfileBtn')?.addEventListener('click', () => {
+        const nameField = document.getElementById('editDisplayName');
+        if (nameField) nameField.value = document.getElementById('modalDisplayName').value;
+        document.getElementById('saveProfileBtn')?.click();
+      });
+
+      document.addEventListener('winlew:profile-loaded', (e) => {
+        const displayName = String(e.detail?.profile?.displayName || '').trim();
+        if (displayName) { nudge.classList.add('hidden'); return; }
+        nudge.classList.remove('hidden');
+        let skipped = false;
+        try { skipped = sessionStorage.getItem(SKIP_KEY) === '1'; } catch {}
+        if (!skipped) openModal();
       });
     })();
   </script>

@@ -12,11 +12,14 @@
 //
 // What this file deliberately does NOT do: the /verify/ page's own
 // OAuth-style linked-roles flow (link.js) solves a different problem —
-// establishing a brand-new Discord<->wallet link, with SNS resolution and a
-// desktop-to-phone QR handoff — and keeps its own flow. It still uses the
-// shared provider-detection/picker primitives below for wallet *selection*,
-// just not the shared walletLogin()/session flow, since it isn't signing
-// into an existing session.
+// establishing a brand-new Discord<->wallet link, with a desktop-to-phone QR
+// handoff — and keeps its own flow. It still uses the shared
+// provider-detection/picker primitives below for wallet *selection*, just
+// not the shared walletLogin()/session flow, since it isn't signing into an
+// existing session. (Correction 2026-07-28: this comment previously claimed
+// link.js also does SNS resolution — it never has; only the Discord bot did,
+// until src/mole/solana.js's resolveWalletSnsName() extended it to the
+// Dashboard's own wallet display this same day.)
 (function () {
   'use strict';
 

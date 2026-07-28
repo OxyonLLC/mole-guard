@@ -274,7 +274,11 @@ async function loadLeaderboard(cause) {
     }
     const rows = entries.map((entry, i) => {
       const rank = i + 1;
-      const nameHtml = `${esc(entry.name)}${entry.masked ? ' <span class="muted" style="font-size:11px;">(unverified)</span>' : ''}${entry.externalVerified ? ' <span class="muted" style="font-size:11px;">(off-platform, verified)</span>' : ''}`;
+      // "masked" here means "no display name saved" — unrelated to wallet
+      // verification, which is what "(off-platform, verified)" just below
+      // actually reports. Was labeled "(unverified)" until 2026-07-28, which
+      // confusingly implied the opposite of what that other label means.
+      const nameHtml = `${esc(entry.name)}${entry.masked ? ' <span class="muted" style="font-size:11px;">(no name set)</span>' : ''}${entry.externalVerified ? ' <span class="muted" style="font-size:11px;">(off-platform, verified)</span>' : ''}`;
       const urls = Array.isArray(entry.evidenceUrls) ? entry.evidenceUrls : [];
       const evidenceHtml = urls.length
         ? urls.map((url, txIdx) => `<a href="${esc(url)}" target="_blank" rel="noreferrer noopener" title="View this transaction on Solscan">Solscan${urls.length > 1 ? ` #${txIdx + 1}` : ''} ↗</a>`).join(' · ')

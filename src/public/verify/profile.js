@@ -392,7 +392,7 @@ function renderWallets(wallets = {}) {
     return `
     <div class="walletCard">
       <div class="label">${esc(String(row.kind || "wallet").replace(/_/g, " "))}${nickname ? ` • <strong>${esc(nickname)}</strong>` : ""}</div>
-      <div class="walletAddr" title="${esc(row.address)}">${esc(row.address)}</div>
+      <div class="walletAddr" title="${esc(row.address)}">${row.snsName ? `${esc(row.snsName)} (${esc(row.address)})` : esc(row.address)}</div>
       <div class="muted" style="margin-top:8px;">Source: ${esc(row.source || "linked")} ${row.updatedAt ? `• updated ${esc(fmtIso(row.updatedAt))}` : ""}</div>
       <div class="field" style="margin-top:10px;max-width:280px;">
         <input class="walletNicknameInput" type="text" maxlength="40" placeholder="Add a nickname (this device only)" value="${esc(nickname)}" data-wallet-address="${esc(row.address)}" />
@@ -974,7 +974,12 @@ function applyProfilePayload(payload) {
   renderProfileMeta(profile, holdings, getAuth());
 
   const primaryWallet = wallets.primaryWallet || profile.wallet || "No linked wallet";
-  $("walletValue").textContent = primaryWallet;
+  // Best-effort SNS (.sol) name from the payload (src/mole/web.js's
+  // buildProfilePayload) — shown alongside the full address, never instead
+  // of it, so nothing about wallet identity is hidden, just made friendlier.
+  $("walletValue").textContent = wallets.primaryWalletSnsName
+    ? `${wallets.primaryWalletSnsName} (${primaryWallet})`
+    : primaryWallet;
   $("walletMeta").textContent = primaryWallet && primaryWallet !== "No linked wallet"
     ? `Verified ${profile.lastVerified ? fmtIso(profile.lastVerified) : "recently"} • ${wallets.knownWallets?.length || 1} known wallet${(wallets.knownWallets?.length || 1) === 1 ? "" : "s"}`
     : "Wallet not linked yet.";
@@ -1122,6 +1127,12 @@ async function boot() {
       ...auth,
       wallet: payload?.wallets?.primaryWallet || payload?.profile?.wallet || auth.wallet,
     });
+    // Minimal additive hook (2026-07-28) — profile.html's own "Save Your
+    // Profile" modal script listens for this rather than polling or
+    // duplicating any load logic here. Owner view only: a public visitor
+    // browsing someone else's profile has no wallet to sign a save with, so
+    // the nudge would never be actionable for them.
+    if (!isPublicView()) document.dispatchEvent(new CustomEvent("winlew:profile-loaded", { detail: payload }));
   } catch (error) {
     const cached = loadProfileCache();
     if (cached?.profile) {
