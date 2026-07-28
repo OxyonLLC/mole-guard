@@ -1405,6 +1405,18 @@ client.on('messageCreate', async (message) => {
 ` +
             `
 ` +
+            `**winlew.co (in-house):**
+` +
+            `• Homepage: 🏠<https://winlew.co/> • Ecosystem Hub: 🧭<https://winlew.co/home/>
+` +
+            `• Contribute: 🤝<https://winlew.co/contribute/> • Transparency: 🛡️<https://winlew.co/transparency/> • Burn: 🔥<https://winlew.co/burn/>
+` +
+            `• Governance: 🏛️<https://winlew.co/governance/> • Whitepaper: 📜<https://winlew.co/whitepaper/> • Verify/Dashboard: ✅<https://winlew.co/verify/>
+` +
+            `• Discord Bots: 🤖<https://winlew.co/discord-bots/> • Who We Are: 📖<https://winlew.co/who-we-are/>
+` +
+            `
+` +
             `For every winlew.co page (bounties, governance, GeoAgora, etc.), run \`${PREFIX}pages\`.`,
         );
         break;
