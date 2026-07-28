@@ -22,7 +22,9 @@
       "type": "image/png"
     }
   ],
-  "name": "XL1 Protocol Samples",
-  "short_name": "XL1 Protocol",
+  "name": "GeoHackers",
+  "short_name": "GeoHackers",
+  "theme_color": "#0c1720",
+  "background_color": "#070d11",
   "start_url": "."
 }
