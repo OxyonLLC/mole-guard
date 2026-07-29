@@ -242,10 +242,26 @@
     <li>Signed in with the shared WinLEW session (same login as Dashboard/Quiz/Faucet).</li>
     <li>A verified, linked Solana wallet (the same verification the Dashboard already shows).</li>
     <li>That wallet currently holds at least <strong id="eligMin">1,000,000</strong> WinLEW — raised from 1 WinLEW on 2026-07-17. Not cheap, but not prohibitive either: a deliberate bar meant to reflect real commitment to the project, not a near-zero formality.</li>
-    <li>One verified wallet = one vote, no token-weighting. Since v1.1, your eligibility for a specific proposal is locked in the first time it's checked at or after that proposal's snapshot boundary — later balance changes don't change it. This is <strong>not</strong> a full historical chain snapshot; see <a href="/governance/#rules">the rules doc</a> for exactly what it does and doesn't guarantee.</li>
+    <li>One verified wallet = one free vote, plus an optional paid vote-weight boost (see "Adding vote weight" below) — no free-form token-weighting. Since v1.1, your eligibility for a specific proposal is locked in the first time it's checked at or after that proposal's snapshot boundary — later balance changes don't change it. This is <strong>not</strong> a full historical chain snapshot; see <a href="/governance/#rules">the rules doc</a> for exactly what it does and doesn't guarantee.</li>
   </ul>
   <div class="status-note pending">
     <strong>Said plainly, not glossed over:</strong> this system verifies one wallet's balance at one point in time — it cannot fully prevent one person from controlling multiple funded wallets and Discord accounts (there is no KYC here, and none is planned). Raising the minimum balance and locking eligibility to a proposal's snapshot boundary both raise the real cost of gaming a vote, but neither claims to eliminate it. Evidence over assumptions: we're telling you the actual limit of what this can guarantee, not implying more than the code does.
+  </div>
+  <p class="muted" style="font-size:13px;margin-top:12px;">Verified holders also get a <strong>Verified WinLEW Holders</strong> Discord role and access to the private <strong>#governance</strong> channel where proposals are discussed before a vote opens — a recognition signal and a place to talk, not the vote-eligibility check itself (that's always the live balance rule above).</p>
+</div>
+
+<div class="box wlIn" id="vote-weight">
+  <div class="wlEyebrow">Optional</div>
+  <h2>Adding vote weight</h2>
+  <p class="muted">Your free vote as a verified holder always counts. On top of that, anyone can add weight to their vote on a specific open proposal — roughly <strong>$1 per additional vote, capped at 10 per proposal</strong> — by sending WinLEW through <a href="/contribute/">Contribute</a>'s "Governance Vote Weight" option.</p>
+  <ul>
+    <li>Priced off a <strong>3-day trailing average</strong>, not the current spot price — a brief price spike (buy heavily, vote while it's pumped, sell after) has limited effect on a 72-hour average, which is what actually keeps this from being cheaply gameable.</li>
+    <li>Every payment is a real, independently re-verified on-chain transfer through the same Contribute flow used for Dev/Faucet/Burn — never a self-reported amount.</li>
+    <li>Weight from one proposal can't be double-counted on another — paying for weight allocates that specific amount to that specific proposal.</li>
+    <li>Quorum (whether enough people showed up to vote at all) is still based on the number of distinct wallets that voted, regardless of weight — a low-turnout vote can't pass just because one wallet bought the maximum.</li>
+  </ul>
+  <div class="status-note pending" id="whyThisWallet">
+    <strong>Why this wallet (and not a new one)?</strong> Vote-weight payments go to <code>winlew.sol</code> — the same address that already funds the X (Twitter) Faucet program. That's deliberate, not a shortcut: proceeds from governance participation flow directly into an existing, already-transparent reserve that pays out real community rewards (with the option to top up the Discord faucet from it too), rather than creating another address holders have to separately track on <a href="/transparency/">Transparency</a>. Participating in governance and funding the faucet become the same action.
   </div>
 </div>
 
@@ -254,21 +270,24 @@
   <h2>How to unlock voting</h2>
   <p class="muted">Voting eligibility reuses the exact same Discord-verified wallet link the Dashboard and every holder-tier role already use — there is no separate governance-only verification step.</p>
   <ol class="stepList">
-    <li>In Discord, type <code>/mole link</code> (either bot works) and follow the link it gives you.</li>
+    <li>In Discord, type <code>/mole link</code> (either bot works) and follow the link it gives you — or skip straight there from the website with the button below.</li>
     <li>Verify your wallet on the website at <a href="/verify/">/verify/</a> — sign a message with your wallet to prove ownership (no private key or seed phrase is ever entered anywhere).</li>
-    <li>Discord confirms the link, and you can then open <strong>Server Settings → Linked Roles</strong> and select your role — e.g. <strong>Verified WinLEW Holders</strong>.</li>
+    <li>Your Discord roles (including <strong>Verified WinLEW Holders</strong> and access to <strong>#governance</strong>) are applied automatically the moment verification completes — nothing else to click. <strong>Server Settings → Linked Roles</strong> is just where you can go to see it; it's not a separate step you need to perform.</li>
   </ol>
+  <div class="ctaRow" style="margin-top:14px;">
+    <a class="btn primary" href="/linked-role/mole">🔗 Verify with Discord</a>
+  </div>
   <div style="display:flex;gap:14px;flex-wrap:wrap;margin-top:14px;">
     <figure style="margin:0;flex:1;min-width:220px;max-width:320px;">
       <img src="./assets/discord-linked-roles-menu.png" alt="Discord server menu with the Linked Roles option highlighted" style="width:100%;border-radius:14px;border:1px solid #4e3624;display:block;">
-      <figcaption class="muted" style="font-size:12px;margin-top:6px;">Server name → <strong>Linked Roles</strong></figcaption>
+      <figcaption class="muted" style="font-size:12px;margin-top:6px;">Server name → <strong>Linked Roles</strong> — where you can confirm it took, not where you grant it</figcaption>
     </figure>
     <figure style="margin:0;flex:1;min-width:220px;max-width:320px;">
       <img src="./assets/discord-linked-roles-panel.png" alt="Discord Linked Roles panel showing the Verified WinLEW Holders role available to select" style="width:100%;border-radius:14px;border:1px solid #4e3624;display:block;">
-      <figcaption class="muted" style="font-size:12px;margin-top:6px;">Select <strong>Verified WinLEW Holders</strong> (or your holder tier)</figcaption>
+      <figcaption class="muted" style="font-size:12px;margin-top:6px;"><strong>Verified WinLEW Holders</strong> (or your holder tier) — already applied by this point</figcaption>
     </figure>
   </div>
-  <p class="muted" style="font-size:13px;margin-top:12px;">Governance eligibility checks your linked wallet's live balance directly — it does not read your Discord role. Getting the role is how you confirm the link worked; the vote itself is checked on-chain every time.</p>
+  <p class="muted" style="font-size:13px;margin-top:12px;">Governance eligibility checks your linked wallet's live balance directly — it does not read your Discord role. The role is a recognition badge and your #governance channel key; the vote itself is checked on-chain every time.</p>
 </div>
 
 <div class="box wlIn">

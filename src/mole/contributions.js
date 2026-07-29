@@ -31,6 +31,14 @@ export const CONTRIBUTION_CAUSES = {
   // address already tracked as "xFaucetReserve" in web.js's
   // TRANSPARENCY_COMPONENTS (2026-07-17).
   xFaucet: { label: "X (Twitter) Faucet Reserve", address: "GFxz42bib3o6kxmPgK95fMtBxRk16yaTvt5UBwC7EhAp" },
+  // Governance vote-weight purchases (2026-07-28) — deliberately the SAME
+  // address as xFaucet above ("winlew.sol"), not a new dedicated wallet.
+  // Tracked as its own cause so getUserContributionSummary().byCause.governance
+  // gives an exact "lifetime WinLEW paid toward vote weight" figure, even
+  // though it shares a destination with xFaucet. See src/mole/governanceVoteCredits.js
+  // for how this total becomes purchased vote weight, and /governance/ for
+  // the public reasoning on why this wallet was reused rather than minted new.
+  governance: { label: "Governance Vote Fund", address: "GFxz42bib3o6kxmPgK95fMtBxRk16yaTvt5UBwC7EhAp" },
 };
 
 // Second, separate reward multiplier (stacks with proofOfValue.js's

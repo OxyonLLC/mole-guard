@@ -64,6 +64,8 @@ import { EVENTS, groupEventsByBucket, getEventsForPartner } from "./eventsData.j
 import { getModulesStatusPayload } from "./modulesData.js";
 import { PROPOSALS, GOVERNANCE_CONFIG, VOTABLE_STATUSES, getProposalById } from "./governanceData.js";
 import { castVote, getWalletVote, computeResults } from "./governanceStore.js";
+import { getVotePriceInWinlew, recordPriceSample, USD_PER_VOTE, MAX_PURCHASED_VOTES_PER_PROPOSAL } from "./governancePricing.js";
+import { allocateVoteWeight, previewPurchasedWeight } from "./governanceVoteCredits.js";
 import { resolveSnapshotEligibility } from "./governanceSnapshot.js";
 import {
   SUBMISSION_STATUSES,
@@ -759,9 +761,33 @@ ${roles.map(r => `• ${r}`).join("\n")}`;
 // default; `users: [discordUserId]` explicitly re-allows ONLY the one
 // legitimate, system-controlled credit-the-submitter mention below — never
 // anything the free-text fields could inject.
-export async function sendGovernanceSubmissionMessage({ webhookUrl, submission }) {
+// Low-level shared sender (2026-07-28) — every governance webhook message
+// (submission, vote, status review) goes through this one function so the
+// Discord-only guard, error handling, and allowed_mentions shape can never
+// drift between call sites. sendGovernanceSubmissionMessage() below keeps
+// its own pre-existing signature (webhookUrl passed in explicitly) rather
+// than switching to read GOVERNANCE_WEBHOOK_URL internally, since
+// test/mole/governanceSubmissionWebhook.test.mjs already exercises that
+// exact contract (including a `webhookUrl: undefined` no-op case) — this is
+// a pure internal refactor, not a behavior change for that function.
+async function postGovernanceWebhook(webhookUrl, content, { mentionUserId } = {}) {
   if (!webhookUrl || !isDiscordWebhookUrl(webhookUrl)) return;
+  try {
+    const r = await fetch(webhookUrl, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        content,
+        allowed_mentions: mentionUserId ? { parse: [], users: [String(mentionUserId)] } : { parse: [] },
+      }),
+    });
+    if (!r.ok) console.warn("[governance] webhook failed:", r.status, await r.text().catch(() => ""));
+  } catch (err) {
+    console.warn("[governance] webhook failed:", err?.message || err);
+  }
+}
 
+export async function sendGovernanceSubmissionMessage({ webhookUrl, submission }) {
   const content = `📝 **New Governance Proposal Submitted**
 👤 <@${submission.discordUserId}>
 🏷️ Category: **${submission.category}**
@@ -771,19 +797,38 @@ ${submission.summary}
 
 _Submission only — this is a reviewable draft, not a live vote. A maintainer reviews it before anything is published to /governance/._`;
 
-  try {
-    const r = await fetch(webhookUrl, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        content,
-        allowed_mentions: { parse: [], users: [String(submission.discordUserId)] },
-      }),
-    });
-    if (!r.ok) console.warn("[governance] submission webhook failed:", r.status, await r.text().catch(() => ""));
-  } catch (err) {
-    console.warn("[governance] submission webhook failed:", err?.message || err);
-  }
+  return postGovernanceWebhook(webhookUrl, content, { mentionUserId: submission.discordUserId });
+}
+
+// New governance-webhook events (2026-07-28) — vote cast and maintainer
+// status review, the two action types that previously produced no Discord
+// notification at all. Both read GOVERNANCE_WEBHOOK_URL directly (unlike
+// sendGovernanceSubmissionMessage, these have no pre-existing test contract
+// to preserve) and prefix every message with a consistent Watchdog-branded
+// lead-in — see the plan's decision to post from the mole process (which
+// already has governance data, wallet-link, and webhook access) rather than
+// building new cross-process plumbing into the separate Watchdog bot.
+const GOVERNANCE_WEBHOOK_LEAD_IN = "🛡️ **Watchdog** —";
+
+export async function sendGovernanceVoteMessage({ proposal, discordUserId, choice }) {
+  const webhookUrl = getConfig().GOVERNANCE_WEBHOOK_URL;
+  const content = `${GOVERNANCE_WEBHOOK_LEAD_IN} 🗳️ A vote was cast on **${proposal.title}**
+👤 <@${discordUserId}>
+✅ Choice: **${choice}**
+
+_Individual choice is shown here for visibility only — the public results page never reveals a per-wallet vote, only aggregates._`;
+  return postGovernanceWebhook(webhookUrl, content, { mentionUserId: discordUserId });
+}
+
+export async function sendGovernanceReviewMessage({ submission, toStatus, byDiscordUserId, reason }) {
+  const webhookUrl = getConfig().GOVERNANCE_WEBHOOK_URL;
+  const content = `${GOVERNANCE_WEBHOOK_LEAD_IN} 🔍 Submission **${submission.title}** moved to **${toStatus}**
+👤 Reviewed by <@${byDiscordUserId}>${reason ? `\n📋 Reason: ${reason}` : ""}`;
+  // No free-text submitter content is interpolated here (title is the only
+  // submission-authored field, already broadcast unguarded in the original
+  // submission message above) and `reason`/`toStatus` are maintainer-
+  // authored — no mention-injection surface from an untrusted party.
+  return postGovernanceWebhook(webhookUrl, content, { mentionUserId: byDiscordUserId });
 }
 
 // Contribution system logging (2026-07-19) — every discordUserId/wallet/
@@ -1391,6 +1436,42 @@ export async function resolveGovernanceEligibility(discordUserId, proposal = nul
   }
 
   return resolveSnapshotEligibility({ proposal, walletAddress: wallet, checkLiveEligibility });
+}
+
+// Capped pay-per-vote weight (2026-07-28) — shared by the eligibility/
+// my-vote read routes (preview only, never writes) and the vote-casting
+// route (allocate=true, locks the allocation in). Fails soft: if pricing
+// isn't available yet (e.g. no price samples recorded in the last 3 days —
+// possible right after a fresh deploy) or the mint supply can't be read,
+// purchased weight is just 0 rather than blocking the free vote entirely.
+async function resolveVoteWeightInfo(discordUserId, proposalId, { allocate = false } = {}) {
+  const fallback = { purchasedWeight: 0, maxWeight: MAX_PURCHASED_VOTES_PER_PROPOSAL, usdPerVote: USD_PER_VOTE, pricingAvailable: false, winlewPerVote: null };
+  try {
+    const [contributionSummary, mint] = await Promise.all([
+      getUserContributionSummary(discordUserId),
+      getMintSnapshot().catch(() => null),
+    ]);
+    const totalContributedWinlew = Number(contributionSummary?.byCause?.governance || 0);
+    const supply = Number(mint?.supply);
+    if (!(supply > 0)) return fallback;
+
+    const pricing = getVotePriceInWinlew({ supply });
+    if (!pricing.ok) return fallback;
+
+    const fn = allocate ? allocateVoteWeight : previewPurchasedWeight;
+    const result = fn(discordUserId, proposalId, { totalContributedWinlew, winlewPerVote: pricing.winlewPerVote });
+    return {
+      purchasedWeight: result.purchasedWeight,
+      maxWeight: MAX_PURCHASED_VOTES_PER_PROPOSAL,
+      usdPerVote: USD_PER_VOTE,
+      pricingAvailable: true,
+      winlewPerVote: pricing.winlewPerVote,
+      totalContributedWinlew,
+    };
+  } catch (err) {
+    console.warn("[governance] resolveVoteWeightInfo failed, defaulting to 0 purchased weight:", err?.message || err);
+    return fallback;
+  }
 }
 
 // v1.1 — maintainer auth for the proposal-submission review queue. Reuses
@@ -3232,6 +3313,29 @@ app.post("/api/profile/update", simpleRateLimit({ windowMs: 10_000, max: 30 }), 
     }
   });
 
+  // Governance vote-weight pricing sampler (2026-07-28) — periodically
+  // records a price/market-cap observation for governancePricing.js's 3-day
+  // trailing average. Reuses buildPriceSnapshot('primary') directly (the
+  // exact same function /api/price/status calls) rather than a second price
+  // source, so the two can never disagree about what "the price" is. Runs
+  // every 30 minutes — frequent enough that a 3-day window has well over a
+  // hundred samples (never dominated by any single reading), infrequent
+  // enough to stay well within every upstream API's rate limits. Fires once
+  // immediately on startup too, so a fresh deploy doesn't wait 30 minutes
+  // for its first sample.
+  async function sampleGovernanceVotePrice() {
+    try {
+      const snapshot = await buildPriceSnapshot("primary");
+      if (Number.isFinite(snapshot.priceUsd) && snapshot.priceUsd > 0) {
+        recordPriceSample({ priceUsd: snapshot.priceUsd, marketCapUsd: snapshot.marketCapUsd });
+      }
+    } catch (error) {
+      console.warn("[governance] price sample failed, will retry next interval:", error?.message || error);
+    }
+  }
+  sampleGovernanceVotePrice();
+  setInterval(sampleGovernanceVotePrice, 30 * 60 * 1000);
+
   // ── Burn Program ────────────────────────────────────────────────────────
   // Reuses getOwnerTokenSnapshot() — the exact same live-wallet-balance
   // function the Transparency Center's "burn" component already calls, so
@@ -3597,13 +3701,14 @@ app.post("/api/profile/update", simpleRateLimit({ windowMs: 10_000, max: 30 }), 
       if (!proposal) return res.status(404).json({ ok: false, error: "proposal_not_found" });
       const eligibility = await resolveGovernanceEligibility(s.discordUserId, proposal);
       const votingOpen = VOTABLE_STATUSES.includes(proposal.status);
-      return res.json({ ok: true, ...eligibility, votingOpen, minWinlewToVote: GOVERNANCE_CONFIG.minWinlewToVote });
+      const voteWeight = await resolveVoteWeightInfo(s.discordUserId, proposal.id);
+      return res.json({ ok: true, ...eligibility, votingOpen, minWinlewToVote: GOVERNANCE_CONFIG.minWinlewToVote, voteWeight });
     } catch (error) {
       return res.status(500).json({ ok: false, error: error?.message || "governance_eligibility_failed" });
     }
   });
 
-  app.get("/api/governance/my-vote/:id", simpleRateLimit({ windowMs: 10_000, max: 30 }), (req, res) => {
+  app.get("/api/governance/my-vote/:id", simpleRateLimit({ windowMs: 10_000, max: 30 }), async (req, res) => {
     const s = getSession(String(req.query.session || ""));
     if (!s) return res.status(401).json({ error: "session_expired" });
     try {
@@ -3613,7 +3718,8 @@ app.post("/api/profile/update", simpleRateLimit({ windowMs: 10_000, max: 30 }), 
       const verification = getWalletVerificationStatus(linked);
       if (!verification.verified || !verification.wallet) return res.json({ ok: true, hasVoted: false, vote: null });
       const vote = getWalletVote(proposal.id, verification.wallet);
-      return res.json({ ok: true, hasVoted: !!vote, vote: vote ? { choice: vote.choice, castAtIso: vote.castAtIso, updatedAtIso: vote.updatedAtIso } : null });
+      const voteWeight = await resolveVoteWeightInfo(s.discordUserId, proposal.id);
+      return res.json({ ok: true, hasVoted: !!vote, vote: vote ? { choice: vote.choice, weight: vote.weight || 1, castAtIso: vote.castAtIso, updatedAtIso: vote.updatedAtIso } : null, voteWeight });
     } catch (error) {
       return res.status(500).json({ ok: false, error: error?.message || "governance_my_vote_failed" });
     }
@@ -3639,8 +3745,18 @@ app.post("/api/profile/update", simpleRateLimit({ windowMs: 10_000, max: 30 }), 
       }
 
       const choice = req.body?.choice;
-      const result = castVote({ proposal, walletAddress: eligibility.wallet, discordUserId: s.discordUserId, choice });
+      // allocate:true actually locks in this proposal's purchased-weight
+      // allocation (src/mole/governanceVoteCredits.js), not just previews
+      // it — this is the one call site that should ever do that, since it's
+      // the point a vote is actually being cast/updated.
+      const voteWeight = await resolveVoteWeightInfo(s.discordUserId, proposal.id, { allocate: true });
+      const totalWeight = 1 + voteWeight.purchasedWeight;
+      const result = castVote({ proposal, walletAddress: eligibility.wallet, discordUserId: s.discordUserId, choice, weight: totalWeight });
       if (!result.ok) return res.status(400).json({ ok: false, error: result.error });
+
+      // Best-effort notification, same pattern as the submission webhook
+      // above — never blocks the response on a Discord outage.
+      sendGovernanceVoteMessage({ proposal, discordUserId: s.discordUserId, choice });
 
       return res.json({ ok: true, vote: result.vote, results: computeResults(proposal) });
     } catch (error) {
@@ -3755,6 +3871,9 @@ app.post("/api/profile/update", simpleRateLimit({ windowMs: 10_000, max: 30 }), 
       }
       const result = reviewSubmission({ id: String(req.params.id || ""), toStatus, byDiscordUserId: s.discordUserId, reason: req.body?.reason || null });
       if (!result.ok) return res.status(400).json({ ok: false, error: result.error });
+
+      sendGovernanceReviewMessage({ submission: result.submission, toStatus, byDiscordUserId: s.discordUserId, reason: req.body?.reason || null });
+
       return res.json({ ok: true, submission: result.submission });
     } catch (error) {
       return res.status(500).json({ ok: false, error: error?.message || "governance_submission_review_failed" });

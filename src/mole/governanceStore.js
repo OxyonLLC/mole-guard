@@ -20,6 +20,14 @@ import {
   computeApprovalThreshold,
   getProposalById,
 } from "./governanceData.js";
+import { MAX_PURCHASED_VOTES_PER_PROPOSAL } from "./governancePricing.js";
+
+// 1 free vote (eligibility-based) + up to MAX_PURCHASED_VOTES_PER_PROPOSAL
+// paid vote weight (src/mole/governanceVoteCredits.js) — see the 2026-07-28
+// plan's "capped pay-per-vote weight" decision. Enforced here too, not just
+// at the point weight is computed, so a bad caller can never smuggle a
+// larger weight into a stored vote record.
+const MAX_TOTAL_WEIGHT = 1 + MAX_PURCHASED_VOTES_PER_PROPOSAL;
 
 const VOTES_FILE = "governance_votes.json";
 
@@ -43,7 +51,7 @@ function nowIso() {
  * token balance (that's an RPC call; the caller owns that check and its
  * caching).
  */
-function castVote({ proposal, walletAddress, discordUserId, choice }) {
+function castVote({ proposal, walletAddress, discordUserId, choice, weight = 1 }) {
   if (!proposal) return { ok: false, error: "proposal_not_found" };
   if (!VOTABLE_STATUSES.includes(proposal.status)) {
     return { ok: false, error: "voting_not_open" };
@@ -60,11 +68,16 @@ function castVote({ proposal, walletAddress, discordUserId, choice }) {
   }
   if (!walletAddress) return { ok: false, error: "wallet_required" };
 
+  // Clamped here (not just trusted from the caller) — never below the 1 free
+  // vote every eligible wallet gets, never above the hard cap.
+  const safeWeight = Math.min(MAX_TOTAL_WEIGHT, Math.max(1, Math.round(Number(weight) || 1)));
+
   const votes = readAllVotes();
   if (!votes[proposal.id]) votes[proposal.id] = {};
   const existing = votes[proposal.id][walletAddress];
   const record = {
     choice,
+    weight: safeWeight,
     discordUserId: String(discordUserId || ""),
     castAtIso: existing?.castAtIso || nowIso(),
     updatedAtIso: nowIso(),
@@ -72,7 +85,7 @@ function castVote({ proposal, walletAddress, discordUserId, choice }) {
   votes[proposal.id][walletAddress] = record;
   writeAllVotes(votes);
 
-  return { ok: true, vote: { choice: record.choice, castAtIso: record.castAtIso, updatedAtIso: record.updatedAtIso } };
+  return { ok: true, vote: { choice: record.choice, weight: record.weight, castAtIso: record.castAtIso, updatedAtIso: record.updatedAtIso } };
 }
 
 /** Read-only — a single wallet's own vote on one proposal (never another wallet's). */
@@ -94,28 +107,43 @@ function computeResults(proposal) {
   const votes = readAllVotes()[proposal.id] || {};
   const entries = Object.values(votes);
   const votesByChoice = {};
-  for (const choice of proposal.choices || []) votesByChoice[choice] = 0;
-  for (const entry of entries) {
-    votesByChoice[entry.choice] = (votesByChoice[entry.choice] || 0) + 1;
+  const weightByChoice = {};
+  for (const choice of proposal.choices || []) {
+    votesByChoice[choice] = 0;
+    weightByChoice[choice] = 0;
   }
+  for (const entry of entries) {
+    const weight = Math.max(1, Number(entry.weight) || 1);
+    votesByChoice[entry.choice] = (votesByChoice[entry.choice] || 0) + 1;
+    weightByChoice[entry.choice] = (weightByChoice[entry.choice] || 0) + weight;
+  }
+  // Deliberate split (2026-07-28 capped pay-per-vote weight): quorum still
+  // measures PARTICIPATION (distinct wallets that voted) regardless of how
+  // much weight any of them bought — a low-turnout vote can't pass just
+  // because one whale bought max weight. The outcome itself (percentages,
+  // approval) reflects total WEIGHT instead, which is the whole point of
+  // letting a vote be weighted at all. See src/mole/governanceVoteCredits.js.
   const totalEligibleVotesCast = entries.length;
+  const totalWeightCast = entries.reduce((sum, e) => sum + Math.max(1, Number(e.weight) || 1), 0);
 
   const percentByChoice = {};
-  for (const [choice, count] of Object.entries(votesByChoice)) {
-    percentByChoice[choice] = totalEligibleVotesCast > 0 ? Number(((count / totalEligibleVotesCast) * 100).toFixed(2)) : 0;
+  for (const [choice, weight] of Object.entries(weightByChoice)) {
+    percentByChoice[choice] = totalWeightCast > 0 ? Number(((weight / totalWeightCast) * 100).toFixed(2)) : 0;
   }
 
   const minVotesForQuorum = Number(proposal.quorumRule?.minVotes || 0);
   const quorumMet = totalEligibleVotesCast >= minVotesForQuorum;
 
   const threshold = computeApprovalThreshold(proposal);
-  const topChoice = Object.entries(votesByChoice).sort((a, b) => b[1] - a[1])[0];
-  const topChoiceShare = totalEligibleVotesCast > 0 && topChoice ? topChoice[1] / totalEligibleVotesCast : 0;
+  const topChoice = Object.entries(weightByChoice).sort((a, b) => b[1] - a[1])[0];
+  const topChoiceShare = totalWeightCast > 0 && topChoice ? topChoice[1] / totalWeightCast : 0;
   const approvalPassed = quorumMet && topChoiceShare > threshold;
 
   return {
     totalEligibleVotesCast,
+    totalWeightCast,
     votesByChoice,
+    weightByChoice,
     percentByChoice,
     quorumMet,
     quorumMinVotes: minVotesForQuorum,

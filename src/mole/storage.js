@@ -48,6 +48,21 @@ const MANAGED_JSON = {
     collection: () => String(process.env.MOLE_GOVERNANCE_SUBMISSIONS_COLLECTION || 'mole_governance_submissions').trim(),
     fallback: () => ({}),
   },
+  // Governance vote-weight pricing (2026-07-28) — rolling 3-day price/
+  // market-cap samples, array of { tsIso, priceUsd, marketCapUsd }, pruned
+  // to the window on every write. See src/mole/governancePricing.js.
+  'governance_price_samples.json': {
+    collection: () => String(process.env.MOLE_GOVERNANCE_PRICE_SAMPLES_COLLECTION || 'mole_governance_price_samples').trim(),
+    fallback: () => ([]),
+  },
+  // Governance purchased-vote-weight ledger — { [discordUserId]: {
+  // totalAllocatedWinlew, allocations: { [proposalId]: allocatedWinlew } } }.
+  // See src/mole/governanceVoteCredits.js for why this exists (prevents one
+  // contribution from being double-counted as vote weight on two proposals).
+  'governance_vote_credits.json': {
+    collection: () => String(process.env.MOLE_GOVERNANCE_VOTE_CREDITS_COLLECTION || 'mole_governance_vote_credits').trim(),
+    fallback: () => ({}),
+  },
 };
 
 const caches = new Map();
