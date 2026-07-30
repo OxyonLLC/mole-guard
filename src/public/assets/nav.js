@@ -224,6 +224,13 @@
       { id: 'faucet', label: 'Faucet', path: '/faucet/' },
       { id: 'about', label: 'About', path: ABOUT_PATH },
     ],
+    merch: [
+      { id: 'merch', label: 'Merch', path: '/merch/' },
+      { id: 'home', label: 'Home', path: '/' },
+      { id: 'mole-hub', label: 'Mole Hub', path: '/mole-hub/' },
+      { id: 'faucet', label: 'Faucet', path: '/faucet/' },
+      { id: 'about', label: 'About', path: ABOUT_PATH },
+    ],
   };
 
   const PAGE_CONFIGS = [
@@ -569,6 +576,18 @@
       accentRgb: '214,168,102',
       accentText: '#f0c989',
       icon: { type: 'glyph', value: '🏆', alt: 'WinLEW proof of value icon' },
+    },
+    {
+      // Merch shop (2026-07-30) — $WinLEW drops (direct sale) + official
+      // XYO gear (link-out to shop.xyo.network).
+      match: ['/merch/'],
+      nav: NAV_SETS.merch,
+      active: 'merch',
+      metric: 'wallet',
+      subtitle: 'MERCH • DROPS • GEAR',
+      accentRgb: '214,168,102',
+      accentText: '#f0c989',
+      icon: { type: 'glyph', value: '🛍️', alt: 'WinLEW merch icon' },
     },
     {
       // Deterrent page shown in place of an asset-folder's raw file listing

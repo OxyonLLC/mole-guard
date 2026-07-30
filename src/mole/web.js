@@ -2173,6 +2173,42 @@ export async function startWeb() {
     }
   });
 
+  // ── Merch shop (/merch/) ─────────────────────────────────────────────────
+  // Public config for the merch page: only the PayPal *client id* (safe to
+  // expose by design — it's baked into the SDK script URL on every PayPal
+  // integration). The PayPal secret must never appear here or anywhere in
+  // the frontend; v1 checkout is client-side Smart Buttons only.
+  app.get("/api/merch/config", simpleRateLimit({ windowMs: 10_000, max: 40 }), (_req, res) => {
+    res.json({ ok: true, paypalClientId: String(process.env.PAYPAL_CLIENT_ID || "").trim() });
+  });
+
+  // Holder discount: 1% per 1M $WinLEW held, capped at 15% (env-tunable).
+  // Server-computed from the session's *verified* wallet via the same cached
+  // live-balance lookup the nav chip uses (resolveGovernanceEligibility with
+  // no proposal — 60s per-wallet cache, no new RPC path). Applies to the
+  // WinLEW-drops section only: XYO items check out on shop.xyo.network,
+  // whose prices we don't control. Note v1 PayPal checkout is client-side,
+  // so the discounted amount is ultimately client-constructed — this
+  // endpoint exists so honest clients all compute the same number and the
+  // rule lives in one place; verify order totals in the PayPal dashboard
+  // before shipping (documented in MERCH_README.md).
+  app.get("/api/merch/discount", simpleRateLimit({ windowMs: 10_000, max: 40 }), async (req, res) => {
+    const pctPerMillion = Number(process.env.MERCH_DISCOUNT_PCT_PER_MILLION || 1);
+    const capPct = Number(process.env.MERCH_DISCOUNT_CAP_PCT || 15);
+    const s = getSession(String(req.query.session || ""));
+    if (!s) return res.status(401).json({ ok: false, error: "session_expired", discountPct: 0, capPct });
+    try {
+      const result = await resolveGovernanceEligibility(s.discordUserId);
+      const balance = result.balanceCheckOk ? result.balance : null;
+      const discountPct = balance == null
+        ? 0
+        : Math.min(capPct, Math.floor(balance / 1_000_000) * pctPerMillion);
+      return res.json({ ok: true, balance, wallet: result.wallet, discountPct, capPct });
+    } catch (error) {
+      return res.status(500).json({ ok: false, error: error?.message || "merch_discount_failed", discountPct: 0, capPct });
+    }
+  });
+
   // ── WinLEW Forge (internal, owner-only AI router) ────────────────────────
   // Proxies a prompt to OpenAI/Anthropic using the SERVER's API keys, so it is
   // gated to WinLEW maintainers (MOD_IDS, same check governance uses) — an open
