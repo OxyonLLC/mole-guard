@@ -100,6 +100,8 @@ const schema = z.object({
   LEWCREW_1M_ROLE_ID: z.string().optional(),
   LEWCREW_10M_ROLE_ID: z.string().optional(),
   LEWCREW_100M_ROLE_ID: z.string().optional(),
+  CONTRIBUTOR_ROLE_ID: z.string().optional(),
+  GOVERNANCE_VOTER_ROLE_ID: z.string().optional(),
 
   // ─────────────────────────────
   // Storage

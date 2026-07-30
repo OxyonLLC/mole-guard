@@ -836,9 +836,15 @@ client.on('messageCreate', async (message) => {
 
         try {
           const primaryName = await resolveSolanaName(claim.wallet);
+          // New total balance post-claim, shown so LewCREW tier (1M/10M/100M)
+          // can be checked and assigned by hand -- those tiers are
+          // deliberately NOT auto-synced as Discord roles (role-slot limits),
+          // see guildRoles.js's roleCatalog().
+          const newTotal = await getWinlewBalance(new PublicKey(claim.wallet)).catch(() => null);
           await message.reply(
             `💧 Dripped ${claim.amountDisplay} ${EFFECTIVE_TOKEN_SYMBOL} to \`${claim.wallet}\`${primaryName ? ` (${primaryName})` : ''}.\n` +
               `Tx: <https://solscan.io/tx/${claim.signature}>\n` +
+              (newTotal != null ? `New total: ${newTotal} ${EFFECTIVE_TOKEN_SYMBOL}\n` : '') +
               '_Holder faucet confirmed._',
           );
         } catch (err) {

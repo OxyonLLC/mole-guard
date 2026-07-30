@@ -147,9 +147,9 @@ describe("confirmContribution — controlled on-chain verification fault injecti
   });
 });
 
-describe("CONTRIBUTION_CAUSES — the 4 real reserve wallets", () => {
-  test("has exactly dev/faucet/xFaucet/burn, each a plausible base58 address", () => {
-    assert.deepEqual(Object.keys(CONTRIBUTION_CAUSES).sort(), ["burn", "dev", "faucet", "xFaucet"]);
+describe("CONTRIBUTION_CAUSES — the 5 real reserve wallets", () => {
+  test("has exactly dev/faucet/xFaucet/burn/governance, each a plausible base58 address", () => {
+    assert.deepEqual(Object.keys(CONTRIBUTION_CAUSES).sort(), ["burn", "dev", "faucet", "governance", "xFaucet"]);
     for (const cause of Object.values(CONTRIBUTION_CAUSES)) {
       assert.match(cause.address, /^[1-9A-HJ-NP-Za-km-z]{32,44}$/, `${cause.label} address looks malformed`);
     }

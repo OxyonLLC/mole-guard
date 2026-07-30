@@ -3,6 +3,9 @@ const { SlashCommandBuilder, ActionRowBuilder, ButtonBuilder, ButtonStyle } = pk
 
 import { getConfig } from "./config.js";
 import { createSession } from "./sessions.js";
+import { getUserContributionSummary } from "./contributions.js";
+import { getMintSnapshot } from "./solana.js";
+import { getVotePriceInWinlew, USD_PER_VOTE, MAX_PURCHASED_VOTES_PER_PROPOSAL } from "./governancePricing.js";
 
 function rolesFromFlags(flags = {}) {
   const roles = ["Verified Wallet"];
@@ -10,6 +13,8 @@ function rolesFromFlags(flags = {}) {
   if (flags.lewcrew_1m) roles.push("LewCrew 1M");
   if (flags.lewcrew_10m) roles.push("LewCrew 10M");
   if (flags.lewcrew_100m) roles.push("LewCrew 100M");
+  if (flags.contributor) roles.push("Contributor");
+  if (flags.governance_voter) roles.push("Governance Voter");
   return roles;
 }
 
@@ -52,6 +57,7 @@ export const commandInventory = [
   { path: '/mole link [app]', description: 'Open the linked roles and wallet verification flow.', audience: 'all', category: 'Verification' },
   { path: '/mole sync [app]', description: 'Re-sync roles from the saved wallet link.', audience: 'all', category: 'Verification' },
   { path: '/mole status', description: 'Show Mole Guard endpoints and health links.', audience: 'all', category: 'Status' },
+  { path: '/mole votes', description: 'Check your Governance Vote Fund total and purchased vote weight.', audience: 'all', category: 'Governance' },
   { path: '/game hub', description: 'Open the WinLEW Gaming Hub.', audience: 'all', category: 'Gaming' },
 ];
 
@@ -90,6 +96,7 @@ export const commandData = [
         )
     )
     .addSubcommand((sc) => sc.setName("status").setDescription("Show Mole Guard endpoints and health links"))
+    .addSubcommand((sc) => sc.setName("votes").setDescription("Check your Governance Vote Fund total and purchased vote weight"))
     .toJSON(),
   new SlashCommandBuilder()
     .setName("game")
@@ -220,6 +227,48 @@ App: **${appKey}**`,
       );
     } catch (e) {
       return interaction.editReply(`❌ Sync failed: ${e?.message || e}`);
+    }
+  }
+
+  if (sub === "votes") {
+    try {
+      const [summary, mint] = await Promise.all([
+        getUserContributionSummary(interaction.user.id),
+        getMintSnapshot().catch(() => null),
+      ]);
+      const governanceTotal = Number(summary?.byCause?.governance || 0);
+      const siteBase = String(cfg.SITE_BASE_URL || "").replace(/\/$/, "");
+
+      if (governanceTotal <= 0) {
+        return interaction.editReply(
+          `🗳️ You haven't contributed to the Governance Vote Fund yet.\n` +
+            `Every WinLEW sent there is worth roughly $${USD_PER_VOTE} of extra vote weight (capped at ${MAX_PURCHASED_VOTES_PER_PROPOSAL} per proposal), on top of your one free vote as a verified holder.\n` +
+            `Contribute here: ${siteBase}/contribute/?cause=governance`
+        );
+      }
+
+      const supply = Number(mint?.supply);
+      const pricing = supply > 0 ? getVotePriceInWinlew({ supply }) : { ok: false };
+      if (!pricing.ok) {
+        return interaction.editReply(
+          `🗳️ Governance Vote Fund total: **${governanceTotal.toLocaleString()} WinLEW**\n` +
+            `Current vote pricing isn't available right now (no recent price samples) — check back shortly or see /governance/ for the live number.`
+        );
+      }
+
+      // Overview only, not allocation-aware — the exact per-proposal number
+      // (src/mole/governanceVoteCredits.js) also excludes whatever's already
+      // committed to OTHER open proposals from the same shared pool, so the
+      // real number on a specific proposal's page can be slightly lower.
+      const theoreticalVotes = Math.min(MAX_PURCHASED_VOTES_PER_PROPOSAL, Math.floor(governanceTotal / pricing.winlewPerVote));
+      return interaction.editReply(
+        `🗳️ Governance Vote Fund total: **${governanceTotal.toLocaleString()} WinLEW**\n` +
+          `Current price: ~${pricing.winlewPerVote.toLocaleString(undefined, { maximumFractionDigits: 0 })} WinLEW per vote ($${USD_PER_VOTE}, 3-day average)\n` +
+          `Up to **${theoreticalVotes} purchased vote${theoreticalVotes === 1 ? "" : "s"}** available (capped at ${MAX_PURCHASED_VOTES_PER_PROPOSAL} per proposal), on top of your free vote as a verified holder.\n` +
+          `_This is an overview — see the specific proposal on /governance/ for the exact live number, since funds already committed to another open proposal reduce what's available here._`
+      );
+    } catch (e) {
+      return interaction.editReply(`❌ Couldn't check your vote weight: ${e?.message || e}`);
     }
   }
 }

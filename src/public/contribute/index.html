@@ -46,6 +46,11 @@
     .destAddrRow a{font-size:11px;font-weight:700}
     .destWho{font-size:11.5px;color:rgba(246,239,232,.85)}
     .destWho a{font-weight:700}
+    /* Boxed "who holds this / verify it" info — same idea as /who-we-are/'s
+       .personCard, restyled with this page's own tokens. */
+    .destInfo{margin-top:8px;padding:9px 11px;border:1px solid var(--line);border-radius:12px;background:rgba(255,255,255,.035);display:flex;flex-direction:column;gap:6px}
+    .destInfo .destWho{margin:0}
+    .destTransparency{align-self:flex-start;font-size:11px;font-weight:800}
     .btnRow{display:flex;gap:8px;flex-wrap:wrap;align-items:stretch}
     .btnRow .contributeBtn{flex:1;min-width:0}
     .manualBtn{font-size:12.5px;white-space:nowrap}
@@ -138,9 +143,11 @@
             <code title="D6d5byBxBcddovgQ2UPUMpPDpJukjyC7C4Hcg3v4FRkZ">D6d5b…FRkZ</code>
             <button class="copyMini" type="button" data-copy="D6d5byBxBcddovgQ2UPUMpPDpJukjyC7C4Hcg3v4FRkZ">📋 Copy</button>
             <a href="https://solscan.io/account/D6d5byBxBcddovgQ2UPUMpPDpJukjyC7C4Hcg3v4FRkZ" target="_blank" rel="noreferrer noopener">Solscan ↗</a>
-            <a href="/transparency/#component-developer">Transparency →</a>
           </div>
-          <div class="destWho">Held by <a href="https://x.com/LewSales" target="_blank" rel="noreferrer noopener">𝕏 @LewSales</a> — WinLEW founder &amp; developer</div>
+          <div class="destInfo">
+            <div class="destWho">Held by <a href="https://x.com/LewSales" target="_blank" rel="noreferrer noopener">𝕏 @LewSales</a> — WinLEW founder &amp; developer</div>
+            <a class="destTransparency" href="/transparency/#component-developer">Transparency →</a>
+          </div>
         </div>
         <div class="presetRow" data-presets>
           <button class="presetBtn" type="button" data-amount="100000">100K</button>
@@ -168,9 +175,11 @@
             <code title="FcEtZqVowuhF2hdysy7qxJYRhu1eNZ8ws2JqHUDmPPjE">FcEtZ…PPjE</code>
             <button class="copyMini" type="button" data-copy="FcEtZqVowuhF2hdysy7qxJYRhu1eNZ8ws2JqHUDmPPjE">📋 Copy</button>
             <a href="https://solscan.io/account/FcEtZqVowuhF2hdysy7qxJYRhu1eNZ8ws2JqHUDmPPjE" target="_blank" rel="noreferrer noopener">Solscan ↗</a>
-            <a href="/transparency/#component-faucetReserveDiscordWeb">Transparency →</a>
           </div>
-          <div class="destWho">Held by the WinLEW faucet bot (<a href="https://discord.com/users/1465588126515990692" target="_blank" rel="noreferrer noopener">bot profile ↗</a>) — <a href="https://discord.gg/dJ7rPhy333" target="_blank" rel="noreferrer noopener">💬 join the Discord</a></div>
+          <div class="destInfo">
+            <div class="destWho">Held by the WinLEW faucet bot (<a href="https://discord.com/users/1465588126515990692" target="_blank" rel="noreferrer noopener">bot profile ↗</a>) — <a href="https://discord.gg/dJ7rPhy333" target="_blank" rel="noreferrer noopener">💬 join the Discord</a></div>
+            <a class="destTransparency" href="/transparency/#component-faucetReserveDiscordWeb">Transparency →</a>
+          </div>
         </div>
         <div class="presetRow" data-presets>
           <button class="presetBtn" type="button" data-amount="100000">100K</button>
@@ -198,9 +207,11 @@
             <code title="EX5nxVKgRKaJVZLfDUinXie6HQ5GPhKwkZ419pRGaZ74">EX5nx…aZ74</code>
             <button class="copyMini" type="button" data-copy="EX5nxVKgRKaJVZLfDUinXie6HQ5GPhKwkZ419pRGaZ74">📋 Copy</button>
             <a href="https://solscan.io/account/EX5nxVKgRKaJVZLfDUinXie6HQ5GPhKwkZ419pRGaZ74" target="_blank" rel="noreferrer noopener">Solscan ↗</a>
-            <a href="/transparency/#component-burn">Transparency →</a>
           </div>
-          <div class="destWho">Project burn wallet — <a href="/burn/">🔥 Burn Center →</a> · <a href="https://x.com/LetEveryOneWin" target="_blank" rel="noreferrer noopener">𝕏 @LetEveryOneWin</a></div>
+          <div class="destInfo">
+            <div class="destWho">Project burn wallet — <a href="/burn/">🔥 Burn Center →</a> · <a href="https://x.com/LetEveryOneWin" target="_blank" rel="noreferrer noopener">𝕏 @LetEveryOneWin</a></div>
+            <a class="destTransparency" href="/transparency/#component-burn">Transparency →</a>
+          </div>
         </div>
         <div class="presetRow" data-presets>
           <button class="presetBtn" type="button" data-amount="100000">100K</button>
@@ -228,9 +239,11 @@
             <code title="GFxz42bib3o6kxmPgK95fMtBxRk16yaTvt5UBwC7EhAp">GFxz4…EhAp</code>
             <button class="copyMini" type="button" data-copy="GFxz42bib3o6kxmPgK95fMtBxRk16yaTvt5UBwC7EhAp">📋 Copy</button>
             <a href="https://solscan.io/account/GFxz42bib3o6kxmPgK95fMtBxRk16yaTvt5UBwC7EhAp" target="_blank" rel="noreferrer noopener">Solscan ↗</a>
-            <a href="/transparency/#component-xFaucetReserve">Transparency →</a>
           </div>
-          <div class="destWho">Held by <a href="https://x.com/WinLewToken" target="_blank" rel="noreferrer noopener">𝕏 @WinLewToken</a> — the X giveaway host account</div>
+          <div class="destInfo">
+            <div class="destWho">Held by <a href="https://x.com/WinLewToken" target="_blank" rel="noreferrer noopener">𝕏 @WinLewToken</a> — the X giveaway host account</div>
+            <a class="destTransparency" href="/transparency/#component-xFaucetReserve">Transparency →</a>
+          </div>
         </div>
         <div class="presetRow" data-presets>
           <button class="presetBtn" type="button" data-amount="100000">100K</button>
@@ -258,9 +271,11 @@
             <code title="GFxz42bib3o6kxmPgK95fMtBxRk16yaTvt5UBwC7EhAp">GFxz4…EhAp</code>
             <button class="copyMini" type="button" data-copy="GFxz42bib3o6kxmPgK95fMtBxRk16yaTvt5UBwC7EhAp">📋 Copy</button>
             <a href="https://solscan.io/account/GFxz42bib3o6kxmPgK95fMtBxRk16yaTvt5UBwC7EhAp" target="_blank" rel="noreferrer noopener">Solscan ↗</a>
-            <a href="/transparency/#component-xFaucetReserve">Transparency →</a>
           </div>
-          <div class="destWho">Deliberately reused, not a new wallet — see "Why this wallet?" on <a href="/governance/#eligibility">the Governance page</a>.</div>
+          <div class="destInfo">
+            <div class="destWho">Deliberately reused, not a new wallet — see "Why this wallet?" on <a href="/governance/#eligibility">the Governance page</a>.</div>
+            <a class="destTransparency" href="/transparency/#component-xFaucetReserve">Transparency →</a>
+          </div>
         </div>
         <div class="presetRow" data-presets>
           <button class="presetBtn" type="button" data-amount="100000">~1 vote</button>

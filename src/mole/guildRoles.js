@@ -1,4 +1,5 @@
 import { getConfig } from './config.js';
+import { getUserContributionSummary } from './contributions.js';
 
 const API_BASE = 'https://discord.com/api/v10';
 const MANAGE_ROLES = 1n << 28n;
@@ -12,13 +13,29 @@ function parseEnabled(raw, fallback = true) {
   return fallback;
 }
 
+// LewCREW 1M/10M/100M tiers are deliberately NOT in this catalog (2026-07-29)
+// -- Discord limits how many roles a bot can usefully manage/display, and
+// these three are a "nice to see" visual tier, not something worth spending
+// role slots on. Left as a manual, eyeballed process instead: the Discord
+// bot's faucet-claim reply shows the claimer's new total balance
+// (src/faucet/bot.js) so a maintainer can hand-assign/update these roles as
+// a wallet crosses a threshold. If Discord's role limits are ever less of a
+// concern, re-add them here the same way token_holder is done below.
 function roleCatalog(cfg) {
   return [
     { key: 'verified_wallet', label: 'Verified Wallet', roleId: String(cfg.VERIFIED_WALLET_ROLE_ID || '').trim(), wanted: true },
     { key: 'token_holder', label: 'Verified Holders', roleId: String(cfg.VERIFIED_HOLDERS_ROLE_ID || '').trim(), wanted: false },
-    { key: 'lewcrew_1m', label: 'LewCREW 1 Million Club', roleId: String(cfg.LEWCREW_1M_ROLE_ID || '').trim(), wanted: false },
-    { key: 'lewcrew_10m', label: 'LewCREW 10 Million Club', roleId: String(cfg.LEWCREW_10M_ROLE_ID || '').trim(), wanted: false },
-    { key: 'lewcrew_100m', label: 'LewCREW 100 Million Club', roleId: String(cfg.LEWCREW_100M_ROLE_ID || '').trim(), wanted: false },
+    // Contribution-based roles (2026-07-29) -- `wanted` is driven by
+    // contribution-ledger flags computed fresh inside syncGuildRolesForUser()
+    // below, never by whatever the caller happens to pass in `flags`. Every
+    // OTHER entry in this catalog is re-affirmed on every sync call, so if a
+    // caller's `flags` object silently omitted these two keys, computeDesired
+    // would resolve them to `false` and strip the role from someone who
+    // rightfully has it (e.g. a routine wallet-verification re-sync that only
+    // ever computed balance-based flags). Looking these up here instead of
+    // trusting the caller closes that gap.
+    { key: 'contributor', label: 'Contributor', roleId: String(cfg.CONTRIBUTOR_ROLE_ID || '').trim(), wanted: false },
+    { key: 'governance_voter', label: 'Governance Voter', roleId: String(cfg.GOVERNANCE_VOTER_ROLE_ID || '').trim(), wanted: false },
   ];
 }
 
@@ -26,9 +43,8 @@ function computeDesired(entries, flags = {}) {
   return entries.map((entry) => {
     let wanted = entry.wanted;
     if (entry.key === 'token_holder') wanted = !!flags.token_holder;
-    if (entry.key === 'lewcrew_1m') wanted = !!flags.lewcrew_1m;
-    if (entry.key === 'lewcrew_10m') wanted = !!flags.lewcrew_10m;
-    if (entry.key === 'lewcrew_100m') wanted = !!flags.lewcrew_100m;
+    if (entry.key === 'contributor') wanted = !!flags.contributor;
+    if (entry.key === 'governance_voter') wanted = !!flags.governance_voter;
     return { ...entry, wanted };
   });
 }
@@ -196,7 +212,23 @@ export async function syncGuildRolesForUser({ appKey = 'mole', discordUserId, wa
   const resolved = resolveGuildSyncBot(appKey, cfg);
   if (!resolved.token) return { ok: true, skipped: true, reason: 'missing_guild_role_sync_bot_token', appKey };
 
-  const desiredRoles = computeDesired(roleCatalog(cfg), flags);
+  // Always looked up fresh from the contribution ledger -- never trusts
+  // whatever (if anything) the caller passed for these two keys, see the
+  // comment on the catalog entries above.
+  let contributionFlags = { contributor: false, governance_voter: false };
+  if (discordUserId) {
+    try {
+      const summary = await getUserContributionSummary(discordUserId);
+      contributionFlags = {
+        contributor: Number(summary?.total || 0) > 0,
+        governance_voter: Number(summary?.byCause?.governance || 0) > 0,
+      };
+    } catch (err) {
+      console.warn(`[guild-role-sync] contribution flag lookup failed for ${discordUserId}, defaulting to false:`, err?.message || err);
+    }
+  }
+
+  const desiredRoles = computeDesired(roleCatalog(cfg), { ...flags, ...contributionFlags });
   const configured = desiredRoles.filter((entry) => entry.roleId);
   if (!configured.length) return { ok: true, skipped: true, reason: 'no_configured_role_ids' };
 

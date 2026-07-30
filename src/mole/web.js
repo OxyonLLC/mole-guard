@@ -2253,6 +2253,27 @@ export async function startWeb() {
       void sendContributionLogMessage(
         `💜 **Contribution confirmed** — ${result.amount?.toLocaleString?.() ?? result.amount} WinLEW to **${result.cause || req.body?.cause}**, wallet: \`${verification.wallet}\`, signature: \`${req.body?.signature}\`${sigLink}`
       );
+      // Contributor / Governance Voter Discord roles (2026-07-29) — fire and
+      // forget, never blocks the response or the recorded contribution on a
+      // Discord hiccup. syncGuildRolesForUser() looks up the contribution
+      // ledger itself (never trusts a caller-passed flag for these two), so
+      // passing balance-based flags here is only for token_holder/
+      // verified_wallet staying correctly in sync at the same time.
+      void (async () => {
+        try {
+          const balance = await getSplBalance(verification.wallet.trim(), cfg.WINLEW_MINT);
+          const flags = computeLewcrewFlags(balance);
+          await syncGuildRolesForUser({
+            discordUserId: s.discordUserId,
+            wallet: verification.wallet,
+            balance,
+            flags,
+            source: `contribute:${result.cause || req.body?.cause}`,
+          });
+        } catch (err) {
+          console.warn("[contribute] guild role sync failed:", err?.message || err);
+        }
+      })();
       return res.json(result);
     } catch (error) {
       void sendContributionLogMessage(
