@@ -28,7 +28,11 @@ function buildCommandBuilders() {
     new SlashCommandBuilder()
       .setName('redeem')
       .setDescription('Create a manual redemption request')
-      .addIntegerOption(o => o.setName('amount').setDescription('Points to redeem').setRequired(true)),
+      // Min mirrors QUIZ_MIN_REDEMPTION_WINLEW's default (1500, one faucet
+      // drip at the 1:1 rate). The server enforces the real env-driven floor
+      // either way — this just stops obviously-too-small requests in Discord's
+      // own UI. Re-run `npm run register:quiz` after changing it.
+      .addIntegerOption(o => o.setName('amount').setDescription('Points to redeem (minimum 1500)').setRequired(true).setMinValue(1500)),
 
     new SlashCommandBuilder()
       .setName('pastredeems')

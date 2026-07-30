@@ -1,17 +1,18 @@
 // Pure-function tests for the Version 2.1 Proof of Value engine. These only
-// exercise combineProofOfValue/sqrtScale/etc — no quiz/faucet/games/wallet
+// exercise combineProofOfValue/povScale/etc — no quiz/faucet/games/wallet
 // storage is touched, matching src/quiz/platform-stats.js's test convention
 // of testing the scoring math independent of I/O.
 import { test, describe } from 'node:test';
 import assert from 'node:assert/strict';
 import {
   combineProofOfValue,
-  sqrtScale,
+  povScale,
   tierForScore,
   tierProgress,
   verificationSubScore,
   computeStreakMultiplier,
   POV_WEIGHTS,
+  POV_CURVE_EXPONENT,
 } from '../../src/mole/proofOfValue.js';
 
 const EMPTY_SIGNALS = {
@@ -21,35 +22,49 @@ const EMPTY_SIGNALS = {
   verification: { verified: false, wallet: null },
 };
 
-describe('proofOfValue: sqrtScale', () => {
+describe('proofOfValue: povScale', () => {
   test('zero value is zero', () => {
-    assert.equal(sqrtScale(0, 100), 0);
+    assert.equal(povScale(0, 100), 0);
   });
 
   test('value at the cap is exactly 100', () => {
-    assert.equal(sqrtScale(100, 100), 100);
+    assert.equal(povScale(100, 100), 100);
   });
 
   test('a value beyond the cap is clamped to 100, never over', () => {
-    assert.equal(sqrtScale(10_000, 100), 100);
+    assert.equal(povScale(10_000, 100), 100);
   });
 
   test('diminishing returns: doubling a small value less than doubles the score', () => {
-    const a = sqrtScale(10, 1000);
-    const b = sqrtScale(20, 1000);
+    const a = povScale(10, 1000);
+    const b = povScale(20, 1000);
     assert.ok(b > a);
     assert.ok(b < a * 2);
   });
 
+  test('v2.5 curve is slower than the old sqrt: the exponent is 0.75 and a quarter of the cap scores well under half', () => {
+    assert.equal(POV_CURVE_EXPONENT, 0.75);
+    // 100 * 0.25^0.75 ≈ 35.36 (the old sqrt gave 50 here)
+    const quarter = povScale(25, 100);
+    assert.ok(Math.abs(quarter - 35.36) < 0.01);
+    assert.ok(quarter < 100 * Math.sqrt(0.25));
+  });
+
+  test('two weeks of daily play lands mid-Participant territory, not near the top', () => {
+    // 14 of 180 daily faucet claims (~2 weeks of a 6-month cap) ≈ 14.7/100.
+    const sub = povScale(14, 180);
+    assert.ok(sub > 10 && sub < 20);
+  });
+
   test('a non-positive cap never divides by zero or returns NaN/Infinity', () => {
-    assert.equal(sqrtScale(50, 0), 0);
-    assert.equal(sqrtScale(50, -10), 0);
+    assert.equal(povScale(50, 0), 0);
+    assert.equal(povScale(50, -10), 0);
   });
 
   test('negative or garbage input is treated as zero, never a negative score', () => {
-    assert.equal(sqrtScale(-50, 100), 0);
-    assert.equal(sqrtScale(NaN, 100), 0);
-    assert.equal(sqrtScale(undefined, 100), 0);
+    assert.equal(povScale(-50, 100), 0);
+    assert.equal(povScale(NaN, 100), 0);
+    assert.equal(povScale(undefined, 100), 0);
   });
 });
 

@@ -32,6 +32,14 @@ const WINLEW_PER_POINT = readPositiveNumberEnv('QUIZ_WINLEW_PER_POINT', 'WINLEW_
 // that's actually gone wrong, not a legitimately large real redemption.
 const QUIZ_MAX_REDEMPTION_WINLEW = readPositiveNumberEnv('QUIZ_MAX_REDEMPTION_WINLEW') || 100000;
 
+// Floor on any single redemption's value, deliberately matched to the
+// faucet's DRIP_AMOUNT (1500) — added 2026-07-30 after a handful of users
+// settled into redeeming daily off 2-3 questions. A payout should never be
+// worth less than one faucet click: points below this accumulate (manual
+// /redeem rejects, cycle close carries the balance into the open cycle)
+// instead of settling dust on-chain every day.
+const QUIZ_MIN_REDEMPTION_WINLEW = readPositiveNumberEnv('QUIZ_MIN_REDEMPTION_WINLEW') || 1500;
+
 // src/shared/rewardMultipliers.js is ESM; this file is CommonJS, so it's
 // loaded via a dynamic import — same pattern as redemption.js's
 // fetchSplBalance() for src/mole/solana.js. Failure-safe: any error (or an
@@ -478,9 +486,24 @@ function closeCycle(cycleId) {
     }
 
     let createdCount = 0;
+    let carriedCount = 0;
+    // Balances below the redemption floor are not worth an on-chain send —
+    // instead of settling dust, they roll into the currently-open cycle
+    // (or, when closing the current cycle itself, the next one) and pay out
+    // at a future close once they've accumulated past the floor. The points
+    // stay open-cycle balances the whole time, so manual /redeem drawdown and
+    // leaderboard cycle-reserved accounting keep working on them unchanged.
+    const minPoints = getMinRedemptionPoints();
+    const carryId = cur.id !== id ? cur.id : `${cyclePrefix}${idx + 2}`;
     for (const [userId, u] of Object.entries(db.users)) {
       ensureUser(db, userId);
       const pts = Number(u.cycles?.[id] || 0);
+      if (pts > 0 && pts < minPoints) {
+        u.cycles[carryId] = Number(u.cycles[carryId] || 0) + pts;
+        u.cycles[id] = 0;
+        carriedCount += 1;
+        continue;
+      }
       if (pts > 0) {
         db.redemptions.push(buildRedemptionBase({
           userId,
@@ -495,7 +518,7 @@ function closeCycle(cycleId) {
     }
 
     db.meta.closedCycles.push({ id, startMs, endMs, closedMs: Date.now() });
-    return { ok: true, id, startMs, endMs, createdCount };
+    return { ok: true, id, startMs, endMs, createdCount, carriedCount, carryCycleId: carriedCount ? carryId : null };
   });
 }
 
@@ -681,6 +704,12 @@ function addSponsorPoints(userId, sponsor, amount, cycleIdOverride = null) {
 // and were deliberately left flat rather than threading a per-user
 // pre-fetch through those multi-user batch loops too).
 async function redeemPoints(userId, amount, requestSource = null) {
+  // Authoritative floor check (redemption.js pre-checks too, with a friendlier
+  // structured rejection — this one is the backstop for any other caller).
+  const minPoints = getMinRedemptionPoints();
+  if (Number(amount) < minPoints) {
+    return { ok: false, error: `Minimum redemption is ${minPoints} points (${estimateWinlewForPoints(minPoints)} WinLEW).` };
+  }
   const rewardMultiplier = await fetchCombinedRewardMultiplier(userId);
   return mutateDb((db) => {
     ensureUser(db, userId);
@@ -719,7 +748,9 @@ function getLeaderboardEligiblePoints(userId) {
 
 function createLeaderboardPayouts({ minPoints = 500, limit = 25 } = {}) {
   return mutateDb((db) => {
-    const floor = Math.max(500, Number(minPoints || 500));
+    // Floor can never drop below the global redemption minimum — leaderboard
+    // residual payouts are on-chain sends like any other.
+    const floor = Math.max(getMinRedemptionPoints(), Number(minPoints || 500));
     const rows = [];
 
     const ranked = Object.entries(db.users || {})
@@ -962,6 +993,16 @@ function estimateWinlewForPoints(points) {
   return Number(points || 0) * WINLEW_PER_POINT;
 }
 
+function getMinRedemptionWinlew() {
+  return QUIZ_MIN_REDEMPTION_WINLEW;
+}
+
+// The floor expressed in points at the current rate — what callers actually
+// compare a redemption amount against.
+function getMinRedemptionPoints() {
+  return Math.max(1, Math.ceil(QUIZ_MIN_REDEMPTION_WINLEW / WINLEW_PER_POINT));
+}
+
 // ── Web-play bookkeeping (anti-farm for winlew.co/quiz/) ────────────────────
 // Tracks which questions a user has already scored this cycle (answer-once) and
 // how many web questions they've scored today (UTC daily cap). Awarding itself
@@ -1064,6 +1105,7 @@ module.exports = {
   listPendingRedemptions, listFailedRedemptions, markRedemptionPaidById, rejectRedemptionById,
   getCurrentCycle, setCycleEpochIfEmpty, getUserCyclePoints, topCycleUsers, getUserRank,
   closeCycle, switchCycleCadence, listCyclePayouts, summarizeCyclePayouts, getPayoutRate, estimateWinlewForPoints,
+  getMinRedemptionWinlew, getMinRedemptionPoints,
   getCycleOutstandingPoints: (userId, cycleId) => {
     const db = readDb();
     return getCycleOutstandingPoints(db, userId, cycleId);

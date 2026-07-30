@@ -3964,6 +3964,7 @@ app.post("/api/profile/update", simpleRateLimit({ windowMs: 10_000, max: 30 }), 
         tierStats: quizDb.getUserTierStats(s.discordUserId),
         redemption: {
           payoutRate: quizDb.getPayoutRate(),
+          minRedeemPoints: quizDb.getMinRedemptionPoints(),
           linkedWallet: linked ? { address: linked.address, source: linked.source } : null,
         },
       });

@@ -23,6 +23,7 @@ const REDEMPTION_REASONS = Object.freeze({
   NO_USER: 'no_user',
   INVALID_SOURCE: 'invalid_source',
   INVALID_AMOUNT: 'invalid_amount',
+  BELOW_MINIMUM: 'below_minimum',
   INSUFFICIENT_POINTS: 'insufficient_points',
   NO_WALLET: 'no_wallet',
   ZERO_BALANCE: 'zero_balance',
@@ -61,6 +62,20 @@ async function redeemQuizPoints({
   const amt = Number(amount);
   if (!Number.isFinite(amt) || !Number.isInteger(amt) || amt <= 0) {
     return { ok: false, error: 'Amount must be a positive whole number of points.', code: REDEMPTION_REASONS.INVALID_AMOUNT };
+  }
+
+  // Redemption floor (2026-07-30) — matched to the faucet's drip (1500
+  // WinLEW), enforced identically on Discord and web. db.redeemPoints()
+  // re-checks this as the backstop; this is the caller-facing rejection with
+  // a structured code.
+  const minPoints = db.getMinRedemptionPoints();
+  if (amt < minPoints) {
+    return {
+      ok: false,
+      error: `Minimum redemption is ${minPoints} points (${db.estimateWinlewForPoints(minPoints)} WinLEW — the same as one faucet drip). Keep stacking points and redeem once you're past the line.`,
+      code: REDEMPTION_REASONS.BELOW_MINIMUM,
+      minPoints,
+    };
   }
 
   // Cheap, read-only, non-mutating pre-check — same message db.redeemPoints()

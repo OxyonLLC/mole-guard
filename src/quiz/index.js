@@ -316,6 +316,7 @@ const handlers = {
       content:
         `✅ Closed **Cycle ${res.id}** (${fmtDate(res.startMs)} → ${fmtDate(res.endMs)})\n` +
         `Created **${res.createdCount}** pending payout records at **${db.getPayoutRate()} WinLEW per point**.\n` +
+        (res.carriedCount ? `↪️ Carried **${res.carriedCount}** below-minimum balance${res.carriedCount === 1 ? '' : 's'} (< ${db.getMinRedemptionPoints()} pts) forward into **${res.carryCycleId}**.\n` : '') +
         `Use \`/cyclepayouts\` to list them.${PAYOUT_CONFIG.enabled && PAYOUT_CONFIG.autoCyclePayouts ? '\n🤖 The payout worker will pick these up automatically when it is running.' : ''}`,
       ephemeral: false
     });
@@ -726,7 +727,7 @@ async markredeempaid(interaction) {
       return interaction.reply({ content: '❌ You need **Manage Server** to queue leaderboard payouts.', ephemeral: true });
     }
 
-    const minimum = Math.max(500, Number(interaction.options.getInteger('minimum') || 500));
+    const minimum = Math.max(db.getMinRedemptionPoints(), Number(interaction.options.getInteger('minimum') || 0));
     const res = db.createLeaderboardPayouts({ minPoints: minimum, limit: 25 });
     if (!res.ok) {
       return interaction.reply({ content: `❌ ${res.error || 'Unable to queue leaderboard payouts.'}`, ephemeral: true });

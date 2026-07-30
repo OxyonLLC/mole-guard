@@ -25,21 +25,34 @@ export const POV_WEIGHTS = Object.freeze({
 // Diminishing-returns caps: the value at which a component's sub-score hits
 // 100. Chosen from what "strong, sustained participation" looks like for
 // each system (faucet/games are cooldown- or round-gated, so their caps are
-// much smaller numbers than quiz points). Sqrt scaling means the first units
+// much smaller numbers than quiz points). Curve scaling means the first units
 // of participation matter most, and no one is hard-capped out of the score.
 //
 // Version 2.4 (2026-07-19): caps raised ~5-6x and tier floors lifted after
 // the owner reached Legend within the first week of playing — the old caps
 // (5000/30/50, Legend at 80) measured "showed up," not sustained value.
-// With these numbers, maxing faucet takes ~5 months of daily claims
-// (cooldown-gated), and a strong first week lands mid-Contributor. The
-// sqrt curve is unchanged on purpose: early participation should still
-// feel rewarding — it's the top that needed to move, not the bottom.
+//
+// Version 2.5 (2026-07-30): the v2.4 sqrt curve still front-loaded too hard —
+// the owner sat at 67 (upper Contributor) after only two weeks live. Two
+// changes, per the owner's "the top should be a ~6-month task" call:
+//   1. Curve exponent softened from 0.5 (sqrt) to 0.75 (POV_CURVE_EXPONENT):
+//      two weeks of daily everything now lands ~15% per sub-score (was ~28%),
+//      i.e. mid-Participant instead of knocking on Contributor's door.
+//   2. Caps re-anchored to ~6 months of DAILY participation: faucet 180
+//      (one cooldown-gated claim/day), games 1500 (~8 validated claims/day),
+//      quiz unchanged at 25000 (already several times any real lifetime total).
+// Net effect: Legend (90+) needs ~70% of every cap even with a maxed streak —
+// roughly 4-6 months of genuinely daily play across all four systems.
 const CAPS = Object.freeze({
   quizLifetimePoints: 25000,
-  faucetConfirmedClaims: 150,
-  gameClaims: 300,
+  faucetConfirmedClaims: 180,
+  gameClaims: 1500,
 });
+
+// Sub-score curve exponent (v2.5): 1 would be fully linear, 0.5 was the old
+// sqrt. 0.75 keeps a gentle early boost while making the back half a real
+// grind — the last 25 points of a sub-score take ~half the cap.
+export const POV_CURVE_EXPONENT = 0.75;
 
 // Max bonus a streak can add on top of the base score, and how much streak
 // "credit" each consecutive correct answer is worth toward that cap.
@@ -58,10 +71,10 @@ export const TIERS = Object.freeze([
   { min: 0, label: "Newcomer" },
 ]);
 
-export function sqrtScale(value, cap) {
+export function povScale(value, cap, exponent = POV_CURVE_EXPONENT) {
   const v = Math.max(0, Number(value) || 0);
   if (!(cap > 0)) return 0;
-  return Math.min(100, 100 * Math.sqrt(v / cap));
+  return Math.min(100, 100 * Math.pow(v / cap, exponent));
 }
 
 export function tierForScore(score) {
@@ -144,9 +157,9 @@ export function computeStreakMultiplier(quizCurrentStreak) {
  * without touching quiz/faucet/games/verification storage.
  */
 export function combineProofOfValue({ quiz, faucet, games, verification }) {
-  const quizSubScore = sqrtScale(quiz?.lifetimePoints, CAPS.quizLifetimePoints);
-  const faucetSubScore = sqrtScale(faucet?.confirmedClaims, CAPS.faucetConfirmedClaims);
-  const gamesSubScore = sqrtScale(games?.totalClaims, CAPS.gameClaims);
+  const quizSubScore = povScale(quiz?.lifetimePoints, CAPS.quizLifetimePoints);
+  const faucetSubScore = povScale(faucet?.confirmedClaims, CAPS.faucetConfirmedClaims);
+  const gamesSubScore = povScale(games?.totalClaims, CAPS.gameClaims);
   const verificationSub = verificationSubScore(verification);
 
   const baseScore =

@@ -19,7 +19,7 @@ Identity: the web route uses `getSession(session).discordUserId` — the exact s
 
 ## Eligibility rules (reused, not reinvented)
 
-- Amount must be a positive whole number of points (`Number.isInteger`, `> 0`). This is the *only* validation Discord's `/redeem` has ever enforced — there is no minimum-redemption threshold anywhere in the existing system, so the web route does not invent one.
+- Amount must be a positive whole number of points (`Number.isInteger`, `> 0`). At the time this doc was written that was the only validation Discord's `/redeem` had ever enforced. **Update 2026-07-30:** a redemption floor now exists — `QUIZ_MIN_REDEMPTION_WINLEW` (default 1500, matched to the faucet's `DRIP_AMOUNT`) — enforced identically on both surfaces inside the shared `redeemQuizPoints()` service (structured code `below_minimum`) and again as a backstop in `db.redeemPoints()`. Cycle close carries below-floor balances into the open cycle instead of settling dust.
 - `amount <= db.users[userId].points` (the user's current unpaid/redeemable point balance), enforced inside the same file-locked (`acquireLock`/`mutateDb`) mutation Discord uses.
 - No cooldown exists on `/redeem` today, so none was added for web parity.
 - No wallet is required *to request* a redemption (matches Discord — the worker resolves a wallet later, at settlement time). The UI does show a live preview of the wallet the worker would use (`quizWallets.getLinkedWallet(userId, 'payout')`, read-only) and a clear "no linked wallet yet" state, so a user isn't surprised when settlement stalls.
@@ -69,7 +69,7 @@ In addition, a full authenticated live-server walkthrough was run against the ac
 
 ## Known limitations
 
-- No minimum redemption amount exists (by design — matches Discord exactly; adding one would be a product decision, not a parity fix).
+- ~~No minimum redemption amount exists~~ **Superseded 2026-07-30**: that product decision was made — see `QUIZ_MIN_REDEMPTION_WINLEW` above. The floor applies equally to Discord and web, so the two surfaces remain in exact parity.
 - No cooldown exists between redemption requests (matches Discord).
 - Settlement itself (the actual WinLEW transfer) is disabled by default in this repository's configuration (`QUIZ_AUTO_PAYOUT_REDEEMS` defaults to `false`) — pending redemptions wait for either that flag or manual `/markredeempaid` admin action, identical to Discord's existing behavior. This sprint does not change that configuration.
 - A pre-existing (not introduced by this work) interaction between manual `/redeem` and cycle-close payouts is documented, not fixed: `closeCycle()` creates a `cycle_payout` record for a user's *entire* cycle point total regardless of how much of that total was already spent via `/redeem` during the cycle. This exists identically on both Discord and web (since both now share the same `points` balance and the same `closeCycle()`), and predates this sprint — it is out of scope to change payout economics as part of a parity fix.

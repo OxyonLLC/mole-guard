@@ -49,7 +49,10 @@ function num(v, dflt) {
 
 const config = {
   dryRun: bool(process.env.GAME_PAYOUTS_DRY_RUN, true), // default: send nothing
-  minPayout: num(process.env.GAME_PAYOUT_MIN, 100),
+  // Floor matched to the faucet's DRIP_AMOUNT (1500) — 2026-07-30: a nightly
+  // send should never be smaller than one faucet click. Sub-floor winnings
+  // aren't lost, they carry forward to a future night (see file header).
+  minPayout: num(process.env.GAME_PAYOUT_MIN, 1500),
   // Defense-in-depth ceiling (2026-07-19 audit): any single user whose nightly
   // total exceeds this is HELD for review instead of auto-paid. Default 25000
   // ~= a bit over 5 days at the 4500/day reward cap, so honest accrual across a

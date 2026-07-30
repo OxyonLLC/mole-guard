@@ -86,10 +86,11 @@
         <div class="cardHead">
           <h2>Redeem points</h2>
         </div>
-        <p class="muted">Convert your redeemable points into WinLEW. This creates the same kind of pending redemption request Discord's <code>/redeem</code> command creates — same redeemable points balance, same queue, same payout worker. Redeeming here does not require Discord.</p>
+        <p class="muted">Convert your redeemable points into WinLEW. This creates the same kind of pending redemption request Discord's <code>/redeem</code> command creates — same redeemable points balance, same queue, same payout worker. Redeeming here does not require Discord. There's a minimum per redemption (matched to one faucet drip) — points below it keep accumulating until you're past the line.</p>
         <div class="statGrid">
           <div class="statBox"><div class="statVal" id="redeemAvailable">—</div><div class="statLbl">Redeemable points</div></div>
           <div class="statBox"><div class="statVal" id="redeemRate">—</div><div class="statLbl">WinLEW per point</div></div>
+          <div class="statBox"><div class="statVal" id="redeemMin">—</div><div class="statLbl">Minimum redemption</div></div>
         </div>
         <div class="redeemWalletRow">
           <span class="muted fine">Payout wallet:</span>
@@ -98,7 +99,7 @@
         <div id="redeemForm" class="redeemForm">
           <label class="redeemLabel" for="redeemAmount">Points to redeem</label>
           <div class="redeemInputRow">
-            <input id="redeemAmount" class="redeemInput" type="number" min="1" step="1" inputmode="numeric" placeholder="e.g. 500" />
+            <input id="redeemAmount" class="redeemInput" type="number" min="1500" step="1" inputmode="numeric" placeholder="min 1500" />
             <button id="redeemMaxBtn" class="pill" type="button">Max</button>
           </div>
           <p class="muted fine">Estimated payout: <strong id="redeemEstimate">—</strong> WinLEW</p>

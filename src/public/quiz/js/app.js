@@ -386,7 +386,7 @@ async function submitAnswer(choice) {
 // balance, same queue,
 // same settlement worker. This never sends any transaction itself; it only
 // creates a pending redemption record, identical to what Discord creates.
-const redeemState = { available: 0, rate: 1, submitting: false };
+const redeemState = { available: 0, rate: 1, minPoints: 1500, submitting: false };
 
 function shortAddr(addr) {
   const s = String(addr || '');
@@ -421,8 +421,15 @@ function renderRedeemCard(quiz, redemption) {
   if (!card) return;
   redeemState.available = Number(quiz?.unpaidPoints || 0);
   redeemState.rate = Number(redemption?.payoutRate || 1);
+  redeemState.minPoints = Math.max(1, Number(redemption?.minRedeemPoints || redeemState.minPoints));
   setText('redeemAvailable', fmtInt(redeemState.available));
   setText('redeemRate', fmtLew(redeemState.rate));
+  setText('redeemMin', fmtInt(redeemState.minPoints));
+  const amountInput = document.getElementById('redeemAmount');
+  if (amountInput) {
+    amountInput.min = String(redeemState.minPoints);
+    amountInput.placeholder = `min ${fmtInt(redeemState.minPoints)}`;
+  }
   setNavPointsMetric(redeemState.available);
   const walletEl = document.getElementById('redeemWallet');
   if (walletEl) {
@@ -479,6 +486,10 @@ function beginRedeemConfirm() {
   const amount = Math.floor(Number(input?.value || 0));
   if (!Number.isFinite(amount) || amount <= 0) {
     setRedeemFormError('Enter a positive whole number of points.');
+    return;
+  }
+  if (amount < redeemState.minPoints) {
+    setRedeemFormError(`Minimum redemption is ${fmtInt(redeemState.minPoints)} points (${fmtLew(redeemState.minPoints * redeemState.rate)} WinLEW — the same as one faucet drip). Keep stacking points until you're past the line.`);
     return;
   }
   if (amount > redeemState.available) {

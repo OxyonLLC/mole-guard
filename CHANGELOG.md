@@ -2,6 +2,16 @@
 
 All notable changes to WinLEW / Mole-Guard are recorded here.
 
+## Unreleased
+
+### Reward economy: 1500 minimum payout everywhere + Proof of Value is now a long game
+- **Unified 1500-WinLEW minimum payout across every payout path, matched to the faucet's drip (`DRIP_AMOUNT=1500`)** — no payout is ever smaller than one faucet click. Prompted by a few users redeeming daily off 2-3 quiz questions or a couple of game rounds.
+  - Quiz `/redeem` (Discord and web, same shared service) now rejects requests below `QUIZ_MIN_REDEMPTION_WINLEW` (default 1500) with a clear "keep stacking points" message and a structured `below_minimum` code. The web redeem card shows the minimum up front.
+  - Weekly quiz cycle close no longer settles below-minimum balances into dust payouts — those points carry forward into the open cycle, untouched and still redeemable, and pay out once they cross the line.
+  - Leaderboard residual payouts' floor is now at least the redemption minimum (was 500 points).
+  - Nightly game payouts' dust threshold (`GAME_PAYOUT_MIN`) raised 100 → 1500; sub-threshold winnings already carried forward to a future night, and still do.
+- **Proof of Value v2.5: reaching the top is now a months-long campaign, not a strong fortnight.** Two weeks in, the top score had already hit 67/100. The sub-score curve exponent softened from sqrt (0.5) to 0.75 and the faucet/games caps were re-anchored to ~6 months of daily participation (faucet 150 → 180 claims, games 300 → 1500 claims). Legend (90+) now takes roughly 4-6 months of genuinely daily play across quiz, faucet, games, and verification; two weeks of daily everything lands mid-Participant. Tier bands, weights, the streak bonus, and the tier reward multipliers are unchanged.
+
 ## v3.3.4 — 2026-07-26
 
 ### Onboarding: new landing page + hub split
