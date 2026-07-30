@@ -188,7 +188,7 @@ function readStoreUnlocked() {
 
 function writeStoreAtomic(store) {
   ensureDataDir();
-  const tmp = `${STORE_FILE}.tmp-${process.pid}-${Date.now()}`;
+  const tmp = `${STORE_FILE}.tmp-${process.pid}-${Date.now()}-${Math.random().toString(16).slice(2)}`;
   fs.writeFileSync(tmp, JSON.stringify(store, null, 2));
   fs.renameSync(tmp, STORE_FILE);
 }
@@ -257,8 +257,8 @@ function fileReserveClaim(params) {
       signature: null,
       lastUpdateAt: now,
       failureCategory: null,
-      requestId: params.requestId || null,
     };
+    if (params.requestId) claim.requestId = params.requestId;
 
     store.claims[id] = claim;
     const expiresAt = now + params.cooldownMs;
@@ -371,7 +371,7 @@ function fileMigrateLegacyV2({ legacyClaims, cooldownMs, sourceLabel }) {
         id, discordUserId: null, wallet, source: sourceLabel, amountBaseUnits: null,
         amountDisplay: null, mint: null, cooldownMs, createdAt: ms, reservedAt: ms,
         status: CLAIM_STATUSES.CONFIRMED, signature: null, lastUpdateAt: ms,
-        failureCategory: null, requestId: null,
+        failureCategory: null,
       };
       store.locks[key] = { claimId: id, expiresAt };
       counts.wallets += 1;
@@ -389,7 +389,7 @@ function fileMigrateLegacyV2({ legacyClaims, cooldownMs, sourceLabel }) {
         id, discordUserId, wallet: null, source: sourceLabel, amountBaseUnits: null,
         amountDisplay: null, mint: null, cooldownMs, createdAt: ms, reservedAt: ms,
         status: CLAIM_STATUSES.CONFIRMED, signature: null, lastUpdateAt: ms,
-        failureCategory: null, requestId: null,
+        failureCategory: null,
       };
       store.locks[key] = { claimId: id, expiresAt };
       counts.users += 1;
@@ -452,8 +452,8 @@ async function mongoReserveClaim(params) {
     signature: null,
     lastUpdateAt: now,
     failureCategory: null,
-    requestId: params.requestId || null,
   };
+  if (params.requestId) claim.requestId = params.requestId;
 
   const client = cols.db.client ?? (await (await import('../lib/mongo.js')).getMongoClient());
   const session = client.startSession();
@@ -607,7 +607,7 @@ async function mongoMigrateLegacyV2({ legacyClaims, cooldownMs, sourceLabel }) {
       id, discordUserId: null, wallet, source: sourceLabel, amountBaseUnits: null,
       amountDisplay: null, mint: null, cooldownMs, createdAt: ms, reservedAt: ms,
       status: CLAIM_STATUSES.CONFIRMED, signature: null, lastUpdateAt: ms,
-      failureCategory: null, requestId: null,
+      failureCategory: null,
     });
     await cols.locks.updateOne(
       { key, expiresAt: { $lt: expiresAt } },
@@ -627,7 +627,7 @@ async function mongoMigrateLegacyV2({ legacyClaims, cooldownMs, sourceLabel }) {
       id, discordUserId, wallet: null, source: sourceLabel, amountBaseUnits: null,
       amountDisplay: null, mint: null, cooldownMs, createdAt: ms, reservedAt: ms,
       status: CLAIM_STATUSES.CONFIRMED, signature: null, lastUpdateAt: ms,
-      failureCategory: null, requestId: null,
+      failureCategory: null,
     });
     await cols.locks.updateOne(
       { key, expiresAt: { $lt: expiresAt } },

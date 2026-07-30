@@ -123,17 +123,31 @@ export async function handleGame(interaction) {
           .setURL(linkedHub.url),
       );
 
-      await interaction.launchActivity();
-      return interaction.followUp({
-        ephemeral: true,
-        content:
-          `🎮 Discord Activity launched.
+      try {
+        await interaction.launchActivity();
+        return interaction.followUp({
+          ephemeral: true,
+          content:
+            `🎮 Discord Activity launched.
 ` +
-          `Mole Hub now mints its own Discord rewards session inside the Activity, so WinLEW claims can attach automatically when the Activity opens.
+            `Mole Hub now mints its own Discord rewards session inside the Activity, so WinLEW claims can attach automatically when the Activity opens.
 ` +
-          `If the embedded launch has trouble on this client, the fallback button below opens the same hub in your browser with a rewards session pre-attached for ${formatSessionWindow(linkedHub.sessionTtlSec)}.`,
-        components: [row],
-      });
+            `If the embedded launch has trouble on this client, the fallback button below opens the same hub in your browser with a rewards session pre-attached for ${formatSessionWindow(linkedHub.sessionTtlSec)}.`,
+          components: [row],
+        });
+      } catch (error) {
+        console.warn("[mole] /game hub activity launch failed, falling back to browser link:", error?.message || error);
+        const payload = {
+          ephemeral: true,
+          content:
+            `🎮 Discord couldn't launch the embedded Mole Hub on this client.
+` +
+            `Use the button below to open the same hub in your browser with a rewards session pre-attached for ${formatSessionWindow(linkedHub.sessionTtlSec)}.`,
+          components: [row],
+        };
+        if (interaction.deferred || interaction.replied) return interaction.followUp(payload);
+        return interaction.reply(payload);
+      }
     }
 
     const row = new ActionRowBuilder().addComponents(
