@@ -897,6 +897,14 @@ function htmlPage(title, body) {
 }
 
 function brandedBotRedirectPage({ title, heading, body, nextUrl, delayMs = 1200, ctaLabel = "Continue to wallet linking" }) {
+  // Every link and image on this page must be ABSOLUTE to the public site
+  // (2026-07-31). Discord's registered redirect_uri points at the backend
+  // origin (the ngrok host), so this page renders THERE — a relative "/"
+  // or "/images/..." resolves against the ngrok domain, which left anyone
+  // finishing OAuth stranded on the raw backend host with a nav row that
+  // kept them there. Now every way off this page returns to winlew.co.
+  const site = String(getConfig().SITE_BASE_URL || "").replace(/\/+$/, "");
+  const u = (path) => `${site}${path}`;
   const safeDelay = Math.max(0, Math.floor(Number(delayMs || 0)));
   const refreshSeconds = safeDelay > 0 ? Math.max(1, Math.ceil(safeDelay / 1000)) : 0;
   const refreshMeta = nextUrl && refreshSeconds
@@ -909,7 +917,7 @@ function brandedBotRedirectPage({ title, heading, body, nextUrl, delayMs = 1200,
 <meta charset="utf-8"/>
 <meta name="viewport" content="width=device-width, initial-scale=1"/>
 <title>${title}</title>
-<link rel="icon" type="image/x-icon" href="/images/favicon.ico" />
+<link rel="icon" type="image/x-icon" href="${u('/images/favicon.ico')}" />
 ${refreshMeta}
 <style>
   :root{
@@ -968,17 +976,18 @@ ${refreshMeta}
 <body>
   <div class="wrap">
     <div class="topbar">
-      <a class="brand" href="/discord-bots/">
+      <a class="brand" href="${u('/discord-bots/')}">
         <span class="chip">Discord Bots • Secure Flow</span>
         <span>The Mole Guard</span>
       </a>
       <div class="navrow">
-        <a href="/discord-bots/">Bot Services</a>
-        <a href="/verify/">Verify</a>
-        <a href="/">Home</a>
+        <a href="${u('/')}">Home</a>
+        <a href="${u('/mole-link/')}">Link Wallet</a>
+        <a href="${u('/discord-bots/')}">Discord Bots</a>
+        <a href="${u('/policies/')}">Terms / Policies</a>
       </div>
     </div>
-    <img class="banner" src="/images/600x200-WinLewBanner.jpg" alt="WinLEW banner" />
+    <img class="banner" src="${u('/images/600x200-WinLewBanner.jpg')}" alt="WinLEW banner" />
     <div class="card">
       <div class="eyebrow">Wallet Verification • Linked Roles</div>
       <h1>${heading}</h1>
@@ -988,13 +997,17 @@ ${refreshMeta}
       </div>
       <div class="ctaRow">
         ${nextUrl ? `<a class="btn primary" href="${nextUrl}">${ctaLabel}</a>` : ``}
-        <a class="btn" href="/discord-bots/">Open bot services</a>
+        <a class="btn" href="${u('/discord-bots/')}">Open bot services</a>
       </div>
       <div class="avatarRow">
-        <img src="/images/The_Mole_Gaurd.png" alt="The Mole Guard" />
-        <img src="/images/WinLEW-Utility-Bot.png" alt="WinLEW Utility Bot" />
-        <img src="/images/WinLEW-Watch Dog.png" alt="WinLEW Watch Dog" />
+        <img src="${u('/images/The_Mole_Gaurd.png')}" alt="The Mole Guard" />
+        <img src="${u('/images/WinLEW-Utility-Bot.png')}" alt="WinLEW Utility Bot" />
+        <img src="${u('/images/WinLEW-Watch%20Dog.png')}" alt="WinLEW Watch Dog" />
       </div>
+      <p class="fine">
+        Signing is a one-time message — it never moves funds and never asks for a seed phrase.
+        See <a href="${u('/policies/')}" style="color:var(--brand2)">Terms &amp; Policies</a>.
+      </p>
     </div>
   </div>
 </body>
