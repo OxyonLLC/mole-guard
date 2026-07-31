@@ -627,38 +627,41 @@
       // request): what this is → who runs it → what you earn by taking
       // part → the one action that unlocks it (verify) → the bots → the
       // legal fine print last.
+      // Within each group the longest label goes last, so the ragged right
+      // edge falls at the bottom of the column instead of the middle.
       items: [
         { label: 'Home', path: '/home/' },
         { label: 'About', path: ABOUT_PATH },
         { label: 'Links', path: '/links/' },
         { label: 'Who We Are', path: '/who-we-are/' },
-        { label: 'Proof of Value', path: '/proof-of-value/' },
-        { label: 'Link Wallet + Roles', path: '/mole-link/' },
         { label: 'Discord Bots', path: '/discord-bots/' },
+        { label: 'Proof of Value', path: '/proof-of-value/' },
         { label: 'Terms / Policies', path: '/policies/' },
+        { label: 'Link Wallet + Roles', path: '/mole-link/' },
       ],
     },
     {
       title: 'TRUST & TRANSPARENCY',
       items: [
-        { label: 'Transparency Center', path: '/transparency/' },
-        { label: 'Burn Center', path: '/burn/' },
         { label: 'Contribute', path: '/contribute/' },
-        { label: 'Health / Status', path: '/health/' },
+        { label: 'Burn Center', path: '/burn/' },
         { label: 'Whitepaper', path: '/whitepaper/' },
+        { label: 'Health / Status', path: '/health/' },
+        { label: 'Transparency Center', path: '/transparency/' },
       ],
     },
     {
-      title: 'BUILD & EXPLORE',
+      title: 'EXPLORE & BUILD',
       items: [
-        { label: 'Roadmap', path: ROADMAP_PATH },
-        { label: 'Modules', path: '/modules/' },
-        { label: 'WinLEW Forge', path: '/winlew-forge/' },
-        // Moved out of PLAY & PARTICIPATE: finding and reporting a real bug
-        // is builder work, and it reads as a rewards game sitting next to
-        // Quiz/Faucet/Leaderboards.
-        { label: 'Bug Bounties', path: '/bounties/' },
         { label: 'Merch', path: '/merch/', tag: 'Soon' },
+        { label: 'Modules', path: '/modules/' },
+        { label: 'Roadmap', path: ROADMAP_PATH },
+        { label: 'WinLEW Forge', path: '/winlew-forge/' },
+        // Bug Bounties and Community Events both moved out of PLAY &
+        // PARTICIPATE: reporting a real bug is builder work, and events are
+        // something you show up to rather than a game you play for rewards.
+        { label: 'Bug Bounties', path: '/bounties/' },
+        { label: 'Community Events', path: '/events/' },
         { label: 'No Paid Promotion', path: '/no-thank-you/promotions/' },
       ],
     },
@@ -666,16 +669,17 @@
       title: 'PLAY & PARTICIPATE',
       items: [
         // Ways to actually play/earn, then the pages that report on them.
-        // Proof of Value + Link Wallet moved to START HERE (orientation),
-        // Bounties to BUILD & EXPLORE. "Verify Wallet" stays here as the
-        // returning-user entry; START HERE carries the newcomer wording.
+        // Proof of Value + Link Wallet moved to START HERE (orientation);
+        // Bug Bounties + Community Events to EXPLORE & BUILD. "Verify
+        // Wallet" stays here as the returning-user entry; START HERE
+        // carries the newcomer wording. Quiz/Faucet are labelled for what
+        // you get out of them, not just what they are.
         { label: 'The Mole Hub', path: '/mole-hub/' },
-        { label: 'Quiz', path: '/quiz/' },
-        { label: 'Faucet', path: '/faucet/' },
-        { label: 'Community Events', path: '/events/' },
-        { label: 'Leaderboards', path: '/leaderboards/' },
-        { label: 'Dashboard', path: '/verify/profile.html' },
+        { label: 'Claimable Quiz', path: '/quiz/' },
+        { label: '$WinLEW Faucet', path: '/faucet/' },
         { label: 'Verify Wallet', path: '/verify/' },
+        { label: 'Dashboard', path: '/verify/profile.html' },
+        { label: 'Leaderboards', path: '/leaderboards/' },
       ],
     },
     {
@@ -684,11 +688,6 @@
         { label: 'Governance', path: '/governance/' },
         { label: 'Submit a Proposal', path: '/governance/submit/' },
         { label: 'Sponsors & Partners', path: '/partners/' },
-        // Never "Partnership" — the page's own FAQ explicitly disclaims any
-        // official partnership/endorsement (see /xyo/'s "Is WinLEW officially
-        // partnered with XYO?" answer). "Ecosystem" matches its own H1
-        // ("Supporting the XYO Ecosystem") without implying one.
-        { label: 'XYO Ecosystem', path: '/xyo/' },
       ],
     },
     {
@@ -709,6 +708,12 @@
       // project it's built for) rather than its own top-level item, and
       // links straight to its own live site rather than a WinLEW page.
       items: [
+        // Moved out of GOVERNANCE (2026-07-31) — it sits with the other
+        // outside-of-WinLEW entries rather than with our own voting pages.
+        // Never "Partnership": /xyo/'s own FAQ explicitly disclaims any
+        // official partnership or endorsement, and "Ecosystem" matches its
+        // H1 ("Supporting the XYO Ecosystem") without implying one.
+        { label: 'XYO Ecosystem', path: '/xyo/' },
         { label: 'GeoWallet', path: '/ecosystem/geowallet/', tag: 'Beta' },
         { label: 'GeoAgora', path: '/ecosystem/geoagora/', tag: 'Soon' },
         { label: 'GeoHackers', path: '/ecosystem/geohackers/', tag: 'Soon' },
