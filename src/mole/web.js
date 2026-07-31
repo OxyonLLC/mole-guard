@@ -1445,7 +1445,9 @@ export async function resolveGovernanceEligibility(discordUserId, proposal = nul
 // isn't available yet (e.g. no price samples recorded in the last 3 days —
 // possible right after a fresh deploy) or the mint supply can't be read,
 // purchased weight is just 0 rather than blocking the free vote entirely.
-async function resolveVoteWeightInfo(discordUserId, proposalId, { allocate = false } = {}) {
+// Exported (2026-07-31) so the Discord /mole vote command reuses this exact
+// implementation — one allocate:true call site per surface, never a fork.
+export async function resolveVoteWeightInfo(discordUserId, proposalId, { allocate = false } = {}) {
   const fallback = { purchasedWeight: 0, maxWeight: MAX_PURCHASED_VOTES_PER_PROPOSAL, usdPerVote: USD_PER_VOTE, pricingAvailable: false, winlewPerVote: null };
   try {
     const [contributionSummary, mint] = await Promise.all([

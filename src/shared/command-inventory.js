@@ -162,6 +162,7 @@ export function buildHelpOverview({ prefix = '!', tokenSymbol = 'WinLEW', dripAm
     `📊 Market & data → ${fmtPrefix(prefix, 'price')} • ${fmtPrefix(prefix, 'data')} • ${fmtPrefix(prefix, 'ddata')} • ${fmtPrefix(prefix, 'gdata')} • ${fmtPrefix(prefix, 'pdata')} • ${fmtPrefix(prefix, 'rdata')} • ${fmtPrefix(prefix, 'sdata')}`,
     `🔗 Links & navigation → ${fmtPrefix(prefix, 'quicklinks')} • ${fmtPrefix(prefix, 'navigation')}`,
     `🛡️ Mole Guard → ${'`/mole link`'} • ${'`/mole sync`'} • ${'`/mole status`'}`,
+    `🏛️ Governance → ${'`/mole proposals`'} • ${'`/mole vote`'} • ${'`/mole myvote`'} • ${'`/mole votes`'} • ${'`/mole propose`'}`,
     `🎮 Gaming Hub → ${'`/game hub`'} • browser-based WinLEW play space`,
     `🧠 Quiz → ${'`/leaderboard`'} • ${'`/mypoints`'} • ${'`/cycleinfo`'} • ${'`/quizhelp`'} • https://winlew.co/quiz/ (pick your tier: Easy/Medium/Hard/Sponsor)`,
     `🪐 GeoAgora → ${'`/geoagora status`'} • ${'`/geoagora marketplace`'} • ${'`/geoagora wallet`'} • ${'`/geoagora profile`'}`,
@@ -220,6 +221,9 @@ export function buildNavigationMessage({ prefix = '!' } = {}) {
   lines.push('');
   lines.push('**Mole Guard**');
   lines.push(`• ${'`/mole link`'} • ${'`/mole sync`'} • ${'`/mole status`'}`);
+  lines.push('');
+  lines.push('**Governance**');
+  lines.push(`• ${'`/mole proposals`'} • ${'`/mole vote`'} • ${'`/mole myvote`'} • ${'`/mole votes`'} • ${'`/mole propose`'}`);
   lines.push('');
   lines.push('**Admin / Ops**');
   lines.push(`• ${fmtPrefix(prefix, 'modhelp')} • ${fmtPrefix(prefix, 'send')} • ${fmtPrefix(prefix, 'debugprice')} • ${fmtPrefix(prefix, 'restart')}`);
