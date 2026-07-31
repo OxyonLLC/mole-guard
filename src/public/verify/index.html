@@ -300,7 +300,11 @@
           <strong>Didn't come from a Discord link?</strong> That's fine — start here instead. This opens Discord's
           own login page, then brings you right back to this page ready to connect a wallet.
           <div class="actions" style="margin-top:10px;">
-            <a class="btn primary" href="/linked-role/mole">🔗 Verify with Discord</a>
+            <!-- Through the api-proxy on purpose: /linked-role/* only exists on
+                 the backend origin, so a bare relative href 404s on winlew.co
+                 (the bug that made "Verify with Discord" dead from the site,
+                 2026-07-30). The proxy passes the OAuth 302 through. -->
+            <a class="btn primary" href="/verify/api-proxy.php/linked-role/mole">🔗 Verify with Discord</a>
           </div>
         </div>
 

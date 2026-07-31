@@ -270,6 +270,7 @@ export function buildWebsiteLinks({ baseUrl = (process.env.WEBSITE_BASE_URL || '
     `• Proof of Value — ${u('/proof-of-value/')}`,
     `• The Mole Hub (games) — ${u('/mole-hub/')}`,
     `• Verify wallet — ${u('/verify/')}`,
+    `• Link Wallet + Roles — ${u('/mole-link/')}`,
     `• Quiz — ${u('/quiz/')}`,
     `• Faucet — ${u('/faucet/')}`,
     `• Bug Bounties — ${u('/bounties/')}`,

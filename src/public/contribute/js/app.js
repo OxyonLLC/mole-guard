@@ -63,6 +63,9 @@ function friendlyWalletError(error, stage) {
   if (stage === 'sign_and_send' && /unexpected error/i.test(message)) {
     return 'Your wallet hit an internal error before the transaction could be sent, and it doesn\'t support the direct-signing fallback. Nothing was sent. Use the "Manually send" flow below — it credits the same contribution after on-chain verification.';
   }
+  if (stage === 'sign_fallback') {
+    return 'Your wallet refused to sign this transaction at all — both its send and its sign requests failed, which is a block inside the wallet extension on this browser, not a WinLEW or network failure. Nothing was sent. Try updating (or reinstalling) the wallet extension and disabling other wallet extensions or ad/tracker blockers, or use the "Manually send" flow below — it works right now and credits the same contribution.';
+  }
   if (stage === 'sign_and_submit') {
     return `Your wallet signed the transaction, but submitting it to the network failed (${message || 'unknown error'}). You can safely try again, or use the "Manually send" flow below.`;
   }
@@ -126,9 +129,15 @@ async function submitContribution(card, cause, amount) {
       // transaction shape, so no new trust surface).
       if (isUserRejection(sendError) || typeof connected.provider.signTransaction !== 'function') throw sendError;
       logClientError(cause, 'sign_and_send_fallback', sendError?.message || sendError);
-      stage = 'sign_and_submit';
+      // Two distinct stages so the final error is honest about WHERE it
+      // failed: 'sign_fallback' = the wallet refused to even sign (a
+      // wallet/extension-side block — e.g. Phantom throwing "Unexpected
+      // error" from signTransaction too), 'sign_and_submit' = signing
+      // worked but our server relay couldn't land it on-chain.
+      stage = 'sign_fallback';
       setStatus(card, 'Your wallet couldn\'t send it directly — signing and submitting via WinLEW instead…');
       const signed = await connected.provider.signTransaction(transaction);
+      stage = 'sign_and_submit';
       const signedBytes = signed.serialize();
       let signedBase64 = '';
       for (let i = 0; i < signedBytes.length; i += 1) signedBase64 += String.fromCharCode(signedBytes[i]);
@@ -160,6 +169,7 @@ async function submitContribution(card, cause, amount) {
     if (
       stage === 'connect_wallet'
       || stage === 'sign_and_send'
+      || stage === 'sign_fallback'
       || stage === 'sign_and_submit'
       || /no compatible solana wallet found|wallet_standard_send_transaction_unsupported|unexpected error/i.test(String(error?.message || error))
     ) {

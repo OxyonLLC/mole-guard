@@ -657,6 +657,7 @@
         { label: 'Proof of Value', path: '/proof-of-value/' },
         { label: 'The Mole Hub', path: '/mole-hub/' },
         { label: 'Verify Wallet', path: '/verify/' },
+        { label: 'Link Wallet + Roles', path: '/mole-link/' },
         { label: 'Quiz', path: '/quiz/' },
         { label: 'Faucet', path: '/faucet/' },
         { label: 'Bounties', path: '/bounties/' },
