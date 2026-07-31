@@ -255,6 +255,7 @@ export function buildWebsiteLinks({ baseUrl = (process.env.WEBSITE_BASE_URL || '
     `• Links — ${u('/links/')}`,
     `• Discord Bots — ${u('/discord-bots/')}`,
     `• Policies & Legal — ${u('/policies/')}`,
+    `• No Paid Promotion (we don't pay KOLs) — ${u('/no-thank-you/promotions/')}`,
     '',
     '**🔍 Trust & Transparency**',
     `• Transparency Center — ${u('/transparency/')}`,
