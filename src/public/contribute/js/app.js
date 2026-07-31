@@ -45,24 +45,32 @@ function logClientError(cause, stage, message) {
   }
 }
 
-// Phantom throws an opaque "Unexpected error" when its security scanner
-// hard-blocks a request (the red "This dApp could be malicious" screen — a
-// domain-reputation false positive on winlew.co, reported to
-// review@phantom.com 2026-07-19). Shown raw, that string reads as a WinLEW
-// bug, so translate it — and plain user-cancellations — into honest
-// messages. Everything else stays verbatim for real debugging.
+// Phantom desktop throws an opaque "Unexpected error" from
+// signAndSendTransaction — historically its security scanner (domain since
+// cleared by Phantom, 2026-07-30), but still observed after clearing, so it
+// can also be the wallet's own send pipeline failing post-approval. Shown
+// raw, that string reads as a WinLEW bug, so translate it — and plain
+// user-cancellations — into honest messages. Everything else stays verbatim
+// for real debugging.
 function friendlyWalletError(error, stage) {
   const message = String(error?.message || '');
-  if (error?.code === 4001 || /user rejected|rejected the request/i.test(message)) {
+  if (isUserRejection(error)) {
     return 'Cancelled in your wallet — nothing was sent.';
   }
   if (/no compatible solana wallet found|wallet_standard_send_transaction_unsupported/i.test(message)) {
     return 'This browser wallet cannot send the contribution transaction here. Use the "Manually send" flow below — it still credits the same contribution after on-chain verification.';
   }
   if (stage === 'sign_and_send' && /unexpected error/i.test(message)) {
-    return 'Your wallet\'s security scanner blocked this request — a false positive while winlew.co is still new to it. The manual-send flow below still works right now, and every reserve address is publicly verifiable at winlew.co/transparency/.';
+    return 'Your wallet hit an internal error before the transaction could be sent, and it doesn\'t support the direct-signing fallback. Nothing was sent. Use the "Manually send" flow below — it credits the same contribution after on-chain verification.';
+  }
+  if (stage === 'sign_and_submit') {
+    return `Your wallet signed the transaction, but submitting it to the network failed (${message || 'unknown error'}). You can safely try again, or use the "Manually send" flow below.`;
   }
   return message || 'Something went wrong. Try again.';
+}
+
+function isUserRejection(error) {
+  return error?.code === 4001 || /user rejected|rejected the request/i.test(String(error?.message || ''));
 }
 
 function revealManualFallback(card) {
@@ -107,7 +115,33 @@ async function submitContribution(card, cause, amount) {
     const transaction = window.solanaWeb3.Transaction.from(raw);
 
     stage = 'sign_and_send';
-    const { signature } = await connected.provider.signAndSendTransaction(transaction);
+    let signature;
+    try {
+      ({ signature } = await connected.provider.signAndSendTransaction(transaction));
+    } catch (sendError) {
+      // Phantom desktop can fail its own send pipeline with an opaque
+      // "Unexpected error" even after the user approves. If the wallet can
+      // sign without sending, recover: sign here, submit through our server
+      // RPC instead (/api/contribute/submit — relays only this exact
+      // transaction shape, so no new trust surface).
+      if (isUserRejection(sendError) || typeof connected.provider.signTransaction !== 'function') throw sendError;
+      logClientError(cause, 'sign_and_send_fallback', sendError?.message || sendError);
+      stage = 'sign_and_submit';
+      setStatus(card, 'Your wallet couldn\'t send it directly — signing and submitting via WinLEW instead…');
+      const signed = await connected.provider.signTransaction(transaction);
+      const signedBytes = signed.serialize();
+      let signedBase64 = '';
+      for (let i = 0; i < signedBytes.length; i += 1) signedBase64 += String.fromCharCode(signedBytes[i]);
+      signedBase64 = btoa(signedBase64);
+      const submitRes = await hubApiFetch('/api/contribute/submit', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ session: auth.session, cause, signedTransactionBase64: signedBase64 }),
+      });
+      const submitData = await submitRes.json();
+      if (!submitRes.ok || !submitData.ok) throw new Error(submitData.message || submitData.error || 'submit_failed');
+      signature = submitData.signature;
+    }
 
     stage = 'confirm';
     setStatus(card, 'Confirming on-chain…');
@@ -126,6 +160,7 @@ async function submitContribution(card, cause, amount) {
     if (
       stage === 'connect_wallet'
       || stage === 'sign_and_send'
+      || stage === 'sign_and_submit'
       || /no compatible solana wallet found|wallet_standard_send_transaction_unsupported|unexpected error/i.test(String(error?.message || error))
     ) {
       revealManualFallback(card);
@@ -307,15 +342,27 @@ async function loadLeaderboard(cause) {
       const evidenceHtml = urls.length
         ? urls.map((url, txIdx) => `<a href="${esc(url)}" target="_blank" rel="noreferrer noopener" title="View this transaction on Solscan">Solscan${urls.length > 1 ? ` #${txIdx + 1}` : ''} ↗</a>`).join(' · ')
         : '<span class="muted">—</span>';
+      // Governance Vote Fund column — how much this contributor has put
+      // toward vote weight, and roughly how many purchased votes that buys
+      // (overview math, same as /mole votes: capped per proposal, not
+      // allocation-aware). Server may omit the vote estimate when pricing
+      // is unavailable; the fund total still shows.
+      const fund = Number(entry.governanceTotal || 0);
+      const votesHtml = !(fund > 0)
+        ? '<span class="muted">—</span>'
+        : (entry.votes != null
+          ? `<span title="${esc(`${fund.toLocaleString(undefined, { maximumFractionDigits: 2 })} WinLEW in the Governance Vote Fund`)}">≈${entry.votes} vote${entry.votes === 1 ? '' : 's'}</span>`
+          : `<span title="Current vote pricing unavailable">${fund.toLocaleString(undefined, { maximumFractionDigits: 2 })} LEW</span>`);
       return `<tr class="${entry.masked ? 'masked' : ''}">
         <td><span class="${rankClass(rank)}">${rank}</span></td>
         <td>${nameHtml}</td>
         <td class="num">${Number(entry.total).toLocaleString(undefined, { maximumFractionDigits: 2 })} WinLEW</td>
         <td class="num">${entry.contributions}</td>
+        <td class="num">${votesHtml}</td>
         <td>${evidenceHtml}</td>
       </tr>`;
     }).join('');
-    wrap.innerHTML = `<table><thead><tr><th>#</th><th>Contributor</th><th class="num">Total</th><th class="num">Count</th><th>Evidence</th></tr></thead><tbody>${rows}</tbody></table>`;
+    wrap.innerHTML = `<table><thead><tr><th>#</th><th>Contributor</th><th class="num">Total</th><th class="num">Count</th><th class="num" title="Purchased governance vote weight this contributor's Vote Fund total currently buys — on top of the one free vote every verified holder gets. Capped per proposal.">🗳️ Votes</th><th>Evidence</th></tr></thead><tbody>${rows}</tbody></table>`;
   } catch (e) {
     console.warn('[contribute] leaderboard load failed:', e);
     if (wrap) wrap.innerHTML = '<p class="muted">⚠️ Could not load the leaderboard right now.</p>';

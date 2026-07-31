@@ -12,7 +12,12 @@
     :root{--bg:#130b08;--bg2:#24150d;--panel:rgba(255,255,255,.05);--line:rgba(255,255,255,.12);--text:#f6efe8;--muted:rgba(246,239,232,.85);--brand:#d6a866;--shadow:0 28px 80px rgba(0,0,0,.42);--radius:24px}
     *{box-sizing:border-box}
     body{margin:0;font-family:ui-sans-serif,system-ui,-apple-system,Segoe UI,Roboto,Helvetica,Arial;color:var(--text);background:radial-gradient(1000px 620px at 10% 0%, rgba(160,90,230,.10), transparent 60%), linear-gradient(180deg, var(--bg) 0%, var(--bg2) 52%, #130b08 100%)}
-    .wrap{max-width:1080px;margin:0 auto;padding:22px}
+    .wrap{max-width:1240px;margin:0 auto;padding:22px}
+    /* Content links default to the page's gold accent — the browser default
+       blue/purple was unreadable on this brown background (the "Held by"
+       boxes especially). Pills/buttons set color:inherit, so unaffected. */
+    a{color:#f0c989;text-decoration-color:rgba(240,201,137,.45)}
+    a:hover{color:#ffe0ad}
     .nav{position:sticky;top:0;background:rgba(19,11,8,.86);backdrop-filter:blur(10px);border-bottom:1px solid rgba(255,255,255,.08)}
     .navInner{max-width:2000px;margin:0 auto;padding:14px 32px;display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
     .navBrand{text-decoration:none;color:inherit;font-weight:950}
@@ -30,37 +35,39 @@
     h1{font-size:clamp(32px,4vw,54px);margin:0 0 10px;line-height:1.02}
     h2{font-size:clamp(20px,2.6vw,26px);margin:0 0 4px}
     .muted{color:var(--muted);line-height:1.7}
-    .causeGrid{display:grid;grid-template-columns:repeat(4,1fr);gap:16px;margin-top:16px}
+    /* 3-up, not 4 — four across left each card ~250px wide, which is what
+       made the wallet/held-by details unreadably smushed (2026-07-30). */
+    .causeGrid{display:grid;grid-template-columns:repeat(3,1fr);gap:16px;margin-top:16px}
     @media (max-width:1100px){.causeGrid{grid-template-columns:repeat(2,1fr)}}
-    @media (max-width:600px){.causeGrid{grid-template-columns:1fr}}
-    .causeCard{padding:18px;border:1px solid var(--line);border-radius:18px;background:rgba(0,0,0,.18)}
+    @media (max-width:640px){.causeGrid{grid-template-columns:1fr}}
+    .causeCard{padding:20px;border:1px solid var(--line);border-radius:18px;background:rgba(0,0,0,.18)}
     /* Destination wallet block — every .sol name and address here is verified
        on-chain (SNS resolution + TRANSPARENCY_COMPONENTS) before being shown. */
-    .destWallet{margin:8px 0 2px;display:flex;flex-direction:column;gap:5px;font-size:12px}
-    .destNames{display:flex;gap:6px;flex-wrap:wrap}
-    .destNames code{background:rgba(214,168,102,.08);border:1px solid rgba(214,168,102,.25);border-radius:8px;padding:2px 8px;font-size:11.5px;color:#e7c18f}
-    .destAddrRow{display:flex;align-items:center;gap:7px;flex-wrap:wrap}
-    .destAddrRow>code{font-size:11.5px;opacity:.85}
-    .copyMini{background:none;border:1px solid var(--line);border-radius:8px;padding:2px 7px;cursor:pointer;color:inherit;font-size:11px;line-height:1.4}
+    .destWallet{margin:10px 0 2px;display:flex;flex-direction:column;gap:7px;font-size:13px}
+    .destNames{display:flex;gap:6px;flex-wrap:wrap;align-items:center}
+    .destNames code{background:rgba(214,168,102,.08);border:1px solid rgba(214,168,102,.25);border-radius:8px;padding:3px 9px;font-size:12.5px;color:#e7c18f}
+    .destAddrRow{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+    .destAddrRow>code{font-size:12.5px;opacity:.92}
+    .copyMini{background:none;border:1px solid var(--line);border-radius:8px;padding:3px 8px;cursor:pointer;color:inherit;font-size:11.5px;line-height:1.4}
     .copyMini:hover{border-color:rgba(214,168,102,.4)}
-    .destAddrRow a{font-size:11px;font-weight:700}
-    .destWho{font-size:11.5px;color:rgba(246,239,232,.85)}
+    .destAddrRow a{font-size:12px;font-weight:700}
+    .destWho{font-size:13px;line-height:1.6;color:rgba(246,239,232,.9)}
     .destWho a{font-weight:700}
     /* Boxed "who holds this / verify it" info — same idea as /who-we-are/'s
        .personCard, restyled with this page's own tokens. */
-    .destInfo{margin-top:8px;padding:9px 11px;border:1px solid var(--line);border-radius:12px;background:rgba(255,255,255,.035);display:flex;flex-direction:column;gap:6px}
+    .destInfo{margin-top:8px;padding:12px 14px;border:1px solid var(--line);border-radius:12px;background:rgba(255,255,255,.035);display:flex;flex-direction:column;gap:8px}
     .destInfo .destWho{margin:0}
-    .destTransparency{align-self:flex-start;font-size:11px;font-weight:800}
+    .destTransparency{align-self:flex-start;font-size:12px;font-weight:800}
     .btnRow{display:flex;gap:8px;flex-wrap:wrap;align-items:stretch}
     .btnRow .contributeBtn{flex:1;min-width:0}
     .manualBtn{font-size:12.5px;white-space:nowrap}
     /* "Manually send" panel — the no-dApp path: user sends from their own
        wallet's Send screen, then pastes the signature for Clout credit. */
-    .manualPanel{margin-top:10px;padding:12px;border:1px solid var(--line);border-radius:12px;background:rgba(255,255,255,.03);display:flex;flex-direction:column;gap:9px;font-size:12px}
+    .manualPanel{margin-top:10px;padding:13px;border:1px solid var(--line);border-radius:12px;background:rgba(255,255,255,.03);display:flex;flex-direction:column;gap:10px;font-size:13px;line-height:1.55}
     .manualPanel[hidden]{display:none}
-    .manualPanel code{word-break:break-all;font-size:11px;background:rgba(0,0,0,.25);padding:3px 6px;border-radius:6px;display:inline-block;margin:2px 0}
-    .manualPanel input{width:100%;padding:8px 10px;border-radius:10px;border:1px solid var(--line);background:rgba(0,0,0,.25);color:inherit;font-size:12px;margin-top:4px}
-    .manualLabel{font-weight:800;font-size:10.5px;letter-spacing:.4px;text-transform:uppercase;color:rgba(246,239,232,.85)}
+    .manualPanel code{word-break:break-all;font-size:12px;background:rgba(0,0,0,.25);padding:3px 6px;border-radius:6px;display:inline-block;margin:2px 0}
+    .manualPanel input{width:100%;padding:9px 11px;border-radius:10px;border:1px solid var(--line);background:rgba(0,0,0,.25);color:inherit;font-size:13px;margin-top:4px}
+    .manualLabel{font-weight:800;font-size:11px;letter-spacing:.4px;text-transform:uppercase;color:rgba(246,239,232,.85)}
     .causeIcon{font-size:26px}
     .presetRow{display:flex;gap:8px;flex-wrap:wrap;margin-top:14px}
     .presetBtn{padding:8px 12px;border-radius:999px;border:1px solid var(--line);background:rgba(255,255,255,.06);color:var(--text);font-weight:850;cursor:pointer;font-size:13px}
@@ -177,7 +184,7 @@
             <a href="https://solscan.io/account/FcEtZqVowuhF2hdysy7qxJYRhu1eNZ8ws2JqHUDmPPjE" target="_blank" rel="noreferrer noopener">Solscan ↗</a>
           </div>
           <div class="destInfo">
-            <div class="destWho">Held by the WinLEW faucet bot (<a href="https://discord.com/users/1465588126515990692" target="_blank" rel="noreferrer noopener">bot profile ↗</a>) — <a href="/community/" target="_blank" rel="noreferrer noopener">💬 join the Discord</a></div>
+            <div class="destWho">Held by the WinLEW faucet bot (<a href="https://discord.com/users/1465588126515990692" target="_blank" rel="noreferrer noopener">bot profile ↗</a>) — <a href="/community/">💬 join the Discord</a></div>
             <a class="destTransparency" href="/transparency/#component-faucetReserveDiscordWeb">Transparency →</a>
           </div>
         </div>
@@ -378,6 +385,7 @@
           <button class="pill" data-cause="faucet" type="button">Faucet</button>
           <button class="pill" data-cause="xFaucet" type="button">X Faucet</button>
           <button class="pill" data-cause="burn" type="button">Burn</button>
+          <button class="pill" data-cause="governance" type="button">🗳️ Governance</button>
         </div>
       </div>
       <div class="board"><div id="cloutTableWrap"><p class="muted">Loading…</p></div></div>

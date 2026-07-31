@@ -226,6 +226,32 @@
         if (!signature) throw new Error('wallet_standard_missing_signature');
         return { signature };
       },
+      // Sign-only path — lets callers fall back to submitting the raw
+      // transaction through their own RPC when the wallet's send fails
+      // (see /contribute/'s /api/contribute/submit fallback). Returns the
+      // same `{ serialize() }` shape callers get from Phantom's
+      // signTransaction(), which is all the fallback uses.
+      ...(wallet.features?.['solana:signTransaction']?.signTransaction ? {
+        async signTransaction(transaction) {
+          const signFeature = wallet.features['solana:signTransaction'];
+          const account = standardAccount(wallet);
+          if (!account) throw new Error('wallet_standard_no_account');
+          const serialized = transaction?.serialize
+            ? transaction.serialize({ requireAllSignatures: false, verifySignatures: false })
+            : transaction;
+          const result = await signFeature.signTransaction({
+            account,
+            chain: standardSolanaChain(account),
+            transaction: serialized,
+          });
+          const output = Array.isArray(result) ? result[0] : result;
+          const signedBytes = output?.signedTransaction instanceof Uint8Array
+            ? output.signedTransaction
+            : Uint8Array.from(output?.signedTransaction || []);
+          if (!signedBytes.length) throw new Error('wallet_standard_missing_signed_transaction');
+          return { serialize: () => signedBytes };
+        },
+      } : {}),
     };
   }
 

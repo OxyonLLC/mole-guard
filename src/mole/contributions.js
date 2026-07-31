@@ -8,6 +8,7 @@ import fs from "fs";
 import path from "path";
 import { Connection, PublicKey, Transaction } from "@solana/web3.js";
 import {
+  TOKEN_PROGRAM_ID,
   getMint,
   getAssociatedTokenAddress,
   createTransferInstruction,
@@ -264,6 +265,69 @@ export async function buildContributionTransaction({ wallet, cause, amountWinlew
 
   const serialized = tx.serialize({ requireAllSignatures: false, verifySignatures: false });
   return { ok: true, transactionBase64: serialized.toString("base64"), destination: causeInfo.address };
+}
+
+/**
+ * Relays an already-signed contribution transaction to the RPC on the
+ * client's behalf. Exists because Phantom desktop's own send pipeline can
+ * fail with an opaque "Unexpected error" AFTER the user approves — the
+ * wallet signs fine, it just can't submit (observed 2026-07-30, after
+ * Phantom confirmed the winlew.co domain itself was cleared). The client
+ * falls back to provider.signTransaction() + this endpoint, so the send
+ * goes through our own RPC instead of the wallet's.
+ *
+ * Deliberately NOT a generic relay: it only submits the exact shape
+ * buildContributionTransaction() produces — a single SPL-token instruction
+ * whose writable destination is this cause's reserve ATA, fee-paid and
+ * signed by the caller's own verified wallet. serialize() below also
+ * verifies every present signature, so garbage or tampered bytes are
+ * rejected before they ever reach the RPC.
+ */
+export async function submitSignedContributionTransaction({ wallet, cause, signedTransactionBase64 }) {
+  const causeInfo = CONTRIBUTION_CAUSES[String(cause || "")];
+  if (!causeInfo) return { ok: false, error: "unknown_cause" };
+
+  let ownerKey, destKey, mint;
+  try {
+    ownerKey = new PublicKey(String(wallet));
+    destKey = new PublicKey(causeInfo.address);
+    mint = new PublicKey(getConfig().WINLEW_MINT);
+  } catch {
+    return { ok: false, error: "invalid_wallet" };
+  }
+
+  let tx;
+  try {
+    tx = Transaction.from(Buffer.from(String(signedTransactionBase64 || ""), "base64"));
+  } catch {
+    return { ok: false, error: "invalid_transaction" };
+  }
+
+  if (!tx.feePayer || !tx.feePayer.equals(ownerKey)) return { ok: false, error: "wallet_mismatch" };
+  const signedByOwner = (tx.signatures || []).some((s) => s.publicKey.equals(ownerKey) && s.signature);
+  if (!signedByOwner) return { ok: false, error: "signature_missing" };
+
+  const destAta = await getAssociatedTokenAddress(mint, destKey);
+  const instructions = tx.instructions || [];
+  const isContributionShape =
+    instructions.length === 1
+    && instructions[0].programId.equals(TOKEN_PROGRAM_ID)
+    && instructions[0].keys.some((k) => k.pubkey.equals(destAta) && k.isWritable);
+  if (!isContributionShape) return { ok: false, error: "unexpected_transaction_shape" };
+
+  let raw;
+  try {
+    raw = tx.serialize();
+  } catch {
+    return { ok: false, error: "invalid_signature" };
+  }
+
+  try {
+    const signature = await getConnection().sendRawTransaction(raw, { skipPreflight: false });
+    return { ok: true, signature };
+  } catch (error) {
+    return { ok: false, error: "submit_failed", message: error?.message || String(error) };
+  }
 }
 
 /**

@@ -36,6 +36,7 @@ import { recordRewardClaim, listRewardClaims, getRewardSummary, getRecentClaimSt
 import {
   CONTRIBUTION_CAUSES,
   buildContributionTransaction,
+  submitSignedContributionTransaction,
   confirmContribution,
   getContributionLeaderboard,
   getUserContributionSummary,
@@ -2256,6 +2257,42 @@ export async function startWeb() {
     }
   });
 
+  // Fallback submit path for wallets whose own send pipeline fails after the
+  // user approves (Phantom desktop's opaque "Unexpected error") — the client
+  // signs with provider.signTransaction() and this relays the raw bytes via
+  // our RPC. submitSignedContributionTransaction() rejects anything that
+  // isn't the exact single-transfer shape /api/contribute/build produced,
+  // signed by this session's own verified wallet, so this is not usable as
+  // a generic transaction relay.
+  app.post("/api/contribute/submit", simpleRateLimit({ windowMs: 15_000, max: 10 }), async (req, res) => {
+    const s = getSession(String(req.body?.session || req.query.session || ""));
+    if (!s) return res.status(401).json({ ok: false, error: "session_expired" });
+    const linked = getLinkedWalletRecord(s.discordUserId);
+    const verification = getWalletVerificationStatus(linked);
+    if (!verification.verified || !verification.wallet) {
+      return res.status(400).json({ ok: false, error: "wallet_not_verified" });
+    }
+    try {
+      const result = await submitSignedContributionTransaction({
+        wallet: verification.wallet,
+        cause: req.body?.cause,
+        signedTransactionBase64: req.body?.signedTransactionBase64,
+      });
+      if (!result.ok) {
+        void sendContributionLogMessage(
+          `⚠️ **Contribution fallback submit failed** — cause: \`${req.body?.cause}\`, wallet: \`${verification.wallet}\`, reason: \`${result.error}\`${result.message ? ` (\`${result.message}\`)` : ""}`
+        );
+        return res.status(400).json(result);
+      }
+      void sendContributionLogMessage(
+        `📡 **Contribution sent via fallback relay** — cause: \`${req.body?.cause}\`, wallet: \`${verification.wallet}\`, signature: \`${result.signature}\` ([Solscan ↗](https://solscan.io/tx/${result.signature})) — the wallet's own send path failed, tx submitted through our RPC instead.`
+      );
+      return res.json(result);
+    } catch (error) {
+      return res.status(500).json({ ok: false, error: error?.message || "contribute_submit_failed" });
+    }
+  });
+
   app.post("/api/contribute/confirm", simpleRateLimit({ windowMs: 15_000, max: 20 }), async (req, res) => {
     const s = getSession(String(req.body?.session || req.query.session || ""));
     if (!s) return res.status(401).json({ ok: false, error: "session_expired" });
@@ -2343,14 +2380,44 @@ export async function startWeb() {
       const cacheKey = cause || "overall";
       if (!_contributionLeaderboardCache.data || _contributionLeaderboardCache.key !== cacheKey || now - _contributionLeaderboardCache.at > 60_000) {
         const rows = await getContributionLeaderboard({ cause, limit: 50 });
+
+        // "Votes" column (2026-07-30): each contributor's Governance Vote
+        // Fund total and the vote weight it currently buys. Same overview
+        // math as /mole votes — theoretical, capped, NOT allocation-aware
+        // (per-proposal allocations can be lower; see governanceVoteCredits.js).
+        // External rows have no discordUserId, so no vote fund.
+        const governanceRows = cause === "governance"
+          ? rows
+          : await getContributionLeaderboard({ cause: "governance", limit: 100000 }).catch(() => []);
+        const governanceByUser = new Map(
+          governanceRows.filter((r) => !r.externalVerified).map((r) => [r.discordUserId, Number(r.total || 0)])
+        );
+        let winlewPerVote = null;
+        try {
+          const mint = await getMintSnapshot();
+          const supply = Number(mint?.supply);
+          const pricing = supply > 0 ? getVotePriceInWinlew({ supply }) : { ok: false };
+          if (pricing.ok) winlewPerVote = pricing.winlewPerVote;
+        } catch {
+          // pricing unavailable (e.g. no recent price samples) — the column
+          // just shows the fund total without a vote estimate
+        }
+
         // externalVerified rows (see contributions.js's
         // EXTERNAL_VERIFIED_CONTRIBUTIONS) already carry their own display
         // name — they have no discordUserId to resolve via quizDisplayName().
         // Every row (external or not) carries evidenceUrls — one Solscan
         // link per underlying on-chain transaction that rolled into the total.
-        const entries = rows.map((r) => r.externalVerified
-          ? { name: r.name, masked: false, externalVerified: true, evidenceUrls: r.evidenceUrls, total: r.total, contributions: r.contributions }
-          : { ...quizDisplayName(r.discordUserId), evidenceUrls: r.evidenceUrls, total: r.total, contributions: r.contributions });
+        const entries = rows.map((r) => {
+          const governanceTotal = r.externalVerified ? 0 : Number(governanceByUser.get(r.discordUserId) || 0);
+          const votes = governanceTotal > 0 && winlewPerVote
+            ? Math.min(MAX_PURCHASED_VOTES_PER_PROPOSAL, Math.floor(governanceTotal / winlewPerVote))
+            : null;
+          const base = r.externalVerified
+            ? { name: r.name, masked: false, externalVerified: true, evidenceUrls: r.evidenceUrls, total: r.total, contributions: r.contributions }
+            : { ...quizDisplayName(r.discordUserId), evidenceUrls: r.evidenceUrls, total: r.total, contributions: r.contributions };
+          return { ...base, governanceTotal, votes };
+        });
         _contributionLeaderboardCache = { at: now, key: cacheKey, data: entries };
       }
       return res.json({ ok: true, cause: cause || "overall", entries: _contributionLeaderboardCache.data });
