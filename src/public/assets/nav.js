@@ -577,9 +577,10 @@
       icon: { type: 'glyph', value: '🏆', alt: 'WinLEW proof of value icon' },
     },
     {
-      // Hidden merch route (2026-07-31) — direct-link only while WinLEW
-      // products are being staged privately; not advertised in nav.
-      match: ['/merch/'],
+      // /merch/ is now a public "coming soon" teaser for Drop 01 and IS in
+      // nav; the staged shop with real products/checkout lives unlinked at
+      // /merch/shop.html until launch (2026-07-31).
+      match: ['/merch/', '/merch/shop.html'],
       nav: NAV_SETS.merch,
       active: 'merch',
       metric: 'wallet',
@@ -622,13 +623,19 @@
       // Play & Participate moving off the top spot is intentional, not an
       // oversight — see the same request for why.
       title: 'START HERE',
+      // Ordered as a newcomer's actual reading path (2026-07-31, owner
+      // request): what this is → who runs it → what you earn by taking
+      // part → the one action that unlocks it (verify) → the bots → the
+      // legal fine print last.
       items: [
         { label: 'Home', path: '/home/' },
         { label: 'About', path: ABOUT_PATH },
-        { label: 'Who We Are', path: '/who-we-are/' },
         { label: 'Links', path: '/links/' },
+        { label: 'Who We Are', path: '/who-we-are/' },
+        { label: 'Proof of Value', path: '/proof-of-value/' },
+        { label: 'Link Wallet + Roles', path: '/mole-link/' },
         { label: 'Discord Bots', path: '/discord-bots/' },
-        { label: 'Policies', path: '/policies/' },
+        { label: 'Terms / Policies', path: '/policies/' },
       ],
     },
     {
@@ -647,21 +654,28 @@
         { label: 'Roadmap', path: ROADMAP_PATH },
         { label: 'Modules', path: '/modules/' },
         { label: 'WinLEW Forge', path: '/winlew-forge/' },
+        // Moved out of PLAY & PARTICIPATE: finding and reporting a real bug
+        // is builder work, and it reads as a rewards game sitting next to
+        // Quiz/Faucet/Leaderboards.
+        { label: 'Bug Bounties', path: '/bounties/' },
+        { label: 'Merch', path: '/merch/', tag: 'Soon' },
+        { label: 'No Paid Promotion', path: '/no-thank-you/promotions/' },
       ],
     },
     {
       title: 'PLAY & PARTICIPATE',
       items: [
-        { label: 'Dashboard', path: '/verify/profile.html' },
-        { label: 'Proof of Value', path: '/proof-of-value/' },
+        // Ways to actually play/earn, then the pages that report on them.
+        // Proof of Value + Link Wallet moved to START HERE (orientation),
+        // Bounties to BUILD & EXPLORE. "Verify Wallet" stays here as the
+        // returning-user entry; START HERE carries the newcomer wording.
         { label: 'The Mole Hub', path: '/mole-hub/' },
-        { label: 'Verify Wallet', path: '/verify/' },
-        { label: 'Link Wallet + Roles', path: '/mole-link/' },
         { label: 'Quiz', path: '/quiz/' },
         { label: 'Faucet', path: '/faucet/' },
-        { label: 'Bounties', path: '/bounties/' },
-        { label: 'Leaderboards', path: '/leaderboards/' },
         { label: 'Community Events', path: '/events/' },
+        { label: 'Leaderboards', path: '/leaderboards/' },
+        { label: 'Dashboard', path: '/verify/profile.html' },
+        { label: 'Verify Wallet', path: '/verify/' },
       ],
     },
     {
