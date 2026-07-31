@@ -675,8 +675,8 @@
         // carries the newcomer wording. Quiz/Faucet are labelled for what
         // you get out of them, not just what they are.
         { label: 'The Mole Hub', path: '/mole-hub/' },
-        { label: 'Claimable Quiz', path: '/quiz/' },
         { label: '$WinLEW Faucet', path: '/faucet/' },
+        { label: 'Claimable Quiz', path: '/quiz/' },
         { label: 'Verify Wallet', path: '/verify/' },
         { label: 'Dashboard', path: '/verify/profile.html' },
         { label: 'Leaderboards', path: '/leaderboards/' },
