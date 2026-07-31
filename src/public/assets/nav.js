@@ -225,7 +225,6 @@
       { id: 'about', label: 'About', path: ABOUT_PATH },
     ],
     merch: [
-      { id: 'merch', label: 'Merch', path: '/merch/' },
       { id: 'home', label: 'Home', path: '/' },
       { id: 'mole-hub', label: 'Mole Hub', path: '/mole-hub/' },
       { id: 'faucet', label: 'Faucet', path: '/faucet/' },
@@ -578,8 +577,8 @@
       icon: { type: 'glyph', value: '🏆', alt: 'WinLEW proof of value icon' },
     },
     {
-      // Merch shop (2026-07-30) — $WinLEW drops (direct sale) + official
-      // XYO gear (link-out to shop.xyo.network).
+      // Hidden merch route (2026-07-31) — direct-link only while WinLEW
+      // products are being staged privately; not advertised in nav.
       match: ['/merch/'],
       nav: NAV_SETS.merch,
       active: 'merch',

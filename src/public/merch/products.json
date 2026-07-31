@@ -28,9 +28,23 @@
     {
       "id": "winlew-genesis-tee",
       "section": "winlew",
-      "name": "$WinLEW Genesis Tee",
-      "price": 30.0,
-      "description": "EDIT ME — placeholder WinLEW product. Replace name, price, description, and image.",
+      "name": "$WinLEW First Tee Shirt",
+      "price": 40.0,
+      "description": "Black first-run tee with the WinLEW wordmark on the front and ecosystem artwork on the back.",
+      "image": "/merch/img/winlew-first-tee-shirt.png",
+      "hasOptions": true,
+      "options": { "size": ["S", "M", "L", "XL", "2XL"] },
+      "checkout": {
+        "paypal": true,
+        "crypto": { "provider": "hosted-link", "url": "TODO_PASTE_NOWPAYMENTS_OR_COINBASE_COMMERCE_LINK" }
+      }
+    },
+    {
+      "id": "winlew-logo-tee",
+      "section": "winlew",
+      "name": "$WinLEW Logo Tee",
+      "price": 40.0,
+      "description": "Gold LEW logo artwork with a floating Bitcoin mark, stacked coins, and mining rigs.",
       "image": null,
       "hasOptions": true,
       "options": { "size": ["S", "M", "L", "XL", "2XL"] },
@@ -40,26 +54,42 @@
       }
     },
     {
-      "id": "winlew-proof-of-trick-deck",
+      "id": "winlew-builder-tee",
       "section": "winlew",
-      "name": "Proof of Trick Playing Cards",
-      "price": 25.0,
-      "description": "EDIT ME — placeholder tied to the Proof of Trick card game. Replace or delete.",
+      "name": "$WinLEW Builder Tee",
+      "price": 40.0,
+      "description": "Builder mole artwork with helmet, blueprints, and shovel in a tunnel build scene.",
       "image": null,
-      "hasOptions": false,
+      "hasOptions": true,
+      "options": { "size": ["S", "M", "L", "XL", "2XL"] },
       "checkout": {
         "paypal": true,
         "crypto": { "provider": "hosted-link", "url": "TODO_PASTE_NOWPAYMENTS_OR_COINBASE_COMMERCE_LINK" }
       }
     },
     {
-      "id": "winlew-geohackers-stickers",
+      "id": "winlew-est-2024-tee",
       "section": "winlew",
-      "name": "GeoHackers Sticker Pack",
-      "price": 10.0,
-      "description": "EDIT ME — placeholder WinLEW product. Replace or delete.",
-      "image": null,
-      "hasOptions": false,
+      "name": "$WinLEW EST 2024 Tee",
+      "price": 40.0,
+      "description": "Plain black tee with the gold WinLEW wordmark and EST 2024 front graphic.",
+      "image": "/merch/img/winlew-est-2024.png",
+      "hasOptions": true,
+      "options": { "size": ["S", "M", "L", "XL", "2XL"] },
+      "checkout": {
+        "paypal": true,
+        "crypto": { "provider": "hosted-link", "url": "TODO_PASTE_NOWPAYMENTS_OR_COINBASE_COMMERCE_LINK" }
+      }
+    },
+    {
+      "id": "winlew-solana-mole-tee",
+      "section": "winlew",
+      "name": "$WinLEW Solana Mole Tee",
+      "price": 40.0,
+      "description": "Gold-on-black Solana Mole artwork with tooling, circuitry, and the Solana mark.",
+      "image": "/merch/img/winlew-solana-mole.png",
+      "hasOptions": true,
+      "options": { "size": ["S", "M", "L", "XL", "2XL"] },
       "checkout": {
         "paypal": true,
         "crypto": { "provider": "hosted-link", "url": "TODO_PASTE_NOWPAYMENTS_OR_COINBASE_COMMERCE_LINK" }
