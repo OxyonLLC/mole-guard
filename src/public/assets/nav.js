@@ -713,7 +713,7 @@
         // Never "Partnership": /xyo/'s own FAQ explicitly disclaims any
         // official partnership or endorsement, and "Ecosystem" matches its
         // H1 ("Supporting the XYO Ecosystem") without implying one.
-        { label: 'Our XYO Ecosystem', path: '/xyo/' },
+        { label: 'In the XYO Ecosystem', path: '/xyo/' },
         { label: 'GeoWallet', path: '/ecosystem/geowallet/', tag: 'Beta' },
         { label: 'GeoAgora', path: '/ecosystem/geoagora/', tag: 'Soon' },
         { label: 'GeoHackers', path: '/ecosystem/geohackers/', tag: 'Soon' },

@@ -288,7 +288,7 @@ export function buildWebsiteLinks({ baseUrl = (process.env.WEBSITE_BASE_URL || '
     `• Sponsors & Partners — ${u('/partners/')}`,
     '',
     '**🚀 Beyond WinLEW**',
-    `• Our XYO Ecosystem — ${u('/xyo/')}`,
+    `• In the XYO Ecosystem — ${u('/xyo/')}`,
     `• GeoWallet (Beta) — ${u('/ecosystem/geowallet/')}`,
     `• GeoAgora (Soon) — ${u('/ecosystem/geoagora/')}`,
     `• GeoHackers (Soon) — ${u('/ecosystem/geohackers/')}`,
