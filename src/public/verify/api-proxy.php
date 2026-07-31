@@ -35,6 +35,18 @@ if ($pathInfo === '' || $pathInfo === '/') {
 // so winlew.co can begin verification itself instead of needing the backend's
 // raw URL in the browser; see the redirect pass-through below.
 $pathInfo = '/' . ltrim(parse_url($pathInfo, PHP_URL_PATH) ?: '', '/');
+
+// Reject dot-segments BEFORE the prefix check. curl normalises "/a/../b" to
+// "/b" when it builds the request line, so "/api/../../admin" would satisfy
+// the allowlist below and still reach "/admin" on the backend — the prefix
+// restriction has to be enforced on the path curl will actually send.
+if (preg_match('#(?:^|/)\.\.?(?:/|$)#', $pathInfo)) {
+    http_response_code(400);
+    header('Content-Type: application/json');
+    echo json_encode(['ok' => false, 'error' => 'invalid_proxy_path']);
+    exit;
+}
+
 if (!preg_match('#^/(?:api|health|linked-role)(?:/|$)#', $pathInfo)) {
     http_response_code(400);
     header('Content-Type: application/json');
@@ -59,6 +71,16 @@ $headers = [
     // without this header — harmless on any other backend host.
     'ngrok-skip-browser-warning: true',
 ];
+
+// Forward the real client IP. Without this every proxied visitor reaches the
+// backend as this one shared host, so express's per-IP simpleRateLimit()
+// buckets them all together and one busy user can rate-limit everybody.
+$clientIp = $_SERVER['REMOTE_ADDR'] ?? '';
+if (filter_var($clientIp, FILTER_VALIDATE_IP)) {
+    // Set (never append) — an inbound X-Forwarded-For is attacker-controlled
+    // and must not be carried through to a backend that trusts this header.
+    $headers[] = 'X-Forwarded-For: ' . $clientIp;
+}
 
 $ch = curl_init($target);
 curl_setopt($ch, CURLOPT_RETURNTRANSFER, true);
@@ -92,10 +114,23 @@ curl_close($ch);
 
 // Pass real redirects through to the browser (the /linked-role OAuth start
 // answers with a 302 to discord.com/oauth2/authorize) instead of wrapping
-// them in a JSON body nothing can follow.
+// them in a JSON body nothing can follow. Only to hosts we actually expect:
+// relaying an arbitrary upstream Location would turn winlew.co into an open
+// redirect the moment any backend route reflects user input into one.
+$REDIRECT_ALLOWED_HOSTS = ['discord.com', 'discordapp.com', 'winlew.co', 'www.winlew.co'];
 if ($statusCode >= 300 && $statusCode < 400 && preg_match('/^Location:\s*(\S+)/mi', $rawHeaders, $m)) {
+    $location = trim($m[1]);
+    $host = strtolower(parse_url($location, PHP_URL_HOST) ?: '');
+    // A relative Location (no host) stays on winlew.co, so it is safe.
+    if ($host === '' || in_array($host, $REDIRECT_ALLOWED_HOSTS, true)) {
+        header('Cache-Control: no-store');
+        header('Location: ' . $location, true, $statusCode);
+        exit;
+    }
+    http_response_code(502);
+    header('Content-Type: application/json');
     header('Cache-Control: no-store');
-    header('Location: ' . trim($m[1]), true, $statusCode);
+    echo json_encode(['ok' => false, 'error' => 'blocked_redirect_host', 'host' => $host]);
     exit;
 }
 

@@ -54,6 +54,7 @@ const {
   ANNOUNCEMENT_WEBHOOK_URL,
   WINLEW_MINT,
   TOKEN_SYMBOL,
+  POOL_NAME,
   DRIP_AMOUNT,
   FAUCET_MIN_HOLDER_BALANCE,
   FAUCET_COOLDOWN_HOURS,
@@ -1281,6 +1282,24 @@ client.on('messageCreate', async (message) => {
         } catch (err) {
           await message.reply(`❌ Error fetching SolScan data: ${err.message || err}`);
         }
+        break;
+      }
+      case 'contracts':
+      case 'pools': {
+        // One place showing EVERY configured on-chain identifier — the .env
+        // aliases (~12 vars) boil down to these three contracts, and until
+        // this command only whichever one a given !data source used was
+        // ever visible.
+        await message.reply(
+          `📜 **$${EFFECTIVE_TOKEN_SYMBOL} On-Chain Contracts**\n` +
+            `🪙 **Token mint** (also the pump.fun bonding pool)\n` +
+            `\`${TOKEN_MINT.toBase58()}\` · [Solscan](https://solscan.io/token/${TOKEN_MINT.toBase58()}) · [pump.fun](https://pump.fun/coin/${TOKEN_MINT.toBase58()})\n` +
+            `💧 **Raydium ${POOL_NAME || 'WinLEW/SOL'} pool**\n` +
+            `\`${RAYDIUM_POOL_ID}\` · [Solscan](https://solscan.io/account/${RAYDIUM_POOL_ID}) · [Raydium](https://raydium.io/liquidity/increase/?mode=add&pool_id=${RAYDIUM_POOL_ID})\n` +
+            `📊 **Market pair** (DexScreener / pump.fun AMM)\n` +
+            `\`${DEXSCREENER_POOL_ID}\` · [DexScreener](https://dexscreener.com/solana/${DEXSCREENER_POOL_ID})\n` +
+            `🏦 Reserve wallets → ${PREFIX}wallet • ${PREFIX}xwallet • ${PREFIX}devwallet — all independently verified at https://winlew.co/transparency/`,
+        );
         break;
       }
       case 'wallet': {

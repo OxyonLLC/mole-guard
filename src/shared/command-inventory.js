@@ -64,6 +64,7 @@ const PREFIX_GROUPS = [
       { primary: 'pages', aliases: ['sitemap', 'site', 'webpages', 'allpages', 'winlewpages'], usage: 'pages', description: 'List every winlew.co page (faucet, quiz, transparency, etc.).' },
       { primary: 'rugcheck', usage: 'rugcheck', description: 'Open RugCheck.' },
       { primary: 'rpc', aliases: ['rpcstatus', 'endpoint'], usage: 'rpc', description: 'Show the active Solana RPC endpoint safely.' },
+      { primary: 'contracts', aliases: ['pools'], usage: 'contracts', description: 'Show every official on-chain contract: token mint, Raydium pool, and market pair.' },
       { primary: 'wallet', usage: 'wallet', description: 'Show the public faucet wallet.' },
       { primary: 'xwallet', usage: 'xwallet', description: 'Show the public project wallet.' },
       { primary: 'devwallet', usage: 'devwallet', description: 'Show the public developer wallet.' },
@@ -149,23 +150,20 @@ export function buildHelpOverview({ prefix = '!', tokenSymbol = 'WinLEW', dripAm
     `📘 **WinLEW Help — ${RELEASE_VERSION}**`,
     `Use ${fmtPrefix(prefix, 'commands')} for the full catalog and ${fmtPrefix(prefix, 'navigation')} for grouped shortcuts.`,
     '',
-    '**Quick Start**',
-    `• Wallet verification / save wallet → ${'`/mole link [app]`'} • ${fmtPrefix(prefix, 'register <wallet-or-domain>')} • ${fmtPrefix(prefix, 'mywallet')}`,
-    `• Faucet claim → ${fmtPrefix(prefix, 'faucet <wallet-or-domain>')} • ${fmtPrefix(prefix, 'drip')} (${dripAmount} $${tokenSymbol}, cooldown applies) • or claim on the website: https://winlew.co/faucet/`,
-    `• Balance and status → ${fmtPrefix(prefix, 'balance <wallet-or-domain>')} • ${fmtPrefix(prefix, 'faucetstatus')} • ${fmtPrefix(prefix, 'whoami')}`,
-    `• Quiz / earn → ${'`/startquiz [level]`'} • ${'`/sponsorquiz sponsor:<xyo|winlew>`'} • ${'`/mypoints`'} • or play on the website: https://winlew.co/quiz/`,
-    `• Gaming Hub → ${'`/game hub`'}`,
-    `• GeoAgora → ${'`/geoagora help`'} • ${'`/geoagora marketplace`'} • ${'`/geoagora recent`'}`,
+    '**Start here**',
+    `1️⃣ Verify your wallet → ${'`/mole link`'} or https://winlew.co/mole-link/ — links your wallet to Discord, syncs your holder roles, and earns you **1 free governance vote**.`,
+    `2️⃣ Claim from the faucet → ${fmtPrefix(prefix, 'faucet <wallet-or-domain>')} (${dripAmount} $${tokenSymbol}, cooldown applies) • or https://winlew.co/faucet/`,
+    `3️⃣ Check yourself → ${fmtPrefix(prefix, 'whoami')} • ${fmtPrefix(prefix, 'mywallet')} • ${fmtPrefix(prefix, 'faucetstatus')} • ${fmtPrefix(prefix, 'balance <wallet>')}`,
     '',
     '**Explore**',
-    `💧 Faucet tools → ${fmtPrefix(prefix, 'faucetstatus')} • ${fmtPrefix(prefix, 'mywallet')} • ${fmtPrefix(prefix, 'whoami')} • ${fmtPrefix(prefix, 'links')} • https://winlew.co/faucet/`,
+    `🏛️ Governance → ${'`/mole proposals`'} • ${'`/mole vote`'} • ${'`/mole myvote`'} • ${'`/mole votes`'} • ${'`/mole propose`'} — verified holders get 1 free vote per proposal; every submission is maintainer-reviewed before it can go live.`,
+    `🧠 Quiz / earn → ${'`/startquiz [level]`'} • ${'`/sponsorquiz sponsor:<xyo|winlew>`'} • ${'`/mypoints`'} • ${'`/cycleinfo`'} • ${'`/quizhelp`'} • https://winlew.co/quiz/`,
+    `🎮 Gaming Hub → ${'`/game hub`'} • https://winlew.co/mole-hub/`,
     `📊 Market & data → ${fmtPrefix(prefix, 'price')} • ${fmtPrefix(prefix, 'data')} • ${fmtPrefix(prefix, 'ddata')} • ${fmtPrefix(prefix, 'gdata')} • ${fmtPrefix(prefix, 'pdata')} • ${fmtPrefix(prefix, 'rdata')} • ${fmtPrefix(prefix, 'sdata')}`,
-    `🔗 Links & navigation → ${fmtPrefix(prefix, 'quicklinks')} • ${fmtPrefix(prefix, 'navigation')}`,
-    `🛡️ Mole Guard → ${'`/mole link`'} • ${'`/mole sync`'} • ${'`/mole status`'}`,
-    `🏛️ Governance → ${'`/mole proposals`'} • ${'`/mole vote`'} • ${'`/mole myvote`'} • ${'`/mole votes`'} • ${'`/mole propose`'}`,
-    `🎮 Gaming Hub → ${'`/game hub`'} • browser-based WinLEW play space`,
-    `🧠 Quiz → ${'`/leaderboard`'} • ${'`/mypoints`'} • ${'`/cycleinfo`'} • ${'`/quizhelp`'} • https://winlew.co/quiz/ (pick your tier: Easy/Medium/Hard/Sponsor)`,
-    `🪐 GeoAgora → ${'`/geoagora status`'} • ${'`/geoagora marketplace`'} • ${'`/geoagora wallet`'} • ${'`/geoagora profile`'}`,
+    `🔍 Proof & receipts → ${fmtPrefix(prefix, 'contracts')} (official addresses) • ${fmtPrefix(prefix, 'wallet')} • ${fmtPrefix(prefix, 'xwallet')} • ${fmtPrefix(prefix, 'devwallet')} • ${fmtPrefix(prefix, 'supply')} • https://winlew.co/transparency/`,
+    `💜 Contribute & burn → https://winlew.co/contribute/ • https://winlew.co/burn/`,
+    `🔗 Links & pages → ${fmtPrefix(prefix, 'links')} • ${fmtPrefix(prefix, 'quicklinks')} • ${fmtPrefix(prefix, 'pages')} • ${fmtPrefix(prefix, 'navigation')}`,
+    `🪐 GeoAgora → ${'`/geoagora help`'} • ${'`/geoagora status`'} • ${'`/geoagora marketplace`'} • ${'`/geoagora recent`'}`,
     `🛠️ Full command list → ${fmtPrefix(prefix, 'commands')}`,
     '',
     'Tip: Discord commands accept exact arguments (a specific wallet, quiz tier, or sponsor) for more precise control — the website is the point-and-click version of the same system, and both share the same cooldowns and points.',
@@ -201,32 +199,33 @@ export function buildCommandsCatalog({ prefix = '!', tokenSymbol = 'WinLEW', dri
 
 export function buildNavigationMessage({ prefix = '!' } = {}) {
   const lines = [`🧭 **Navigation — ${RELEASE_VERSION}**`, ''];
-  lines.push('**Wallet**');
-  lines.push(`• ${fmtPrefix(prefix, 'register')} • ${fmtPrefix(prefix, 'mywallet')} • ${fmtPrefix(prefix, 'whoami')} • ${fmtPrefix(prefix, 'unlinkwallet')} • ${'`/mole link`'} • ${'`/mole sync`'}`);
+
+  // Derived from PREFIX_GROUPS rather than hand-listed (2026-07-31): the
+  // hand-maintained version silently dropped the entire "Links & Public
+  // Wallets" group — 13 real commands (!links, !buy, !swap, !pages,
+  // !rugcheck, !rpc, !xwallet, !devwallet, …) were invisible here while
+  // being listed in !commands. Deriving makes that class of drift
+  // impossible: a new prefix command shows up in both, or neither.
+  for (const group of PREFIX_GROUPS) {
+    lines.push(`**${group.title}**`);
+    lines.push(`• ${group.entries.map((entry) => fmtPrefix(prefix, entry.primary)).join(' • ')}`);
+    lines.push('');
+  }
+
+  lines.push('**Mole Guard & Verification**');
+  lines.push(`• ${'`/mole link`'} • ${'`/mole sync`'} • ${'`/mole status`'} • or https://winlew.co/mole-link/`);
   lines.push('');
-  lines.push('**Faucet**');
-  lines.push(`• ${fmtPrefix(prefix, 'faucet')} • ${fmtPrefix(prefix, 'faucetstatus')} • ${fmtPrefix(prefix, 'balance')} • ${fmtPrefix(prefix, 'wallet')} • or https://winlew.co/faucet/`);
-  lines.push('');
-  lines.push('**Market**');
-  lines.push(`• ${fmtPrefix(prefix, 'price')} • ${fmtPrefix(prefix, 'data')} • ${fmtPrefix(prefix, 'ddata')} • ${fmtPrefix(prefix, 'gdata')} • ${fmtPrefix(prefix, 'pdata')} • ${fmtPrefix(prefix, 'rdata')} • ${fmtPrefix(prefix, 'sdata')}`);
+  lines.push('**Governance**');
+  lines.push(`• ${'`/mole proposals`'} • ${'`/mole vote`'} • ${'`/mole myvote`'} • ${'`/mole votes`'} • ${'`/mole propose`'} • or https://winlew.co/governance/`);
   lines.push('');
   lines.push('**Gaming**');
-  lines.push(`• ${'`/game hub`'}`);
+  lines.push(`• ${'`/game hub`'} • or https://winlew.co/mole-hub/`);
   lines.push('');
   lines.push('**Quiz**');
   lines.push(`• ${'`/startquiz`'} • ${'`/sponsorquiz`'} • ${'`/leaderboard`'} • ${'`/mypoints`'} • ${'`/cycleinfo`'} • ${'`/quizhelp`'} • or https://winlew.co/quiz/`);
   lines.push('');
   lines.push('**GeoAgora**');
   lines.push(`• ${'`/geoagora help`'} • ${'`/geoagora status`'} • ${'`/geoagora marketplace`'} • ${'`/geoagora recent`'}`);
-  lines.push('');
-  lines.push('**Mole Guard**');
-  lines.push(`• ${'`/mole link`'} • ${'`/mole sync`'} • ${'`/mole status`'}`);
-  lines.push('');
-  lines.push('**Governance**');
-  lines.push(`• ${'`/mole proposals`'} • ${'`/mole vote`'} • ${'`/mole myvote`'} • ${'`/mole votes`'} • ${'`/mole propose`'}`);
-  lines.push('');
-  lines.push('**Admin / Ops**');
-  lines.push(`• ${fmtPrefix(prefix, 'modhelp')} • ${fmtPrefix(prefix, 'send')} • ${fmtPrefix(prefix, 'debugprice')} • ${fmtPrefix(prefix, 'restart')}`);
   lines.push('');
   lines.push('**Slash command lanes**');
   lines.push(groupedSlashPreview());
