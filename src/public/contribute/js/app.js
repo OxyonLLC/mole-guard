@@ -56,10 +56,17 @@ function friendlyWalletError(error, stage) {
   if (error?.code === 4001 || /user rejected|rejected the request/i.test(message)) {
     return 'Cancelled in your wallet — nothing was sent.';
   }
+  if (/no compatible solana wallet found|wallet_standard_send_transaction_unsupported/i.test(message)) {
+    return 'This browser wallet cannot send the contribution transaction here. Use the "Manually send" flow below — it still credits the same contribution after on-chain verification.';
+  }
   if (stage === 'sign_and_send' && /unexpected error/i.test(message)) {
-    return 'Your wallet\'s security scanner blocked this request — a false positive while winlew.co is still new to it. The domain is under review with the wallet provider; every reserve address is publicly verifiable at winlew.co/transparency/, and winlew.co/who-we-are/ has everything a wallet reviewer needs to confirm this is a real, non-custodial project. Please try again once the review completes.';
+    return 'Your wallet\'s security scanner blocked this request — a false positive while winlew.co is still new to it. The manual-send flow below still works right now, and every reserve address is publicly verifiable at winlew.co/transparency/.';
   }
   return message || 'Something went wrong. Try again.';
+}
+
+function revealManualFallback(card) {
+  if (typeof card.showManualSendPanel === 'function') card.showManualSendPanel();
 }
 
 // ── Contribution flow ────────────────────────────────────────────────────
@@ -83,7 +90,7 @@ async function submitContribution(card, cause, amount) {
   let stage = 'connect_wallet';
   setStatus(card, 'Building transaction…');
   try {
-    const connected = await connectHubWalletProvider();
+    const connected = await connectHubWalletProvider({ requireSignAndSend: true });
     if (!connected || !connected.provider) throw new Error('No compatible Solana wallet found');
 
     stage = 'build';
@@ -116,6 +123,13 @@ async function submitContribution(card, cause, amount) {
     void loadLeaderboard(activeCause);
   } catch (error) {
     console.warn('[contribute] flow failed:', error);
+    if (
+      stage === 'connect_wallet'
+      || stage === 'sign_and_send'
+      || /no compatible solana wallet found|wallet_standard_send_transaction_unsupported|unexpected error/i.test(String(error?.message || error))
+    ) {
+      revealManualFallback(card);
+    }
     setStatus(card, `⚠️ ${friendlyWalletError(error, stage)}`, 'error');
     // Always log the RAW message — the friendly translation would hide
     // exactly the diagnostic detail this Discord log exists to capture.
@@ -215,10 +229,20 @@ function wireManualSend(card, cause) {
     });
   };
 
-  toggle.addEventListener('click', () => {
+  const showPanel = () => {
     if (!panel.innerHTML) buildPanel();
-    panel.hidden = !panel.hidden;
-    toggle.textContent = panel.hidden ? 'Manually send' : 'Hide manual send';
+    panel.hidden = false;
+    toggle.textContent = 'Hide manual send';
+  };
+  card.showManualSendPanel = showPanel;
+
+  toggle.addEventListener('click', () => {
+    if (panel.hidden) {
+      showPanel();
+      return;
+    }
+    panel.hidden = true;
+    toggle.textContent = 'Manually send';
   });
 }
 

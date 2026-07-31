@@ -312,7 +312,7 @@ export const PROPOSALS = [
     lastUpdatedIso: "2026-07-20T00:00:00Z",
     publicNotes: "This is a platform-milestone record (status: informational/completed), not an open community vote — see docs/governance-v1.md.",
     burnDetails: null,
-    discussionUrl: "https://discord.gg/dJ7rPhy333",
+    discussionUrl: "/community/",
     metadata: {},
   },
 ];

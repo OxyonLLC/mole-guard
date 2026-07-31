@@ -3175,7 +3175,7 @@ app.post("/api/profile/update", simpleRateLimit({ windowMs: 10_000, max: 30 }), 
       sol: ["diglew.sol"],
       heldBy: [
         { label: "WinLEW faucet bot (its Discord account)", url: "https://discord.com/users/1465588126515990692" },
-        { label: "💬 Join the Discord", url: "https://discord.gg/dJ7rPhy333" },
+        { label: "💬 Join the Discord", url: "/community/" },
       ],
       links: {
         contribute: "/contribute/?cause=faucet",

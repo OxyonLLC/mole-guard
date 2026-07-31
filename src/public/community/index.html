@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>WinLEW Community</title>
+  <link rel="icon" type="image/x-icon" href="/images/favicon.ico" />
+  <link rel="stylesheet" href="/assets/nav.css" />
+  <style>
+    :root{--bg:#140d09;--panel:rgba(255,255,255,.06);--line:rgba(255,255,255,.12);--text:#f7efe6;--muted:rgba(247,239,230,.78);--brand:#d6a866}
+    *{box-sizing:border-box}
+    body{margin:0;font-family:ui-sans-serif,system-ui,-apple-system,Segoe UI,sans-serif;color:var(--text);background:radial-gradient(1100px 680px at 10% 0%, rgba(214,168,102,.12), transparent 55%),linear-gradient(180deg,#110906 0%,#1e120b 100%)}
+    .wrap{max-width:960px;margin:0 auto;padding:24px}
+    .card{background:linear-gradient(180deg,rgba(255,255,255,.06),rgba(255,255,255,.03));border:1px solid var(--line);border-radius:24px;padding:24px;box-shadow:0 28px 80px rgba(0,0,0,.38)}
+    h1{margin:0 0 10px;font-size:clamp(34px,4vw,54px);line-height:1.02}
+    p{color:var(--muted);line-height:1.7}
+    .grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;margin-top:18px}
+    .option{display:flex;flex-direction:column;gap:10px;padding:18px;border:1px solid var(--line);border-radius:18px;background:rgba(0,0,0,.18)}
+    .btn{display:inline-flex;align-items:center;justify-content:center;padding:12px 16px;border-radius:14px;text-decoration:none;font-weight:800;border:1px solid var(--line);color:var(--text);background:rgba(255,255,255,.06)}
+    .btn.primary{background:linear-gradient(90deg,rgba(214,168,102,.32),rgba(214,168,102,.2));border-color:rgba(214,168,102,.45)}
+    .eyebrow{font-size:12px;font-weight:800;letter-spacing:.12em;text-transform:uppercase;color:#f0c989}
+    @media (max-width:760px){.grid{grid-template-columns:1fr}}
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <section class="card">
+      <div class="eyebrow">Community Entry</div>
+      <h1>WinLEW community and verification</h1>
+      <p>
+        This page is the stable site-side entry point for community and verification links. If the direct Discord invite rotates,
+        this route stays valid and still gives people a working path into WinLEW.
+      </p>
+      <div class="grid">
+        <div class="option">
+          <strong>Use the website first</strong>
+          <p>Open the web verification flow and dashboard path without depending on Discord as the first step.</p>
+          <a class="btn primary" href="/verify/">Open Verify</a>
+        </div>
+        <div class="option">
+          <strong>Open community tools</strong>
+          <p>Read the Discord bot hub, policies, and service pages from the website before jumping into Discord.</p>
+          <a class="btn" href="/discord-bots/">Open Discord Bot Hub</a>
+        </div>
+        <div class="option">
+          <strong>Open the Mole Hub</strong>
+          <p>Go straight into the games hub. Wallet-only web sessions still work even if Discord is skipped.</p>
+          <a class="btn" href="/mole-hub/">Open Mole Hub</a>
+        </div>
+        <div class="option">
+          <strong>Try the current Discord invite</strong>
+          <p>If the invite is still valid, this gets you into the community directly. If not, the routes above still work.</p>
+          <a class="btn" href="https://discord.gg/dJ7rPhy333" target="_blank" rel="noreferrer noopener">Open Discord</a>
+        </div>
+      </div>
+    </section>
+  </div>
+</body>
+</html>

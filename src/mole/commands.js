@@ -40,6 +40,12 @@ function formatSessionWindow(ttlSec) {
   return hours === 1 ? "about 1 hour" : `about ${hours} hours`;
 }
 
+function canLaunchEmbeddedHub(interaction, cfg) {
+  if (!cfg.DISCORD_ACTIVITY_ENABLED) return false;
+  const appFlags = interaction.client.application?.flags?.toArray?.() || [];
+  return appFlags.includes("Embedded");
+}
+
 async function apiJson(url, body) {
   const r = await fetch(url, {
     method: "POST",
@@ -115,7 +121,7 @@ export async function handleGame(interaction) {
   const linkedHub = buildSessionLinkedGamingHubUrl(cfg, interaction.user.id);
 
   if (sub === "hub") {
-    if (cfg.DISCORD_ACTIVITY_ENABLED) {
+    if (canLaunchEmbeddedHub(interaction, cfg)) {
       const row = new ActionRowBuilder().addComponents(
         new ButtonBuilder()
           .setStyle(ButtonStyle.Link)
@@ -153,10 +159,13 @@ export async function handleGame(interaction) {
     const row = new ActionRowBuilder().addComponents(
       new ButtonBuilder().setStyle(ButtonStyle.Link).setLabel("Open Gaming Hub").setURL(linkedHub.url)
     );
+    const intro = cfg.DISCORD_ACTIVITY_ENABLED
+      ? "🎮 The embedded Discord Activity is not available for this app/client, so the Mole Hub is opening in your browser instead."
+      : "🎮 WinLEW Gaming Hub is ready.";
 
     return interaction.editReply({
       content:
-        `🎮 WinLEW Gaming Hub is ready.
+        `${intro}
 ` +
         `Destination: ${linkedHub.url}
 ` +

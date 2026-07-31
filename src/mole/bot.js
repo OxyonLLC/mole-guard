@@ -1,5 +1,5 @@
 import pkg from 'discord.js';
-const { Client, GatewayIntentBits} = pkg;
+const { Client, GatewayIntentBits } = pkg;
 
 import { getConfig } from './config.js';
 import { handleMole, handleGame } from './commands.js';
@@ -19,10 +19,12 @@ export async function startBot() {
     if (!['mole', 'game'].includes(interaction.commandName)) return;
     try {
       const subcommand = interaction.options.getSubcommand(false);
+      const appFlags = interaction.client.application?.flags?.toArray?.() || [];
       const launchActivityDirectly =
         interaction.commandName === 'game'
         && subcommand === 'hub'
-        && cfg.DISCORD_ACTIVITY_ENABLED;
+        && cfg.DISCORD_ACTIVITY_ENABLED
+        && appFlags.includes('Embedded');
 
       // Discord requires *some* response quickly. Defer immediately.
       if (!launchActivityDirectly && !interaction.deferred && !interaction.replied) {
@@ -39,4 +41,7 @@ export async function startBot() {
   });
 
   await client.login(cfg.DISCORD_TOKEN);
+  await client.application?.fetch().catch((error) => {
+    console.warn('[mole] application fetch failed:', error?.message || error);
+  });
 }

@@ -121,19 +121,133 @@
     return false;
   }
 
-  function getHubWalletProviders() {
+  const STANDARD_WALLETS = new Map();
+  const BASE58_ALPHABET = '123456789ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz';
+
+  function registerStandardWallet(wallet) {
+    if (!wallet || !wallet.name) return () => {};
+    STANDARD_WALLETS.set(wallet.name, wallet);
+    return () => STANDARD_WALLETS.delete(wallet.name);
+  }
+
+  function initWalletStandard() {
+    try {
+      const appReadyApi = { register: registerStandardWallet };
+      window.addEventListener('wallet-standard:register-wallet', (event) => {
+        try { event.detail?.(appReadyApi); } catch {}
+      });
+      window.dispatchEvent(new CustomEvent('wallet-standard:app-ready', { detail: appReadyApi }));
+    } catch {}
+  }
+  initWalletStandard();
+
+  function base58Encode(bytes) {
+    if (!bytes || !bytes.length) return '';
+    const digits = [0];
+    for (let i = 0; i < bytes.length; i += 1) {
+      let carry = bytes[i];
+      for (let j = 0; j < digits.length; j += 1) {
+        carry += digits[j] * 256;
+        digits[j] = carry % 58;
+        carry = Math.floor(carry / 58);
+      }
+      while (carry > 0) {
+        digits.push(carry % 58);
+        carry = Math.floor(carry / 58);
+      }
+    }
+    let zeros = 0;
+    while (zeros < bytes.length && bytes[zeros] === 0) zeros += 1;
+    let out = BASE58_ALPHABET[0].repeat(zeros);
+    for (let i = digits.length - 1; i >= 0; i -= 1) out += BASE58_ALPHABET[digits[i]];
+    return out;
+  }
+
+  function standardAccount(wallet) {
+    return wallet?.accounts?.[0] || null;
+  }
+
+  function standardSolanaChain(account) {
+    const chains = Array.isArray(account?.chains) ? account.chains : [];
+    return chains.find((chain) => /^solana:/i.test(String(chain || ''))) || 'solana:mainnet';
+  }
+
+  function adaptStandardWallet(wallet, { requireSignAndSend = false } = {}) {
+    if (!wallet) return null;
+    const connectFeature = wallet.features?.['standard:connect'];
+    const signMessageFeature = wallet.features?.['solana:signMessage'];
+    const sendFeature = wallet.features?.['solana:signAndSendTransaction'];
+    if (!connectFeature?.connect || !signMessageFeature?.signMessage) return null;
+    if (requireSignAndSend && !sendFeature?.signAndSendTransaction) return null;
+
+    return {
+      isStandardWallet: true,
+      standardWalletName: wallet.name,
+      get publicKey() {
+        const account = standardAccount(wallet);
+        if (!account?.publicKey) return null;
+        const address = base58Encode(account.publicKey);
+        return { toString: () => address, toBase58: () => address };
+      },
+      async connect() {
+        const result = await connectFeature.connect();
+        const account = result?.accounts?.[0] || standardAccount(wallet);
+        if (!account?.publicKey) return { publicKey: null };
+        const address = base58Encode(account.publicKey);
+        return { publicKey: { toString: () => address, toBase58: () => address } };
+      },
+      async signMessage(message) {
+        const account = standardAccount(wallet);
+        if (!account) throw new Error('wallet_standard_no_account');
+        const bytes = message instanceof Uint8Array ? message : Uint8Array.from(message || []);
+        const result = await signMessageFeature.signMessage({ account, message: bytes });
+        const output = Array.isArray(result) ? result[0] : result;
+        const signature = output?.signature instanceof Uint8Array ? output.signature : Uint8Array.from(output?.signature || []);
+        return { signature };
+      },
+      async signAndSendTransaction(transaction) {
+        if (!sendFeature?.signAndSendTransaction) throw new Error('wallet_standard_send_transaction_unsupported');
+        const account = standardAccount(wallet);
+        if (!account) throw new Error('wallet_standard_no_account');
+        const serialized = transaction?.serialize
+          ? transaction.serialize({ requireAllSignatures: false, verifySignatures: false })
+          : transaction;
+        const result = await sendFeature.signAndSendTransaction({
+          account,
+          chain: standardSolanaChain(account),
+          transaction: serialized,
+        });
+        const output = Array.isArray(result)
+          ? result[0]
+          : (Array.isArray(result?.signatures) ? result.signatures[0] : result);
+        const signature = typeof output === 'string'
+          ? output
+          : base58Encode(output?.signature || output);
+        if (!signature) throw new Error('wallet_standard_missing_signature');
+        return { signature };
+      },
+    };
+  }
+
+  function getHubWalletProviders({ requireSignAndSend = false } = {}) {
     const candidates = [
       window.phantom && window.phantom.solana,
       window.solana,
       window.solflare,
       window.geowallet && window.geowallet.solana,
     ];
-    return candidates.filter((provider, index) => (
+    const providers = candidates.filter((provider, index) => (
       provider
       && typeof provider.connect === 'function'
       && typeof provider.signMessage === 'function'
+      && (!requireSignAndSend || typeof provider.signAndSendTransaction === 'function')
       && candidates.indexOf(provider) === index
     ));
+    for (const wallet of STANDARD_WALLETS.values()) {
+      const adapted = adaptStandardWallet(wallet, { requireSignAndSend });
+      if (adapted) providers.push(adapted);
+    }
+    return providers;
   }
 
   function walletProviderHelp() {
@@ -141,7 +255,7 @@
     if (geo && !geo.solana) {
       return 'GeoWallet is installed, but this version does not include Solana website connections. Update GeoWallet to version 1.1.4 or newer, then reload this page.';
     }
-    return 'No compatible Solana wallet was injected. If you are using Incognito, open chrome://extensions, choose GeoWallet, enable "Allow in Incognito," then reload. You can also use Phantom or Solflare.';
+    return 'No compatible Solana wallet was injected. If you are using Incognito, open chrome://extensions, choose GeoWallet, enable "Allow in Incognito," then reload. You can also use Phantom, Solflare, or another Wallet Standard-compatible Solana wallet.';
   }
 
   function providerWalletAddress(provider, response) {
@@ -156,8 +270,8 @@
     ).trim();
   }
 
-  async function connectHubWalletProvider() {
-    const providers = getHubWalletProviders();
+  async function connectHubWalletProvider(options = {}) {
+    const providers = getHubWalletProviders(options);
     if (!providers.length) return null;
     let lastError = null;
     for (const provider of providers) {
@@ -292,7 +406,7 @@
       const li = await readHubApiJson(liRes, 'wallet_login_failed');
       if (!li || !li.session) {
         if (li && li.error === 'wallet_not_linked') {
-          const message = li.message || "This wallet isn't linked to a Discord account yet. Verify it on Discord (/verify) first, then reconnect.";
+          const message = li.message || "This API target is still enforcing the older Discord-link requirement. The current Mole Hub supports wallet-only web sessions; if you need Discord-linked roles, use /verify/ explicitly.";
           alert(message);
           if (btn && restore) btn.textContent = restore;
           if (onError) onError({ reason: 'wallet_not_linked', message });
