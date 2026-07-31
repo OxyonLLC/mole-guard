@@ -631,8 +631,8 @@
       // edge falls at the bottom of the column instead of the middle.
       items: [
         { label: 'Home', path: '/home/' },
-        { label: 'About', path: ABOUT_PATH },
         { label: 'Links', path: '/links/' },
+        { label: 'About', path: ABOUT_PATH },
         { label: 'Who We Are', path: '/who-we-are/' },
         { label: 'Discord Bots', path: '/discord-bots/' },
         { label: 'Proof of Value', path: '/proof-of-value/' },
@@ -643,9 +643,9 @@
     {
       title: 'TRUST & TRANSPARENCY',
       items: [
+        { label: 'Whitepaper', path: '/whitepaper/' },
         { label: 'Contribute', path: '/contribute/' },
         { label: 'Burn Center', path: '/burn/' },
-        { label: 'Whitepaper', path: '/whitepaper/' },
         { label: 'Health / Status', path: '/health/' },
         { label: 'Transparency Center', path: '/transparency/' },
       ],
@@ -656,11 +656,11 @@
         { label: 'Merch', path: '/merch/', tag: 'Soon' },
         { label: 'Modules', path: '/modules/' },
         { label: 'Roadmap', path: ROADMAP_PATH },
-        { label: 'WinLEW Forge', path: '/winlew-forge/' },
         // Bug Bounties and Community Events both moved out of PLAY &
         // PARTICIPATE: reporting a real bug is builder work, and events are
         // something you show up to rather than a game you play for rewards.
         { label: 'Bug Bounties', path: '/bounties/' },
+        { label: 'WinLEW Forge', path: '/winlew-forge/' },
         { label: 'Community Events', path: '/events/' },
         { label: 'No Paid Promotion', path: '/no-thank-you/promotions/' },
       ],
@@ -674,11 +674,11 @@
         // Wallet" stays here as the returning-user entry; START HERE
         // carries the newcomer wording. Quiz/Faucet are labelled for what
         // you get out of them, not just what they are.
-        { label: 'The Mole Hub', path: '/mole-hub/' },
-        { label: '$WinLEW Faucet', path: '/faucet/' },
-        { label: 'Claimable Quiz', path: '/quiz/' },
-        { label: 'Verify Wallet', path: '/verify/' },
         { label: 'Dashboard', path: '/verify/profile.html' },
+        { label: 'Verify Wallet', path: '/verify/' },
+        { label: 'The Mole Hub', path: '/mole-hub/' },
+        { label: 'Claimable Quiz', path: '/quiz/' },
+        { label: '$WinLEW Faucet', path: '/faucet/' },
         { label: 'Leaderboards', path: '/leaderboards/' },
       ],
     },
@@ -713,7 +713,7 @@
         // Never "Partnership": /xyo/'s own FAQ explicitly disclaims any
         // official partnership or endorsement, and "Ecosystem" matches its
         // H1 ("Supporting the XYO Ecosystem") without implying one.
-        { label: 'XYO Ecosystem', path: '/xyo/' },
+        { label: 'Our XYO Ecosystem', path: '/xyo/' },
         { label: 'GeoWallet', path: '/ecosystem/geowallet/', tag: 'Beta' },
         { label: 'GeoAgora', path: '/ecosystem/geoagora/', tag: 'Soon' },
         { label: 'GeoHackers', path: '/ecosystem/geohackers/', tag: 'Soon' },
