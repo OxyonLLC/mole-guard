@@ -28,6 +28,48 @@ function withTimeout(promise, label, timeoutMs = RPC_TIMEOUT_MS) {
   ]);
 }
 
+// Endpoint failover (2026-07-31). A single timeout on the primary RPC used
+// to be a hard, user-facing failure — the reported symptom was
+// "Verify failed: rpc_timeout:getParsedTokenAccountsByOwner" on /verify/,
+// because api.mainnet-beta.solana.com throttles exactly that method.
+//
+// Ordering is deliberate: the configured SOLANA_RPC is always tried FIRST,
+// and a paid endpoint is only reached if that attempt fails, so normal
+// traffic doesn't silently move onto a metered plan — the fallback is
+// insurance, not the default path.
+const RPC_ATTEMPT_TIMEOUT_MS = 6000;
+function rpcEndpoints() {
+  const { SOLANA_RPC } = getConfig();
+  const seen = new Set();
+  return [SOLANA_RPC, process.env.SOLANA_RPC_FALLBACK, process.env.QUICKNODE_URL]
+    .map((u) => String(u || '').trim())
+    .filter((u) => u && u.startsWith('http') && !seen.has(u) && seen.add(u));
+}
+
+/**
+ * Runs `run(connection)` against each configured endpoint in turn, moving on
+ * when one times out or errors. Rethrows the LAST error if every endpoint
+ * fails, so callers still see a real reason (and still fail closed — a
+ * caller must never read a total failure as a zero balance).
+ */
+async function withRpcFailover(label, run, { timeoutMs = RPC_ATTEMPT_TIMEOUT_MS } = {}) {
+  const endpoints = rpcEndpoints();
+  if (!endpoints.length) throw new Error('rpc_not_configured');
+
+  let lastError = null;
+  for (let i = 0; i < endpoints.length; i += 1) {
+    try {
+      return await withTimeout(run(new Connection(endpoints[i], 'confirmed')), label, timeoutMs);
+    } catch (error) {
+      lastError = error;
+      // Endpoint identity is intentionally not logged — these URLs carry
+      // provider tokens in the host/path.
+      console.warn(`[solana] ${label} failed on endpoint ${i + 1}/${endpoints.length}:`, error?.message || error);
+    }
+  }
+  throw lastError || new Error(`rpc_failed:${label}`);
+}
+
 // The website's own SNS (.sol domain) lookup — src/faucet/bot.js has always
 // been able to do this for a Discord reply; the website never has. Best-
 // effort, short timeout (cosmetic display enhancement, not real data — a
@@ -47,9 +89,6 @@ export async function resolveWalletSnsName(ownerAddress) {
 }
 
 export async function getSplBalance(ownerAddress, mintAddress) {
-  const { SOLANA_RPC } = getConfig();
-  const conn = new Connection(String(SOLANA_RPC || '').trim(), 'confirmed');
-
   // Validate/normalize early so errors are clean (and not "Non-base58 character" deep inside web3.js)
   const ownerStr = assertBase58('owner', ownerAddress);
   const mintStr = assertBase58('mint', mintAddress);
@@ -57,7 +96,8 @@ export async function getSplBalance(ownerAddress, mintAddress) {
   const owner = new PublicKey(ownerStr);
   const mint = new PublicKey(mintStr);
 
-  const resp = await withTimeout(conn.getParsedTokenAccountsByOwner(owner, { mint }), 'getParsedTokenAccountsByOwner');
+  const resp = await withRpcFailover('getParsedTokenAccountsByOwner', (conn) =>
+    conn.getParsedTokenAccountsByOwner(owner, { mint }));
   let total = 0;
   for (const item of resp.value) {
     const info = item.account.data.parsed.info;
@@ -84,8 +124,7 @@ function formatSignatures(signatures) {
 // safe to call from the public web process, unlike anything touching the
 // payout signer.
 export async function getOwnerTokenSnapshot(address, { signatureLimit = 10 } = {}) {
-  const { SOLANA_RPC, WINLEW_MINT } = getConfig();
-  const conn = new Connection(String(SOLANA_RPC || '').trim(), 'confirmed');
+  const { WINLEW_MINT } = getConfig();
   const addressStr = assertBase58('address', address);
   const owner = new PublicKey(addressStr);
 
@@ -94,9 +133,10 @@ export async function getOwnerTokenSnapshot(address, { signatureLimit = 10 } = {
   // false "0 locked/held". Losing recent-transaction history to a slow RPC
   // is an acceptable degradation on its own; a wrong balance is not.
   const [lamports, winlewBalance, signatures] = await Promise.all([
-    withTimeout(conn.getBalance(owner), 'getBalance'),
+    withRpcFailover('getBalance', (conn) => conn.getBalance(owner)),
     getSplBalance(addressStr, WINLEW_MINT),
-    withTimeout(conn.getSignaturesForAddress(owner, { limit: signatureLimit }), 'getSignaturesForAddress').catch(() => []),
+    withRpcFailover('getSignaturesForAddress', (conn) =>
+      conn.getSignaturesForAddress(owner, { limit: signatureLimit })).catch(() => []),
   ]);
 
   return {
@@ -113,14 +153,14 @@ export async function getOwnerTokenSnapshot(address, { signatureLimit = 10 } = {
 // parses as an spl-token "account" with its own tokenAmount, not as a wallet
 // that owns a further token account.
 export async function getTokenAccountSnapshot(address, { signatureLimit = 10 } = {}) {
-  const { SOLANA_RPC, WINLEW_MINT } = getConfig();
-  const conn = new Connection(String(SOLANA_RPC || '').trim(), 'confirmed');
+  const { WINLEW_MINT } = getConfig();
   const addressStr = assertBase58('address', address);
   const pubkey = new PublicKey(addressStr);
 
   const [accountInfo, signatures] = await Promise.all([
-    withTimeout(conn.getParsedAccountInfo(pubkey), 'getParsedAccountInfo'),
-    withTimeout(conn.getSignaturesForAddress(pubkey, { limit: signatureLimit }), 'getSignaturesForAddress').catch(() => []),
+    withRpcFailover('getParsedAccountInfo', (conn) => conn.getParsedAccountInfo(pubkey)),
+    withRpcFailover('getSignaturesForAddress', (conn) =>
+      conn.getSignaturesForAddress(pubkey, { limit: signatureLimit })).catch(() => []),
   ]);
 
   const parsed = accountInfo?.value?.data?.parsed;
@@ -144,12 +184,10 @@ export async function getTokenAccountSnapshot(address, { signatureLimit = 10 } =
 // already parses it correctly (DexScreener) rather than reimplementing that
 // parsing here.
 export async function getProgramAccountSnapshot(address) {
-  const { SOLANA_RPC } = getConfig();
-  const conn = new Connection(String(SOLANA_RPC || '').trim(), 'confirmed');
   const addressStr = assertBase58('address', address);
   const pubkey = new PublicKey(addressStr);
 
-  const accountInfo = await withTimeout(conn.getAccountInfo(pubkey), 'getAccountInfo');
+  const accountInfo = await withRpcFailover('getAccountInfo', (conn) => conn.getAccountInfo(pubkey));
   return {
     address: addressStr,
     exists: !!accountInfo,
@@ -161,10 +199,9 @@ export async function getProgramAccountSnapshot(address) {
 // Read-only snapshot of the WINLEW mint itself — supply, decimals, and
 // whether mint/freeze authority have been renounced.
 export async function getMintSnapshot() {
-  const { SOLANA_RPC, WINLEW_MINT } = getConfig();
-  const conn = new Connection(String(SOLANA_RPC || '').trim(), 'confirmed');
+  const { WINLEW_MINT } = getConfig();
   const mint = new PublicKey(WINLEW_MINT);
-  const accountInfo = await withTimeout(conn.getParsedAccountInfo(mint), 'getParsedAccountInfo');
+  const accountInfo = await withRpcFailover('getParsedAccountInfo', (conn) => conn.getParsedAccountInfo(mint));
   const info = accountInfo?.value?.data?.parsed?.info;
   return {
     address: WINLEW_MINT,
