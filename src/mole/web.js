@@ -2350,7 +2350,7 @@ export async function startWeb() {
         return res.status(400).json(result);
       }
       void sendContributionLogMessage(
-        `📡 **Contribution sent via fallback relay** — cause: \`${req.body?.cause}\`, wallet: \`${verification.wallet}\`, signature: \`${result.signature}\` ([Solscan ↗](https://solscan.io/tx/${result.signature})) — the wallet's own send path failed, tx submitted through our RPC instead.`
+        `📡 **Contribution sent via fallback relay** — cause: \`${req.body?.cause}\`, wallet: \`${verification.wallet}\`, signature: \`${result.signature}\` <https://solscan.io/tx/${result.signature}> — the wallet's own send path failed, tx submitted through our RPC instead.`
       );
       return res.json(result);
     } catch (error) {
@@ -2373,7 +2373,7 @@ export async function startWeb() {
     // signature_required), so the sentence just omits the link cleanly.
     const sigLink = (() => {
       const sig = String(req.body?.signature || "").trim();
-      return sig ? ` ([Solscan ↗](https://solscan.io/tx/${sig}))` : "";
+      return sig ? ` <https://solscan.io/tx/${sig}>` : "";
     })();
     try {
       const result = await confirmContribution({
@@ -2535,7 +2535,7 @@ export async function startWeb() {
       const isDirectTransfer = result.submission.linkId === "directTransfer";
       void sendContributionLogMessage(
         isDirectTransfer
-          ? `📥 **Direct-transfer contribution submitted for review** — signature: \`${result.submission.address}\` ([Solscan ↗](https://solscan.io/tx/${result.submission.address})), wallet: \`${verification.wallet}\`, discordUserId: \`${s.discordUserId}\`, note: \`${result.submission.note || "(none)"}\`. Verify on-chain (destination cause + amount), then credit it — either through the normal contribution flow if it matches this wallet, or as an EXTERNAL_VERIFIED_CONTRIBUTIONS entry in src/mole/contributions.js if it doesn't (see the 2026-07-25 50M-burn entry for the pattern).`
+          ? `📥 **Direct-transfer contribution submitted for review** — signature: \`${result.submission.address}\` <https://solscan.io/tx/${result.submission.address}>, wallet: \`${verification.wallet}\`, discordUserId: \`${s.discordUserId}\`, note: \`${result.submission.note || "(none)"}\`. Verify on-chain (destination cause + amount), then credit it — either through the normal contribution flow if it matches this wallet, or as an EXTERNAL_VERIFIED_CONTRIBUTIONS entry in src/mole/contributions.js if it doesn't (see the 2026-07-25 50M-burn entry for the pattern).`
           : `📥 **External contribution submitted for review** — platform: **${result.submission.platform}** (${result.submission.type}), address: \`${result.submission.address}\`, wallet: \`${verification.wallet}\`, discordUserId: \`${s.discordUserId}\`. Verify on-chain before adding to /transparency/.`
       );
       return res.json(result);

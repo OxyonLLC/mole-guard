@@ -31,7 +31,12 @@ const PREFIX_GROUPS = [
   {
     title: 'Faucet & Token',
     entries: [
-      { primary: 'faucet', aliases: ['drip'], usage: 'faucet <wallet-or-domain>', description: 'Claim {DRIP} {TOKEN_SYMBOL} from the faucet.' },
+      // Usage shows the ZERO-ARGUMENT form on purpose. Once a wallet is
+      // linked (`/mole link`) or registered (`!register`), `!drip` alone pays
+      // it — the explicit `<wallet-or-domain>` form is the fallback for
+      // sending elsewhere, and leading with it made the fallback look like
+      // the main way to claim.
+      { primary: 'drip', aliases: ['faucet'], usage: 'drip', description: 'Claim {DRIP} {TOKEN_SYMBOL} to your linked wallet. Add a wallet or .sol domain (`{PREFIX}drip <wallet-or-domain>`) only to send somewhere else.' },
       { primary: 'faucetstatus', usage: 'faucetstatus', description: 'Show claim readiness, holder floor, and cooldown.' },
       { primary: 'balance', usage: 'balance <wallet-or-domain>', description: 'Check a {TOKEN_SYMBOL} token balance.' },
       { primary: 'supply', usage: 'supply', description: 'Show total token supply.' },
@@ -151,17 +156,18 @@ export function buildHelpOverview({ prefix = '!', tokenSymbol = 'WinLEW', dripAm
     `Use ${fmtPrefix(prefix, 'commands')} for the full catalog and ${fmtPrefix(prefix, 'navigation')} for grouped shortcuts.`,
     '',
     '**Start here**',
-    `1️⃣ Verify your wallet → ${'`/mole link`'} or https://winlew.co/mole-link/ — links your wallet to Discord, syncs your holder roles, and earns you **1 free governance vote**.`,
-    `2️⃣ Claim from the faucet → ${fmtPrefix(prefix, 'faucet <wallet-or-domain>')} (${dripAmount} $${tokenSymbol}, cooldown applies) • or https://winlew.co/faucet/`,
+    `1️⃣ Verify your wallet → ${'`/mole link`'} or <https://winlew.co/mole-link/> — links your wallet to Discord, syncs your holder roles, and earns you **1 free governance vote**.`,
+    `2️⃣ Claim from the faucet → just ${fmtPrefix(prefix, 'drip')} — once step 1 is done that is all you need, it pays your linked wallet automatically (${dripAmount} $${tokenSymbol}, cooldown applies) • or <https://winlew.co/faucet/>`,
+    `   ↳ Sending somewhere else? ${fmtPrefix(prefix, 'drip <wallet-or-domain>')} takes an explicit address — only needed if it is not your linked wallet.`,
     `3️⃣ Check yourself → ${fmtPrefix(prefix, 'whoami')} • ${fmtPrefix(prefix, 'mywallet')} • ${fmtPrefix(prefix, 'faucetstatus')} • ${fmtPrefix(prefix, 'balance <wallet>')}`,
     '',
     '**Explore**',
     `🏛️ Governance → ${'`/mole proposals`'} • ${'`/mole vote`'} • ${'`/mole myvote`'} • ${'`/mole votes`'} • ${'`/mole propose`'} — verified holders get 1 free vote per proposal; every submission is maintainer-reviewed before it can go live.`,
-    `🧠 Quiz / earn → ${'`/startquiz [level]`'} • ${'`/sponsorquiz sponsor:<xyo|winlew>`'} • ${'`/mypoints`'} • ${'`/cycleinfo`'} • ${'`/quizhelp`'} • https://winlew.co/quiz/`,
-    `🎮 Gaming Hub → ${'`/game hub`'} • https://winlew.co/mole-hub/`,
+    `🧠 Quiz / earn → ${'`/startquiz [level]`'} • ${'`/sponsorquiz sponsor:<xyo|winlew>`'} • ${'`/mypoints`'} • ${'`/cycleinfo`'} • ${'`/quizhelp`'} • <https://winlew.co/quiz/>`,
+    `🎮 Gaming Hub → ${'`/game hub`'} • <https://winlew.co/mole-hub/>`,
     `📊 Market & data → ${fmtPrefix(prefix, 'price')} • ${fmtPrefix(prefix, 'data')} • ${fmtPrefix(prefix, 'ddata')} • ${fmtPrefix(prefix, 'gdata')} • ${fmtPrefix(prefix, 'pdata')} • ${fmtPrefix(prefix, 'rdata')} • ${fmtPrefix(prefix, 'sdata')}`,
-    `🔍 Proof & receipts → ${fmtPrefix(prefix, 'contracts')} (official addresses) • ${fmtPrefix(prefix, 'wallet')} • ${fmtPrefix(prefix, 'xwallet')} • ${fmtPrefix(prefix, 'devwallet')} • ${fmtPrefix(prefix, 'supply')} • https://winlew.co/transparency/`,
-    `💜 Contribute & burn → https://winlew.co/contribute/ • https://winlew.co/burn/`,
+    `🔍 Proof & receipts → ${fmtPrefix(prefix, 'contracts')} (official addresses) • ${fmtPrefix(prefix, 'wallet')} • ${fmtPrefix(prefix, 'xwallet')} • ${fmtPrefix(prefix, 'devwallet')} • ${fmtPrefix(prefix, 'supply')} • <https://winlew.co/transparency/>`,
+    `💜 Contribute & burn → <https://winlew.co/contribute/> • <https://winlew.co/burn/>`,
     `🔗 Links & pages → ${fmtPrefix(prefix, 'links')} • ${fmtPrefix(prefix, 'quicklinks')} • ${fmtPrefix(prefix, 'pages')} • ${fmtPrefix(prefix, 'navigation')}`,
     `🪐 GeoAgora → ${'`/geoagora help`'} • ${'`/geoagora status`'} • ${'`/geoagora marketplace`'} • ${'`/geoagora recent`'}`,
     `🛠️ Full command list → ${fmtPrefix(prefix, 'commands')}`,
@@ -213,16 +219,16 @@ export function buildNavigationMessage({ prefix = '!' } = {}) {
   }
 
   lines.push('**Mole Guard & Verification**');
-  lines.push(`• ${'`/mole link`'} • ${'`/mole sync`'} • ${'`/mole status`'} • or https://winlew.co/mole-link/`);
+  lines.push(`• ${'`/mole link`'} • ${'`/mole sync`'} • ${'`/mole status`'} • or <https://winlew.co/mole-link/>`);
   lines.push('');
   lines.push('**Governance**');
-  lines.push(`• ${'`/mole proposals`'} • ${'`/mole vote`'} • ${'`/mole myvote`'} • ${'`/mole votes`'} • ${'`/mole propose`'} • or https://winlew.co/governance/`);
+  lines.push(`• ${'`/mole proposals`'} • ${'`/mole vote`'} • ${'`/mole myvote`'} • ${'`/mole votes`'} • ${'`/mole propose`'} • or <https://winlew.co/governance/>`);
   lines.push('');
   lines.push('**Gaming**');
-  lines.push(`• ${'`/game hub`'} • or https://winlew.co/mole-hub/`);
+  lines.push(`• ${'`/game hub`'} • or <https://winlew.co/mole-hub/>`);
   lines.push('');
   lines.push('**Quiz**');
-  lines.push(`• ${'`/startquiz`'} • ${'`/sponsorquiz`'} • ${'`/leaderboard`'} • ${'`/mypoints`'} • ${'`/cycleinfo`'} • ${'`/quizhelp`'} • or https://winlew.co/quiz/`);
+  lines.push(`• ${'`/startquiz`'} • ${'`/sponsorquiz`'} • ${'`/leaderboard`'} • ${'`/mypoints`'} • ${'`/cycleinfo`'} • ${'`/quizhelp`'} • or <https://winlew.co/quiz/>`);
   lines.push('');
   lines.push('**GeoAgora**');
   lines.push(`• ${'`/geoagora help`'} • ${'`/geoagora status`'} • ${'`/geoagora marketplace`'} • ${'`/geoagora recent`'}`);
@@ -293,7 +299,7 @@ export function buildWebsiteLinks({ baseUrl = (process.env.WEBSITE_BASE_URL || '
     `• GeoAgora (Soon) — ${u('/ecosystem/geoagora/')}`,
     `• GeoJustice (Soon) — ${u('/ecosystem/geojustice/')}`,
     `• GeoHackers (Soon) — ${u('/ecosystem/geohackers/')}`,
-    '• CryptoSpades — https://cryptospades.netlify.app/',
+    '• CryptoSpades — <https://cryptospades.netlify.app/>',
     `• GeoPresence (Soon) — ${u('/ecosystem/geopresence/')}`,
     `• GeoProof (Soon) — ${u('/ecosystem/geoproof/')}`,
     `• uBlock (Soon) — ${u('/ecosystem/ublock/')}`,

@@ -1294,25 +1294,46 @@ client.on('messageCreate', async (message) => {
         await message.reply(
           `📜 **$${EFFECTIVE_TOKEN_SYMBOL} On-Chain Contracts**\n` +
             `🪙 **Token mint** (also the pump.fun bonding pool)\n` +
-            `\`${TOKEN_MINT.toBase58()}\` · [Solscan](https://solscan.io/token/${TOKEN_MINT.toBase58()}) · [pump.fun](https://pump.fun/coin/${TOKEN_MINT.toBase58()})\n` +
+            // Masked links ([text](url)) only render inside embeds. This is a
+            // plain message.reply(), so Discord showed the literal
+            // "[Solscan](https://…)" markup AND still unfurled a preview for
+            // every URL. Angle brackets give a clean link with no preview.
+            `\`${TOKEN_MINT.toBase58()}\`\n` +
+            `Solscan <https://solscan.io/token/${TOKEN_MINT.toBase58()}>\n` +
+            `pump.fun <https://pump.fun/coin/${TOKEN_MINT.toBase58()}>\n` +
             `💧 **Raydium ${POOL_NAME || 'WinLEW/SOL'} pool**\n` +
-            `\`${RAYDIUM_POOL_ID}\` · [Solscan](https://solscan.io/account/${RAYDIUM_POOL_ID}) · [Raydium](https://raydium.io/liquidity/increase/?mode=add&pool_id=${RAYDIUM_POOL_ID})\n` +
+            `\`${RAYDIUM_POOL_ID}\`\n` +
+            `Solscan <https://solscan.io/account/${RAYDIUM_POOL_ID}>\n` +
+            `Raydium <https://raydium.io/liquidity/increase/?mode=add&pool_id=${RAYDIUM_POOL_ID}>\n` +
             `📊 **Market pair** (DexScreener / pump.fun AMM)\n` +
-            `\`${DEXSCREENER_POOL_ID}\` · [DexScreener](https://dexscreener.com/solana/${DEXSCREENER_POOL_ID})\n` +
-            `🏦 Reserve wallets → ${PREFIX}wallet • ${PREFIX}xwallet • ${PREFIX}devwallet — all independently verified at https://winlew.co/transparency/`,
+            `\`${DEXSCREENER_POOL_ID}\`\n` +
+            `DexScreener <https://dexscreener.com/solana/${DEXSCREENER_POOL_ID}>\n` +
+            `🏦 Reserve wallets → ${PREFIX}wallet • ${PREFIX}xwallet • ${PREFIX}devwallet — all independently verified at <https://winlew.co/transparency/>`,
         );
         break;
       }
       case 'wallet': {
-        await message.reply(`🤖 The [Bot](http://x.com/LetEveryOneWin) Wallet: diglew.sol & burn.winlew.sol\n \`${BOT_KEYPAIR.publicKey.toBase58()}\``);
+        await message.reply(
+          `🤖 **The Bot Wallet** — diglew.sol & burn.winlew.sol\n` +
+            `\`${BOT_KEYPAIR.publicKey.toBase58()}\`\n` +
+            'X <https://x.com/LetEveryOneWin>',
+        );
         break;
       }
       case 'xwallet': {
-        await message.reply('🤖 The [WinLewToken](http://x.com/WinLewToken) Wallet: Winlew.sol\n`GFxz42bib3o6kxmPgK95fMtBxRk16yaTvt5UBwC7EhAp`');
+        await message.reply(
+          '🤖 **The WinLewToken Wallet** — Winlew.sol\n'
+          + '`GFxz42bib3o6kxmPgK95fMtBxRk16yaTvt5UBwC7EhAp`\n'
+          + 'X <https://x.com/WinLewToken>',
+        );
         break;
       }
       case 'devwallet': {
-        await message.reply('🛠️ [LewSales](http://x.com/LewSales) Wallet: LewSales.sol\n`D6d5byBxBcddovgQ2UPUMpPDpJukjyC7C4Hcg3v4FRkZ`');
+        await message.reply(
+          '🛠️ **LewSales Wallet** — LewSales.sol\n'
+          + '`D6d5byBxBcddovgQ2UPUMpPDpJukjyC7C4Hcg3v4FRkZ`\n'
+          + 'X <https://x.com/LewSales>',
+        );
         break;
       }
       case 'supply': {
