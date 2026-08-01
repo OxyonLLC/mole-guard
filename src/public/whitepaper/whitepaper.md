@@ -128,6 +128,16 @@ The important design point: **both surfaces share one cooldown.** A claim from D
 
 Eligibility can require a minimum holder balance (configurable, default enabled at a low floor) so the faucet is a benefit for people who actually hold the token, not an open tap for outside wallets.
 
+### How much has actually been given away
+
+As of **August 1, 2026**, the faucet reserve wallet has distributed **1,287,846.66 $WinLEW** across **1,001 payouts** to **41 distinct wallets**, beginning with its first payout on **May 18, 2025**.
+
+That figure is read from the chain, not from this project's own records, and it is **verified complete**: every transaction the wallet has ever had was fetched and decoded, and total received minus total sent equals its live on-chain balance exactly. Nothing is missing from it. Anyone can reproduce the check against [the wallet on Solscan](https://solscan.io/account/FcEtZqVowuhF2hdysy7qxJYRhu1eNZ8ws2JqHUDmPPjE#transfers).
+
+**Two different numbers are published, deliberately.** The `/faucet/` page also shows a claim counter sourced from this platform's own records — that one counts claims *this codebase processed*, and it is much smaller, because the claim store only began recording in mid-2026 while the wallet has been paying out since May 2025. The on-chain figure additionally covers the quiz-cycle and game-batch rewards signed by this same wallet (§3, "Reward payouts"). Neither number is wrong; they answer different questions, and conflating them would be the same category error as treating a transfer to the burn wallet as a burn (§4).
+
+Like the supply figure in §3, the total above is a **point-in-time snapshot** and rises with every payout. The live values are on [`/faucet/`](/faucet/), the [Transparency Center](/transparency/), and [`/leaderboards/`](/leaderboards/#faucetBoard), each stamped with when it was last checked.
+
 ## 7. Quiz Platform
 
 The quiz rewards correct answers to crypto/Solana/ecosystem trivia with points, which convert to $WinLEW at the end of each payout cycle. Like the faucet, it exists in two places that share the same underlying state:
