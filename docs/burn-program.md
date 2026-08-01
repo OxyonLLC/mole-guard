@@ -108,7 +108,14 @@ Two things about this sequence are easy to misread, so they are stated plainly.
 
 **What is and is not provable here.** The transaction amounts, timestamps, and the resulting 50,000,000 balance are all verifiable on-chain and were checked directly. The *ordering of intent* — that the burn was planned first — is a project statement, recorded as such and not dressed up as chain evidence. And because SPL tokens are fungible, **no on-chain data can identify which individual units were destroyed**; a claim that "none of the donated tokens were burned" would not be provable and is deliberately not made. What is claimed, and is true, is narrower and checkable: the burn was independently planned, and the burn wallet was restored to a full 50,000,000 matching the donation.
 
-**Aggregation caveat.** `summarizeBurnEvents()`'s `stagedBaseUnits` now sums this 50M with the 2026-07-25 millerknoll 50M for a total of 100M, while the burn wallet actually holds 50,000,000 — because part of the earlier staged balance was destroyed by `burn-2026-08-01` and the remainder was moved out beforehand. This is not a defect in the figures but a reminder that **staged tokens are a live balance, not a running total of every transfer ever made.** It is exactly why the Burn Center and the governance proposal page both read `wallet.winlewBalance` rather than `summary.stagedDisplay` (see the implementation note in §4).
+**Aggregation caveat.** `summarizeBurnEvents()`'s staged figure (`stagedInflowBaseUnits`, with `stagedBaseUnits` kept as a deprecated alias) now sums this 50M with the 2026-07-25 millerknoll 50M for 100M, while the burn wallet actually holds 50,000,000. This is not a defect in the figures but a reminder that **staged tokens are a live balance, not a running total of transfers.** It is exactly why the Burn Center and the governance proposal page both read `wallet.winlewBalance` rather than `summary.stagedDisplay` (see the implementation note in §4).
+
+The recorded figure diverges from reality in **both** directions, and both are expected:
+
+- **Below** true lifetime inflow, because `BURN_EVENTS` records burns plus *notable* transfers, not every arrival. The ~6.62M present before 2026-07-16 has no entry, and neither does an **800,000** Contribute-flow transfer from `Winlew.sol` on 2026-07-25T05:57:28Z ([`KSuN7BPB…kShJt`](https://solscan.io/tx/KSuN7BPB5iarpH3yDPjRn4HD2UrfYFdVv1amDqVATT1tzJVf1HB3HCWw2VjTcTGx98e9FsGUF4Fr1fU7K3kShJt)) — a Phantom test of the `burn` contribution cause, logged in the contributions system rather than here.
+- **Above** the current balance, because burns and outbound moves are not modelled as events.
+
+An independent scan of every signature touching the burn wallet's token account between 2026-07-16 and the 2026-08-01 restock found exactly four movements — the 800,000 above, millerknoll's 50,000,000, the benchmark burn, and the 50,000,000 restock — so there is no unaccounted-for activity in that window.
 
 ## 7. Unresolved historical gaps
 

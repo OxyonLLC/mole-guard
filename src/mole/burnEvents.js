@@ -557,15 +557,26 @@ export const BURN_EVENTS = [
  *
  * IMPORTANT — what the staged figure is, and what it is NOT.
  *
- * `stagedInflowBaseUnits` is the LIFETIME TOTAL EVER TRANSFERRED IN. It is
- * NOT the burn wallet's current balance, and it cannot be, because this
- * ledger only records tokens arriving. Tokens also LEAVE the burn wallet —
- * by being burned (2026-08-01 destroyed part of what was staged) or by being
- * moved out — and those departures are not modelled as events here. So the
- * two numbers legitimately diverge:
+ * `stagedInflowBaseUnits` is the sum of the staged transfers RECORDED IN
+ * THIS FILE. It is NOT the burn wallet's current balance, and it is not a
+ * complete history of everything ever sent there either. Two separate
+ * reasons, both deliberate:
  *
- *   staged inflow (2026-08-01): 100,000,000  (millerknoll 50M + restock 50M)
- *   actual wallet balance:       50,000,000
+ *  1. Tokens LEAVE the burn wallet — by being burned (2026-08-01 destroyed
+ *     part of what was staged) or by being moved out — and departures are
+ *     not modelled as events here at all.
+ *  2. Not every arrival is recorded. BURN_EVENTS carries burns plus
+ *     *notable* transfers (e.g. the #1-holder donation); routine inflows are
+ *     not seeded. The ~6.62M sitting in the wallet before 2026-07-16 has no
+ *     entry, and neither does an 800,000 Contribute-flow transfer on
+ *     2026-07-25 (KSuN7BPB…kShJt, logged in the contributions system rather
+ *     than here).
+ *
+ * So this figure sits BELOW true lifetime inflow and ABOVE the current
+ * balance, and both gaps are expected:
+ *
+ *   recorded staged inflow: 100,000,000  (millerknoll 50M + restock 50M)
+ *   actual wallet balance:   50,000,000
  *
  * That is not a bug in either number; it is the difference between a running
  * total and a balance. Anything that wants "how much is awaiting burn right
