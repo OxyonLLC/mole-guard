@@ -226,8 +226,12 @@ async function loadDistributionStats() {
   setText('distDiscordAmount', fmtAmount(discord.amount));
   const since = document.getElementById('distSince');
   if (since) {
+    // Deliberately does NOT claim the counter "started late" as the reason it
+    // trails the chain — it has recorded since 2025-05-25, only days after the
+    // wallet's first payout, so that explanation would be false. The honest
+    // statement is that not every on-chain payout has a claim record here.
     since.textContent = data.firstClaimAt
-      ? `Tracking since the first confirmed claim on ${fmtDate(data.firstClaimAt)}. Historical claims from before this counter existed are not included — see the lifetime on-chain total below.`
+      ? `Tracking since the first confirmed claim on ${fmtDate(data.firstClaimAt)}.`
       : 'No confirmed claims recorded yet.';
   }
 

@@ -66,18 +66,13 @@
 
       <section id="distributionCard" class="card">
         <div class="cardHead"><h2>Total given away</h2></div>
-        <p class="muted">Confirmed claims only — never a projection, never counts a claim that failed before tokens were sent.</p>
-        <div class="statGrid">
-          <div class="statBox"><div class="statVal" id="distTotalAmount">—</div><div class="statLbl">$WinLEW distributed</div></div>
-          <div class="statBox"><div class="statVal" id="distTotalCount">—</div><div class="statLbl">Confirmed claims</div></div>
-          <div class="statBox"><div class="statVal" id="distWebAmount">—</div><div class="statLbl">Via website</div></div>
-          <div class="statBox"><div class="statVal" id="distDiscordAmount">—</div><div class="statLbl">Via Discord</div></div>
-        </div>
-        <p class="muted fine" id="distSince"></p>
 
+        <!-- The blockchain total leads, because it is the complete one. The
+             platform's own claim counter sits underneath as a subset. Showing
+             the smaller number first read as "we've given away 63,000" when
+             the real figure is over a million. -->
         <div id="distOnChainWrap" class="hidden">
-          <h3 style="margin:18px 0 6px;">Lifetime, straight from the blockchain</h3>
-          <p class="muted">The counter above tracks claims <em>this platform recorded</em>. The figures below are what the faucet reserve wallet has actually sent since its very first payout — including Discord payouts made before that counter existed, and the quiz and game rewards the same wallet signs. The on-chain number is therefore the larger one, by design.</p>
+          <p class="muted">Read straight from the blockchain — every payout the faucet reserve wallet has ever sent, since its very first one.</p>
           <div class="statGrid">
             <div class="statBox"><div class="statVal" id="distChainAmount">—</div><div class="statLbl">$WinLEW sent, all time</div></div>
             <div class="statBox"><div class="statVal" id="distChainCount">—</div><div class="statLbl">Payout transactions</div></div>
@@ -86,6 +81,16 @@
           </div>
           <p class="muted fine" id="distChainNote"></p>
         </div>
+
+        <h3 style="margin:22px 0 6px;">Of that, tracked by this platform</h3>
+        <p class="muted">A <em>subset</em> of the total above: claims processed and confirmed by this website and bot. Confirmed claims only — never a projection, never a claim that failed before tokens were sent. It is smaller than the on-chain total because not every payout the wallet has made has a matching claim record here.</p>
+        <div class="statGrid">
+          <div class="statBox"><div class="statVal" id="distTotalAmount">—</div><div class="statLbl">$WinLEW distributed</div></div>
+          <div class="statBox"><div class="statVal" id="distTotalCount">—</div><div class="statLbl">Confirmed claims</div></div>
+          <div class="statBox"><div class="statVal" id="distWebAmount">—</div><div class="statLbl">Via website</div></div>
+          <div class="statBox"><div class="statVal" id="distDiscordAmount">—</div><div class="statLbl">Via Discord</div></div>
+        </div>
+        <p class="muted fine" id="distSince"></p>
       </section>
 
       <section id="loadingCard" class="card">
