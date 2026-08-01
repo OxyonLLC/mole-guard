@@ -175,6 +175,36 @@ function renderFarmPrograms(farmPrograms) {
   grid.innerHTML = farms.length ? farms.map(renderFarmCard).join('') : '<p class="muted">No farm data available.</p>';
 }
 
+// Lifetime faucet payout total, from the faucet:scan checkpoint. The whole
+// section stays hidden when no scan has run on this machine — better absent
+// than showing em-dashes that read like a broken feed.
+function renderFaucetDistribution(fd) {
+  const head = document.getElementById('faucetDistribution');
+  const box = document.getElementById('faucetDistributionBox');
+  if (!head || !box || !fd) return;
+
+  const setTxt = (id, v) => { const el = document.getElementById(id); if (el) el.textContent = v; };
+  const num = (v) => Number(String(v).replace(/,/g, ''));
+  const asDate = (iso) => {
+    const ms = Date.parse(iso || '');
+    return Number.isFinite(ms) ? new Date(ms).toLocaleDateString('en-US', { year: 'numeric', month: 'short', day: 'numeric' }) : '—';
+  };
+
+  setTxt('fdTotal', num(fd.totalDistributedDisplay).toLocaleString(undefined, { maximumFractionDigits: 2 }));
+  setTxt('fdCount', Number(fd.payoutCount).toLocaleString());
+  setTxt('fdRecipients', Number(fd.distinctRecipients).toLocaleString());
+  setTxt('fdSince', asDate(fd.firstPayoutAtIso));
+
+  const note = document.getElementById('fdNote');
+  if (note) {
+    note.textContent = fd.reconciled
+      ? `Verified complete: every transaction this wallet has ever had was read and decoded, and total received minus total sent equals its live on-chain balance exactly — so nothing is missing from the figure. Wallet ${fd.wallet}. Last checked ${asDate(fd.lastScanAtIso)}.`
+      : `Wallet ${fd.wallet}. Last checked ${asDate(fd.lastScanAtIso)}.`;
+  }
+  head.style.display = '';
+  box.style.display = '';
+}
+
 function renderCommunityLiquidity(communityLiquidity) {
   const body = document.getElementById('communityLiquidityBody');
   const events = communityLiquidity?.events || [];
@@ -241,6 +271,7 @@ async function loadTransparencyStatus() {
     if (heroVerified) heroVerified.textContent = (data.components || []).filter((c) => c.ok !== false).length;
 
     renderCommunityLiquidity(data.communityLiquidity);
+    renderFaucetDistribution(data.faucetDistribution);
     wireCopyButtons(document);
   } catch (e) {
     console.warn('[transparency] status load failed:', e);

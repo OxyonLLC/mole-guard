@@ -280,6 +280,28 @@
   </div>
 </div>
 
+<div class="wlSectionHead" id="faucetDistribution" style="margin:26px 0 4px; display:none;">
+  <div>
+    <div class="wlEyebrow">Rewards distributed</div>
+    <h2 style="margin:2px 0 0;">What the faucet reserve has actually paid out</h2>
+    <p class="muted" style="margin:6px 0 0;font-size:13px;">
+      The component below shows that wallet's <strong>current balance</strong> — but a balance says nothing
+      about how much has flowed <em>through</em> it. This is its lifetime outbound total, read from the chain.
+    </p>
+  </div>
+</div>
+<div id="faucetDistributionBox" style="display:none;">
+  <div class="box">
+    <div class="statGrid">
+      <div class="statBox"><div class="statVal" id="fdTotal">—</div><div class="statLbl">$WinLEW distributed, all time</div></div>
+      <div class="statBox"><div class="statVal" id="fdCount">—</div><div class="statLbl">Payout transactions</div></div>
+      <div class="statBox"><div class="statVal" id="fdRecipients">—</div><div class="statLbl">Distinct wallets paid</div></div>
+      <div class="statBox"><div class="statVal" id="fdSince">—</div><div class="statLbl">First payout</div></div>
+    </div>
+    <p class="muted" style="font-size:13px;margin-top:12px;" id="fdNote"></p>
+  </div>
+</div>
+
 <div class="wlSectionHead" id="components" style="margin:26px 0 4px;">
   <div>
     <div class="wlEyebrow">Ecosystem components</div>

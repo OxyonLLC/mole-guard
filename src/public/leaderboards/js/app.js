@@ -104,6 +104,36 @@ async function loadFaucetBoard(source) {
     console.warn('[leaderboards] faucet load failed:', e);
     if (wrap) wrap.innerHTML = '<p class="muted">⚠️ Could not load the Faucet leaderboard right now.</p>';
   }
+  loadFaucetLifetimeNote();
+}
+
+// Lifetime on-chain payout total, for context under the ranking. The board
+// above ranks by claims THIS PLATFORM RECORDED; this is what the reserve
+// wallet has actually sent, ever — a strictly larger figure that also covers
+// pre-platform Discord payouts and the quiz/game rewards it signs. Stays
+// hidden unless `npm run faucet:scan` has produced a reconciled checkpoint.
+let _faucetLifetimeLoaded = false;
+async function loadFaucetLifetimeNote() {
+  if (_faucetLifetimeLoaded) return;
+  const note = document.getElementById('faucetLifetimeNote');
+  if (!note) return;
+  try {
+    const res = await hubApiFetch('/api/faucet/global-stats');
+    const data = await res.json();
+    const chain = data?.onChain;
+    if (!res.ok || !data.ok || !chain) return;
+    _faucetLifetimeLoaded = true;
+    const total = Number(String(chain.totalDistributedDisplay).replace(/,/g, ''));
+    note.textContent =
+      `Lifetime, on-chain: the faucet reserve wallet has sent ${total.toLocaleString(undefined, { maximumFractionDigits: 2 })} WinLEW ` +
+      `across ${Number(chain.payoutCount).toLocaleString()} payouts to ${chain.distinctRecipients} wallets. ` +
+      `That total is larger than the rankings above because it also covers Discord payouts made before this leaderboard existed, ` +
+      `plus quiz and game rewards signed by the same wallet` +
+      (chain.reconciled ? ' — verified complete against the wallet\'s live balance.' : '.');
+    note.style.display = '';
+  } catch (e) {
+    console.warn('[leaderboards] faucet lifetime note failed:', e);
+  }
 }
 
 // ── Games ────────────────────────────────────────────────────────────────

@@ -227,8 +227,27 @@ async function loadDistributionStats() {
   const since = document.getElementById('distSince');
   if (since) {
     since.textContent = data.firstClaimAt
-      ? `Tracking since the first confirmed claim on ${fmtDate(data.firstClaimAt)}. Historical claims from before this counter existed are not included.`
+      ? `Tracking since the first confirmed claim on ${fmtDate(data.firstClaimAt)}. Historical claims from before this counter existed are not included — see the lifetime on-chain total below.`
       : 'No confirmed claims recorded yet.';
+  }
+
+  // Lifetime on-chain total, from the faucet:scan checkpoint. Stays hidden
+  // entirely when no scan has been run rather than rendering em-dashes that
+  // look like a broken counter.
+  const chain = data.onChain;
+  const wrap = document.getElementById('distOnChainWrap');
+  if (wrap && chain) {
+    wrap.classList.remove('hidden');
+    setText('distChainAmount', fmtAmount(chain.totalDistributedDisplay));
+    setText('distChainCount', fmtAmount(chain.payoutCount));
+    setText('distChainRecipients', fmtAmount(chain.distinctRecipients));
+    setText('distChainSince', fmtDate(chain.firstPayoutAtIso));
+    const note = document.getElementById('distChainNote');
+    if (note) {
+      note.textContent = chain.reconciled
+        ? `Verified complete: every transaction this wallet has ever had was read, and total received minus total sent matches its live balance exactly. Wallet ${chain.wallet}. Last checked ${fmtDate(chain.lastScanAtIso)}.`
+        : `Wallet ${chain.wallet}. Last checked ${fmtDate(chain.lastScanAtIso)}.`;
+    }
   }
 }
 

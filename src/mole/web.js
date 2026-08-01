@@ -58,6 +58,7 @@ import {
 } from "./burnEvents.js";
 import { baseUnitsToDecimalString } from "../faucet/amount.js";
 import { loadBurnScanCheckpoint } from "./evidence/burnCheckpoint.js";
+import { loadFaucetDistributionCheckpoint } from "./evidence/faucetDistributionCheckpoint.js";
 import { reconcileBurnRecords } from "./evidence/burnScanner.js";
 import { COMMUNITY_LIQUIDITY_EVENTS, summarizeCommunityLiquidity, FARM_PROGRAMS } from "./communityLiquidity.js";
 import { BOUNTIES, summarizeBounties } from "./bounties.js";
@@ -3330,6 +3331,33 @@ app.post("/api/profile/update", simpleRateLimit({ windowMs: 10_000, max: 30 }), 
   let _transparencyCache = null; // { at, data } — avoid hammering the RPC on every page load
   const TRANSPARENCY_CACHE_MS = 60_000;
 
+  // Reads the last locally-run `npm run faucet:scan` checkpoint. NEVER
+  // triggers a scan from a public route — walking ~1,000 transactions per
+  // request would be absurd, and the checkpoint only exists because a scan
+  // that reconciled against the live balance wrote it (see
+  // faucetDistributionCheckpoint.js, which refuses to persist an
+  // unreconciled tally). null until someone has run it on this machine.
+  function buildFaucetOnChainSummary() {
+    const cp = loadFaucetDistributionCheckpoint();
+    if (!cp) return null;
+    return {
+      wallet: cp.owner,
+      tokenAccount: cp.ata,
+      totalDistributedDisplay: baseUnitsToDecimalString(cp.totalDistributedBaseUnits, WINLEW_DECIMALS),
+      totalDistributedBaseUnits: cp.totalDistributedBaseUnits,
+      payoutCount: cp.payoutCount,
+      distinctRecipients: cp.distinctRecipients,
+      firstPayoutAtIso: cp.firstPayoutAtIso,
+      lastPayoutAtIso: cp.lastPayoutAtIso,
+      lastScanAtIso: cp.lastScanAtIso,
+      // Proof the figure is complete: inflow - outflow - burned equalled the
+      // account's live balance at scan time. Always true for a persisted
+      // checkpoint, surfaced so the page can say so rather than assert it.
+      reconciled: cp.reconciles === true,
+      liveBalanceDisplay: baseUnitsToDecimalString(cp.liveBalanceBaseUnits || "0", WINLEW_DECIMALS),
+    };
+  }
+
   async function buildTransparencySnapshot() {
     const mint = await getMintSnapshot().catch((error) => ({ error: error?.message || "mint_failed" }));
     const components = await Promise.all(
@@ -3364,7 +3392,11 @@ app.post("/api/profile/update", simpleRateLimit({ windowMs: 10_000, max: 30 }), 
       farmPrograms: FARM_PROGRAMS,
     };
 
-    return { mint, components, communityLiquidity };
+    // Lifetime faucet distribution — the reserve wallet's own outbound total,
+    // read from the faucet:scan checkpoint. Belongs here because the
+    // Transparency Center already shows that wallet's current BALANCE; the
+    // balance alone says nothing about how much has flowed through it.
+    return { mint, components, communityLiquidity, faucetDistribution: buildFaucetOnChainSummary() };
   }
 
   app.get("/api/transparency/status", simpleRateLimit({ windowMs: 10_000, max: 30 }), async (_req, res) => {
@@ -4511,6 +4543,18 @@ app.post("/api/profile/update", simpleRateLimit({ windowMs: 10_000, max: 30 }), 
         bySource: stats.bySource,
         firstClaimAt: stats.firstClaimAt ? new Date(stats.firstClaimAt).toISOString() : null,
         lastClaimAt: stats.lastClaimAt ? new Date(stats.lastClaimAt).toISOString() : null,
+        // Lifetime on-chain total sent by the reserve wallet, from the last
+        // `npm run faucet:scan` checkpoint (never a live scan from this
+        // public route — same rule as /api/burn/status's backupScan).
+        //
+        // This is a DIFFERENT measurement from totalConfirmedAmount above,
+        // and deliberately so: that counts claims THIS PLATFORM RECORDED,
+        // while this counts everything the wallet has actually paid out —
+        // including Discord payouts predating the claim store, and the quiz
+        // and game rewards the same wallet signs. onChain >= platform is the
+        // expected relationship, not a discrepancy. null until someone runs
+        // the scan on this machine.
+        onChain: buildFaucetOnChainSummary(),
       };
       _faucetStatsCache = { at: Date.now(), data };
       return res.json({ ok: true, ...data });
