@@ -110,9 +110,17 @@ As of **August 1, 2026**, the faucet reserve wallet has distributed **1,287,846.
 
 That figure is read from the chain, not from this project's own records, and it is **verified complete**: every transaction the wallet has ever had was fetched and decoded, and total received minus total sent equals its live on-chain balance exactly. Nothing is missing from it. Anyone can reproduce the check against [the wallet on Solscan](https://solscan.io/account/FcEtZqVowuhF2hdysy7qxJYRhu1eNZ8ws2JqHUDmPPjE#transfers).
 
-**Two different numbers are published, deliberately.** The `/faucet/` page also shows a claim counter sourced from this platform's own records — that one counts claims *this codebase processed and confirmed*, and it is far smaller: **62 claims totalling 63,000** against 1,001 on-chain payouts.
+**Two different numbers are published, deliberately.** The `/faucet/` page also shows a claim counter sourced from this platform's own records — that one counts claims *this codebase processed and confirmed*, and it is far smaller: **63 claims totalling 64,500** against 1,001 on-chain payouts.
 
-**The size of that gap is an open item, stated rather than smoothed over.** The claim store is not simply younger than the wallet: its first record is 2025-05-25, only a week after the wallet's first payout. Part of the difference is explained — quiz-cycle and game-batch rewards are signed by this same wallet (§3, "Reward payouts") and never create faucet claim records — but by amount pattern those account for roughly two dozen payouts, not the ~939 difference. The remainder is faucet drips that went out on-chain without a matching claim record, and **the reason has not been established.** It is recorded here as unresolved rather than given a tidy explanation, in the same spirit as §4's transfer-vs-destruction discipline: the on-chain figure is the one backed by signatures, and it is the one to trust.
+**That gap is fully accounted for.** It was investigated transaction by transaction in August 2026, and three things make it up:
+
+- **No claim recording existed before July 10, 2026.** The claim store and the shared Discord/web claim flow shipped that day. For the ~14 months before it, the bot sent drips directly and wrote no record. The counter's earliest entry (2025-05-25) comes from a one-time import of legacy cooldown timestamps, which is also why 20 of its rows carry no amount at all.
+- **Quiz and game rewards are signed by the same wallet** (§3, "Reward payouts") and are not faucet claims, so they appear in the on-chain total and never in the claim counter.
+- **A `!drip` race double-paid 28 times**, sending **41,500 $WinLEW** more than was owed between May 2025 and April 2026. The cause was two copies of the bot running under different process supervisors, each answering the same command. Both the cause and a startup guard preventing it are fixed; the full transaction-level accounting is in `docs/faucet-double-drip-incident.md`.
+
+Since recording began, **every real user claim has a record.** A reverse check of every on-chain payout against the claim store found zero unexplained: one claim whose transfer had landed but whose confirmation timed out (since credited), one payout made eight hours before the recording code shipped, and one self-send to the project's own wallet.
+
+This is the §4 discipline applied to distribution rather than burns: the on-chain figure is the one backed by signatures, and it is the one to trust — but the difference is explained rather than left hanging.
 
 Like the supply figure in §3, the total above is a **point-in-time snapshot** and rises with every payout. The live values are on [`/faucet/`](/faucet/), the [Transparency Center](/transparency/), and [`/leaderboards/`](/leaderboards/#faucetBoard), each stamped with when it was last checked.
 
