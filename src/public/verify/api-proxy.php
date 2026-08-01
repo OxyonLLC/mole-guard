@@ -75,11 +75,38 @@ $headers = [
 // Forward the real client IP. Without this every proxied visitor reaches the
 // backend as this one shared host, so express's per-IP simpleRateLimit()
 // buckets them all together and one busy user can rate-limit everybody.
+//
+// The backend cannot simply believe a forwarded-IP header: its ngrok origin is
+// publicly reachable, so anyone can send one. It therefore only honours our
+// claim when we also present a shared secret — set WINLEW_PROXY_SECRET (or drop
+// an api-proxy-secret.php next to this file returning the string) matching the
+// backend's WEB_PROXY_SHARED_SECRET. Without it the backend safely falls back
+// to bucketing this whole host together.
+//
+// Note this request is built from a fresh $headers list, so nothing the browser
+// sent — including its own X-Forwarded-For or X-WinLEW-* headers — is carried
+// through. Every value below is one we observed ourselves.
 $clientIp = $_SERVER['REMOTE_ADDR'] ?? '';
+$proxySecret = getenv('WINLEW_PROXY_SECRET') ?: '';
+if ($proxySecret === '' && is_readable(__DIR__ . '/api-proxy-secret.php')) {
+    $loadedSecret = include __DIR__ . '/api-proxy-secret.php';
+    if (is_string($loadedSecret)) {
+        $proxySecret = trim($loadedSecret);
+    }
+}
+// A secret carrying CR/LF would inject extra lines into the request curl
+// builds, so only a plain printable token is ever sent.
+if ($proxySecret !== '' && !preg_match('/^[\x21-\x7e]{8,256}$/', $proxySecret)) {
+    $proxySecret = '';
+}
 if (filter_var($clientIp, FILTER_VALIDATE_IP)) {
     // Set (never append) — an inbound X-Forwarded-For is attacker-controlled
     // and must not be carried through to a backend that trusts this header.
     $headers[] = 'X-Forwarded-For: ' . $clientIp;
+    if ($proxySecret !== '') {
+        $headers[] = 'X-WinLEW-Proxy-Secret: ' . $proxySecret;
+        $headers[] = 'X-WinLEW-Client-IP: ' . $clientIp;
+    }
 }
 
 $ch = curl_init($target);

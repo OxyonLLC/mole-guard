@@ -4,6 +4,11 @@ All notable changes to WinLEW / Mole-Guard are recorded here.
 
 ## Unreleased
 
+### Security: rate limits can no longer be bypassed by faking your IP
+- **Closed a bypass that made every rate limit on the site optional.** The server sits behind an ngrok tunnel, so all traffic arrives from the local tunnel agent and visitors are told apart by a forwarded-IP header. The server trusted that header outright — and because the tunnel's address is publicly reachable, anyone could send a made-up IP with each request and get a brand-new allowance every time. Faucet challenges, quiz redemption, contribution submission and the wallet endpoints could all be hammered at will. The server now only believes the one hop it can actually verify (the address the tunnel itself observed), so invented IPs no longer buy anything.
+- **Visitors coming through winlew.co still get their own individual limits.** The site's PHP proxy can vouch for the browser it saw by presenting a shared secret (`WINLEW_PROXY_SECRET` on the proxy, `WEB_PROXY_SHARED_SECRET` on the server). Without the secret nothing breaks — limits simply group all winlew.co visitors together rather than trusting an unverifiable claim.
+- The trust setting is now configurable (`WEB_TRUSTED_PROXY_IPS`) for anyone fronting the server with a real reverse proxy, and deliberately cannot be set back to "trust everything". Covered by new automated tests that replay the original spoofing attack.
+
 ### Reward economy: 1500 minimum payout everywhere + Proof of Value is now a long game
 - **Unified 1500-WinLEW minimum payout across every payout path, matched to the faucet's drip (`DRIP_AMOUNT=1500`)** — no payout is ever smaller than one faucet click. Prompted by a few users redeeming daily off 2-3 quiz questions or a couple of game rounds.
   - Quiz `/redeem` (Discord and web, same shared service) now rejects requests below `QUIZ_MIN_REDEMPTION_WINLEW` (default 1500) with a clear "keep stacking points" message and a structured `below_minimum` code. The web redeem card shows the minimum up front.

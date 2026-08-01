@@ -10,6 +10,7 @@ import { createProxyMiddleware } from "http-proxy-middleware";
 
 import { getConfig } from "./config.js";
 import { createSession, getSession, revokeSession } from "./sessions.js";
+import { trustedProxySetting, resolveClientKey } from "./clientIp.js";
 import {
   discordMe,
   getUserTokensForApp,
@@ -1051,13 +1052,25 @@ function toUtilityMetadata(flags, balance) {
 
 
 
+/**
+ * Shared secret the winlew.co PHP proxy presents to have its client-IP claim
+ * believed. Unset means proxied visitors share one bucket — safe, just coarse.
+ * See clientIp.js for why the header can't simply be trusted.
+ */
+const WEB_PROXY_SHARED_SECRET = String(process.env.WEB_PROXY_SHARED_SECRET || "").trim();
+
 /** Tiny in-memory rate limiter (no extra deps) */
 function simpleRateLimit({ windowMs = 15_000, max = 30 } = {}) {
   const hits = new Map();
   let tick = 0;
 
   return (req, res, next) => {
-    const key = `${req.ip}:${req.path}`;
+    const clientKey = resolveClientKey({
+      reqIp: req.ip,
+      headers: req.headers,
+      secret: WEB_PROXY_SHARED_SECRET,
+    });
+    const key = `${clientKey}:${req.path}`;
     const now = Date.now();
 
     // Periodic cleanup to avoid unbounded memory growth
@@ -1814,7 +1827,20 @@ export async function startWeb() {
   }
 
   app.disable("x-powered-by");
-  app.set("trust proxy", true);
+  // NOT `true`. `true` trusts the leftmost X-Forwarded-For entry, and since the
+  // ngrok origin is publicly reachable anyone could set that header and mint a
+  // fresh rate-limit budget per request. This trusts only the hop that opened
+  // the socket (the local ngrok agent), so req.ip is the address the tunnel
+  // itself observed. See clientIp.js.
+  const trustProxy = trustedProxySetting(process.env.WEB_TRUSTED_PROXY_IPS);
+  app.set("trust proxy", trustProxy);
+  if (!WEB_PROXY_SHARED_SECRET) {
+    console.warn(
+      "[security] WEB_PROXY_SHARED_SECRET is unset — requests arriving through " +
+        "winlew.co/verify/api-proxy.php all share one rate-limit bucket (the shared " +
+        "host's IP). Set the same value here and on the proxy for per-visitor limits."
+    );
+  }
 
   const allowedOrigins = getAllowedOrigins(cfg);
   app.use((req, res, next) => {
