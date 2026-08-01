@@ -25,6 +25,22 @@ const REPO_ROOT = path.resolve(__dirname, '..', '..');
 // full story. Only files that actually call reserveClaim() should touch
 // those paths.
 
+// Cold-start budget for the two child-process import probes below.
+//
+// These spawn a fresh node that imports service.js, which pulls in
+// @solana/web3.js and its dependency tree. On a normal filesystem that is
+// ~1s. On a repo checked out under a Windows mount and run from WSL2
+// (/mnt/c/..., i.e. 9p), module resolution is I/O-bound and measured here at
+// ~112s cold / ~20s warm — 2s of actual CPU either way. A 30s ceiling meant
+// these two tests failed on every cold `npm test` on such a machine, which
+// silently turned the single most important security assertion in this file
+// into permanent red noise instead of a signal.
+//
+// This is a CEILING, not a wait: execFileSync returns as soon as the child
+// exits, so a fast machine still finishes in about a second and pays nothing
+// for the larger number. Only a genuinely hung import burns the full budget.
+const IMPORT_PROBE_TIMEOUT_MS = 180_000;
+
 describe('service.js: structural key-isolation guarantee', () => {
   // This is the single most important security property in this feature:
   // importing anything web.js imports (eligibility.js, service.js,
@@ -43,7 +59,7 @@ describe('service.js: structural key-isolation guarantee', () => {
       cwd: REPO_ROOT,
       env: { ...process.env, WINLEW_MINT: '' },
       encoding: 'utf8',
-      timeout: 30_000,
+      timeout: IMPORT_PROBE_TIMEOUT_MS,
     });
     assert.match(out, /SAFE/, `service.js import should not require WINLEW_MINT (proves faucet.js wasn't loaded); got: ${out}`);
   });
@@ -58,7 +74,7 @@ describe('service.js: structural key-isolation guarantee', () => {
       cwd: REPO_ROOT,
       env: { ...process.env, WINLEW_MINT: '' },
       encoding: 'utf8',
-      timeout: 30_000,
+      timeout: IMPORT_PROBE_TIMEOUT_MS,
     });
     assert.match(out, /SAFE/, `eligibility.js import should not require WINLEW_MINT; got: ${out}`);
   });
