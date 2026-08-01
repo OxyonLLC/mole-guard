@@ -643,8 +643,8 @@
     {
       title: 'TRUST & TRANSPARENCY',
       items: [
-        { label: 'Whitepaper', path: '/whitepaper/' },
         { label: 'Contribute', path: '/contribute/' },
+        { label: 'Whitepaper', path: '/whitepaper/' },
         { label: 'Burn Center', path: '/burn/' },
         { label: 'Health / Status', path: '/health/' },
         { label: 'Transparency Center', path: '/transparency/' },
@@ -716,9 +716,11 @@
         { label: 'In the XYO Ecosystem', path: '/xyo/' },
         { label: 'GeoWallet', path: '/ecosystem/geowallet/', tag: 'Beta' },
         { label: 'GeoAgora', path: '/ecosystem/geoagora/', tag: 'Soon' },
+        { label: 'GeoJustice', path: '/ecosystem/geojustice/', tag: 'Soon' },
+        // GeoHackers and CryptoSpades must stay adjacent, in this order —
+        // CryptoSpades is indented beneath it as the project it's built for.
         { label: 'GeoHackers', path: '/ecosystem/geohackers/', tag: 'Soon' },
         { label: 'CryptoSpades', path: 'https://cryptospades.netlify.app/', external: true, indent: true },
-        { label: 'GeoJustice', path: '/ecosystem/geojustice/', tag: 'Soon' },
         { label: 'GeoPresence', path: '/ecosystem/geopresence/', tag: 'Soon' },
         { label: 'GeoProof', path: '/ecosystem/geoproof/', tag: 'Soon' },
         { label: 'uBlock', path: '/ecosystem/ublock/', tag: 'Soon' },
