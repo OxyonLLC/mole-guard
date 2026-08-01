@@ -161,6 +161,48 @@ This is the most important epistemic boundary on the page, and it is stated rath
 
 So the genuinely unknown pre-ledger quantity is the **292,922.812516 supply residual** described above — not anything about the burn wallet's own balance, which is now fully reconstructed from 2025-02-16 onward.
 
+### 7b. Complete burn-wallet reconstruction — and it closes exactly
+
+On 2026-08-01 every signature the burn wallet's token account has ever had was fetched and decoded. All nine inflows are now seeded in `BURN_EVENTS`; nothing is inferred.
+
+| Date (UTC) | Amount | Source | Kind |
+|---|---|---|---|
+| 2025-02-16 | 300,000 | Developer Reserve | project reserve transfer |
+| 2025-02-22 | 1,529,373.210000 | `Winlew.sol` | project reserve transfer |
+| *2025-02-22* | *(1,829,373.210000)* | — | **burn — destroyed** |
+| 2025-02-22 | 77,932.510911 | pump.fun bonding curve | **buy-and-burn purchase** |
+| 2025-04-03 | 10,000,000 | Developer Reserve | project reserve transfer |
+| *2025-08-02* | *(10,077,932.510911)* | — | **burn — destroyed** |
+| 2026-01-06 | 2,624,510.334951 | pump.fun bonding curve | **buy-and-burn purchase** |
+| 2026-05-30 | 4,000,000 | `64SpqFh6…umR3kTp` | **FreeCryptoA donation** |
+| 2026-07-25 | 800,000 | `Winlew.sol` | Contribute-flow transfer |
+| 2026-07-25 | 50,000,000 | `D8oJSdqo…A5ZEz` | **millerknoll donation** |
+| *2026-08-01* | *(42,546,279.124698)* | — | moved out (Sol Incinerator needs a whole account) |
+| *2026-08-01* | *(14,878,231.210253)* | — | **burn — destroyed** |
+| 2026-08-01 | 50,000,000 | `Winlew.sol` | restock |
+
+**Two independent checks fall out of this, and both hold exactly.**
+
+**1. Each 2025 burn destroyed precisely the inflows that preceded it.**
+
+```
+300,000 + 1,529,373.210000            = 1,829,373.210000  = burn-2025-02-22   ✓
+77,932.510911 + 10,000,000            = 10,077,932.510911 = burn-2025-08-02   ✓
+```
+
+**2. The whole wallet closes against its live balance.**
+
+```
+recorded inflow                119,331,816.055862
+- burns authorized by wallet    26,785,536.931164
+- outflow before Aug 1 burn     42,546,279.124698
+= implied balance               50,000,000.000000   ← matches on-chain exactly
+```
+
+"Burns authorized by wallet" is the three burns this wallet actually signed. It deliberately excludes the 29 pump.fun BOOST burns (§7), which the PumpSwap pool executed against its own reserve — they reduced total supply without ever touching this wallet, which is exactly why they stayed invisible for months.
+
+**Why this matters more than the individual entries.** Any fabricated, duplicated, or mis-transcribed amount anywhere in this history would break one of the two checks above. That they both resolve to the last decimal, against a balance read live from the chain, is stronger evidence than any single transaction lookup — and it is reproducible by anyone with an RPC endpoint.
+
 ## 8. Process for adding a future burn event
 
 1. Obtain the transaction signature.

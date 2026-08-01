@@ -61,6 +61,37 @@ const STAGED_STATUSES = new Set([BURN_EVENT_STATUSES.TRANSFERRED_TO_BURN_WALLET,
  */
 export const BURN_EVENTS = [
   {
+    // Seeded 2026-08-01 from a full reconstruction of the burn wallet's
+    // token-account history. Together with the 1,529,373.21 below it feeds
+    // burn-2025-02-22 exactly — see docs/burn-program.md §7a.
+    id: "transfer-2025-02-16-dev-reserve-to-burn-wallet",
+    dateIso: "2025-02-16T04:49:54.000Z",
+    amountBaseUnits: "300000000000",
+    signature: "5ZTegcbe6FxMXhqxdjXqnCSWMngUrL8nWrQhreDXnE1G1yPBvZc7RaLc57UdidNBkTcpyvtEW4Lwn5BfzRC9Q9GF",
+    sourceWallet: "D6d5byBxBcddovgQ2UPUMpPDpJukjyC7C4Hcg3v4FRkZ",
+    destinationWallet: BURN_WALLET_ADDRESS,
+    status: BURN_EVENT_STATUSES.TRANSFERRED_TO_BURN_WALLET,
+    eventType: "project-reserve-transfer",
+    notes: "300,000.000000 WinLEW moved from the Developer Reserve (D6d5byBxBcddovgQ2UPUMpPDpJukjyC7C4Hcg3v4FRkZ) into the burn wallet on 2025-02-16 — a single spl-token `transferChecked`, signed by the Developer Reserve itself. A project-internal reserve-to-burn-wallet move, not an outside donation. Fully consumed six days later by burn-2025-02-22.",
+    evidenceSource: "Solana mainnet (Alchemy RPC), getTransaction jsonParsed instruction data and fee-payer inspection, independently verified 2026-08-01",
+    verifiedAtIso: "2026-08-01T00:00:00.000Z",
+    explorerUrl: "https://solscan.io/tx/5ZTegcbe6FxMXhqxdjXqnCSWMngUrL8nWrQhreDXnE1G1yPBvZc7RaLc57UdidNBkTcpyvtEW4Lwn5BfzRC9Q9GF",
+  },
+  {
+    id: "transfer-2025-02-22-winlew-sol-to-burn-wallet",
+    dateIso: "2025-02-22T03:54:45.000Z",
+    amountBaseUnits: "1529373210000",
+    signature: "2FDR7x8PZaZ4wTwJnSUFPBRmsxjKy1xjNGAqoDe6ohcPLhEr4kEZYEBCUnN46H9vVBVBf7B5vqtuzcRXJoXYLgT6",
+    sourceWallet: "GFxz42bib3o6kxmPgK95fMtBxRk16yaTvt5UBwC7EhAp",
+    destinationWallet: BURN_WALLET_ADDRESS,
+    status: BURN_EVENT_STATUSES.TRANSFERRED_TO_BURN_WALLET,
+    eventType: "project-reserve-transfer",
+    notes: "1,529,373.210000 WinLEW moved from the project wallet (Winlew.sol, GFxz42bib3o6kxmPgK95fMtBxRk16yaTvt5UBwC7EhAp) into the burn wallet on 2025-02-22, four minutes before that day's burn. A single spl-token `transferChecked`, signed by Winlew.sol itself — project-internal, not an outside donation. This plus the 300,000 of 2025-02-16 equals 1,829,373.210000, which is EXACTLY what burn-2025-02-22 destroyed minutes later; the staged balance went to zero.",
+    evidenceSource: "Solana mainnet (Alchemy RPC), getTransaction jsonParsed instruction data and fee-payer inspection, independently verified 2026-08-01",
+    verifiedAtIso: "2026-08-01T00:00:00.000Z",
+    explorerUrl: "https://solscan.io/tx/2FDR7x8PZaZ4wTwJnSUFPBRmsxjKy1xjNGAqoDe6ohcPLhEr4kEZYEBCUnN46H9vVBVBf7B5vqtuzcRXJoXYLgT6",
+  },
+  {
     id: "burn-2025-02-22",
     dateIso: "2025-02-22T03:59:00.000Z",
     amountBaseUnits: "1829373210000",
@@ -73,6 +104,38 @@ export const BURN_EVENTS = [
     evidenceSource: "Solana mainnet (api.mainnet-beta.solana.com), getTransaction jsonParsed instruction data, independently verified 2026-07-16",
     verifiedAtIso: "2026-07-16T00:00:00.000Z",
     explorerUrl: "https://solscan.io/tx/3NTpyg1haByfK74zJp8dNnYtRRUZqNHHydaFgDHZkB1hYFCRTSNnKqVHKEmXTSsbgZSMqTs6vFPKBoYePMjTa5Br",
+  },
+  {
+    // The EARLIER of the project's two buy-and-burn purchases (the other is
+    // buy-and-burn-2026-01-06-market-buy). Same signature pattern: the burn
+    // wallet itself signs, tokens come from the pump.fun bonding curve.
+    // Buying is not burning — see docs/burn-program.md §7a.
+    id: "buy-and-burn-2025-02-22-market-buy",
+    dateIso: "2025-02-22T04:31:00.000Z",
+    amountBaseUnits: "77932510911",
+    signature: "2VfMHaRomvUTpBWPE6XDscSJZjoDnAbQjrR5EFYBkbvPLFSKynKT4dGN7M3QFxpfyqBtzzqUvdyrU3xFy1dCcdrv",
+    sourceWallet: "H3HoYtV5tg6a2UZqSJhnCidgWcwX4h3KdNewfJMLMgfg",
+    destinationWallet: BURN_WALLET_ADDRESS,
+    status: BURN_EVENT_STATUSES.TRANSFERRED_TO_BURN_WALLET,
+    eventType: "buy-and-burn-market-buy",
+    notes: "BUY-AND-BURN — the acquisition half, and the first of two such purchases. Thirty-two minutes after burn-2025-02-22 emptied the wallet, the project bought 77,932.510911 WinLEW off the open market straight back into it. Verified as a self-executed buy rather than a donation: the burn wallet (EX5nxVKgRKaJVZLfDUinXie6HQ5GPhKwkZ419pRGaZ74) is the fee payer and signer, the transaction runs against pump.fun's bonding-curve program (6EF8rrecthR5Dkzon8Nwu78hRvfCKubJ14M5uBEwF6P), and the transfer's authority is the bonding-curve account H3HoYtV5tg6a2UZqSJhnCidgWcwX4h3KdNewfJMLMgfg rather than any holder wallet. Purchased supply is NOT destroyed supply — it sat staged until burn-2025-08-02 destroyed it along with the 10,000,000 that followed. Recorded TRANSFERRED_TO_BURN_WALLET so a purchase can never be mistaken for a destruction.",
+    evidenceSource: "Solana mainnet (Alchemy RPC), getTransaction jsonParsed instruction data and fee-payer inspection, independently verified 2026-08-01",
+    verifiedAtIso: "2026-08-01T00:00:00.000Z",
+    explorerUrl: "https://solscan.io/tx/2VfMHaRomvUTpBWPE6XDscSJZjoDnAbQjrR5EFYBkbvPLFSKynKT4dGN7M3QFxpfyqBtzzqUvdyrU3xFy1dCcdrv",
+  },
+  {
+    id: "transfer-2025-04-03-dev-reserve-to-burn-wallet",
+    dateIso: "2025-04-03T03:48:32.000Z",
+    amountBaseUnits: "10000000000000",
+    signature: "oMVJzBDMZctbaVc2nkiW1q67vxQCZGA8RApdnVk5RAfxCVLWAxweNmk3k3R92E1MynxbXhpHNeLkArJTwgpTszy",
+    sourceWallet: "D6d5byBxBcddovgQ2UPUMpPDpJukjyC7C4Hcg3v4FRkZ",
+    destinationWallet: BURN_WALLET_ADDRESS,
+    status: BURN_EVENT_STATUSES.TRANSFERRED_TO_BURN_WALLET,
+    eventType: "project-reserve-transfer",
+    notes: "10,000,000.000000 WinLEW moved from the Developer Reserve (D6d5byBxBcddovgQ2UPUMpPDpJukjyC7C4Hcg3v4FRkZ) into the burn wallet on 2025-04-03 — a single spl-token `transferChecked` signed by the Developer Reserve itself. Project-internal, not an outside donation. This plus the 77,932.510911 buy-and-burn purchase of 2025-02-22 equals 10,077,932.510911, EXACTLY what burn-2025-08-02 destroyed four months later; the staged balance again went to zero.",
+    evidenceSource: "Solana mainnet (Alchemy RPC), getTransaction jsonParsed instruction data and fee-payer inspection, independently verified 2026-08-01",
+    verifiedAtIso: "2026-08-01T00:00:00.000Z",
+    explorerUrl: "https://solscan.io/tx/oMVJzBDMZctbaVc2nkiW1q67vxQCZGA8RApdnVk5RAfxCVLWAxweNmk3k3R92E1MynxbXhpHNeLkArJTwgpTszy",
   },
   {
     id: "burn-2025-08-02",
@@ -622,18 +685,28 @@ export const BURN_EVENTS = [
  *  1. Tokens LEAVE the burn wallet — by being burned (2026-08-01 destroyed
  *     part of what was staged) or by being moved out — and departures are
  *     not modelled as events here at all.
- *  2. Not every historical arrival is seeded. A 2026-08-01 reconciliation
- *     added the ones that make up the wallet's modern balance (the
- *     2026-01-06 buy-and-burn purchase, FreeCryptoA's 2026-05-30 donation,
- *     and the 800,000 Contribute-flow transfer), but the 2025-era inflows
- *     that were fully consumed by the two 2025 burns are represented by
- *     those burns rather than as separate transfer events. See
- *     docs/burn-program.md §7a for the complete reconstruction.
+ *  2. Outflows other than burns are not events either. 42,546,279.124698
+ *     was moved OUT ahead of the 2026-08-01 burn (Sol Incinerator burns a
+ *     whole account), and no event represents that.
  *
- * So this figure sits BELOW true lifetime inflow and ABOVE the current
- * balance, and both gaps are expected:
+ * As of the 2026-08-01 reconciliation every inflow the burn wallet has ever
+ * received IS now seeded, back to 2025-02-16, so the ledger closes exactly
+ * against the chain:
  *
- *   recorded staged inflow: 107,424,510.334951
+ *   recorded inflow                119,331,816.055862
+ *   - burns authorized by wallet    26,785,536.931164
+ *   - outflow before Aug 1 burn     42,546,279.124698
+ *   = implied balance               50,000,000.000000  <- matches on-chain
+ *
+ * Note "burns authorized by wallet" excludes the 29 pump.fun BOOST burns:
+ * those were executed by the PumpSwap pool against its own reserve, never
+ * touched this wallet, and so reduce total supply without appearing here.
+ * See docs/burn-program.md §7a for the full table.
+ *
+ * The staged figure still sits ABOVE the current balance and must never be
+ * shown as "awaiting burn":
+ *
+ *   recorded staged inflow: 119,331,816.055862
  *   actual wallet balance:   50,000,000
  *
  * That is not a bug in either number; it is the difference between a running

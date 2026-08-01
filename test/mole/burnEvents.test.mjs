@@ -124,13 +124,47 @@ describe('burnEvents: summarizeBurnEvents', () => {
     assert.equal(contribution.amountBaseUnits, '800000000000');
 
     const summary = summarizeBurnEvents();
-    // 2026-01-06 buy-and-burn purchase 2,624,510.334951 + FreeCryptoA
-    // 4,000,000 + this 800,000 + millerknoll 50,000,000 + 2026-08-01 restock
-    // 50,000,000.
-    assert.equal(summary.stagedEventCount, 5);
-    assert.equal(summary.stagedInflowBaseUnits, '107424510334951');
+    // All nine inflows the burn wallet has ever received, seeded 2026-08-01.
+    assert.equal(summary.stagedEventCount, 9);
+    assert.equal(summary.stagedInflowBaseUnits, '119331816055862');
     // The invariant that actually matters: staged inflow never leaks into burned.
     assert.equal(summary.confirmedBurnedBaseUnits, '49707077187484');
+  });
+
+  test('each 2025 burn destroyed exactly the inflows that preceded it', () => {
+    // Reconstructed 2026-08-01 from the wallet's full signature history. If
+    // any seeded amount were fabricated or mis-transcribed, these would not
+    // balance to the last decimal.
+    const amount = (id) => BigInt(BURN_EVENTS.find((e) => e.id === id).amountBaseUnits);
+
+    const round1 =
+      amount('transfer-2025-02-16-dev-reserve-to-burn-wallet') +
+      amount('transfer-2025-02-22-winlew-sol-to-burn-wallet');
+    assert.equal(round1, amount('burn-2025-02-22'), '300,000 + 1,529,373.21 = burn-2025-02-22');
+
+    const round2 =
+      amount('buy-and-burn-2025-02-22-market-buy') +
+      amount('transfer-2025-04-03-dev-reserve-to-burn-wallet');
+    assert.equal(round2, amount('burn-2025-08-02'), '77,932.510911 + 10,000,000 = burn-2025-08-02');
+  });
+
+  test('the burn wallet reconciles to its live on-chain balance', () => {
+    // inflow - burns this wallet authorized - the pre-burn outflow = 50,000,000,
+    // the balance read from chain on 2026-08-01. The 29 BOOST burns are
+    // excluded deliberately: the PumpSwap pool executed those against its own
+    // reserve and they never touched this wallet (docs/burn-program.md §7).
+    const summary = summarizeBurnEvents();
+    const amount = (id) => BigInt(BURN_EVENTS.find((e) => e.id === id).amountBaseUnits);
+
+    const burnsAuthorizedHere =
+      amount('burn-2025-02-22') + amount('burn-2025-08-02') + amount('burn-2026-08-01');
+    assert.equal(burnsAuthorizedHere.toString(), '26785536931164');
+
+    const OUTFLOW_BEFORE_AUG1_BURN = 42546279124698n; // moved out; not an event
+    const implied =
+      BigInt(summary.stagedInflowBaseUnits) - burnsAuthorizedHere - OUTFLOW_BEFORE_AUG1_BURN;
+
+    assert.equal(implied.toString(), '50000000000000', 'implied balance must equal the live 50,000,000');
   });
 
   test('a buy-and-burn PURCHASE is staged, never counted as a destruction', () => {
