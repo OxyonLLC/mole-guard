@@ -97,6 +97,29 @@ describe('burnEvents: summarizeBurnEvents', () => {
     assert.equal(summary.confirmedEventCount, 32);
   });
 
+  test('stagedInflow is a LIFETIME INFLOW, not a current balance — burning staged tokens never reduces it', () => {
+    // The distinction that bit us on 2026-08-01: tokens are staged in, then
+    // some are burned and some moved out, and this ledger only records
+    // arrivals. So the sum can exceed the wallet's real balance and that is
+    // correct behaviour, not drift. Anything wanting "awaiting burn right
+    // now" must read the live wallet balance instead.
+    const stagedThenBurned = summarizeBurnEvents([
+      { amountBaseUnits: '50000000000000', status: BURN_EVENT_STATUSES.TRANSFERRED_TO_BURN_WALLET },
+      { amountBaseUnits: '50000000000000', status: BURN_EVENT_STATUSES.TRANSFERRED_TO_BURN_WALLET },
+      // Destroying staged tokens does NOT decrement the staged inflow total.
+      { amountBaseUnits: '14878231210253', status: BURN_EVENT_STATUSES.CONFIRMED_BURN },
+    ]);
+    assert.equal(stagedThenBurned.stagedInflowBaseUnits, '100000000000000');
+    assert.equal(stagedThenBurned.confirmedBurnedBaseUnits, '14878231210253');
+  });
+
+  test('stagedBaseUnits is kept as a deprecated alias of stagedInflowBaseUnits', () => {
+    // /api/burn/status still ships the old key; it must never drift from the
+    // explicitly-named one.
+    const summary = summarizeBurnEvents();
+    assert.equal(summary.stagedBaseUnits, summary.stagedInflowBaseUnits);
+  });
+
   test('the 2026-08-01 restock transfer is staged, never counted as destroyed', () => {
     // Regression guard for §4's core distinction: 50M was sent back into the
     // burn wallet right after the benchmark burn. It must never reach the

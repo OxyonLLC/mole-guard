@@ -3587,6 +3587,11 @@ app.post("/api/profile/update", simpleRateLimit({ windowMs: 10_000, max: 30 }), 
       summary: {
         ...summary,
         confirmedBurnedDisplay: baseUnitsToDecimalString(summary.confirmedBurnedBaseUnits, WINLEW_DECIMALS),
+        // Lifetime staged INFLOW, not the wallet's current balance — the two
+        // legitimately differ once staged tokens are burned or moved out. Use
+        // wallet.winlewBalance for "awaiting burn". See summarizeBurnEvents().
+        stagedInflowDisplay: baseUnitsToDecimalString(summary.stagedInflowBaseUnits, WINLEW_DECIMALS),
+        // Deprecated alias, kept so the response shape stays stable.
         stagedDisplay: baseUnitsToDecimalString(summary.stagedBaseUnits, WINLEW_DECIMALS),
       },
       progress: {

@@ -526,7 +526,7 @@ export const BURN_EVENTS = [
     destinationWallet: BURN_WALLET_ADDRESS,
     status: BURN_EVENT_STATUSES.CONFIRMED_BURN,
     eventType: "spl-token-burn-instruction",
-    notes: "August 1, 2026 benchmark burn — the first burn executed on the benchmark date itself rather than the day after. A single spl-token `burn` instruction for exactly 14,878,231.210253 WinLEW, authorized by the burn wallet against its own WinLEW token account. The amount was selected to bring the mint's total supply to a round 950,000,000: pre-burn supply read 964,878,231.210253, and a post-burn getTokenSupply returned exactly 950000000000000 base units, confirming the intended landing point rather than inferring it. Operationally the burn wallet's other holdings were moved out beforehand so the burn instruction acted on an isolated balance; 50,000,000 was then transferred back in (see transfer-2026-08-01-restock-burn-wallet), which re-created the wallet's token account at the same deterministic ATA address after the burn had emptied and closed it.",
+    notes: "August 1, 2026 benchmark burn — the first burn executed on the benchmark date itself rather than the day after. A single spl-token `burn` instruction for exactly 14,878,231.210253 WinLEW, authorized by the burn wallet against its own WinLEW token account. The amount was selected to bring the mint's total supply to a round 950,000,000: pre-burn supply read 964,878,231.210253, and a post-burn getTokenSupply returned exactly 950000000000000 base units, confirming the intended landing point rather than inferring it. WHY THE TOKENS WERE SHUFFLED FIRST: the burn was executed with Sol Incinerator, which burns a token account's ENTIRE balance — there is no 'burn only this amount' option — so the project first moved out the portion that was not intended for this burn, leaving exactly the target amount isolated in the account to be destroyed. That is an artifact of the tool, not of what was being burned. RELATIONSHIP TO THE #1-HOLDER DONATION: per the project, this burn was already planned BEFORE millerknoll's 2026-07-25 50,000,000 transfer arrived; the donation did not prompt it and was not its source. To keep that donation's intent and provenance intact, a full 50,000,000 was transferred back into the burn wallet immediately afterward (see transfer-2026-08-01-restock-burn-wallet), which also re-created the wallet's token account at the same deterministic ATA address after the burn had emptied and closed it.",
     evidenceSource: "Solana mainnet (Alchemy RPC), getTransaction jsonParsed instruction data plus a post-burn getTokenSupply cross-check, independently verified 2026-08-01",
     verifiedAtIso: "2026-08-01T00:00:00.000Z",
     explorerUrl: "https://solscan.io/tx/2ixvHEKgdq71C41QKy6Fr4JNCeuh8Borsq2YLLUdLEG3VYg9Y5NTCa824oa7KiSu7EikQsfCk1wvU2q7AnoPHcD1",
@@ -544,7 +544,7 @@ export const BURN_EVENTS = [
     destinationWallet: BURN_WALLET_ADDRESS,
     status: BURN_EVENT_STATUSES.TRANSFERRED_TO_BURN_WALLET,
     eventType: "project-restock-transfer",
-    notes: "Seven minutes after the August 1, 2026 burn, the project wallet (Winlew.sol, GFxz42bib3o6kxmPgK95fMtBxRk16yaTvt5UBwC7EhAp) sent exactly 50,000,000.000000 WinLEW back into the burn wallet, restocking it after the burn had emptied it. A single spl-token `transferChecked` instruction, which also re-created the burn wallet's WinLEW associated token account (3caeRiCfwEhwqR9AZsMpD9x3syMknqM5U5R3DB2xeEyP) since the burn had closed it. This is STAGED, NOT DESTROYED: it raises the burn wallet's live \"awaiting burn\" balance to 50,000,000 but does not count toward Verified Progress. The project's stated intent is to decide the next burn at the one-year anniversary. NOTE ON AGGREGATION: summarizeBurnEvents()'s stagedBaseUnits now sums this 50M together with the 2026-07-25 millerknoll 50M, giving 100M — but the burn wallet actually holds 50,000,000, because part of the earlier staged balance was destroyed by burn-2026-08-01 and the remainder was moved out. Staged tokens are a live balance, not a running total of every transfer ever made; this is exactly why both the Burn Center and the governance proposal page read wallet.winlewBalance rather than summary.stagedDisplay (see docs/burn-program.md §4).",
+    notes: "Seven minutes after the August 1, 2026 burn, the project wallet (Winlew.sol, GFxz42bib3o6kxmPgK95fMtBxRk16yaTvt5UBwC7EhAp) sent exactly 50,000,000.000000 WinLEW back into the burn wallet. A single spl-token `transferChecked` instruction, which also re-created the burn wallet's WinLEW associated token account (3caeRiCfwEhwqR9AZsMpD9x3syMknqM5U5R3DB2xeEyP) since the burn had closed it. PURPOSE — this is not an arbitrary top-up: the amount deliberately matches millerknoll's 2026-07-25 donation of exactly 50,000,000, so that the burn wallet visibly still holds a full 50,000,000 attributable to that contribution. Per the project, the August 1 burn had been planned before that donation arrived and was not drawn from it in intent; because Sol Incinerator burns a token account's entire balance, tokens had to be moved out and back regardless, and restoring exactly 50,000,000 keeps the donation's purpose and provenance whole. Note this is a statement about intent and about the wallet's restored balance — SPL tokens are fungible, so no on-chain evidence can single out which individual units were or were not destroyed, and this ledger does not claim otherwise. This is STAGED, NOT DESTROYED: it puts the burn wallet's live \"awaiting burn\" balance at 50,000,000 but does not count toward Verified Progress. The project's stated intent is to decide the next burn at the one-year anniversary. NOTE ON AGGREGATION: summarizeBurnEvents()'s stagedBaseUnits now sums this 50M together with the 2026-07-25 millerknoll 50M, giving 100M — but the burn wallet actually holds 50,000,000, because part of the earlier staged balance was destroyed by burn-2026-08-01 and the remainder was moved out. Staged tokens are a live balance, not a running total of every transfer ever made; this is exactly why both the Burn Center and the governance proposal page read wallet.winlewBalance rather than summary.stagedDisplay (see docs/burn-program.md §4).",
     evidenceSource: "Solana mainnet (Alchemy RPC), getTransaction jsonParsed instruction data plus a getTokenAccountsByOwner balance cross-check, independently verified 2026-08-01",
     verifiedAtIso: "2026-08-01T00:00:00.000Z",
     explorerUrl: "https://solscan.io/tx/RumMGACZzogcAsMhP4qwHzocC4qj6Puf2mmMP7zXNhiW2cnCsiR7XfdwNwf9Ce3ZUNQq2SXDnmpaNyAFZzK1G1o",
@@ -554,6 +554,29 @@ export const BURN_EVENTS = [
 /**
  * Pure — sums verified events by status bucket. Never mixes confirmed
  * burns with staged/awaiting-burn tokens (see PROGRESS_COUNTED_STATUSES).
+ *
+ * IMPORTANT — what the staged figure is, and what it is NOT.
+ *
+ * `stagedInflowBaseUnits` is the LIFETIME TOTAL EVER TRANSFERRED IN. It is
+ * NOT the burn wallet's current balance, and it cannot be, because this
+ * ledger only records tokens arriving. Tokens also LEAVE the burn wallet —
+ * by being burned (2026-08-01 destroyed part of what was staged) or by being
+ * moved out — and those departures are not modelled as events here. So the
+ * two numbers legitimately diverge:
+ *
+ *   staged inflow (2026-08-01): 100,000,000  (millerknoll 50M + restock 50M)
+ *   actual wallet balance:       50,000,000
+ *
+ * That is not a bug in either number; it is the difference between a running
+ * total and a balance. Anything that wants "how much is awaiting burn right
+ * now" MUST read the wallet's live on-chain balance
+ * (`getOwnerTokenSnapshot()` -> `wallet.winlewBalance`), never this sum. Both
+ * the Burn Center and the governance proposal page already do exactly that;
+ * see docs/burn-program.md §4 and §6a.
+ *
+ * `stagedBaseUnits` is retained as a deprecated alias of the same value so
+ * the /api/burn/status response shape does not change for any existing
+ * consumer. Prefer the explicit name in new code.
  */
 export function summarizeBurnEvents(events = BURN_EVENTS) {
   let confirmedBaseUnits = 0n;
@@ -577,6 +600,9 @@ export function summarizeBurnEvents(events = BURN_EVENTS) {
     confirmedEventCount,
     confirmedBurnedBaseUnits: confirmedBaseUnits.toString(),
     stagedEventCount,
+    // Lifetime inflow — see the warning above before displaying this anywhere.
+    stagedInflowBaseUnits: stagedBaseUnits.toString(),
+    // Deprecated alias of stagedInflowBaseUnits, kept for API-shape stability.
     stagedBaseUnits: stagedBaseUnits.toString(),
   };
 }
