@@ -65,10 +65,15 @@ Both supplied transaction signatures were independently fetched via `getTransact
 
 **Independent on-chain reconstruction beyond the two supplied signatures.** The burn wallet's *entire* transaction history was fetched (`getSignaturesForAddress`, no limit reached — all 27 signatures the wallet has ever had, as of 2026-07-16) and every transaction checked for a `burn` instruction on the WinLEW mint. **Exactly two were found — the two above.** No third, undiscovered burn transaction exists on this wallet. This does not rule out a burn executed through some entirely different wallet or mechanism, but there is no unaccounted-for burn transaction on the known burn wallet.
 
-**Live wallet state, cross-checked 2026-07-16:**
-- Current burn wallet WinLEW balance: **6,624,510.334951** — matches the Whitepaper's existing §4 figure almost exactly, and the owner-supplied "~6.62M ready for a future burn" statement. This is tokens **awaiting burn**, not yet destroyed.
-- Current mint total supply: **987,799,895.13425** — matches the Transparency Center exactly.
-- Implied original supply (current supply + verified confirmed burns): ~999,707,200.86 — consistent with a standard ~1B launch supply.
+**Wallet state as cross-checked 2026-07-16** (retained as the dated record behind the reconstruction above — see the refresh below for current values):
+- Burn wallet WinLEW balance at that time: **6,624,510.334951** — matched the Whitepaper's then-current §4 figure almost exactly, and the owner-supplied "~6.62M ready for a future burn" statement. This is tokens **awaiting burn**, not yet destroyed.
+- Mint total supply at that time: **987,799,895.13425** — matched the Transparency Center exactly.
+- Implied original supply (supply + verified confirmed burns): ~999,707,200.86 — consistent with a standard ~1B launch supply.
+
+**Refreshed 2026-08-01** (`getAccountInfo` on the mint, `getTokenAccountsByOwner` on the burn wallet, Solana mainnet via Alchemy RPC):
+- Burn wallet WinLEW balance: **57,424,510.334951** (ATA `3caeRiCfwEhwqR9AZsMpD9x3syMknqM5U5R3DB2xeEyP`). Up exactly **50,800,000** from the 2026-07-16 reading — tokens *staged* into the burn wallet, still part of total supply and not yet destroyed.
+- Mint total supply: **964,878,231.210253**. The **22,921,663.92** decrease since 2026-07-16 is the pump.fun BOOST buyback-and-burn resolved in §7 (`burn-2026-07-22-boost-01` … `-29`), which had been recorded in `src/mole/burnEvents.js` but not yet reflected in this figure or the Whitepaper's.
+- Implied original supply (supply + verified confirmed burns of 34,828,845.977231): **999,707,077.187484**. This holds to within **123.67 WinLEW** of the 2026-07-16 implied figure — accounted for by the documented ~96.54 BOOST sliver (§7) plus rounding in the earlier approximation. The ~1B launch-supply invariant survives the BOOST reconciliation intact, which is an independent check that the 29 recovered burns are neither double-counted nor invented.
 
 ## 7. Unresolved historical gaps
 

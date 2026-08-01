@@ -41,11 +41,11 @@ This history now includes a new market milestone. On **July 22, 2026**, the veri
 | Network | Solana (SPL Token) |
 | Mint address | `DnrcdQVH7fdbmm4EyD7LjT9mNNozF5HuWMeKcpvjpump` |
 | Decimals | 6 |
-| Total supply | 964,878,258.333854 $WinLEW |
+| Total supply | 964,878,231.210253 $WinLEW |
 | Mint authority | None (renounced — no further tokens can ever be minted) |
 | Freeze authority | None |
 
-These token-identity fields were last manually checked against the mint on **July 24, 2026**. For live confirmation, verify on-chain: [Solscan](https://solscan.io/token/DnrcdQVH7fdbmm4EyD7LjT9mNNozF5HuWMeKcpvjpump), [DexScreener](https://dexscreener.com/solana/Hmif58VXfzzjHmWnX7dDcRh6MKwoz5cTw676HbvSgFtL), [GeckoTerminal](https://www.geckoterminal.com/solana/pools/Hmif58VXfzzjHmWnX7dDcRh6MKwoz5cTw676HbvSgFtL), [RugCheck](https://rugcheck.xyz/tokens/DnrcdQVH7fdbmm4EyD7LjT9mNNozF5HuWMeKcpvjpump).
+These token-identity fields were last manually checked against the mint on **August 1, 2026**. For live confirmation, verify on-chain: [Solscan](https://solscan.io/token/DnrcdQVH7fdbmm4EyD7LjT9mNNozF5HuWMeKcpvjpump), [DexScreener](https://dexscreener.com/solana/Hmif58VXfzzjHmWnX7dDcRh6MKwoz5cTw676HbvSgFtL), [GeckoTerminal](https://www.geckoterminal.com/solana/pools/Hmif58VXfzzjHmWnX7dDcRh6MKwoz5cTw676HbvSgFtL), [RugCheck](https://rugcheck.xyz/tokens/DnrcdQVH7fdbmm4EyD7LjT9mNNozF5HuWMeKcpvjpump).
 
 Because mint authority is renounced, the total supply figure above is a hard ceiling — it can only go down (via burns, §4), never up.
 
@@ -82,9 +82,9 @@ WinLEW's original tokenomics set aside a **10% burn allocation**, with a long-te
 - **Burn wallet address:** `EX5nxVKgRKaJVZLfDUinXie6HQ5GPhKwkZ419pRGaZ74` (`burn.winlew.sol`)
 - **Verify independently:** [Solscan](https://solscan.io/account/EX5nxVKgRKaJVZLfDUinXie6HQ5GPhKwkZ419pRGaZ74)
 
-**Two things are tracked separately, not collapsed into one number:** tokens currently *held* in the burn wallet (~6.62M as of this writing — still part of total supply, not yet destroyed) versus tokens *independently verified as permanently destroyed* via Solana's actual token `burn` instruction (~11.9M confirmed across two verified transactions, both checked directly against their on-chain instruction data — not assumed from "sent to the burn wallet"). See the [Burn Center](/burn/) for the full breakdown, verified transaction links, and progress toward the 100M target.
+**Two things are tracked separately, not collapsed into one number:** tokens currently *held* in the burn wallet (**~57.42M** as of August 1, 2026 — still part of total supply, not yet destroyed) versus tokens *independently verified as permanently destroyed* via Solana's actual token `burn` instruction (**~34.83M** confirmed across 31 verified transactions, each checked directly against its own on-chain instruction data — not assumed from "sent to the burn wallet"). See the [Burn Center](/burn/) for the full breakdown, verified transaction links, and progress toward the 100M target.
 
-These figures change over time as more tokens are burned. The Burn Center reads the wallet's live balance directly from Solana rather than relying on a snapshot that will go stale.
+These figures change over time as more tokens are burned. The Burn Center reads the burn wallet's balance live from Solana on every request, so the "awaiting burn" number is never a stale snapshot. The verified-destroyed total is deliberately different: it comes from a curated log in which every entry was individually confirmed to be a real on-chain `burn` instruction, because proving destruction requires checking a specific transaction — not inferring it from a balance going down.
 
 ## 5. Ecosystem Architecture: Liquidity, Locks, and Reserves
 
