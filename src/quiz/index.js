@@ -954,7 +954,19 @@ async function endQuestion(channel, quiz) {
   activeQuizzes.delete(channel.id);
 }
 
-storageReady.finally(() => {
+storageReady.finally(async () => {
+  // Same duplicate-instance hazard as the faucet bot: PM2 and runner.js
+  // (`yarn dev:all` / Docker) both start this file, so two supervisors means
+  // two logins on one token and every quiz command handled twice. Checked
+  // before login so a duplicate never reaches the gateway.
+  // See src/shared/singleInstance.js and docs/faucet-double-drip-incident.md.
+  //
+  // Dynamic import because this file is CommonJS and the guard is ESM — a
+  // plain require() of it throws. The globalThis.__WINLEW_QUIZ_STARTED check
+  // at the top of this file only catches a double-launch WITHIN one process;
+  // it cannot see a second process, which is exactly the PM2-plus-Docker case.
+  const { assertSingleInstance } = await import('../shared/singleInstance.js');
+  await assertSingleInstance({ service: 'winlew-quiz', token: TOKEN });
   initCycleConfig();
   client.login(TOKEN);
 });

@@ -27,6 +27,7 @@ import { buildHelpOverview, buildCommandsCatalog, buildModHelp, buildNavigationM
 import { initFaucetStorage, loadManagedJson, writeManagedJson } from './storage.js';
 import { claimFaucet } from './service.js';
 import { getStatusForUser, getStatusForWallet, migrateLegacyV2IfNeeded } from './claimStore.js';
+import { assertSingleInstance } from '../shared/singleInstance.js';
 import { getFaucetConfig } from './config.js';
 
 process.on('unhandledRejection', (err) => {
@@ -1483,6 +1484,15 @@ function loadLastTweetId() {
 }
 
 (async () => {
+  // Refuse to boot if another copy of this bot already holds the token.
+  // PM2 (ecosystem.config.cjs) and runner.js (`yarn dev:all`, i.e. Docker)
+  // both start THIS file, so having both supervisors up logs in twice and
+  // every command is handled twice — confirmed 2026-08-01 by a single
+  // !restart producing two replies. Before claimStore's atomic reservation
+  // that also meant double PAYOUTS (docs/faucet-double-drip-incident.md).
+  // Runs before login so a duplicate never reaches the gateway at all.
+  await assertSingleInstance({ service: 'winlew-faucet', token: DISCORD_BOT_TOKEN });
+
   await initFaucetStorage().catch((error) => {
     console.warn('[faucet-storage] bootstrap failed:', error?.message || error);
   });
