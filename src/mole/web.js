@@ -3859,6 +3859,30 @@ app.post("/api/profile/update", simpleRateLimit({ windowMs: 10_000, max: 30 }), 
         }
       }
 
+      // Small-turnout privacy gate. Participation plus a public tally can
+      // reverse-engineer a private choice: if one person voted and the
+      // result reads 1-0, naming that voter names their vote. So this board
+      // stays sealed until enough distinct people have voted that no single
+      // row can be triangulated back to a choice.
+      //
+      // Enforced HERE, not in the page — a client-side hide would still
+      // serve the identities to anyone who opened the endpoint directly.
+      // Below the threshold the response carries counts only: never a name,
+      // never a discordUserId, never a choice.
+      const minVoters = Math.max(2, Number(process.env.GOVERNANCE_LEADERBOARD_MIN_VOTERS || 5));
+      const voterCount = byUser.size;
+      const base = {
+        ok: true,
+        generatedAt: new Date().toISOString(),
+        totalProposals: PROPOSALS.filter((p) => VOTABLE_STATUSES.includes(p.status)).length,
+        voterCount,
+        minVoters,
+      };
+
+      if (voterCount > 0 && voterCount < minVoters) {
+        return res.json({ ...base, gated: true, entries: [] });
+      }
+
       const entries = [...byUser.values()]
         .sort((a, b) => b.proposalsVoted - a.proposalsVoted || b.totalWeight - a.totalWeight)
         .slice(0, 25)
@@ -3870,12 +3894,7 @@ app.post("/api/profile/update", simpleRateLimit({ windowMs: 10_000, max: 30 }), 
           lastVotedIso: row.lastVotedIso,
         }));
 
-      return res.json({
-        ok: true,
-        generatedAt: new Date().toISOString(),
-        totalProposals: PROPOSALS.filter((p) => VOTABLE_STATUSES.includes(p.status)).length,
-        entries,
-      });
+      return res.json({ ...base, gated: false, entries });
     } catch (error) {
       return res.status(500).json({ ok: false, error: error?.message || "governance_leaderboard_failed" });
     }

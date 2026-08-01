@@ -188,6 +188,20 @@ async function loadGovernanceBoard() {
     const res = await hubApiFetch('/api/governance/leaderboard');
     const data = await res.json();
     if (!res.ok || !data.ok) throw new Error(data.error || 'governance_leaderboard_failed');
+
+    // Sealed until enough distinct voters exist that no row can be
+    // triangulated back to a private choice — the server enforces this and
+    // sends no identities at all while gated (see /api/governance/leaderboard).
+    if (data.gated) {
+      if (wrap) {
+        wrap.innerHTML = `<div class="comingSoon">🔒 Sealed until <strong>${Number(data.minVoters)}</strong> people have voted `
+          + `— <strong>${Number(data.voterCount)}</strong> so far.<br>`
+          + `<span class="muted" style="font-size:13px;">With only a few voters, naming who took part could give away how they voted. `
+          + `This board opens once there are enough participants for that to be impossible.</span></div>`;
+      }
+      return;
+    }
+
     renderTable('governanceTableWrap', [
       { label: '#', render: (e) => `<span class="${rankClass(e.rank)}">${e.rank}</span>` },
       { label: 'Voter', render: nameCell },
