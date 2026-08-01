@@ -8,7 +8,7 @@ import { Client, GatewayIntentBits, PermissionFlagsBits } from 'discord.js';
 import { Connection, PublicKey } from '@solana/web3.js';
 import { getAssociatedTokenAddressSync } from '@solana/spl-token';
 import { z } from 'zod';
-import { askClaude, isClaudeConfigured } from '../services/claude.js';
+import { askClaude, isClaudeConfigured, isClaudeAvailable, getClaudePause, getClaudeModel } from '../services/claude.js';
 import { resolveSolanaAddress, resolveSolanaName } from '../faucet/sns.js';
 
 const schema = z.object({
@@ -924,16 +924,19 @@ When debugging logs, focus on likely cause, safest fix, and next command to run.
         max_tokens: overrides.max_tokens || 700,
         temperature: overrides.temperature ?? 0.3,
         messages: overrides.messages,
+        // A human asked for this one, so bypass the pause — the attempt is
+        // also how we find out the underlying problem is fixed.
+        force: true,
       });
       return replyLong(message, reply);
     } catch (err) {
-      console.error('[WATCHDOG][CLAUDE]', err);
+      console.error(`[WATCHDOG][CLAUDE] ${err?.claudeSummary || err?.message || err}`);
+      // claudeSummary already says what to do (top up, fix the key, fix the
+      // model), so surface it instead of sending moderators to the console.
+      if (err?.claudeSummary) return message.reply(`Claude failed: ${err.claudeSummary}`);
       const status = err?.status ? ` status=${err.status}` : '';
-      const type = err?.error?.type || err?.type || err?.name || 'unknown_error';
-      const hint = String(err?.message || '').includes('model')
-        ? ' Hint: check `CLAUDE_MODEL`; try `claude-sonnet-4-5-20250929`.'
-        : '';
-      return message.reply(`Claude failed (${type}${status}). Check watchdog console logs for \`[WATCHDOG][CLAUDE]\`.${hint}`);
+      const type = err?.claudeCode || err?.error?.type || err?.type || err?.name || 'unknown_error';
+      return message.reply(`Claude failed (${type}${status}). Check watchdog console logs for \`[WATCHDOG][CLAUDE]\`.`);
     }
   }
 
@@ -1289,7 +1292,11 @@ When debugging logs, focus on likely cause, safest fix, and next command to run.
     const heuristic = explainFailureHeuristically(failureText);
     const lines = [heuristic];
 
-    if (isClaudeConfigured()) {
+    // isClaudeAvailable(), not isClaudeConfigured(): a configured-but-broken
+    // key (no credit, revoked, bad model) would otherwise be retried on every
+    // failure-looking bot message. The heuristic below is the fallback either
+    // way, so skipping costs nothing.
+    if (isClaudeAvailable()) {
       try {
         const reply = await askClaude([
           {
@@ -1310,7 +1317,10 @@ When debugging logs, focus on likely cause, safest fix, and next command to run.
         });
         if (reply) lines[0] = reply;
       } catch (error) {
-        console.error('[WATCHDOG][AUDIT][BOT-FAILURE][CLAUDE]', error);
+        // One line, not a stack trace: this fires per bot failure, and
+        // askClaude() has already logged the actionable detail once and parked
+        // itself if the cause is fatal.
+        console.error(`[WATCHDOG][AUDIT][BOT-FAILURE][CLAUDE] ${error?.claudeSummary || error?.message || error}`);
       }
     }
 
@@ -1554,8 +1564,17 @@ When debugging logs, focus on likely cause, safest fix, and next command to run.
 
     if (content === '!wd-ping' || content === '!watchdog-ping') {
       if (!canChat) return message.reply('Watchdog chat is limited to approved users, roles, or moderators.');
-      const model = process.env.CLAUDE_MODEL || 'claude-sonnet-4-5-20250929';
-      return message.reply(`Claude config: ${isClaudeConfigured() ? '✅ API key loaded' : '❌ missing API key'} | model: \`${model}\``);
+      const model = getClaudeModel();
+      const pause = getClaudePause();
+      const lines = [`Claude config: ${isClaudeConfigured() ? '✅ API key loaded' : '❌ missing API key'} | model: \`${model}\``];
+      if (pause) {
+        // A loaded key that can't actually be used reads as "✅" above, which
+        // is exactly how the empty-credit-balance outage looked healthy.
+        const mins = Math.max(1, Math.ceil((pause.until - Date.now()) / 60_000));
+        lines.push(`⏸️ Automatic Claude calls paused (${pause.code}) for ~${mins} min: ${pause.summary}`);
+        lines.push('`!wd-test` retries immediately and resumes automatic calls if it succeeds.');
+      }
+      return message.reply(lines.join('\n'));
     }
 
     if (content === '!wd-test' || content === '!watchdog-test') {
