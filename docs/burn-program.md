@@ -70,10 +70,35 @@ Both supplied transaction signatures were independently fetched via `getTransact
 - Mint total supply at that time: **987,799,895.13425** — matched the Transparency Center exactly.
 - Implied original supply (supply + verified confirmed burns): ~999,707,200.86 — consistent with a standard ~1B launch supply.
 
-**Refreshed 2026-08-01** (`getAccountInfo` on the mint, `getTokenAccountsByOwner` on the burn wallet, Solana mainnet via Alchemy RPC):
+**Refreshed 2026-08-01, immediately BEFORE that day's burn** (`getAccountInfo` on the mint, `getTokenAccountsByOwner` on the burn wallet, Solana mainnet via Alchemy RPC):
 - Burn wallet WinLEW balance: **57,424,510.334951** (ATA `3caeRiCfwEhwqR9AZsMpD9x3syMknqM5U5R3DB2xeEyP`). Up exactly **50,800,000** from the 2026-07-16 reading — tokens *staged* into the burn wallet, still part of total supply and not yet destroyed.
 - Mint total supply: **964,878,231.210253**. The **22,921,663.92** decrease since 2026-07-16 is the pump.fun BOOST buyback-and-burn resolved in §7 (`burn-2026-07-22-boost-01` … `-29`), which had been recorded in `src/mole/burnEvents.js` but not yet reflected in this figure or the Whitepaper's.
 - Implied original supply (supply + verified confirmed burns of 34,828,845.977231): **999,707,077.187484**. This holds to within **123.67 WinLEW** of the 2026-07-16 implied figure — accounted for by the documented ~96.54 BOOST sliver (§7) plus rounding in the earlier approximation. The ~1B launch-supply invariant survives the BOOST reconciliation intact, which is an independent check that the 29 recovered burns are neither double-counted nor invented.
+
+**Refreshed 2026-08-01, AFTER that day's burn and the restock transfer** (same methods):
+- Mint total supply: **950,000,000.000000** exactly (`950000000000000` base units). Down **14,878,231.210253** — see `burn-2026-08-01` in §6a.
+- Burn wallet WinLEW balance: **50,000,000.000000** exactly, all of it *staged* and none of it destroyed (see `transfer-2026-08-01-restock-burn-wallet` in §6a).
+- Implied original supply (supply + verified confirmed burns of 49,707,077.187484): **999,707,077.187484** — **unchanged to the last decimal** from the pre-burn figure above, exactly as it must be if the new burn was recorded at its true on-chain amount and nothing else moved. This invariant is the cheapest available check that the event log has not drifted from the chain.
+
+## 6a. August 1, 2026 — benchmark burn and restock
+
+Two transactions, seven minutes apart, verified the same way as every entry in §6: by fetching each transaction and reading its own parsed instruction data. **They are deliberately recorded with different statuses, and only the first counts toward Verified Progress.**
+
+**Event `burn-2026-08-01`** — [`2ixvHEKg…noPHcD1`](https://solscan.io/tx/2ixvHEKgdq71C41QKy6Fr4JNCeuh8Borsq2YLLUdLEG3VYg9Y5NTCa824oa7KiSu7EikQsfCk1wvU2q7AnoPHcD1)
+- Block time: 2026-08-01T06:53:15Z — the first burn executed *on* the August 1 benchmark date itself (the 2025 one landed 2025-08-02, the day after).
+- Instruction: `spl-token` `burn`, `amount: 14878231210253` base units = **14,878,231.210253 WinLEW**
+- Authority: the burn wallet `EX5nx…GaZ74`, burning from its own token account.
+- Status: `confirmed-burn` — a real `burn` instruction, so these tokens are permanently destroyed.
+- **Target landing verified, not assumed.** The amount was chosen to bring total supply to a round 950,000,000. A post-burn `getTokenSupply` returned exactly `950000000000000` base units, confirming it landed precisely rather than inferring it from arithmetic.
+
+**Event `transfer-2026-08-01-restock-burn-wallet`** — [`RumMGACZ…zK1G1o`](https://solscan.io/tx/RumMGACZzogcAsMhP4qwHzocC4qj6Puf2mmMP7zXNhiW2cnCsiR7XfdwNwf9Ce3ZUNQq2SXDnmpaNyAFZzK1G1o)
+- Block time: 2026-08-01T07:00:17Z (7 minutes after the burn).
+- Instruction: `spl-token` `transferChecked`, **exactly 50,000,000.000000 WinLEW**, from the project wallet `Winlew.sol` (`GFxz42bib…C7EhAp`) into the burn wallet.
+- Status: `transferred-to-burn-wallet` — **staged, NOT destroyed.** Per §4 this does not move Verified Progress; only a real `burn` instruction executed against it would.
+- The transaction also re-created the burn wallet's WinLEW associated token account (`3caeRiCf…2xeEyP`), because the burn had emptied and closed it. The ATA address is unchanged since ATA addresses are deterministically derived from owner + mint.
+- Stated intent: decide the next burn at the one-year anniversary.
+
+**Aggregation caveat.** `summarizeBurnEvents()`'s `stagedBaseUnits` now sums this 50M with the 2026-07-25 millerknoll 50M for a total of 100M, while the burn wallet actually holds 50,000,000 — because part of the earlier staged balance was destroyed by `burn-2026-08-01` and the remainder was moved out beforehand. This is not a defect in the figures but a reminder that **staged tokens are a live balance, not a running total of every transfer ever made.** It is exactly why the Burn Center and the governance proposal page both read `wallet.winlewBalance` rather than `summary.stagedDisplay` (see the implementation note in §4).
 
 ## 7. Unresolved historical gaps
 
@@ -99,13 +124,15 @@ Governance Module v1 (`/governance/`, `docs/governance-v1.md`) can host `burn-pr
 
 Modeled as `BURN_BENCHMARK` in `src/mole/burnEvents.js` — an **annual project benchmark**, explicitly not a scheduled transaction with a committed amount. The Burn Center's timeline renders it in a visually distinct "Planned / Benchmark" category, separate from "Completed" events, so it can never be mistaken for a guaranteed transaction.
 
+This framing is unchanged by the fact that **2026-08-01 is the first year a burn actually executed on the benchmark date** (§6a; the 2025 burn landed 2025-08-02, the day after). A benchmark that has been met twice running is still a benchmark, not a commitment — no amount or date is promised for any future year.
+
 ## 10. 100M long-term goal
 
-`BURN_TARGET_BASE_UNITS` in `src/mole/burnEvents.js` — 100,000,000 WinLEW. Progress is currently **34.8%** using only verified confirmed burns (34,828,845.977231 / 100,000,000), following the 2026-07-25 BOOST resolution (§7).
+`BURN_TARGET_BASE_UNITS` in `src/mole/burnEvents.js` — 100,000,000 WinLEW. Progress is currently **49.71%** using only verified confirmed burns (49,707,077.187484 / 100,000,000), following the 2026-08-01 benchmark burn (§6a). Remaining to target: 50,292,922.812516.
 
 ## 10a. Milestone: #1 holder voluntary transfer (2026-07-25)
 
-millerknoll, WinLEW's #1 holder, sent **50,000,000 WinLEW** to the burn wallet (`burn.winlew.sol`) on their own initiative — unprompted, unannounced, and unrelated to BOOST. Verified on-chain: a single clean `spl-token transferChecked` instruction for exactly 50,000,000.000000 WinLEW at 2026-07-25T06:05:02Z ([`4iBFXv2N…nCSfw4`](https://solscan.io/tx/4iBFXv2NJvy6ejznafRngZgyz3L5ZbY1kpnqHUVTY28JkeHKoKidM4og36jsLmEMdietLsnzfmkUA9EPk2nCSfw4)), landing in the burn wallet's own WinLEW token account. Recorded in `BURN_EVENTS` as `transfer-2026-07-25-holder-to-burn-wallet` with `status: TRANSFERRED_TO_BURN_WALLET` — per §4's transfer-vs-destruction distinction, this is staged, not yet destroyed, so it raises the live "awaiting burn" figure (now ~57.4M) but does **not** move the Verified Progress bar until an actual burn instruction executes on it.
+millerknoll, WinLEW's #1 holder, sent **50,000,000 WinLEW** to the burn wallet (`burn.winlew.sol`) on their own initiative — unprompted, unannounced, and unrelated to BOOST. Verified on-chain: a single clean `spl-token transferChecked` instruction for exactly 50,000,000.000000 WinLEW at 2026-07-25T06:05:02Z ([`4iBFXv2N…nCSfw4`](https://solscan.io/tx/4iBFXv2NJvy6ejznafRngZgyz3L5ZbY1kpnqHUVTY28JkeHKoKidM4og36jsLmEMdietLsnzfmkUA9EPk2nCSfw4)), landing in the burn wallet's own WinLEW token account. Recorded in `BURN_EVENTS` as `transfer-2026-07-25-holder-to-burn-wallet` with `status: TRANSFERRED_TO_BURN_WALLET` — per §4's transfer-vs-destruction distinction, this is staged, not yet destroyed, so it raised the live "awaiting burn" figure but did **not** move the Verified Progress bar on its own. **Subsequent history:** part of that staged balance was permanently destroyed by the 2026-08-01 benchmark burn (§6a) and the remainder was moved out beforehand, after which the project restocked the wallet to 50,000,000. The transfer above remains an accurate historical record of what millerknoll did; it is not a claim about the wallet's present balance.
 
 ## 11. Data sources
 

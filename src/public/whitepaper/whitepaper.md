@@ -41,7 +41,7 @@ This history now includes a new market milestone. On **July 22, 2026**, the veri
 | Network | Solana (SPL Token) |
 | Mint address | `DnrcdQVH7fdbmm4EyD7LjT9mNNozF5HuWMeKcpvjpump` |
 | Decimals | 6 |
-| Total supply | 964,878,231.210253 $WinLEW |
+| Total supply | 950,000,000 $WinLEW |
 | Mint authority | None (renounced — no further tokens can ever be minted) |
 | Freeze authority | None |
 
@@ -82,7 +82,9 @@ WinLEW's original tokenomics set aside a **10% burn allocation**, with a long-te
 - **Burn wallet address:** `EX5nxVKgRKaJVZLfDUinXie6HQ5GPhKwkZ419pRGaZ74` (`burn.winlew.sol`)
 - **Verify independently:** [Solscan](https://solscan.io/account/EX5nxVKgRKaJVZLfDUinXie6HQ5GPhKwkZ419pRGaZ74)
 
-**Two things are tracked separately, not collapsed into one number:** tokens currently *held* in the burn wallet (**~57.42M** as of August 1, 2026 — still part of total supply, not yet destroyed) versus tokens *independently verified as permanently destroyed* via Solana's actual token `burn` instruction (**~34.83M** confirmed across 31 verified transactions, each checked directly against its own on-chain instruction data — not assumed from "sent to the burn wallet"). See the [Burn Center](/burn/) for the full breakdown, verified transaction links, and progress toward the 100M target.
+**Two things are tracked separately, not collapsed into one number:** tokens currently *held* in the burn wallet (**50,000,000** as of August 1, 2026 — still part of total supply, not yet destroyed) versus tokens *independently verified as permanently destroyed* via Solana's actual token `burn` instruction (**~49.71M** confirmed across 32 verified transactions, each checked directly against its own on-chain instruction data — not assumed from "sent to the burn wallet"). See the [Burn Center](/burn/) for the full breakdown, verified transaction links, and progress toward the 100M target.
+
+On **August 1, 2026**, the project executed a burn of **14,878,231.210253 $WinLEW** ([`2ixvHEKg…noPHcD1`](https://solscan.io/tx/2ixvHEKgdq71C41QKy6Fr4JNCeuh8Borsq2YLLUdLEG3VYg9Y5NTCa824oa7KiSu7EikQsfCk1wvU2q7AnoPHcD1)) — an amount chosen to bring total supply to a round **950,000,000**, confirmed by reading the mint's supply after the fact rather than assuming it. That burn brings verified lifetime destruction to **~49.71M**, just under half the 100M long-term target. The 50,000,000 subsequently returned to the burn wallet is **staged, not destroyed**, and the project's stated intent is to decide the next burn at the one-year anniversary.
 
 These figures change over time as more tokens are burned. The Burn Center reads the burn wallet's balance live from Solana on every request, so the "awaiting burn" number is never a stale snapshot. The verified-destroyed total is deliberately different: it comes from a curated log in which every entry was individually confirmed to be a real on-chain `burn` instruction, because proving destruction requires checking a specific transaction — not inferring it from a balance going down.
 

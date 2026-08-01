@@ -199,7 +199,7 @@
     <tr><td>Network</td><td>Solana (SPL Token)</td></tr>
     <tr><td>Mint address</td><td><code>DnrcdQVH7fdbmm4EyD7LjT9mNNozF5HuWMeKcpvjpump</code></td></tr>
     <tr><td>Decimals</td><td>6</td></tr>
-    <tr><td>Total supply</td><td>964,878,231.210253 $WinLEW</td></tr>
+    <tr><td>Total supply</td><td>950,000,000 $WinLEW</td></tr>
     <tr><td>Mint authority</td><td>None (renounced — no further tokens can ever be minted)</td></tr>
     <tr><td>Freeze authority</td><td>None</td></tr>
   </table></div>
@@ -239,7 +239,8 @@
     <li><strong>Burn wallet address:</strong> <code>EX5nxVKgRKaJVZLfDUinXie6HQ5GPhKwkZ419pRGaZ74</code> (<code>burn.winlew.sol</code>)</li>
     <li><strong>Verify independently:</strong> <a href="https://solscan.io/account/EX5nxVKgRKaJVZLfDUinXie6HQ5GPhKwkZ419pRGaZ74" target="_blank" rel="noreferrer noopener">Solscan ↗</a></li>
   </ul>
-  <p><strong>Two things are tracked separately, not collapsed into one number:</strong> tokens currently <em>held</em> in the burn wallet (<strong>~57.42M</strong> as of August 1, 2026 — still part of total supply, not yet destroyed) versus tokens <em>independently verified as permanently destroyed</em> via Solana's actual token <code>burn</code> instruction (<strong>~34.83M</strong> confirmed across 31 verified transactions, each checked directly against its own on-chain instruction data — not assumed from "sent to the burn wallet"). See the <a href="/burn/">Burn Center</a> for the full breakdown, verified transaction links, and progress toward the 100M target.</p>
+  <p><strong>Two things are tracked separately, not collapsed into one number:</strong> tokens currently <em>held</em> in the burn wallet (<strong>50,000,000</strong> as of August 1, 2026 — still part of total supply, not yet destroyed) versus tokens <em>independently verified as permanently destroyed</em> via Solana's actual token <code>burn</code> instruction (<strong>~49.71M</strong> confirmed across 32 verified transactions, each checked directly against its own on-chain instruction data — not assumed from "sent to the burn wallet"). See the <a href="/burn/">Burn Center</a> for the full breakdown, verified transaction links, and progress toward the 100M target.</p>
+  <p>On <strong>August 1, 2026</strong>, the project executed a burn of <strong>14,878,231.210253 $WinLEW</strong> (<a href="https://solscan.io/tx/2ixvHEKgdq71C41QKy6Fr4JNCeuh8Borsq2YLLUdLEG3VYg9Y5NTCa824oa7KiSu7EikQsfCk1wvU2q7AnoPHcD1" target="_blank" rel="noreferrer noopener"><code>2ixvHEKg…noPHcD1</code></a>) — an amount chosen to bring total supply to a round <strong>950,000,000</strong>, confirmed by reading the mint's supply after the fact rather than assuming it. That burn brings verified lifetime destruction to <strong>~49.71M</strong>, just under half the 100M long-term target. The 50,000,000 subsequently returned to the burn wallet is <strong>staged, not destroyed</strong>, and the project's stated intent is to decide the next burn at the one-year anniversary.</p>
   <div class="status-note">These figures change over time as more tokens are burned. The Burn Center reads the burn wallet's balance live from Solana on every request, so the "awaiting burn" number is never a stale snapshot. The verified-destroyed total is deliberately different: it comes from a curated log in which every entry was individually confirmed to be a real on-chain <code>burn</code> instruction, because proving destruction requires checking a specific transaction — not inferring it from a balance going down.</div>
 </div>
 

@@ -513,6 +513,42 @@ export const BURN_EVENTS = [
     verifiedAtIso: "2026-07-25T00:00:00.000Z",
     explorerUrl: "https://solscan.io/tx/4iBFXv2NJvy6ejznafRngZgyz3L5ZbY1kpnqHUVTY28JkeHKoKidM4og36jsLmEMdietLsnzfmkUA9EPk2nCSfw4",
   },
+  {
+    // The first burn executed ON the August 1 benchmark date itself (the
+    // 2025 one landed 2025-08-02, the day after). Amount was chosen to
+    // land total supply on a round 950,000,000 — verified below, not
+    // assumed.
+    id: "burn-2026-08-01",
+    dateIso: "2026-08-01T06:53:15.000Z",
+    amountBaseUnits: "14878231210253",
+    signature: "2ixvHEKgdq71C41QKy6Fr4JNCeuh8Borsq2YLLUdLEG3VYg9Y5NTCa824oa7KiSu7EikQsfCk1wvU2q7AnoPHcD1",
+    sourceWallet: BURN_WALLET_ADDRESS,
+    destinationWallet: BURN_WALLET_ADDRESS,
+    status: BURN_EVENT_STATUSES.CONFIRMED_BURN,
+    eventType: "spl-token-burn-instruction",
+    notes: "August 1, 2026 benchmark burn — the first burn executed on the benchmark date itself rather than the day after. A single spl-token `burn` instruction for exactly 14,878,231.210253 WinLEW, authorized by the burn wallet against its own WinLEW token account. The amount was selected to bring the mint's total supply to a round 950,000,000: pre-burn supply read 964,878,231.210253, and a post-burn getTokenSupply returned exactly 950000000000000 base units, confirming the intended landing point rather than inferring it. Operationally the burn wallet's other holdings were moved out beforehand so the burn instruction acted on an isolated balance; 50,000,000 was then transferred back in (see transfer-2026-08-01-restock-burn-wallet), which re-created the wallet's token account at the same deterministic ATA address after the burn had emptied and closed it.",
+    evidenceSource: "Solana mainnet (Alchemy RPC), getTransaction jsonParsed instruction data plus a post-burn getTokenSupply cross-check, independently verified 2026-08-01",
+    verifiedAtIso: "2026-08-01T00:00:00.000Z",
+    explorerUrl: "https://solscan.io/tx/2ixvHEKgdq71C41QKy6Fr4JNCeuh8Borsq2YLLUdLEG3VYg9Y5NTCa824oa7KiSu7EikQsfCk1wvU2q7AnoPHcD1",
+  },
+  {
+    // Staged, NOT destroyed — same treatment as the millerknoll transfer
+    // above. This is the balance the project intends to decide on at the
+    // one-year anniversary; it moves the Verified Progress bar only if
+    // and when a real burn instruction is executed against it.
+    id: "transfer-2026-08-01-restock-burn-wallet",
+    dateIso: "2026-08-01T07:00:17.000Z",
+    amountBaseUnits: "50000000000000",
+    signature: "RumMGACZzogcAsMhP4qwHzocC4qj6Puf2mmMP7zXNhiW2cnCsiR7XfdwNwf9Ce3ZUNQq2SXDnmpaNyAFZzK1G1o",
+    sourceWallet: "GFxz42bib3o6kxmPgK95fMtBxRk16yaTvt5UBwC7EhAp",
+    destinationWallet: BURN_WALLET_ADDRESS,
+    status: BURN_EVENT_STATUSES.TRANSFERRED_TO_BURN_WALLET,
+    eventType: "project-restock-transfer",
+    notes: "Seven minutes after the August 1, 2026 burn, the project wallet (Winlew.sol, GFxz42bib3o6kxmPgK95fMtBxRk16yaTvt5UBwC7EhAp) sent exactly 50,000,000.000000 WinLEW back into the burn wallet, restocking it after the burn had emptied it. A single spl-token `transferChecked` instruction, which also re-created the burn wallet's WinLEW associated token account (3caeRiCfwEhwqR9AZsMpD9x3syMknqM5U5R3DB2xeEyP) since the burn had closed it. This is STAGED, NOT DESTROYED: it raises the burn wallet's live \"awaiting burn\" balance to 50,000,000 but does not count toward Verified Progress. The project's stated intent is to decide the next burn at the one-year anniversary. NOTE ON AGGREGATION: summarizeBurnEvents()'s stagedBaseUnits now sums this 50M together with the 2026-07-25 millerknoll 50M, giving 100M — but the burn wallet actually holds 50,000,000, because part of the earlier staged balance was destroyed by burn-2026-08-01 and the remainder was moved out. Staged tokens are a live balance, not a running total of every transfer ever made; this is exactly why both the Burn Center and the governance proposal page read wallet.winlewBalance rather than summary.stagedDisplay (see docs/burn-program.md §4).",
+    evidenceSource: "Solana mainnet (Alchemy RPC), getTransaction jsonParsed instruction data plus a getTokenAccountsByOwner balance cross-check, independently verified 2026-08-01",
+    verifiedAtIso: "2026-08-01T00:00:00.000Z",
+    explorerUrl: "https://solscan.io/tx/RumMGACZzogcAsMhP4qwHzocC4qj6Puf2mmMP7zXNhiW2cnCsiR7XfdwNwf9Ce3ZUNQq2SXDnmpaNyAFZzK1G1o",
+  },
 ];
 
 /**

@@ -86,10 +86,30 @@ describe('burnEvents: summarizeBurnEvents', () => {
   test('the real seeded BURN_EVENTS sum to the independently-verified on-chain total', () => {
     // 2 original 2025 burns + 29 BOOST TWAP burns (2026-07-22, promoted from
     // PENDING_VERIFICATION once independently located and verified — see
-    // docs/burn-program.md §7).
+    // docs/burn-program.md §7) + the 2026-08-01 benchmark burn (§6a).
+    //
+    // This total is cross-checkable against the chain without trusting this
+    // file: mint supply (950,000,000 after 2026-08-01) plus this figure equals
+    // 999,707,077.187484, the implied ~1B launch supply. If someone adds a
+    // fabricated or double-counted event, that invariant breaks.
     const summary = summarizeBurnEvents();
-    assert.equal(summary.confirmedBurnedBaseUnits, '34828845977231');
-    assert.equal(summary.confirmedEventCount, 31);
+    assert.equal(summary.confirmedBurnedBaseUnits, '49707077187484');
+    assert.equal(summary.confirmedEventCount, 32);
+  });
+
+  test('the 2026-08-01 restock transfer is staged, never counted as destroyed', () => {
+    // Regression guard for §4's core distinction: 50M was sent back into the
+    // burn wallet right after the benchmark burn. It must never reach the
+    // confirmed-burn total just because it landed in the burn wallet.
+    const restock = BURN_EVENTS.find((e) => e.id === 'transfer-2026-08-01-restock-burn-wallet');
+    assert.ok(restock, 'the 2026-08-01 restock transfer should be recorded');
+    assert.equal(restock.status, BURN_EVENT_STATUSES.TRANSFERRED_TO_BURN_WALLET);
+    assert.equal(restock.amountBaseUnits, '50000000000000');
+
+    const burn = BURN_EVENTS.find((e) => e.id === 'burn-2026-08-01');
+    assert.ok(burn, 'the 2026-08-01 benchmark burn should be recorded');
+    assert.equal(burn.status, BURN_EVENT_STATUSES.CONFIRMED_BURN);
+    assert.equal(burn.amountBaseUnits, '14878231210253');
   });
 
   test('default parameter uses the real seeded BURN_EVENTS when called with no arguments', () => {
@@ -123,10 +143,10 @@ describe('burnEvents: computeBurnProgress', () => {
     assert.equal(progress.percentOfTarget, 33.3);
   });
 
-  test('the real seeded total against the real 100M target is 34.8%', () => {
-    const progress = computeBurnProgress('34828845977231', BURN_TARGET_BASE_UNITS);
-    assert.equal(progress.percentOfTarget, 34.8);
-    assert.equal(progress.remainingBaseUnits, '65171154022769');
+  test('the real seeded total against the real 100M target is 49.7%', () => {
+    const progress = computeBurnProgress('49707077187484', BURN_TARGET_BASE_UNITS);
+    assert.equal(progress.percentOfTarget, 49.7);
+    assert.equal(progress.remainingBaseUnits, '50292922812516');
   });
 
   test('a non-positive target never divides by zero or throws', () => {
