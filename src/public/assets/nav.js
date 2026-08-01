@@ -1231,8 +1231,16 @@
     if (!StatusBar) return;
     // Content draws edge-to-edge; CSS safe-area padding (nav.css) keeps it
     // clear of the notch/status bar instead of the OS pushing the WebView
-    // down — the more robust approach across Android's forced edge-to-edge
-    // rollout and iOS notch/Dynamic Island devices alike.
+    // down. That works on iOS, where WKWebView reports real
+    // env(safe-area-inset-*) values for the notch/Dynamic Island and home
+    // indicator. It does NOT carry Android on its own: Android's WebView only
+    // reports a safe area for a physical display cutout, never for the status
+    // or navigation bars, so on a phone without a notch every env() here is
+    // 0px. Since the wrapper targets SDK 35 (forced edge-to-edge), Android
+    // insets are applied natively instead, in
+    // mobile/android/app/src/main/java/co/winlew/app/MainActivity.java. The
+    // two don't stack: once the WebView is padded clear of the cutout, the
+    // value WebView reports drops to 0.
     StatusBar.setOverlaysWebView({ overlay: true }).catch(() => {});
     StatusBar.setStyle({ style: 'DARK' }).catch(() => {}); // light icons/text — WinLEW is a dark theme
   }

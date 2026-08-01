@@ -439,9 +439,13 @@ body.navMenuLock{overflow:hidden}
 
 /* ── WinLEW mobile app native bridge (Version 2.4 Mobile Beta) ────────────
    Safe-area padding is inert (env() resolves to 0px) unless a page's
-   viewport meta tag includes viewport-fit=cover, which is only added to
-   the primary mobile-beta journey pages — everywhere else this is a
-   harmless no-op. See src/public/assets/nav.js and docs/mobile-beta.md. */
+   viewport meta tag includes viewport-fit=cover — as of 2026-08-01 that's
+   every page under src/public/ except the three /geoagora/ pre-launch
+   stubs. These values do real work on iOS; on Android they stay 0px except
+   over a display cutout, because Android's WebView never reports the status
+   or navigation bar as a safe area — the native wrapper pads for those
+   itself (MainActivity.java). See src/public/assets/nav.js and
+   docs/mobile-beta.md. */
 .nav{padding-top:env(safe-area-inset-top, 0px)}
 body{padding-bottom:env(safe-area-inset-bottom, 0px)}
 

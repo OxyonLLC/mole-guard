@@ -1,5 +1,19 @@
 apply plugin: 'com.android.application'
 
+// The app version comes from mobile/package.json, which is the wrapper's own
+// version — deliberately not the site's version in the root package.json, since
+// the shell ships on its own cadence while winlew.co updates without a new APK.
+// Capacitor's generated default was a hardcoded 1 / "1.0" and had already drifted
+// away from package.json. Bump mobile/package.json and both values follow; Play
+// rejects an upload whose versionCode isn't higher than the last one.
+def mobilePackageJson = new groovy.json.JsonSlurper().parseText(file('../../package.json').text)
+def semver = (mobilePackageJson.version =~ /^(\d+)\.(\d+)\.(\d+)/)
+if (!semver) {
+    throw new GradleException("mobile/package.json version '${mobilePackageJson.version}' is not a MAJOR.MINOR.PATCH version")
+}
+def appVersionName = mobilePackageJson.version
+def appVersionCode = semver[0][1].toInteger() * 10000 + semver[0][2].toInteger() * 100 + semver[0][3].toInteger()
+
 android {
     namespace "co.winlew.app"
     compileSdk rootProject.ext.compileSdkVersion
@@ -7,8 +21,8 @@ android {
         applicationId "co.winlew.app"
         minSdkVersion rootProject.ext.minSdkVersion
         targetSdkVersion rootProject.ext.targetSdkVersion
-        versionCode 1
-        versionName "1.0"
+        versionCode appVersionCode
+        versionName appVersionName
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
         aaptOptions {
              // Files and dirs to omit from the packaged assets dir, modified to accommodate modern web apps.

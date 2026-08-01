@@ -1,11 +1,22 @@
+// These values are read by :app AND by every Capacitor plugin module under
+// mobile/node_modules/@capacitor/*/android — each one falls back to its own
+// Capacitor-6 default (compile/target 34) only when rootProject.ext is unset,
+// so bumping here bumps the whole build in one place.
 ext {
     minSdkVersion = 22
-    compileSdkVersion = 34
-    targetSdkVersion = 34
+    // 35 = Android 15. Google Play requires new uploads to target 35, and
+    // targeting it also opts the app into forced edge-to-edge — the system no
+    // longer insets the window for the status/navigation bars, and
+    // android:statusBarColor / navigationBarColor become no-ops. MainActivity
+    // applies those insets itself; see the comment there before changing this.
+    // Requires Android Gradle plugin >= 8.6 (root build.gradle) and platform
+    // android-35 + build-tools 35.0.0 in the SDK.
+    compileSdkVersion = 35
+    targetSdkVersion = 35
     androidxActivityVersion = '1.8.0'
     androidxAppCompatVersion = '1.6.1'
     androidxCoordinatorLayoutVersion = '1.2.0'
-    androidxCoreVersion = '1.12.0'
+    androidxCoreVersion = '1.13.1'
     androidxFragmentVersion = '1.6.2'
     coreSplashScreenVersion = '1.0.1'
     androidxWebkitVersion = '1.9.0'

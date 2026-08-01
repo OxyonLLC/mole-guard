@@ -25,7 +25,7 @@ The mobile app is a **native wrapper around the live winlew.co website** — not
 
 ## Supported platforms
 
-- **Android**: fully built and validated this sprint (see Validation below) — a real, installable debug APK exists at `mobile/android/app/build/outputs/apk/debug/app-debug.apk`, built via the project's own Gradle wrapper against the Android SDK (platforms 33–35, build-tools 35.0.0) already present in this environment.
+- **Android**: fully built and validated this sprint (see Validation below) — a real, installable debug APK exists at `mobile/android/app/build/outputs/apk/debug/app-debug.apk`, built via the project's own Gradle wrapper against the Android SDK (platforms 33–35, build-tools 35.0.0) already present in this environment. It targets API 35, which Google Play now requires — see "Android SDK levels and toolchain".
 - **iOS**: project structurally scaffolded (`mobile/ios/`, a real Xcode project with `co.winlew.app` bundle id, generated app icons/splash screens) but **not built or run** — this environment has no macOS/Xcode/CocoaPods, so `pod install` and any Xcode build step were skipped by Capacitor's own tooling. Reported as **Blocked**, not passed. See "iOS build instructions" for what a macOS machine needs to do next.
 
 ## Supported features
@@ -36,7 +36,7 @@ Every feature already on `winlew.co` is reachable identically inside the wrapper
 
 Capacitor auto-injects a `window.Capacitor` global into any page it renders — including this remote one — so the bridge is plain JS with **no build step, no bundler, no import**. Every line is gated behind `window.Capacitor.isNativePlatform()`, which is only `true` inside the native wrapper; on a normal desktop/mobile browser visit this code never executes (verified — see Validation).
 
-- **Safe-area / status bar**: `StatusBar.setOverlaysWebView({overlay:true})` + CSS `env(safe-area-inset-*)` padding (`.nav{padding-top:...}`, `body{padding-bottom:...}`, `nav.css`) rather than letting the OS push content down — the more robust approach across Android's forced edge-to-edge rollout and iOS notch/Dynamic Island devices. `viewport-fit=cover` was added to the primary journey pages' viewport meta tag (Home, Verify, Dashboard, Quiz, Faucet, Mole Hub, Partners, Burn, Transparency, Whitepaper) so `env()` actually resolves instead of defaulting to 0 — inert everywhere else.
+- **Safe-area / status bar**: `StatusBar.setOverlaysWebView({overlay:true})` + CSS `env(safe-area-inset-*)` padding (`.nav{padding-top:...}`, `body{padding-bottom:...}`, `nav.css`) rather than letting the OS push content down. `viewport-fit=cover` is on the viewport meta tag of **every** page under `src/public/` so `env()` actually resolves instead of defaulting to 0. **This covers iOS only.** WKWebView reports real inset values for the notch/Dynamic Island and home indicator; Android's WebView only ever reports a safe area for a physical *display cutout* and never for the status or navigation bars, so on Android these values are 0px on any phone without a notch. Android's insets are handled natively instead — see "Edge-to-edge on Android 15" below. It started as the primary journey pages only (Home, Verify, Dashboard, Quiz, Faucet, Mole Hub, Partners, Burn, Transparency, Whitepaper); 2026-08-01 swept the remaining 43 — including real nav destinations that had been missed (Contribute, Leaderboards, Profile, Sponsors, Community, Policies, Discord Bots and its terms/privacy set, Health, Wallet, Modules, Mole Link, WinLEW Forge). Without it the bridge's safe-area padding silently computes to 0 on that page. The attribute is inert in a normal browser, so new pages should just include it by default. The only exclusions are the three pre-launch `/geoagora/` holding stubs (~800-byte redirect pages, not in nav).
 - **Android back button**: closes an open nav menu first, then falls back to `history.back()`, then `App.exitApp()` only when there's nowhere left to go.
 - **External-link handling**: any link whose origin differs from `winlew.co` (Discord, X, Solscan, DexScreener, RugCheck, GeckoTerminal, wallet universal links like `phantom.app`/`solflare.com`) opens via `@capacitor/browser`'s `Browser.open()` (a Custom Tab / SFSafariViewController) instead of navigating the app's own WebView away — this is also what lets the OS resolve a wallet's universal link into the actual wallet app when one is installed.
 - **Deep-link return (`appUrlOpen`)**: registered and live, but nothing in this beta triggers it yet — see "Known limitations."
@@ -58,6 +58,67 @@ The existing wallet-connect flow (`src/public/assets/wallet-auth.js`) is unchang
 ## Permissions
 
 The built Android app requests exactly one permission: `android.permission.INTERNET` (plus the standard Android-13+ auto-added `co.winlew.app.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION`, not a runtime-dangerous permission). No location, contacts, microphone, camera, or broad file access — verified via `aapt dump badging` against the built APK.
+
+## Android SDK levels and toolchain
+
+| Setting | Value | Where |
+|---|---|---|
+| `minSdkVersion` | 22 (Android 5.1) | `mobile/android/variables.gradle` |
+| `compileSdkVersion` | 35 (Android 15) | same |
+| `targetSdkVersion` | 35 (Android 15) | same |
+| Android Gradle plugin | 8.10.1 | `mobile/android/build.gradle` |
+| Gradle | 8.13 | `mobile/android/gradle/wrapper/gradle-wrapper.properties` |
+| JDK | 17 | Capacitor's generated `sourceCompatibility`/`targetCompatibility` |
+
+Capacitor 6 generates 34/34 with AGP 8.2.1, which is below Google Play's current
+floor — **Play rejects new uploads that don't target API 35**, so 34 was a hard
+blocker for any store submission regardless of how the app behaved. AGP 8.2.1
+refuses to build against `compileSdk 35` at all (8.6 is the first release that
+accepts it), so the plugin and the Gradle wrapper had to move with it. The
+Capacitor plugin modules under `mobile/node_modules/@capacitor/*/android` pin
+AGP 8.2.1 in their own `buildscript` blocks; that's ignored — the root
+classpath wins — and they compile against 35 unmodified, because each one reads
+`compileSdkVersion`/`targetSdkVersion` from `rootProject.ext` (the values in
+`variables.gradle`) and only falls back to its own 34 default when unset.
+`androidx.core` moved 1.12.0 → 1.13.1 at the same time, the first release built
+with Android 15 in mind.
+
+### Edge-to-edge on Android 15
+
+This is the one behavioural change targeting 35 forces, and it needed real code
+rather than a version bump. Up to targetSdk 34 the system inset the window for
+the status and navigation bars. Targeting 35 stops doing that: the window is
+laid out edge-to-edge, and `android:statusBarColor`/`navigationBarColor` become
+no-ops. Left alone, winlew.co's header would render underneath the clock and the
+gesture bar would sit on top of the page footer.
+
+The site's CSS `env(safe-area-inset-*)` padding does **not** rescue this on
+Android, for the reason given under "Native bridge" above — the WebView reports
+0px for the system bars. So `mobile/android/app/src/main/java/co/winlew/app/MainActivity.java`
+(previously an empty `BridgeActivity`) now applies `systemBars() | displayCutout()`
+insets as padding on the content view, and paints that view with
+`@color/winlewSystemBars` (`#130b08`, the site's own page background) so the bar
+strips read as part of the app instead of exposing the splash drawable behind
+them. Keep that colour in step with the `wl-bg` token in
+`src/public/assets/nav.css`.
+
+Deliberate choices worth knowing:
+
+- **No `android:windowOptOutEdgeToEdgeEnforcement`.** That manifest flag would
+  restore the old behaviour with one line, but it's temporary — ignored from
+  Android 16 — so it only moves the same work to a later release.
+- **IME insets are not folded into the padding.** The window still pans for the
+  keyboard exactly as it did before; adding `Type.ime()` here would move the
+  content twice.
+- **The iOS CSS path is untouched and still correct**, and the two don't stack:
+  once the WebView is padded clear of a cutout, the inset the WebView itself
+  reports drops to 0.
+
+**Not yet verified on a physical device or emulator** — this environment has
+neither. The APK builds clean, lint reports no errors, and the inset wiring is
+confirmed present in the shipped bytecode, but how the bars actually look on an
+Android 15 handset is unconfirmed. That is the first thing to check on real
+hardware.
 
 ## Android build instructions
 
@@ -87,6 +148,15 @@ xcodebuild -workspace App.xcworkspace -scheme App -configuration Debug -destinat
 
 `mobile/capacitor.config.json`'s `server.url` is the single place that decides what the app loads. It currently points at production (`https://winlew.co`). To point a local build at a staging/dev server instead, change that one value and re-run `npx cap sync`.
 
+## App versioning
+
+`mobile/package.json`'s `version` is the single source of truth for the **wrapper's** version. This is deliberately *not* the root `package.json` site version (`3.3.4` etc.) — the shell ships on its own cadence, and winlew.co updates reach users without a new APK, so tying the two together would inflate the app version on releases that never produced a build.
+
+- **Android** derives both values at configure time in `mobile/android/app/build.gradle`: `versionName` is the raw string, `versionCode` is `major*10000 + minor*100 + patch` (so `0.1.0` → `100`). A non-semver value fails the build with a clear message rather than shipping a wrong number. Capacitor's generated default was a hardcoded `versionCode 1` / `versionName "1.0"`, which had already drifted from `package.json`.
+- **iOS** can't read `package.json` without an Xcode run-script phase, which can't be verified in this environment — so `MARKETING_VERSION` / `CURRENT_PROJECT_VERSION` in `mobile/ios/App/App.xcodeproj/project.pbxproj` are set to the matching values by hand (`0.1.0` / `100`). **Bumping `mobile/package.json` requires updating those two settings too** (each appears twice, Debug and Release).
+
+Google Play rejects an upload whose `versionCode` is not higher than the previous one, so bump `mobile/package.json` before every store build.
+
 ## Signing requirements
 
 No signing keys, keystores, or provisioning profiles are committed — `mobile/.gitignore` and `mobile/android/.gitignore` explicitly exclude `*.jks`, `*.keystore`, `*.p12`, `*.mobileprovision`, and related files. The debug build above is signed with Android's auto-generated debug key (never for distribution). Producing a release build requires generating a real upload keystore (`keytool -genkeypair ...`) and a real Apple signing certificate/provisioning profile locally — neither exists in this repository and neither was created this sprint.
@@ -104,9 +174,10 @@ Nothing was published to either store. `npx cap add`/`sync`/`build` never touch 
 
 1. **Wallet-connect session hand-off inside the native wrapper is incomplete** (see "Mobile wallet experience" above) — the biggest real gap in this beta.
 2. **No offline bundle / custom offline screen.** If the device has no network on launch, the native WebView shows its own default "can't connect" error page (real, visible — not a silent failure) rather than a branded WinLEW offline screen. Building a custom native offline screen requires writing platform-specific (Kotlin/Swift) code beyond a JS bridge, deferred.
-3. **iOS is unbuilt and unverified** in this environment — structurally complete, not validated. Needs a real macOS machine to confirm it actually compiles and runs.
-4. **Generated icon/splash assets are large** (~90 MB across both platforms' density sets) — normal for a two-platform Capacitor app with full icon/splash coverage, but worth knowing before cloning this repo on a constrained connection.
-5. **No app-store listing work** (screenshots, descriptions, privacy-nutrition labels) — out of scope for a beta.
+3. **iOS is unbuilt and unverified** in this environment — structurally complete, not validated. Needs a real macOS machine to confirm it actually compiles and runs. iOS still targets the SDK Xcode picks; the API 35 work above is Android-only.
+4. **Android 15 edge-to-edge is unverified on real hardware** — it builds and lints clean, but no device or emulator here could confirm how the status/navigation bar strips actually render (see "Edge-to-edge on Android 15").
+5. **Generated icon/splash assets are large** (~90 MB across both platforms' density sets) — normal for a two-platform Capacitor app with full icon/splash coverage, but worth knowing before cloning this repo on a constrained connection.
+6. **No app-store listing work** (screenshots, descriptions, privacy-nutrition labels) — out of scope for a beta.
 
 ## Security boundaries
 
