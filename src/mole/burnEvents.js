@@ -89,6 +89,46 @@ export const BURN_EVENTS = [
     explorerUrl: "https://solscan.io/tx/2KmuXS7CWQskiU6MxyuwfhYfjvyfckQ47u9obQeLpLRWUz4t2eXZwMeU24gNoFp4P4KZDH43FGikhwdWfGspkoNY",
   },
   {
+    // A BUY-AND-BURN action, not a donation: the project bought these off
+    // the open market specifically to remove them from circulation. The buy
+    // is this event; the destruction came later, via a separate burn
+    // instruction, and only a real burn ever counts as destroyed.
+    id: "buy-and-burn-2026-01-06-market-buy",
+    dateIso: "2026-01-06T04:01:04.000Z",
+    amountBaseUnits: "2624510334951",
+    signature: "2Ziq7etjuG1SeMo7FWZ4kns1FckqXVU4Ru4srb99xT3jUJiwqR99AcuTaEShyarmq9kN8UWEcRmtLuTUGroNrUkE",
+    sourceWallet: "H3HoYtV5tg6a2UZqSJhnCidgWcwX4h3KdNewfJMLMgfg",
+    destinationWallet: BURN_WALLET_ADDRESS,
+    status: BURN_EVENT_STATUSES.TRANSFERRED_TO_BURN_WALLET,
+    eventType: "buy-and-burn-market-buy",
+    notes: "BUY-AND-BURN — the acquisition half. On 2026-01-06 the project bought 2,624,510.334951 WinLEW off the open market directly into the burn wallet, for the express purpose of removing it from circulation. Verified as a self-executed buy rather than a donation: the burn wallet itself (EX5nxVKgRKaJVZLfDUinXie6HQ5GPhKwkZ419pRGaZ74) is the fee payer and signer, and the transaction runs against pump.fun's bonding-curve program (6EF8rrecthR5Dkzon8Nwu78hRvfCKubJ14M5uBEwF6P, plus the pfeeUxB6jkeY1Hxd7CsFCAjcbHA9rWtchMGdZ6VojVZ fee program), so the tokens arrive FROM the bonding-curve account H3HoYtV5tg6a2UZqSJhnCidgWcwX4h3KdNewfJMLMgfg and not from any holder's wallet. CRITICAL: buying tokens is not destroying them. Purchased supply sits in the burn wallet exactly like a donation does — still part of total supply, still moveable — until a real spl-token burn instruction executes against it. That is why this is TRANSFERRED_TO_BURN_WALLET and not CONFIRMED_BURN, and why the buy-and-burn is only half-complete at this event; the destruction came later and is counted only through its own burn transaction (the 2026-08-01 benchmark burn consumed part of this balance). Recording the buy separately from the burn is deliberate — collapsing them would let a purchase masquerade as a destruction. Seeded 2026-08-01 while reconciling the wallet's full pre-2026-07-16 history; together with FreeCryptoA's 4,000,000 (2026-05-30) it exactly accounts for the 6,624,510.334951 balance read on 2026-07-16, which earlier drafts of the docs wrongly described as having no recorded origin.",
+    evidenceSource: "Solana mainnet (Alchemy RPC), getTransaction jsonParsed instruction data and fee-payer inspection, independently verified 2026-08-01",
+    verifiedAtIso: "2026-08-01T00:00:00.000Z",
+    explorerUrl: "https://solscan.io/tx/2Ziq7etjuG1SeMo7FWZ4kns1FckqXVU4Ru4srb99xT3jUJiwqR99AcuTaEShyarmq9kN8UWEcRmtLuTUGroNrUkE",
+  },
+  {
+    // A genuine unprompted third-party donation, like millerknoll's later
+    // 50M — attribution confirmed by the project owner 2026-08-01.
+    //
+    // STANDING ATTRIBUTION RULE (owner-supplied, 2026-08-01): ANY transfer
+    // into burn.winlew.sol from 64SpqFh68V3Yn5qa43Hfc8esnQhj3LHi2kJs7umR3kTp
+    // is FreeCryptoA. Credit future ones to them without re-asking. As of
+    // 2026-08-01 a full scan of the burn wallet's token-account history found
+    // exactly one such transfer — this entry.
+    id: "transfer-2026-05-30-freecryptoa-donation",
+    dateIso: "2026-05-30T14:31:09.000Z",
+    amountBaseUnits: "4000000000000",
+    signature: "2xrrhuvRHaUqeEevgHiREAEmmhxFFZQiXYHP8kbHueBMtBWG5h5QGSNqru1cmyYuVXhGG3YKEK9MALEzhJXi62ec",
+    sourceWallet: "64SpqFh68V3Yn5qa43Hfc8esnQhj3LHi2kJs7umR3kTp",
+    destinationWallet: BURN_WALLET_ADDRESS,
+    status: BURN_EVENT_STATUSES.TRANSFERRED_TO_BURN_WALLET,
+    eventType: "holder-voluntary-transfer",
+    notes: "FreeCryptoA (known on X) sent 4,000,000.000000 WinLEW to the burn wallet on 2026-05-30 from 64SpqFh68V3Yn5qa43Hfc8esnQhj3LHi2kJs7umR3kTp — a single clean spl-token transfer, signed by that wallet itself, with no swap or program interaction involved beyond ComputeBudget. This is the only genuine outside donation among the inflows making up the 6,624,510.334951 pre-2026-07-16 balance; the other component (2,624,510.334951 on 2026-01-06) was the project's own market buy, not a gift. Attribution to FreeCryptoA was supplied by the project owner and confirmed against this specific transfer on 2026-08-01 before being recorded — the chain proves the amount, wallet, and timing, not the human identity behind the address, and this ledger does not claim otherwise. STAGED, NOT DESTROYED: it does not move Verified Progress until a real burn instruction is executed. Chronologically the second-largest voluntary contribution to the burn wallet, after millerknoll's 50,000,000 (see transfer-2026-07-25-holder-to-burn-wallet).",
+    evidenceSource: "Solana mainnet (Alchemy RPC), getTransaction jsonParsed instruction data, independently verified 2026-08-01; donor identity attributed by the project owner, not derived from chain data",
+    verifiedAtIso: "2026-08-01T00:00:00.000Z",
+    explorerUrl: "https://solscan.io/tx/2xrrhuvRHaUqeEevgHiREAEmmhxFFZQiXYHP8kbHueBMtBWG5h5QGSNqru1cmyYuVXhGG3YKEK9MALEzhJXi62ec",
+  },
+  {
     id: "burn-2026-07-22-boost-01",
     dateIso: "2026-07-22T15:59:27Z",
     amountBaseUnits: "974976809770",
@@ -495,6 +535,23 @@ export const BURN_EVENTS = [
     explorerUrl: "https://solscan.io/tx/2oATPnGf1xLk7wRKCqkt6nFVnkWzfg7vCLmHDsTQUn5WZH4CYiLrcSRLRJJ9PAbEhGo7DNstwrsT67ACmKijHztu",
   },
   {
+    // Recorded for completeness rather than because it is a milestone: this
+    // is a routine Contribute-flow transfer, seeded so the staged ledger
+    // stops silently omitting a known inflow. It is NOT a burn.
+    id: "transfer-2026-07-25-contribute-flow-test",
+    dateIso: "2026-07-25T05:57:28.000Z",
+    amountBaseUnits: "800000000000",
+    signature: "KSuN7BPB5iarpH3yDPjRn4HD2UrfYFdVv1amDqVATT1tzJVf1HB3HCWw2VjTcTGx98e9FsGUF4Fr1fU7K3kShJt",
+    sourceWallet: "GFxz42bib3o6kxmPgK95fMtBxRk16yaTvt5UBwC7EhAp",
+    destinationWallet: BURN_WALLET_ADDRESS,
+    status: BURN_EVENT_STATUSES.TRANSFERRED_TO_BURN_WALLET,
+    eventType: "contribution-flow-transfer",
+    notes: "800,000.000000 WinLEW sent from the project wallet (Winlew.sol, GFxz42bib3o6kxmPgK95fMtBxRk16yaTvt5UBwC7EhAp) into the burn wallet at 2026-07-25T05:57:28Z — seven and a half minutes before millerknoll's 50,000,000 donation the same morning. A single spl-token `transfer` instruction for exactly 800000000000 base units. Origin: the project owner exercising the website's Contribute flow through Phantom against the `burn` cause (see CONTRIBUTION_CAUSES in src/mole/contributions.js), so it is also recorded in the contributions store — this entry is the burn-ledger counterpart, not a duplicate contribution. Seeded here because the staged total previously omitted it, which made stagedInflowBaseUnits quietly incomplete; recording it is preferred over documenting an exception. STAGED, NOT DESTROYED: it does not count toward Verified Progress. Note this is one of only two known unrecorded inflows found when reconciling the wallet — the other, the ~6.62M present before 2026-07-16, predates any ledger and is addressed in docs/burn-program.md §7 rather than invented as an event.",
+    evidenceSource: "Solana mainnet (Alchemy RPC), getTransaction jsonParsed instruction data, found via a full signature scan of the burn wallet's token account and independently verified 2026-08-01",
+    verifiedAtIso: "2026-08-01T00:00:00.000Z",
+    explorerUrl: "https://solscan.io/tx/KSuN7BPB5iarpH3yDPjRn4HD2UrfYFdVv1amDqVATT1tzJVf1HB3HCWw2VjTcTGx98e9FsGUF4Fr1fU7K3kShJt",
+  },
+  {
     // A genuine on-chain transfer INTO the burn wallet, independently
     // verified — but a transfer is not a burn (see docs/burn-program.md
     // §4's transfer-vs-destruction distinction). status is deliberately
@@ -565,17 +622,18 @@ export const BURN_EVENTS = [
  *  1. Tokens LEAVE the burn wallet — by being burned (2026-08-01 destroyed
  *     part of what was staged) or by being moved out — and departures are
  *     not modelled as events here at all.
- *  2. Not every arrival is recorded. BURN_EVENTS carries burns plus
- *     *notable* transfers (e.g. the #1-holder donation); routine inflows are
- *     not seeded. The ~6.62M sitting in the wallet before 2026-07-16 has no
- *     entry, and neither does an 800,000 Contribute-flow transfer on
- *     2026-07-25 (KSuN7BPB…kShJt, logged in the contributions system rather
- *     than here).
+ *  2. Not every historical arrival is seeded. A 2026-08-01 reconciliation
+ *     added the ones that make up the wallet's modern balance (the
+ *     2026-01-06 buy-and-burn purchase, FreeCryptoA's 2026-05-30 donation,
+ *     and the 800,000 Contribute-flow transfer), but the 2025-era inflows
+ *     that were fully consumed by the two 2025 burns are represented by
+ *     those burns rather than as separate transfer events. See
+ *     docs/burn-program.md §7a for the complete reconstruction.
  *
  * So this figure sits BELOW true lifetime inflow and ABOVE the current
  * balance, and both gaps are expected:
  *
- *   recorded staged inflow: 100,000,000  (millerknoll 50M + restock 50M)
+ *   recorded staged inflow: 107,424,510.334951
  *   actual wallet balance:   50,000,000
  *
  * That is not a bug in either number; it is the difference between a running

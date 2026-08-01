@@ -112,16 +112,54 @@ Two things about this sequence are easy to misread, so they are stated plainly.
 
 The recorded figure diverges from reality in **both** directions, and both are expected:
 
-- **Below** true lifetime inflow, because `BURN_EVENTS` records burns plus *notable* transfers, not every arrival. The ~6.62M present before 2026-07-16 has no entry, and neither does an **800,000** Contribute-flow transfer from `Winlew.sol` on 2026-07-25T05:57:28Z ([`KSuN7BPB…kShJt`](https://solscan.io/tx/KSuN7BPB5iarpH3yDPjRn4HD2UrfYFdVv1amDqVATT1tzJVf1HB3HCWw2VjTcTGx98e9FsGUF4Fr1fU7K3kShJt)) — a Phantom test of the `burn` contribution cause, logged in the contributions system rather than here.
-- **Above** the current balance, because burns and outbound moves are not modelled as events.
+- **Below** true lifetime inflow, because arrivals are only recorded from the point this ledger existed. Every inflow found by reconciling the wallet is now seeded, but the ~6.62M present before 2026-07-16 predates any record and is deliberately not invented as an event — see §7a.
+- **Above** the current balance, because burns and outbound moves are not modelled as events at all.
 
-An independent scan of every signature touching the burn wallet's token account between 2026-07-16 and the 2026-08-01 restock found exactly four movements — the 800,000 above, millerknoll's 50,000,000, the benchmark burn, and the 50,000,000 restock — so there is no unaccounted-for activity in that window.
+**Reconciliation scan.** Every signature touching the burn wallet's token account between 2026-07-16 and the 2026-08-01 restock was fetched and checked. Exactly four movements exist, and all four are now recorded:
+
+| When (UTC) | What | Amount | Status |
+|---|---|---|---|
+| 2026-07-25T05:57:28Z | Contribute-flow transfer from `Winlew.sol` ([`KSuN7BPB…kShJt`](https://solscan.io/tx/KSuN7BPB5iarpH3yDPjRn4HD2UrfYFdVv1amDqVATT1tzJVf1HB3HCWw2VjTcTGx98e9FsGUF4Fr1fU7K3kShJt)) | 800,000 | staged |
+| 2026-07-25T06:05:02Z | #1-holder donation (§10a) | 50,000,000 | staged |
+| 2026-08-01T06:53:15Z | Benchmark burn | 14,878,231.210253 | **destroyed** |
+| 2026-08-01T07:00:17Z | Restock from `Winlew.sol` | 50,000,000 | staged |
+
+The 800,000 was the project owner testing the website's Contribute flow through Phantom against the `burn` cause, so it also appears in the contributions store; the entry in `BURN_EVENTS` is the burn-ledger counterpart, not a second contribution. It was seeded rather than documented as an exception, so the staged total stops silently omitting a known inflow. Nothing else touched the wallet in that window.
 
 ## 7. Unresolved historical gaps
 
 - **The final/complete lifetime burn log has not been supplied.** The independent reconstruction in §6 gives high confidence that no additional burn exists *on this specific wallet*, but "a final burn log" implies a broader authoritative record this project may intend to publish later. This page's `historyNotice` field explicitly discloses that the shown entries are verified but may not represent the complete lifetime history.
 - **The ~0.17M gap between the "~2M" narrative statement and the verified ~1.83M first burn** is unresolved — no second transaction was found to account for it. Documented as an open discrepancy, not silently rounded away.
 - **The ~22.92M post-graduation gap — RESOLVED 2026-07-25 (event `burn-2026-07-22-boost-01` through `-29`).** Originally recorded 2026-07-24 as a single `PENDING_VERIFICATION` placeholder (supply-delta only, no signature). Root cause found the next day: BOOST doesn't burn through a separate vault at all — it executes as 29 individual `spl-token burn` instructions, each bundled inside a TWAP buy-swap transaction, all sharing the same authority (the WinLEW/SOL PumpSwap pool itself, `Hmif58VXfzzjHmWnX7dDcRh6MKwoz5cTw676HbvSgFtL`) burning directly out of its own WinLEW reserve token account (`9H9m3BMSmTjod9WeU7ZqDDSnrkxcBYEZPomJirzBceci`, created at graduation). That's exactly why the two originally-checked locations (the graduation tx itself, and the bonding-curve reserve account) never showed it — neither is the pool's own reserve account. All 29 transactions land within a single ~5m15s window (2026-07-22T15:59:27Z–T16:04:42Z), matching BOOST's documented "first five minutes, TWAP-spread" mechanism. Found via a full transaction scan of the WinLEW mint's signature history restricted to that window (Solana mainnet, Alchemy RPC), independently cross-checked against a second manual search. Sum: 22,921,540.25632 WinLEW — within 96.54 WinLEW (0.0004%) of the original supply-delta estimate (22,921,636.800396); that tiny residual is presumed to be one or two further burn instructions in the same window this session's RPC scan couldn't fetch (rate-limited) and is left as a documented open sliver rather than rounded away. All 29 promoted to `status: CONFIRMED_BURN` in `src/mole/burnEvents.js`, each with its own independently-verifiable signature and `explorerUrl`, per §8 below.
+
+### 7a. The pre-ledger period is UNKNOWN, on purpose
+
+This is the most important epistemic boundary on the page, and it is stated rather than smoothed over.
+
+**The arithmetic.** pump.fun launches mint a standard **1,000,000,000** supply. Current mint supply (950,000,000) plus all verified confirmed burns (49,707,077.187484) implies an original supply of **999,707,077.187484** — leaving **292,922.812516** unaccounted for, about **0.0293%** of launch.
+
+**Why that gap cannot be closed, and should not be guessed at.** $WinLEW was distributed early, including giveaways on X. Recipients own their tokens outright, and some of them **burned their own tokens independently** — real `burn` instructions, authorized by their own wallets, permanently reducing total supply, with no reason to ever touch the project's burn wallet or announce themselves. There is no list of who did this and no way to build one after the fact: the search space is every wallet that ever held the token, not one address. The 29 pump.fun BOOST burns in §7 are the proof of concept — they were invisible for months precisely because they executed from an address nobody thought to check, and they were only found because a specific supply delta pointed at a specific five-minute window. A 292,922 residual scattered across arbitrary holders offers no such thread to pull.
+
+**So the honest value is "unknown", not zero and not an estimate.** This ledger records from the point it existed. Anything before that is outside its knowledge, and inventing entries to make the arithmetic close would be exactly the kind of narrative-fitting this whole document exists to avoid. Compare §6's earlier discipline: the "~2M" community figure was left as a documented discrepancy against the verified ~1.83M rather than quietly rounded, and the ~96.54 BOOST sliver was left as an open residual rather than absorbed.
+
+**This is the reason the system was built.** The same boundary already applies elsewhere in the project — Discord activity is only counted from when the bot started recording it, web activity only from when the site did — and the burn ledger is no different. The point was never to reconstruct an unknowable past; it was to make sure that from this point forward every claim about destroyed supply has a signature behind it that anyone can check themselves. The pre-ledger gap is not a flaw in the system. It is the thing that motivated building it.
+
+**What this does NOT put in doubt.** Current total supply is not an estimate and never has been — it is read live from the mint and is exactly **950,000,000** today. Every burn recorded here is individually verified against its own transaction. What is unknown is only the *attribution* of supply reductions that happened before this ledger existed — not the supply itself, and not anything recorded since.
+
+**Correction — the ~6.62M is NOT one of these unknowns.** Earlier drafts of this page described the 6,624,510.334951 sitting in the burn wallet at the 2026-07-16 reading as having no recorded origin. That was wrong, and a full scan of the wallet's token-account history on 2026-08-01 reconstructed it exactly. It is two events, both now seeded in `BURN_EVENTS`:
+
+| Date (UTC) | Amount | Source | What it is |
+|---|---|---|---|
+| 2026-01-06T04:01:04Z | 2,624,510.334951 | pump.fun bonding curve | **Buy-and-burn purchase** — signed by the burn wallet itself ([`2Ziq7etj…GroNrUkE`](https://solscan.io/tx/2Ziq7etjuG1SeMo7FWZ4kns1FckqXVU4Ru4srb99xT3jUJiwqR99AcuTaEShyarmq9kN8UWEcRmtLuTUGroNrUkE)) |
+| 2026-05-30T14:31:09Z | 4,000,000 | `64SpqFh6…umR3kTp` | **FreeCryptoA donation** ([`2xrrhuvR…hJXi62ec`](https://solscan.io/tx/2xrrhuvRHaUqeEevgHiREAEmmhxFFZQiXYHP8kbHueBMtBWG5h5QGSNqru1cmyYuVXhGG3YKEK9MALEzhJXi62ec)) |
+
+2,624,510.334951 + 4,000,000 = **6,624,510.334951**, matching the on-chain reading to the last decimal.
+
+**Buying is not burning.** The 2026-01-06 entry is the *acquisition* half of a buy-and-burn: tokens bought off the open market expressly to take them out of circulation. Purchased supply sits in the burn wallet exactly like a donation does — still part of total supply, still moveable — until a real `burn` instruction destroys it. It is therefore recorded `transferred-to-burn-wallet`, never `confirmed-burn`. Collapsing the buy and the burn into one event would let a purchase masquerade as a destruction, which is the precise failure mode §4 exists to prevent.
+
+**Attribution rule.** Any transfer into `burn.winlew.sol` from `64SpqFh68V3Yn5qa43Hfc8esnQhj3LHi2kJs7umR3kTp` is **FreeCryptoA** (owner-supplied, 2026-08-01) and should be credited to them without re-confirmation. As of that date a full history scan found exactly one. Note the chain proves the wallet, amount, and timing — never the human identity behind an address; donor names here come from the project owner and are recorded as such.
+
+So the genuinely unknown pre-ledger quantity is the **292,922.812516 supply residual** described above — not anything about the burn wallet's own balance, which is now fully reconstructed from 2025-02-16 onward.
 
 ## 8. Process for adding a future burn event
 

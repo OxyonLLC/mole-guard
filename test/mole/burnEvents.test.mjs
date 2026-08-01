@@ -113,6 +113,48 @@ describe('burnEvents: summarizeBurnEvents', () => {
     assert.equal(stagedThenBurned.confirmedBurnedBaseUnits, '14878231210253');
   });
 
+  test('the 800k Contribute-flow transfer is seeded and staged, and never inflates burned progress', () => {
+    // Found on 2026-08-01 by reconciling the burn wallet: a real inflow the
+    // staged ledger had been silently omitting. Seeded rather than excused,
+    // so stagedInflow stops understating known arrivals — but it is a
+    // transfer, so confirmed progress must not move because of it.
+    const contribution = BURN_EVENTS.find((e) => e.id === 'transfer-2026-07-25-contribute-flow-test');
+    assert.ok(contribution, 'the 800k Contribute-flow transfer should be recorded');
+    assert.equal(contribution.status, BURN_EVENT_STATUSES.TRANSFERRED_TO_BURN_WALLET);
+    assert.equal(contribution.amountBaseUnits, '800000000000');
+
+    const summary = summarizeBurnEvents();
+    // 2026-01-06 buy-and-burn purchase 2,624,510.334951 + FreeCryptoA
+    // 4,000,000 + this 800,000 + millerknoll 50,000,000 + 2026-08-01 restock
+    // 50,000,000.
+    assert.equal(summary.stagedEventCount, 5);
+    assert.equal(summary.stagedInflowBaseUnits, '107424510334951');
+    // The invariant that actually matters: staged inflow never leaks into burned.
+    assert.equal(summary.confirmedBurnedBaseUnits, '49707077187484');
+  });
+
+  test('a buy-and-burn PURCHASE is staged, never counted as a destruction', () => {
+    // Buying tokens off the market removes nothing from supply — they sit in
+    // the burn wallet exactly like a donation until a real burn instruction
+    // destroys them. Collapsing the buy into the burn would let a purchase
+    // masquerade as a destruction, which is the failure mode §4 exists for.
+    const buy = BURN_EVENTS.find((e) => e.id === 'buy-and-burn-2026-01-06-market-buy');
+    assert.ok(buy, 'the 2026-01-06 buy-and-burn purchase should be recorded');
+    assert.equal(buy.status, BURN_EVENT_STATUSES.TRANSFERRED_TO_BURN_WALLET);
+    assert.equal(buy.amountBaseUnits, '2624510334951');
+
+    const freecryptoa = BURN_EVENTS.find((e) => e.id === 'transfer-2026-05-30-freecryptoa-donation');
+    assert.ok(freecryptoa, "FreeCryptoA's donation should be recorded");
+    assert.equal(freecryptoa.status, BURN_EVENT_STATUSES.TRANSFERRED_TO_BURN_WALLET);
+    assert.equal(freecryptoa.amountBaseUnits, '4000000000000');
+    assert.equal(freecryptoa.sourceWallet, '64SpqFh68V3Yn5qa43Hfc8esnQhj3LHi2kJs7umR3kTp');
+
+    // Together these two reconstruct the 2026-07-16 burn wallet reading
+    // exactly — the figure the docs once called "no recorded origin".
+    const sum = BigInt(buy.amountBaseUnits) + BigInt(freecryptoa.amountBaseUnits);
+    assert.equal(sum.toString(), '6624510334951');
+  });
+
   test('stagedBaseUnits is kept as a deprecated alias of stagedInflowBaseUnits', () => {
     // /api/burn/status still ships the old key; it must never drift from the
     // explicitly-named one.
