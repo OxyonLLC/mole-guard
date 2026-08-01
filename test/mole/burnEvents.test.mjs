@@ -167,6 +167,32 @@ describe('burnEvents: summarizeBurnEvents', () => {
     assert.equal(implied.toString(), '50000000000000', 'implied balance must equal the live 50,000,000');
   });
 
+  test('only un-consumed staged entries are "awaiting burn", and they equal the live wallet balance', () => {
+    // The Burn Center renders a staged entry as "Awaiting burn" unless it
+    // carries supersededBy. Once the ledger gained the full 2025 history,
+    // getting this wrong would have claimed ~69.6M was awaiting burn when the
+    // wallet holds 50M. Every staged entry except the 2026-08-01 restock has
+    // since been destroyed or moved out, so the un-consumed ones must sum to
+    // exactly the balance read on-chain.
+    const stillAwaiting = BURN_EVENTS.filter(
+      (e) => e.status === BURN_EVENT_STATUSES.TRANSFERRED_TO_BURN_WALLET && !e.supersededBy,
+    );
+    assert.equal(stillAwaiting.length, 1, 'only the 2026-08-01 restock is still awaiting burn');
+    assert.equal(stillAwaiting[0].id, 'transfer-2026-08-01-restock-burn-wallet');
+
+    const total = stillAwaiting.reduce((sum, e) => sum + BigInt(e.amountBaseUnits), 0n);
+    assert.equal(total.toString(), '50000000000000', 'must equal the live burn wallet balance');
+
+    // Every consumed entry must name the burn that consumed it, and that burn
+    // must actually exist — no dangling references.
+    for (const e of BURN_EVENTS.filter((x) => x.supersededBy)) {
+      assert.ok(
+        BURN_EVENTS.some((b) => b.id === e.supersededBy && b.status === BURN_EVENT_STATUSES.CONFIRMED_BURN),
+        `${e.id} points at ${e.supersededBy}, which must be a real confirmed burn`,
+      );
+    }
+  });
+
   test('a buy-and-burn PURCHASE is staged, never counted as a destruction', () => {
     // Buying tokens off the market removes nothing from supply — they sit in
     // the burn wallet exactly like a donation until a real burn instruction

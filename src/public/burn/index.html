@@ -165,6 +165,9 @@
   <div class="status-note">
     <strong>Target vs. reserve vs. completed burn — three different things:</strong> the <strong>100M target</strong> is a long-term goal, not tokens already set aside anywhere. A <strong>reserve or staged amount</strong> (shown below as "Awaiting burn") is WinLEW sitting in the burn wallet that has <em>not yet</em> been destroyed — it is still part of total supply and, in principle, still moveable. A <strong>completed/confirmed burn</strong> uses Solana's actual token <code>burn</code> instruction, which permanently and irreversibly reduces the mint's total supply — verified below by reading each transaction's own instruction data, not by trusting that "sent to the burn wallet" means "destroyed."
   </div>
+  <div class="status-note">
+    <strong>Reading the events table:</strong> it now lists the burn wallet's <em>complete</em> history back to February 2025, so most staged rows are marked <strong>"Staged — since consumed"</strong>. That means those tokens arrived in the burn wallet but no longer sit there — they were destroyed by a later burn, or moved out when the wallet had to be emptied. Only rows marked <strong>"Awaiting burn"</strong> are tokens actually there right now, and they add up to the wallet's live balance shown above. <strong>Buying is not burning either:</strong> rows typed <code>buy-and-burn-market-buy</code> are open-market purchases into the burn wallet — they count only once a real <code>burn</code> transaction destroys them.
+  </div>
 </div>
 
 <div class="box wlIn" id="live-status">

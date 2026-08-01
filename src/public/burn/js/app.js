@@ -32,7 +32,16 @@ const STATUS_LABELS = {
   'unknown': { text: 'Unknown', cls: 'other' },
 };
 
-function statusPill(status) {
+// A staged transfer only means "awaiting burn" while those tokens are still
+// sitting there. The ledger now records the full history back to 2025, and
+// most of those staged entries were consumed long ago — destroyed by a later
+// burn, or moved out when the wallet had to be emptied. Rendering them as
+// "Awaiting burn" would claim tokens are waiting that no longer exist.
+// burnEvents.js marks each consumed entry with supersededBy.
+function statusPill(status, event) {
+  if (status === 'transferred-to-burn-wallet' && event?.supersededBy) {
+    return `<span class="statusPill other" title="${esc(event.supersededNote || '')}">Staged — since consumed</span>`;
+  }
   const info = STATUS_LABELS[status] || { text: status || 'Unknown', cls: 'other' };
   return `<span class="statusPill ${info.cls}">${esc(info.text)}</span>`;
 }
@@ -66,10 +75,10 @@ function renderEventsTable(events) {
       <tr>
         <td>${fmtDate(event.dateIso)}</td>
         <td>${fmtNumber(event.amountDisplay)} WinLEW</td>
-        <td>${statusPill(event.status)}</td>
+        <td>${statusPill(event.status, event)}</td>
         <td>${esc(event.eventType || '—')}</td>
         <td>${event.explorerUrl ? `<a href="${esc(event.explorerUrl)}" target="_blank" rel="noreferrer">Solscan ↗</a>` : '<span class="muted">No signature located</span>'}</td>
-        <td class="muted" style="white-space:normal;max-width:280px;">${esc(event.notes || '')}</td>
+        <td class="muted" style="white-space:normal;max-width:280px;">${esc(event.supersededNote ? `${event.supersededNote} ${event.notes || ''}` : (event.notes || ''))}</td>
       </tr>
     `)
     .join('');
@@ -78,10 +87,41 @@ function renderEventsTable(events) {
 function renderTimeline(events, benchmark) {
   const host = document.getElementById('burnTimeline');
   if (!host) return;
-  const completedItems = events
+  const burns = events
     .filter((e) => e.status === 'confirmed-burn')
-    .sort((a, b) => Date.parse(a.dateIso) - Date.parse(b.dateIso))
-    .map((e) => `
+    .sort((a, b) => Date.parse(a.dateIso) - Date.parse(b.dateIso));
+
+  // The 29 pump.fun BOOST burns all landed inside one ~5m15s window on
+  // 2026-07-22 (see docs/burn-program.md §7). Listing them as 29 separate
+  // timeline rows buries the three burns the project actually executed, so
+  // they collapse into a single entry that still links every signature via
+  // the events table below. Grouping is presentational only — each one is
+  // still its own verified event in burnEvents.js and still counts
+  // individually toward Verified Progress.
+  const BOOST = 'pumpfun-boost-buyback-burn';
+  const boostBurns = burns.filter((e) => e.eventType === BOOST);
+  const ownBurns = burns.filter((e) => e.eventType !== BOOST);
+
+  const boostTotal = boostBurns.reduce((sum, e) => sum + Number(String(e.amountDisplay).replace(/,/g, '')), 0);
+  const boostItem = boostBurns.length
+    ? [{
+        sortAt: Date.parse(boostBurns[0].dateIso),
+        html: `
+      <div class="timelineItem">
+        <div class="timelineDot completed"></div>
+        <div>
+          <div class="timelineLabel">Completed — ${fmtDate(boostBurns[0].dateIso)}</div>
+          <div>Burned <strong>${fmtNumber(boostTotal.toFixed(6))} WinLEW</strong> across <strong>${boostBurns.length}</strong> pump.fun BOOST buyback-and-burn transactions, all within a ~5-minute window after graduation.</div>
+          <div class="muted" style="font-size:13px;margin-top:4px;">Executed by the PumpSwap pool, not by the project — every signature is listed individually in the table below.</div>
+        </div>
+      </div>
+    `,
+      }]
+    : [];
+
+  const ownItems = ownBurns.map((e) => ({
+    sortAt: Date.parse(e.dateIso),
+    html: `
       <div class="timelineItem">
         <div class="timelineDot completed"></div>
         <div>
@@ -89,7 +129,12 @@ function renderTimeline(events, benchmark) {
           <div>Burned <strong>${fmtNumber(e.amountDisplay)} WinLEW</strong> — <a href="${esc(e.explorerUrl)}" target="_blank" rel="noreferrer">view transaction ↗</a></div>
         </div>
       </div>
-    `);
+    `,
+  }));
+
+  const completedItems = [...ownItems, ...boostItem]
+    .sort((a, b) => a.sortAt - b.sortAt)
+    .map((x) => x.html);
 
   const benchmarkItem = `
     <div class="timelineItem">
@@ -143,7 +188,7 @@ async function loadBurnStatus() {
     if (heroProgressLabel) heroProgressLabel.textContent = `${fmtNumber(data.summary.confirmedBurnedDisplay)} / ${fmtNumber(data.progress.targetDisplay)} WinLEW verified burned`;
 
     document.getElementById('burnLastVerified').textContent =
-      `Live data last generated: ${new Date(data.generatedAt).toLocaleString()}. Burn events verified independently on-chain 2026-07-16 (see docs/burn-program.md).`;
+      `Live data last generated: ${new Date(data.generatedAt).toLocaleString()}. Burn events verified independently on-chain, most recently 2026-08-01 — when the burn wallet's full history back to 2025-02-16 was reconstructed and reconciled against its live balance (see docs/burn-program.md §7b).`;
 
     // Progress bar + accessible text equivalent — never relies on the bar alone.
     const pct = Number(data.progress.percentOfTarget || 0);
