@@ -64,7 +64,7 @@ import { PARTNERS, ECOSYSTEM_SUPPORT } from "./partnersData.js";
 import { EVENTS, groupEventsByBucket, getEventsForPartner } from "./eventsData.js";
 import { getModulesStatusPayload } from "./modulesData.js";
 import { PROPOSALS, GOVERNANCE_CONFIG, VOTABLE_STATUSES, getProposalById } from "./governanceData.js";
-import { castVote, getWalletVote, computeResults } from "./governanceStore.js";
+import { castVote, getWalletVote, computeResults, readAllVotes } from "./governanceStore.js";
 import { getVotePriceInWinlew, recordPriceSample, USD_PER_VOTE, MAX_PURCHASED_VOTES_PER_PROPOSAL } from "./governancePricing.js";
 import { allocateVoteWeight, previewPurchasedWeight } from "./governanceVoteCredits.js";
 import { resolveSnapshotEligibility } from "./governanceSnapshot.js";
@@ -3829,6 +3829,55 @@ app.post("/api/profile/update", simpleRateLimit({ windowMs: 10_000, max: 30 }), 
       return res.json({ ok: true, generatedAt: new Date().toISOString(), proposal: publicProposalDetail(proposal) });
     } catch (error) {
       return res.status(500).json({ ok: false, error: error?.message || "governance_proposal_failed" });
+    }
+  });
+
+  // Governance participation leaderboard (2026-07-31) — "who shows up",
+  // deliberately NOT "who voted which way".
+  //
+  // governanceData.js sets voteChoicePrivacy: "private-until-never", so this
+  // never returns, counts, or groups by `choice`; it only counts how many
+  // proposals a wallet has voted on and the total weight they carried. Same
+  // aggregate-only discipline computeResults() follows.
+  app.get("/api/governance/leaderboard", simpleRateLimit({ windowMs: 10_000, max: 60 }), (_req, res) => {
+    try {
+      const votes = readAllVotes();
+      const byUser = new Map();
+      for (const [proposalId, walletVotes] of Object.entries(votes || {})) {
+        // Only proposals that still exist — a removed/renamed proposal must
+        // not keep inflating someone's participation count.
+        if (!getProposalById(proposalId, PROPOSALS)) continue;
+        for (const vote of Object.values(walletVotes || {})) {
+          const userId = String(vote?.discordUserId || "");
+          if (!userId) continue;
+          const entry = byUser.get(userId) || { discordUserId: userId, proposalsVoted: 0, totalWeight: 0, lastVotedIso: null };
+          entry.proposalsVoted += 1;
+          entry.totalWeight += Math.max(1, Number(vote.weight) || 1);
+          const at = vote.updatedAtIso || vote.castAtIso || null;
+          if (at && (!entry.lastVotedIso || at > entry.lastVotedIso)) entry.lastVotedIso = at;
+          byUser.set(userId, entry);
+        }
+      }
+
+      const entries = [...byUser.values()]
+        .sort((a, b) => b.proposalsVoted - a.proposalsVoted || b.totalWeight - a.totalWeight)
+        .slice(0, 25)
+        .map((row, i) => ({
+          rank: i + 1,
+          ...quizDisplayName(row.discordUserId),
+          proposalsVoted: row.proposalsVoted,
+          totalWeight: row.totalWeight,
+          lastVotedIso: row.lastVotedIso,
+        }));
+
+      return res.json({
+        ok: true,
+        generatedAt: new Date().toISOString(),
+        totalProposals: PROPOSALS.filter((p) => VOTABLE_STATUSES.includes(p.status)).length,
+        entries,
+      });
+    } catch (error) {
+      return res.status(500).json({ ok: false, error: error?.message || "governance_leaderboard_failed" });
     }
   });
 

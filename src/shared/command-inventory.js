@@ -280,7 +280,7 @@ export function buildWebsiteLinks({ baseUrl = (process.env.WEBSITE_BASE_URL || '
     `• The Mole Hub (games) — ${u('/mole-hub/')}`,
     `• Claimable Quiz — ${u('/quiz/')}`,
     `• $WinLEW Faucet — ${u('/faucet/')}`,
-    `• Leaderboards — ${u('/leaderboards/')}`,
+    `• $WinLEW Leaderboards (games, quiz, faucet, clout, governance) — ${u('/leaderboards/')}`,
     '',
     '**🏛️ Governance**',
     `• Governance — ${u('/governance/')}`,

@@ -679,7 +679,10 @@
         { label: 'The Mole Hub', path: '/mole-hub/' },
         { label: 'Claimable Quiz', path: '/quiz/' },
         { label: '$WinLEW Faucet', path: '/faucet/' },
-        { label: 'Leaderboards', path: '/leaderboards/' },
+        // "$WinLEW Leaderboards" because the page is no longer just game
+        // scores — it now carries Clout (contributions) and Governance
+        // (participation) too.
+        { label: '$WinLEW Leaderboards', path: '/leaderboards/' },
       ],
     },
     {
