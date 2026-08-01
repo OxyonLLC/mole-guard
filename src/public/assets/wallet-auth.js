@@ -444,6 +444,10 @@
       localStorage.setItem(AuthKeys.session, li.session);
       localStorage.setItem(AuthKeys.app, li.app || 'mole');
       setCachedWallet(wallet);
+      // Start the idle clock at login. Without this, a stale timestamp left
+      // from an earlier visit would make the new session look idle and get
+      // disconnected within seconds of connecting.
+      markActivity();
       if (onSuccess) await onSuccess(wallet, li);
     } catch (error) {
       console.warn('[wallet-auth] wallet-login failed:', error);
@@ -458,9 +462,118 @@
     }
   }
 
-  function logout() {
+  function logout({ revoke = true } = {}) {
+    const { session } = getAuth();
+    // Revoke server-side first, while the token is still readable. Fire and
+    // forget with keepalive so it still goes out if the tab is closing —
+    // clearing localStorage alone would leave the token valid until its TTL.
+    if (revoke && session) {
+      try {
+        hubApiFetch('/api/session/logout', {
+          method: 'POST',
+          headers: { 'content-type': 'application/json' },
+          body: JSON.stringify({ session }),
+          keepalive: true,
+        }).catch(() => {});
+      } catch {}
+    }
     clearSession();
+    // getAuth() re-persists ?session= straight back out of the URL, so a
+    // logout that leaves it there would undo itself on the next read.
+    try {
+      const url = new URL(window.location.href);
+      if (url.searchParams.has('session') || url.searchParams.has('app')) {
+        url.searchParams.delete('session');
+        url.searchParams.delete('app');
+        window.history.replaceState({}, '', url.toString());
+      }
+    } catch {}
     setConnectedUi('');
+  }
+
+  // ── Idle auto-disconnect ────────────────────────────────────────────────
+  // A connected wallet session used to persist indefinitely, so a machine
+  // left unlocked stayed one click away from contributing, voting or
+  // redeeming as its owner. Signing never takes minutes, so idle time here
+  // has no legitimate use — after IDLE_MS with no interaction the session is
+  // revoked server-side and cleared locally.
+  //
+  // Activity is shared across tabs through localStorage: using the site in
+  // one tab must not log you out of another. The timestamp is also what
+  // makes this survive a reload — reopening a page after an hour away
+  // shouldn't silently resume a stale session.
+  const IDLE_ACTIVITY_KEY = 'winlew.verify.lastActivity';
+  const DEFAULT_IDLE_MS = 5 * 60 * 1000;
+  const IDLE_CHECK_MS = 15 * 1000;
+
+  function idleTimeoutMs() {
+    const configured = Number(window.WINLEW_IDLE_TIMEOUT_MS);
+    // Floor of 60s so a bad override can't make the site unusable.
+    return Number.isFinite(configured) && configured >= 60_000 ? configured : DEFAULT_IDLE_MS;
+  }
+
+  function markActivity() {
+    try { localStorage.setItem(IDLE_ACTIVITY_KEY, String(Date.now())); } catch {}
+  }
+
+  function lastActivityAt() {
+    const raw = Number(localStorage.getItem(IDLE_ACTIVITY_KEY));
+    return Number.isFinite(raw) && raw > 0 ? raw : 0;
+  }
+
+  function showIdleNotice() {
+    if (document.getElementById('winlewIdleNotice')) return;
+    const el = document.createElement('div');
+    el.id = 'winlewIdleNotice';
+    el.setAttribute('role', 'status');
+    el.style.cssText = [
+      'position:fixed', 'left:50%', 'transform:translateX(-50%)', 'bottom:20px',
+      'z-index:2147483000', 'max-width:min(92vw,480px)', 'padding:12px 16px',
+      'border-radius:14px', 'border:1px solid rgba(214,168,102,.45)',
+      'background:linear-gradient(180deg,rgba(32,18,12,.98),rgba(19,11,8,.98))',
+      'color:#f6efe8', 'font:600 14px/1.5 ui-sans-serif,system-ui,-apple-system,Segoe UI,Roboto,Arial',
+      'box-shadow:0 18px 54px rgba(0,0,0,.45)',
+    ].join(';');
+    el.innerHTML = '🔒 Wallet disconnected after inactivity. '
+      + '<span style="opacity:.82;font-weight:500">Reconnect when you\'re ready — nothing was sent.</span>';
+    document.body.appendChild(el);
+    setTimeout(() => el.remove(), 12000);
+  }
+
+  function startIdleWatch() {
+    // Always attach, even when signed out — the user may connect later in
+    // this same page load, and the interval below no-ops without a session.
+    if (getAuth().session && !lastActivityAt()) markActivity();
+
+    const events = ['pointerdown', 'keydown', 'wheel', 'touchstart', 'scroll'];
+    let throttle = 0;
+    const onActivity = () => {
+      const now = Date.now();
+      if (now - throttle < 1000) return;   // localStorage write per second, max
+      throttle = now;
+      markActivity();
+    };
+    events.forEach((evt) => window.addEventListener(evt, onActivity, { passive: true, capture: true }));
+    // Returning to the tab counts as activity; leaving it does not.
+    document.addEventListener('visibilitychange', () => {
+      if (document.visibilityState === 'visible') onActivity();
+    });
+
+    setInterval(() => {
+      if (!getAuth().session) return;
+      const last = lastActivityAt();
+      if (!last) { markActivity(); return; }
+      if (Date.now() - last < idleTimeoutMs()) return;
+      logout();
+      try { localStorage.removeItem(IDLE_ACTIVITY_KEY); } catch {}
+      showIdleNotice();
+    }, IDLE_CHECK_MS);
+  }
+
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', startIdleWatch);
+  } else {
+    startIdleWatch();
   }
 
   function formatCompactBalance(balance) {

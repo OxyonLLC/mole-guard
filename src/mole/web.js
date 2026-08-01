@@ -9,7 +9,7 @@ import crypto from "crypto";
 import { createProxyMiddleware } from "http-proxy-middleware";
 
 import { getConfig } from "./config.js";
-import { createSession, getSession } from "./sessions.js";
+import { createSession, getSession, revokeSession } from "./sessions.js";
 import {
   discordMe,
   getUserTokensForApp,
@@ -811,13 +811,20 @@ _Submission only — this is a reviewable draft, not a live vote. A maintainer r
 // building new cross-process plumbing into the separate Watchdog bot.
 const GOVERNANCE_WEBHOOK_LEAD_IN = "🛡️ **Watchdog** —";
 
-export async function sendGovernanceVoteMessage({ proposal, discordUserId, choice }) {
+// `choice` is accepted but deliberately NOT posted (2026-07-31). This
+// message used to include "Choice: **for**", which made every vote public
+// in the governance channel and quietly contradicted governanceData.js's
+// voteChoicePrivacy ("private-until-never") and the aggregate-only rule
+// computeResults() enforces. Announcing that a vote happened keeps the
+// activity signal; announcing how it was cast is the part that had to go.
+// The parameter stays in the signature so existing call sites don't need
+// touching and nothing silently starts passing it somewhere else.
+export async function sendGovernanceVoteMessage({ proposal, discordUserId }) {
   const webhookUrl = getConfig().GOVERNANCE_WEBHOOK_URL;
   const content = `${GOVERNANCE_WEBHOOK_LEAD_IN} 🗳️ A vote was cast on **${proposal.title}**
 👤 <@${discordUserId}>
-✅ Choice: **${choice}**
 
-_Individual choice is shown here for visibility only — the public results page never reveals a per-wallet vote, only aggregates._`;
+_How each person votes is private. Only aggregate results are ever published — see /governance/._`;
   return postGovernanceWebhook(webhookUrl, content, { mentionUserId: discordUserId });
 }
 
@@ -2165,6 +2172,22 @@ export async function startWeb() {
     const c = issueChallenge(s.discordUserId);
     res.json({ message: c.message, expires_at: c.expires_at });
   };
+
+  // Ends a wallet session for real. The page's idle auto-disconnect calls
+  // this before clearing localStorage — dropping the token client-side only
+  // hides it from the UI, it stays valid here until TTL, so a token already
+  // copied off the machine would keep working. Deliberately unauthenticated
+  // beyond presenting the token itself: holding the token IS the credential,
+  // and letting someone destroy a session they hold is the safe direction.
+  // Always answers ok:true so it can't be used to enumerate valid tokens.
+  app.post("/api/session/logout", simpleRateLimit({ windowMs: 10_000, max: 30 }), (req, res) => {
+    try {
+      revokeSession(String(req.body?.session || ""));
+    } catch (error) {
+      console.warn("[session] logout failed:", error?.message || error);
+    }
+    return res.json({ ok: true });
+  });
 
   app.get("/api/wallet/challenge", simpleRateLimit({ windowMs: 10_000, max: 25 }), challengeHandler);
   app.post("/api/wallet/challenge", simpleRateLimit({ windowMs: 10_000, max: 25 }), challengeHandler);

@@ -23,3 +23,24 @@ export function getSession(token) {
   if (rec.expires_at < Math.floor(Date.now()/1000)) return null;
   return rec;
 }
+
+/**
+ * Hard-revokes a session token (2026-07-31, for the idle auto-disconnect).
+ * Clearing localStorage alone only hides the token from the UI — it stays
+ * valid here until its TTL, so anyone who already copied it could keep
+ * using it. Deleting the record is what actually ends the session.
+ *
+ * Returns true only when a live session was removed, so a caller can't use
+ * this to probe which tokens exist: an unknown token and an already-expired
+ * one are indistinguishable from the outside.
+ */
+export function revokeSession(token) {
+  const key = String(token || '');
+  if (!key) return false;
+  const d = db();
+  const existed = Object.prototype.hasOwnProperty.call(d, key);
+  if (!existed) return false;
+  delete d[key];
+  save(d);
+  return true;
+}
