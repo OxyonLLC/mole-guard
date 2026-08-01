@@ -32,6 +32,7 @@
     "modules:validate": "node src/scripts/validate-modules.js",
     "burn:scan": "node src/scripts/burn-scan.js",
     "faucet:scan": "node src/scripts/faucet-distribution-scan.js",
+    "faucet:reconcile": "node src/scripts/faucet-reconcile.js",
     "test": "node --test test/**/*.test.cjs test/**/*.test.mjs",
     "docker:build": "docker compose build",
     "docker:dev": "docker compose up --build",

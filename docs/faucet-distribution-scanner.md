@@ -76,6 +76,22 @@ Nothing runs this automatically. Re-run it whenever the published figure should 
 
 A cron/`/loop` job could keep it warm; deliberately not added, since an unattended writer that fails its reconciliation gate would just log errors nobody reads.
 
-## 6. Safety
+## 6. Reconciling stuck claims
+
+`npm run faucet:reconcile` resolves claims left in `reconciling` — the manual chain-check that `faucet-web-expansion.md` §15 describes and notes has no admin UI, so it never got done.
+
+```bash
+npm run faucet:reconcile                 # DRY RUN — prints the plan, changes nothing
+npm run faucet:reconcile -- --apply      # execute it
+npm run faucet:reconcile -- --include-failed
+```
+
+It matches each stuck claim against the chain on recipient ATA + **exact** amount + a ±2h window, and only proposes a credit when **exactly one** transfer matches and that signature is not already credited to another claim. Ambiguity is reported for a human, never auto-resolved — crediting the wrong claim is worse than crediting none. Dry run is the default because this writes to records that decide who got paid.
+
+The matching logic lives in `src/faucet/reconcileClaims.js` and is pure, so the rules are unit-tested without a database.
+
+**First run, 2026-08-01:** 1 claim credited (its transfer had genuinely landed; only the confirmation timed out) and 1 cooldown released (no transfer ever sent). See [`faucet-double-drip-incident.md`](./faucet-double-drip-incident.md) §5 for the full accounting, which found **zero** unexplained user claims since recording began.
+
+## 7. Safety
 
 Read-only throughout: `getSignaturesForAddress`, `getTransaction`, `getTokenAccountBalance`. No keypair is imported, nothing is signed, and no code path can send a transaction — the same structural guarantee documented for the burn scanner.
