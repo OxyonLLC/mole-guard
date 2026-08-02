@@ -360,6 +360,30 @@ async function copyText(value) {
 
 function openWalletBrowser(key) {
   const k = String(key || SELECTED_WALLET || "phantom").toLowerCase();
+
+  // Inside the native app, hand this to the shared implementation in
+  // /assets/wallet-auth.js instead of setting location.href.
+  //
+  // Two things go wrong otherwise, and both were reported from a phone. First,
+  // `window.location.href = 'https://phantom.app/ul/browse/…'` navigates the
+  // WRAPPER'S OWN WebView to phantom.app — so the app stops being the app and
+  // starts being a web page showing phantom.app, rather than the OS launching
+  // the installed Phantom. Second, this path never registered a session
+  // hand-off, so even a successful signature over there had no way back and the
+  // app stayed signed out.
+  //
+  // The shared version does both: registers the hand-off, tags the URL it hands
+  // the wallet, and leaves via Browser.open() so the OS resolves the universal
+  // link into the real wallet app. It targets window.location.href exactly as
+  // currentBrowseUrl() does here, so the destination is unchanged.
+  //
+  // Jupiter is left alone — it has no browse URL and works by copy/paste.
+  const shared = window.WinLEWAuth && window.WinLEWAuth.openMobileWalletBrowser;
+  if (typeof shared === 'function' && k !== 'jupiter') {
+    shared(k === 'auto' ? 'phantom' : k);
+    return;
+  }
+
   if (k === "geowallet") {
     window.location.href = buildGeoWalletBrowseUrl();
     return;
