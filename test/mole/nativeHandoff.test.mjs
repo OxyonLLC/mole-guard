@@ -60,12 +60,12 @@ describe('startNativeHandoff', () => {
     assert.throws(() => startNativeHandoff({ claimHash: 'z'.repeat(64) }), /invalid_claim_hash/);
   });
 
-  test('issues an unguessable id with the documented five-minute TTL', () => {
+  test('issues an unguessable id with the documented TTL', () => {
     const { handoffId, ttlSec, expiresAt } = startPair();
     assert.equal(typeof handoffId, 'string');
     assert.ok(handoffId.length >= 20, `id too short to be unguessable: ${handoffId.length}`);
     assert.equal(ttlSec, HANDOFF_TTL_SEC);
-    assert.equal(ttlSec, 300);
+    assert.equal(ttlSec, 900, 'a real first-time wallet round trip does not fit in five minutes');
     assert.ok(expiresAt > Math.floor(Date.now() / 1000));
   });
 

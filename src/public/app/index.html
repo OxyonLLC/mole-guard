@@ -69,6 +69,18 @@
       <p class="center muted">Checking your wallet…</p>
     </section>
 
+    <!-- Sign-in started in the wallet and not yet completed. Without this the
+         last step is invisible: the user signs in Phantom, comes back, and the
+         app shows the Connect button again with no explanation. -->
+    <section id="finishing" class="hidden">
+      <div class="card">
+        <h1>Finishing sign-in…</h1>
+        <p id="finishNote">Waiting for your wallet. If you have already signed, this completes on its own.</p>
+        <button class="primary" id="btnFinish" type="button">Finish sign-in</button>
+        <p class="tiny" style="margin-top:14px"><a class="link" href="#" id="btnStartOver">Start over</a></p>
+      </div>
+    </section>
+
     <!-- 1. Not signed in -->
     <section id="needConnect" class="hidden">
       <div class="card">
@@ -116,7 +128,7 @@
     const A = window.WinLEWAuth;
     const $ = (id) => document.getElementById(id);
     const show = (id) => {
-      for (const s of ['boot', 'needConnect', 'needVerify', 'ready']) $(s).classList.toggle('hidden', s !== id);
+      for (const s of ['boot', 'finishing', 'needConnect', 'needVerify', 'ready']) $(s).classList.toggle('hidden', s !== id);
     };
 
     $('btnConnect').addEventListener('click', (e) => {
@@ -236,8 +248,48 @@
       }
     }
 
+    async function finishHandoff(manual) {
+      const note = $('finishNote');
+      const res = await A.completeNativeHandoff('');
+      if (res && res.ok) { window.location.reload(); return true; }
+      const why = res && res.reason;
+      if (why === 'pending') {
+        note.textContent = manual
+          ? "Your wallet hasn't handed the session over yet. Finish signing in the wallet app, then tap again."
+          : 'Waiting for your wallet. If you have already signed, this completes on its own.';
+      } else if (why === 'no_pending') {
+        // Expired or already used — say so instead of silently showing Connect.
+        show('needConnect');
+      } else if (manual) {
+        note.textContent = 'That did not complete. Tap "Start over" and connect again.';
+      }
+      return false;
+    }
+
+    $('btnFinish').addEventListener('click', () => finishHandoff(true));
+    $('btnStartOver').addEventListener('click', (e) => {
+      e.preventDefault();
+      try { localStorage.removeItem('winlew.native.handoff'); } catch {}
+      show('needConnect');
+    });
+
     async function boot() {
       const { session } = A.getAuth();
+
+      // A hand-off in flight outranks "not signed in": showing Connect here is
+      // what made a successful wallet signature look like nothing happened.
+      if (!session && typeof A.hasPendingNativeHandoff === 'function' && A.hasPendingNativeHandoff()) {
+        show('finishing');
+        if (await finishHandoff(false)) return;
+        // Keep trying briefly — the user may have arrived just ahead of the deposit.
+        let tries = 0;
+        const timer = setInterval(async () => {
+          if (++tries > 10 || !A.hasPendingNativeHandoff()) { clearInterval(timer); return; }
+          if (await finishHandoff(false)) clearInterval(timer);
+        }, 2000);
+        return;
+      }
+
       if (!session) { show('needConnect'); return; }
       const wallet = A.getCachedWallet();
       $('stateText').textContent = wallet

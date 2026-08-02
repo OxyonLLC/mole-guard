@@ -42,9 +42,17 @@ import { getSession } from "./sessions.js";
 
 const HANDOFF_FILE = "native_handoffs.json";
 
-/** Long enough for a wallet round trip on a slow phone, short enough that an
- *  abandoned hand-off stops being a live target quickly. */
-export const HANDOFF_TTL_SEC = 5 * 60;
+/** Long enough for a real wallet round trip, short enough that an abandoned
+ *  hand-off stops being a live target quickly.
+ *
+ *  Was 5 minutes, which sounded generous and wasn't. A first-time flow is:
+ *  open Phantom, approve the connection, read and sign the message, notice the
+ *  return banner, switch apps. Reported from a device on 2026-08-02 as "the
+ *  banner showed but it never took me back" — the deposit had succeeded and the
+ *  hand-off had simply expired before the user got back, which the app then
+ *  reported as nothing at all. 15 minutes covers an unhurried first attempt
+ *  while still expiring well within the session's own lifetime. */
+export const HANDOFF_TTL_SEC = 15 * 60;
 
 /** Wrong-secret guesses tolerated before the record is burned. The secret is
  *  256 bits, so this is not what makes guessing infeasible — it just stops a
