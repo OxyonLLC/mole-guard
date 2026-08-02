@@ -20,13 +20,13 @@ const MANAGED_FILES = {
     collection: () => String(process.env.FAUCET_REGISTRATIONS_COLLECTION || 'faucet_registrations').trim(),
     fallback: () => ({}),
   },
-  // Cached on-chain funding edges — { version, wallets: { [addr]: { funders,
-  // scannedAt, truncated } } }. A cache, not a source of truth: deleting it
-  // only costs RPC calls to rebuild. See src/faucet/walletLinkage.js.
-  'wallet_linkage.json': {
-    collection: () => String(process.env.FAUCET_WALLET_LINKAGE_COLLECTION || 'faucet_wallet_linkage').trim(),
-    fallback: () => ({ version: 1, wallets: {} }),
-  },
+  // NOTE: wallet_linkage.json is deliberately NOT managed here. It is a cache
+  // of on-chain funding edges, and registering it meant a Mongo round trip on
+  // every wallet scanned: measured 2026-08-01, one cluster walk went from 7.8s
+  // to over 200s (it never finished) purely from those writes, on a code path a
+  // faucet claim waits behind. Deleting the local file only costs RPC calls to
+  // rebuild it, so there is nothing to replicate. See src/faucet/walletLinkage.js.
+  //
   // Faucet bans — { version, bans: { [addr]: { reason, bannedBy, reviewOnly,
   // bannedAt } } }. This one IS a source of truth and must be backed up:
   // losing it silently un-bans everyone. See src/faucet/walletBans.js.

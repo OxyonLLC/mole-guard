@@ -124,6 +124,28 @@ export async function discoverFunders(wallet, {
     return { wallet: address, funders: [], scannedSignatures: 0, truncated: false, oldestAt: null };
   }
 
+  // A truncated scan never reached the wallet's beginning, so its "oldest"
+  // signatures are just the oldest of the newest few thousand — whoever signed
+  // those is an arbitrary recent counterparty, NOT whoever funded the account.
+  // Treating that as a funding edge would manufacture false links between
+  // strangers who happen to have touched the same busy address, and a false
+  // link here means a wrongly refused claim. Report no funders instead.
+  //
+  // Wallets busy enough to truncate (exchanges, market makers, programs) are
+  // also precisely the ones that would pull unrelated people into one cluster,
+  // so declining to guess costs nothing this is meant to catch: the throwaway
+  // wallets this exists to link have a handful of transactions, not thousands.
+  if (truncated) {
+    const oldestEntry = signatures[signatures.length - 1];
+    return {
+      wallet: address,
+      funders: [],
+      scannedSignatures: signatures.length,
+      truncated: true,
+      oldestAt: oldestEntry?.blockTime ? oldestEntry.blockTime * 1000 : null,
+    };
+  }
+
   const oldest = signatures.slice(-oldestSamples).reverse();
   const funders = new Set();
 

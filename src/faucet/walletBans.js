@@ -39,6 +39,16 @@ const BANS_FILE = 'wallet_bans.json';
  *  faster than it catches anyone. */
 export const DEFAULT_MAX_DEPTH = 2;
 
+/** Addresses inspected before the walk gives up. A funding graph can fan out
+ *  hard — one wallet here had three funders, two of them high-traffic — and a
+ *  claim cannot wait on that. */
+export const DEFAULT_MAX_NODES = 25;
+
+/** Wall-clock ceiling for the walk on the claim path. Measured 2026-08-01:
+ *  ~1-2.5s per uncached wallet against Alchemy, with 429 backoff on top once
+ *  the fan-out gets going. */
+export const DEFAULT_TIME_BUDGET_MS = 8000;
+
 function emptyDb() {
   return { version: 1, bans: {} };
 }
@@ -109,7 +119,12 @@ export function isDirectlyBanned(wallet) {
  *  - `degraded` means the chain could not be reached, so only local knowledge
  *    (direct bans and cached edges) was consulted.
  */
-export async function findBannedLink(wallet, { maxDepth = DEFAULT_MAX_DEPTH, force = false } = {}) {
+export async function findBannedLink(wallet, {
+  maxDepth = DEFAULT_MAX_DEPTH,
+  force = false,
+  maxNodes = DEFAULT_MAX_NODES,
+  timeBudgetMs = DEFAULT_TIME_BUDGET_MS,
+} = {}) {
   let address;
   try {
     address = normalize(wallet);
@@ -122,18 +137,41 @@ export async function findBannedLink(wallet, { maxDepth = DEFAULT_MAX_DEPTH, for
     return { banned: true, ban: direct, path: [address], degraded: false, checked: 1 };
   }
 
+  // Nothing to match against: skip the graph walk entirely rather than
+  // spending seconds of RPC on every claim to prove a negative. This is the
+  // normal case — the ban list is empty until a mod bans someone — and without
+  // it the check would add its full latency to every drip for no benefit.
+  if (!Object.keys(db().bans).length) {
+    return { banned: false, ban: null, path: [], degraded: false, checked: 1 };
+  }
+
   const seen = new Set([address]);
   let frontier = [[address]];
   let degraded = false;
   let checked = 1;
+  const startedAt = Date.now();
 
   for (let depth = 0; depth < maxDepth; depth += 1) {
     const next = [];
     for (const path of frontier) {
+      // Hard budgets. A claim must not hang behind a fan-out into busy
+      // wallets, and the RPC starts returning 429s long before an unbounded
+      // walk would finish. Running out of budget is reported as degraded —
+      // the same "we could not fully check" signal as an RPC failure, never a
+      // silent "clean".
+      if (checked >= maxNodes || Date.now() - startedAt > timeBudgetMs) {
+        degraded = true;
+        return { banned: false, ban: null, path: [], degraded, checked };
+      }
+
       const current = path[path.length - 1];
 
       const linkage = await getFundersCached(current, { force: force && depth === 0 });
       if (linkage.error) degraded = true;
+      // A truncated scan contributes no edges (see walletLinkage.js) — the
+      // wallet is too busy for its funder to be identifiable, so we cannot
+      // say it is clean either.
+      if (linkage.truncated) degraded = true;
 
       // Forward: who funded this wallet. Reverse: who this wallet funded,
       // from local cache only — that half keeps working with no RPC.
@@ -161,15 +199,29 @@ export async function findBannedLink(wallet, { maxDepth = DEFAULT_MAX_DEPTH, for
  * Everything known to be connected to `wallet`, for an admin to look at
  * before deciding anything. Read-only, and marks which members are banned.
  */
-export async function describeCluster(wallet, { maxDepth = DEFAULT_MAX_DEPTH } = {}) {
+export async function describeCluster(wallet, {
+  maxDepth = DEFAULT_MAX_DEPTH,
+  maxNodes = DEFAULT_MAX_NODES,
+  // Looser than the claim path: this is admin-initiated and the caller warns
+  // that it reads the chain. Still bounded — a mod typing a command must not
+  // be able to wedge the bot behind an unbounded graph walk.
+  timeBudgetMs = 45_000,
+} = {}) {
   const address = normalize(wallet);
   const members = new Map([[address, { wallet: address, depth: 0, via: 'self' }]]);
   let frontier = [address];
   let degraded = false;
+  let truncatedWalk = false;
+  const startedAt = Date.now();
 
   for (let depth = 1; depth <= maxDepth; depth += 1) {
     const next = [];
     for (const current of frontier) {
+      if (members.size >= maxNodes || Date.now() - startedAt > timeBudgetMs) {
+        truncatedWalk = true;
+        degraded = true;
+        break;
+      }
       const linkage = await getFundersCached(current);
       if (linkage.error) degraded = true;
       for (const funder of linkage.funders || []) {
@@ -184,12 +236,13 @@ export async function describeCluster(wallet, { maxDepth = DEFAULT_MAX_DEPTH } =
       }
     }
     frontier = next;
-    if (!frontier.length) break;
+    if (truncatedWalk || !frontier.length) break;
   }
 
   return {
     wallet: address,
     degraded,
+    truncatedWalk,
     members: [...members.values()].map((m) => {
       const ban = getBan(m.wallet);
       const record = readLinkageRecord(m.wallet);
