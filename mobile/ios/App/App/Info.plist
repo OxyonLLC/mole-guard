@@ -20,6 +20,29 @@
 	<string>$(MARKETING_VERSION)</string>
 	<key>CFBundleVersion</key>
 	<string>$(CURRENT_PROJECT_VERSION)</string>
+	<!-- Deep-link return path, e.g. co.winlew.app://auth-callback?session=...
+	     The matching Android registration is the VIEW/BROWSABLE intent-filter
+	     in mobile/android/app/src/main/AndroidManifest.xml; both are needed for
+	     the appUrlOpen listener in src/public/assets/nav.js to ever fire.
+	     AppDelegate already forwards application(_:open:options:) to
+	     ApplicationDelegateProxy, so no Swift change is required.
+
+	     Same caveat as Android: this is an entry point any other app can
+	     invoke, and it is safe today only because the listener parses and
+	     logs. Treat anything arriving here as untrusted. -->
+	<key>CFBundleURLTypes</key>
+	<array>
+		<dict>
+			<key>CFBundleURLName</key>
+			<string>co.winlew.app</string>
+			<key>CFBundleTypeRole</key>
+			<string>Editor</string>
+			<key>CFBundleURLSchemes</key>
+			<array>
+				<string>co.winlew.app</string>
+			</array>
+		</dict>
+	</array>
 	<key>LSRequiresIPhoneOS</key>
 	<true/>
 	<key>UILaunchStoryboardName</key>

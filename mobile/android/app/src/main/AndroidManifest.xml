@@ -18,6 +18,31 @@
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
+
+            <!-- Deep-link return path, e.g. co.winlew.app://auth-callback?session=...
+                 The scheme string lives in strings.xml as custom_url_scheme,
+                 where Capacitor generated it; until now nothing referenced it,
+                 so the appUrlOpen listener in src/public/assets/nav.js could
+                 never actually fire. Registering it makes the wallet
+                 session hand-off implementable — it does not implement it.
+
+                 This is an exported entry point: any app, or any web page the
+                 user taps a link on, can now launch WinLEW with a URL of its
+                 choosing. That is safe as it stands only because the listener
+                 parses and logs, and nothing else. Anything added there must
+                 treat the payload as attacker-controlled — in particular a
+                 session token arriving this way is unauthenticated until the
+                 server has verified it.
+
+                 launchMode is singleTask, so on an already-running app this
+                 arrives via onNewIntent rather than a fresh launch;
+                 BridgeActivity handles both. -->
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="@string/custom_url_scheme" />
+            </intent-filter>
         </activity>
 
         <provider
