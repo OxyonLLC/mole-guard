@@ -26,8 +26,9 @@ import { Connection, PublicKey, Keypair } from '@solana/web3.js';
 import { buildHelpOverview, buildCommandsCatalog, buildModHelp, buildNavigationMessage, buildWebsiteLinks } from '../shared/command-inventory.js';
 import { initFaucetStorage, loadManagedJson, writeManagedJson } from './storage.js';
 import { claimFaucet } from './service.js';
-import { getStatusForUser, getStatusForWallet, migrateLegacyV2IfNeeded } from './claimStore.js';
+import { getStatusForUser, getStatusForWallet, migrateLegacyV2IfNeeded, listClaimsSince } from './claimStore.js';
 import { banWallet, unbanWallet, listBans, describeCluster } from './walletBans.js';
+import { findCoTimingPairs, formatGap } from './coTiming.js';
 import { assertSingleInstance } from '../shared/singleInstance.js';
 import { getFaucetConfig } from './config.js';
 
@@ -904,6 +905,59 @@ client.on('messageCreate', async (message) => {
           );
         } catch (err) {
           await message.reply(`❌ Cluster lookup failed: ${err?.message || err}`);
+        }
+        break;
+      }
+      // Accounts that keep claiming together, across days. Repetition is the
+      // signal — one shared burst is just a faucet announcement bringing a
+      // crowd. Review only; it never bans anything.
+      case 'faucetcotiming': {
+        if (!MOD_ID_LIST.includes(message.author.id)) {
+          await message.reply('❌ You are not authorized to use this command.');
+          break;
+        }
+        const windowMinutes = Math.max(1, Math.min(120, Number(args[0]) || 10));
+        const minDays = Math.max(1, Math.min(30, Number(args[1]) || 2));
+        const lookbackDays = Math.max(1, Math.min(365, Number(args[2]) || 90));
+        try {
+          const since = Date.now() - lookbackDays * 24 * 60 * 60 * 1000;
+          const claims = await listClaimsSince(since);
+          const pairs = findCoTimingPairs(claims, { windowMs: windowMinutes * 60_000, minDays });
+          if (!pairs.length) {
+            await message.reply(
+              `No account pairs claimed together on ${minDays}+ separate days ` +
+                `(within ${windowMinutes}m, last ${lookbackDays} days, ${claims.length} claims examined).`,
+            );
+            break;
+          }
+          const lines = [];
+          for (const pair of pairs.slice(0, 10)) {
+            const [a, b] = pair.accounts;
+            // Two independent signals agreeing is what's worth acting on: a
+            // pair that also shares a funding edge is a much stronger case
+            // than either signal alone.
+            let linked = false;
+            try {
+              const walletA = pair.wallets[a][0];
+              const walletB = pair.wallets[b][0];
+              if (walletA && walletB) {
+                const cluster = await describeCluster(walletA, { maxDepth: 2 });
+                linked = cluster.members.some((m) => m.wallet === walletB);
+              }
+            } catch { /* linkage is a bonus here, never the point */ }
+            lines.push(
+              `• <@${a}> + <@${b}> — **${pair.dayCount} separate days**, closest ${formatGap(pair.tightestGapMs)}` +
+                `${linked ? '  🔗 **also funding-linked on-chain**' : ''}\n` +
+                `   days: ${pair.days.slice(-6).join(', ')}`,
+            );
+          }
+          await message.reply(
+            `**Accounts claiming together** — within ${windowMinutes}m, on ${minDays}+ days, last ${lookbackDays} days\n` +
+              lines.join('\n').slice(0, 1700) +
+              '\n\n_Review only. Claiming together does not prove one person — friends who ping each other when the faucet refills look identical here. Check `!faucetcluster`, and whether the tokens later end up in one wallet, before acting._',
+          );
+        } catch (err) {
+          await message.reply(`❌ Co-timing review failed: ${err?.message || err}`);
         }
         break;
       }

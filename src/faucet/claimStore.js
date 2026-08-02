@@ -294,6 +294,18 @@ function fileListClaimsByStatus(status, limit = 50) {
     .map((c) => ({ ...c }));
 }
 
+/** Every claim since `since`, oldest first — the input the co-timing review
+ *  reads. Deliberately unfiltered by status: a claim that failed still says
+ *  when someone tried. */
+function fileListClaimsSince(since = 0, limit = 5000) {
+  const store = readStoreUnlocked();
+  return Object.values(store.claims)
+    .filter((c) => c.id !== '__migration_marker_v2__' && Number(c.createdAt || 0) >= since)
+    .sort((a, b) => Number(a.createdAt || 0) - Number(b.createdAt || 0))
+    .slice(-limit)
+    .map((c) => ({ ...c }));
+}
+
 function fileGetStatusForKey(key) {
   const store = readStoreUnlocked();
   const lock = store.locks[key];
@@ -528,6 +540,15 @@ async function mongoListClaimsByStatus(status, limit = 50) {
   return cols.claims.find({ status }).sort({ reservedAt: 1 }).limit(limit).toArray();
 }
 
+async function mongoListClaimsSince(since = 0, limit = 5000) {
+  const cols = await getMongoCollections();
+  return cols.claims
+    .find({ createdAt: { $gte: since }, id: { $ne: '__migration_marker_v2__' } })
+    .sort({ createdAt: 1 })
+    .limit(limit)
+    .toArray();
+}
+
 async function mongoGetStatusForKey(key) {
   const cols = await getMongoCollections();
   const lock = await cols.locks.findOne({ key });
@@ -699,6 +720,10 @@ export async function getClaimById(claimId) {
 /** Used by the payout worker to find claims awaiting execution/retry. */
 export async function listClaimsByStatus(status, limit = 50) {
   return isMongoEnabled() ? mongoListClaimsByStatus(status, limit) : fileListClaimsByStatus(status, limit);
+}
+
+export async function listClaimsSince(since = 0, limit = 5000) {
+  return isMongoEnabled() ? mongoListClaimsSince(since, limit) : fileListClaimsSince(since, limit);
 }
 
 export async function getStatusForUser(discordUserId) {
