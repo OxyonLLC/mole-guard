@@ -4,6 +4,8 @@ All notable changes to WinLEW / Mole-Guard are recorded here.
 
 ## Unreleased
 
+## v3.3.5 — 2026-08-02
+
 ### Faucet: unlimited anonymous claims are over
 - **After 10 claims, the faucet asks you to verify your wallet once.** Until now a wallet could claim forever without ever proving who was behind it. From the 10th lifetime claim onward, `!drip` and the web faucet ask for a one-time signature at <https://winlew.co/verify/> — no tokens move, nothing is spent, and your cooldown is unaffected. Verification already expires on the normal cycle, so this renews with it rather than being a one-off toll.
   - **Existing heavy claimers are included, deliberately.** The accounts worth asking are exactly the ones that have claimed most, so nobody is grandfathered. In practice this was one wallet at the time of writing, not a wave.
