@@ -18,7 +18,7 @@ process.env.MONGO_URI = '';
 import { test, describe } from 'node:test';
 import assert from 'node:assert/strict';
 
-import { PayoutUnconfirmedError } from '../../src/faucet/faucet.js';
+import { PayoutUnconfirmedError, confirmSignatureByPolling } from '../../src/faucet/faucet.js';
 import { categorizeTransferError, signatureFromTransferError } from '../../src/faucet/payoutExecutor.js';
 
 const SIGNATURE =
@@ -39,6 +39,82 @@ describe('PayoutUnconfirmedError', () => {
 
     const onChain = new PayoutUnconfirmedError('reverted', SIGNATURE, { onChainError: { InstructionError: [0, 'X'] } });
     assert.deepEqual(onChain.onChainError, { InstructionError: [0, 'X'] });
+  });
+});
+
+describe('confirmSignatureByPolling', () => {
+  test('confirms by polling HTTP RPC methods and never calls confirmTransaction', async () => {
+    let statusCalls = 0;
+    let confirmTransactionCalls = 0;
+    const connection = {
+      async getSignatureStatuses() {
+        statusCalls += 1;
+        return {
+          value: [statusCalls === 1
+            ? { confirmationStatus: 'processed', confirmations: 1, err: null, slot: 123 }
+            : { confirmationStatus: 'confirmed', confirmations: 0, err: null, slot: 124 }],
+        };
+      },
+      async getBlockHeight() {
+        return 100;
+      },
+      async confirmTransaction() {
+        confirmTransactionCalls += 1;
+        throw new Error('should_not_be_called');
+      },
+    };
+
+    const result = await confirmSignatureByPolling(connection, {
+      signature: SIGNATURE,
+      lastValidBlockHeight: 200,
+      pollIntervalMs: 0,
+      timeoutMs: 1_000,
+    });
+
+    assert.deepEqual(result, { value: { err: null } });
+    assert.equal(statusCalls, 2);
+    assert.equal(confirmTransactionCalls, 0);
+  });
+
+  test('surfaces on-chain status errors from polling', async () => {
+    const connection = {
+      async getSignatureStatuses() {
+        return { value: [{ confirmationStatus: 'confirmed', confirmations: 0, err: { InstructionError: [0, 'x'] }, slot: 123 }] };
+      },
+      async getBlockHeight() {
+        return 100;
+      },
+    };
+
+    const result = await confirmSignatureByPolling(connection, {
+      signature: SIGNATURE,
+      lastValidBlockHeight: 200,
+      pollIntervalMs: 0,
+      timeoutMs: 1_000,
+    });
+
+    assert.deepEqual(result, { value: { err: { InstructionError: [0, 'x'] } } });
+  });
+
+  test('treats block-height expiry as an uncertain post-submission failure', async () => {
+    const connection = {
+      async getSignatureStatuses() {
+        return { value: [null] };
+      },
+      async getBlockHeight() {
+        return 201;
+      },
+    };
+
+    await assert.rejects(
+      () => confirmSignatureByPolling(connection, {
+        signature: SIGNATURE,
+        lastValidBlockHeight: 200,
+        pollIntervalMs: 0,
+        timeoutMs: 1_000,
+      }),
+      /block height exceeded/i,
+    );
   });
 });
 

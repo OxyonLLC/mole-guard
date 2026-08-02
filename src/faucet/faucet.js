@@ -39,12 +39,56 @@ export class PayoutUnconfirmedError extends Error {
 }
 
 let cachedDecimals = null;
+const CONFIRMATION_POLL_INTERVAL_MS = 1_000;
+const CONFIRMATION_TIMEOUT_MS = 30_000;
+
+function sleep(ms) {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+function isStatusConfirmed(status) {
+  if (!status) return false;
+  if (status.confirmationStatus === 'confirmed' || status.confirmationStatus === 'finalized') return true;
+  return status.confirmations === null && status.slot != null && !status.err;
+}
 
 async function getMintDecimals(connection) {
   if (cachedDecimals !== null) return cachedDecimals;
   const mintInfo = await getMint(connection, TOKEN_MINT);
   cachedDecimals = mintInfo.decimals;
   return cachedDecimals;
+}
+
+export async function confirmSignatureByPolling(
+  connection,
+  {
+    signature,
+    lastValidBlockHeight,
+    commitment = 'confirmed',
+    pollIntervalMs = CONFIRMATION_POLL_INTERVAL_MS,
+    timeoutMs = CONFIRMATION_TIMEOUT_MS,
+  },
+) {
+  const startedAt = Date.now();
+
+  for (;;) {
+    const statuses = await connection.getSignatureStatuses([signature]);
+    const status = statuses?.value?.[0] ?? null;
+
+    if (status?.err) return { value: { err: status.err } };
+    if (isStatusConfirmed(status)) return { value: { err: null } };
+
+    const blockHeight = await connection.getBlockHeight(commitment);
+    if (blockHeight > lastValidBlockHeight) {
+      throw new Error(`Signature ${signature} has expired: block height exceeded`);
+    }
+
+    if (Date.now() - startedAt >= timeoutMs) {
+      throw new Error(`Transaction was not confirmed in ${(timeoutMs / 1000).toFixed(2)} seconds`);
+    }
+
+    await sleep(pollIntervalMs);
+  }
 }
 
 export async function dripTokens(connection, payerKeypair, recipientPubkey) {
@@ -82,7 +126,9 @@ export async function dripTokens(connection, payerKeypair, recipientPubkey) {
   // Holding the signature ourselves means a confirmation timeout still yields
   // something the user can click and anyone can audit. Showing an unconfirmed
   // signature is honest as long as it is labelled as such — the caller does
-  // that; withholding the proof entirely was not.
+  // that; withholding the proof entirely was not. Also, some RPC providers
+  // accept HTTP requests but do not expose websocket `signatureSubscribe`, so
+  // confirmation is polled over HTTP rather than via connection.confirmTransaction().
   const transferIx = createTransferInstruction(
     fromAta.address,
     toAta.address,
@@ -103,11 +149,11 @@ export async function dripTokens(connection, payerKeypair, recipientPubkey) {
   const signature = await connection.sendRawTransaction(tx.serialize());
 
   try {
-    const result = await connection.confirmTransaction({
+    const result = await confirmSignatureByPolling(connection, {
       signature,
-      blockhash: latest.blockhash,
       lastValidBlockHeight: latest.lastValidBlockHeight,
-    }, 'confirmed');
+      commitment: 'confirmed',
+    });
     // A confirmed transaction can still have reverted on-chain. That is a real
     // failure with a real signature, and must not be reported as success.
     if (result?.value?.err) {
