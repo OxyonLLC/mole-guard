@@ -71,31 +71,19 @@ function toApp(svc) {
 
 const apps = SERVICES.map(toApp);
 
-// ngrok — same reserved-domain logic as src/scripts/dev-all.js, added as its
-// own supervised app so a dropped tunnel comes back without a manual restart.
-const ngrokEnabled = !['0', 'false', 'no', 'off'].includes(
-  String(rootEnv.NGROK_ENABLED ?? 'true').trim().toLowerCase(),
-);
-if (ngrokEnabled) {
-  const port = String(rootEnv.PORT || 8787);
-  const publicBaseUrl = String(rootEnv.PUBLIC_BASE_URL || '').trim();
-  let desiredUrl = null;
-  try {
-    const u = new URL(publicBaseUrl);
-    if (/\.ngrok(-free)?\.(dev|app|io)$/i.test(u.hostname)) desiredUrl = `${u.protocol}//${u.host}`;
-  } catch {
-    // not an ngrok URL — request an ephemeral one instead
-  }
+// ngrok, using the same launch settings as `runner.js all` and dev:all —
+// src/shared/ngrokLaunch.cjs is the single source of truth, so pm2 cannot
+// drift from the yarn scripts the way start:all previously drifted from
+// dev:all. Supervised as its own app so a dropped tunnel comes back.
+const { resolveNgrokLaunch } = require('./src/shared/ngrokLaunch.cjs');
+const ngrok = resolveNgrokLaunch({ ...process.env, ...rootEnv });
 
-  const ngrokArgs = ['http', port];
-  if (desiredUrl) ngrokArgs.push('--url', desiredUrl);
-  if (rootEnv.NGROK_AUTHTOKEN) ngrokArgs.push('--authtoken', rootEnv.NGROK_AUTHTOKEN);
-
+if (ngrok.enabled) {
   apps.push({
     name: 'winlew-ngrok',
     script: 'ngrok',
     interpreter: 'none',
-    args: ngrokArgs,
+    args: ngrok.args,
     cwd: ROOT,
     autorestart: true,
     max_restarts: 15,

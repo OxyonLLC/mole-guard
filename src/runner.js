@@ -1,6 +1,10 @@
 import { spawn } from 'child_process';
 import path from 'path';
 import fs from 'fs';
+import { createRequire } from 'node:module';
+
+const require = createRequire(import.meta.url);
+const { resolveNgrokLaunch } = require('./shared/ngrokLaunch.cjs');
 
 const SERVICES = {
   mole: { label: 'mole', entry: 'src/index.js', envFile: '.env' },
@@ -71,6 +75,54 @@ function spawnService(key) {
   return child;
 }
 
+/**
+ * Starts the public tunnel alongside `all`.
+ *
+ * This used to live only in src/scripts/dev-all.js, so `dev:all` came up with a
+ * tunnel and `start:all` came up without one — same services, but nothing on
+ * winlew.co could reach the API, which looks like the backend being down rather
+ * than a missing tunnel. Now `all` owns it and dev-all.js simply inherits it.
+ *
+ * Never started for a single service: `node src/runner.js faucet` is for
+ * running one bot beside an already-running stack, and a second ngrok agent
+ * would fight the first for the reserved domain (the free tier allows one).
+ */
+function spawnNgrok(rootEnv) {
+  const { enabled, port, desiredUrl, args } = resolveNgrokLaunch({ ...process.env, ...rootEnv });
+
+  if (!enabled) {
+    console.log('[runner] ngrok disabled by NGROK_ENABLED=false.');
+    return null;
+  }
+
+  // Brief delay so the local port is listening before the tunnel attaches —
+  // otherwise the first requests through it 502 for no useful reason.
+  setTimeout(() => {
+    const child = spawn('ngrok', args, { cwd: process.cwd(), stdio: 'inherit', env: process.env });
+
+    child.on('error', (err) => {
+      console.error(`[runner] failed to start ngrok: ${err.message}`);
+      console.error('[runner] install ngrok or add it to PATH, then retry, or set NGROK_ENABLED=false.');
+      console.error('[runner] the WinLEW services are still running; only public tunnel access is unavailable.');
+    });
+
+    child.on('exit', (code) => {
+      if (code && code !== 0) {
+        console.error(`[runner] ngrok exited with code ${code}`);
+        console.error('[runner] services remain online. Note the free tier allows ONE agent — check for a leftover ngrok before restarting.');
+      }
+    });
+
+    if (desiredUrl) console.log(`[runner] ngrok reserved URL target: ${desiredUrl}`);
+    else {
+      console.log(`[runner] ngrok will request a random public URL for local port ${port}`);
+      console.log('[runner] PUBLIC_BASE_URL is not an ngrok domain, so the winlew.co proxy and Discord redirect URLs will need updating by hand.');
+    }
+  }, 1500);
+
+  return true;
+}
+
 function usage() {
   console.log(`Usage:
   node src/runner.js all
@@ -92,6 +144,7 @@ if (!arg) {
 
 if (arg === 'all') {
   for (const key of Object.keys(SERVICES)) spawnService(key);
+  spawnNgrok(loadEnvFile(path.resolve(process.cwd(), '.env')));
 } else if (SERVICES[arg]) {
   spawnService(arg);
 } else {

@@ -7,30 +7,6 @@ const ROOT = process.cwd();
 const ENV_PATH = path.join(ROOT, '.env');
 if (fs.existsSync(ENV_PATH)) dotenv.config({ path: ENV_PATH, override: true });
 
-const PORT = Number(process.env.PORT || 8787);
-const PUBLIC_BASE_URL = String(process.env.PUBLIC_BASE_URL || '').trim();
-const NGROK_AUTHTOKEN = String(process.env.NGROK_AUTHTOKEN || '').trim();
-const NGROK_ENABLED = !['0', 'false', 'no', 'off'].includes(
-  String(process.env.NGROK_ENABLED ?? process.env.DEV_ALL_NGROK ?? 'true').trim().toLowerCase()
-);
-
-function parseDesiredNgrokUrl(value) {
-  if (!value) return null;
-  try {
-    const u = new URL(value);
-    const host = u.hostname.toLowerCase();
-    if (
-      host.endsWith('.ngrok-free.dev') ||
-      host.endsWith('.ngrok.app') ||
-      host.endsWith('.ngrok.dev') ||
-      host.endsWith('.ngrok.io')
-    ) {
-      return `${u.protocol}//${u.host}`;
-    }
-  } catch {}
-  return null;
-}
-
 function spawnLogged(cmd, args, label, extraEnv = {}) {
   const child = spawn(cmd, args, {
     cwd: ROOT,
@@ -72,37 +48,12 @@ process.on('SIGTERM', () => shutdown(0));
 const startAll = spawnLogged(process.execPath, ['src/runner.js', 'all'], 'start:all');
 children.push(startAll);
 
-const desiredUrl = parseDesiredNgrokUrl(PUBLIC_BASE_URL);
-const ngrokArgs = ['http', String(PORT)];
-if (desiredUrl) ngrokArgs.push('--url', desiredUrl);
-if (NGROK_AUTHTOKEN) ngrokArgs.push('--authtoken', NGROK_AUTHTOKEN);
-
-if (NGROK_ENABLED) {
-  setTimeout(() => {
-    const ngrok = spawnLogged('ngrok', ngrokArgs, 'ngrok');
-    ngrok.on('error', (err) => {
-      console.error(`[dev:all] failed to start ngrok: ${err.message}`);
-      console.error('[dev:all] install ngrok and/or add it to PATH, then retry, or set NGROK_ENABLED=false.');
-      console.error('[dev:all] WinLEW services are still running; only public tunnel access is unavailable.');
-    });
-    ngrok.on('exit', (code) => {
-      if (!shuttingDown && code && code !== 0) {
-        console.error(`[dev:all] ngrok exited with code ${code}`);
-        console.error('[dev:all] WinLEW services remain online. Restart only ngrok after fixing the tunnel issue.');
-      }
-    });
-    children.push(ngrok);
-
-    if (desiredUrl) {
-      console.log(`[dev:all] ngrok reserved URL target: ${desiredUrl}`);
-    } else {
-      console.log(`[dev:all] ngrok will request a public URL for local port ${PORT}`);
-      console.log('[dev:all] PUBLIC_BASE_URL is not an ngrok domain, so Discord redirect URLs may need manual updating.');
-    }
-  }, 1500);
-} else {
-  console.log('[dev:all] ngrok disabled by NGROK_ENABLED=false.');
-}
+// ngrok is NOT started here any more. dev-all.js spawns `runner.js all`, and
+// that now owns the tunnel — so `start:all` and `dev:all` bring up the same
+// stack instead of differing by whether anything on winlew.co can reach the
+// API. Starting one here too would race the other for the reserved domain,
+// which the ngrok free tier refuses (one agent at a time).
+// See src/shared/ngrokLaunch.cjs for the launch settings.
 
 startAll.on('exit', (code) => {
   if (!shuttingDown) {
