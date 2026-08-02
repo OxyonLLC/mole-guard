@@ -66,5 +66,11 @@ export function getFaucetConfig() {
     // "banned -> fresh -> fresh"; higher widens false matches faster than it
     // catches anyone, since sharing a funder is not proof of sharing a person.
     linkageMaxDepth: Math.max(0, Math.min(4, Number(process.env.FAUCET_LINKAGE_MAX_DEPTH ?? 2) || 0)),
+    // After this many lifetime confirmed claims, a wallet must be verified to
+    // keep claiming. Deliberately NOT grandfathered: an account already past
+    // the threshold is asked to verify on its next claim, which is the whole
+    // point — the accounts worth verifying are the ones that have claimed most.
+    // 0 disables the gate.
+    verifyAfterClaims: Math.max(0, Number(process.env.FAUCET_VERIFY_AFTER_CLAIMS ?? 10) || 0),
   };
 }

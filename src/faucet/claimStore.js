@@ -722,6 +722,40 @@ export async function listClaimsByStatus(status, limit = 50) {
   return isMongoEnabled() ? mongoListClaimsByStatus(status, limit) : fileListClaimsByStatus(status, limit);
 }
 
+/**
+ * Lifetime confirmed claims for a wallet and for a Discord account, counted
+ * separately — the verification gate takes whichever is higher.
+ *
+ * Both are needed. Legacy migrated claims carry `discordUserId: null`, so a
+ * per-account count alone silently forgets them; and a per-wallet count alone
+ * is reset for free by generating a new keypair. Counting both means the
+ * cheaper evasion has to beat the stricter number.
+ */
+export async function countClaimsForGate({ wallet, discordUserId } = {}) {
+  const walletKeyStr = wallet ? String(wallet) : null;
+  const userKeyStr = discordUserId ? String(discordUserId) : null;
+
+  if (isMongoEnabled()) {
+    const cols = await getMongoCollections();
+    const base = { status: CLAIM_STATUSES.CONFIRMED };
+    const [byWallet, byUser] = await Promise.all([
+      walletKeyStr ? cols.claims.countDocuments({ ...base, wallet: walletKeyStr }) : 0,
+      userKeyStr ? cols.claims.countDocuments({ ...base, discordUserId: userKeyStr }) : 0,
+    ]);
+    return { byWallet, byUser, highest: Math.max(byWallet, byUser) };
+  }
+
+  const store = readStoreUnlocked();
+  let byWallet = 0;
+  let byUser = 0;
+  for (const claim of Object.values(store.claims)) {
+    if (claim.status !== CLAIM_STATUSES.CONFIRMED) continue;
+    if (walletKeyStr && claim.wallet === walletKeyStr) byWallet += 1;
+    if (userKeyStr && String(claim.discordUserId) === userKeyStr) byUser += 1;
+  }
+  return { byWallet, byUser, highest: Math.max(byWallet, byUser) };
+}
+
 export async function listClaimsSince(since = 0, limit = 5000) {
   return isMongoEnabled() ? mongoListClaimsSince(since, limit) : fileListClaimsSince(since, limit);
 }

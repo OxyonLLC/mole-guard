@@ -6,8 +6,9 @@ import { PublicKey } from '@solana/web3.js';
 import { createRequire } from 'node:module';
 import { getSplBalance } from '../mole/solana.js';
 import { getFaucetConfig } from './config.js';
-import { getStatusForUser, getStatusForWallet } from './claimStore.js';
+import { getStatusForUser, getStatusForWallet, countClaimsForGate } from './claimStore.js';
 import { findBannedLink } from './walletBans.js';
+import { findLinkedProfileByWallet, getWalletVerificationStatus } from '../mole/walletLink.js';
 
 const require = createRequire(import.meta.url);
 // src/quiz/wallets.js is CommonJS and already resolves the same wallet-link
@@ -27,6 +28,7 @@ export const ELIGIBILITY_REASONS = Object.freeze({
   TREASURY_UNAVAILABLE: 'treasury_unavailable',
   WALLET_BANNED: 'wallet_banned',
   LINKED_TO_BANNED: 'linked_to_banned',
+  VERIFICATION_REQUIRED: 'verification_required',
 });
 
 /**
@@ -138,6 +140,43 @@ export async function checkEligibility({ discordUserId, wallet }) {
         cooldown: null,
         linkage: { ban: link.ban, path: link.path, degraded: link.degraded },
       };
+    }
+  }
+
+  // Verification gate. Past `verifyAfterClaims` lifetime confirmed claims, the
+  // wallet has to be a verified one before it can keep claiming.
+  //
+  // The count is the higher of per-wallet and per-Discord-account, because the
+  // two evasions are different and cheap in different ways: a new keypair
+  // costs nothing and resets a per-wallet count, while legacy migrated claims
+  // have no Discord id at all and would vanish from a per-account count.
+  //
+  // Fails CLOSED, unlike the linkage check. If the link store can't be read we
+  // cannot tell a verified wallet from an unverified one, and the wallet in
+  // question has already had ten payouts — making it wait is the right way to
+  // be wrong. A first-time claimer is never affected either way.
+  if (cfg.verifyAfterClaims > 0) {
+    const counts = await countClaimsForGate({ wallet: normalizedAddress, discordUserId });
+    if (counts.highest >= cfg.verifyAfterClaims) {
+      let verification = null;
+      try {
+        const linked = findLinkedProfileByWallet(normalizedAddress);
+        verification = getWalletVerificationStatus(linked?.record || null);
+      } catch {
+        verification = { status: 'unknown', verified: false, wallet: null };
+      }
+      if (!verification?.verified) {
+        return {
+          eligible: false,
+          reason: ELIGIBILITY_REASONS.VERIFICATION_REQUIRED,
+          wallet: { ...resolved, address: normalizedAddress },
+          balance,
+          config: cfg,
+          cooldown: null,
+          claimCounts: counts,
+          verification,
+        };
+      }
     }
   }
 

@@ -816,6 +816,25 @@ client.on('messageCreate', async (message) => {
             // the linked address would tell someone probing the faucet exactly
             // which of their wallets is burned and what to avoid next time.
             // Mods get the full path from !faucetcluster.
+            // Unlike the ban message, this one is completely explicit: the
+            // user has done nothing wrong, they have simply reached the point
+            // where the faucet asks who they are. Telling them exactly how to
+            // clear it is the whole purpose.
+            case 'verification_required': {
+              const e = result.eligibility;
+              const claimed = e?.claimCounts?.highest ?? e?.config?.verifyAfterClaims;
+              const expired = e?.verification?.status === 'expired';
+              await message.reply(
+                `🔐 **Verification needed to keep claiming.**\n` +
+                  `You've claimed ${claimed} times — after ${e?.config?.verifyAfterClaims}, the faucet asks you to verify your wallet once.\n\n` +
+                  (expired
+                    ? `Your verification has **expired** — re-verify to continue.\n`
+                    : `It's a one-time signature that proves you own \`${e?.wallet?.address}\`. No tokens move and nothing is spent.\n`) +
+                  `\n➡️ Verify here: <https://winlew.co/verify/>\n` +
+                  `_Your cooldown isn't affected — claim again as soon as you're verified._`,
+              );
+              break;
+            }
             case 'wallet_banned':
             case 'linked_to_banned':
               await message.reply(

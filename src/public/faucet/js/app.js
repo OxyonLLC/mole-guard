@@ -90,6 +90,12 @@ const REASON_COPY = {
   treasury_wallet: () => '⚠️ That wallet belongs to the faucet treasury and cannot claim from itself.',
   treasury_unavailable: () => '⚠️ The faucet treasury is not configured right now. Please try again later.',
   holder_check_unavailable: () => '⚠️ <span class="warn">Could not verify your holder balance right now</span> (network issue). Try again shortly.',
+  // Same gate the Discord adapter enforces (src/faucet/eligibility.js) — kept
+  // here so the two interfaces say the same thing rather than the web one
+  // falling through to a bare reason code.
+  verification_required: () => '🔐 <span class="warn">Verification needed to keep claiming.</span> After 10 claims the faucet asks you to verify your wallet once — a signature that proves ownership. No tokens move. <a href="/verify/">Verify here ↗</a><br><span class="muted">Your cooldown is unaffected; claim again as soon as you are verified.</span>',
+  wallet_banned: () => '🚫 This wallet is not eligible for the faucet. If you believe that is a mistake, open a ticket on Discord and a mod will review it.',
+  linked_to_banned: () => '🚫 This wallet is not eligible for the faucet. If you believe that is a mistake, open a ticket on Discord and a mod will review it.',
 };
 
 function renderClaimState({ state, html, buttonEnabled, buttonLabel }) {
