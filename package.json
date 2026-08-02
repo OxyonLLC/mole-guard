@@ -34,6 +34,7 @@
     "faucet:scan": "node src/scripts/faucet-distribution-scan.js",
     "faucet:reconcile": "node src/scripts/faucet-reconcile.js",
     "test": "node --test test/**/*.test.cjs test/**/*.test.mjs",
+    "mobile:publish": "node src/scripts/publish-mobile-beta.mjs",
     "docker:build": "docker compose build",
     "docker:dev": "docker compose up --build",
     "docker:shell": "docker compose run --rm moleguard bash"

@@ -457,6 +457,30 @@ body{padding-bottom:env(safe-area-inset-bottom, 0px)}
 }
 .nativeOfflineBanner.hidden{display:none}
 
+/* Mobile wallet picker — the menu showMobileWalletPicker() builds in
+   /assets/wallet-auth.js when no wallet is injected.
+
+   These rules lived ONLY in mole-hub/css/styles.css, while the JS that creates
+   the element is shared by every page. On /app/ that meant tapping "Connect
+   wallet" appended an unstyled div: without `position:fixed` the inline
+   top/left the picker sets do nothing, so it laid out in normal flow below the
+   fold and looked like the button was dead. Styling belongs with the shared
+   JS. Mole Hub's own copy still loads after this and simply wins there. */
+.walletPickerMenu{
+  position:fixed;z-index:2000;display:flex;flex-direction:column;gap:6px;
+  padding:10px;min-width:200px;border-radius:16px;
+  background:#150d09;border:1px solid var(--wl-border,rgba(255,255,255,.12));
+  box-shadow:0 28px 80px rgba(0,0,0,.42);
+}
+.walletPickerMenu button{
+  display:flex;align-items:center;gap:8px;width:100%;text-align:left;
+  padding:10px 12px;border-radius:12px;border:1px solid transparent;
+  background:transparent;color:var(--wl-text,#f6efe8);font-weight:750;font-size:13px;cursor:pointer;
+}
+.walletPickerMenu button:hover,.walletPickerMenu button:focus{
+  background:rgba(255,255,255,.08);border-color:var(--wl-border,rgba(255,255,255,.12));outline:none;
+}
+
 /* Shown inside the wallet app's in-app browser after a session has been handed
    back to the native wrapper — see showNativeReturnPrompt() in
    /assets/wallet-auth.js. The button is a real, tappable fallback, because a

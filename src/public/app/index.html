@@ -51,6 +51,17 @@
       <b>WinLEW</b>
     </div>
 
+    <!-- Update prompt. Hidden unless a newer build is actually published, and
+         never blocking — the app stays usable on the old version. -->
+    <section id="updateBar" class="hidden">
+      <div class="card" style="border-color:rgba(214,168,102,.45)">
+        <b>Update available</b>
+        <p style="margin:6px 0 12px" id="updateWhat">A newer WinLEW build is ready.</p>
+        <a class="primary" id="btnUpdate" href="#">⬇ Download update</a>
+        <p class="tiny" style="margin-top:10px">Tap the downloaded file to install over this one — your sign-in is kept.</p>
+      </div>
+    </section>
+
     <!-- Boot: shown until we know which of the three states applies, so the
          user never sees a wrong screen flash before the right one. -->
     <section id="boot">
@@ -188,6 +199,43 @@
       }
     });
 
+    /**
+     * Offers a newer build when one is published.
+     *
+     * Compares the running app's versionCode (Capacitor's App.getInfo().build)
+     * against /jdid93hf8dh/latest.json, which is generated from the actual APK
+     * by `npm run mobile:publish` — so the number offered here cannot drift
+     * from the file being served.
+     *
+     * It only ever offers a DOWNLOAD. Installing silently would need the
+     * REQUEST_INSTALL_PACKAGES permission and a native installer flow, which is
+     * a meaningful change to what the app is allowed to do on someone's phone
+     * and not something a beta should take. Android handles the install, and
+     * because every build from here is signed with the same key it upgrades in
+     * place — no uninstall, nothing lost.
+     */
+    async function checkForUpdate() {
+      const App = window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.App;
+      if (!App || typeof App.getInfo !== 'function') return; // not the native app
+      try {
+        const [info, res] = await Promise.all([
+          App.getInfo(),
+          fetch('/jdid93hf8dh/latest.json', { cache: 'no-store' }),
+        ]);
+        if (!res.ok) return;
+        const latest = await res.json();
+        const running = Number(info && info.build);
+        if (!Number.isFinite(running) || !latest || Number(latest.build) <= running) return;
+
+        $('updateWhat').textContent =
+          'Version ' + latest.version + ' is available — you have ' + (info.version || running) + '.';
+        $('btnUpdate').setAttribute('href', latest.url);
+        $('updateBar').classList.remove('hidden');
+      } catch {
+        // An update check is never worth interrupting the app for.
+      }
+    }
+
     async function boot() {
       const { session } = A.getAuth();
       if (!session) { show('needConnect'); return; }
@@ -200,6 +248,7 @@
     }
 
     boot();
+    checkForUpdate();
   })();
   </script>
 </body>
