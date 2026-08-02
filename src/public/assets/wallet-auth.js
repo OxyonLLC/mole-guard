@@ -562,19 +562,24 @@
       : key === 'geowallet' ? buildGeoWalletBrowseUrl(target)
       : buildPhantomBrowseUrl(target);
 
-    // In the wrapper this must leave via the OS, not via the app's own WebView.
-    // `location.href` here would navigate WinLEW's WebView to the wallet's
-    // domain, so there would be no WinLEW left running to hand the session back
-    // to. (This is also the path that lets the OS resolve the universal link
-    // into the installed wallet app.)
-    const Browser = capacitorPlugin('Browser');
-    if (isNativeWrapper() && Browser) {
-      Browser.open({ url: walletUrl }).catch((error) => {
-        console.warn('[wallet-auth] Browser.open failed, falling back:', error);
-        window.location.href = walletUrl;
-      });
-      return;
-    }
+    // location.href is CORRECT here, including inside the native wrapper.
+    //
+    // This briefly used Browser.open() on the assumption that it was "what lets
+    // the OS resolve the universal link into the wallet app". That is backwards
+    // and it broke wallet connect on a real phone: Browser.open() opens a
+    // Chrome Custom Tab, which loads phantom.app as a WEB PAGE — so the user
+    // gets Phantom's "download the app" page instead of their installed wallet.
+    //
+    // Assigning location.href does the right thing because Capacitor
+    // intercepts it. BridgeWebViewClient.shouldOverrideUrlLoading hands every
+    // navigation to Bridge.launchIntent(), which for any host that isn't the
+    // app's own fires `new Intent(Intent.ACTION_VIEW, url)` and returns true.
+    // Android resolves that intent to the installed Phantom/Solflare via app
+    // links, and returning true means the WebView does NOT navigate — so the
+    // app stays exactly where it was, still holding the pending hand-off, ready
+    // for the user to come back.
+    //
+    // In a plain mobile browser it is an ordinary navigation, as before.
     window.location.href = walletUrl;
   }
 

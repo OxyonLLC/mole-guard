@@ -1353,10 +1353,18 @@
   // Every link that leaves winlew.co (Discord, X, Solscan, DexScreener,
   // wallet deep links like phantom.app/solflare.com universal links, etc.)
   // opens in the system browser/Custom Tab instead of navigating the native
-  // WebView away from the app — this is what lets Android/iOS resolve a
-  // wallet's universal link into its actual app when one is installed, and
-  // is the explicit "open in an external browser" fallback for anything
-  // that can't run inside the wrapper.
+  // WebView away from the app.
+  //
+  // Wallet links are the exception and are deliberately NOT sent to a Custom
+  // Tab — see WALLET_APP_HOSTS below. A Custom Tab is a browser, so a wallet's
+  // universal link renders as that wallet's marketing page offering a download.
+  // Letting the navigation through instead lets Capacitor fire an ACTION_VIEW
+  // intent, which Android resolves to the installed app. An earlier comment
+  // here claimed Browser.open() was what resolved wallet links; it is not, and
+  // acting on that broke wallet connect on a real device.
+  // Wallet apps whose universal links must reach the app, not a browser tab.
+  const WALLET_APP_HOSTS = /(^|\.)(phantom\.app|solflare\.com|jup\.ag|backpack\.app)$/i;
+
   function setupExternalLinks() {
     const Browser = plugin('Browser');
     if (!Browser) return;
@@ -1367,6 +1375,12 @@
       try { url = new URL(a.getAttribute('href'), window.location.href); } catch { return; }
       if (url.origin === window.location.origin) return; // in-app navigation — leave alone
       if (url.protocol !== 'http:' && url.protocol !== 'https:') return; // let the OS handle custom schemes itself
+      // Wallet links must NOT go to a Custom Tab. A Custom Tab is a browser, so
+      // phantom.app/ul/browse/... renders as Phantom's WEBSITE and offers to
+      // install the app the user already has. Falling through to the default
+      // navigation lets Capacitor's Bridge.launchIntent() fire an ACTION_VIEW
+      // intent, which Android resolves to the installed wallet.
+      if (WALLET_APP_HOSTS.test(url.hostname)) return;
       event.preventDefault();
       Browser.open({ url: url.href }).catch(() => { window.open(url.href, '_blank'); });
     });
