@@ -3,7 +3,7 @@
   "appName": "WinLEW",
   "webDir": "www",
   "server": {
-    "url": "https://winlew.co",
+    "url": "https://winlew.co/app/",
     "cleartext": false,
     "androidScheme": "https"
   },

@@ -751,10 +751,29 @@
   const DEFAULT_IDLE_MS = 5 * 60 * 1000;
   const IDLE_CHECK_MS = 15 * 1000;
 
+  // Inside the native wrapper the session is allowed to survive far longer.
+  //
+  // The 5-minute rule exists for a browser someone else can walk up to — a
+  // shared desktop, a library machine, a tab left open. That threat does not
+  // describe a phone: the app sits behind the device's own lock screen, and its
+  // storage is private to the app rather than to a browser profile.
+  //
+  // Keeping 5 minutes there would also defeat the point of the app. The faucet
+  // cooldown is 24 hours, so an idle window shorter than that guarantees a full
+  // wallet round trip — open Phantom, sign, come back — before EVERY claim,
+  // rather than the open-tap-close it is meant to be. 7 days clears the
+  // cooldown with slack while staying well inside the session's own 91-day TTL,
+  // so the server-side expiry still has the final word.
+  //
+  // Web behaviour is deliberately unchanged. WINLEW_IDLE_TIMEOUT_MS still
+  // overrides both, and the 60s floor still applies.
+  const NATIVE_IDLE_MS = 7 * 24 * 60 * 60 * 1000;
+
   function idleTimeoutMs() {
     const configured = Number(window.WINLEW_IDLE_TIMEOUT_MS);
     // Floor of 60s so a bad override can't make the site unusable.
-    return Number.isFinite(configured) && configured >= 60_000 ? configured : DEFAULT_IDLE_MS;
+    if (Number.isFinite(configured) && configured >= 60_000) return configured;
+    return isNativeWrapper() ? NATIVE_IDLE_MS : DEFAULT_IDLE_MS;
   }
 
   function markActivity() {
