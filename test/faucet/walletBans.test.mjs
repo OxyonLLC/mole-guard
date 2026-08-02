@@ -52,9 +52,14 @@ const UNRELATED = 'So11111111111111111111111111111111111111112';
  *  and never reaches for the chain to refresh it. */
 function seedLinkage(edges) {
   const wallets = {};
-  for (const [wallet, funders] of Object.entries(edges)) {
+  for (const [wallet, spec] of Object.entries(edges)) {
+    const { funders = [], earlyCounterparties = [] } = Array.isArray(spec) ? { funders: spec } : spec;
     wallets[wallet] = {
-      wallet, funders, scannedSignatures: 10,
+      // schema 2 = funders means "created the account", separate from early
+      // counterparties. A record without it is re-derived, which would send
+      // these tests to the RPC.
+      schema: 2,
+      wallet, funders, earlyCounterparties, scannedSignatures: 10,
       truncated: false, oldestAt: Date.now(), scannedAt: Date.now(), error: null,
     };
   }
@@ -163,6 +168,50 @@ describe('a ban follows the funding graph', () => {
   test('an invalid address is never banned rather than throwing on the claim path', async () => {
     const result = await findBannedLink('not-a-wallet');
     assert.equal(result.banned, false);
+  });
+});
+
+describe('early counterparties are not parentage', () => {
+  // The distinction this pins, from 2026-08-02: a wallet that merely
+  // transacted with a young account early on was being reported as having
+  // created it — v1 read the signers of the oldest THREE transactions as
+  // funders. On an account with ten transactions those are ordinary
+  // transfers, and it presented one claimant as the parent of another's
+  // wallet when a third address was the real creator. A ban must never travel
+  // along that edge.
+  beforeEach(() => {
+    seedLinkage({
+      [CHILD]: { funders: [PARENT], earlyCounterparties: [RAYAN] },
+      [PARENT]: { funders: [] },
+      [RAYAN]: { funders: [] },
+    });
+  });
+
+  test('banning an early counterparty does not refuse the wallet', async () => {
+    banWallet(RAYAN, { reason: 'suspected' });
+    const result = await findBannedLink(CHILD);
+    assert.equal(result.banned, false, 'transacting early is not creating');
+  });
+
+  test('banning the actual creator still refuses it', async () => {
+    banWallet(PARENT, { reason: 'sybil' });
+    assert.equal((await findBannedLink(CHILD)).banned, true);
+  });
+
+  test('the reverse edge ignores counterparties too', async () => {
+    banWallet(CHILD, { reason: 'sybil' });
+    // RAYAN transacted with CHILD early; that must not make RAYAN refusable.
+    assert.equal((await findBannedLink(RAYAN)).banned, false);
+    // PARENT created CHILD, so it stays caught.
+    assert.equal((await findBannedLink(PARENT)).banned, true);
+  });
+
+  test('the cluster shows counterparties, marked weak and never expanded', async () => {
+    const cluster = await describeCluster(CHILD, { maxDepth: 2 });
+    const byWallet = Object.fromEntries(cluster.members.map((m) => [m.wallet, m]));
+    assert.equal(byWallet[PARENT].weak, false, 'the creator is a real edge');
+    assert.equal(byWallet[RAYAN].weak, true, 'the counterparty is context only');
+    assert.match(byWallet[RAYAN].via, /early counterparty/);
   });
 });
 

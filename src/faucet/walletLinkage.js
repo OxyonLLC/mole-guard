@@ -38,10 +38,16 @@ const LINKAGE_FILE = 'wallet_linkage.json';
  *  throwaway, which is what this is looking for. */
 const DEFAULT_MAX_PAGES = 3;
 
-/** How many of the oldest transactions to inspect for a funder. The first is
- *  usually enough; a couple more cover an account whose opening transaction
- *  was self-signed after someone else pre-funded the address. */
+/** How many of the oldest transactions to inspect. Only the FIRST yields a
+ *  funder; the rest are recorded separately as early counterparties, which are
+ *  context for a human and never an edge a ban travels along. */
 const DEFAULT_OLDEST_SAMPLES = 3;
+
+/** Bump when the shape or meaning of a cached record changes, so stale records
+ *  are re-derived rather than silently reinterpreted. v2 split `funders`
+ *  (signer of the first transaction) from `earlyCounterparties` — v1 lumped
+ *  both under `funders` and so reported ordinary early transfers as funding. */
+const RECORD_SCHEMA = 2;
 
 /** Re-scan a truncated (incomplete) result after this long. A complete scan
  *  is cached indefinitely: the oldest transactions of an account never
@@ -81,6 +87,9 @@ function writeLinkageRecord(wallet, record) {
 
 function isFresh(record) {
   if (!record) return false;
+  // A record written under an older meaning of `funders` must be re-derived,
+  // not trusted — v1 records name early counterparties as funders.
+  if (Number(record.schema || 1) !== RECORD_SCHEMA) return false;
   if (!record.truncated) return true; // complete scans never go stale
   return Date.now() - Number(record.scannedAt || 0) < TRUNCATED_RESCAN_MS;
 }
@@ -107,10 +116,21 @@ async function fetchSignaturesToOldest(connection, address, maxPages) {
 }
 
 /**
- * Discovers which wallets paid for this wallet's earliest activity.
+ * Splits the wallets around an account's beginning into two very different
+ * things, because conflating them produces false accusations:
  *
- * `funders` are the signers of its oldest transactions other than the wallet
- * itself — whoever's lamports created or first moved the account.
+ *  - `funders` — signers of its very FIRST transaction. Whoever paid to bring
+ *    the account into existence. This is the edge a ban may travel along.
+ *    (The first transaction really is the funding one: getSignaturesForAddress
+ *    includes transactions where the address is merely a recipient, so an
+ *    incoming transfer to a brand-new address is itself its oldest entry.)
+ *
+ *  - `earlyCounterparties` — signers of the next few transactions. Context for
+ *    a human, nothing more. On a young wallet these are ordinary transfers, and
+ *    v1 of this module reported them as funders: it made a wallet that merely
+ *    sent tokens early look like the account's parent. Observed 2026-08-02,
+ *    where it wrongly presented one claimant as having created another's
+ *    wallet when a third address actually did.
  */
 export async function discoverFunders(wallet, {
   connection = getConnection(),
@@ -138,33 +158,45 @@ export async function discoverFunders(wallet, {
   if (truncated) {
     const oldestEntry = signatures[signatures.length - 1];
     return {
+      schema: RECORD_SCHEMA,
       wallet: address,
       funders: [],
+      earlyCounterparties: [],
       scannedSignatures: signatures.length,
       truncated: true,
       oldestAt: oldestEntry?.blockTime ? oldestEntry.blockTime * 1000 : null,
     };
   }
 
+  // Oldest first: [0] is the account's very first transaction.
   const oldest = signatures.slice(-oldestSamples).reverse();
-  const funders = new Set();
 
-  for (const entry of oldest) {
+  async function signersOf(entry) {
     const tx = await connection.getParsedTransaction(entry.signature, {
       maxSupportedTransactionVersion: 0,
     });
     const keys = tx?.transaction?.message?.accountKeys || [];
-    for (const key of keys) {
-      if (!key.signer) continue;
-      const pubkey = String(key.pubkey?.toBase58 ? key.pubkey.toBase58() : key.pubkey || '');
-      if (pubkey && pubkey !== address) funders.add(pubkey);
+    return keys
+      .filter((key) => key.signer)
+      .map((key) => String(key.pubkey?.toBase58 ? key.pubkey.toBase58() : key.pubkey || ''))
+      .filter((pubkey) => pubkey && pubkey !== address);
+  }
+
+  const funders = new Set(await signersOf(oldest[0]));
+
+  const earlyCounterparties = new Set();
+  for (const entry of oldest.slice(1)) {
+    for (const signer of await signersOf(entry)) {
+      if (!funders.has(signer)) earlyCounterparties.add(signer);
     }
   }
 
   const oldestEntry = signatures[signatures.length - 1];
   return {
+    schema: RECORD_SCHEMA,
     wallet: address,
     funders: [...funders],
+    earlyCounterparties: [...earlyCounterparties],
     scannedSignatures: signatures.length,
     truncated,
     oldestAt: oldestEntry?.blockTime ? oldestEntry.blockTime * 1000 : null,
@@ -188,10 +220,16 @@ export async function getFundersCached(wallet, options = {}) {
     writeLinkageRecord(address, record);
     return { ...record, cached: false };
   } catch (err) {
-    if (existing) return { ...existing, cached: true, stale: true, error: err?.message || 'rpc_error' };
+    // A stale record is only reusable if it was written under the current
+    // meaning of `funders`; a v1 record would reintroduce the false edges.
+    if (existing && Number(existing.schema || 1) === RECORD_SCHEMA) {
+      return { ...existing, cached: true, stale: true, error: err?.message || 'rpc_error' };
+    }
     return {
+      schema: RECORD_SCHEMA,
       wallet: address,
       funders: [],
+      earlyCounterparties: [],
       scannedSignatures: 0,
       truncated: true,
       oldestAt: null,

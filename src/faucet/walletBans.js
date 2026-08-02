@@ -226,13 +226,21 @@ export async function describeCluster(wallet, {
       if (linkage.error) degraded = true;
       for (const funder of linkage.funders || []) {
         if (members.has(funder)) continue;
-        members.set(funder, { wallet: funder, depth, via: `funded ${current}` });
+        members.set(funder, { wallet: funder, depth, via: `created ${current}`, weak: false });
         next.push(funder);
       }
       for (const child of knownFundedBy(current)) {
         if (members.has(child)) continue;
-        members.set(child, { wallet: child, depth, via: `funded by ${current}` });
+        members.set(child, { wallet: child, depth, via: `created by ${current}`, weak: false });
         next.push(child);
+      }
+      // Shown for context, never expanded and never a path a ban travels.
+      // These are just whoever transacted with the wallet early on — on a young
+      // account, ordinary transfers. Treating them as parentage is exactly the
+      // mistake v1 made.
+      for (const other of linkage.earlyCounterparties || []) {
+        if (members.has(other)) continue;
+        members.set(other, { wallet: other, depth, via: `early counterparty of ${current}`, weak: true });
       }
     }
     frontier = next;

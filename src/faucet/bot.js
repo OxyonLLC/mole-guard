@@ -895,13 +895,16 @@ client.on('messageCreate', async (message) => {
           const lines = cluster.members.map((m) => {
             const flag = m.banned ? (m.reviewOnly ? ' ⚠️ review-only' : ' 🚫 BANNED') : '';
             const partial = m.scanTruncated ? ' _(scan hit its page limit — may be incomplete)_' : '';
-            return `• \`${m.wallet}\` — depth ${m.depth}, ${m.via}${flag}${partial}`;
+            // Weak members are early counterparties, not parentage. A ban never
+            // reaches them and they must not read like it might.
+            const weak = m.weak ? ' _(weak: transacted early, did NOT create it)_' : '';
+            return `${m.weak ? '◦' : '•'} \`${m.wallet}\` — depth ${m.depth}, ${m.via}${flag}${weak}${partial}`;
           });
           await message.reply(
             `**Cluster for \`${cluster.wallet}\`** — ${cluster.members.length} address(es)\n` +
               lines.join('\n').slice(0, 1700) +
               (cluster.degraded ? '\n\n⚠️ _The chain was not fully reachable; this is local knowledge only and may be incomplete._' : '') +
-              '\n_A shared funder is evidence, not proof of identity._',
+              '\n_Only • entries (account creation) are edges a ban follows. ◦ entries are early counterparties — context only. A shared creator is evidence, not proof of identity._',
           );
         } catch (err) {
           await message.reply(`❌ Cluster lookup failed: ${err?.message || err}`);
