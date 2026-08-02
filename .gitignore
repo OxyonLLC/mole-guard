@@ -61,3 +61,8 @@ src/public/.tmp-shots/
 *-old
 # Per-machine Claude Code settings.
 .claude/settings.local.json
+
+# Beta APK drop — the page is versioned, the 41 MB binary is not.
+# Upload the .apk to the host by hand alongside the page; committing it would
+# add 41 MB to every future clone, permanently, on every rebuild.
+src/public/jdid93hf8dh/*.apk

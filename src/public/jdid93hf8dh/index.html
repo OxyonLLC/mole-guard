@@ -1,0 +1,112 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
+  <title>WinLEW Android Beta</title>
+  <!-- Unlisted, and kept out of search results. Deliberately NOT added to
+       robots.txt: a Disallow line would publish the path to anyone who reads
+       it. noindex works without announcing where "here" is. -->
+  <meta name="robots" content="noindex,nofollow,noarchive" />
+  <meta name="referrer" content="no-referrer" />
+  <link rel="icon" type="image/x-icon" href="/images/favicon.ico" />
+  <style>
+    :root{--bg:#130b08;--bg2:#24150d;--line:rgba(255,255,255,.12);--text:#f6efe8;--muted:rgba(246,239,232,.82);--brand:#d6a866}
+    *{box-sizing:border-box}
+    body{margin:0;font-family:ui-sans-serif,system-ui,-apple-system,Segoe UI,Roboto,Helvetica,Arial;color:var(--text);background:radial-gradient(1000px 620px at 10% 0%, rgba(214,168,102,.10), transparent 60%), linear-gradient(180deg,var(--bg) 0%,var(--bg2) 52%,#130b08 100%);min-height:100vh}
+    .wrap{max-width:720px;margin:0 auto;padding:28px 20px 60px}
+    .card{background:linear-gradient(180deg, rgba(255,255,255,.055), rgba(255,255,255,.02));border:1px solid var(--line);border-radius:22px;padding:22px;margin-bottom:16px}
+    h1{font-size:clamp(28px,5vw,42px);margin:0 0 6px;line-height:1.05}
+    h2{font-size:18px;margin:0 0 10px}
+    .eyebrow{font-size:12px;letter-spacing:.14em;text-transform:uppercase;color:var(--brand);font-weight:900;margin-bottom:8px}
+    p{line-height:1.7;color:var(--muted);margin:0 0 12px}
+    .dl{display:block;text-align:center;padding:18px;border-radius:16px;background:linear-gradient(180deg,#e0b473,#c9974f);color:#1a1008;font-weight:900;font-size:19px;text-decoration:none;margin:6px 0 10px}
+    .meta{display:grid;grid-template-columns:auto 1fr;gap:6px 14px;font-size:13px;color:var(--muted)}
+    .meta dt{color:var(--brand);font-weight:800}
+    .meta dd{margin:0;word-break:break-all;font-family:ui-monospace,SFMono-Regular,Menlo,monospace}
+    ol{padding-left:20px;color:var(--muted);line-height:1.8}
+    .warn{border-left:3px solid #d98c8c;padding:10px 0 10px 14px;margin:14px 0}
+    .warn strong{color:#f0c9c9}
+    code{background:rgba(0,0,0,.34);padding:2px 6px;border-radius:6px;font-size:.92em}
+    .fine{font-size:12.5px;color:rgba(246,239,232,.6);line-height:1.65}
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <div class="card">
+      <div class="eyebrow">Private beta · unlisted</div>
+      <h1>WinLEW Android Beta</h1>
+      <p>
+        The WinLEW app, for testers. It's a native shell around
+        <strong>winlew.co</strong> — the same site, the same account, the same wallet. Nothing is
+        duplicated inside the app, so anything fixed on the website is fixed here immediately.
+      </p>
+      <a class="dl" href="/jdid93hf8dh/winlew-beta-0.1.0.apk" download>⬇ Download APK · 41 MB</a>
+      <dl class="meta">
+        <dt>Version</dt><dd>0.1.0 (build 100)</dd>
+        <dt>Requires</dt><dd>Android 5.1 or newer</dd>
+        <dt>SHA-256</dt><dd>9434fb14068c97d53b004be5be9911fa15cf44aaf33504ae5901147ab14421be</dd>
+      </dl>
+    </div>
+
+    <div class="card">
+      <h2>Before you install — read this</h2>
+      <div class="warn">
+        <p>
+          <strong>This is a debug build, and its signature proves nothing.</strong> It is signed with
+          the standard Android debug key that ships with every developer toolkit, which means anyone
+          can produce a modified APK carrying an identical signature. Your phone cannot tell a real
+          one from a fake one.
+        </p>
+        <p>
+          <strong>So: only install a file you got from this page.</strong> Check the SHA-256 above
+          matches what you downloaded. If anyone sends you a "WinLEW APK" through any other channel —
+          DM, another site, a forwarded file — do not install it, no matter who it appears to be from.
+          Crypto communities are targeted with exactly this trick.
+        </p>
+        <p>
+          <strong>It is also debuggable.</strong> Anyone with physical access to your unlocked phone
+          could inspect the running app. Don't use it on a device you don't control.
+        </p>
+      </div>
+      <p class="fine">
+        A signed release build removes both of these problems and is the next step. This page exists
+        so testers can try the beta before that, with the tradeoff stated rather than hidden.
+      </p>
+    </div>
+
+    <div class="card">
+      <h2>Installing</h2>
+      <ol>
+        <li>Download the APK on the phone itself.</li>
+        <li>Open it. Android will warn about installing from an unknown source — allow it for your browser or files app.</li>
+        <li>Install, then open <strong>WinLEW</strong>.</li>
+      </ol>
+      <p class="fine">
+        Installing over an earlier beta keeps your data. The app never asks for a seed phrase or
+        private key, and it can't move your tokens — it only ever opens winlew.co and your own
+        wallet's official app.
+      </p>
+    </div>
+
+    <div class="card">
+      <h2>What we need you to try</h2>
+      <ol>
+        <li><strong>Connect a wallet.</strong> This is the big one. It opens Phantom/Solflare to sign, then should return you to WinLEW already signed in.</li>
+        <li>If it doesn't return automatically, <strong>switch back to WinLEW yourself</strong> — it should finish signing you in within a few seconds. Please say which of the two happened.</li>
+        <li>Check the top and bottom of the screen — nothing should sit under the clock or the gesture bar.</li>
+        <li>Use the back button around the app and the menu.</li>
+      </ol>
+      <p>
+        Report anything odd in the WinLEW Discord. Screenshots help enormously, and "it did nothing"
+        is a useful report — that's the case we most need to know about.
+      </p>
+      <p class="fine">
+        Known: iOS isn't available yet. If you've already claimed the faucet more than 10 times,
+        verify at <a href="/verify/" style="color:var(--brand)">winlew.co/verify/</a> in your normal
+        mobile browser rather than in the app for now.
+      </p>
+    </div>
+  </div>
+</body>
+</html>
