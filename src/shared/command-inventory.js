@@ -82,6 +82,10 @@ const PREFIX_GROUPS = [
       { primary: 'send', usage: 'send <wallet-or-domain>', description: 'Manual send helper.', audience: 'admin' },
       { primary: 'debugprice', usage: 'debugprice', description: 'Show raw diagnostics for all price sources.', audience: 'admin' },
       { primary: 'restart', usage: 'restart', description: 'Restart the faucet bot process.', audience: 'admin' },
+      { primary: 'faucetcluster', usage: 'faucetcluster <wallet>', description: 'Show the on-chain funding cluster around a wallet — read-only, look before banning.', audience: 'admin' },
+      { primary: 'faucetban', usage: 'faucetban <wallet> [--review] [reason]', description: 'Ban a wallet from the faucet; wallets it funded are refused too. --review records without refusing.', audience: 'admin' },
+      { primary: 'faucetunban', usage: 'faucetunban <wallet>', description: 'Lift a faucet ban.', audience: 'admin' },
+      { primary: 'faucetbans', usage: 'faucetbans', description: 'List recorded faucet bans.', audience: 'admin' },
     ],
   },
 ];

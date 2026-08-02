@@ -7,6 +7,7 @@ import { createRequire } from 'node:module';
 import { getSplBalance } from '../mole/solana.js';
 import { getFaucetConfig } from './config.js';
 import { getStatusForUser, getStatusForWallet } from './claimStore.js';
+import { findBannedLink } from './walletBans.js';
 
 const require = createRequire(import.meta.url);
 // src/quiz/wallets.js is CommonJS and already resolves the same wallet-link
@@ -24,6 +25,8 @@ export const ELIGIBILITY_REASONS = Object.freeze({
   HOLDER_CHECK_UNAVAILABLE: 'holder_check_unavailable',
   COOLDOWN: 'cooldown',
   TREASURY_UNAVAILABLE: 'treasury_unavailable',
+  WALLET_BANNED: 'wallet_banned',
+  LINKED_TO_BANNED: 'linked_to_banned',
 });
 
 /**
@@ -110,6 +113,31 @@ export async function checkEligibility({ discordUserId, wallet }) {
     }
     if (balance < cfg.minHolderBalance) {
       return { eligible: false, reason: ELIGIBILITY_REASONS.BELOW_HOLDER_MINIMUM, wallet: { ...resolved, address: normalizedAddress }, balance, config: cfg, cooldown: null };
+    }
+  }
+
+  // Ban check, after the holder gate (no point spending RPC on a wallet that
+  // wasn't going to be paid anyway) and before the cooldown reservation.
+  //
+  // A direct ban is decided from local state and always holds. The cluster
+  // walk needs the chain, so it fails OPEN — `degraded` says the chain was
+  // unreachable and only local knowledge was consulted. That is deliberate:
+  // an RPC outage refusing every honest claimer is worse than briefly missing
+  // a linked wallet, and the faucet had exactly such an outage the day this
+  // was written. See src/faucet/walletBans.js.
+  if (cfg.linkageCheckEnabled) {
+    const link = await findBannedLink(normalizedAddress, { maxDepth: cfg.linkageMaxDepth });
+    if (link.banned) {
+      const direct = link.path.length <= 1;
+      return {
+        eligible: false,
+        reason: direct ? ELIGIBILITY_REASONS.WALLET_BANNED : ELIGIBILITY_REASONS.LINKED_TO_BANNED,
+        wallet: { ...resolved, address: normalizedAddress },
+        balance,
+        config: cfg,
+        cooldown: null,
+        linkage: { ban: link.ban, path: link.path, degraded: link.degraded },
+      };
     }
   }
 

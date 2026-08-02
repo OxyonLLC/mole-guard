@@ -20,6 +20,20 @@ const MANAGED_FILES = {
     collection: () => String(process.env.FAUCET_REGISTRATIONS_COLLECTION || 'faucet_registrations').trim(),
     fallback: () => ({}),
   },
+  // Cached on-chain funding edges — { version, wallets: { [addr]: { funders,
+  // scannedAt, truncated } } }. A cache, not a source of truth: deleting it
+  // only costs RPC calls to rebuild. See src/faucet/walletLinkage.js.
+  'wallet_linkage.json': {
+    collection: () => String(process.env.FAUCET_WALLET_LINKAGE_COLLECTION || 'faucet_wallet_linkage').trim(),
+    fallback: () => ({ version: 1, wallets: {} }),
+  },
+  // Faucet bans — { version, bans: { [addr]: { reason, bannedBy, reviewOnly,
+  // bannedAt } } }. This one IS a source of truth and must be backed up:
+  // losing it silently un-bans everyone. See src/faucet/walletBans.js.
+  'wallet_bans.json': {
+    collection: () => String(process.env.FAUCET_WALLET_BANS_COLLECTION || 'faucet_wallet_bans').trim(),
+    fallback: () => ({ version: 1, bans: {} }),
+  },
   'airdrops.json': {
     collection: () => String(process.env.FAUCET_AIRDROPS_COLLECTION || 'faucet_airdrops').trim(),
     fallback: () => ({}),

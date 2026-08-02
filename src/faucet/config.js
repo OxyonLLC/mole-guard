@@ -57,5 +57,14 @@ export function getFaucetConfig() {
     // it). Recommended but not required — if unset, that specific check is
     // skipped; every other eligibility/cooldown rule still applies.
     treasuryPubkey: String(process.env.FAUCET_TREASURY_PUBKEY || '').trim() || null,
+    // On-chain linkage ban check (src/faucet/walletBans.js). On by default:
+    // with an empty ban list it costs one cached lookup and refuses nobody,
+    // and leaving an anti-abuse control off by default means it is off on the
+    // day it is needed. Set FAUCET_LINKAGE_DISABLED=true to turn it off.
+    linkageCheckEnabled: !parseBoolean(process.env.FAUCET_LINKAGE_DISABLED, false),
+    // Funding hops to follow out from a claiming wallet. 2 catches
+    // "banned -> fresh -> fresh"; higher widens false matches faster than it
+    // catches anyone, since sharing a funder is not proof of sharing a person.
+    linkageMaxDepth: Math.max(0, Math.min(4, Number(process.env.FAUCET_LINKAGE_MAX_DEPTH ?? 2) || 0)),
   };
 }

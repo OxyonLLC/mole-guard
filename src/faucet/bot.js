@@ -27,6 +27,7 @@ import { buildHelpOverview, buildCommandsCatalog, buildModHelp, buildNavigationM
 import { initFaucetStorage, loadManagedJson, writeManagedJson } from './storage.js';
 import { claimFaucet } from './service.js';
 import { getStatusForUser, getStatusForWallet, migrateLegacyV2IfNeeded } from './claimStore.js';
+import { banWallet, unbanWallet, listBans, describeCluster } from './walletBans.js';
 import { assertSingleInstance } from '../shared/singleInstance.js';
 import { getFaucetConfig } from './config.js';
 
@@ -810,6 +811,16 @@ client.on('messageCreate', async (message) => {
             case 'treasury_unavailable':
               await message.reply('⚠️ The faucet treasury is not configured. Please contact an admin.');
               break;
+            // Deliberately does not say which wallet it matched or how. Naming
+            // the linked address would tell someone probing the faucet exactly
+            // which of their wallets is burned and what to avoid next time.
+            // Mods get the full path from !faucetcluster.
+            case 'wallet_banned':
+            case 'linked_to_banned':
+              await message.reply(
+                '🚫 This wallet is not eligible for the faucet. If you believe that is a mistake, open a ticket and a mod will review it.',
+              );
+              break;
             case 'cooldown': {
               const sourceLabel = result.lastClaimSource === 'web' ? 'the website' : result.lastClaimSource === 'discord' ? 'Discord' : 'a previous claim';
               await message.reply(
@@ -863,6 +874,88 @@ client.on('messageCreate', async (message) => {
         } catch (err) {
           console.error(`[${new Date().toISOString()}] Faucet reply ERROR for ${claim.wallet}:`, err);
         }
+        break;
+      }
+      // ── Faucet ban tooling (mods only) ──────────────────────────────────
+      // Inspect first, then decide. !faucetcluster is read-only on purpose:
+      // a funding edge is strong evidence but not proof of identity — two
+      // people can share a funder — so a human looks before anything is
+      // refused. See src/faucet/walletLinkage.js for what the signal does and
+      // does not mean.
+      case 'faucetcluster': {
+        if (!MOD_ID_LIST.includes(message.author.id)) {
+          await message.reply('❌ You are not authorized to use this command.');
+          break;
+        }
+        if (!args[0]) { await message.reply('Usage: !faucetcluster <wallet>'); break; }
+        await message.reply('🔎 Walking the funding graph — this reads the chain, give it a moment…');
+        try {
+          const cluster = await describeCluster(args[0]);
+          const lines = cluster.members.map((m) => {
+            const flag = m.banned ? (m.reviewOnly ? ' ⚠️ review-only' : ' 🚫 BANNED') : '';
+            const partial = m.scanTruncated ? ' _(scan hit its page limit — may be incomplete)_' : '';
+            return `• \`${m.wallet}\` — depth ${m.depth}, ${m.via}${flag}${partial}`;
+          });
+          await message.reply(
+            `**Cluster for \`${cluster.wallet}\`** — ${cluster.members.length} address(es)\n` +
+              lines.join('\n').slice(0, 1700) +
+              (cluster.degraded ? '\n\n⚠️ _The chain was not fully reachable; this is local knowledge only and may be incomplete._' : '') +
+              '\n_A shared funder is evidence, not proof of identity._',
+          );
+        } catch (err) {
+          await message.reply(`❌ Cluster lookup failed: ${err?.message || err}`);
+        }
+        break;
+      }
+      case 'faucetban': {
+        if (!MOD_ID_LIST.includes(message.author.id)) {
+          await message.reply('❌ You are not authorized to use this command.');
+          break;
+        }
+        if (!args[0]) {
+          await message.reply('Usage: !faucetban <wallet> [reason]\nTip: `!faucetban <wallet> --review <reason>` records it without refusing claims yet.');
+          break;
+        }
+        try {
+          const reviewOnly = args.includes('--review');
+          const reason = args.slice(1).filter((a) => a !== '--review').join(' ');
+          const ban = banWallet(args[0], { reason, bannedBy: message.author.tag || message.author.id, reviewOnly });
+          await message.reply(
+            `${reviewOnly ? '⚠️ Recorded (review-only, claims still allowed)' : '🚫 Banned'}: \`${ban.wallet}\`` +
+              `${ban.reason ? `\nReason: ${ban.reason}` : ''}\n` +
+              `_Wallets funded by this one, up to ${getFaucetConfig().linkageMaxDepth} hops, are refused too. Check with \`!faucetcluster ${ban.wallet}\`._`,
+          );
+        } catch (err) {
+          await message.reply(`❌ Ban failed: ${err?.message || err}`);
+        }
+        break;
+      }
+      case 'faucetunban': {
+        if (!MOD_ID_LIST.includes(message.author.id)) {
+          await message.reply('❌ You are not authorized to use this command.');
+          break;
+        }
+        if (!args[0]) { await message.reply('Usage: !faucetunban <wallet>'); break; }
+        try {
+          await message.reply(unbanWallet(args[0]) ? `✅ Unbanned \`${args[0]}\`.` : `ℹ️ \`${args[0]}\` was not banned.`);
+        } catch (err) {
+          await message.reply(`❌ Unban failed: ${err?.message || err}`);
+        }
+        break;
+      }
+      case 'faucetbans': {
+        if (!MOD_ID_LIST.includes(message.author.id)) {
+          await message.reply('❌ You are not authorized to use this command.');
+          break;
+        }
+        const bans = listBans();
+        if (!bans.length) { await message.reply('No faucet bans recorded.'); break; }
+        await message.reply(
+          `**${bans.length} faucet ban(s)**\n` +
+            bans.slice(0, 25).map((b) =>
+              `• \`${b.wallet}\`${b.reviewOnly ? ' _(review-only)_' : ''} — ${b.reason || 'no reason given'} — by ${b.bannedBy || 'unknown'}`,
+            ).join('\n').slice(0, 1800),
+        );
         break;
       }
       case 'send': {
