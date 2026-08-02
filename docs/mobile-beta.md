@@ -78,6 +78,29 @@ is the native-handoff section of `src/public/assets/wallet-auth.js` and
 `setupDeepLinkReturn`/`setupResumeHandoffClaim` in `src/public/assets/nav.js`.
 Covered by `test/mole/nativeHandoff.test.mjs`.
 
+**What the first device test found (2026-08-02).** The hand-off got exactly one
+step in. A record was created — so the app registered it and opened Phantom
+correctly — but `deposited` stayed `NO`, meaning the page inside the wallet's
+browser never handed its session back, and the app therefore had nothing to
+claim. The symptom from the outside was "everything works in Phantom, then
+nothing syncs when I go back".
+
+Two mistakes in the original implementation, both now fixed:
+
+- **The hand-off id lived only in the URL.** It is attached to the page the
+  wallet opens, so the moment the user navigates anywhere — to `/verify/`, to
+  the dashboard, to anything — it was gone, and with it any chance of handing
+  the session back. It is now persisted in the wallet browser's own storage, so
+  the hand-off survives a journey rather than a single page view. Only the id
+  is stored there, never the claim secret.
+- **The deposit was hooked only into `walletLogin()`.** `/verify/` never calls
+  it: that flow arrives with a session already in the URL from Discord OAuth
+  and runs its own challenge/signature. So a user who went to *verify* — the
+  most likely thing to do in the app — completed everything inside the wallet
+  browser and handed nothing back. The deposit now watches for a session to
+  exist at all, whatever produced it, bounded to three minutes and only while a
+  hand-off is actually in progress.
+
 **Three ways back, because the deep link is the fast path and not a dependable
 one.** Wallet in-app browsers frequently refuse to navigate to a custom scheme,
 in which case no URL is ever delivered. So: the deep link is attempted; a

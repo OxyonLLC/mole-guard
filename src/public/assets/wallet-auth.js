@@ -374,9 +374,36 @@
     try { localStorage.removeItem(NATIVE_HANDOFF_KEY); } catch {}
   }
 
+  // The wallet browser's own record of "a hand-off is in progress".
+  //
+  // The id used to be read from the URL only, which broke on the first real
+  // device test (2026-08-02): the parameter lives on the page the wallet opens,
+  // and the moment the user navigates anywhere — to /verify/, to the dashboard,
+  // to anything — it is gone, and with it any chance of handing the session
+  // back. Persisting it means the hand-off survives a journey rather than a
+  // single page view.
+  //
+  // Only the id is stored here, never the claim secret: the secret stays in the
+  // native app, which is the entire reason an intercepted deep link is useless.
+  const NATIVE_HANDOFF_PENDING_KEY = 'winlew.native.handoff.pending';
+
+  function rememberHandoffFromUrl() {
+    try {
+      const fromUrl = new URL(window.location.href).searchParams.get(NATIVE_HANDOFF_PARAM);
+      if (fromUrl) localStorage.setItem(NATIVE_HANDOFF_PENDING_KEY, fromUrl);
+    } catch {}
+  }
+
   function nativeHandoffIdFromUrl() {
-    try { return new URL(window.location.href).searchParams.get(NATIVE_HANDOFF_PARAM) || ''; }
-    catch { return ''; }
+    try {
+      const fromUrl = new URL(window.location.href).searchParams.get(NATIVE_HANDOFF_PARAM);
+      if (fromUrl) return fromUrl;
+      return localStorage.getItem(NATIVE_HANDOFF_PENDING_KEY) || '';
+    } catch { return ''; }
+  }
+
+  function clearPendingHandoffMarker() {
+    try { localStorage.removeItem(NATIVE_HANDOFF_PENDING_KEY); } catch {}
   }
 
   /**
@@ -436,6 +463,7 @@
       });
       const data = await readHubApiJson(res, 'handoff_deposit_failed');
       if (!data || data.error) throw new Error((data && data.error) || 'handoff_deposit_failed');
+      clearPendingHandoffMarker();
       showNativeReturnPrompt(handoffId);
       return true;
     } catch (error) {
@@ -871,14 +899,44 @@
     }
   }
 
-  // Landing in the wallet's browser already signed in (the wallet keeps its own
-  // storage between visits) means walletLogin never runs, so the deposit above
-  // never fires. Catch that case on load, otherwise a returning user would sit
-  // in the wallet app with a session that never travels back.
+  /**
+   * Hands the session back as soon as one exists in this browser, whatever
+   * produced it.
+   *
+   * Hooking only walletLogin() was too narrow, and the first device test showed
+   * why: `/verify/` never calls it. That flow arrives with a session already in
+   * the URL from Discord OAuth and does its own challenge/signature, so a user
+   * who went to verify completed everything inside the wallet browser and
+   * handed nothing back — the hand-off record sat un-deposited and the app
+   * stayed logged out. This watches for a session instead of assuming which
+   * flow created it.
+   *
+   * Bounded, and gated on a hand-off actually being in progress, so an ordinary
+   * visitor never runs the timer at all.
+   */
   function initNativeHandoffDeposit() {
+    rememberHandoffFromUrl();
     if (!nativeHandoffIdFromUrl()) return;
-    if (!getAuth().session) return;
-    depositNativeHandoffIfRequested(getCachedWallet());
+
+    if (getAuth().session) {
+      depositNativeHandoffIfRequested(getCachedWallet());
+      return;
+    }
+
+    // No session yet — the user still has to connect or finish verifying.
+    // Three minutes is comfortably longer than a wallet signature takes and
+    // short enough that an abandoned attempt stops on its own.
+    const startedAt = Date.now();
+    const timer = window.setInterval(() => {
+      if (!nativeHandoffIdFromUrl() || Date.now() - startedAt > 180000) {
+        window.clearInterval(timer);
+        return;
+      }
+      if (getAuth().session) {
+        window.clearInterval(timer);
+        depositNativeHandoffIfRequested(getCachedWallet());
+      }
+    }, 2000);
   }
   if (document.readyState === 'loading') {
     document.addEventListener('DOMContentLoaded', initNativeHandoffDeposit);
