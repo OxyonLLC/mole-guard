@@ -48,7 +48,7 @@ Capacitor auto-injects a `window.Capacitor` global into any page it renders — 
 
 The existing wallet-connect flow (`src/public/assets/wallet-auth.js`) is unchanged. On mobile it already opens a "browse" universal link (`phantom.app/ul/browse/...`, `solflare.com/ul/v1/browse/...`) that hands the current page off to the wallet app's own in-app browser — this is standard for mobile dApps and was not modified.
 
-**Known limitation, not silently failing**: inside the native wrapper specifically, tapping "Connect wallet" opens that universal link via the external-link handler above (`Browser.open`), which correctly launches Phantom/Solflare if installed — but signing then happens inside the wallet app's *own* in-app browser, a separate storage context from the native wrapper's WebView. There is no automatic session hand-off back into the native app yet. The `appUrlOpen` listener is real and wired (ready to receive a future `co.winlew.app://auth-callback?session=...` deep link), but nothing currently sends that callback — implementing the full round trip is real, testable-only-on-a-physical-device work, and was deliberately not built blind in an environment with no way to verify a real wallet app's behavior. Tracked as the clearest concrete next step, not left unstated.
+**Known limitation, not silently failing**: inside the native wrapper specifically, tapping "Connect wallet" opens that universal link via the external-link handler above (`Browser.open`), which correctly launches Phantom/Solflare if installed — but signing then happens inside the wallet app's *own* in-app browser, a separate storage context from the native wrapper's WebView. There is no automatic session hand-off back into the native app yet. The `appUrlOpen` listener is real and registered on the JS side (ready to receive a future `co.winlew.app://auth-callback?session=...` deep link), but two things are missing before that link could arrive, not one: nothing currently *sends* the callback, and **neither platform is registered to receive the scheme** — there is no `CFBundleURLTypes` entry in `mobile/ios/App/App/Info.plist` and no matching `intent-filter` in `mobile/android/app/src/main/AndroidManifest.xml` (`custom_url_scheme` sits unused in `strings.xml`). Registering it on both is the first concrete step. Implementing the full round trip is real, testable-only-on-a-physical-device work, and was deliberately not built blind in an environment with no way to verify a real wallet app's behavior. Tracked as the clearest concrete next step, not left unstated.
 
 - Wallet not installed: the universal link falls back to each provider's own web install page — existing behavior, untouched.
 - Returning from an external wallet: works today for the plain mobile-browser case (unchanged); inside the native wrapper, per above, the user currently needs to manually switch back to the WinLEW app after connecting.
@@ -120,6 +120,63 @@ confirmed present in the shipped bytecode, but how the bars actually look on an
 Android 15 handset is unconfirmed. That is the first thing to check on real
 hardware.
 
+## iOS deployment target and store readiness
+
+| Setting | Value | Where |
+|---|---|---|
+| `IPHONEOS_DEPLOYMENT_TARGET` | 13.0 | `mobile/ios/App/App.xcodeproj/project.pbxproj` (4 places) and `platform :ios` in `mobile/ios/App/Podfile` |
+| `TARGETED_DEVICE_FAMILY` | `1,2` (iPhone + iPad) | project.pbxproj |
+| `SWIFT_VERSION` | 5.0 | project.pbxproj |
+| `MARKETING_VERSION` / `CURRENT_PROJECT_VERSION` | 0.1.0 / 100 | project.pbxproj (see "App versioning") |
+
+iOS has no equivalent of Play's target-API floor — Apple gates on the **SDK the
+build machine used**, not on a value stored in the repo. App Store Connect
+requires uploads built with the iOS 18 SDK, i.e. Xcode 16 or newer, so that's a
+requirement on whoever runs the Mac build; nothing here pins it. The deployment
+target stays at 13.0, which is Capacitor 6's own minimum — raising it would only
+drop users and gains nothing.
+
+What did need changing, all in `mobile/ios/App/App/Info.plist` unless noted:
+
+- **`contentInset` `always` → `never`** (`mobile/capacitor.config.json`). This is
+  the iOS twin of the Android edge-to-edge bug and it points the other way —
+  double padding rather than none. Capacitor maps `ios.contentInset` to the
+  WKWebView scroll view's `contentInsetAdjustmentBehavior`, and `always` makes
+  the scroll view inset content for the safe area on its own. Because
+  `CAPBridgeViewController` makes the WKWebView the root view (`view = webView`),
+  it is already full-bleed and `viewport-fit=cover` already resolves
+  `env(safe-area-inset-*)` correctly — so the generated `always` stacked a
+  second inset on top of the CSS padding, roughly doubling the gap under the
+  notch. `never` is the setting that pairs with `viewport-fit=cover`.
+- **`ios.backgroundColor` `#130b08`.** With no background set, Capacitor falls
+  back to `UIColor.systemBackground` — white on a light-mode device — which
+  shows as a white flash on a dark site before the page paints. Same colour and
+  same reason as `@color/winlewSystemBars` on Android; keep the two in step.
+- **`UIRequiredDeviceCapabilities` `armv7` → `arm64`.** Capacitor's generated
+  default declares a 32-bit capability no device that can run this app has: the
+  deployment target is 13.0 and iOS dropped 32-bit hardware at 11.
+- **`ITSAppUsesNonExemptEncryption` = `false`, added.** The wrapper ships no
+  crypto of its own; it loads winlew.co over the system's HTTPS/TLS, which is
+  exempt. Without the key, every TestFlight upload parks in "Missing Compliance"
+  until the same question is answered by hand in App Store Connect. **This is a
+  legal declaration in your name — re-check it if the app ever gains native
+  cryptography beyond HTTPS.**
+- **`UIStatusBarStyle` = `UIStatusBarStyleLightContent`, added.** Applies during
+  launch, before any view controller exists, so the clock stays readable over
+  the dark splash. `UIViewControllerBasedStatusBarAppearance` stays `true`, so
+  once the bridge is up the plugin's `setStyle({style:'DARK'})` (Capacitor's
+  "DARK" = light text for a dark background) takes over unchanged.
+
+No app-level `PrivacyInfo.xcprivacy` was added: Capacitor's own pods ship theirs
+(`node_modules/@capacitor/ios/.../PrivacyInfo.xcprivacy`), the app target adds no
+Swift of its own beyond the stock `AppDelegate`, and so it uses no required-reason
+API directly. Revisit if native code is ever added to the target.
+
+**None of this is compiled or verified.** There is still no macOS/Xcode here, so
+these are reviewed changes to project inputs, not a build. Both files were
+parse-checked (`plistlib`, `json`) and the config was propagated with
+`npx cap copy ios`, which is as far as this environment goes.
+
 ## Android build instructions
 
 ```
@@ -174,7 +231,7 @@ Nothing was published to either store. `npx cap add`/`sync`/`build` never touch 
 
 1. **Wallet-connect session hand-off inside the native wrapper is incomplete** (see "Mobile wallet experience" above) — the biggest real gap in this beta.
 2. **No offline bundle / custom offline screen.** If the device has no network on launch, the native WebView shows its own default "can't connect" error page (real, visible — not a silent failure) rather than a branded WinLEW offline screen. Building a custom native offline screen requires writing platform-specific (Kotlin/Swift) code beyond a JS bridge, deferred.
-3. **iOS is unbuilt and unverified** in this environment — structurally complete, not validated. Needs a real macOS machine to confirm it actually compiles and runs. iOS still targets the SDK Xcode picks; the API 35 work above is Android-only.
+3. **iOS is unbuilt and unverified** in this environment — structurally complete, not validated. Needs a real macOS machine to confirm it actually compiles and runs. That now covers the store-readiness and safe-area fixes in "iOS deployment target and store readiness" too: they are reviewed changes to project inputs, never compiled.
 4. **Android 15 edge-to-edge is unverified on real hardware** — it builds and lints clean, but no device or emulator here could confirm how the status/navigation bar strips actually render (see "Edge-to-edge on Android 15").
 5. **Generated icon/splash assets are large** (~90 MB across both platforms' density sets) — normal for a two-platform Capacitor app with full icon/splash coverage, but worth knowing before cloning this repo on a constrained connection.
 6. **No app-store listing work** (screenshots, descriptions, privacy-nutrition labels) — out of scope for a beta.
