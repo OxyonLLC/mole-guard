@@ -318,7 +318,17 @@ async function pollClaim(claimId, auth) {
       return;
     }
     if (status === 'reconciling') {
-      renderClaimState({ state: 'progress', html: '⚠️ <span class="warn">Your claim is being verified on-chain.</span> This can take a few minutes — check <code>!faucetstatus</code> on Discord if this page doesn\'t update.', buttonEnabled: false });
+      // A reconciling claim now usually carries its signature — the transfer
+      // reached the network and only the confirmation call timed out. Link it:
+      // the explorer is the authority, and the user shouldn't have to take our
+      // word for something they can check.
+      renderClaimState({
+        state: 'progress',
+        html: signature && signature !== 'DRY_RUN_NO_SIGNATURE'
+          ? `⏳ <span class="warn">Sent — waiting on network confirmation.</span> <a href="${escapeHtml(explorerUrl)}" target="_blank" rel="noreferrer">View transaction ↗</a><br><span class="muted">If the explorer shows it finalized, the tokens arrived.</span>`
+          : '⚠️ <span class="warn">Your claim is being verified on-chain.</span> This can take a few minutes — check <code>!faucetstatus</code> on Discord if this page doesn\'t update.',
+        buttonEnabled: false,
+      });
       return;
     }
     renderClaimState({ state: 'progress', html: `⏳ Processing your claim… (${escapeHtml(status)})`, buttonEnabled: false });

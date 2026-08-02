@@ -31,11 +31,22 @@ function getConnection(rpcUrl) {
  * for how an admin double-checks via the chain when in doubt.
  */
 export function categorizeTransferError(err) {
+  // A signature is proof the network accepted the transaction, so the outcome
+  // is uncertain by definition — no string matching required, and no way for a
+  // reworded RPC error to be misread as "never sent" and wrongly release the
+  // cooldown. dripTokens() attaches this via PayoutUnconfirmedError.
+  if (err?.signature) return 'uncertain';
+
   const msg = String(err?.message || err?.name || err || '');
   if (/timeout|expired|block height exceeded|blockhash not found|not confirmed/i.test(msg)) {
     return 'uncertain';
   }
   return 'failed';
+}
+
+/** The signature of a submitted-but-unconfirmed transfer, or '' if none exists. */
+export function signatureFromTransferError(err) {
+  return typeof err?.signature === 'string' ? err.signature : '';
 }
 
 /**

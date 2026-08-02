@@ -819,7 +819,18 @@ client.on('messageCreate', async (message) => {
               break;
             }
             case 'reconciling':
-              await message.reply('⚠️ Your last claim is still being verified on-chain — check `!faucetstatus` shortly before trying again.');
+              // Show the proof whenever one exists. The transfer reached the
+              // network — usually it has already landed and only the
+              // confirmation call timed out — so withholding the signature told
+              // the user less than we knew and left them nothing to check.
+              await message.reply(
+                result.signature
+                  ? `⏳ Sent — waiting on network confirmation.\n` +
+                    `Tx: <https://solscan.io/tx/${result.signature}>\n` +
+                    '_Open the link to see it land. If it shows as finalized there, the tokens arrived — ' +
+                    '`!faucetstatus` will catch up shortly._'
+                  : '⚠️ Your last claim is still being verified on-chain — check `!faucetstatus` shortly before trying again.',
+              );
               break;
             case 'payout_failed':
               await message.reply(`❌ ${result.error || 'Faucet claim failed.'}`);

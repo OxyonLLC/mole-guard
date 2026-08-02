@@ -680,8 +680,15 @@ export async function markFailed(claimId, failureCategory) {
   return isMongoEnabled() ? mongoUpdateClaim(claimId, patch) : fileUpdateClaim(claimId, patch);
 }
 
-export async function markReconciling(claimId) {
+/**
+ * `signature` is optional and only set when the transfer actually reached the
+ * network — a claim can also land here with none (an error whose shape says
+ * "maybe sent" but that carried no signature). Never overwrite a stored
+ * signature with an empty one.
+ */
+export async function markReconciling(claimId, signature) {
   const patch = { status: CLAIM_STATUSES.RECONCILING };
+  if (signature) patch.signature = signature;
   return isMongoEnabled() ? mongoUpdateClaim(claimId, patch) : fileUpdateClaim(claimId, patch);
 }
 

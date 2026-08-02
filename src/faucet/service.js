@@ -121,7 +121,8 @@ export async function claimFaucet({ discordUserId, source, requestId = null, req
     // commands (!send) — executing inline here preserves the existing
     // immediate "Sent X WinLEW! Tx: ..." Discord reply. See the file-level
     // comment above for why this MUST be a dynamic import.
-    const { executeFaucetPayout, categorizeTransferError } = await import('./payoutExecutor.js');
+    const { executeFaucetPayout, categorizeTransferError, signatureFromTransferError } =
+      await import('./payoutExecutor.js');
     await markProcessing(claim.id);
     try {
       const { signature } = await executeFaucetPayout({ recipientAddress: eligibility.wallet.address });
@@ -131,8 +132,14 @@ export async function claimFaucet({ discordUserId, source, requestId = null, req
     } catch (err) {
       const category = categorizeTransferError(err);
       if (category === 'uncertain') {
-        const reconciling = await markReconciling(claim.id);
-        return { ok: false, reason: 'reconciling', claim: reconciling, error: err?.message };
+        // Record the signature when there is one, so the claim carries its own
+        // proof: the Discord reply can link it, /api/faucet/status can show it,
+        // and `npm run faucet:reconcile` can resolve it against the chain
+        // instead of an admin hunting for the transaction by hand.
+        const signature = signatureFromTransferError(err);
+        if (signature) await markSubmitted(claim.id, signature);
+        const reconciling = await markReconciling(claim.id, signature);
+        return { ok: false, reason: 'reconciling', claim: reconciling, signature, error: err?.message };
       }
       await markFailed(claim.id, category);
       await releaseReservationAdministratively(claim.id, 'payout_failed_pre_submission');
