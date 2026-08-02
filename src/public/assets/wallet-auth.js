@@ -331,10 +331,223 @@
     const target = url || window.location.href;
     return `geowallet://browse?url=${encodeURIComponent(target)}`;
   }
-  function openMobileWalletBrowser(key) {
-    if (key === 'solflare') { window.location.href = buildSolflareBrowseUrl(); return; }
-    if (key === 'geowallet') { window.location.href = buildGeoWalletBrowseUrl(); return; }
-    window.location.href = buildPhantomBrowseUrl();
+  // ── Native-wrapper session hand-off ──────────────────────────────────────
+  // Signing happens inside the wallet app's own in-app browser, which is a
+  // separate storage context from the Capacitor wrapper's WebView — so the
+  // session created there is invisible to the app the user came from. These
+  // three steps carry it across. The server side, including why this is a
+  // code exchange rather than a session token in the return URL, is in
+  // src/mole/nativeHandoff.js; the deep-link registration is in
+  // mobile/{android,ios}. All of it is inert outside the wrapper.
+  const NATIVE_HANDOFF_KEY = 'winlew.native.handoff';
+  const NATIVE_HANDOFF_PARAM = 'native_handoff';
+
+  function isNativeWrapper() {
+    return !!(window.Capacitor
+      && typeof window.Capacitor.isNativePlatform === 'function'
+      && window.Capacitor.isNativePlatform());
+  }
+
+  function capacitorPlugin(name) {
+    return (window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins[name]) || null;
+  }
+
+  function toHex(bytes) {
+    return Array.from(bytes, (b) => b.toString(16).padStart(2, '0')).join('');
+  }
+
+  async function sha256Hex(text) {
+    const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(text));
+    return toHex(new Uint8Array(digest));
+  }
+
+  function readPendingHandoff() {
+    try {
+      const raw = JSON.parse(localStorage.getItem(NATIVE_HANDOFF_KEY) || 'null');
+      if (!raw || !raw.handoffId || !raw.claimSecret) return null;
+      if (raw.expiresAt && Date.now() > Number(raw.expiresAt)) return null;
+      return raw;
+    } catch { return null; }
+  }
+
+  function clearPendingHandoff() {
+    try { localStorage.removeItem(NATIVE_HANDOFF_KEY); } catch {}
+  }
+
+  function nativeHandoffIdFromUrl() {
+    try { return new URL(window.location.href).searchParams.get(NATIVE_HANDOFF_PARAM) || ''; }
+    catch { return ''; }
+  }
+
+  /**
+   * Step 1 — invent a claim secret, register only its hash, keep the secret.
+   * Returns '' when a hand-off can't be set up, and callers treat that as
+   * "carry on without one": the wallet still opens, the user just lands back
+   * logged out, which is the pre-existing behaviour rather than a new failure.
+   */
+  async function beginNativeHandoff() {
+    if (!isNativeWrapper()) return '';
+    // crypto.subtle needs a secure context. winlew.co is HTTPS and the wrapper
+    // uses androidScheme https, so this should always hold — but degrade rather
+    // than throw if some future WebView disagrees.
+    if (!(window.crypto && window.crypto.subtle && window.crypto.getRandomValues)) {
+      console.warn('[wallet-auth] native handoff unavailable: no WebCrypto');
+      return '';
+    }
+    try {
+      const secretBytes = new Uint8Array(32);
+      crypto.getRandomValues(secretBytes);
+      const claimSecret = toHex(secretBytes);
+      const claimHash = await sha256Hex(claimSecret);
+
+      const res = await hubApiFetch('/api/hub/native-handoff/start', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ claimHash }),
+      });
+      const data = await readHubApiJson(res, 'handoff_start_failed');
+      if (!data || !data.handoffId) throw new Error((data && data.error) || 'handoff_start_failed');
+
+      localStorage.setItem(NATIVE_HANDOFF_KEY, JSON.stringify({
+        handoffId: data.handoffId,
+        claimSecret,
+        expiresAt: Date.now() + (Number(data.ttlSec) || 300) * 1000,
+      }));
+      return data.handoffId;
+    } catch (error) {
+      console.warn('[wallet-auth] native handoff start failed:', error);
+      return '';
+    }
+  }
+
+  /**
+   * Step 2 — runs inside the wallet's in-app browser, once a session exists.
+   * No-op anywhere the hand-off parameter isn't present, which is every normal
+   * page view.
+   */
+  async function depositNativeHandoffIfRequested(wallet) {
+    const handoffId = nativeHandoffIdFromUrl();
+    if (!handoffId) return false;
+    const { session } = getAuth();
+    if (!session) return false;
+    try {
+      const res = await hubApiFetch('/api/hub/native-handoff/deposit', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ handoffId, session, wallet: wallet || getCachedWallet() }),
+      });
+      const data = await readHubApiJson(res, 'handoff_deposit_failed');
+      if (!data || data.error) throw new Error((data && data.error) || 'handoff_deposit_failed');
+      showNativeReturnPrompt(handoffId);
+      return true;
+    } catch (error) {
+      console.warn('[wallet-auth] native handoff deposit failed:', error);
+      return false;
+    }
+  }
+
+  /**
+   * The way back. Wallet in-app browsers frequently refuse to navigate to a
+   * custom scheme, so the deep link is attempted but never relied on — the
+   * visible button is the honest path, and the wrapper also retries the claim
+   * whenever it comes back to the foreground (see nav.js). Any one of the
+   * three completing is enough.
+   */
+  function showNativeReturnPrompt(handoffId) {
+    const deepLink = `co.winlew.app://auth-callback?handoff=${encodeURIComponent(handoffId)}`;
+    if (!document.getElementById('nativeReturnPrompt')) {
+      const el = document.createElement('div');
+      el.id = 'nativeReturnPrompt';
+      el.className = 'nativeReturnPrompt';
+      el.innerHTML = `
+        <div>Wallet connected. Return to the WinLEW app to finish signing in.</div>
+        <a class="nativeReturnPromptBtn" href="${deepLink}">Return to WinLEW</a>
+        <div class="nativeReturnPromptHint">If nothing happens, switch back to the WinLEW app manually — it will pick the session up on its own.</div>
+      `;
+      document.body.appendChild(el);
+    }
+    // Give the banner a frame to paint before attempting the bounce, so the
+    // user isn't left staring at an unchanged page if the scheme is blocked.
+    window.setTimeout(() => { try { window.location.href = deepLink; } catch {} }, 400);
+  }
+
+  /**
+   * Step 3 — runs in the wrapper. `linkHandoffId`, when present, is whatever
+   * arrived on the deep link, and it is checked against the id this app
+   * actually started: a deep link is an entry point any other app can fire, so
+   * an id we didn't originate is never claimed. (The claim would fail anyway —
+   * the secret is ours — but that would spend one of the attempt budget on the
+   * legitimate hand-off's behalf.)
+   */
+  async function completeNativeHandoff(linkHandoffId) {
+    const pending = readPendingHandoff();
+    if (!pending) return { ok: false, reason: 'no_pending' };
+    if (linkHandoffId && String(linkHandoffId) !== pending.handoffId) {
+      console.warn('[wallet-auth] ignoring deep link for an unknown hand-off id');
+      return { ok: false, reason: 'state_mismatch' };
+    }
+    try {
+      const res = await hubApiFetch('/api/hub/native-handoff/claim', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ handoffId: pending.handoffId, claimSecret: pending.claimSecret }),
+      });
+      const data = await readHubApiJson(res, 'handoff_claim_failed');
+      if (data && data.pending) return { ok: false, reason: 'pending' };
+      if (!data || !data.session) {
+        // A hand-off that can never succeed (expired, burned, already claimed)
+        // must not be retried forever on every resume.
+        clearPendingHandoff();
+        return { ok: false, reason: (data && data.error) || 'handoff_claim_failed' };
+      }
+
+      localStorage.setItem(AuthKeys.session, data.session);
+      localStorage.setItem(AuthKeys.app, data.app || 'mole');
+      if (data.wallet) setCachedWallet(data.wallet);
+      markActivity();
+      clearPendingHandoff();
+      return { ok: true, wallet: data.wallet || '' };
+    } catch (error) {
+      console.warn('[wallet-auth] native handoff claim failed:', error);
+      return { ok: false, reason: 'error', error };
+    }
+  }
+
+  function hasPendingNativeHandoff() {
+    return !!readPendingHandoff();
+  }
+
+  async function openMobileWalletBrowser(key) {
+    let target = window.location.href;
+
+    // Inside the wrapper, tag the URL the wallet will open so the page running
+    // over there knows to hand its session back.
+    if (isNativeWrapper()) {
+      const handoffId = await beginNativeHandoff();
+      if (handoffId) {
+        try {
+          const url = new URL(window.location.href);
+          url.searchParams.set(NATIVE_HANDOFF_PARAM, handoffId);
+          target = url.href;
+        } catch { /* keep the untagged target */ }
+      }
+    }
+
+    const walletUrl = key === 'solflare' ? buildSolflareBrowseUrl(target)
+      : key === 'geowallet' ? buildGeoWalletBrowseUrl(target)
+      : buildPhantomBrowseUrl(target);
+
+    // In the wrapper this must leave via the OS, not via the app's own WebView.
+    // `location.href` here would navigate WinLEW's WebView to the wallet's
+    // domain, so there would be no WinLEW left running to hand the session back
+    // to. (This is also the path that lets the OS resolve the universal link
+    // into the installed wallet app.)
+    const Browser = capacitorPlugin('Browser');
+    if (isNativeWrapper() && Browser) {
+      Browser.open({ url: walletUrl }).catch((error) => {
+        console.warn('[wallet-auth] Browser.open failed, falling back:', error);
+        window.location.href = walletUrl;
+      });
+      return;
+    }
+    window.location.href = walletUrl;
   }
 
   function closeMobileWalletPicker() {
@@ -448,6 +661,10 @@
       // from an earlier visit would make the new session look idle and get
       // disconnected within seconds of connecting.
       markActivity();
+      // If this page was opened by the native wrapper (it tagged the URL with
+      // native_handoff), hand the session back before doing anything else —
+      // onSuccess on some pages navigates away.
+      await depositNativeHandoffIfRequested(wallet);
       if (onSuccess) await onSuccess(wallet, li);
     } catch (error) {
       console.warn('[wallet-auth] wallet-login failed:', error);
@@ -654,6 +871,21 @@
     }
   }
 
+  // Landing in the wallet's browser already signed in (the wallet keeps its own
+  // storage between visits) means walletLogin never runs, so the deposit above
+  // never fires. Catch that case on load, otherwise a returning user would sit
+  // in the wallet app with a session that never travels back.
+  function initNativeHandoffDeposit() {
+    if (!nativeHandoffIdFromUrl()) return;
+    if (!getAuth().session) return;
+    depositNativeHandoffIfRequested(getCachedWallet());
+  }
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', initNativeHandoffDeposit);
+  } else {
+    initNativeHandoffDeposit();
+  }
+
   window.WinLEWAuth = {
     AuthKeys,
     getAuth,
@@ -678,5 +910,9 @@
     setConnectedUi,
     walletLogin,
     refreshWalletBalance,
+    isNativeWrapper,
+    beginNativeHandoff,
+    completeNativeHandoff,
+    hasPendingNativeHandoff,
   };
 })();

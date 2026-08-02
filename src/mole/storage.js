@@ -18,6 +18,15 @@ const MANAGED_JSON = {
     collection: () => String(process.env.MOLE_SESSIONS_COLLECTION || 'mole_sessions').trim(),
     fallback: () => ({}),
   },
+  // Mobile-wrapper session hand-off — { [handoffId]: { claim_hash, session,
+  // ... } }, five-minute TTL, deleted on claim. Managed (not a loose file) for
+  // the same reason sessions.json is: it holds live session tokens, and a
+  // multi-instance deploy that kept them per-process would break the claim on
+  // whichever instance didn't take the deposit. See src/mole/nativeHandoff.js.
+  'native_handoffs.json': {
+    collection: () => String(process.env.MOLE_NATIVE_HANDOFFS_COLLECTION || 'mole_native_handoffs').trim(),
+    fallback: () => ({}),
+  },
   'wallet_challenges.json': {
     collection: () => String(process.env.MOLE_WALLET_CHALLENGES_COLLECTION || 'mole_wallet_challenges').trim(),
     fallback: () => ({}),

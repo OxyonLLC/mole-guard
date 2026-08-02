@@ -1268,25 +1268,83 @@
     });
   }
 
-  // A deep link back into the app (custom scheme co.winlew.app://...,
-  // registered automatically by `npx cap add android`/`add ios`). Nothing in
-  // this beta triggers this scheme yet — wallet connect on native opens the
-  // system browser instead (see setupExternalLinks below and the "Known
-  // limitations" section of docs/mobile-beta.md) — but the listener is real
-  // and wired so a future callback (e.g. `co.winlew.app://auth-callback?
-  // session=...&app=...`) has somewhere safe to land without a second
-  // release.
+  // The way back in from the wallet app: co.winlew.app://auth-callback?handoff=
+  // <id>. The scheme is registered in mobile/android's AndroidManifest.xml and
+  // mobile/ios's Info.plist; the exchange itself lives in wallet-auth.js and
+  // src/mole/nativeHandoff.js.
+  //
+  // Treat everything arriving here as attacker-controlled — any app on the
+  // device, and any web page the user taps a link on, can fire this URL with
+  // contents of its choosing. Nothing from the URL is stored. The only value
+  // read is the hand-off id, and it is used solely to confirm it matches the
+  // one this app itself started; the session is then fetched from the server
+  // with a secret that never left the device.
+  function completeHandoffAndRefresh(handoffId) {
+    const auth = window.WinLEWAuth;
+    if (!auth || typeof auth.completeNativeHandoff !== 'function') return Promise.resolve(false);
+    return auth.completeNativeHandoff(handoffId).then((result) => {
+      if (!result || !result.ok) return false;
+      // Reload rather than patch the header: any page in the app may be
+      // showing signed-out state, and this runs on every page.
+      window.location.reload();
+      return true;
+    }).catch(() => false);
+  }
+
   function setupDeepLinkReturn() {
     const App = plugin('App');
     if (!App) return;
     App.addListener('appUrlOpen', (data) => {
+      let url;
       try {
-        const url = new URL(data.url);
-        console.log('[native] appUrlOpen', url.pathname, url.search);
+        url = new URL(data.url);
       } catch (e) {
-        console.warn('[native] appUrlOpen: unparseable url', data && data.url);
+        console.warn('[native] appUrlOpen: unparseable url');
+        return;
       }
+      // For a custom scheme the "auth-callback" part parses as the host, but
+      // don't depend on which — accept either.
+      const route = `${url.hostname || ''}${url.pathname || ''}`;
+      if (!/auth-callback/.test(route)) {
+        console.log('[native] appUrlOpen: ignoring unrecognised route');
+        return;
+      }
+      completeHandoffAndRefresh(url.searchParams.get('handoff') || '');
     });
+  }
+
+  // The deep link is the fast path, not the dependable one: wallet in-app
+  // browsers often refuse to navigate to a custom scheme, in which case the
+  // user just switches back to the app by hand and no URL is ever delivered.
+  // So whenever the app returns to the foreground with a hand-off still
+  // outstanding, ask the server directly. A short poll covers the case where
+  // the user switches back a beat before the deposit lands.
+  function setupResumeHandoffClaim() {
+    const App = plugin('App');
+    if (!App) return;
+    let running = false;
+
+    async function attemptClaim() {
+      const auth = window.WinLEWAuth;
+      if (running || !auth || typeof auth.hasPendingNativeHandoff !== 'function') return;
+      if (!auth.hasPendingNativeHandoff()) return;
+      running = true;
+      try {
+        const delays = [0, 1200, 2500, 4000];
+        for (const wait of delays) {
+          if (wait) await new Promise((resolve) => window.setTimeout(resolve, wait));
+          if (!auth.hasPendingNativeHandoff()) return;
+          if (await completeHandoffAndRefresh('')) return;
+        }
+      } finally {
+        running = false;
+      }
+    }
+
+    App.addListener('appStateChange', ({ isActive }) => { if (isActive) attemptClaim(); });
+    // Also cover the launch where the OS cold-started the app from the deep
+    // link and the listener above was registered too late to see it.
+    attemptClaim();
   }
 
   // Every link that leaves winlew.co (Discord, X, Solscan, DexScreener,
@@ -1343,6 +1401,7 @@
     setupStatusBar();
     setupBackButton();
     setupDeepLinkReturn();
+    setupResumeHandoffClaim();
     setupExternalLinks();
     setupResumeHook();
     document.addEventListener('DOMContentLoaded', hideSplash);

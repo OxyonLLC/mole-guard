@@ -457,6 +457,25 @@ body{padding-bottom:env(safe-area-inset-bottom, 0px)}
 }
 .nativeOfflineBanner.hidden{display:none}
 
+/* Shown inside the wallet app's in-app browser after a session has been handed
+   back to the native wrapper — see showNativeReturnPrompt() in
+   /assets/wallet-auth.js. The button is a real, tappable fallback, because a
+   wallet browser may refuse to navigate to the co.winlew.app:// scheme; the
+   hint below it covers the case where even that is swallowed. */
+.nativeReturnPrompt{
+  position:fixed;left:0;right:0;bottom:0;z-index:90;
+  padding:16px 16px calc(16px + env(safe-area-inset-bottom, 0px));
+  background:var(--wl-bg-elevated,#1b120e);color:var(--wl-text,#f6efe8);
+  border-top:1px solid var(--wl-border-accent,rgba(214,168,102,.34));
+  text-align:center;font-size:14px;line-height:1.5;
+}
+.nativeReturnPromptBtn{
+  display:inline-block;margin-top:10px;padding:10px 22px;
+  background:var(--wl-gold,#d6a866);color:#1a1008;
+  border-radius:999px;font-weight:700;text-decoration:none;
+}
+.nativeReturnPromptHint{margin-top:10px;font-size:12px;opacity:.72}
+
 /* ── Width-aware header collapse ──────────────────────────────────────────
    Viewport-only breakpoints are not sufficient for "Desktop site" on a
    phone, browser zoom, or a narrow split-screen desktop window: those can

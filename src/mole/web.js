@@ -10,6 +10,7 @@ import { createProxyMiddleware } from "http-proxy-middleware";
 
 import { getConfig } from "./config.js";
 import { createSession, getSession, revokeSession } from "./sessions.js";
+import { startNativeHandoff, depositNativeHandoff, claimNativeHandoff } from "./nativeHandoff.js";
 import { trustedProxySetting, resolveClientKey } from "./clientIp.js";
 import {
   discordMe,
@@ -2587,6 +2588,41 @@ export async function startWeb() {
       });
     } catch (error) {
       return res.status(400).json({ error: error?.message || "wallet_login_failed" });
+    }
+  });
+
+  /**
+   * Mobile-wrapper session hand-off — see src/mole/nativeHandoff.js for the
+   * threat model and why this is a code exchange rather than a session token
+   * in the deep-link URL. Three steps: the wrapper starts one, the page inside
+   * the wallet's browser deposits into it, the wrapper claims it back.
+   */
+  app.post("/api/hub/native-handoff/start", simpleRateLimit({ windowMs: 60_000, max: 20 }), (req, res) => {
+    try {
+      return res.json(startNativeHandoff({ claimHash: req.body?.claimHash }));
+    } catch (error) {
+      return res.status(400).json({ error: error?.message || "handoff_start_failed" });
+    }
+  });
+
+  app.post("/api/hub/native-handoff/deposit", simpleRateLimit({ windowMs: 60_000, max: 20 }), (req, res) => {
+    try {
+      const { handoffId, session, wallet } = req.body || {};
+      return res.json(depositNativeHandoff({ handoffId, session, wallet }));
+    } catch (error) {
+      return res.status(400).json({ error: error?.message || "handoff_deposit_failed" });
+    }
+  });
+
+  // Higher ceiling than the other two: the wrapper polls this on app resume
+  // when the deep link doesn't arrive, which is the common case in wallet
+  // in-app browsers that block custom-scheme navigation.
+  app.post("/api/hub/native-handoff/claim", simpleRateLimit({ windowMs: 10_000, max: 30 }), (req, res) => {
+    try {
+      const { handoffId, claimSecret } = req.body || {};
+      return res.json(claimNativeHandoff({ handoffId, claimSecret }));
+    } catch (error) {
+      return res.status(400).json({ error: error?.message || "handoff_claim_failed" });
     }
   });
 

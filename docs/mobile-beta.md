@@ -39,7 +39,7 @@ Capacitor auto-injects a `window.Capacitor` global into any page it renders — 
 - **Safe-area / status bar**: `StatusBar.setOverlaysWebView({overlay:true})` + CSS `env(safe-area-inset-*)` padding (`.nav{padding-top:...}`, `body{padding-bottom:...}`, `nav.css`) rather than letting the OS push content down. `viewport-fit=cover` is on the viewport meta tag of **every** page under `src/public/` so `env()` actually resolves instead of defaulting to 0. **This covers iOS only.** WKWebView reports real inset values for the notch/Dynamic Island and home indicator; Android's WebView only ever reports a safe area for a physical *display cutout* and never for the status or navigation bars, so on Android these values are 0px on any phone without a notch. Android's insets are handled natively instead — see "Edge-to-edge on Android 15" below. It started as the primary journey pages only (Home, Verify, Dashboard, Quiz, Faucet, Mole Hub, Partners, Burn, Transparency, Whitepaper); 2026-08-01 swept the remaining 43 — including real nav destinations that had been missed (Contribute, Leaderboards, Profile, Sponsors, Community, Policies, Discord Bots and its terms/privacy set, Health, Wallet, Modules, Mole Link, WinLEW Forge). Without it the bridge's safe-area padding silently computes to 0 on that page. The attribute is inert in a normal browser, so new pages should just include it by default. The only exclusions are the three pre-launch `/geoagora/` holding stubs (~800-byte redirect pages, not in nav).
 - **Android back button**: closes an open nav menu first, then falls back to `history.back()`, then `App.exitApp()` only when there's nowhere left to go.
 - **External-link handling**: any link whose origin differs from `winlew.co` (Discord, X, Solscan, DexScreener, RugCheck, GeckoTerminal, wallet universal links like `phantom.app`/`solflare.com`) opens via `@capacitor/browser`'s `Browser.open()` (a Custom Tab / SFSafariViewController) instead of navigating the app's own WebView away — this is also what lets the OS resolve a wallet's universal link into the actual wallet app when one is installed.
-- **Deep-link return (`appUrlOpen`)**: registered and live, but nothing in this beta triggers it yet — see "Known limitations."
+- **Deep-link return (`appUrlOpen`)**: receives `co.winlew.app://auth-callback?handoff=<id>` and drives the wallet session hand-off, alongside a foreground-resume retry that completes the same exchange when the deep link never arrives. Nothing from the URL is stored — the id is only checked against the one this app itself started. See "Session hand-off (the wallet round trip)".
 - **Offline banner**: standard `navigator.onLine`/`online`/`offline` browser events (no extra plugin needed) — shown even in a plain mobile browser tab, not just the wrapper.
 - **App lifecycle resume**: dispatches a `winlew:native-resume` DOM event any page's own `app.js` may opt into later; not wired into every page this beta (documented extension point, not forced onto pages that don't need it).
 - **Splash screen**: hidden on `DOMContentLoaded` via `@capacitor/splash-screen`.
@@ -48,12 +48,62 @@ Capacitor auto-injects a `window.Capacitor` global into any page it renders — 
 
 The existing wallet-connect flow (`src/public/assets/wallet-auth.js`) is unchanged. On mobile it already opens a "browse" universal link (`phantom.app/ul/browse/...`, `solflare.com/ul/v1/browse/...`) that hands the current page off to the wallet app's own in-app browser — this is standard for mobile dApps and was not modified.
 
-**Known limitation, not silently failing**: inside the native wrapper specifically, tapping "Connect wallet" opens that universal link via the external-link handler above (`Browser.open`), which correctly launches Phantom/Solflare if installed — but signing then happens inside the wallet app's *own* in-app browser, a separate storage context from the native wrapper's WebView. There is no automatic session hand-off back into the native app yet. The `co.winlew.app://` scheme is now registered on **both** platforms — a `VIEW`/`DEFAULT`/`BROWSABLE` `intent-filter` on `MainActivity` in `mobile/android/app/src/main/AndroidManifest.xml` (pointing at the `custom_url_scheme` string Capacitor had generated but left unreferenced), and `CFBundleURLTypes` in `mobile/ios/App/App/Info.plist`. So a `co.winlew.app://auth-callback?session=...` link now reaches the `appUrlOpen` listener in `src/public/assets/nav.js` on both. What is still missing is the other half: **nothing sends that callback**, because that requires the wallet round trip described above. Implementing it is real, testable-only-on-a-physical-device work, and was deliberately not built blind in an environment with no way to verify a real wallet app's behavior.
+### Session hand-off (the wallet round trip)
 
-**Security note, now that the scheme is live.** This is an exported entry point on both platforms: any other app, or any web page the user taps a link on, can launch WinLEW with a URL of its choosing. That is safe as the code stands only because the listener parses the URL and logs it, and does nothing else. Whoever implements the hand-off must treat the payload as attacker-controlled — in particular, a session token arriving this way is unauthenticated until the server has verified it, and it must never be written straight into the `winlew.verify.session` storage `src/public/assets/wallet-auth.js` trusts. Registering the scheme made the feature implementable; it did not make an inbound URL trustworthy. Tracked as the clearest concrete next step, not left unstated.
+The structural problem: tapping "Connect wallet" in the wrapper opens
+Phantom/Solflare/GeoWallet, and the user signs inside *that app's* in-app
+browser — a separate storage context. The session created over there is
+invisible to the wrapper's WebView, so the user used to come back still logged
+out. This is what closes that.
+
+The exchange is deliberately shaped like OAuth's authorization code, **not**
+"put the session token in the return URL". The return trip is a custom-scheme
+deep link, and a custom scheme is claimable by any app on the device (on Android
+a second registrant produces a chooser; on iOS which app wins is undefined), so
+anything in that URL must be assumed readable by an attacker.
+
+| Step | Who | What |
+|---|---|---|
+| `POST /api/hub/native-handoff/start` | the wrapper, before opening the wallet | invents a 256-bit claim secret, registers only its SHA-256 hash, gets back a hand-off id |
+| — | the wrapper | opens the wallet's browse URL with `?native_handoff=<id>` appended |
+| `POST /api/hub/native-handoff/deposit` | the page inside the wallet's browser, after signing | attaches its session token to that id (rejected without a valid session) |
+| `POST /api/hub/native-handoff/claim` | the wrapper, on return | presents the id **and** the secret; the session comes back exactly once and the record is deleted |
+
+The deep link carries only the hand-off id. An app that intercepts it holds an
+identifier it cannot redeem, because the claim secret never left the wrapper.
+Server side is `src/mole/nativeHandoff.js` (five-minute TTL, single-use, one
+deposit per hand-off, five wrong guesses burns the record, the session is
+re-validated at claim time so a revoked one is never handed back); client side
+is the native-handoff section of `src/public/assets/wallet-auth.js` and
+`setupDeepLinkReturn`/`setupResumeHandoffClaim` in `src/public/assets/nav.js`.
+Covered by `test/mole/nativeHandoff.test.mjs`.
+
+**Three ways back, because the deep link is the fast path and not a dependable
+one.** Wallet in-app browsers frequently refuse to navigate to a custom scheme,
+in which case no URL is ever delivered. So: the deep link is attempted; a
+visible "Return to WinLEW" button is rendered; and the wrapper re-attempts the
+claim (a short backoff poll) every time it returns to the foreground. Any one of
+the three completing is enough, and **the resume poll alone is sufficient** —
+the user simply switching back to the app by hand completes the login.
+
+**Residual risk, stated rather than hidden.** An attacker who learned a pending
+hand-off id *before* the legitimate deposit could attach their own session to it
+and land the wrapper in the attacker's account — a login-CSRF / session-fixation
+shape. The id is 32 characters of `nanoid`, lives five minutes, and appears only
+in one wallet-browser URL; OAuth's `state` parameter has the same property. It
+is nonetheless the reason the id must never be logged, shortened, put in a QR
+code, or otherwise widened beyond the two parties.
+
+**A related bug fixed on the way.** In the wrapper, the mobile wallet picker
+navigated with `window.location.href`, which the external-link handler in
+`nav.js` never sees — it only intercepts clicks on `a[href]`. So choosing a
+wallet navigated WinLEW's *own* WebView to `phantom.app`, leaving nothing behind
+to hand a session back to. It now goes out through `Browser.open()` in the
+wrapper. The previous version of this document described that path as already
+using `Browser.open`; it did not.
 
 - Wallet not installed: the universal link falls back to each provider's own web install page — existing behavior, untouched.
-- Returning from an external wallet: works today for the plain mobile-browser case (unchanged); inside the native wrapper, per above, the user currently needs to manually switch back to the WinLEW app after connecting.
+- Returning from an external wallet: works today for the plain mobile-browser case (unchanged); inside the native wrapper the hand-off above carries the session across, and switching back manually is one of the three supported return paths rather than a dead end.
 - Session restoration / account switching / disconnect / expired session / failed signature / user cancellation: all existing `wallet-auth.js` behavior, unchanged and exercised identically inside the WebView as in a mobile browser tab.
 - No private-key custody, no seed-phrase handling, and no wallet-provider availability is faked anywhere in this app — the wrapper never touches key material; it only ever navigates to `winlew.co` and to each wallet provider's own official domain.
 
@@ -231,7 +281,7 @@ Nothing was published to either store. `npx cap add`/`sync`/`build` never touch 
 
 ## Known limitations
 
-1. **Wallet-connect session hand-off inside the native wrapper is incomplete** (see "Mobile wallet experience" above) — the biggest real gap in this beta.
+1. **The wallet session hand-off is built but has never run on a phone.** The exchange is implemented end to end and its server half is covered by `test/mole/nativeHandoff.test.mjs`, but no part of the device path — the wallet app opening, the deep link arriving (or being blocked), the resume poll firing — has been exercised on real hardware, because this environment has none. It is the thing to test first, and the resume poll is what to watch if the deep link turns out to be swallowed. See "Session hand-off" above.
 2. **No offline bundle / custom offline screen.** If the device has no network on launch, the native WebView shows its own default "can't connect" error page (real, visible — not a silent failure) rather than a branded WinLEW offline screen. Building a custom native offline screen requires writing platform-specific (Kotlin/Swift) code beyond a JS bridge, deferred.
 3. **iOS is unbuilt and unverified** in this environment — structurally complete, not validated. Needs a real macOS machine to confirm it actually compiles and runs. That now covers the store-readiness and safe-area fixes in "iOS deployment target and store readiness" too: they are reviewed changes to project inputs, never compiled.
 4. **Android 15 edge-to-edge is unverified on real hardware** — it builds and lints clean, but no device or emulator here could confirm how the status/navigation bar strips actually render (see "Edge-to-edge on Android 15").
