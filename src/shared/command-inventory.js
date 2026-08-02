@@ -36,7 +36,7 @@ const PREFIX_GROUPS = [
       // it — the explicit `<wallet-or-domain>` form is the fallback for
       // sending elsewhere, and leading with it made the fallback look like
       // the main way to claim.
-      { primary: 'drip', aliases: ['faucet'], usage: 'drip', description: 'Claim {DRIP} {TOKEN_SYMBOL} to your linked wallet. Add a wallet or .sol domain (`{PREFIX}drip <wallet-or-domain>`) only to send somewhere else.' },
+      { primary: 'drip', aliases: ['faucet'], usage: 'drip', description: 'Claim {DRIP} {TOKEN_SYMBOL} to the wallet saved on your account. Save it first with `{PREFIX}register <wallet-or-domain>` — `{PREFIX}drip` no longer accepts a one-off address.' },
       { primary: 'faucetstatus', usage: 'faucetstatus', description: 'Show claim readiness, holder floor, and cooldown.' },
       { primary: 'balance', usage: 'balance <wallet-or-domain>', description: 'Check a {TOKEN_SYMBOL} token balance.' },
       { primary: 'supply', usage: 'supply', description: 'Show total token supply.' },
@@ -163,7 +163,7 @@ export function buildHelpOverview({ prefix = '!', tokenSymbol = 'WinLEW', dripAm
     '**Start here**',
     `1️⃣ Verify your wallet → ${'`/mole link`'} or <https://winlew.co/mole-link/> — links your wallet to Discord, syncs your holder roles, and earns you **1 free governance vote**.`,
     `2️⃣ Claim from the faucet → just ${fmtPrefix(prefix, 'drip')} — once step 1 is done that is all you need, it pays your linked wallet automatically (${dripAmount} $${tokenSymbol}, cooldown applies) • or <https://winlew.co/faucet/>`,
-    `   ↳ Sending somewhere else? ${fmtPrefix(prefix, 'drip <wallet-or-domain>')} takes an explicit address — only needed if it is not your linked wallet.`,
+    `   ↳ Different wallet? ${fmtPrefix(prefix, 'register <wallet-or-domain>')} to change the one on your account, then ${fmtPrefix(prefix, 'drip')}. A one-off address is no longer accepted.`,
     `3️⃣ Check yourself → ${fmtPrefix(prefix, 'whoami')} • ${fmtPrefix(prefix, 'mywallet')} • ${fmtPrefix(prefix, 'faucetstatus')} • ${fmtPrefix(prefix, 'balance <wallet>')}`,
     '',
     '**Explore**',

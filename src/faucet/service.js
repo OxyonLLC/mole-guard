@@ -15,7 +15,7 @@
 // branch is never reached when source === 'web'.
 
 import { Connection } from '@solana/web3.js';
-import { checkEligibility, normalizeWalletAddress } from './eligibility.js';
+import { checkEligibility, normalizeWalletAddress, resolveCanonicalFaucetWallet } from './eligibility.js';
 import {
   reserveClaim,
   markProcessing,
@@ -42,13 +42,15 @@ function getReadConnection(rpcUrl) {
  * - source: 'discord' | 'web', forced by the adapter, never client input.
  * - requestId: optional idempotency key; a retried request with the same
  *   requestId returns the original claim instead of reserving again.
- * - requestedWallet: Discord-only compatibility for `!faucet <address>`.
- *   Must be omitted/null for source==='web' — the web wallet is ALWAYS the
- *   caller's canonical saved `faucet` wallet, resolved server-side.
+ * - requestedWallet: Discord-only, and since 2026-08-02 it must MATCH the
+ *   wallet the account has already registered — `!drip <address>` can no
+ *   longer aim a claim at an arbitrary address (reason:
+ *   'wallet_not_registered'). Must be omitted/null for source==='web' — the
+ *   web wallet is ALWAYS the caller's canonical saved `faucet` wallet.
  *
  * Returns `{ok:true, claim, replay}` or `{ok:false, reason, ...}`. `reason`
  * is one of eligibility.js's ELIGIBILITY_REASONS, or 'cooldown',
- * 'invalid_wallet', 'reconciling', 'payout_failed'.
+ * 'invalid_wallet', 'wallet_not_registered', 'reconciling', 'payout_failed'.
  */
 export async function claimFaucet({ discordUserId, source, requestId = null, requestedWallet = null }) {
   if (!discordUserId) throw new Error('discordUserId_required');
@@ -61,6 +63,27 @@ export async function claimFaucet({ discordUserId, source, requestId = null, req
       walletOverride = normalizeWalletAddress(requestedWallet);
     } catch {
       return { ok: false, reason: 'invalid_wallet' };
+    }
+
+    // `!drip <address>` may only target the wallet this account has already
+    // registered. Paying an arbitrary address on request meant a claim could
+    // be aimed anywhere with no durable Discord-to-wallet link behind it,
+    // which is what made a group of accounts hard to attribute in the first
+    // place — and an unregistered wallet can never satisfy the verification
+    // gate either, so it would simply fail later and less clearly.
+    //
+    // Enforced here rather than in the Discord adapter so the rule cannot
+    // drift between interfaces, which is this module's whole purpose. The
+    // same-wallet case is allowed through: typing your own address out of
+    // habit is not the thing being prevented.
+    const registered = resolveCanonicalFaucetWallet(discordUserId);
+    if (!registered || registered.address !== walletOverride) {
+      return {
+        ok: false,
+        reason: 'wallet_not_registered',
+        requestedWallet: walletOverride,
+        registeredWallet: registered?.address || null,
+      };
     }
   }
 

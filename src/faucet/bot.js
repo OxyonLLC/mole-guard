@@ -785,9 +785,19 @@ client.on('messageCreate', async (message) => {
             case 'not_enabled':
               await message.reply('🚧 The faucet is currently disabled.');
               break;
+            case 'wallet_not_registered':
+              await message.reply(
+                `🔗 **Save that wallet first.**\n` +
+                  `\`!drip\` pays the wallet saved to your account, so a one-off address isn't accepted any more — it left claims with nothing tying them to a Discord account.\n\n` +
+                  `\`!register ${result.requestedWallet}\`\nthen just \`!drip\`.\n` +
+                  (result.registeredWallet
+                    ? `\n_You currently have \`${result.registeredWallet}\` saved. Registering replaces it._`
+                    : ''),
+              );
+              break;
             case 'no_wallet':
               await message.reply(
-                'Usage: !drip <wallet-or-domain>\nTip: verify through Mole Guard or save your wallet once with `!register <wallet-or-domain>`, then `!drip` works without arguments.',
+                'Save your wallet once with `!register <wallet-or-domain>` (or verify through Mole Guard), then `!drip` on its own pays it.',
               );
               break;
             case 'invalid_wallet':
