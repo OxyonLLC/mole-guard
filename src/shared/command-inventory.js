@@ -38,6 +38,7 @@ const PREFIX_GROUPS = [
       // the main way to claim.
       { primary: 'drip', aliases: ['faucet'], usage: 'drip', description: 'Claim {DRIP} {TOKEN_SYMBOL} to the wallet saved on your account. Save it first with `{PREFIX}register <wallet-or-domain>` — `{PREFIX}drip` no longer accepts a one-off address.' },
       { primary: 'faucetstatus', usage: 'faucetstatus', description: 'Show claim readiness, holder floor, and cooldown.' },
+      { primary: 'abuse', usage: 'abuse', description: 'How coordinated faucet abuse is detected and decided — who decides, what counts, and how to appeal.' },
       { primary: 'balance', usage: 'balance <wallet-or-domain>', description: 'Check a {TOKEN_SYMBOL} token balance.' },
       { primary: 'supply', usage: 'supply', description: 'Show total token supply.' },
       { primary: 'uptime', usage: 'uptime', description: 'Show bot uptime.' },

@@ -481,7 +481,10 @@
       icon: { type: 'image', src: '/images/page-icons/discord-bots.png', alt: 'WinLEW Discord bots icon' },
     },
     {
-      match: ['/policies/'],
+      // Matching is exact (`config.match.includes(here)`), not by prefix, so
+      // every page under /policies/ has to be listed or it silently falls back
+      // to PAGE_CONFIGS[0] and shows the wrong nav.
+      match: ['/policies/', '/policies/abuse/'],
       nav: NAV_SETS.policies,
       active: 'policies',
       metric: 'wallet',

@@ -906,6 +906,24 @@ client.on('messageCreate', async (message) => {
         }
         break;
       }
+      // Public on purpose. Enforcement people cannot inspect is not a rule,
+      // and someone who suspects they have been treated unfairly should not
+      // have to ask a mod what the rules even are.
+      case 'abuse': {
+        // Every link is wrapped in <> — this file's convention for keeping
+        // Discord from unfurling a preview on each one (see f2fff3d).
+        await message.reply(
+            '🛡️ **Abuse & Enforcement — how we decide**\n' +
+            'The faucet gives away real tokens, so a few people running several accounts each take what was meant for everybody. The whole method is public:\n' +
+            '<https://winlew.co/policies/abuse/>\n\n' +
+            '**Who** — a human moderator decides. Every detection tool is advisory; none can ban anyone.\n' +
+            '**What** — running more than one identity to take more than one share. Claiming often is *not* abuse.\n' +
+            '**When** — verification is asked for after 10 lifetime claims. Anything stronger needs independent signals agreeing, reviewed by hand.\n' +
+            '**Where** — think we got it wrong? Open a ticket. You will be shown what was found, and every action is reversible.\n\n' +
+            '_We collect no location, no device fingerprints, and no tracking — only public on-chain data and claims you made on purpose._',
+        );
+        break;
+      }
       // ── Faucet ban tooling (mods only) ──────────────────────────────────
       // Inspect first, then decide. !faucetcluster is read-only on purpose:
       // a funding edge is strong evidence but not proof of identity — two
