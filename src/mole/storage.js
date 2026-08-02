@@ -220,6 +220,45 @@ function queuePersist(name) {
   persistChains.set(name, next);
 }
 
+/**
+ * Re-reads one managed file from its source of truth, replacing the in-process
+ * cache.
+ *
+ * Managed files are cached at boot (bootstrapManagedFile) and thereafter only
+ * change in the process that writes them. That is fine while a file has a
+ * single writer, but it silently breaks the moment one service needs to SEE
+ * what another service wrote: the reader keeps serving its boot-time snapshot
+ * forever.
+ *
+ * Found 2026-08-02 the hard way. The faucet's verification gate reads
+ * linked_wallets.json, which the Mole Guard process writes on `/mole link` — so
+ * a user could verify, have it recorded correctly in Mongo, and still be
+ * refused by a faucet holding a stale copy until the bot happened to restart.
+ *
+ * Deliberately explicit rather than a TTL on every read: this is a cross-
+ * process freshness problem at a couple of known points, and quietly making
+ * every managed read re-fetch would put network latency on hot paths that do
+ * not need it.
+ */
+export async function refreshManagedFile(name) {
+  const spec = getManagedSpec(name);
+  if (!spec) return false;
+
+  const collection = await getManagedCollection(name);
+  if (collection) {
+    const existing = await collection.findOne({ _id: DOC_ID }).catch(() => null);
+    if (!existing?.payload || typeof existing.payload !== 'object') return false;
+    caches.set(name, clone(existing.payload));
+    writeLocalManaged(name, existing.payload);
+    return true;
+  }
+
+  // No Mongo: the local file is the shared source, and a sibling process
+  // running from the same directory may have written it since boot.
+  caches.set(name, clone(readJsonFile(filePath(name), spec.fallback())));
+  return true;
+}
+
 export function readJson(name, fallback) {
   const spec = getManagedSpec(name);
   if (spec) {

@@ -9,6 +9,7 @@ import { getFaucetConfig } from './config.js';
 import { getStatusForUser, getStatusForWallet, countClaimsForGate } from './claimStore.js';
 import { findBannedLink } from './walletBans.js';
 import { findLinkedProfileByWallet, getWalletVerificationStatus } from '../mole/walletLink.js';
+import { refreshManagedFile } from '../mole/storage.js';
 
 const require = createRequire(import.meta.url);
 // src/quiz/wallets.js is CommonJS and already resolves the same wallet-link
@@ -61,6 +62,18 @@ export function resolveCanonicalFaucetWallet(discordUserId) {
     return { address: normalizeWalletAddress(linked.address), source: linked.source, updatedAt: linked.updatedAt };
   } catch {
     return null; // saved record is malformed/unresolved — treated as "no wallet"
+  }
+}
+
+/** Verification state for a wallet, from the shared wallet-link store. Never
+ *  throws — an unreadable store reports "unknown", which the gate treats as
+ *  unverified (it fails closed). */
+function readVerificationStatus(walletAddress) {
+  try {
+    const linked = findLinkedProfileByWallet(walletAddress);
+    return getWalletVerificationStatus(linked?.record || null);
+  } catch {
+    return { status: 'unknown', verified: false, wallet: null };
   }
 }
 
@@ -158,13 +171,26 @@ export async function checkEligibility({ discordUserId, wallet }) {
   if (cfg.verifyAfterClaims > 0) {
     const counts = await countClaimsForGate({ wallet: normalizedAddress, discordUserId });
     if (counts.highest >= cfg.verifyAfterClaims) {
-      let verification = null;
-      try {
-        const linked = findLinkedProfileByWallet(normalizedAddress);
-        verification = getWalletVerificationStatus(linked?.record || null);
-      } catch {
-        verification = { status: 'unknown', verified: false, wallet: null };
+      let verification = readVerificationStatus(normalizedAddress);
+
+      // linked_wallets.json is written by the Mole Guard process (`/mole link`)
+      // and cached HERE at boot, so a verification completed since this bot
+      // started is invisible until it restarts. That shipped as a real bug on
+      // 2026-08-02: verified users were still refused, with the correct record
+      // sitting in Mongo the whole time.
+      //
+      // Only re-read when we are otherwise about to refuse. An already-verified
+      // wallet is answered from cache and pays nothing; the cost lands on the
+      // claim that was going to be rejected anyway.
+      if (!verification?.verified) {
+        try {
+          await refreshManagedFile('linked_wallets.json');
+          verification = readVerificationStatus(normalizedAddress);
+        } catch (err) {
+          console.warn('[faucet] verification refresh failed:', err?.message || err);
+        }
       }
+
       if (!verification?.verified) {
         return {
           eligible: false,
