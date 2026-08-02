@@ -268,7 +268,17 @@ Google Play rejects an upload whose `versionCode` is not higher than the previou
 
 ## Signing requirements
 
-No signing keys, keystores, or provisioning profiles are committed — `mobile/.gitignore` and `mobile/android/.gitignore` explicitly exclude `*.jks`, `*.keystore`, `*.p12`, `*.mobileprovision`, and related files. The debug build above is signed with Android's auto-generated debug key (never for distribution). Producing a release build requires generating a real upload keystore (`keytool -genkeypair ...`) and a real Apple signing certificate/provisioning profile locally — neither exists in this repository and neither was created this sprint.
+No signing keys, keystores, or provisioning profiles are committed — `mobile/.gitignore` and `mobile/android/.gitignore` exclude `*.jks`, `*.keystore`, `*.p12`, `*.mobileprovision`, and (added 2026-08-02) `keystore.properties`, which holds the password. Only `*.jks` was covered before that; the credentials file would have been committed.
+
+**Android release signing (set up 2026-08-02).** An upload keystore now exists *locally* at `mobile/android/winlew-upload.jks` — 4096-bit RSA, alias `winlew-upload`, 10000-day validity, `CN=WinLEW`, certificate SHA-256 `93b567cc…f877a6`. Its credentials live in `mobile/android/keystore.properties`. **Both are gitignored and exist on one machine only.**
+
+> ⚠️ **Losing either one is unrecoverable.** Play identifies an app by its signing key; there is no reset and no appeal. If they are lost, `co.winlew.app` can never be updated again — only republished as a different app, losing installs, reviews and listing. Back both up somewhere that survives the loss of the build machine.
+
+`app/build.gradle` reads those credentials and signs `assembleRelease` with them, enabling v1, v2 **and v3** signing. v3 carries the proof-of-rotation record and only helps if present from the first published build — a rotation path cannot be added retroactively, which is the mitigation for the paragraph above. A clone without the keystore still builds debug normally, and `assembleRelease` produces an *unsigned* apk rather than failing; the build prints which of the two happened, because an unsigned release that looks successful is exactly what gets uploaded by mistake.
+
+Verified on the first signed build: 25.8 MB (vs 41 MB debug), `application-debuggable` absent, `targetSdkVersion 35`, all three signature schemes verifying.
+
+iOS still has no signing material — a real Apple certificate and provisioning profile have to be created on a macOS machine.
 
 ## TestFlight / Play Internal Testing path (not executed this sprint)
 

@@ -14,6 +14,22 @@ if (!semver) {
 def appVersionName = mobilePackageJson.version
 def appVersionCode = semver[0][1].toInteger() * 10000 + semver[0][2].toInteger() * 100 + semver[0][3].toInteger()
 
+// Release signing. Credentials live in mobile/android/keystore.properties,
+// which is gitignored along with the .jks itself — neither is ever committed.
+//
+// Absence is handled rather than fatal: anyone cloning this repo without the
+// keystore can still build and run `assembleDebug`, and `assembleRelease` then
+// produces an UNSIGNED apk instead of failing with a confusing Gradle error.
+// The build prints which of the two happened, because an unsigned release that
+// looks successful is exactly the sort of thing that gets uploaded by mistake.
+def keystorePropsFile = rootProject.file('keystore.properties')
+def keystoreProps = new Properties()
+if (keystorePropsFile.exists()) {
+    keystorePropsFile.withInputStream { keystoreProps.load(it) }
+}
+def hasReleaseSigning = keystoreProps.containsKey('storePassword') &&
+        rootProject.file(keystoreProps.getProperty('storeFile', '')).exists()
+
 android {
     namespace "co.winlew.app"
     compileSdk rootProject.ext.compileSdkVersion
@@ -30,10 +46,36 @@ android {
             ignoreAssetsPattern '!.svn:!.git:!.ds_store:!*.scc:.*:!CVS:!thumbs.db:!picasa.ini:!*~'
         }
     }
+    signingConfigs {
+        if (hasReleaseSigning) {
+            release {
+                storeFile rootProject.file(keystoreProps.getProperty('storeFile'))
+                storePassword keystoreProps.getProperty('storePassword')
+                keyAlias keystoreProps.getProperty('keyAlias')
+                keyPassword keystoreProps.getProperty('keyPassword')
+                // v3 carries the proof-of-rotation record, and it only helps if
+                // it is present from the FIRST published build — you cannot add
+                // a rotation path retroactively. Given that losing this key
+                // otherwise means never updating co.winlew.app again, the
+                // rotation option is worth having from the start. v1/v2 stay on
+                // for older devices (v2 covers API 24+, v1 below that).
+                enableV1Signing true
+                enableV2Signing true
+                enableV3Signing true
+            }
+        }
+    }
+
     buildTypes {
         release {
             minifyEnabled false
             proguardFiles getDefaultProguardFile('proguard-android.txt'), 'proguard-rules.pro'
+            if (hasReleaseSigning) {
+                signingConfig signingConfigs.release
+                println "[winlew] release build will be SIGNED with ${keystoreProps.getProperty('keyAlias')}"
+            } else {
+                println '[winlew] WARNING: no keystore.properties — release build will be UNSIGNED and cannot be installed or uploaded'
+            }
         }
     }
 }
