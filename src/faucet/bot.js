@@ -1011,6 +1011,36 @@ client.on('messageCreate', async (message) => {
         }
         break;
       }
+      // What one account has actually received, across every reward path.
+      // The faucet's own counter answers "how many drips", which understated a
+      // heavy account by roughly ten times — most of its payouts came from quiz
+      // and games on the same shared reserve wallet.
+      case 'rewards': {
+        if (!MOD_ID_LIST.includes(message.author.id)) {
+          await message.reply('❌ You are not authorized to use this command.');
+          break;
+        }
+        const target = (message.mentions?.users?.first()?.id) || String(args[0] || '').replace(/[^0-9]/g, '');
+        if (!target) { await message.reply('Usage: !rewards <@user or discord-id>'); break; }
+        try {
+          const { getLifetimeRewards } = await import('../mole/rewardTotals.js');
+          const r = await getLifetimeRewards(target);
+          const n = (v) => Number(v || 0).toLocaleString();
+          await message.reply(
+            `📊 **Lifetime rewards — <@${target}>**\n` +
+              `**${n(r.totalWinlew)} ${EFFECTIVE_TOKEN_SYMBOL}** received in total\n\n` +
+              `💧 Faucet — ${r.faucet ? `${r.faucet.claims} claims, ${n(r.faucet.winlew)}` : 'unavailable'}\n` +
+              `🧠 Quiz — ${r.quiz ? `${r.quiz.redemptions} redemptions, ${n(r.quiz.winlew)}${r.quiz.pending ? ` (+${r.quiz.pending} unpaid)` : ''}` : 'unavailable'}\n` +
+              `🎮 Games — ${r.games ? `${r.games.claims} claims, ${n(r.games.winlew)}${r.games.pendingWinlew ? ` (+${n(r.games.pendingWinlew)} pending)` : ''}` : 'unavailable'}\n` +
+              (r.complete
+                ? ''
+                : `\n⚠️ _Incomplete — could not read: ${r.unavailable.join('; ')}. The total covers only the sources that answered._`),
+          );
+        } catch (err) {
+          await message.reply(`❌ Reward lookup failed: ${err?.message || err}`);
+        }
+        break;
+      }
       case 'faucetban': {
         if (!MOD_ID_LIST.includes(message.author.id)) {
           await message.reply('❌ You are not authorized to use this command.');
