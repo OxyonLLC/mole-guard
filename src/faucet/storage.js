@@ -197,6 +197,46 @@ function queuePersist(name) {
   persistChains.set(name, next);
 }
 
+/**
+ * Re-reads one managed file from its source of truth, at most once per
+ * `maxAgeMs`, replacing the in-process cache.
+ *
+ * Managed files are cached at boot and only change in the process that writes
+ * them. That is fine for a single-writer file and wrong the moment two services
+ * share one — the reader serves its boot-time snapshot forever.
+ *
+ * This class of bug has now been found three times in this codebase: the game
+ * payout worker resolving every wallet to null (2026-07-18), the faucet's
+ * verification gate refusing verified users (2026-08-02), and wallet_bans.json,
+ * where a ban set from Discord would not reach web claims until the web process
+ * restarted. The throttle is what makes it usable on a hot path — without it,
+ * refreshing per claim is a Mongo round trip per claim.
+ */
+const refreshedAt = new Map();
+
+export async function refreshManagedJson(name, { maxAgeMs = 30_000 } = {}) {
+  const spec = MANAGED_FILES[name];
+  if (!spec) return false;
+
+  const last = refreshedAt.get(name) || 0;
+  if (Date.now() - last < maxAgeMs) return false;
+  refreshedAt.set(name, Date.now());
+
+  const collection = await getCollection(name);
+  if (collection) {
+    const existing = await collection.findOne({ _id: DOC_ID }).catch(() => null);
+    if (!existing?.payload || typeof existing.payload !== 'object') return false;
+    caches.set(name, clone(existing.payload));
+    writeJsonFile(name, existing.payload);
+    return true;
+  }
+
+  // No Mongo: the local file is the shared surface, and a sibling process
+  // running from the same directory may have written it since boot.
+  caches.set(name, clone(readJsonFile(name, spec.fallback())));
+  return true;
+}
+
 export function loadManagedJson(name, fallback = {}) {
   const spec = MANAGED_FILES[name];
   if (!spec) return readJsonFile(name, fallback);

@@ -32,6 +32,7 @@ import {
 
 import { listUnpaidClaims, markClaimsPaid } from "../mole/rewardHistory.js";
 import { getLinkedWalletRecord } from "../mole/walletLink.js";
+import { refreshManagedFile } from "../mole/storage.js";
 import { initMoleStorage } from "../mole/storage.js";
 import { buildPayoutPlan, chunkBundles } from "./payoutPlanner.js";
 
@@ -180,6 +181,15 @@ function writeLedger(record) {
  */
 export async function runPayoutBatch() {
   await initMoleStorage();
+  // initMoleStorage() only bootstraps ONCE per process (cached bootPromise), so
+  // in this long-running worker every run after the first was still reading the
+  // wallet-link snapshot taken at boot. Anyone who linked a wallet since would
+  // resolve to no_wallet on every subsequent nightly run until a restart — the
+  // same failure the 2026-07-18 fix above addressed, returning by a different
+  // door. One refresh per nightly batch costs nothing.
+  await refreshManagedFile('linked_wallets.json').catch((error) => {
+    console.warn('[game-payout] wallet-link refresh failed, using cached data:', error?.message || error);
+  });
   const batchId = `gp-${new Date().toISOString().slice(0, 19).replace(/[:T]/g, "")}`;
   const rows = await listUnpaidClaims();
   const plan = buildPayoutPlan(rows, resolveWallet, {

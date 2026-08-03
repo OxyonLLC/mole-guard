@@ -28,7 +28,7 @@
  */
 
 import { PublicKey } from '@solana/web3.js';
-import { loadManagedJson, writeManagedJson } from './storage.js';
+import { loadManagedJson, writeManagedJson, refreshManagedJson } from './storage.js';
 import { getFundersCached, knownFundedBy, readLinkageRecord } from './walletLinkage.js';
 
 const BANS_FILE = 'wallet_bans.json';
@@ -131,6 +131,14 @@ export async function findBannedLink(wallet, {
   } catch {
     return { banned: false, ban: null, path: [], degraded: false, checked: 0 };
   }
+
+  // Bans are set from Discord (the faucet bot) and enforced from BOTH the bot
+  // and the website (the web process, via the shared eligibility check). Each
+  // caches this file at boot, so without a refresh a ban issued in Discord
+  // would not reach web claims until the web process happened to restart —
+  // a ban that silently only half-applies is worse than no ban. Throttled, so
+  // this costs one Mongo read per 30s rather than one per claim.
+  await refreshManagedJson(BANS_FILE).catch(() => {});
 
   const direct = getBan(address);
   if (direct && !direct.reviewOnly) {
