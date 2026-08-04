@@ -260,6 +260,45 @@ code is not sitting in the same directory as three copies of someone else's
 **Confidence: HIGH** on the dead-file evidence; the recommendation is deliberately
 left as a decision rather than an action.
 
+### `/bounties/` — COMPLETED, no changes required
+
+**Checked:** `index.html`, `js/app.js`, prose claims, hardcoded figures, the
+live API, 17 internal links, the outbound reporting path, and one cross-page
+claim.
+
+**Renders from `/api/bounties/status`** — there is not a single hardcoded ledger
+figure in the markup. Live API at time of audit:
+
+```
+bountyCount 2 · paid 2 · pending 0 · paid total 2,000,000 WinLEW
+```
+
+**Cross-page claim verified.** The page says bounties are "Paid from the
+Developer Reserve". *Developer Reserve* is a real named component in
+`TRANSPARENCY_COMPONENTS` (`src/mole/web.js:3354`), so `/bounties/` and
+`/transparency/` agree rather than inventing a wallet label.
+
+**Link chain followed to its end.** The primary call to action links to
+`/community/` rather than hardcoding an invite — the right choice, since
+invites expire — and `/community/` carries `https://discord.gg/dJ7rPhy333`,
+which returns **301**, Discord's redirect for a live invite (an expired one
+404s). So "report it on Discord" actually lands somewhere. 17 internal links,
+0 broken.
+
+**Wording is careful in the way this audit is looking for.** With zero pending
+rows the obvious misreading is "the programme is over", and the page pre-empts
+exactly that: *"A ledger with zero pending rows means everything owed has been
+paid — not that reporting is closed."* It also refuses to flip a row to Paid
+before the transaction exists, and discloses that one bounty-worthy bug was
+fixed before anyone could report it, so it has no ledger row. That is a
+disclosure most projects would simply omit.
+
+**Not changed:** nothing. Along with `/burn/`, this is the pattern the rest of
+the site should be measured against — one dynamic source, no hardcoded numbers,
+and prose that states the limits of what the page shows.
+
+**Confidence: HIGH.**
+
 ---
 
 ## Items needing human confirmation
