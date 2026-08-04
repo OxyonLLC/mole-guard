@@ -1024,6 +1024,103 @@ errors beyond the expected offline price endpoint.
 
 ---
 
+### 19. `/images/` — 10 MB of logo served into 64px boxes, and 41 MB nothing points at
+
+79 files, **62 MB** — by far the heaviest folder in `src/public/`. Three
+`index.html` directory guards (`/images/`, `page-headers/`, `page-icons/`) are
+present, identical, and correctly redirect to `/no-thank-you/` with
+`noindex, nofollow`. `old-index.htm` was handled in `fd86521`; note it is
+`.htm`, so the `index.html` guard does not cover it — it is reachable by exact
+URL and relies on its own noindex.
+
+#### The substantive finding: nav avatars and bot icons are 256–384× oversized
+
+`.nav .brandAvatar` renders at **64×64** (56 on mobile). `.botIcon` and
+`.policyIcon` render at **44×44**, `.policyHeroIcon` at **52**. What was being
+downloaded into those boxes:
+
+| file | native | weight | box | over |
+|---|---|---|---|---|
+| `WinLewLogo.png` | 1079×1196 | 1,323 KB | 64px | 315× |
+| `mole-hub/assets/brand-avatar.png` | 1254×1254 | 1,534 KB | 64px | 384× |
+| `WinLEW-Utility-Bot.png` | 1024×1024 | 1,585 KB | 64/44px | 256× |
+| `geoagora-night.png` | 1536×1024 | 2,866 KB | 44px | — |
+| `WinLEW-Watch Dog.png` | 1024×1024 | 1,617 KB | 44px | — |
+| `MoleGuardLogo.png` | 1024×1024 | 1,083 KB | 44/52px | — |
+| `GeoHacker.jpg` | 1011×1244 | 350 KB | 44px | — |
+
+The nav avatar is on **every page**, so the landing page spent ~1.3 MB on a
+64px logo. `/discord-bots/` loaded all five bot icons at once: **7.5 MB** of
+image to draw five 44px squares.
+
+The `page-icons/*` set (28–46 KB, ~135×128) shows this was already understood —
+those are correct. The oversized files are the ones pointed at directly instead.
+
+**Fixed.** Generated `/images/avatars/` — seven 128px PNGs (2× the largest box,
+so still crisp on HiDPI), centre-cropped square to match the `object-fit:cover`
+the browser was already applying. **10.11 MB of source → 224 KB.** Repointed
+`nav.js` (7 refs), the three arcade pages' hardcoded `brandAvatar`, `/app/`, all
+11 `discord-bots/*.html` and `/policies/`. Added the same directory guard the
+sibling folders use. Originals left untouched.
+
+Per page: landing/`/home/`/`/about/` **1,323 KB → 34 KB**; arcade brand
+1,534 → 26; `/app/` 1,585 → 37; `/discord-bots/` **7,501 KB → 165 KB**; each
+policy page hero 1,083 → 26.
+
+Verified by render across 10 pages: zero broken images, every avatar resolving
+at 128×128 into a 40–62px box. `/quiz/` and `/faucet/` turned out to have their
+`brandAvatar` overridden by `nav.js` with the correct `page-icons/` file
+already — their hardcoded `src` was only ever the no-JS fallback, and is now
+correct too.
+
+#### 41.7 MB that nothing references — flagged, not deleted
+
+23 files, **41.7 MB of the folder's 62 MB**, with no reference anywhere in
+`src/`. Not removed: these are exactly the kind of asset that gets linked from
+outside the repo (an X post, a Discord embed), which the repo cannot see, and
+the standing rule here is that removing something reachable is the owner's call.
+
+- **13.8 MB is exact byte-for-byte duplication.** Seven files —
+  `hub-banner.png` and the six `*-card.png` game thumbnails — exist identically
+  in both `/images/` and `/mole-hub/assets/`, and only the `/mole-hub/assets/`
+  copies are referenced (via relative `./assets/…`). Confirmed by `md5sum`.
+- `TheMoleGaurd.png` is byte-identical to `TheMoleGuard.png` — a typo-named
+  copy, 2.08 MB. (The same "Gaurd" misspelling as the private repo name.)
+- `winlew.ico` is byte-identical to `favicon.ico`, 0.73 MB. Separately: **712 KB
+  is very large for a favicon**; a normal one is 5–15 KB.
+- `page-icons/brand-avatar.png` (1.57 MB) is an orphan — the referenced
+  `brand-avatar.png` is the different file under `/mole-hub/assets/`.
+  `page-icons/mole-hub.png` is the one member of the icon set nothing uses.
+- Two files carry **literal ChatGPT export filenames** —
+  `ChatGPT Image May 22, 2025, 01_49_50 PM.png` and the April 18 one, 3.7 MB
+  together. Publicly reachable by exact URL. Owner may not want the provenance,
+  or the spaces and commas in a public path.
+- Remainder: `building-mole.png`, `HEADER-Template.png`, `Verified_Apps.png`,
+  `New-Banner.png`, `berry-Worm-card.png`, `bonded.png`, `bonded-1.png`,
+  `WInLEW-Pill.png` (note the capital-I typo), `Cool Story.jpg`, `ROADMAP.png`.
+
+#### Also found, not fixed — the page-header banners are upscaled
+
+The 22 `page-headers/*.png` are ~503px wide natively but render at **1374px** on
+a 1440 viewport — a **2.7× upscale**, i.e. visibly soft on desktop across the
+whole site. Weight is fine (3.2 MB for 22). Not fixable from here: sharpening
+requires re-exporting from the original source at 2×, and upscaling what exists
+would add pixels without adding detail. Mobile is unaffected.
+
+> **Method note that changed a result.** An early orphan scan matched bare
+> filenames and reported 14 files; matching full paths reported 24. Both were
+> wrong. `WinLEW-Watch Dog.png` is referenced as `WinLEW-Watch%20Dog.png`, so a
+> raw path match called a live file dead. The count is only trustworthy against
+> a **URL-decoded** haystack. Any future sweep for unused assets on this site
+> must decode `%20` first.
+
+**Confidence: HIGH** on the sizing work (measured natively, re-measured in a
+real render) and on the duplicate claims (`md5sum`). The unreferenced list is
+HIGH *within the repo* and says nothing about external links — which is
+precisely why nothing was deleted.
+
+---
+
 ## Items needing human confirmation
 
 1. ~~Original token supply unresolved~~ **RESOLVED 2026-08-03.** Original
@@ -1087,3 +1184,21 @@ errors beyond the expected offline price endpoint.
     the documented support channel does not exist for anyone outside the org.
     The same fix shape works for `/modules/` (publish `docs/modules-system.md`
     on-site); `/wallet/` needs a real support destination, not a doc.
+
+11. **41.7 MB of `/images/` is unreferenced — delete or keep?** Found
+    2026-08-04 (see the `/images/` entry). Deliberately not removed, because the
+    repo cannot see links made from X, Discord or anywhere else off-site. The
+    safest subset to drop is the **13.8 MB of exact byte-for-byte duplicates**
+    of files that also live in `/mole-hub/assets/`, plus `TheMoleGaurd.png` and
+    `winlew.ico` which duplicate `TheMoleGuard.png` and `favicon.ico` — those
+    are recoverable from their twins even if an external link exists. Owner
+    decision.
+12. **Two files carry literal ChatGPT export filenames** and are publicly
+    reachable by exact URL (3.7 MB together). Rename, remove, or leave — but
+    worth a deliberate choice rather than an accident.
+13. **`favicon.ico` is 712 KB.** Functional, but ~50-100× a normal favicon, and
+    it is requested by every browser on every page.
+14. **The 22 `page-headers/*.png` render at 2.7× their native width** (~503px
+    shown at 1374px), so every page's banner is soft on desktop. Fixing needs a
+    re-export from the original artwork at ~1400px; it cannot be done by
+    upscaling what is in the repo.

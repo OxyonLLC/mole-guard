@@ -243,7 +243,7 @@
       subtitle: 'WELCOME • LEARN • BEGIN',
       accentRgb: '214,168,102',
       accentText: '#f0c989',
-      icon: { type: 'image', src: '/images/WinLewLogo.png', alt: 'WinLEW home icon' },
+      icon: { type: 'image', src: '/images/avatars/winlew-logo-128.png', alt: 'WinLEW home icon' },
     },
     {
       // Returning-user ecosystem hub — the original "/" homepage content,
@@ -255,7 +255,7 @@
       subtitle: 'BUILD • MAP • EMPOWER',
       accentRgb: '214,168,102',
       accentText: '#f0c989',
-      icon: { type: 'image', src: '/images/WinLewLogo.png', alt: 'WinLEW home hub icon' },
+      icon: { type: 'image', src: '/images/avatars/winlew-logo-128.png', alt: 'WinLEW home hub icon' },
     },
     {
       match: ['/about/'],
@@ -265,7 +265,7 @@
       subtitle: 'ABOUT • LEARN • EXPLORE',
       accentRgb: '214,168,102',
       accentText: '#f0c989',
-      icon: { type: 'image', src: '/images/WinLewLogo.png', alt: 'WinLEW about icon' },
+      icon: { type: 'image', src: '/images/avatars/winlew-logo-128.png', alt: 'WinLEW about icon' },
     },
     {
       match: ['/quiz/'],
@@ -300,7 +300,7 @@
       subtitle: 'ARCADE • PLAY • WIN',
       accentRgb: '214,168,102',
       accentText: '#ffcf7a',
-      icon: { type: 'image', src: '/mole-hub/assets/brand-avatar.png', alt: 'WinLEW Mole Hub icon' },
+      icon: { type: 'image', src: '/images/avatars/arcade-128.png', alt: 'WinLEW Mole Hub icon' },
       arcade: true,
     },
     {
@@ -491,7 +491,7 @@
       subtitle: 'POLICIES • REVIEW • VERIFY',
       accentRgb: '214,168,102',
       accentText: '#f0c989',
-      icon: { type: 'image', src: '/images/WinLEW-Utility-Bot.png', alt: 'WinLEW policies icon' },
+      icon: { type: 'image', src: '/images/avatars/utility-bot-128.png', alt: 'WinLEW policies icon' },
     },
     {
       match: [
@@ -514,7 +514,7 @@
       subtitle: 'POLICIES • REVIEW • VERIFY',
       accentRgb: '214,168,102',
       accentText: '#f0c989',
-      icon: { type: 'image', src: '/images/WinLEW-Utility-Bot.png', alt: 'WinLEW policy icon' },
+      icon: { type: 'image', src: '/images/avatars/utility-bot-128.png', alt: 'WinLEW policy icon' },
     },
     {
       match: ['/winlew-forge/'],
@@ -604,7 +604,7 @@
       subtitle: 'NOTHING TO SEE HERE',
       accentRgb: '214,168,102',
       accentText: '#f0c989',
-      icon: { type: 'image', src: '/images/WinLewLogo.png', alt: 'WinLEW icon' },
+      icon: { type: 'image', src: '/images/avatars/winlew-logo-128.png', alt: 'WinLEW icon' },
     },
   ];
 
