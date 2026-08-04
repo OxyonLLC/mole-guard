@@ -66,3 +66,10 @@ src/public/.tmp-shots/
 # Upload the .apk to the host by hand alongside the page; committing it would
 # add 41 MB to every future clone, permanently, on every rebuild.
 src/public/jdid93hf8dh/*.apk
+
+# Never ship server logs from the public directory. A tracked access log
+# (46 visitor IPs) was found publicly downloadable at winlew.co/log/ on
+# 2026-08-03 — see WINLEW_PUBLIC_CONTENT_AUDIT.md.
+src/public/log/
+src/public/.tmp-shots/
+src/public/.tmp-audit/
