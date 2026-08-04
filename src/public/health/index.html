@@ -81,7 +81,7 @@
         <div class="status" id="topStatus"><span class="dot"></span> Checking routes…</div>
         <h1>Health<br><span class="wlHeroTitleAccent">Routing status, first-party.</span></h1>
         <p class="muted">
-          This page gives you a clean first-party destination for health references after moving away from brittle subdomains.
+          Every WinLEW service runs on one first-party domain — no subdomains, no third-party status host.
           Each route below is checked live, over loopback, on every page load — not a hardcoded claim.
         </p>
         <div class="wlChipRow">
@@ -114,28 +114,35 @@
       </div>
     </section>
     <section class="grid">
+      <!-- These three used to describe the 2025 move off subdomains in the
+           present tense ("ready for shared hosting", "so you are not dependent
+           on subdomain SSL support"), addressed to the maintainer rather than
+           to a visitor. That migration is finished — no subdomain URL appears
+           anywhere in src/public/ any more — so they now describe what each
+           area does today. -->
       <div class="card wlLift">
         <span class="cardIcon" aria-hidden="true">🌐</span>
         <div style="font-weight:950;">Website</div>
-        <p class="muted">Static homepage, dirt-theme artwork, updated internal routes, and service hub links are ready for shared hosting.</p>
+        <p class="muted">Every page, game, and reward flow is served from <code>winlew.co</code> itself, so a link never depends on a separate host staying alive or its certificate staying valid.</p>
       </div>
       <div class="card wlLift">
         <span class="cardIcon" aria-hidden="true">🔐</span>
         <div style="font-weight:950;">Verification flow</div>
-        <p class="muted">Shared-host-friendly verify page with wallet selection, desktop-to-phone handoff, and configurable API base support.</p>
+        <p class="muted">Wallet selection, desktop-to-phone handoff, and Discord Linked Roles all run through <a href="/verify/">/verify/</a> — one verification that the Dashboard, Quiz, Faucet, and Governance all read from.</p>
       </div>
       <div class="card wlLift">
         <span class="cardIcon" aria-hidden="true">🤖</span>
         <div style="font-weight:950;">Discord bot hub</div>
-        <p class="muted">Legal pages and service shortcuts now live under a single subdirectory so you are not dependent on subdomain SSL support.</p>
+        <p class="muted">Bot documentation, commands, and legal pages live under <a href="/discord-bots/">/discord-bots/</a>, and the bots' own help commands link back to these same first-party routes.</p>
       </div>
     </section>
     <section class="card" style="margin-top:16px;">
-      <div class="wlEyebrow">Roadmap note</div>
-      <div style="font-weight:950;">Next optional upgrade</div>
+      <div class="wlEyebrow">What this page is not</div>
+      <div style="font-weight:950;">Scope</div>
       <ul class="muted">
-        <li>Point Discord bot help commands at these first-party routes so users always land on SSL-safe pages.</li>
-        <li>If more first-party routes are added later, add them to <code>FIRST_PARTY_ROUTES</code> in <code>src/mole/web.js</code>'s <code>/api/health/status</code> handler — the page renders whatever the endpoint returns.</li>
+        <li>It reports whether these routes <strong>respond correctly right now</strong>, checked from the server over loopback each time you load it. It is not a historical uptime record — there is no stored history behind it, and it does not claim an uptime percentage.</li>
+        <li>A red check means that route was failing at the moment you loaded this page. Reloading re-runs every check from scratch.</li>
+        <li>Data APIs are held to a higher bar than pages: an API must also report success <em>inside</em> its own response body, so a route that returns HTTP 200 while its underlying lookup failed is still counted as unhealthy.</li>
       </ul>
     </section>
   </div>

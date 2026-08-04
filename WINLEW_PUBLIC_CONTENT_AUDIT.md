@@ -806,6 +806,69 @@ against source, every command checked against `commands.js`.
 
 ---
 
+### 14. `/health/` — stale by a whole migration, and monitoring the wrong things
+
+`index.html` + `js/app.js` (91 lines). 16 internal links, 0 broken. The JS is
+clean: it hardcodes no routes and renders whatever `/api/health/status` returns,
+so all the staleness was in the prose and in the route list itself.
+
+**The page was still describing a finished migration in the present tense.** It
+read as a maintainer handoff note, not a public status page — "gives **you** a
+clean first-party destination for health references after moving away from
+brittle subdomains", "are ready for shared hosting", "so **you** are not
+dependent on subdomain SSL support". That move is complete: a repo-wide search
+found **zero** subdomain URLs anywhere in `src/public/`. Rewritten to describe
+what each area does now.
+
+**A "Next optional upgrade" that was already done.** The roadmap note asked to
+"point Discord bot help commands at these first-party routes" — but
+`src/shared/command-inventory.js` already uses 14 `https://winlew.co/...` URLs
+and no subdomains. Removed rather than left advertising completed work as
+pending.
+
+**A maintainer instruction printed on a public page.** The same note told the
+reader to "add them to `FIRST_PARTY_ROUTES` in `src/mole/web.js`'s
+`/api/health/status` handler". Moved into the code, next to the array it
+describes, where the person who needs it will actually be.
+
+Both were replaced with a **"What this page is not"** section, because the page
+had a real honesty gap: it shows a "Checks / Healthy" score with no statement
+of scope. It now says plainly that this is a live check with no stored history,
+that it claims no uptime percentage, that a red mark means "failing right now",
+and that APIs are held to the higher bar of reporting success *inside* their
+response body — which the endpoint genuinely does.
+
+#### The substantive finding: the monitored set never grew with the site
+
+`FIRST_PARTY_ROUTES` covered 4 pages — `/verify/`, `/discord-bots/`, `/health/`,
+`/bounties/` — and 6 data APIs. **None of the routes people actually come to
+this site for were monitored**: not the faucet, not the quiz, not the games, not
+governance, not even the landing page. A health page that omits every route
+whose failure anyone would notice is not reporting on the system.
+
+Added 7 pages (`/`, `/faucet/`, `/quiz/`, `/mole-hub/`, `/governance/`,
+`/transparency/`, `/burn/`) and 2 APIs. The most valuable addition is
+**`/api/price/status`** — the endpoint that exists precisely because the
+third-party price sources it replaced kept failing, and which was not being
+watched at all. It is server-cached (30s), so checking it is cheap.
+
+**One route deliberately left out, and why:** `/api/discord-bots/status` is
+public and would otherwise belong here, but it is **uncached and fans out to 3
+external services per call**. Including it would turn every `/health/` load into
+3 extra outbound requests, and its own 30-per-10s rate limit would let a page
+refresh amplify that to ~90. Documented in the code as "add it once it caches
+its reachability results the way the price and faucet-stats routes do."
+
+Session-gated routes (e.g. `/api/faucet/status`) are also excluded and now
+documented as such — loopback checks carry no cookies, so one would report 401
+and show as permanently unhealthy.
+
+**Confidence: HIGH** — migration completeness verified by repo-wide search,
+command URLs verified in `command-inventory.js`, every added route verified
+session-free, and the price endpoint's cache verified before adding it.
+
+---
+
 ## Items needing human confirmation
 
 1. ~~Original token supply unresolved~~ **RESOLVED 2026-08-03.** Original

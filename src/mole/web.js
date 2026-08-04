@@ -3748,11 +3748,30 @@ app.post("/api/profile/update", simpleRateLimit({ windowMs: 10_000, max: 30 }), 
   // (default bind is 127.0.0.1, see app.listen below), so a route that 404s,
   // 500s, or hangs shows up honestly instead of the static page's old
   // hardcoded "100% Reachable" claim.
+  // The routes /health/ reports on. Adding one here is all that is needed —
+  // the page renders whatever this endpoint returns. (That instruction used to
+  // be printed on the public page itself, addressed to a maintainer; it lives
+  // here now, where the person who needs it will actually be.)
+  //
+  // Only include routes that need NO session: these are fetched over loopback
+  // with no cookies, so a session-gated route (e.g. /api/faucet/status) would
+  // report 401 and show as permanently unhealthy.
   const FIRST_PARTY_ROUTES = [
     { path: "/verify/", kind: "page" },
     { path: "/discord-bots/", kind: "page" },
     { path: "/health/", kind: "page" },
     { path: "/bounties/", kind: "page" },
+    // Added 2026-08-04: the set above had not grown with the site and covered
+    // none of the routes people actually come here for. A health page that
+    // omits the faucet, the quiz and the games is not reporting on the parts
+    // whose failure anyone would notice.
+    { path: "/", kind: "page" },
+    { path: "/faucet/", kind: "page" },
+    { path: "/quiz/", kind: "page" },
+    { path: "/mole-hub/", kind: "page" },
+    { path: "/governance/", kind: "page" },
+    { path: "/transparency/", kind: "page" },
+    { path: "/burn/", kind: "page" },
     // "api" checks go one level deeper than an HTTP 200 — each of these
     // routes can itself 200 with an internal { ok:false, error } body (e.g.
     // a failed Solana RPC lookup), so a plain reachability check would miss
@@ -3763,6 +3782,17 @@ app.post("/api/profile/update", simpleRateLimit({ windowMs: 10_000, max: 30 }), 
     { path: "/api/events/status", kind: "api" },
     { path: "/api/modules/status", kind: "api" },
     { path: "/api/bounties/status", kind: "api" },
+    // Also added 2026-08-04. /api/price/status is the one most worth watching:
+    // it exists precisely because the third-party price sources it replaced
+    // kept failing, and it is server-cached, so checking it is cheap.
+    { path: "/api/price/status", kind: "api" },
+    { path: "/api/faucet/global-stats", kind: "api" },
+    // NOT included, deliberately: /api/discord-bots/status. It is public and
+    // would otherwise belong here, but it is uncached and fans out to 3
+    // external services per call. Health-checking it would turn every /health/
+    // load into 3 extra outbound requests, and its own rate limit (30 per 10s)
+    // would let a page refresh amplify to ~90. Add it once it caches its
+    // reachability results the way the price and faucet-stats routes do.
   ];
 
   app.get("/api/health/status", simpleRateLimit({ windowMs: 10_000, max: 30 }), async (_req, res) => {
