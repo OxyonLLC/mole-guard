@@ -207,7 +207,13 @@
       <div class="causeCard" data-cause="burn">
         <div class="causeIcon">🔥</div>
         <h2>Burn</h2>
-        <p class="muted" style="font-size:13px;">Permanently removed from supply.</p>
+        <!-- Contributing here STAGES tokens in the burn wallet; destruction is a
+             separate spl-token burn transaction recorded in the Burn Center.
+             This card previously read "Permanently removed from supply", which
+             contradicted /burn/ ("Awaiting burn — in wallet, not yet
+             destroyed") and burnEvents.js's own TRANSFERRED_TO_BURN_WALLET
+             status. Transferring tokens does not destroy them. -->
+        <p class="muted" style="font-size:13px;">Sent to the burn wallet, then destroyed in a recorded burn.</p>
         <div class="destWallet">
           <div class="destNames"><code title="Resolves on-chain to the address below">burn.winlew.sol</code></div>
           <div class="destAddrRow">

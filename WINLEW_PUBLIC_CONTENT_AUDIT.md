@@ -338,6 +338,48 @@ confirming. `/profile/` is a 1,726-byte stub alongside `/verify/profile.html`.
 
 **Confidence: HIGH.**
 
+### `/contribute/` — COMPLETED, 1 correction
+
+**Checked:** `index.html`, `js/app.js`, every hardcoded Solana address, the
+governance pricing claims, prose, 10 internal links, data sources.
+
+**Address safety — all five verified, none mislabelled.** This is the check
+where a mistake would be most costly, so each address was matched to its
+canonical definition in `src/mole/contributions.js`:
+
+| Address | Page label | Canonical | |
+|---|---|---|---|
+| `D6d5byBx…` | `dev.winlew.sol` | Developer Reserve | ✓ |
+| `EX5nxVKg…` | `burn.winlew.sol` | Burn Wallet | ✓ |
+| `FcEtZqVo…` | `diglew.sol` | Discord & Web Faucet Reserve | ✓ |
+| `GFxz42bi…` | `winlew.sol` | X Faucet Reserve / Governance Vote Fund | ✓ |
+| `5nTz6Cq7…` | Raydium `pool_id` | `SOLSCAN_RAYDIUM_ID` | ✓ |
+
+The page labels wallets by SNS domain and every one maps to the right reserve.
+`GFxz42bi…` legitimately serves two causes in the canonical data.
+
+**Governance pricing claims — verified exactly.** "roughly \$1 per additional
+vote, capped at 10 per proposal, priced off a 3-day average" matches
+`USD_PER_VOTE = 1`, `MAX_PURCHASED_VOTES_PER_PROPOSAL = 10` and
+`SAMPLE_WINDOW_MS = 3 days` in `governancePricing.js`. Nothing overstated.
+
+**Found and corrected — a real cross-page contradiction.** The Burn cause card
+read **"Permanently removed from supply."** Contributing there does not remove
+anything from supply: it *stages* tokens in the burn wallet, and destruction is
+a separate `spl-token` burn transaction. This contradicted:
+
+- `/burn/`, which is careful to separate "Verified burned (destroyed)" from
+  "Awaiting burn (in wallet, not yet destroyed)";
+- `burnEvents.js`, whose `TRANSFERRED_TO_BURN_WALLET` status exists precisely to
+  mark staged-not-destroyed, and whose own notes say buying or transferring
+  tokens is not destroying them.
+
+Now reads **"Sent to the burn wallet, then destroyed in a recorded burn."** —
+two steps, which is what actually happens. This is the first genuine factual
+inaccuracy the audit has found on any page.
+
+**Confidence: HIGH** — contradicted by the project's own burn ledger semantics.
+
 ---
 
 ## Items needing human confirmation
