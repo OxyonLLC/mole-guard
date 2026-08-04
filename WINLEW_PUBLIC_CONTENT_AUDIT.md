@@ -380,6 +380,52 @@ inaccuracy the audit has found on any page.
 
 **Confidence: HIGH** — contradicted by the project's own burn ledger semantics.
 
+### `/discord-bots/` — COMPLETED, no changes required
+
+**Checked:** `index.html`, `js/app.js`, all 12 internal links, the 10 root-level
+redirect twins, `Main-home.htm`, the five Terms/Privacy pairs, and the live
+service-status API.
+
+**The duplicate-route question resolves cleanly.** All ten root-level twins
+(`privacy.html`, `terms.html`, `privacy-mole.html`, `terms-mole.html`,
+`privacy-utility.html`, `terms-utility.html`, `privacy-watchdog.html`,
+`terms-watchdog.html`, `discord-bots.html`, `discord-index.html`) are
+277–635-byte **redirect stubs**, each pointing at its correct
+`/discord-bots/…` equivalent. No duplicated legal text exists anywhere —
+`/discord-bots/` is canonical and the root files are a compatibility layer
+doing exactly their job. **Class B — keep.**
+
+`Main-home.htm` is the same thing: a 549-byte redirect to `/discord-bots/`,
+referenced by nothing internally and live (HTTP 200). The filename looks like a
+legacy site-builder export, so it exists for old external links and bookmarks.
+**Class B — keep**, and recorded here so it is not mistaken for junk later.
+
+**Bot inventory matches reality.** Five bots claimed — The Mole Guard, WinLEW
+Utility Bot, WinLEW Watch Dog, GeoHackers, GeoAgora — and the folder carries
+exactly five Terms/Privacy pairs plus the general set. No retired functionality
+is advertised.
+
+**Live status is honest, which is the notable part.** `/api/discord-bots/status`
+reported at audit time: `watchdog` reachable, **`geohackers` unreachable**,
+**`geoagora` unreachable**. The page renders that faithfully — "🔴 Service
+unreachable", never a green light it cannot justify — and the rendering code
+only ever says *reachable*, never *bot online*, with a tooltip explaining it
+checks the service's port rather than the Discord connection. The API's own note
+goes further: the Mole Guard and Utility Bot are *"intentionally absent — there
+is nothing honest to check for them today"* rather than being given a fabricated
+indicator.
+
+That is the third page (with `/burn/` and `/bounties/`) that states the limits
+of its own evidence instead of implying more than it knows.
+
+**Operational note, not a content defect:** GeoHackers and GeoAgora services
+were unreachable when checked. The page is correct to show it; whether those
+services *should* be up is an infrastructure question for the owner.
+
+12 internal links, 0 broken. No external links at all.
+
+**Confidence: HIGH.**
+
 ---
 
 ## Items needing human confirmation
