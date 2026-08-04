@@ -209,6 +209,57 @@ two OS variables (`HOME`, `USERPROFILE`) that are not configuration at all.
 Left for a deliberate pass rather than guessing at semantics for settings I have
 not read — a wrong description in an example file is worse than an absent one.
 
+### `/assets/` — COMPLETED, 0 changes (flagged for owner decision)
+
+Treated with extra care: `nav.js`, `nav.css` and `wallet-auth.js` are loaded by
+all 109 pages, so a change here is a change everywhere.
+
+**Shared site code is healthy.**
+
+- `nav.js` — **39 nav destinations, 0 broken.** The site footer is generated
+  from the same `NAV_GROUPS` list that builds the header, so header and footer
+  cannot drift apart by construction. Only one external URL in the whole file,
+  `https://cryptospades.netlify.app/` — verified live (HTTP 200).
+- `nav.css`, `premium.css`, `wallet-auth.js` — no stale facts, no hardcoded
+  project figures, no dead links.
+
+**Finding: ~2.2 MB of dead build artifacts, publicly served.**
+
+`/assets/` holds two overlapping generations of a **GeoWallet/GeoAgora app
+build** — all stamped the same build minute (11 Jul 12:24) — sitting alongside
+WinLEW's own shared code. Three files are referenced by **nothing anywhere in
+the tree**, and all three are live:
+
+| File | Size | Referenced by | Live |
+|---|---|---|---|
+| `index-cxcgskas.js` | 2,152,297 B | nothing | HTTP 200 |
+| `index-dfu8kp_-.css` | 60,790 B | nothing | HTTP 200 |
+| `ccip-b5fpycqk.js` | 2,889 B | nothing | HTTP 200 |
+
+For contrast, the *live* generation is `index-BR4urr-Y.js` + `index-CTXMJTPO.css`
++ `ccip-cKDehk5Q.js`, referenced by `geo-app.html` and precached by the root
+`sw.js`; a third set (`index-BDK3NTMu.js`, `ccip-rkgCz1kb.js`) is reachable only
+from `wallet/sw.js` and from inside other bundles. So there are three
+generations where one is needed.
+
+**Deliberately NOT deleted.** Zero references is strong evidence, but these are
+another application's build output and `/wallet/` and `/geoagora/` are
+intentionally pre-launch. Deleting a bundle an unlaunched deployment turns out
+to need would be a worse outcome than 2.2 MB of waste, and the brief is explicit
+about classifying before removing. **Recommended owner action:** confirm the
+GeoWallet build generation in use, then remove the other two generations from
+both `/assets/` and `/wallet/assets/`, and re-generate `sw.js` precache lists so
+the service worker stops caching files that no longer exist.
+
+**Also noted:** mixing another project's hashed build output into the shared
+`/assets/` folder is what made this hard to see. Ecosystem app bundles would be
+safer under their own path (`/wallet/assets/` already exists) so WinLEW's shared
+code is not sitting in the same directory as three copies of someone else's
+2 MB bundle.
+
+**Confidence: HIGH** on the dead-file evidence; the recommendation is deliberately
+left as a decision rather than an action.
+
 ---
 
 ## Items needing human confirmation
