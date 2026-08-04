@@ -519,6 +519,76 @@ owner-refreshable rather than incorrect.
 
 ---
 
+### 11. `/faucet/` — 4 fixes (1 factual error, 1 lost proof, 2 hardcodes)
+
+`index.html`, `js/app.js`, `css/faucet.css`, 2 assets. 8 internal links, 0 broken.
+`og:image` resolves. Distribution stats correctly separate the on-chain lifetime
+total from the platform-recorded subset, and the comment explaining why the
+larger number leads is worth keeping.
+
+**Fix 1 — a removed capability was still advertised as a feature.** The page read:
+
+> 💡 Discord gives you more precise control — `!faucet <wallet-or-domain>` lets
+> you claim to a specific wallet or .sol domain directly, instead of always using
+> your linked wallet.
+
+That is exactly what **v3.3.5 deliberately removed** (`src/faucet/service.js:45-88`,
+2026-08-02): a claim may now only target the wallet the account has already
+registered, else `wallet_not_registered`. So the page was advertising the abuse
+vector the release closed. Replaced with the rule that actually applies — the
+faucet pays your registered wallet and only that wallet; change it with
+`!register` first.
+
+**Fix 2 — the website could report a payout without showing the transaction.**
+`POST /api/faucet/claim` returned `{id, status, amount}` with **no signature**,
+while the `GET` poll route returns `signature` + `explorerUrl`. The page's
+`status === 'confirmed'` branch therefore rendered a bare "✅ Confirmed!" with
+nothing to click. Same class as the `!drip` proof regression.
+
+Scope, stated precisely: a *fresh* web claim returns `pending` and is paid by
+the separate worker (`service.js:176`), so it reaches confirmation through the
+poll path, which already linked the transaction. The gap is the **idempotent
+replay** path (`service.js:137`) — a retried `requestId` returns the original
+claim, which may already be confirmed and carry a signature. That is the case
+that showed success with no proof. Both routes now return the proof fields, and
+the `reconciling` refusal passes its signature through as well (currently a
+Discord-path reason, handled here because both interfaces share this service and
+the reason means the transfer *did* reach the network).
+
+**Fix 3 — the queued "After 10 claims" hardcode**, carried over from `/app/`.
+`REASON_COPY` entries now take the status payload and read
+`faucet.verifyAfterClaims`; the gate threshold is no longer written in the page.
+
+**Fix 4 — claim failures rendered raw reason codes.** `submitClaim()` printed
+`data.reason` verbatim, but the claim endpoint returns **eligibility reasons too**
+(`service.js:101,107`) — so a gate tripping between page load and clicking Claim
+surfaced as `❌ verification_required`. This is the "bare reason code" problem the
+file's own comment says was fixed for the eligibility path. Both paths now share
+`REASON_COPY`, extended to cover the claim-only reasons.
+
+**Also: the page never stated its own rules to a signed-out visitor.** Amount,
+cooldown and the verification gate all rendered as em-dashes until you connected
+a wallet — shown only to people who already knew them, and the gate appeared
+only *after* it had blocked someone. `/api/faucet/global-stats` (public, no
+session) now carries a `rules` block of pure server config, and the page renders
+the amount, cooldown and a verification notice from it. The notice hides itself
+when the gate is disabled rather than describing a rule the server is not
+enforcing.
+
+Two alt attributes also corrected: one hardcoded "every 24 hours" (the cooldown
+is `FAUCET_COOLDOWN_HOURS`), and the page-header banner said "keep the streak
+alive" — streaks are a quiz mechanic, not a faucet one.
+
+Verified accurate and unchanged: holder-only gating, the shared Discord/website
+cooldown (stated three times, correctly each time), `!drip`/`!faucet`/
+`!faucetstatus` all real commands, claim-history wording, and the meta
+description. `REASON_COPY` covers all 11 `ELIGIBILITY_REASONS`.
+
+**Confidence: HIGH** — every rule checked against `src/faucet/config.js`,
+`eligibility.js` and `service.js`.
+
+---
+
 ## Items needing human confirmation
 
 1. ~~Original token supply unresolved~~ **RESOLVED 2026-08-03.** Original
@@ -539,3 +609,11 @@ owner-refreshable rather than incorrect.
    be checked against the live machine.
 5. **Quiz bank is 242 questions, not "250+".** Any page claiming 250+ overstates;
    any claiming 100+ understates.
+6. **Site-wide: only 4 of 57 `index.html` pages carry `rel="canonical"`.** Noted
+   while auditing `/faucet/`, not a fault of that page. This matters more than
+   usual here because the audit has already found duplicate game routes
+   (`/mole-hub/` vs `/game-hub/` vs `/gamehub/` vs `/gaming-hub/`) — without
+   canonical tags, search engines choose which duplicate to index. Deferred to
+   the final repo-wide pass so it can be applied once, consistently.
+7. **500-Follower Giveaway follower count** (`src/mole/eventsData.js`) is a
+   correctly-dated 2026-07-17 snapshot, now ~3 weeks stale. Owner-refreshable.

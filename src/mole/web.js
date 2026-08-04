@@ -104,6 +104,7 @@ const { redeemQuizPoints } = require("../quiz/redemption.js");
 // for source:'discord', which this process never passes. See
 // src/faucet/service.js's file-level comment for why that matters.
 import { checkEligibility } from "../faucet/eligibility.js";
+import { getFaucetConfig } from "../faucet/config.js";
 import { claimFaucet } from "../faucet/service.js";
 import {
   getClaimById as getFaucetClaimById,
@@ -4480,20 +4481,32 @@ app.post("/api/profile/update", simpleRateLimit({ windowMs: 10_000, max: 30 }), 
 
       if (!result.ok) {
         const status = result.reason === "cooldown" ? 409 : 400;
+        // A 'reconciling' refusal means the transfer DID reach the network and
+        // only the confirmation call timed out, so it carries a signature.
+        // Pass it through: the explorer is the authority and the user should
+        // never have to take our word for a transaction they can go look at.
+        const signature = result.signature || result.claim?.signature || null;
         return res.status(status).json({
           ok: false,
           reason: result.reason,
           nextEligibleAt: result.nextEligibleAt ? new Date(result.nextEligibleAt).toISOString() : null,
           lastClaimSource: result.lastClaimSource || null,
+          signature,
+          explorerUrl: signature ? `https://solscan.io/tx/${signature}` : null,
         });
       }
 
+      // Same proof fields the GET poll route returns. A claim that confirms
+      // fast enough to already be 'confirmed' here would otherwise be the one
+      // case where the site reported success without showing the transaction.
       return res.json({
         ok: true,
         claim: {
           id: result.claim.id,
           status: result.claim.status,
           amount: result.claim.amountDisplay,
+          signature: result.claim.signature || null,
+          explorerUrl: result.claim.signature ? `https://solscan.io/tx/${result.claim.signature}` : null,
         },
         pending: !!result.pending,
       });
@@ -4577,6 +4590,7 @@ app.post("/api/profile/update", simpleRateLimit({ windowMs: 10_000, max: 30 }), 
         return res.json({ ok: true, ..._faucetStatsCache.data });
       }
       const stats = await getGlobalFaucetStats();
+      const faucetCfg = getFaucetConfig();
       const data = {
         generatedAt: new Date().toISOString(),
         totalConfirmedCount: stats.totalConfirmedCount,
@@ -4596,6 +4610,19 @@ app.post("/api/profile/update", simpleRateLimit({ windowMs: 10_000, max: 30 }), 
         // expected relationship, not a discrepancy. null until someone runs
         // the scan on this machine.
         onChain: buildFaucetOnChainSummary(),
+        // Public claim rules. Already published on /policies/abuse/ and to any
+        // signed-in user via /api/faucet/status — repeated here only so the
+        // faucet page can state its own rules to a visitor who has not
+        // connected yet, instead of rendering them as "—". Config only: no
+        // per-user data, no treasury key material.
+        rules: {
+          enabled: faucetCfg.enabled,
+          tokenSymbol: faucetCfg.tokenSymbol,
+          amount: faucetCfg.dripAmountDecimal,
+          cooldownHours: faucetCfg.cooldownHours,
+          minimumHolderBalance: faucetCfg.minHolderBalance,
+          verifyAfterClaims: faucetCfg.verifyAfterClaims,
+        },
       };
       _faucetStatsCache = { at: Date.now(), data };
       return res.json({ ok: true, ...data });

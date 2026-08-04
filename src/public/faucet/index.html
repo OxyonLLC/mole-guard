@@ -44,7 +44,7 @@
   <div id="app" class="wrap">
     <main>
       <section class="catalog-shell">
-        <div class="hub-banner"><img src="/images/page-headers/faucet.png" alt="Faucet — claim daily rewards and keep the streak alive" loading="lazy" /></div>
+        <div class="hub-banner"><img src="/images/page-headers/faucet.png" alt="Faucet — claim your $WinLEW from the website or Discord" loading="lazy" /></div>
         <div class="catalog-top">
           <div class="catalog-copy">
             <div class="catalog-kicker">$WinLEW Faucet • one shared cooldown, two ways to claim</div>
@@ -55,13 +55,19 @@
             </p>
           </div>
           <div class="catalog-utility card">
-            <img class="faucetHero" src="./assets/WinLew-Faucet-banner.png" alt="WinLEW Faucet — claim your $WinLEW every 24 hours, from the website or Discord" />
+            <img class="faucetHero" src="./assets/WinLew-Faucet-banner.png" alt="WinLEW Faucet — claim your $WinLEW on a fixed cooldown, from the website or Discord" />
           </div>
         </div>
       </section>
 
       <section class="card noticeCard">
         <p>💧 <strong>The Discord faucet and website faucet share one cooldown.</strong> Claiming from either location uses your faucet claim for the full cooldown period.</p>
+        <!-- Filled from /api/faucet/status (faucet.verifyAfterClaims) and left
+             hidden if the gate is off, so the page states the rule the server
+             is actually running rather than a number copied into the markup.
+             Previously this requirement appeared only after it had already
+             blocked someone. -->
+        <p id="verifyGateNotice" class="fine muted hidden"></p>
       </section>
 
       <section id="distributionCard" class="card">
@@ -150,9 +156,12 @@
           <code>!faucetstatus</code>. Every one of these shares the exact same cooldown as this page — claiming here
           counts there, and vice versa.
         </p>
+        <!-- Superseded 2026-08-02 (src/faucet/service.js): a claim can no longer
+             be aimed at an arbitrary address. This block used to advertise that
+             as a feature, so it now states the rule that actually applies. -->
         <p class="muted fine">
-          💡 Discord gives you more precise control — <code>!faucet &lt;wallet-or-domain&gt;</code> lets you claim to
-          a specific wallet or .sol domain directly, instead of always using your linked wallet.
+          💡 Wherever you claim from, the faucet pays the wallet registered to your account — and only that
+          wallet. To change it, register the new one first with <code>!register &lt;wallet-or-domain&gt;</code>.
         </p>
         <div class="actions">
           <a class="pill" href="/community/">Open Discord ↗</a>

@@ -83,6 +83,11 @@ function buyWinlewLinksHtml() {
 }
 
 // ── Claim state rendering ────────────────────────────────────────────────────
+// Every entry takes the /api/faucet/status payload so tunable numbers come from
+// the server's own config rather than being restated here. Covers the full
+// ELIGIBILITY_REASONS set (src/faucet/eligibility.js) plus the reasons only a
+// claim attempt can produce (src/faucet/service.js) — the claim path returns
+// eligibility reasons too, so both paths share this map.
 const REASON_COPY = {
   not_enabled: () => '🚧 <span class="warn">The faucet is temporarily disabled.</span> Please check back later.',
   no_wallet: () => 'ℹ️ No faucet wallet is linked to your Discord account yet. Verify a wallet on Discord (<code>/verify</code>) or use <code>!register</code>, then reconnect here.',
@@ -92,10 +97,21 @@ const REASON_COPY = {
   holder_check_unavailable: () => '⚠️ <span class="warn">Could not verify your holder balance right now</span> (network issue). Try again shortly.',
   // Same gate the Discord adapter enforces (src/faucet/eligibility.js) — kept
   // here so the two interfaces say the same thing rather than the web one
-  // falling through to a bare reason code.
-  verification_required: () => '🔐 <span class="warn">Verification needed to keep claiming.</span> After 10 claims the faucet asks you to verify your wallet once — a signature that proves ownership. No tokens move. <a href="/verify/">Verify here ↗</a><br><span class="muted">Your cooldown is unaffected; claim again as soon as you are verified.</span>',
+  // falling through to a bare reason code. The threshold is FAUCET_VERIFY_AFTER_CLAIMS
+  // and is read from the status payload; never hardcode it here.
+  verification_required: (data) => {
+    const after = Number(data?.faucet?.verifyAfterClaims) || 0;
+    const lead = after > 0
+      ? `After ${after} claims the faucet asks you to verify your wallet once`
+      : 'The faucet asks you to verify your wallet once';
+    return `🔐 <span class="warn">Verification needed to keep claiming.</span> ${lead} — a signature that proves ownership. No tokens move. <a href="/verify/">Verify here ↗</a><br><span class="muted">Your cooldown is unaffected; claim again as soon as you are verified.</span>`;
+  },
   wallet_banned: () => '🚫 This wallet is not eligible for the faucet. If you believe that is a mistake, open a ticket on Discord and a mod will review it.',
   linked_to_banned: () => '🚫 This wallet is not eligible for the faucet. If you believe that is a mistake, open a ticket on Discord and a mod will review it.',
+  // Claim-time only. The faucet pays the wallet registered to your account and
+  // nothing else, so an account with no registered wallet cannot be paid.
+  wallet_not_registered: () => 'ℹ️ The faucet only pays a wallet you have registered. Register one on Discord with <code>!register &lt;wallet-or-domain&gt;</code>, then reconnect here.',
+  payout_failed: () => '❌ <span class="bad">The payout could not be sent.</span> No tokens moved and your cooldown was released — please try again shortly.',
 };
 
 function renderClaimState({ state, html, buttonEnabled, buttonLabel }) {
@@ -203,9 +219,27 @@ async function loadStatus() {
   const copy = REASON_COPY[reason];
   renderClaimState({
     state: reason === 'holder_check_unavailable' ? 'progress' : 'error',
-    html: copy ? copy() : `❌ Not eligible right now (${escapeHtml(reason || 'unknown')}).`,
+    html: copy ? copy(data) : `❌ Not eligible right now (${escapeHtml(reason || 'unknown')}).`,
     buttonEnabled: false,
   });
+}
+
+// ── Claim rules (shared by the signed-out and signed-in paths) ──────────────
+// Every value here is server config. Nothing about the rules is restated in
+// the markup, so changing FAUCET_* in the environment changes the page.
+function applyFaucetRules(rules) {
+  if (!rules) return;
+  if (rules.amount != null) setText('heroAmount', rules.amount);
+  if (rules.cooldownHours) setText('heroCooldown', `${rules.cooldownHours}h`);
+
+  const notice = document.getElementById('verifyGateNotice');
+  if (!notice) return;
+  const after = Number(rules.verifyAfterClaims) || 0;
+  // Gate off (0) means there is no rule to state — say nothing rather than
+  // describing a requirement the server isn't enforcing.
+  if (after <= 0) { notice.classList.add('hidden'); return; }
+  notice.classList.remove('hidden');
+  notice.innerHTML = `🔐 After ${after} claims you'll be asked to <a href="/verify/">verify your wallet</a> once — a signature that proves you own it. No tokens move, and it doesn't affect your cooldown.`;
 }
 
 // ── Distribution stats (public, no sign-in required) ────────────────────────
@@ -240,6 +274,12 @@ async function loadDistributionStats() {
       ? `Tracking since the first confirmed claim on ${fmtDate(data.firstClaimAt)}.`
       : 'No confirmed claims recorded yet.';
   }
+
+  // Claim rules. This endpoint needs no session, so the hero figures and the
+  // verification notice can be filled for a visitor who hasn't connected yet —
+  // loadStatus() only runs once signed in, and before this the page showed
+  // every rule as an em-dash to exactly the people who don't know them.
+  applyFaucetRules(data.rules);
 
   // Lifetime on-chain total, from the faucet:scan checkpoint. Stays hidden
   // entirely when no scan has been run rather than rendering em-dashes that
@@ -361,12 +401,41 @@ async function submitClaim() {
   }
   if (!ok || !data?.ok) {
     if (data?.reason === 'cooldown') { await loadStatus(); return; }
-    renderClaimState({ state: 'error', html: `❌ ${escapeHtml(data?.reason || 'Claim failed.')}`, buttonEnabled: true, buttonLabel: '💧 Claim $WinLEW' });
+    // Sent, but the confirmation call timed out — the tokens are on their way
+    // and the signature proves it, so link it rather than reporting a failure.
+    if (data?.reason === 'reconciling') {
+      renderClaimState({
+        state: 'progress',
+        html: data.signature
+          ? `⏳ <span class="warn">Sent — waiting on network confirmation.</span> <a href="${escapeHtml(data.explorerUrl)}" target="_blank" rel="noreferrer noopener">View transaction ↗</a><br><span class="muted">If the explorer shows it finalized, the tokens arrived.</span>`
+          : '⏳ <span class="warn">Sent — waiting on network confirmation.</span> Refresh shortly to see the transaction.',
+        buttonEnabled: false,
+      });
+      setTimeout(loadStatus, 2000);
+      return;
+    }
+    // Same friendly copy the eligibility path uses — the claim endpoint returns
+    // eligibility reasons too, so without this a gate tripping between page
+    // load and clicking Claim would surface as a bare reason code.
+    const failCopy = REASON_COPY[data?.reason];
+    renderClaimState({
+      state: 'error',
+      html: failCopy ? failCopy(lastStatus) : `❌ ${escapeHtml(data?.reason || 'Claim failed.')}`,
+      buttonEnabled: true,
+      buttonLabel: '💧 Claim $WinLEW',
+    });
     return;
   }
 
   if (data.claim?.status === 'confirmed') {
-    renderClaimState({ state: 'eligible', html: '✅ <span class="ok">Confirmed!</span>', buttonEnabled: false });
+    const sig = data.claim.signature;
+    renderClaimState({
+      state: 'eligible',
+      html: sig && sig !== 'DRY_RUN_NO_SIGNATURE'
+        ? `✅ <span class="ok">Confirmed!</span> <a href="${escapeHtml(data.claim.explorerUrl)}" target="_blank" rel="noreferrer noopener">View transaction ↗</a>`
+        : '✅ <span class="ok">Confirmed!</span> Sent.',
+      buttonEnabled: false,
+    });
     setTimeout(loadStatus, 1500);
     return;
   }
