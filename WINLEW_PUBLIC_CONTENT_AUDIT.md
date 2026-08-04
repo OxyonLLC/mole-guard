@@ -299,6 +299,45 @@ and prose that states the limits of what the page shows.
 
 **Confidence: HIGH.**
 
+### `/community/` — COMPLETED, 1 change
+
+**Checked:** `index.html` (single static page), title, prose, 5 internal links,
+the one external link, navigation, and overlap with `/links/` and
+`/who-we-are/`.
+
+**Accuracy: clean.** No figures, dates, token or market claims at all. Its one
+external link — `https://discord.gg/dJ7rPhy333` — returns 301, Discord's
+redirect for a live invite.
+
+**Its purpose is deliberate and worth preserving.** This is not a channel
+directory; it is a *stability* page: "the stable site-side entry point … If the
+direct Discord invite rotates, this route stays valid and still gives people a
+working path into WinLEW." That is why it carries a single external link and
+does not duplicate `/links/`. Good design — an invite that expires cannot orphan
+inbound links to this route.
+
+**Found and fixed: it loaded `nav.css` but not `nav.js`.** So it had the site's
+styling and none of its navigation — no header, no footer, no site map. A page
+whose stated job is to be a working path into WinLEW was offering exactly four
+links and no way to reach anything else. Adding the shared script gives it the
+site footer; the page has no `.nav` markup and `nav.js` tolerates that
+(`querySelectorAll('.nav')` iterates nothing, `setNavHeight` guards), so it gains
+the footer without an imposed header.
+
+**Site-wide check this prompted.** 11 of 40 folder index pages do not load
+`nav.js`. Classifying them by size and content, **8 are redirect stubs** where
+that is correct (`/profile/`, `/sponsors/`, `/game-hub/`, `/gamehub/`,
+`/gaming-hub/`, `/geoagora/`, `/geohackers/`, `/images/` — all 241-1,726 bytes),
+and of the 3 real pages, `/jdid93hf8dh/` is deliberately standalone and
+`/wallet/` is the pre-launch GeoWallet area. `/community/` was the only genuine
+omission. **Navigation coverage is otherwise consistent.**
+
+**Noted for their own turns:** `/sponsors/` is a 455-byte redirect stub while
+`/partners/` is the real page — the canonical/alias relationship needs
+confirming. `/profile/` is a 1,726-byte stub alongside `/verify/profile.html`.
+
+**Confidence: HIGH.**
+
 ---
 
 ## Items needing human confirmation

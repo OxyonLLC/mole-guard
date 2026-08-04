@@ -55,5 +55,11 @@
       </div>
     </section>
   </div>
+  <!-- Shared site footer. This page's whole purpose is to stay a working path
+       into WinLEW when the Discord invite rotates, but it offered only four
+       links and no site map, because it loaded nav.css without nav.js. The
+       page has no .nav markup and nav.js tolerates that — it adds the footer
+       and skips the header. -->
+  <script defer src="/assets/nav.js"></script>
 </body>
 </html>
