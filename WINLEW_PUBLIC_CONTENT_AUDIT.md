@@ -329,8 +329,9 @@ the footer without an imposed header.
 that is correct (`/profile/`, `/sponsors/`, `/game-hub/`, `/gamehub/`,
 `/gaming-hub/`, `/geoagora/`, `/geohackers/`, `/images/` — all 241-1,726 bytes),
 and of the 3 real pages, `/jdid93hf8dh/` is deliberately standalone and
-`/wallet/` is the pre-launch GeoWallet area. `/community/` was the only genuine
-omission. **Navigation coverage is otherwise consistent.**
+`/wallet/` is the GeoWallet app (a separate application with its own shell —
+and **live**, not pre-launch as this log first assumed; corrected during
+`/ecosystem/`). `/community/` was the only genuine omission. **Navigation coverage is otherwise consistent.**
 
 **Noted for their own turns:** `/sponsors/` is a 455-byte redirect stub while
 `/partners/` is the real page — the canonical/alias relationship needs
@@ -423,6 +424,47 @@ were unreachable when checked. The page is correct to show it; whether those
 services *should* be up is an infrastructure question for the owner.
 
 12 internal links, 0 broken. No external links at all.
+
+**Confidence: HIGH.**
+
+### `/ecosystem/` — COMPLETED, no changes required
+
+**Checked:** all seven project pages, status/relationship language on each, XYO
+partnership claims, the one "live" claim, internal links, and whether
+`/ecosystem/` itself resolves.
+
+**This folder passes the audit's hardest test.** The brief's biggest stated risk
+was overstating relationships — turning "working toward XYO/XL1" into "official
+XYO partner". A search across all seven pages for *official XYO*, *XYO partner*,
+*partnership with*, *endorsed by* returns **nothing**. No endorsement is claimed
+anywhere.
+
+**Status language is precise and differentiated**, not boilerplate:
+
+| Project | Status shown |
+|---|---|
+| GeoAgora, GeoHackers, GeoJustice, GeoPresence, GeoProof, uBlock | "Beyond WinLEW · **Not public yet**", titled "(Coming Soon)" |
+| GeoWallet | "Beyond WinLEW · **Beta · Live today**" |
+
+Six say plainly they are not public. The seventh claims to be live — **and it
+is**: its "Launch GeoWallet (Beta)" button goes to `/wallet/`, which returns
+HTTP 200 and serves a real GeoWallet application page. The one status claim that
+could have been an overstatement is verified true.
+
+The relationship wording is careful too — GeoWallet is "built by the same team
+behind WinLEW" (a factual statement of authorship, not a partnership), and
+GeoProof describes itself as "a protocol, not an app". GeoJustice even states
+what it deliberately is *not*.
+
+**Correction to this log:** earlier entries described `/wallet/` as "the
+pre-launch GeoWallet area". That was wrong — it is live and indexable. Fixed
+above.
+
+**Minor, flagged not fixed:** there is no `/ecosystem/index.html`, so
+`/ecosystem/` returns 403. Nothing links there — every project is reached
+directly from elsewhere — so no link is broken, but a visitor who trims the URL
+dead-ends. An index listing the seven would be an improvement; it is a new page
+rather than a correction, so it is left as a recommendation.
 
 **Confidence: HIGH.**
 
