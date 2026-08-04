@@ -36,6 +36,7 @@
     "test": "node --test test/**/*.test.cjs test/**/*.test.mjs",
     "mobile:publish": "node src/scripts/publish-mobile-beta.mjs",
     "site:check": "node src/scripts/site-check.mjs",
+    "status": "node src/scripts/deploy-status.mjs",
     "docker:build": "docker compose build",
     "docker:dev": "docker compose up --build",
     "docker:shell": "docker compose run --rm moleguard bash"
