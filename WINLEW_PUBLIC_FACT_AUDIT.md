@@ -82,7 +82,10 @@ instruction does.
 | Fact | Value | Confidence |
 |---|---|---|
 | Origin | Launched via Pump.fun bonding curve, since **graduated** | owner-stated, MEDIUM |
-| Active pair | `Hmif58VXfzzjHmWnX7dDcRh6MKwoz5cTw676HbvSgFtL` (PumpSwap) | owner-stated, **needs on-chain confirmation** |
+| Active pair | `Hmif58VXfzzjHmWnX7dDcRh6MKwoz5cTw676HbvSgFtL` (PumpSwap) | **CONFIRMED 2026-08-04** — GeckoTerminal resolves it to a WinLEW/SOL pool on `pumpswap`, created 2026-07-22T15:59:15Z. HIGH |
+| Pool timeline | Raydium `5nTz…` 2025-02-10 · pump.fun AMM `H3Ho…` 2025-07-19 · PumpSwap `Hmif…` 2026-07-22 | verified 2026-08-04, GeckoTerminal. NB: `H3Ho…` is **not** the launch market — it post-dates Raydium by 5 months. HIGH |
+| `H3Ho…` liquidity | $0.00 | verified 2026-08-04. HIGH |
+| `winlew.token` domain | **No longer resolves.** Worked once (screenshot evidence, Domain Owner = the mint) via a RugCheck-paid package the owner says lapsed >1yr ago; AllDomains' current 48-TLD list has no `.token` | owner-stated + TLD list checked 2026-08-04. MEDIUM-HIGH |
 | Mint on graduation | unchanged | HIGH |
 | Price/market cap | server-side `GET /api/price/status` | HIGH |
 

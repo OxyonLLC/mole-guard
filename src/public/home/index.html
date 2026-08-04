@@ -867,24 +867,17 @@
   <div class="nav">
     <div class="navInner">
       <a class="navBrand" href="#top">WinLEW</a>
-      <div class="navLinks" id="siteNavLinks">
-        <a class="pill" href="#what">What</a>
-        <a class="pill" href="/verify/">Verify</a>
-        <a class="pill" href="/mole-hub/">The Mole Hub</a>
-        <a class="pill" href="/quiz/">Quiz</a>
-        <a class="pill" href="/faucet/">Faucet</a>
-        <a class="pill" href="/whitepaper/">Whitepaper</a>
-        <a class="pill" href="/transparency/">Transparency</a>
-        <a class="pill" href="/burn/">Burn</a>
-        <a class="pill" href="/partners/">Partners</a>
-      <a class="pill" href="/bounties/">Bounties</a>
-        <a class="pill" href="/events/">Events</a>
-        <a class="pill" href="/governance/">Governance</a>
-        <a class="pill" href="/discord-bots/">Our Discord Bots</a>
-        <a class="pill" href="#links">Links</a>
-        <a class="pill" href="/community/">Discord ↗</a>
-        <a class="pill" href="https://x.com/WinLewToken" target="_blank" rel="noreferrer noopener">𝕏 ↗</a>
-      </div>
+      <!-- Intentionally empty. nav.js's buildTwoLevelNav() calls links.remove()
+           on this element and builds both the primary row and the grouped Menu
+           panel from NAV_SETS/NAV_GROUPS, so anything authored here never
+           renders. It previously held 16 hand-written pills that had silently
+           gone stale — no /leaderboards/, /policies/, /who-we-are/, /roadmap/,
+           /ecosystem/, /contribute/ or /merch/ — meaning the only situation
+           where they could ever appear (nav.js failing to load) was also the
+           only situation where they would show visitors an out-of-date menu.
+           The element itself must stay: nav.js needs it to exist, and reuses
+           its id so the .navToggle's aria-controls still resolves. -->
+      <div class="navLinks" id="siteNavLinks"></div>
       <div class="navRight">
         <a class="pill navProfile" href="/verify/profile.html">📊 Dashboard</a>
         <div class="navBalanceChip" aria-label="Your WinLEW balance"><span class="navBalanceIcon">◎</span><span id="navWalletAmount">—</span><span class="navBalanceTicker">LEW</span></div>
@@ -901,8 +894,11 @@
       <div class="card heroLeft">
         <div class="kicker">🚀 Built on <strong>Solana</strong> • rewarding <strong>knowledge + skill</strong></div>
 
-        <h2>Proof of Value, NOT Wealth.</h2>
-        <h3>🦔Dig Deep, Win Big </h3>
+        <!-- Was <h2> with no <h1> anywhere on the page, so the document had no
+             top-level heading at all and the h1 rule in this file's own <style>
+             block was dead. Every other audited page leads with an h1. -->
+        <h1>Proof of Value, NOT Wealth.</h1>
+        <h2 class="heroTagline">🦔 Dig Deep, Win Big</h2>
 
         <p class="sub">
           <strong>$WinLEW</strong> <br> Lets<strong>EveryOne</strong>Win is a utility-first community project built around participation, learning, and transparency.
@@ -939,7 +935,7 @@
                to "now" has to be rewritten to stay true, so it isn't used. -->
           <div class="graduateTag">✅ Graduated • Verified market created July 22, 2026</div>
           <strong>$WinLEW Has Graduated</strong>
-          <p>What began on pump.fun has moved into its post-launch market phase. The official WinLEW mint did not change, existing holders still hold the same token, the established Raydium market remains available, and the original launch-stage market stays documented for transparency.</p>
+          <p>What began on pump.fun has moved into its post-launch market phase. The official WinLEW mint did not change, existing holders still hold the same token, the established Raydium market remains available, and the retired pump.fun pool stays documented for transparency.</p>
           <p><strong>Search for $WinLEW, WinLEW, or verify using the official mint.</strong> Availability varies by platform. Always verify the mint. Symbols and names can be copied.</p>
         </div>
 
@@ -1028,10 +1024,20 @@
             <div class="addrSummary">Established WinLEW / SOL pool • still available as a verified secondary route after graduation.</div>
           </div>
 
+          <!-- Was "Historical Launch Market", which the chain contradicts.
+               Pool creation dates, read from GeckoTerminal 2026-08-04:
+                 Raydium 5nTz… 2025-02-10
+                 this pool H3Ho… 2025-07-19
+                 PumpSwap Hmif… 2026-07-22
+               So this pool is five months YOUNGER than the Raydium market it
+               was presented as predating, and the token itself launched on the
+               bonding curve in Dec 2024, earlier than all three. It is the
+               retired pump.fun AMM pool, not the launch market. Its $0.00
+               liquidity was re-confirmed the same day, so that half was right. -->
           <div class="addrCard">
             <div class="addrTop">
               <div class="addrLabelRow">
-                <div class="addrLabel">🧑‍🚀 Historical Launch Market</div>
+                <div class="addrLabel">🧑‍🚀 Retired pump.fun AMM Pool</div>
                 <span class="marketBadge history">Historical</span>
               </div>
               <button class="copyBtn" data-copy="H3HoYtV5tg6a2UZqSJhnCidgWcwX4h3KdNewfJMLMgfg">Copy</button>
@@ -1041,7 +1047,7 @@
               <a class="btn" href="https://solscan.io/account/H3HoYtV5tg6a2UZqSJhnCidgWcwX4h3KdNewfJMLMgfg" target="_blank" rel="noreferrer noopener">Solscan ↗</a>
               <a class="btn" href="https://www.geckoterminal.com/solana/pools/H3HoYtV5tg6a2UZqSJhnCidgWcwX4h3KdNewfJMLMgfg" target="_blank" rel="noreferrer noopener">GeckoTerminal ↗</a>
             </div>
-            <div class="addrSummary">Historical pump.fun launch market currently reporting no liquidity. Preserved for transparency, not presented as the active trading route.</div>
+            <div class="addrSummary">Retired pump.fun AMM pool, created 2025-07-19 and currently reporting no liquidity. Preserved for transparency, not presented as the active trading route.</div>
           </div>
         </div>
       </div>
@@ -1209,7 +1215,8 @@
   <div>
     <div class="roadTitle">🧭 What’s taking shape</div>
     <div class="roadSub">
-      A new chapter is taking shape. Explore what is live, what is being built, and what is coming next.
+      Of the six modules shown here, <strong>five are live</strong> and one is partly shipped.
+      Explore what is running today and what is still being built.
       <span class="muted">• click a module to preview</span>
     </div>
   </div>
@@ -1221,22 +1228,35 @@
 </div>
 
 
+<!-- The bar and the two labels below it describe the SELECTED module, not the
+     roadmap as a whole. applySelection() runs unconditionally on load (restored
+     from localStorage, else the first card), so whatever is authored here is
+     overwritten before it can be read. This markup used to open with
+     width:88% and "5 of 6 shown here are LIVE" — an honest, useful summary
+     that no visitor has ever seen, because load immediately replaced it with
+     MODULE-01's own figures. The standing count now lives in .roadSub above,
+     where nothing overwrites it, and these are neutral placeholders. -->
  <div class="roadBar">
-  <div class="roadBarFill" id="roadBarFill" style="width: 88%;"></div>
+  <div class="roadBarFill" id="roadBarFill" style="width: 0%;"></div>
 </div>
 <div class="roadBarMeta">
-  <span id="roadPhase">5 of 6 shown here are LIVE</span>
-  <span class="muted" id="roadStatus">Status: online</span>
+  <span id="roadPhase">Select a module</span>
+  <span class="muted" id="roadStatus">—</span>
 </div>
 <div class="moduleGrid" id="moduleGrid">
 <!-- ACTIVE -->
+<!-- data-progress was 38. Every other LIVE module here uses 100, and
+     /modules/core-infrastructure.html states ONLINE / "Live foundations".
+     Because this card is the default selection, that stray 38 was what the
+     roadmap bar rendered on first load — the page opened by reporting its own
+     finished foundation as roughly a third built. -->
 <button class="module active" type="button"
   data-code="MODULE-01"
   data-phase="Foundations"
   data-phaseLabel="Phase 1 — Foundation & Tokenomics"
   data-time="Q1 2026"
   data-status="online"
-  data-progress="38"
+  data-progress="100"
   data-desc="Base layer is live: routing, link hub, live stats, verified endpoints."
   data-short="The foundation is live: clarity, navigation, verification, live market data."
   data-long="This is the base layer WinLEW is built on: a clean public home, a verified link hub, contract + pool references, and synced live stats. Everything is designed to be easy to verify, hard to spoof, and fast to understand — so newcomers don’t get lost and the community always has a source of truth."
@@ -1285,13 +1305,24 @@
   </div>
 </button>
 
-<!-- LOCKED -->
-<button class="module locked" type="button"
+<!-- PARTIAL -->
+<!-- Was rendered LOCKED / "Access pending" while its own data-desc said
+     "Streaks and milestone badges are live", and while
+     /modules/quests-progression.html states PARTIAL (40%) with both sub-items
+     shipped and running on the Dashboard. A visitor scanning the grid saw
+     LOCKED for something 40% delivered. Switched to the warming/PARTIAL state
+     (styles already existed in this file, unused) so the badge agrees with the
+     description under it and with the module's own page.
+     Two other corrections here: data-phaseLabel said "Phase 3 — Engagement &
+     Mechanism Rollout" where the module page says "Phase 3 — Platform Launch",
+     and data-time="Q3 2026" was a forward-looking date that has arrived —
+     August 2026 IS Q3 2026, so it promised nothing. The module page carries no
+     date; this one no longer invents one. Verified 2026-08-04. -->
+<button class="module warming" type="button"
   data-code="MODULE-03"
   data-phase="Proof of Value"
-  data-phaseLabel="Phase 3 — Engagement & Mechanism Rollout"
-  data-time="Q3 2026"
-  data-status="locked"
+  data-phaseLabel="Phase 3 — Platform Launch"
+  data-status="warming"
   data-progress="40"
   data-desc="Streaks and milestone badges are live. Seasonal ladders, skill brackets, and access tiers are not yet built."
   data-short="Streaks + milestones are live; seasonal ladders and skill brackets are not."
@@ -1300,15 +1331,15 @@
   data-link="/modules/quests-progression.html"
 >
   <div class="moduleTop">
-    <div class="moduleTag lock">LOCKED</div>
+    <div class="moduleTag warm">PARTIAL</div>
     <div class="moduleCode">Progression</div>
   </div>
   <h3><span class="mIcon" aria-hidden="true">🎯</span> Quests & Progression</h3>
-  <p>Skill checks, streaks, seasons — earn status through consistency.</p>
+  <p>Streaks and milestone badges are live; seasons and skill brackets are not.</p>
 
   <div class="moduleLine"></div>
   <div class="moduleMeta">
-    <span class="dot lock"></span> Access pending
+    <span class="dot warm"></span> 2 of 5 shipped
     <span class="muted">• staged rollout</span>
   </div>
 </button>
@@ -1370,6 +1401,13 @@
 </button>
 
 <!-- LIVE -->
+<!-- This card said "one verified wallet, one vote" in both data-long and
+     data-points. That stopped being true on 2026-07-28, when capped
+     pay-per-vote weight shipped: web.js computes
+     totalWeight = 1 + purchasedWeight for every proposal, castVote() stores
+     it, and computeResults() tallies by it. The /governance/ hero chip and
+     /governance/rules/ were corrected in fd86521; this card was missed, and
+     was the last place in src/public/ still publishing the superseded rule. -->
 <button class="module active" type="button"
   data-code="MODULE-06"
   data-phase="Governance Module v1"
@@ -1379,8 +1417,8 @@
   data-progress="100"
   data-desc="Server-verified community voting with an eligibility snapshot and a proposal-submission queue. Software is live; proposals themselves are an ongoing program."
   data-short="Verified holders vote on real proposals — live software, ongoing votes."
-  data-long="Verified $WinLEW holders vote on community/feature/reward/burn-program proposals — one verified wallet, one vote, private individual choice, public aggregate results. v1.1 added a per-proposal eligibility snapshot and a community proposal-submission review queue. No signing, treasury access, or burn-execution capability exists anywhere in this module."
-  data-points="One verified wallet, one vote|Private choice, public aggregate results|Per-proposal eligibility snapshot (v1.1)|Community proposal-submission queue (v1.1)|No automatic treasury/burn execution, ever"
+  data-long="Verified $WinLEW holders vote on community/feature/reward/burn-program proposals — private individual choice, public aggregate results. Every verified wallet gets one free vote, and may add up to 10 more at $1 USD each, so the largest possible voice is capped at 11× the smallest rather than unbounded. v1.1 added a per-proposal eligibility snapshot and a community proposal-submission review queue. No signing, treasury access, or burn-execution capability exists anywhere in this module."
+  data-points="One free vote per verified wallet|Up to 10 extra votes at $1 each, hard-capped at 11|Private choice, public aggregate results|Per-proposal eligibility snapshot (v1.1)|No automatic treasury/burn execution, ever"
   data-link="/governance/"
 >
   <div class="moduleTop">
@@ -1461,20 +1499,55 @@
     </section>
 
     <!-- DOMAIN -->
+    <!-- Was: "Domain: winlew.token — instead of pasting long addresses, you can
+         type winlew.token into your explorer to find the token faster."
+         This DID work once — /images/solscan-domain.png is a real screenshot of
+         Solscan resolving winlew.token with Domain Owner set to the WinLEW mint.
+         It does not work now. The lookup came from a RugCheck-paid verification
+         package that the owner confirms lapsed over a year ago; re-registering
+         an equivalent (AllDomains, whose current 48-TLD list no longer offers
+         `.token`) is a parked idea, not a shipped feature. Nothing else in the
+         repo registers or resolves the name.
+         So the page was telling every visitor to type a name that no longer
+         resolves, illustrated by a screenshot of when it did. Replaced with the
+         lookup that is true today; the screenshot is dropped rather than
+         presented as current proof. File left in place, not deleted.
+         Verified 2026-08-04. -->
     <div class="sectionTitle">Simplified discovery</div>
     <section class="card domain">
       <div>
-        <div style="font-weight:950; font-size:16px;">🌐 Domain: <span class="glow">winlew.token</span></div>
+        <div style="font-weight:950; font-size:16px;">🌐 Find WinLEW by <span class="glow">mint address</span></div>
         <p class="muted" style="margin:10px 0 0; line-height:1.65;">
-          Instead of pasting long addresses, you can type <strong>winlew.token</strong> into your explorer to find the token faster.
-          Cleaner onboarding. Less friction.
+          The mint is the only permanent, spoof-proof way to identify WinLEW — searching by name or symbol
+          can surface copies. Copy it from the panel above, paste it into any Solana explorer, and you will
+          land on the real token every time.
+        </p>
+        <p class="muted" style="margin:10px 0 0; line-height:1.65; font-size:13px;">
+          A short, memorable name you could type instead is something we would like to offer — it is not
+          registered today, so we are not going to tell you it works.
         </p>
         <div style="margin-top:12px; display:flex; gap:10px; flex-wrap:wrap;">
           <a class="btn" href="https://solscan.io/token/DnrcdQVH7fdbmm4EyD7LjT9mNNozF5HuWMeKcpvjpump" target="_blank" rel="noreferrer noopener">View on Solscan ↗</a>
           <a class="btn ghost" href="#contract">Back to Contracts</a>
         </div>
       </div>
-      <img src="/images/solscan-domain.png" alt="WinLEW Domain Name (solscan-domain)" />
+      <!-- This column held /images/solscan-domain.png, a screenshot of Solscan
+           resolving the now-lapsed winlew.token domain. Removing it outright
+           would leave an empty grid column (.domain is 1.1fr/.9fr), so it is
+           replaced by the thing the section now points at: the mint itself,
+           copyable. The .copyBtn handler binds every button on load, so this
+           one needs no extra wiring. -->
+      <div class="addrCard">
+        <div class="addrTop">
+          <div class="addrLabelRow">
+            <div class="addrLabel">🧩 Official Token Mint</div>
+            <span class="marketBadge identity">Permanent ID</span>
+          </div>
+          <button class="copyBtn" data-copy="DnrcdQVH7fdbmm4EyD7LjT9mNNozF5HuWMeKcpvjpump">Copy</button>
+        </div>
+        <div class="mono">DnrcdQVH7fdbmm4EyD7LjT9mNNozF5HuWMeKcpvjpump</div>
+        <div class="addrSummary">Paste this into any Solana explorer. It is the one identifier that cannot be copied by an imitator.</div>
+      </div>
     </section>
 
     <!-- LINK HUB -->
@@ -1597,18 +1670,31 @@
             <span>🧪 Services & Tools</span>
             <span class="summaryHint">Bots • Verify • Health</span>
           </summary>
+          <!-- Three fixes here.
+               (1) These three internal routes carried target="_blank" while the
+                   same destinations elsewhere on this page do not, so the same
+                   link opened differently depending on which section you used.
+                   Dropped, along with the ↗ marks that promised a new tab.
+               (2) "GeoAgora (Under construction)" pointed at
+                   https://winlew.co/GeoAgora, which .htaccess 302s to
+                   /geoagora/, whose index.html is a redirect stub to /. So the
+                   one link here labelled as a destination actually bounced the
+                   visitor back to the landing page. /ecosystem/geoagora/ is the
+                   real, intentionally-published page for it — the underlying
+                   build stays unexposed, which is why the raw path is locked
+                   down in the first place. Verified 2026-08-04. -->
           <div class="linkGrid">
-            <a class="linkBtn" href="/discord-bots/" target="_blank" rel="noreferrer noopener">
-              <div>🔗 Services <small>(Discord bots)</small></div><div>↗</div>
+            <a class="linkBtn" href="/discord-bots/">
+              <div>🔗 Services <small>(Discord bots)</small></div><div>&rarr;</div>
             </a>
-            <a class="linkBtn" href="/health/" target="_blank" rel="noreferrer noopener">
-              <div>🔗 Health <small>(Status)</small></div><div>↗</div>
+            <a class="linkBtn" href="/health/">
+              <div>🔗 Health <small>(Status)</small></div><div>&rarr;</div>
             </a>
-            <a class="linkBtn" href="/verify/" target="_blank" rel="noreferrer noopener">
-              <div>🔗 Verification <small>(Roles)</small></div><div>↗</div>
+            <a class="linkBtn" href="/verify/">
+              <div>🔗 Verification <small>(Roles)</small></div><div>&rarr;</div>
             </a>
-            <a class="linkBtn" href="https://winlew.co/GeoAgora" target="_blank" rel="noreferrer noopener">
-              <div>🏪 GeoAgora <small>(Under construction)</small></div><div>↗</div>
+            <a class="linkBtn" href="/ecosystem/geoagora/">
+              <div>🏪 GeoAgora <small>(Ecosystem project)</small></div><div>&rarr;</div>
             </a>
           </div>
         </details>
@@ -1645,7 +1731,12 @@
 // ===== Verified live market stats =====
   const WINLEW_MARKETS = {
     mint: "DnrcdQVH7fdbmm4EyD7LjT9mNNozF5HuWMeKcpvjpump",
-    lastVerified: "2026-07-24",
+    // Re-verified 2026-08-04 during the /home/ content audit: all three pair
+    // addresses resolve in GeckoTerminal's index to a WinLEW/SOL pool on the
+    // dex each is labelled with (pumpswap / raydium / pump-fun), and the
+    // PumpSwap pool's on-chain creation date of 2026-07-22 matches the
+    // graduation date this page states in the hero banner.
+    lastVerified: "2026-08-04",
     primary: {
       key: "primary",
       label: "Primary Post-Graduation Market",
@@ -1918,7 +2009,11 @@
   // bullets
   if (pickPoints){
     pickPoints.innerHTML = ""; // clear
-    (info.points || []).slice(0, 4).forEach(p => {
+    // Was .slice(0, 4). Every one of the six cards defines exactly 5 points,
+    // so the last one was always dropped — including MODULE-06's "No automatic
+    // treasury/burn execution, ever", which is the strongest safety claim on
+    // the card and the one a sceptical reader most needs to see.
+    (info.points || []).forEach(p => {
       const li = document.createElement("li");
       li.textContent = p;
       pickPoints.appendChild(li);

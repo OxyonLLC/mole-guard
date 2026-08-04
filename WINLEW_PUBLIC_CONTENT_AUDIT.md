@@ -869,6 +869,161 @@ session-free, and the price endpoint's cache verified before adding it.
 
 ---
 
+### 15–17. `/leaderboards/`, `/images/`, `/jdid93hf8dh/` — logged retroactively
+
+These three were audited in commit `fd86521` but never written into this file,
+which left them looking unexamined under the rule at the top of this document.
+Recorded here from that commit's findings, with the independently checkable
+claims re-verified 2026-08-04:
+
+- **`/leaderboards/`** — audited there, and it is what exposed the governance
+  voting-rule error: the page's statement that extra weight comes from the
+  Governance Vote Fund contradicted the rules page published two commits
+  earlier, and **the leaderboard was the one telling the truth**. The
+  correction landed in `/governance/` and `/governance/rules/`. No separate
+  defect was recorded against the page itself. *This entry is thinner than the
+  others — if parity matters, `/leaderboards/` is worth its own pass.*
+- **`/images/old-index.htm`** — an orphaned 21,937-byte superseded landing
+  page, publicly reachable, still carrying MemeFi positioning and Pump.fun as
+  the active buy route. Marked `noindex, nofollow` rather than deleted, and
+  flagged for the owner. **Re-verified:** the file is that size and does carry
+  the noindex tag.
+- **`/jdid93hf8dh/`** — the unlisted beta-APK folder. Clean: `noindex`, unlinked
+  except from the app. **Re-verified independently:** `sha256sum` of
+  `winlew-beta-0.1.0.apk` is `dc1bd7f6…22b5` at 25,824,859 bytes, matching both
+  the hash printed on `index.html` and the one in `latest.json` exactly. The
+  second hex string on the page is the signing-certificate fingerprint, a
+  different value by design, consistent across both files.
+
+---
+
+### 18. `/home/` — a lapsed domain, a superseded voting rule, and a nav that never rendered
+
+`index.html` only — 1,985 lines, no separate JS or CSS. 20 internal links, all
+resolve; 4 images, all present; every in-page anchor resolves. The live page
+was fetched and diffed against local (it is reachable and current apart from
+the two prose fixes already committed in `fd86521`).
+
+> A note on method: the first fetch of `winlew.co/home/` returned **403**, which
+> looked like the page being down. It was a user-agent block — with a browser
+> UA it is a normal 200. Recorded because the same trap will catch the next
+> person checking this site from the command line.
+
+#### The page was still publishing the voting rule the previous commit set out to correct
+
+`fd86521` fixed "one verified wallet, one vote" on `/governance/` and
+`/governance/rules/` after establishing that capped pay-per-vote weight shipped
+2026-07-28. It missed this page. A repo-wide search now shows `/home/`'s
+MODULE-06 card was **the last place in `src/public/` still publishing the
+superseded rule** — in both `data-long` and `data-points`, i.e. in the summary
+line and in the bullet list. `web.js` computes
+`totalWeight = 1 + voteWeight.purchasedWeight` for every proposal. Rewritten to
+the real rule: one free vote per verified wallet, up to 10 more at $1 each,
+hard-capped at 11.
+
+#### `winlew.token` — a real feature that expired, still advertised as current
+
+The "Simplified discovery" section told every visitor they could type
+`winlew.token` into their explorer instead of pasting an address.
+
+This **did** work once — `/images/solscan-domain.png` is a genuine screenshot of
+Solscan resolving the name with Domain Owner set to the WinLEW mint. It does not
+work now. The lookup came from a RugCheck-paid verification package the owner
+confirms lapsed over a year ago, and AllDomains' current 48-TLD list no longer
+carries `.token` at all. Nothing in the repo registers or resolves the name, and
+the string appears nowhere else in `src/public/`.
+
+So the page gave an instruction that fails for everyone who tries it,
+illustrated by a screenshot of the era when it succeeded — the most persuasive
+possible presentation of something untrue. Replaced with the mint-address
+lookup, which is what actually works; the screenshot is dropped rather than
+shown as current proof, and the file is left in place, not deleted.
+
+#### 16 navigation links that have never rendered
+
+`nav.js`'s `buildTwoLevelNav()` calls `links.remove()` on the page's own
+`.navLinks` and rebuilds both the primary row and the grouped Menu from
+`NAV_SETS`/`NAV_GROUPS`. This page's hand-written 16-pill list was therefore
+dead markup — **and stale**: no `/leaderboards/`, `/policies/`, `/who-we-are/`,
+`/roadmap/`, `/ecosystem/`, `/contribute/` or `/merch/`. The only circumstance
+in which it could ever appear (nav.js failing to load) is exactly the
+circumstance in which it would hand visitors an out-of-date menu. Emptied, with
+the element kept because nav.js requires it and reuses its id for the toggle's
+`aria-controls`. Confirmed by rendering: 5 primary pills, built from config.
+
+#### A module shown as LOCKED that is 40% shipped
+
+MODULE-03 (Quests & Progression) rendered a dashed **LOCKED / "Access pending"**
+badge while its own `data-desc` on the same card said "Streaks and milestone
+badges are live", and while `/modules/quests-progression.html` states
+**PARTIAL (40%)** with both sub-items shipped and running on the Dashboard.
+Switched to the `warming`/PARTIAL state — whose styles already existed in this
+file, unused. Two further corrections on the same card: the phase label said
+"Phase 3 — Engagement & Mechanism Rollout" where the module's own page says
+"Phase 3 — Platform Launch", and `data-time="Q3 2026"` was a forward-looking
+promise that has arrived (August 2026 *is* Q3 2026). The module page carries no
+date; this card no longer invents one.
+
+#### Two pieces of honest content that no visitor has ever seen
+
+- The roadmap bar opened at `88%` above the line **"5 of 6 shown here are
+  LIVE"** — an accurate, genuinely useful summary. `applySelection()` runs
+  unconditionally on load and overwrites both with the *selected module's*
+  figures, so it was replaced before it could be read. The standing count now
+  lives in `.roadSub`, where nothing overwrites it.
+- `applySelection()` rendered `points.slice(0, 4)`. All six cards define exactly
+  **5** points, so every card silently dropped its last bullet — including
+  MODULE-06's "No automatic treasury/burn execution, ever", the strongest safety
+  claim on the card and the one a sceptical reader most needs. Slice removed.
+
+Also: MODULE-01 carried `data-progress="38"` while its own page says ONLINE and
+every other live module uses 100. Because it is the default selection, **38% was
+what the roadmap bar showed on first load** — the page opened by reporting its
+own finished foundation as a third built.
+
+#### Smaller corrections
+
+- **No `<h1>` anywhere.** The page opened at `<h2>`, leaving the `h1` rule in its
+  own `<style>` block orphaned. Promoted; verified by render that the rule was
+  written for this hero (58px, correct at 1440 and 390, no overflow).
+- **"Historical Launch Market" is chronologically wrong.** Pool creation dates
+  read from GeckoTerminal: Raydium `5nTz…` **2025-02-10**, this pool `H3Ho…`
+  **2025-07-19**, PumpSwap `Hmif…` **2026-07-22**. It is five months *younger*
+  than the Raydium market it was presented as predating, and the token launched
+  on the bonding curve in Dec 2024, before all three. Relabelled "Retired
+  pump.fun AMM Pool"; the graduate banner's matching phrase was corrected too.
+- **The GeoAgora link went nowhere.** `https://winlew.co/GeoAgora`, labelled
+  "Under construction", 302s via `.htaccess` to `/geoagora/`, whose `index.html`
+  is a redirect stub to `/` — so the one link presented as a destination bounced
+  the visitor back to the landing page. Repointed at `/ecosystem/geoagora/`, the
+  intentionally-published page; the raw build stays locked down.
+- **Internal links opening in new tabs.** `/discord-bots/`, `/health/` and
+  `/verify/` carried `target="_blank"` in this one section while the same
+  destinations elsewhere on the page did not.
+
+#### Verified correct — no change made
+
+- **The graduation claim checks out.** The hero states "Verified market created
+  July 22, 2026"; the PumpSwap pool's creation timestamp is
+  **2026-07-22T15:59:15Z**.
+- `H3Ho…` reports **$0.00** liquidity — "currently reporting no liquidity" is
+  accurate.
+- The stats widget correctly reads this site's own `/api/price/status` rather
+  than calling DexScreener/GeckoTerminal from the browser, and degrades to "—"
+  with an honest message when the endpoint is unavailable (exercised: the
+  endpoint 404s with no backend and the page handles it cleanly).
+- **A previously-recorded broken link is no longer broken.** The 2026-07-19 note
+  that GeckoTerminal 404s for the Raydium pool `5nTz…` is out of date — GT has
+  since indexed it. All three pool links resolve.
+
+**Confidence: HIGH** on everything above except the `.token` registration
+itself, which rests on the owner's own account plus AllDomains' current TLD list
+(the lapsed registration cannot be re-observed directly). 773/773 tests pass;
+page re-rendered at 1440px and 390px with no horizontal overflow and no console
+errors beyond the expected offline price endpoint.
+
+---
+
 ## Items needing human confirmation
 
 1. ~~Original token supply unresolved~~ **RESOLVED 2026-08-03.** Original
@@ -881,9 +1036,19 @@ session-free, and the price endpoint's cache verified before adding it.
    counts only project-evidenced burns — on-chain the total is 50.0%. Both are
    true and measure different things; showing both would be more transparent
    than either alone.
-2. **Active market pair** `Hmif58VXfzzjHmWnX7dDcRh6MKwoz5cTw676HbvSgFtL` is
-   owner-stated and not yet confirmed on-chain in this audit.
+2. ~~**Active market pair** `Hmif58VXfzzjHmWnX7dDcRh6MKwoz5cTw676HbvSgFtL` is
+   owner-stated and not yet confirmed on-chain.~~ **RESOLVED 2026-08-04** while
+   auditing `/home/`. GeckoTerminal's index resolves that address to a
+   **WinLEW / SOL pool on PumpSwap**, created **2026-07-22T15:59:15Z** — which
+   independently confirms both the pair address and the "market created July 22,
+   2026" graduation date the site states. Liquidity $5,603.26 at time of check.
+   Confidence now HIGH. (Third-party index rather than a raw RPC read; a direct
+   account fetch would make it unimpeachable, but the dex label and creation
+   timestamp both agreeing with the owner's account is already strong.)
 3. **Launch date 2024-12-07** is owner-stated; not independently verified.
+   Partial corroboration from the pool timeline established 2026-08-04: the
+   oldest WinLEW pool (Raydium `5nTz…`) was created 2025-02-10, so trading
+   pre-dates that only via the bonding curve, consistent with a Dec 2024 launch.
 4. **Quiz cycle cadence cannot be determined off-box** — quiz reads come from the
    live machine's local `db.json`, never Mongo. Any page stating a cadence must
    be checked against the live machine.
