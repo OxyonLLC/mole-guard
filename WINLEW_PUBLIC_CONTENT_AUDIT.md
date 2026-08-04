@@ -744,6 +744,63 @@ than leave known-404s on a governance page. **I recommend the first** — it is
 self-contained, needs no repo restructuring, and puts the rules on the same
 origin as the page that cites them.
 
+#### ✅ RESOLVED for `/governance/` — owner chose to serve the docs (2026-08-04)
+
+Two new pages, linked from the "Rules & documentation" section in place of the
+dead GitHub links:
+
+- **`/governance/rules/`** — all 22 sections of `docs/governance-v1.md`, with a
+  contents index. Purpose, Scope, Eligibility, Voting method, Snapshot rule,
+  Lifecycle, Categories, Modes, Vote privacy, Vote-change, Quorum, Approval
+  threshold, Anti-abuse (as a table), Publishing, Burn handling, Feature
+  handling, Ratification, Emergency boundaries, Execution boundaries, Archive,
+  Security model, the 2026-07-17 hardening review, and Known limitations.
+- **`/governance/proposal-template/`** — the full proposal record and the extra
+  `burnDetails` block required for burn proposals.
+
+**Nothing was softened.** The hardening review's "Not fixed, deliberately"
+finding is published in full, including that a wallet could in principle be
+funded at a snapshot boundary and drained afterward, and that raising the
+minimum to 1,000,000 WinLEW *raises the cost of that without closing it*. The
+structural admission that wallet-based one-vote cannot stop one person running
+multiple funded wallets, with no KYC planned, is published too. The source doc
+already said both belonged on the public page.
+
+**What changed in adaptation, and why.** References to documents that are *not*
+published — `docs/governance-v1.1-hardening.md` (×4), `PRODUCT_BOUNDARIES.md`,
+`docs/governance-submission-review-workflow.md`, and three "sprint report /
+sprint spec" mentions — were replaced by the substance they pointed at, or by
+on-site links. Publishing them verbatim would have traded two dead links for
+several more. Implementation citations were rewritten as plain description
+(e.g. "the results calculation never returns a per-wallet mapping" rather than
+naming the function and test file): the guarantee is the public-facing fact, and
+it stays checkable by behaviour rather than by a file path in a private repo.
+
+**Three claims were re-verified against source before publishing**, rather than
+trusted from the doc:
+
+| Published claim | Verified against |
+|---|---|
+| Minimum 1,000,000 WinLEW to vote | `minWinlewToVote: 1_000_000` |
+| >50%, and >2/3 for governance-rules — ties and exact 2/3 fail | `topChoiceShare > threshold`, strict `>` both cases |
+| 17 proposal statuses | `PROPOSAL_STATUSES` — exactly 17 keys |
+
+The threshold wording was **corrected in the process**: the source doc says "at
+least two-thirds" in one sentence and then "exactly two-thirds does not pass" in
+the next. The code is strictly-greater, so the published page says "more than
+two-thirds" and drops the contradiction.
+
+**Drift guard.** Both source `.md` files now carry a header naming their
+published copy and requiring policy changes to be made in both. This is the real
+long-term risk: a rules page that silently stops matching the rules in force is
+worse than one that 404s, because it looks authoritative.
+
+**Still open:** the other four private-repo links — `/modules/` ×2
+(`docs/modules-system.md`) and `/wallet/` ×3 (`GeoWallet/issues`) — are
+untouched and remain owner decisions. The `/wallet/` ones matter most now: a
+support page and a privacy policy both direct users to a nonexistent issue
+tracker.
+
 **Confidence: HIGH** — repo visibility confirmed via `gh`, every number checked
 against source, every command checked against `commands.js`.
 
@@ -784,8 +841,8 @@ against source, every command checked against `commands.js`.
    so this is an owner decision.
 9. **No `sitemap.xml` and no `robots.txt` exist.** Optional, but standard for a
    57-page site with retired duplicate routes.
-10. 🔴 **6 links on 5 public pages point into PRIVATE GitHub repos and 404 for
-    every visitor** — `mole-gaurd` (governance rules ×2, modules-system ×2) and
+10. 🟡 **PARTLY RESOLVED 2026-08-04.** Originally: 6 links on 5 public pages
+    point into PRIVATE GitHub repos and 404 for every visitor — `mole-gaurd` (governance rules ×2, modules-system ×2) and
     `GeoWallet` (support/privacy issue links ×3). Highest impact: the
     `/governance/` "Rules & documentation" section is *only* these links, and
     `/wallet/support/` sends users to a nonexistent issue tracker. The
@@ -793,3 +850,12 @@ against source, every command checked against `commands.js`.
     reference. Owner decision — see the `/governance/` entry for options.
     **Note:** `/modules/` was audited earlier and I did not catch this then;
     found only when `/governance/` prompted a check of repo visibility.
+
+    **The 2 governance links are fixed** — the owner chose to serve the docs,
+    now at `/governance/rules/` and `/governance/proposal-template/`.
+    **4 remain:** `/modules/` ×2 → `docs/modules-system.md`, and `/wallet/` ×3 →
+    `GeoWallet/issues`. The `/wallet/` three are the priority: `/wallet/support/`
+    and `/wallet/privacy/` both send users to a nonexistent issue tracker, so
+    the documented support channel does not exist for anyone outside the org.
+    The same fix shape works for `/modules/` (publish `docs/modules-system.md`
+    on-site); `/wallet/` needs a real support destination, not a doc.

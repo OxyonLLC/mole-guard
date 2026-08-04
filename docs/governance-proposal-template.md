@@ -1,5 +1,11 @@
 # WinLEW Governance Proposal Template
 
+> **⚠ PUBLISHED COPY: `src/public/governance/proposal-template/index.html`.**
+> Served at <https://winlew.co/governance/proposal-template/> and cited from the
+> Governance page. Keep the two in sync — if a field is added, removed, or its
+> rule changes here, update the published page in the same commit. Added
+> 2026-08-04.
+
 Use this as the starting point for a new entry in `src/mole/governanceData.js`'s `PROPOSALS` array. See `docs/governance-v1.md` for the full rules this template implements, and `PRODUCT_BOUNDARIES.md` for what is and isn't in scope for a WinLEW governance proposal at all.
 
 Before drafting: run `node --test test/mole/governanceData.test.mjs` after adding your record — `validateProposalRecord()` will catch missing/invalid fields immediately.

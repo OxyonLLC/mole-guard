@@ -1,5 +1,16 @@
 # WinLEW Governance Module v1
 
+> **⚠ PUBLISHED COPY: `src/public/governance/rules/index.html`.**
+> This document is the source of truth, but a public version is served at
+> <https://winlew.co/governance/rules/> and is cited from the Governance page
+> itself. **Any policy change here must be made there too**, or the public
+> rules stop matching the rules actually in force. The published copy
+> deliberately omits references to internal-only documents (this file's
+> `docs/*.md` siblings, `PRODUCT_BOUNDARIES.md`, sprint artifacts) so that it
+> creates no links a reader cannot follow — the *policy* content is otherwise
+> complete and unchanged. Added 2026-08-04, when it was found that the public
+> page linked these docs on a private GitHub repo and 404'd for every visitor.
+
 Date: 2026-07-20 (see `docs/governance-v1.1-hardening.md` for the 2026-07-12 v1.1 gap-closure update — eligibility snapshots, the proposal submission queue, and independently-validated RPC failure handling)
 Route: `/governance/`, `/governance/proposal/?id=<id>`, `/governance/submit/`
 Data model: `src/mole/governanceData.js`. Vote storage: `src/mole/governanceStore.js`. Eligibility snapshots: `src/mole/governanceSnapshot.js`. Submission queue: `src/mole/governanceSubmissions.js`. (All backed by `src/mole/storage.js`.)
