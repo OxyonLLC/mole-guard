@@ -29,14 +29,30 @@ Established 2026-08-03.
 
 | Fact | Value | Source | Confidence |
 |---|---|---|---|
-| Current total supply | **950,000,000** | `getTokenSupply` RPC, 2026-08-03 | HIGH |
-| Original supply | *unresolved* | — | **LOW — do not publish** |
+| Original supply | **1,000,000,000** | reconciles exactly with chain; owner-confirmed | HIGH |
+| Current total supply | **950,000,000.000000** (raw `950000000000000`) | `getTokenSupply` RPC, 2026-08-03 | HIGH |
+| Total destroyed, all sources | **50,000,000.000000** | 1B − current supply | HIGH |
+| — of which project burns | 49,707,077.187484 | `burnEvents.js` | HIGH |
+| — of which community burns | **292,922.812516** | the remainder | HIGH |
 
-⚠️ **Open discrepancy.** Current supply is exactly 950,000,000 while confirmed
-burns total 49,707,077.187484. If the original had been 1,000,000,000 the chain
-would read 950,292,922.81. It does not. Either the original supply was not
-exactly 1B, or some supply reduction is not in the burn ledger. **No page should
-state an original supply until this is resolved.**
+✅ **Previously flagged as a discrepancy; now resolved.** The gap is not an
+accounting error — it is **tokens burned by holders themselves**, which the
+project ledger has no way to enumerate. The owner confirms users have burned
+airdropped amounts outright (one recipient burned 100,000 immediately) and that
+closing accounts commonly burn small remainders. An SPL token's supply can only
+decrease through a burn instruction, so the 1B → 950M delta *is* destroyed
+tokens by definition.
+
+**This has a publishable consequence.** `/burn/` reports 49.7%, counting only
+burns the project can independently evidence — a deliberate and correct choice.
+But measured on-chain, total destruction is exactly **50,000,000 = 50.0%** of the
+100M framework. Both numbers are true and they measure different things:
+
+- **49,707,077.187484** — burns the project executed and can evidence per-transaction
+- **50,000,000** — every WinLEW destroyed by anyone, project and community together
+
+Showing both is more transparent than showing either alone, and it credits burns
+the community paid for. Neither figure should be presented as the other.
 
 ## Burns — all HIGH confidence
 

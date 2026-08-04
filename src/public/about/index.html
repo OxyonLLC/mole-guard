@@ -47,6 +47,11 @@
     .laneCard h3 { font-size: 18px; }
     .laneCard p { margin: 0; color: rgba(246,239,232,.78); }
     .laneList { margin: 12px 0 0; padding-left: 18px; color: rgba(246,239,232,.78); }
+    /* The lane items name real destinations but were plain text, so the page
+       described the platform without letting anyone walk into it. Links inherit
+       the muted list colour so the cards look unchanged until hover. */
+    .laneList a { color: inherit; text-decoration: none; }
+    .laneList a:hover, .laneList a:focus { color: #f0c989; text-decoration: underline; }
     .linkGrid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
     .linkCard {
       display: flex;
@@ -178,33 +183,34 @@
         <h3>PLAY &amp; EARN</h3>
         <p>Short-session participation surfaces where activity is visible and reward-linked.</p>
         <ul class="laneList">
-          <li>Mole Hub and games</li>
-          <li>Quiz</li>
-          <li>Faucet</li>
-          <li>Leaderboards</li>
-          <li>Events</li>
+          <li><a href="/mole-hub/">Mole Hub and games</a></li>
+          <li><a href="/quiz/">Quiz</a></li>
+          <li><a href="/faucet/">Faucet</a></li>
+          <li><a href="/leaderboards/">Leaderboards</a></li>
+          <li><a href="/events/">Events</a></li>
         </ul>
       </div>
       <div class="laneCard">
         <h3>TRUST &amp; GOVERN</h3>
         <p>Identity, verification, burn records, transparency, and governance surfaces.</p>
         <ul class="laneList">
-          <li>Verify</li>
-          <li>Dashboard</li>
-          <li>Burn Center</li>
-          <li>Transparency Center</li>
-          <li>Governance</li>
+          <li><a href="/verify/">Verify</a></li>
+          <li><a href="/verify/profile.html">Dashboard</a></li>
+          <li><a href="/proof-of-value/">Proof of Value</a></li>
+          <li><a href="/burn/">Burn Center</a></li>
+          <li><a href="/transparency/">Transparency Center</a></li>
+          <li><a href="/governance/">Governance</a></li>
         </ul>
       </div>
       <div class="laneCard">
         <h3>BUILD &amp; EXPLORE</h3>
         <p>The long-term system map and the tools that describe or extend it.</p>
         <ul class="laneList">
-          <li>Modules</li>
-          <li>Roadmap</li>
-          <li>Discord Bots</li>
-          <li>WinLEW Forge</li>
-          <li>Whitepaper</li>
+          <li><a href="/modules/">Modules</a></li>
+          <li><a href="/roadmap/">Roadmap</a></li>
+          <li><a href="/discord-bots/">Discord Bots</a></li>
+          <li><a href="/winlew-forge/">WinLEW Forge</a></li>
+          <li><a href="/whitepaper/">Whitepaper</a></li>
         </ul>
       </div>
       <div class="laneCard">

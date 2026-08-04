@@ -111,14 +111,58 @@ figures come from one source and the prose states limits rather than hiding them
 
 **Confidence: HIGH.**
 
+### `/about/` — COMPLETED, 2 changes
+
+**Checked:** `index.html` (single page), metadata, all prose claims, 20 internal
+links, purpose overlap with `/who-we-are/`.
+
+**Accuracy: clean.** No stale token, market, burn, supply, roadmap-phase or
+date claims — it is a structural orientation page and carries no figures at all,
+which is why it has aged well. Nothing contradicted the fact register. All 20
+existing links resolved.
+
+**Purpose overlap with `/who-we-are/`: none.** They are already distinct —
+`/about/` covers what the platform is and how the surfaces fit; `/who-we-are/`
+is described here as "The team, official channels, and every wallet address".
+No de-duplication needed.
+
+**Found and fixed:**
+
+1. **The entire "Platform structure" section was unlinked.** All 20 surfaces —
+   Mole Hub, Quiz, Faucet, Leaderboards, Events, Verify, Dashboard, Burn Center,
+   Transparency Center, Governance, Modules, Roadmap, Discord Bots, WinLEW
+   Forge, Whitepaper — were plain `<li>` text. The page explained the platform
+   without letting anyone walk into it, and `/leaderboards/` and
+   `/winlew-forge/` were named nowhere else on the page, so they were
+   unreachable from here entirely. Now linked, styled to inherit the muted list
+   colour so the cards look unchanged until hover.
+2. **Proof of Value was absent from the page completely** — no mention, no link
+   — while `/proof-of-value/` exists and "Proof of Value, not Proof of Wealth"
+   is the project's stated identity. Added to TRUST & GOVERN beside Dashboard.
+   This is the clearest case on the page of underselling what WinLEW has.
+
+**Deliberately not changed:** metadata. `/about/` has title, description and
+og:title/og:description but no canonical and no `og:image`. That is a
+**site-wide** inconsistency — only 6 of 40 folder pages set `og:image` — so
+fixing one page in isolation would create a new inconsistency rather than
+remove one. Logged for a single deliberate metadata pass across the site.
+
+**Confidence: HIGH** (link targets verified to exist; no factual claims altered).
+
 ---
 
 ## Items needing human confirmation
 
-1. **Original token supply is unresolved.** Chain reads exactly 950,000,000;
-   confirmed burns total 49,707,077.187484. A 1,000,000,000 origin would leave
-   950,292,922.81. No page should state an original supply until this is
-   explained. **LOW confidence — not changing anything.**
+1. ~~Original token supply unresolved~~ **RESOLVED 2026-08-03.** Original
+   1,000,000,000; current 950,000,000; total destroyed exactly 50,000,000, of
+   which 49,707,077.187484 is the project ledger and **292,922.812516 was burned
+   by holders themselves** (owner-confirmed: airdrop recipients burning outright,
+   closing accounts burning remainders). Supply can only fall via a burn
+   instruction, so the delta is destroyed tokens by definition. **Now HIGH
+   confidence.** Follow-up worth considering: `/burn/` shows 49.7% because it
+   counts only project-evidenced burns — on-chain the total is 50.0%. Both are
+   true and measure different things; showing both would be more transparent
+   than either alone.
 2. **Active market pair** `Hmif58VXfzzjHmWnX7dDcRh6MKwoz5cTw676HbvSgFtL` is
    owner-stated and not yet confirmed on-chain in this audit.
 3. **Launch date 2024-12-07** is owner-stated; not independently verified.
