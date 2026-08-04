@@ -149,6 +149,66 @@ remove one. Logged for a single deliberate metadata pass across the site.
 
 **Confidence: HIGH** (link targets verified to exist; no factual claims altered).
 
+### `/app/` — COMPLETED, 1 change
+
+**Checked:** `index.html` (single page), metadata, all claims, 10 internal
+links, hardcoded values, data sources.
+
+Written 2026-08-03 as the mobile app's home, so it is new — but audited by the
+same standard as anything older, and it had the classic defect anyway.
+
+**Found and fixed: a hardcoded threshold with a live source.** The page read
+"After 10 claims the faucet asks you to verify". The real value is
+`FAUCET_VERIFY_AFTER_CLAIMS` (default 10, tunable), so changing the setting
+would have left the page confidently stating a number that was no longer true —
+exactly the hardcoding this audit exists to catch. `/api/faucet/status` did not
+expose it, so the fix was to the source rather than the wording: the endpoint
+now returns `faucet.verifyAfterClaims` and the page renders that, falling back
+to neutral wording if absent.
+
+**`/faucet/js/app.js:96` carries the identical hardcoded "After 10 claims"** and
+will be fixed when `/faucet/` is audited, using the same API field.
+
+**Checked and correct:** the contract address matches the register exactly
+(`DnrcdQVH7fdbmm4EyD7LjT9mNNozF5HuWMeKcpvjpump`), and hardcoding it is right —
+a mint cannot change, and `index.html` does the same. All 10 links resolve.
+`noindex` is correct for an app-only surface. Cooldown, balance and claim state
+all come from the API rather than markup.
+
+**Confidence: HIGH.**
+
+### `.htaccess` — server-level fix for the exposed log
+
+Follow-up to the security finding. The log is **not** the repo's copy: the live
+file is 44,265 bytes against the 16 KB that was committed, and carries a
+`Last-Modified` from March — the **host writes its own access logs into the web
+root and keeps growing them**. Deleting files therefore does not hold; the
+server recreates them.
+
+Added `RewriteRule ^log(/|$) - [F,L]`, so the path is refused whatever the
+filename and whether or not the file exists. `.htaccess` is confirmed live
+(it 403s itself).
+
+> ⚠️ Needs the updated `.htaccess` uploaded to take effect.
+
+### Environment documentation — repo-wide gap
+
+Owner-flagged rule: anything read from `.env` belongs in `.env.example`.
+Audited it properly: **144 env vars are read by code, 231 documented, and 44
+read-but-undocumented.**
+
+Documented this pass, with defaults verified against `src/faucet/config.js`:
+`FAUCET_VERIFY_AFTER_CLAIMS`, `FAUCET_LINKAGE_DISABLED`,
+`FAUCET_LINKAGE_MAX_DEPTH`, `FAUCET_WALLET_BANS_COLLECTION`,
+`FAUCET_COOLDOWN_HOURS`, `FAUCET_MIN_HOLDER_BALANCE`,
+`DISABLE_FAUCET_HOLDER_CHECK`, `FAUCET_DISABLED`, `FAUCET_TREASURY_PUBKEY`,
+`MOLE_NATIVE_HANDOFFS_COLLECTION`.
+
+The remaining ~34 are mostly quiz payout tuning, Mongo collection overrides and
+two OS variables (`HOME`, `USERPROFILE`) that are not configuration at all.
+Left for a deliberate pass rather than guessing at semantics for settings I have
+not read — a wrong description in an example file is worse than an absent one.
+
 ---
 
 ## Items needing human confirmation

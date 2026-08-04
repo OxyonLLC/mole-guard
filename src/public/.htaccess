@@ -4,6 +4,17 @@ DirectoryIndex index.html index.htm
 <IfModule mod_rewrite.c>
 RewriteEngine On
 
+# --- Never serve server logs -------------------------------------------
+# The web host writes its OWN access logs into /log/, inside the document
+# root. On 2026-08-03 /log/x-access_log.2026-02-27 was publicly
+# downloadable: 46 visitor IP addresses with timestamps and user agents.
+#
+# Deleting the file is not a fix — the server recreates it, and the live
+# copy was already larger (44,265 bytes) than the one that had been
+# committed to the repo, so it is actively being written. Blocking the
+# path is what actually holds.
+RewriteRule ^log(/|$) - [F,L]
+
 # Keep this file minimal on shared hosting.
 # Do NOT force HTTPS here because many shared hosts/CDN setups
 # already terminate SSL upstream, which can cause redirect loops.

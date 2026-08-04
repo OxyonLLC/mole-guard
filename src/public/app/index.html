@@ -108,7 +108,7 @@
     <section id="needVerify" class="hidden">
       <div class="card">
         <h1>Verify to keep claiming</h1>
-        <p id="verifyWhy">After 10 claims the faucet asks you to verify your wallet once — a single signature proving it is yours.</p>
+        <p id="verifyWhy">After a number of claims the faucet asks you to verify your wallet once — a single signature proving it is yours.</p>
         <a class="primary" id="btnVerify" href="/verify/">Verify now</a>
         <p class="tiny" style="margin-top:14px">A one-time signature proving the wallet is yours. Your cooldown isn't affected.</p>
       </div>
@@ -189,7 +189,17 @@
         // nextEligibleAt is an ISO string on `eligibility`, not epoch ms on a
         // `cooldown` object — assuming the latter silently disabled the
         // cooldown display entirely.
-        if (el.reason === 'verification_required') { show('needVerify'); return; }
+        if (el.reason === 'verification_required') {
+          // Say the real threshold rather than a hardcoded one — it is tunable
+          // server-side, so the number has to come from the server.
+          const after = data && data.faucet && data.faucet.verifyAfterClaims;
+          if (after) {
+            $('verifyWhy').textContent =
+              'After ' + after + ' claims the faucet asks you to verify your wallet once — a single signature proving it is yours.';
+          }
+          show('needVerify');
+          return;
+        }
 
         const nextIso = el.nextEligibleAt;
         const nextAt = nextIso ? Date.parse(nextIso) : 0;

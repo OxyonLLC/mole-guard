@@ -4443,6 +4443,11 @@ app.post("/api/profile/update", simpleRateLimit({ windowMs: 10_000, max: 30 }), 
           cooldownHours: cfg.cooldownHours,
           minimumHolderBalance: cfg.minHolderBalance,
           holderCheckEnabled: cfg.holderCheckEnabled,
+          // Exposed so the web faucet and the mobile app home can state the
+          // real threshold instead of hardcoding "10". It is tunable via
+          // FAUCET_VERIFY_AFTER_CLAIMS, so a hardcoded number silently becomes
+          // a lie the moment it is changed.
+          verifyAfterClaims: cfg.verifyAfterClaims,
         },
         eligibility: {
           eligible: eligibility.eligible,
