@@ -54,6 +54,13 @@ const S = MODULE_STATUSES;
 // milestone's inventory audit — update per-record when a module's real
 // status changes, not on every unrelated commit.
 const VERIFIED_2026_07_12 = "2026-07-12";
+// Entries re-checked against the code on 2026-08-03. Deliberately NOT applied
+// to every module: lastVerifiedIso means "someone confirmed this is still
+// true", and blanket-stamping today's date across 24 entries would assert 24
+// checks that never happened. Only the modules whose facts actually changed
+// were re-read and re-dated; the rest still carry 2026-07-12 and are due a
+// pass.
+const VERIFIED_2026_08_03 = "2026-08-03";
 
 // ── Canonical module records ────────────────────────────────────────────
 // Grouped into understandable public modules, not one card per internal
@@ -236,8 +243,8 @@ export const MODULES = [
   {
     id: "faucet",
     title: "Faucet",
-    shortDescription: "WinLEW token faucet, available on web and Discord with shared claim history.",
-    fullDescription: "Distributes WinLEW to verified participants with anti-abuse guardrails, a shared payout worker, and claim history visible on the Dashboard. Web and Discord are two entry points into the same underlying claim system, not separate implementations.",
+    shortDescription: "WinLEW token faucet on web and Discord, with a shared cooldown, claim history, and verification required after 10 claims.",
+    fullDescription: "Distributes WinLEW to participants with a shared payout worker and claim history visible on the Dashboard. Web and Discord are two entry points into the same claim system, not separate implementations. Anti-abuse, as of v3.3.5: a wallet must be verified once it passes 10 lifetime claims (no grandfathering); `!drip` only pays a wallet already registered to the account; bans follow on-chain funding edges so a fresh wallet funded by a banned one is refused too; and moderators can review accounts that repeatedly claim together across separate days. How all of it is detected and decided is published at /policies/abuse/.",
     category: C.COMMUNITY_PARTICIPATION,
     status: S.LIVE,
     progress: 100,
@@ -246,13 +253,13 @@ export const MODULES = [
     roadmapPhase: 2,
     roadmapItem: "Liquidity pool",
     launchDate: "2026-01-15",
-    lastVerifiedIso: VERIFIED_2026_07_12,
+    lastVerifiedIso: VERIFIED_2026_08_03,
     publicVisibility: true,
     mobileSupport: true,
     discordEquivalent: "/faucet Discord commands (src/faucet/bot.js)",
-    relatedModules: ["dashboard"],
-    evidence: ["src/faucet/"],
-    limitations: null,
+    relatedModules: ["dashboard", "wallet-verification"],
+    evidence: ["src/faucet/", "src/public/policies/abuse/"],
+    limitations: "Verification is required after 10 lifetime claims, counted as the higher of per-wallet and per-Discord-account. Ban propagation follows wallet CREATION edges only and cannot see a wallet funded from an exchange withdrawal; the funding-cluster and co-timing tools flag accounts for human review and are not proof of identity.",
     ongoingOperation: false,
     sortOrder: 110,
     icon: "🚰",
@@ -454,8 +461,8 @@ export const MODULES = [
   {
     id: "mobile-app-beta",
     title: "Mobile App Beta",
-    shortDescription: "Android is built and validated; iOS is structurally complete but unbuilt/unverified (no macOS build environment available yet).",
-    fullDescription: "A Capacitor wrapper around the real web pages (no second frontend to keep in sync). Android has a real, installable debug APK, built and validated against the Android SDK. iOS is structurally scaffolded (a real Xcode project, generated icons/splash) but has never actually been compiled or run — this environment has no macOS/Xcode, so that step was skipped and remains blocked pending a real macOS build.",
+    shortDescription: "Android has a signed release build targeting API 35, with its own app home; iOS remains structurally complete but has never been compiled.",
+    fullDescription: "A Capacitor wrapper around the real web pages (no second frontend to keep in sync), so a fix on winlew.co reaches the app without a new build. As of 2026-08-03 Android has a SIGNED release build (not the shared Android debug key) targeting API 35 — Google Play's current floor — and handles Android 15's forced edge-to-edge itself, since a WebView never reports the system bars as a safe area. The app opens on its own home screen (/app/) rather than the full website: one tap to claim, plus quiz, games, leaderboard and the contract address. Signing in from the app hands the session back from the wallet app's browser through a one-time code exchange rather than putting a session token in a return URL. iOS is structurally scaffolded — a real Xcode project with store-readiness fixes applied — but has still never been compiled, because no macOS machine has been available.",
     category: C.PLATFORM_INFRASTRUCTURE,
     status: S.BETA,
     progress: null,
@@ -464,17 +471,17 @@ export const MODULES = [
     roadmapPhase: 4,
     roadmapItem: "Mobile App Beta",
     launchDate: "2026-07-01",
-    lastVerifiedIso: VERIFIED_2026_07_12,
+    lastVerifiedIso: VERIFIED_2026_08_03,
     publicVisibility: true,
     mobileSupport: true,
     discordEquivalent: null,
-    relatedModules: ["shared-navigation"],
-    evidence: ["docs/mobile-beta.md", "mobile/android/", "mobile/ios/"],
-    limitations: "Android: built and validated (BETA). iOS: structurally complete, build unverified/BLOCKED — requires a real macOS machine to compile and confirm.",
+    relatedModules: ["shared-navigation", "wallet-verification", "faucet"],
+    evidence: ["docs/mobile-beta.md", "mobile/android/", "mobile/ios/", "src/public/app/"],
+    limitations: "Android: signed release build, distributed by direct download rather than a store listing. The wallet sign-in hand-off is implemented and its server half is covered by tests, but the on-device round trip has not yet been confirmed working end to end. iOS: structurally complete and store-readiness fixes applied, but never compiled — BLOCKED on a macOS machine.",
     ongoingOperation: false,
     sortOrder: 230,
     icon: "📱",
-    meta: { androidStatus: "beta-validated", iosStatus: "blocked-unverified" },
+    meta: { androidStatus: "beta-signed-release", iosStatus: "blocked-unverified" },
   },
   {
     id: "health-status",
