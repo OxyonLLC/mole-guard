@@ -164,7 +164,10 @@
     <h1 class="wlHeroTitle">Governance<br><span class="wlHeroTitleAccent">Your vote, verified and counted.</span></h1>
     <p class="wlHeroSub">Verified $WinLEW holders get a structured, server-verified voice in community, feature, reward, and burn-program decisions — not a decorative poll, and not a claim that a vote moves funds by itself.</p>
     <div class="wlChipRow">
-      <span class="wlChip">🗳️ One wallet, one vote</span>
+      <!-- Was "One wallet, one vote", which stopped being true on 2026-07-28
+           when capped pay-per-vote weight shipped (web.js: totalWeight =
+           1 + purchasedWeight, applied to every proposal). -->
+      <span class="wlChip">🗳️ One free vote each, capped extras</span>
       <span class="wlChip">🔍 Server-verified eligibility</span>
       <span class="wlChip">📜 Public record</span>
     </div>

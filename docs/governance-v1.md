@@ -46,7 +46,32 @@ A failed RPC balance check returns `eligible: null` (not `false`) — the fronte
 
 ## Voting method and weighting
 
-**One verified wallet = one vote.** No token-weighting in v1.
+> **⚠ CORRECTED 2026-08-04 — this section was out of date.** It said "One
+> verified wallet = one vote. No token-weighting in v1." That stopped being
+> true on **2026-07-28**, when capped pay-per-vote weight shipped, and the
+> section was never updated. `src/mole/web.js`'s vote route computes
+> `totalWeight = 1 + voteWeight.purchasedWeight` **for every proposal**,
+> `castVote()` stores that weight, and `computeResults()` tallies by it. Found
+> during the public-content audit, after the stale text had already been
+> published to `/governance/rules/`; both are now corrected.
+
+**Every eligible verified wallet gets one free vote per proposal**, plus **up to
+`MAX_PURCHASED_VOTES_PER_PROPOSAL` (10) purchased votes** on the same proposal —
+a hard ceiling of **11 total weight** per wallet per proposal
+(`MAX_TOTAL_WEIGHT = 1 + MAX_PURCHASED_VOTES_PER_PROPOSAL` in
+`governanceStore.js`). Additional votes are `USD_PER_VOTE = $1` each, converted
+to WinLEW by `governancePricing.js` from a 3-day sample window, falling back to
+the more conservative of two sources when they diverge by more than
+`DIVERGENCE_THRESHOLD` (15%).
+
+The cap is enforced in `castVote()` itself (`safeWeight = Math.min(
+MAX_TOTAL_WEIGHT, ...)`), not only where weight is allocated, so a bad caller
+cannot smuggle a larger weight into a stored vote record.
+
+**Note for maintainers:** the one seeded proposal still carries
+`votingMethod: "one-wallet-one-vote"`, and the proposal detail page renders that
+field as "Voting method" — so it currently displays a rule the vote path does
+not follow. That record needs updating.
 
 ### Token snapshot decision
 

@@ -934,7 +934,10 @@
         </div>
 
         <div class="graduateBanner" aria-label="WinLEW graduation milestone">
-          <div class="graduateTag">✅ Graduated This Week • Verified market created July 22, 2026</div>
+          <!-- Was "Graduated This Week", which silently went stale the moment
+               the week turned. The date is the durable fact; anything relative
+               to "now" has to be rewritten to stay true, so it isn't used. -->
+          <div class="graduateTag">✅ Graduated • Verified market created July 22, 2026</div>
           <strong>$WinLEW Has Graduated</strong>
           <p>What began on pump.fun has moved into its post-launch market phase. The official WinLEW mint did not change, existing holders still hold the same token, the established Raydium market remains available, and the original launch-stage market stays documented for transparency.</p>
           <p><strong>Search for $WinLEW, WinLEW, or verify using the official mint.</strong> Availability varies by platform. Always verify the mint. Symbols and names can be copied.</p>
@@ -1050,10 +1053,14 @@
     <section class="card milestone">
       <div class="milestoneCopy">
         <div class="kicker">🪵 Cleaner routes • first-party home</div>
-        <h3>WinLEW services are now being consolidated under one cleaner, SSL-friendly home.</h3>
+        <!-- "are now being consolidated" described the subdomain migration as
+             in-progress. It finished: no subdomain URL remains anywhere in
+             src/public/ (verified repo-wide 2026-08-04). Stated as done. -->
+        <h3>Every WinLEW service lives on one domain.</h3>
         <p>
-          Verification, Discord tools, and public support pages now live under clearer first-party routes,
-          so the experience feels safer, faster, and easier to trust on mobile and desktop.
+          Verification, Discord tools, and public support pages all run under first-party routes on
+          <code>winlew.co</code> itself — so a link never depends on a separate host staying alive or its
+          certificate staying valid, on mobile or desktop.
         </p>
 
         <div class="milestoneList">

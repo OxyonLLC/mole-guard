@@ -162,15 +162,21 @@
 <div class="box wlIn" id="voting-method">
   <div class="wlEyebrow">Section 4</div>
   <h2>Voting method and weighting</h2>
-  <p><strong>One verified wallet = one vote.</strong> No token-weighting in v1.</p>
+  <p><strong>Every eligible verified wallet gets one free vote on every proposal.</strong> Beyond that free vote, a wallet may add <strong>up to 10 further votes</strong> on the same proposal through the Governance Vote Fund — so the most any single wallet can ever carry on one proposal is <strong>11</strong>. Results are tallied by that weight.</p>
+  <ul>
+    <li><strong>The free vote is never for sale and never required to be topped up.</strong> Verified eligibility alone gets you a full vote.</li>
+    <li>Additional votes cost <strong>$1 USD each</strong>, charged in WinLEW. The token amount is derived from a <strong>3-day average price</strong>, and if two price sources disagree by more than 15% the <em>more conservative</em> price is used instead of the plain average — so a temporary price spike or a broken feed cannot quietly make votes cheap.</li>
+    <li>The cap of 10 is enforced <strong>where the vote is stored</strong>, not only where weight is calculated, so no caller can smuggle a larger weight into a stored vote.</li>
+  </ul>
 
-  <h3>Why not token-weighted voting</h3>
-  <p>This platform has no historical-balance <em>indexer</em> — there is no way to answer "what did every wallet hold at block N" after the fact. Every live-balance feature (Transparency Center, Burn Center, governance) reads the <em>current</em> on-chain balance. Given that honest constraint, the options were:</p>
+  <h3>Why capped, and not unlimited token weighting</h3>
+  <p>This platform has no historical-balance <em>indexer</em> — there is no way to answer "what did every wallet hold at block N" after the fact. Every live-balance feature (Transparency Center, Burn Center, governance) reads the <em>current</em> on-chain balance. Given that constraint, the options were:</p>
   <ol>
-    <li><strong>Unlimited token-weighted voting on current balance</strong> — rejected. It would let one large holder trivially control every decision, and arriving at that by default rather than as an examined choice is exactly the failure mode worth avoiding.</li>
-    <li><strong>Capped token-weighted voting</strong> — considered; adds real complexity (defining a cap, justifying the number) for marginal benefit over the simpler option below.</li>
-    <li><strong>One-wallet-one-vote after server-side holder verification</strong> — chosen. Simplest and safest. A future version may reconsider capped weighting, but only as an explicit governance-rules proposal, never as a default anyone backed into.</li>
+    <li><strong>Unlimited token-weighted voting on current balance</strong> — rejected, and still rejected. It would let one large holder trivially control every decision. A hard cap of 10 extra votes is what keeps the largest possible voice at 11× the smallest rather than unbounded.</li>
+    <li><strong>One free vote per verified wallet, with nothing purchasable</strong> — how governance launched, and the safest possible starting point.</li>
+    <li><strong>One free vote plus capped, priced additional votes</strong> — adopted 2026-07-28. It lets someone express strength of feeling and fund the reserves at the same time, without letting a balance alone decide an outcome.</li>
   </ol>
+  <div class="status-note">Anyone can take part meaningfully without spending anything. Buying weight is optional, capped, and visible: the <a href="/leaderboards/">participation board</a> shows how many proposals each voter took part in — never how anyone voted.</div>
 
   <h3>Snapshot rule (v1.1, 2026-07-12)</h3>
   <p>Eligibility is no longer purely "live at whatever moment you happen to check." Each proposal has a snapshot boundary (defaulting to when voting opens). The <em>first</em> successful eligibility check for a wallet on that proposal, at or after the boundary, is recorded immutably and reused for every later check on that same proposal-and-wallet pair — so a wallet cannot change its own recorded eligibility by acquiring or disposing of tokens after that first check.</p>
