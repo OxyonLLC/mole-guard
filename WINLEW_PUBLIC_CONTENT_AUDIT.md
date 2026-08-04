@@ -589,6 +589,55 @@ description. `REASON_COPY` covers all 11 `ELIGIBILITY_REASONS`.
 
 ---
 
+### 12. `/game-hub/` + `/gamehub/` + `/gaming-hub/` — duplicate routes RESOLVED
+
+Audited together because they are the same artifact. **`/mole-hub/` is confirmed
+canonical** and this closes the open question carried since the route inventory.
+
+All six files — three directories and three root `.html` twins — were
+**byte-identical JS redirect stubs** pointing at `/mole-hub/`. Nothing else lives
+in them; `/game-hub/` has no content of its own to audit. The substantive games
+content is `/mole-hub/` (26 MB), audited separately.
+
+Evidence for canonical status: `nav.js` links `/mole-hub/` in all 5 nav groups
+that reference games, and a repo-wide search found **zero** internal references
+to any of the three older names. They exist solely for old bookmarks and
+external posts — a legitimate reason to keep them, so none were removed.
+
+**Three problems, all fixed:**
+
+1. **Only `gaming-hub` had a server-side rule.** `.htaccess` redirected it, but
+   `/game-hub/` and `/gamehub/` redirected *purely in JavaScript* — slower, and
+   nothing at all without JS. Added matching rules so all three behave
+   identically and redirect before any HTML is served. The stubs remain as the
+   fallback for a host without `mod_rewrite`.
+2. **Nothing marked them `noindex`.** Three duplicate routes serving the same
+   destination, free to compete with `/mole-hub/` in search results. All six now
+   carry `<meta name="robots" content="noindex,follow">` — don't index the stub,
+   do follow it through to the real page, which is the correct directive for a
+   redirect stub and better here than a canonical tag.
+3. `gaming-hub.html` used CRLF while the other five used LF. Cosmetic only;
+   normalised so the six stay byte-identical, since they are maintained as one
+   thing and any drift between them is a bug.
+
+**Deliberately NOT changed — flagged for the owner.** Every redirect in
+`.htaccess` is a **302 (temporary)**, including permanently retired routes like
+`/treasury/` → `/transparency/`. For a permanent retirement, **301** is the
+correct status and is what consolidates search ranking onto the destination; a
+302 tells search engines to keep the old URL indexed. I did not change these:
+301s are cached hard by browsers and are painful to reverse, so it is the
+owner's call, not an audit fix.
+
+**Site-wide finding while here: there is no `sitemap.xml` and no `robots.txt`
+anywhere in `src/public/`.** Neither is required, but with 57 index pages and
+now-`noindex`ed duplicates, a sitemap is the normal way to tell search engines
+which routes are real. Logged for the final repo-wide pass.
+
+**Confidence: HIGH** — canonical status verified against `nav.js` and a
+repo-wide reference search, not inferred.
+
+---
+
 ## Items needing human confirmation
 
 1. ~~Original token supply unresolved~~ **RESOLVED 2026-08-03.** Original
@@ -617,3 +666,10 @@ description. `REASON_COPY` covers all 11 `ELIGIBILITY_REASONS`.
    the final repo-wide pass so it can be applied once, consistently.
 7. **500-Follower Giveaway follower count** (`src/mole/eventsData.js`) is a
    correctly-dated 2026-07-17 snapshot, now ~3 weeks stale. Owner-refreshable.
+8. **All `.htaccess` redirects are 302, including permanent retirements.**
+   `/treasury/` → `/transparency/` and the three hub aliases → `/mole-hub/` are
+   permanent, so **301** would be correct and would consolidate search ranking.
+   Not changed by the audit: 301s are cached hard by browsers and hard to undo,
+   so this is an owner decision.
+9. **No `sitemap.xml` and no `robots.txt` exist.** Optional, but standard for a
+   57-page site with retired duplicate routes.

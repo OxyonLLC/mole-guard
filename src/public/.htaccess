@@ -28,8 +28,21 @@ RewriteRule ^discord-bots(?:\.html)?$ /discord-bots/ [R=302,L,NC]
 
 RewriteCond %{THE_REQUEST} \s/+health(?:\.html)?[\s?] [NC]
 RewriteRule ^health(?:\.html)?$ /health/ [R=302,L,NC]
+# /mole-hub/ is the canonical games route. Three older names still exist as
+# static JS redirect stubs (game-hub, gamehub, gaming-hub — each as both a
+# directory and a root .html). Only gaming-hub had a server rule, so the other
+# two redirected purely in JavaScript. These make all three behave the same and
+# redirect before any HTML is served; the stubs stay as the fallback for a host
+# without mod_rewrite, and are marked noindex so they can't compete with
+# /mole-hub/ in search results.
 RewriteCond %{THE_REQUEST} \s/+gaming-hub(?:/|\.html)?[\s?] [NC]
 RewriteRule ^gaming-hub(?:\.html)?/?$ /mole-hub/ [R=302,L,NC]
+
+RewriteCond %{THE_REQUEST} \s/+game-hub(?:/|\.html)?[\s?] [NC]
+RewriteRule ^game-hub(?:\.html)?/?$ /mole-hub/ [R=302,L,NC]
+
+RewriteCond %{THE_REQUEST} \s/+gamehub(?:/|\.html)?[\s?] [NC]
+RewriteRule ^gamehub(?:\.html)?/?$ /mole-hub/ [R=302,L,NC]
 
 # The Treasury page was retired in favor of the Transparency Center — the
 # static redirect-stub file (src/public/treasury/index.html) was removed,

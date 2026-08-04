@@ -115,7 +115,8 @@ independent development, community participation, or alignment work — **never*
 ## Canonical routes — to be confirmed during the audit
 
 `/` landing · `/home/` hub · `/about/` · `/who-we-are/` · `/whitepaper/` ·
-`/burn/` · `/transparency/` · `/faucet/` · `/quiz/` · `/mole-hub/` (canonical
-games route — `/game-hub/`, `/gamehub/`, `/gaming-hub/` and their root `.html`
-twins still need classifying) · `/governance/` · `/modules/` · `/roadmap/` ·
+`/burn/` · `/transparency/` · `/faucet/` · `/quiz/` · `/mole-hub/` (**confirmed
+canonical** games route 2026-08-04 — `/game-hub/`, `/gamehub/`, `/gaming-hub/`
+and their root `.html` twins are all redirect stubs to it, now `noindex`; zero
+internal references point to them) · `/governance/` · `/modules/` · `/roadmap/` ·
 `/policies/` · `/policies/abuse/` · `/verify/` · `/app/` (mobile app home).
