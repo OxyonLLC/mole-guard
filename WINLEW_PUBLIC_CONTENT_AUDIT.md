@@ -468,6 +468,55 @@ rather than a correction, so it is left as a recommendation.
 
 **Confidence: HIGH.**
 
+### `/events/` — COMPLETED, no changes required
+
+**Checked:** `index.html`, `js/app.js`, the live `/api/events/status` feed, all
+four event groups, hardcoded dates, 17 internal links, and cross-consistency
+with the partner records.
+
+**No hardcoded user-facing dates.** The two `2026-07-1x` strings in the markup
+are **CSS comments** recording when a layout bug was found — not content. Every
+event comes from the API.
+
+Live feed at audit: **upcoming 2, live 0, completed 3, cancelled/postponed 0.**
+The two completed Raydium liquidity farms (2025-03-10, 2025-06-16) are correctly
+filed as *completed* rather than lingering as if current — which matters, since
+stale farm/liquidity references were one of the brief's specific concerns.
+
+**Partnership language cross-checked and correct.** The completed "2BRZ / 2
+Brotherz Community Partnership Announcement" describes a "community
+collaboration" and defers to "the linked partner record for the full
+evidence/claims boundary". The canonical record in `partnersData.js` backs that
+up precisely:
+
+```
+status: status-unconfirmed
+type:   community-partner
+claim:  "...announced publicly on X in April 2025. Public language at the
+         time described shared goals, mutual support, and community
+         alignment..."
+```
+
+It is labelled **unconfirmed**, typed as *community-partner* rather than
+"partner", and reports what the announcement said instead of asserting an
+agreement exists. Event page and partner data agree. This is the second-hardest
+item in the brief (after the XYO one) and it is handled correctly.
+
+17 internal links, 0 broken.
+
+**One item for the owner — disclosed, not wrong.** The upcoming "500-Follower
+Giveaway" description reads: *"As of this writing (2026-07-17), the account has
+66 followers — independently confirmed by fetching the account's live profile
+page."* That is the **correct** pattern per the brief: a snapshot that dates
+itself rather than posing as live. But it is now ~3 weeks old and the giveaway
+triggers at 500 followers, so the figure is worth refreshing in
+`src/mole/eventsData.js`. Not changed here — I cannot verify the current
+follower count from this environment, and replacing a dated, sourced figure with
+an unverified one would make it worse.
+
+**Confidence: HIGH** on everything checked; the follower figure is flagged as
+owner-refreshable rather than incorrect.
+
 ---
 
 ## Items needing human confirmation
