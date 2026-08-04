@@ -199,7 +199,7 @@
 <div class="box wlIn">
   <div class="wlEyebrow">Read first</div>
   <h2>Execution boundaries — read this first</h2>
-  <p class="disclaimer muted">A vote here is a structured expression of community preference. It does <strong>not</strong> itself move treasury funds, execute a token burn, or trigger any on-chain transaction. Every category is labeled with its <strong>governance mode</strong> (advisory / community-approved / maintainer-ratified / binding-within-defined-policy), and every sensitive action — burns, treasury allocation — remains a separately authorized, manually executed step after a passed vote, with public evidence recorded once it happens. See <a href="/governance/#rules">docs/governance-v1.md</a> for the full rules and <a href="/burn/">the Burn Center</a> for the same execution boundary already enforced there.</p>
+  <p class="disclaimer muted">A vote here is a structured expression of community preference. It does <strong>not</strong> itself move treasury funds, execute a token burn, or trigger any on-chain transaction. Every category is labeled with its <strong>governance mode</strong> (advisory / community-approved / maintainer-ratified / binding-within-defined-policy), and every sensitive action — burns, treasury allocation — remains a separately authorized, manually executed step after a passed vote, with public evidence recorded once it happens. See <a href="/governance/#rules">Rules &amp; documentation</a> below for the full rules and <a href="/burn/">the Burn Center</a> for the same execution boundary already enforced there.</p>
 </div>
 
 <div class="box wlIn">
@@ -307,6 +307,26 @@
   <div class="wlEyebrow">Scope</div>
   <h2>Categories</h2>
   <div class="catList" id="categoryList"></div>
+</div>
+
+<!-- Governance moved to Discord on 2026-07-31 (src/mole/commands.js) but no
+     page said so, leaving the full voting flow discoverable only by finding
+     the commands yourself. Same "Prefer Discord?" pattern /faucet/ uses. Every
+     command below is a real registered /mole subcommand — do not add one here
+     without checking it exists. -->
+<div class="box wlIn">
+  <div class="wlEyebrow">Prefer Discord?</div>
+  <h2>You can do all of this from Discord</h2>
+  <p class="muted">The same proposals, the same eligibility check, the same record — governance is not website-only:</p>
+  <ul>
+    <li><code>/mole proposals</code> — list proposals with live results</li>
+    <li><code>/mole vote</code> — cast or update your vote on an open proposal</li>
+    <li><code>/mole myvote</code> — privately check your current vote</li>
+    <li><code>/mole votes</code> — your Governance Vote Fund total and purchased vote weight</li>
+    <li><code>/mole propose</code> — submit a proposal for maintainer review</li>
+  </ul>
+  <p class="disclaimer muted">Voting from Discord is checked server-side exactly as it is here, and your individual choice stays private on both.</p>
+  <div class="ctaRow" style="margin-top:14px;"><a class="btn" href="/community/">Open Discord ↗</a></div>
 </div>
 
 <div class="box wlIn" id="rules">

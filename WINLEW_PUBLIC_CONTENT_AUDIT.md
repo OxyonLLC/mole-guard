@@ -638,6 +638,117 @@ repo-wide reference search, not inferred.
 
 ---
 
+### Skipped by owner decision: `/geoagora/`, `/geohackers/`
+
+Owner, 2026-08-04: these forward to **separate projects built on different
+dapps**. They are not WinLEW content and are out of scope for this audit. The
+July 2026 pre-launch lockdown pattern (`index.html` → `home.html` + redirect)
+still applies to them and is unchanged.
+
+---
+
+### 13. `/governance/` — 3 fixes, 1 serious finding for the owner
+
+`index.html`, `submit/index.html`, `proposal/index.html` + 3 JS files + 2 assets.
+**Zero broken internal links** (21 targets; both in-page anchors exist,
+`/linked-role/mole` is a real Express route at `web.js:2098`).
+
+This is the best-written content audited so far. The execution-boundary language
+is careful and repeated in every place it matters — a vote "does not itself move
+treasury funds, execute a token burn, or trigger any on-chain transaction",
+passed votes go to maintainer review, and the submit page states plainly that
+"submitting is not publishing". None of it overstates what governance does.
+
+**Every hardcoded number on the submit page verifies exactly:**
+
+| Page claim | Source | ✓ |
+|---|---|---|
+| 5 max open drafts | `MAX_OPEN_SUBMISSIONS_PER_USER = 5` | ✓ |
+| 24h duplicate-title window | `DUPLICATE_TITLE_WINDOW_MS = 24*60*60*1000` | ✓ |
+| 14 categories | `PROPOSAL_CATEGORIES` — exactly 14 keys | ✓ |
+| 4 governance modes | `GOVERNANCE_MODES` — exactly 4 keys | ✓ |
+
+Vote-privacy wording also verified against `docs/governance-v1.md`: individual
+choice is `private-until-never`, aggregates are public. The 5-voter seal recorded
+in project memory applies to the **governance leaderboard**
+(`GOVERNANCE_LEADERBOARD_MIN_VOTERS || 5`, `web.js:3995`), not proposal results,
+so the page's "only the aggregate result is ever shown publicly" is correct as
+written. That env var is already documented in the root `.env.example`.
+
+**Fix 1 — a link whose text disagreed with its destination.** The execution-
+boundaries paragraph read "See `docs/governance-v1.md` for the full rules" while
+its `href` was `/governance/#rules` — a same-page anchor. Relabelled to
+"Rules & documentation below", which is where it actually goes.
+
+**Fix 2/3 — governance was invisible on Discord.** `/mole proposals|vote|myvote|
+votes|propose` shipped 2026-07-31, but no governance page mentioned any of them:
+the entire Discord voting flow was discoverable only by finding the commands
+yourself. Added a "Prefer Discord?" section to `/governance/` listing all five
+(each verified against `src/mole/commands.js`), and a matching note on
+`/governance/submit/` for `/mole propose`, which lands in the same review queue.
+
+While adding those: `.actions` and `.fine` are **not defined** for these pages —
+they come from `mole-hub/css/styles.css`, which governance does not load (it
+loads `nav.css` + `premium.css` only). Used the pages' own `.ctaRow` /
+`.disclaimer` instead. Noted separately: `.ctaRow` is undefined in every
+stylesheet yet used on both pages already; harmless today because the inline
+`margin-top` does the visible work, but its `justify-content` does nothing on a
+non-flex block.
+
+#### 🔴 The serious one: public pages link into a PRIVATE GitHub repo
+
+`github.com/LewSales/mole-gaurd` is **private** (`gh repo view` →
+`"visibility":"PRIVATE"`), so every link to it **404s for every visitor**. The
+repo name's "gaurd" spelling is not a typo in the links — that genuinely is the
+repo name, so the URLs are right and the visibility is the problem.
+
+Worst case is here in `/governance/`: the **entire "Rules & documentation"
+section contains nothing but those two dead links**, and the execution-boundary
+paragraph points readers to it. A governance page whose credibility rests on
+published, checkable rules currently offers no way to read them.
+
+Full blast radius — **6 dead links across 5 pages in 3 folders**:
+
+| Page | Link | Repo |
+|---|---|---|
+| `governance/index.html:315` | `docs/governance-v1.md` | mole-gaurd (private) |
+| `governance/index.html:315` | `docs/governance-proposal-template.md` | mole-gaurd (private) |
+| `modules/index.html:200` | `docs/modules-system.md` | mole-gaurd (private) |
+| `modules/index.html:260` | `docs/modules-system.md` | mole-gaurd (private) |
+| `wallet/privacy/index.html:54` | `GeoWallet/issues` | GeoWallet (private) |
+| `wallet/support/index.html:47` | `GeoWallet/issues` | GeoWallet (private) |
+| `wallet/support/privacy.html:108` | `GeoWallet/issues` | GeoWallet (private) |
+
+(`who-we-are/index.html:296` → `LewSales/Discord-Bot` is **public** and fine.)
+
+The `wallet/support` ones are their own problem: a support page and a privacy
+policy both send users to a 404 to report issues, so the documented support
+channel does not exist for anyone outside the org.
+
+**Not fixed here, deliberately.** The correct fix is to publish the docs, and
+that is the owner's call — I will not create new public surface or delete an
+owner's intentional reference on my own judgement. Two facts to decide with:
+
+1. `docs/governance-v1.md` (167 lines) **reads as finished public policy** —
+   Purpose, Scope, Eligibility, Voting method, Vote privacy, Quorum, Execution
+   boundaries. It contains no secrets; the only three matches for
+   key/seed/password patterns are policy *statements about* private keys ("no
+   private key handling exists anywhere in Governance v1"). It is written to be
+   published.
+2. One thing to scrub first: line 119 refers to "the sprint report" and
+   "Remaining Gaps", pointing at an internal artifact that is not public.
+
+Options, cheapest first: serve the two docs from `src/public/governance/`; or
+revive the parked public-snapshot repo; or, if neither, remove the links rather
+than leave known-404s on a governance page. **I recommend the first** — it is
+self-contained, needs no repo restructuring, and puts the rules on the same
+origin as the page that cites them.
+
+**Confidence: HIGH** — repo visibility confirmed via `gh`, every number checked
+against source, every command checked against `commands.js`.
+
+---
+
 ## Items needing human confirmation
 
 1. ~~Original token supply unresolved~~ **RESOLVED 2026-08-03.** Original
@@ -673,3 +784,12 @@ repo-wide reference search, not inferred.
    so this is an owner decision.
 9. **No `sitemap.xml` and no `robots.txt` exist.** Optional, but standard for a
    57-page site with retired duplicate routes.
+10. 🔴 **6 links on 5 public pages point into PRIVATE GitHub repos and 404 for
+    every visitor** — `mole-gaurd` (governance rules ×2, modules-system ×2) and
+    `GeoWallet` (support/privacy issue links ×3). Highest impact: the
+    `/governance/` "Rules & documentation" section is *only* these links, and
+    `/wallet/support/` sends users to a nonexistent issue tracker. The
+    governance doc is publishable as-is apart from one internal "sprint report"
+    reference. Owner decision — see the `/governance/` entry for options.
+    **Note:** `/modules/` was audited earlier and I did not catch this then;
+    found only when `/governance/` prompted a check of repo visibility.
