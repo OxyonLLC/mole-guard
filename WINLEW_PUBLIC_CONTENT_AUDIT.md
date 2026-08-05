@@ -1121,6 +1121,114 @@ precisely why nothing was deleted.
 
 ---
 
+### 20. `/leaderboards/` — the full pass it was owed
+
+`index.html` (176 lines) + `js/app.js` (275). Supersedes the thin retroactive
+note in the 15–17 block. All internal links resolve, all five in-page anchors
+resolve, one `<h1>`, no `rel="canonical"` (the known site-wide gap, item 6).
+
+**The client is genuinely well built and needed no correction.** It escapes
+everything it renders, computes no rankings of its own, and every one of the six
+endpoints it calls exists in `web.js`. Field-by-field the response shapes match
+what it renders. Two things that looked like bugs and were not:
+
+- `/api/quiz/leaderboard/platform` spreads `...row` without adding `rank`, which
+  the client renders — but `rankUsersByPlatform()` already attaches
+  `rank: i + 1` (`platform-stats.js:115`). Correct.
+- The client renders `Math.round(e.accuracy * 100)`; `accuracyOf()` returns
+  `correct / total`, a 0–1 fraction. Correct.
+
+**The game list is right, and worth recording because it looks wrong.** The
+board offers five games; the Mole Hub has card art for seven. `KNOWN_GAME_KEYS`
+in `web.js` and `GAME_REWARD_SCALES` in `rewardRules.js` both contain exactly
+those same five. Tunnel Tap and Mole Market Rush have artwork but no reward
+scale, so they cannot pay out and correctly do not appear on a board that ranks
+by WinLEW earned.
+
+#### The hero claimed something three of its own boards contradict
+
+> "Every board below ranks players by WinLEW actually earned or claimed — not
+> raw score"
+
+Untrue for most of the page. **Quiz** ranks by platform points — and says so
+itself two cards down ("Ranked by platform points… separate from real payout
+totals"), directly contradicting the hero above it. **Governance** ranks by
+proposals voted. **Clout** ranks by WinLEW *contributed to* the reserves, which
+is the opposite direction of travel from earning. Only Gaming Hub and Faucet
+matched the claim.
+
+The same over-claim appeared twice more in the same card: the eyebrow read
+"Ranked by real earnings", and the `<h1>` subtitle named three of the five
+boards, omitting Clout and Governance despite both having their own sections.
+All three rewritten to state what each board actually sorts on.
+
+#### Accessibility: every inline link was the browser's default blue
+
+This page never declared a colour for `<a>`, so every inline link in the `.fine`
+footnotes — and the Solscan links in Clout's Evidence column — rendered at
+`rgb(0, 0, 238)` on a near-black card. **Measured 1.92:1**, against the 4.5:1
+WCAG AA needs for body text; it fails even the 3:1 large-text floor. Added
+`a{color:var(--brand)}` — **now 8.31:1**, above AAA. `.pill`, `.btn` and
+`.navBrand` set their own colour at higher specificity and were verified
+unaffected.
+
+**Swept the rest of the site for the same defect.** `/health/` (2 links) and
+`/policies/` (3) had it too and are fixed with the same rule. Every other page
+checked was already clean. Note `/health/` was audited at #14 and this was
+missed then — a rendered-contrast check is not something reading the CSS
+surfaces.
+
+#### Governance note now states the cap
+
+The vote-weight sentence here was already correct on 2026-08-04 — it is what
+exposed `/governance/` still publishing "one wallet, one vote" (fixed in
+`fd86521`). What it omitted was the ceiling, which is what makes the **Vote
+Weight** column above it safe to read: without it a visitor sees a number with
+no stated maximum. Now states one free vote plus up to 10 purchased at $1,
+capped at 11 — verified against `governancePricing.js` (`USD_PER_VOTE = 1`,
+`MAX_PURCHASED_VOTES_PER_PROPOSAL = 10`) and `governanceStore.js`
+(`MAX_TOTAL_WEIGHT = 1 + 10`).
+
+#### Verified, no change
+
+All five boards degrade to a plain "⚠️ Could not load…" with **zero page
+errors** when the API is unreachable — exercised directly, and currently the
+live behaviour (see the infrastructure note below). No overflow at 1440 or 390.
+
+> **False positive worth recording.** A local `python3 -m http.server` sweep
+> flagged 7 default-blue links on `/ecosystem/`. There is no
+> `/ecosystem/index.html` — those were the dev server's own **directory
+> listing**. Live, `/ecosystem/` returns **403**; listing is disabled at the
+> server. Nothing is exposed. Any local-server sweep of this site will
+> mis-report every folder that has no index page.
+
+**Confidence: HIGH** — endpoints and field shapes read from source, the game
+list cross-checked against two independent server-side constants, contrast
+measured before and after in a real render.
+
+---
+
+### 🔴 INFRASTRUCTURE — every API on the live site is down (2026-08-04)
+
+Not a folder finding, recorded here because it was discovered during this pass
+and affects the whole site.
+
+`https://winlew.co/verify/api-proxy.php?path=/api/...` returns **`ERR_NGROK_3200`
+— "The endpoint … .ngrok-free.dev is offline"** for *every* route tried:
+`price/status`, `health/status`, `burn/status`, `transparency/status`, and all
+five leaderboards. Static pages are unaffected — `/`, `/leaderboards/`,
+`/faucet/`, `/quiz/`, `/governance/`, `/burn/` all serve 200.
+
+So the site currently renders, but everything dynamic is dead: live price, burn
+totals, transparency figures, the health page itself, every leaderboard, faucet
+claims, quiz play, wallet connect and governance voting.
+
+The tunnel/runner on the serving machine needs restarting — `npm run status`
+and `npm run site:check` exist for exactly this, but must run **on that
+machine**. This is the same failure mode recorded on 2026-08-01.
+
+---
+
 ## Items needing human confirmation
 
 1. ~~Original token supply unresolved~~ **RESOLVED 2026-08-03.** Original
@@ -1202,3 +1310,11 @@ precisely why nothing was deleted.
     shown at 1374px), so every page's banner is soft on desktop. Fixing needs a
     re-export from the original artwork at ~1400px; it cannot be done by
     upscaling what is in the repo.
+15. **30+ pages carry hand-written `.navLinks` markup that never renders.**
+    `nav.js` calls `links.remove()` and rebuilds from config, so those 5–14
+    pills per page are dead — they appear only if `nav.js` fails to load, which
+    is also the only moment they could show a stale menu. Harmless today but a
+    maintenance trap: editing nav there has no effect. `/home/`'s was emptied
+    during that folder's audit because its 16-pill list was badly out of date;
+    the rest are left alone rather than churning 30 files. Owner decision
+    whether to sweep.

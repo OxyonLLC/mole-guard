@@ -12,6 +12,13 @@
     :root{--bg:#130b08;--bg2:#24150d;--panel:rgba(255,255,255,.05);--line:rgba(255,255,255,.12);--text:#f6efe8;--muted:rgba(246,239,232,.85);--brand:#d6a866;--shadow:0 28px 80px rgba(0,0,0,.42);--radius:24px}
     *{box-sizing:border-box}
     body{margin:0;font-family:ui-sans-serif,system-ui,-apple-system,Segoe UI,Roboto,Helvetica,Arial;color:var(--text);background:radial-gradient(1000px 620px at 10% 0%, rgba(214,168,102,.10), transparent 60%), linear-gradient(180deg, var(--bg) 0%, var(--bg2) 52%, #130b08 100%)}
+    /* This page never set a colour for <a>, so every inline link in the .fine
+       footnotes and in Clout's Solscan column rendered as the browser default
+       rgb(0,0,238) on a near-black card — measured at 1.92:1, well under the
+       4.5:1 WCAG AA needs for body text. .pill/.btn/.navBrand all set their own
+       colour with higher specificity, so they are unaffected. */
+    a{color:var(--brand)}
+    a:hover{color:#f0c989}
     .wrap{max-width:1080px;margin:0 auto;padding:22px}
     .nav{position:sticky;top:0;background:rgba(19,11,8,.86);backdrop-filter:blur(10px);border-bottom:1px solid rgba(255,255,255,.08)}
     .navInner{max-width:2000px;margin:0 auto;padding:14px 32px;display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
@@ -70,11 +77,26 @@
   </div>
   <div class="wrap">
     <section class="card wlGlow" style="margin-bottom:16px;">
-      <div class="wlEyebrow">Ranked by real earnings</div>
-      <h1>Leaderboards<br><span class="wlHeroTitleAccent">Quiz. Faucet. The Gaming Hub.</span></h1>
+      <!-- Eyebrow was "Ranked by real earnings" and the subtitle named three of
+           the five boards. Both were the same over-claim as the paragraph
+           below: Quiz ranks on points and Governance on participation, neither
+           of which is earnings, and Clout and Governance were missing from the
+           list entirely despite having their own sections. -->
+      <div class="wlEyebrow">Five boards · each says what it ranks on</div>
+      <h1>Leaderboards<br><span class="wlHeroTitleAccent">Games. Quiz. Faucet. Clout. Governance.</span></h1>
+      <!-- This said "Every board below ranks players by WinLEW actually earned
+           or claimed — not raw score". That was true of three boards and wrong
+           about two, and the Quiz card two sections down said the opposite of it
+           in its own subtitle ("Ranked by platform points... separate from real
+           payout totals"). Governance ranks by proposals voted, and Clout ranks
+           by WinLEW sent TO the reserves — the opposite direction from earning.
+           Replaced with what each board actually sorts on. -->
       <p class="muted">
-        Every board below ranks players by WinLEW actually earned or claimed — not raw score — plus a second
-        signal (top level, top score, or claim count) so a handful of grinders can't flood everyone else out.
+        Boards rank on different things, so each one says which. The Gaming Hub and Faucet rank by WinLEW
+        actually earned or claimed; Clout ranks by WinLEW contributed to the reserves; Quiz ranks by platform
+        points; Governance ranks by how many proposals someone voted on. Where WinLEW is the measure it is
+        real payout, never raw score, and each board adds a second signal — top level, top score or claim
+        count — so a handful of grinders can't flood everyone else out.
         Discord and Web are tracked separately wherever both exist.
       </p>
       <div class="wlChipRow">
@@ -162,10 +184,18 @@
         <div><span class="sectionIcon">🗳️</span> <h2 style="display:inline;">Governance</h2><div class="muted" style="font-size:13px;">Ranked by participation — how many proposals you've voted on.</div></div>
       </div>
       <div class="board"><div id="governanceTableWrap"><p class="muted">Loading…</p></div></div>
+      <!-- The vote-weight sentence here was already correct on 2026-08-04 — it
+           is what exposed /governance/ still publishing "one wallet, one vote"
+           (fixed in fd86521). What it did not say is the cap, which is the part
+           that makes the "Vote Weight" column above safe to read: without it a
+           visitor sees a number with no stated ceiling. Cap added, sourced from
+           /governance/rules/. -->
       <p class="fine">
         <strong>How anyone voted is never shown here, or anywhere else.</strong> This board counts participation only —
-        which proposals someone took part in, never their choice. Every verified holder gets one free vote per proposal;
-        extra weight comes from the <a href="/contribute/?cause=governance">Governance Vote Fund</a>. See <a href="/governance/">/governance/</a>.
+        which proposals someone took part in, never their choice. Every verified holder gets one free vote per proposal,
+        and can add up to 10 more at $1 each through the <a href="/contribute/?cause=governance">Governance Vote Fund</a> —
+        so the Vote Weight column is capped at 11 per proposal and no balance alone can decide an outcome.
+        See <a href="/governance/rules/">the full rules</a> or <a href="/governance/">/governance/</a>.
       </p>
     </section>
   </div>
