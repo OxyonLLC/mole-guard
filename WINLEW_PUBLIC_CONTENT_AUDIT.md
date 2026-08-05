@@ -1726,6 +1726,61 @@ on-chain, every evidence link followed.
 
 ---
 
+### 27. `/policies/` — an enforcement page whose every claim checks out in code
+
+Two pages: `index.html` (the 12-document hub, 6 product cards) and
+`abuse/index.html`. All 24 internal links resolve, no overflow at 1440 or 390,
+no broken images, no console errors.
+
+The hub is accurate: the site plus **five** Discord bots each publish Terms and
+Privacy, all 12 documents are linked, and the count matches the five bot records
+elsewhere in the repo.
+
+#### `/policies/abuse/` — checked line by line against the faucet code
+
+This page documents how faucet abuse is detected and enforced. It makes specific,
+falsifiable claims, so each was checked against source rather than read
+approvingly. **Every one holds:**
+
+| the page says | source |
+|---|---|
+| "Verification is asked for after 10 lifetime claims" | `config.js:74` — `FAUCET_VERIFY_AFTER_CLAIMS ?? 10` |
+| counts are "the higher of the two", never summed | `eligibility.js:162`, with the reasoning spelled out |
+| "Every detection tool is advisory — none of them can ban anyone" | the **only** call to `banWallet()` is inside the `!faucetban` handler |
+| "A person… makes the call, and their name is on it" | `banWallet(..., { bannedBy: message.author.tag })` |
+| "Every action is reversible" | `!faucetunban` exists and is mod-gated |
+| detection is advisory-only | eligibility returns *reasons* (`wallet_banned`, `linked_to_banned`, `verification_required`) — it never bans |
+
+`!faucetban` is gated to an explicit `MOD_ID_LIST` allow-list and supports
+`--review`, which records a wallet **without** refusing its claims.
+
+**What makes this page unusual is what it refuses to claim.** Each of the three
+detection signals is given a "Can show / Cannot show" pair, and the claim-count
+signal's own entry reads *"Cannot show: anything at all about abuse. A loyal
+daily user is the top of this list, which is why crossing it asks you to verify
+rather than accusing you of something."* It also states plainly that claiming
+often is not abuse, and having friends who also claim is not abuse. That is a
+project documenting the limits of its own enforcement tooling, and it is the
+right standard. No changes.
+
+#### One fix, and a gap in my own earlier method
+
+`/policies/abuse/` had **7 links at the browser-default `rgb(0,0,238)`** — the
+same missing-`a{color}` defect fixed at #20 on `/leaderboards/`, `/health/` and
+`/policies/`. It was missed then because **that sweep enumerated top-level
+folders and never descended into subdirectories.**
+
+Fixed here, and the sweep was redone properly: **all 56 pages including every
+nested one** now render zero default-blue links. Recording the method error
+because it would otherwise recur — a page-level check on this site has to walk
+the tree, not the first level.
+
+**Confidence: HIGH** — enforcement claims traced to specific lines, the absence
+of any automatic ban path confirmed by searching every caller of `banWallet()`,
+contrast re-verified across the full page tree.
+
+---
+
 ## Items needing human confirmation
 
 1. ~~Original token supply unresolved~~ **RESOLVED 2026-08-03.** Original
