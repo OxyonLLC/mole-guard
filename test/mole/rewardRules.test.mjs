@@ -5,7 +5,7 @@
 // actually enforces the caps.
 import { test, describe } from "node:test";
 import assert from "node:assert/strict";
-import { validateRewardClaim, getRewardRulesConfig, resolveRewardMode } from "../../src/mole/rewardRules.js";
+import { validateRewardClaim, getRewardRulesConfig, resolveRewardMode, GAME_REWARD_SCALES } from "../../src/mole/rewardRules.js";
 
 // An env with NOTHING set — proves the *default* is safe, since production
 // relies on the default when the var is absent or typo'd.
@@ -45,7 +45,11 @@ describe("rewardRules: resolveRewardMode shadow guard", () => {
 
 describe("rewardRules: payout injection is always closed", () => {
   test("a client payout wildly higher than base*mult is recomputed, never trusted", () => {
-    // diglew scale 0.08 in GAME_REWARD_SCALES; base 100 * 0.08 = 8, *1 = 8.
+    // diglew's scale is 0.75, so base 100 * 0.75 * 1 = 75 is what gets banked.
+    // (This comment previously said "diglew scale 0.08 ... = 8" — 0.08 is
+    // grubdrop's scale, not diglew's. The assertion below is `< 100`, so the
+    // test passed either way, but anyone tightening it to the documented 8
+    // would have been chasing a phantom.)
     const v = validateRewardClaim(
       { game: "diglew", baseReward: 100, multiplier: 1, payout: 9_999_999 },
       DEFAULT_CFG,
@@ -113,3 +117,37 @@ describe("rewardRules: clamp mode enforces the caps (the fix)", () => {
 });
 
 function round2(n) { return Math.round((n + Number.EPSILON) * 100) / 100; }
+
+// Added 2026-08-05 during the /mole-hub/ folder audit. GAME_REWARD_SCALES is
+// declared TWICE — once here in rewardRules.js (the server, which decides what
+// actually gets banked) and once in src/public/mole-hub/js/app.js (the browser,
+// which decides the number the player is shown). Nothing tied them together, so
+// editing one silently desynced the other: every claim would then arrive with a
+// payout the server disagrees with, get flagged `payout_mismatch` and clamped,
+// and players would see a number they never receive.
+//
+// Parsed rather than imported because app.js is a browser script, not a module.
+describe("rewardRules: the client's copy of GAME_REWARD_SCALES cannot drift", () => {
+  test("mole-hub/js/app.js declares exactly the same scales as the server", async () => {
+    const { readFileSync } = await import("node:fs");
+    const { fileURLToPath } = await import("node:url");
+    const { dirname, join } = await import("node:path");
+    const here = dirname(fileURLToPath(import.meta.url));
+    const appJs = readFileSync(join(here, "../../src/public/mole-hub/js/app.js"), "utf8");
+
+    const block = appJs.match(/GAME_REWARD_SCALES\s*=\s*Object\.freeze\(\{([^}]*)\}\)/);
+    assert.ok(block, "could not find GAME_REWARD_SCALES in mole-hub/js/app.js");
+
+    const clientScales = {};
+    for (const [, key, value] of block[1].matchAll(/(\w+)\s*:\s*([0-9.]+)/g)) {
+      clientScales[key] = Number(value);
+    }
+
+    assert.deepEqual(
+      clientScales,
+      { ...GAME_REWARD_SCALES },
+      "mole-hub/js/app.js and src/mole/rewardRules.js disagree about GAME_REWARD_SCALES — " +
+        "update BOTH, or players will be shown payouts the server will not bank",
+    );
+  });
+});

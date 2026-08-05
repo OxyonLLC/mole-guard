@@ -57,11 +57,15 @@ const catalogGames = [
     platform: 'mobile',
     subtitle: 'Mobile / Tap Runner',
     description: 'Glide through connected cave routes, dodge solid dirt and protruding hazards, snag golden worms, and reach the beacon reward box.',
-    stats: [['Difficulty', '1/5'], ['Time', '30 sec'], ['Payout', '8–35 LEW']],
+    // Payout floor was 8, but a round-1 clear with no checkpoints, no distance
+    // and the 0.5x reward box pays (18 + 1*5) * 0.60 * 0.5 = 6.9 LEW. The "+"
+    // marks the ceiling as open: config.baseReward grows 5 per round, so high
+    // rounds pay well above 35. Verified against root-glide.js 2026-08-05.
+    stats: [['Difficulty', '1/5'], ['Time', '30 sec'], ['Payout', '7–35+ LEW']],
     tags: ['mobile', 'new', 'popular', 'live'],
     status: 'live',
     featuredOrder: 1,
-    thumb: './assets/rootglide-card.png',
+    thumb: './assets/rootglide-card-600.jpg',
     badge: 'NEW',
     pill: 'Touch-first',
     shareText: 'Root Glide is the WinLEW touch-first tunnel runner built for fast mobile retries.',
@@ -74,11 +78,14 @@ const catalogGames = [
     platform: 'mobile',
     subtitle: 'Mobile / Arcade Shooter',
     description: 'Pilot Lew’s drill-ship through waves, blast raiders, dodge hazards, collect shards and power cores, and break boss rounds.',
-    stats: [['Difficulty', '2/5'], ['Time', '40 sec'], ['Payout', '20–90 LEW']],
+    // Floor was 20; a wave-1 washout with the 0.5x box pays
+    // (35 + 1*15) * 0.35 * 0.5 = 8.75 LEW. Ceiling is open — base grows 15 per
+    // round plus wave/shard/kill bonuses. Verified against burrow-blaster.js.
+    stats: [['Difficulty', '2/5'], ['Time', '40 sec'], ['Payout', '9–90+ LEW']],
     tags: ['mobile', 'new', 'popular', 'live'],
     status: 'live',
     featuredOrder: 2,
-    thumb: './assets/burrowblaster-card.png',
+    thumb: './assets/burrowblaster-card-600.jpg',
     badge: 'NEW',
     pill: 'Featured mobile',
     shareText: 'Burrow Blaster is the WinLEW mole-themed arcade shooter built for mobile-first sessions.',
@@ -95,7 +102,7 @@ const catalogGames = [
     tags: ['web', 'popular', 'live'],
     status: 'live',
     featuredOrder: 3,
-    thumb: './assets/pacmole-card.png',
+    thumb: './assets/pacmole-card-600.jpg',
     pill: 'Arcade maze',
     shareText: 'Pac-Mole is the WinLEW maze chase with flow-loop layouts, filled path tiles, rotating beetle dens, smarter beetle pressure, and Burrow shortcuts.',
     primary: false,
@@ -107,11 +114,15 @@ const catalogGames = [
     platform: 'web',
     subtitle: 'Web / 3-Road Runner',
     description: 'Switch roads through balanced tunnel gates, chase top-road treasure, grab blue dash charges, smash cracked rocks, and reach checkpoint reward boxes.',
-    stats: [['Difficulty', '2/5'], ['Time', '45 sec'], ['Payout', '2–30 LEW']],
+    // Floor was 2; a stage-1 checkpoint with nothing collected and the 0.5x box
+    // pays 2 * 1 * 1 * 0.75 * 0.5 = 0.75 LEW (effects.rewardScale bottoms out
+    // at 1, gradeBonus at 1). Ceiling is open — worm/gem/coin/distance bonuses
+    // keep accruing. Verified against diglew.js 2026-08-05.
+    stats: [['Difficulty', '2/5'], ['Time', '45 sec'], ['Payout', '1–30+ LEW']],
     tags: ['web', 'popular', 'live'],
     status: 'live',
     featuredOrder: 4,
-    thumb: './assets/diglew-card.png',
+    thumb: './assets/diglew-card-600.jpg',
     pill: 'Longer run',
     shareText: 'DigLEW is the WinLEW 3-road runner where road choices, blue charges, cracked-rock dashes, and checkpoint rewards drive the run.',
     primary: true,
@@ -127,7 +138,7 @@ const catalogGames = [
     tags: ['mobile', 'planned'],
     status: 'planned',
     featuredOrder: 5,
-    thumb: './assets/tunneltap-card.png',
+    thumb: './assets/tunneltap-card-600.jpg',
     badge: 'SOON',
     pill: 'Prototype',
     shareText: 'Tunnel Tap is a planned WinLEW mobile survival lane concept.',
@@ -148,7 +159,7 @@ const catalogGames = [
     // hand-drawn SVG-rendered thumbnail) — the filename itself never
     // changes, so a browser that already cached the old art would
     // otherwise keep serving it indefinitely after this update.
-    thumb: './assets/grubdrop-card.png?v=2026-07-25-realart',
+    thumb: './assets/grubdrop-card-600.jpg',
     badge: 'NEW',
     pill: 'Puzzle lane',
     shareText: 'Grub Drop is the WinLEW mole-themed tap puzzle — pop grub clumps, chain combos, and bank a reward box.',
@@ -247,7 +258,10 @@ function catalogCardTemplate(game) {
       data-featured-order="${escapeHtml(String(game.featuredOrder))}">
       <div class="catalog-thumb-wrap">
         ${flag}
-        <img class="catalog-thumb" src="${escapeHtml(game.thumb)}" alt="${escapeHtml(game.title)}" />
+        <picture>
+          <source srcset="${escapeHtml(game.thumb.replace(/\.jpg$/, '.webp'))}" type="image/webp" />
+          <img class="catalog-thumb" src="${escapeHtml(game.thumb)}" alt="${escapeHtml(game.title)}" width="600" height="338" loading="lazy" />
+        </picture>
         <div class="catalog-thumb-sheen" aria-hidden="true"></div>
       </div>
       <div class="catalog-body">
@@ -1053,7 +1067,7 @@ const gameLaunchCopy = {
     eyebrow: 'Web / 3-road runner',
     title: 'DigLEW',
     desc: 'Read the road, switch lanes, grab blue dash charges, smash cracked-rock gates, chase top-road treasure, and reach the checkpoint reward box. Clean runs now earn extra polish bonuses.',
-    image: './assets/diglew-card.png',
+    image: './assets/diglew-card-600.jpg',
     tips: [
       '⬆️⬇️ Move up/down between three roads — mobile can swipe or use buttons',
       '🟡 Risk Road pays best, but mines and squeeze gates punish greed',
@@ -1070,7 +1084,7 @@ const gameLaunchCopy = {
     eyebrow: 'Mobile / Arcade maze',
     title: 'Pac-Mole',
     desc: 'Pac-Mole now uses flow-loop maze layouts: fewer dead ends, less repeated border-rim pathing, stronger enemy routes, rotating 2x2 beetle dens, and useful Burrow shortcuts.',
-    image: './assets/pacmole-card.png',
+    image: './assets/pacmole-card-600.jpg',
     tips: [
       '🕹️ Move with Arrow keys / WASD — clear every golden worm and glow-globe',
       '🧭 Levels rotate between classic, chamber, ring, switchback, and split-route layouts',
@@ -1086,7 +1100,7 @@ const gameLaunchCopy = {
     eyebrow: 'Mobile / Tap survival',
     title: 'Root Glide',
     desc: 'Guide Lew through a connected cave route toward the beacon. Brown dirt and solid columns are danger, while the open blue tunnel is the safe route. Protruding gear and roots shrink the opening as rounds get harder.',
-    image: './assets/rootglide-card.png',
+    image: './assets/rootglide-card-600.jpg',
     tips: [
       '👆 Tap, click, or press SPACE to hop — holding nothing lets Lew glide forward automatically',
       '🌌 Stay in the open blue tunnel; brown dirt, solid columns, boots, shovels, rocks, roots, and thorn bursts cost a heart',
@@ -1100,7 +1114,7 @@ const gameLaunchCopy = {
     eyebrow: 'Mobile / Arcade blaster',
     title: 'Burrow Blaster',
     desc: 'Pilot Lew’s drill-ship through wave-based tunnel combat. Auto-fire clears raiders while you dodge hazards, collect shards, grab special cores, and break boss waves for bigger payouts.',
-    image: './assets/burrowblaster-card.png',
+    image: './assets/burrowblaster-card-600.jpg',
     tips: [
       '🚀 Drag on touch, move with keyboard, or hover/steer on desktop while the drill-ship auto-fires',
       '👾 Raider types include scouts, tanks, splitters, chargers, carriers, and boss guardians',
@@ -1114,7 +1128,7 @@ const gameLaunchCopy = {
     eyebrow: 'Mobile / Puzzle Tap',
     title: 'Grub Drop',
     desc: 'A mole-themed tap puzzle. Tap any clump of matching grubs to pop them, watch the rest tumble down, and chain fast clears for combo multipliers. Quick thumb-friendly sessions that pay out a reward box at the end.',
-    image: './assets/grubdrop-card.png?v=2026-07-19-rebrand2',
+    image: './assets/grubdrop-card-600.jpg',
     tips: [
       '👆 Tap a group of 2 or more touching same-colored grubs to pop the whole clump',
       '🧩 Bigger clumps score way more — hold out for 4, 5, 6+ matching grubs',

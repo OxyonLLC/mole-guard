@@ -1491,6 +1491,116 @@ pages re-rendered.
 
 ---
 
+### 24. `/mole-hub/` — 10 MB to draw six 252px thumbnails, and payout floors below what's advertised
+
+The biggest folder: **26 MB**, ~12,700 lines of game code across 5 games, 59
+markdown docs, 19 PNGs. Every game launches clean at 1440 and 390 with zero
+console errors, and the arcade's own `.htaccess` sets a genuinely tight CSP
+(`object-src 'none'`, `script-src-attr 'none'`, an explicit origin allow-list).
+
+#### The advertised payout ranges — two exactly right, three understating the floor
+
+The catalog cards advertise a WinLEW range per game. These are claims about real
+money, so each was derived from source rather than trusted:
+`payout = rawBase × GAME_REWARD_SCALES[game] × rewardBox(0.5–2×)`.
+
+| game | card said | derived worst case | verdict |
+|---|---|---|---|
+| Pac-Mole | 10–420 | `100×0.20×0.5` = **10** … `1050×0.20×2` = **420** | **exact, both ends** |
+| Grub Drop | 2–160 | `60×0.08×0.5` = **2.4** … `1000×0.08×2` = **160** | **exact** |
+| Root Glide | 8–35 | `(18+5)×0.60×0.5` = **6.9** | floor too high |
+| Burrow Blaster | 20–90 | `(35+15)×0.35×0.5` = **8.75** | floor too high |
+| DigLEW | 2–30 | `2×0.75×0.5` = **0.75** | floor too high |
+
+Pac-Mole and Grub Drop match to the decimal, which shows these *were* derived
+carefully — so the other three are drift, not guesswork. The problem is
+directional: a player who has a bad run gets **less than the minimum they were
+shown**. DigLEW's real floor is under a third of its advertised one.
+
+Corrected to the true worst case (`7–35+`, `9–90+`, `1–30+`). The `+` is
+deliberate: Root Glide's base grows 5/round, Burrow Blaster's 15/round, and
+DigLEW's bonuses keep accruing, so those ceilings are open-ended and the old
+two-number range understated the top as well. Pac-Mole (hard cap at level 20)
+and Grub Drop (raw clamped to 1000) keep their exact ranges.
+
+#### `GAME_REWARD_SCALES` was declared twice with nothing keeping them in sync
+
+The same economic constant lives in **`src/mole/rewardRules.js`** (the server,
+which decides what is banked) and **`src/public/mole-hub/js/app.js`** (the
+browser, which decides the number the player is shown). They agreed — but
+nothing asserted it.
+
+Had one drifted, every claim would arrive with a payout the server disagrees
+with, get flagged `payout_mismatch`, be clamped, and players would see a number
+they never receive. Added a test that parses the client file and asserts the
+scales match, **verified to actually fail** by temporarily changing diglew
+`0.75 → 0.99` (test failed; restored, passed).
+
+**Also corrected a misleading comment in the payout-injection test.** It read
+*"diglew scale 0.08 in GAME_REWARD_SCALES; base 100 * 0.08 = 8"*. DigLEW's scale
+is **0.75** — `0.08` is Grub Drop's. The claim actually banks **75**, not 8. The
+assertion is `< 100` so the test passed either way, but anyone tightening it to
+the documented 8 would have been chasing a phantom in a security-relevant test.
+
+#### 10.43 MB → 1.26 MB on the arcade's front page
+
+Measured on first load of `/mole-hub/`: **10.43 MB of images**, because the six
+catalog thumbnails are 1672px PNGs (1.6–3.2 MB each) **rendered at 252px** —
+6.6× oversized. Same pattern as `/images/` and `/merch/`, but on the highest-
+traffic page in the folder.
+
+Generated 600px WebP + JPEG derivatives (22–56 KB each), emitted through
+`<picture>`, and repointed both the catalog and the game-launch modal. Verified
+visually identical at the real 252px catalog size. **First-load image weight is
+now 1.26 MB — an 8.3× reduction**, with all six cards rendering and all five
+games launching.
+
+`favicon.ico` is **byte-identical in three places** (`/`, `/images/`,
+`/mole-hub/`) at 712 KB each — 2.1 MB of the same file, and mole-hub's own copy
+is never used: its HTML points at `/images/favicon.ico`. Register item 13 already
+covers the size; the duplication is added there.
+
+#### 59 internal dev docs are publicly downloadable — untidy, not a breach
+
+`/mole-hub/docs/` holds 58 development specs (build orders, hotfix plans,
+release candidates, fairness audits) plus `ROADMAP.md`. Directory listing is
+**403**, but **every file returns 200 at its exact URL** — confirmed live.
+
+**Deliberately not characterised as a security issue,** unlike the access log at
+the top of this document. Checked and found **no credentials, no API keys, no
+local filesystem paths, no "internal only" markers**; 232 KB total. And the
+mechanics they describe are already readable in the 12,700 lines of unminified
+game JS served to every player, so they leak nothing the source doesn't. It is
+internal development chatter published unintentionally on a production site —
+an owner decision, added as register item 19.
+
+#### Dead code, confirmed and larger than previously recorded
+
+**12 of 19 JS files are never loaded** by `index.html`: `legacy-app.js` (1,637
+lines), all 6 of `js/core/`, all 3 of `js/gateway/`, and 2 framework files —
+80 KB. The earlier note (`legacy-app.js` and `js/gateway/` are dead) was right
+but understated. `js/gateway/catalog-data.js` still points at the full-size card
+PNGs, which is harmless precisely because nothing loads it. Flagged, not deleted,
+consistent with `/assets/`.
+
+**Verified and left alone:** the CSP allows `cdn.jsdelivr.net` for scripts, and
+that allowance is used — `discord-activity.js` imports the Discord Embedded App
+SDK from it. It is **properly gated**: the import only runs after the server
+confirms Activity is enabled and returns a client id, so an ordinary web visitor
+never fetches third-party code.
+
+> **A finding I withdrew.** A launch-modal sweep showed Grub Drop displaying
+> DigLEW's thumbnail. Re-tested in isolation and it is correct — the previous
+> game's modal was still open and swallowing the click. A test artifact, not a
+> bug.
+
+**Confidence: HIGH** — payout ranges computed from the actual claim-site
+expressions in each game file, the drift test proven to fail on drift, page
+weight measured by intercepting real responses before and after, all five games
+launch-tested at two viewports.
+
+---
+
 ## Items needing human confirmation
 
 1. ~~Original token supply unresolved~~ **RESOLVED 2026-08-03.** Original
@@ -1572,8 +1682,11 @@ pages re-rendered.
 12. **Two files carry literal ChatGPT export filenames** and are publicly
     reachable by exact URL (3.7 MB together). Rename, remove, or leave — but
     worth a deliberate choice rather than an accident.
-13. **`favicon.ico` is 712 KB.** Functional, but ~50-100× a normal favicon, and
-    it is requested by every browser on every page.
+13. **`favicon.ico` is 712 KB, and exists in three byte-identical copies**
+    (`/favicon.ico`, `/images/favicon.ico`, `/mole-hub/favicon.ico` — 2.1 MB of
+    the same file). Functional, but ~50-100× a normal favicon, and it is
+    requested by every browser on every page. `/mole-hub/favicon.ico` is not
+    even referenced — that page's HTML points at `/images/favicon.ico`.
 14. **The 22 `page-headers/*.png` render at 2.7× their native width** (~503px
     shown at 1374px), so every page's banner is soft on desktop. Fixing needs a
     re-export from the original artwork at ~1400px; it cannot be done by
@@ -1607,3 +1720,12 @@ pages re-rendered.
     or at least before volume makes manual checking impractical. **Not urgent
     today:** `PAYPAL_CLIENT_ID` is blank, so the buttons are inert and nothing
     can be bought yet.
+19. **59 internal development docs are publicly downloadable** under
+    `/mole-hub/docs/` (58 specs + `ROADMAP.md`, 232 KB). Directory listing is
+    403 but every file returns 200 at its exact URL. **Not a breach** — checked
+    for credentials, keys, local paths and "internal only" markers, found none,
+    and the mechanics they describe are already readable in the unminified game
+    JS every player downloads. It is internal build chatter ("STEP3A FREEZE
+    FOCUS HOTFIX", build orders, release candidates) published unintentionally
+    on a production site. Options: gitignore and stop uploading them, move them
+    to the repo's own `docs/`, or leave them. Owner decision.
