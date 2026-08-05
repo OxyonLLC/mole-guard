@@ -404,6 +404,9 @@
       icon: { type: 'image', src: '/images/page-icons/modules.png', alt: 'WinLEW modules icon' },
     },
     {
+      // Matching is exact (see the /policies/ note above), so /modules/system/
+      // has to be listed here or it falls back to PAGE_CONFIGS[0] and renders
+      // the wrong nav entirely.
       match: [
         '/modules/games-trivia.html',
         '/modules/core-infrastructure.html',
@@ -411,6 +414,7 @@
         '/modules/proof-of-value-engine.html',
         '/modules/quests-progression.html',
         '/modules/utility-expansion.html',
+        '/modules/system/',
       ],
       nav: NAV_SETS.modules,
       active: 'modules',

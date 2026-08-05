@@ -197,7 +197,11 @@
     </div>
     <div class="ctaRow" style="justify-content:flex-start;margin-top:16px;">
       <a class="btn primary" href="#sections">Browse Modules ↓</a>
-      <a class="btn" href="https://github.com/LewSales/mole-gaurd/blob/main/docs/modules-system.md" target="_blank" rel="noreferrer">Read the Docs ↗</a>
+      <!-- Pointed at github.com/LewSales/mole-gaurd, which is PRIVATE — verified
+           404 for any logged-out visitor, so "Read the Docs" was a dead end for
+           everyone who wasn't the owner. Same fix the owner chose for the
+           governance docs: serve it on-site at /modules/system/. -->
+      <a class="btn" href="/modules/system/">Read the Docs →</a>
     </div>
   </div>
   <div class="wlHeroSide">
@@ -257,7 +261,11 @@
 
 <footer>
   <a href="/">← Back to WinLEW</a> · <a href="/governance/">Governance</a> · <a href="/burn/">Burn Center</a> · <a href="/transparency/">Transparency Center</a>
-  <div style="margin-top:8px;">Canonical registry: <code>src/mole/modulesData.js</code> · <a href="https://github.com/LewSales/mole-gaurd/blob/main/docs/modules-system.md" target="_blank" rel="noreferrer">docs/modules-system.md ↗</a></div>
+  <!-- Second dead private-repo link, same as the CTA above. Also dropped the
+       bare "src/mole/modulesData.js" path: naming a file a visitor cannot open
+       reads as evidence while proving nothing — the published page explains the
+       same guarantees in terms anyone can check. -->
+  <div style="margin-top:8px;"><a href="/modules/system/">How module status works — the rules behind these labels →</a></div>
 </footer>
 </div>
 

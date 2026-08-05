@@ -96,3 +96,38 @@ If a Product Lead / accepted decision formally removes something from WinLEW's s
 
 - Status, progress, route, roadmap mapping, and last-verified date — these belong to the registry only. If you find yourself editing the same status string in a second HTML file, stop and fix the registry (and that page's fetch/render logic) instead.
 - Detail pages (the individual `/modules/*.html` explainer pages) may freely own their own longer prose, screenshots, and narrative — that content has no equivalent in the registry and isn't duplicated anywhere.
+
+### ⚠️ Known gap — the detail pages currently break the rule above (audited 2026-08-04)
+
+All six `/modules/*.html` detail pages **hardcode their own status badge** and
+none of them fetches `/api/modules/status`. Only `/modules/index.html` renders
+from the registry. So the rule directly above is stated but not enforced, and
+`validate-modules.js` cannot catch a violation — it validates the registry, and
+never reads the detail pages' HTML.
+
+Checked at audit time, they all still agree with the registry:
+
+| page | badge says | registry says |
+|---|---|---|
+| `core-infrastructure` | `ONLINE` | `live` (100) |
+| `proof-of-value-engine` | `LIVE` | `live` (100) |
+| `quests-progression` | `PARTIAL (40%)` | `partial` (40) |
+| `utility-expansion` | `HISTORICAL` | `historical` |
+| `community-ops` | `HISTORICAL` | `historical` |
+| `games-trivia` | `LIVE` | *(not a module — it is a shared `docs[]` entry on `quiz` and `mole-hub`, both `live`)* |
+
+Note `core-infrastructure` already says **`ONLINE`**, which is not one of the ten
+controlled values — the exact drift this vocabulary exists to prevent, in its
+mildest form.
+
+Two ways to close this, in order of preference:
+
+1. **Have each detail page render its badge from `/api/modules/status`** by
+   route, the way `/modules/index.html` already does. Removes the duplication
+   rather than policing it.
+2. **Extend `validate-modules.js`** to parse each detail page's status badge and
+   fail if it disagrees with the registry record for that route. Cheaper, keeps
+   the pages static, but still leaves two copies of the truth.
+
+Until one is done, treat "edit the registry" as **also** meaning "grep
+`src/public/modules/*.html` for the old status string."

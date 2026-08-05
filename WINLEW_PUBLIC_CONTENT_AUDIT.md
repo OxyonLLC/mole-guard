@@ -1400,6 +1400,97 @@ zero broken images and zero page errors.
 
 ---
 
+### 23. `/modules/` — a system built to stop drift, whose own detail pages sit outside it
+
+8 files: `index.html`, `js/app.js`, six `*.html` detail pages. All internal
+links across all of them resolve. `npm run modules:validate` passes clean — 24
+modules, 5 roadmap phases, 0 errors.
+
+**This is the most disciplined system on the site and mostly checks out.** One
+registry (`modulesData.js`) with ten controlled status values, a rule against
+vibes-based percentages, a validator that fails the build on duplicate ids,
+unknown statuses, or a `live` module whose route doesn't resolve to a real file,
+and a dedicated test block guarding the Cross-Chain Bridge decision against
+silent reversal. The two `historical` modules both label themselves
+**HISTORICAL — superseded by shipped modules** clearly and repeatedly on their
+own pages, so nobody lands on a retired concept and reads it as current.
+
+#### Closes register item 10's `/modules/` half
+
+Both "Read the Docs" links pointed at
+`github.com/LewSales/mole-gaurd/blob/main/docs/modules-system.md`. That repo is
+**private** — verified **404** for any logged-out visitor, so the page inviting
+readers to check the rules behind its own status labels was a dead end for
+everyone except the owner.
+
+Fixed the way the owner already chose for the governance docs: published on-site
+at **`/modules/system/`**. The source doc is maintainer-facing in places, so it
+was reframed for a reader checking whether the labels mean anything — the ten
+status words, why "live" and "ongoing" are kept separate, where percentages come
+from, the Cross-Chain Bridge decision in full, and what the validator refuses to
+let through. The procedural "run this command" steps were left out; the
+`/health/` audit already established that maintainer instructions don't belong
+on a public page.
+
+The footer's second dead link went too, along with its bare
+`src/mole/modulesData.js` reference — naming a file a visitor cannot open reads
+as evidence while proving nothing.
+
+> `nav.js` matches page configs **exactly, not by prefix**, so `/modules/system/`
+> had to be added to the modules match list or it would have silently fallen
+> back to `PAGE_CONFIGS[0]` and rendered the wrong nav. The file's own comment
+> on the `/policies/` config warns about this; worth heeding for every new
+> nested page.
+
+#### The substantive finding: the anti-drift rule isn't enforced where it matters
+
+`docs/modules-system.md` states plainly: *"Never hand-edit the same status across
+multiple HTML files — that's exactly the drift this system exists to prevent."*
+
+**All six detail pages hardcode their own status badge, and none of them fetches
+`/api/modules/status`.** Only `/modules/index.html` renders from the registry.
+So the rule is stated but unenforced, and `validate-modules.js` cannot catch a
+violation — it validates the registry and never reads the detail pages' HTML.
+
+They all still agree with the registry today, with one wrinkle:
+`core-infrastructure` renders **`ONLINE`**, which is not one of the ten
+controlled values (`live` is). That is the drift the vocabulary exists to
+prevent, already visible in its mildest form.
+
+Not fixed here — closing it properly means either rendering each badge from the
+API or teaching the validator to parse the detail pages, and both are feature
+work rather than an audit correction. Documented in
+`docs/modules-system.md` as a known gap, with both options written up and a
+stopgap rule: editing the registry also means grepping
+`src/public/modules/*.html` for the old status string.
+
+#### One overclaim corrected
+
+`games-trivia.html`'s kicker read **"playable in the browser + Discord"** — which
+its own status badge contradicts two lines below it ("Quiz + Mole Hub in the
+browser"). The page is the shared explainer for *two* modules, and the claim is
+only half true: the Quiz runs on both, but every Mole Hub game is web-only.
+`/leaderboards/` says so outright and disables its Discord tab with "The Gaming
+Hub isn't on Discord yet". A reader arriving from `/mole-hub/`'s "Gaming Hub
+overview" button was being told the arcade is on Discord. Split per surface.
+
+#### A finding I withdrew
+
+`games-trivia.html` first looked like an orphan — a live, linked page with no
+module record owning its route. It is not: it is registered as a shared
+`docs[]` entry on both the `quiz` and `mole-hub` modules, which the validator
+*does* check resolves. That is correct design under the registry's own
+"group related functionality into one module" rule.
+
+**Verified separately:** `/who-we-are/`'s claim that "the original bot source is
+public" is **true** — `github.com/LewSales/Discord-Bot` returns 200. Left alone.
+
+**Confidence: HIGH** — registry read directly, validator run, every detail page's
+badge compared against its record, private-repo 404s confirmed by request, all
+pages re-rendered.
+
+---
+
 ## Items needing human confirmation
 
 1. ~~Original token supply unresolved~~ **RESOLVED 2026-08-03.** Original
@@ -1457,12 +1548,18 @@ zero broken images and zero page errors.
 
     **The 2 governance links are fixed** — the owner chose to serve the docs,
     now at `/governance/rules/` and `/governance/proposal-template/`.
-    **4 remain:** `/modules/` ×2 → `docs/modules-system.md`, and `/wallet/` ×3 →
-    `GeoWallet/issues`. The `/wallet/` three are the priority: `/wallet/support/`
-    and `/wallet/privacy/` both send users to a nonexistent issue tracker, so
-    the documented support channel does not exist for anyone outside the org.
-    The same fix shape works for `/modules/` (publish `docs/modules-system.md`
-    on-site); `/wallet/` needs a real support destination, not a doc.
+    **The 2 `/modules/` links are fixed** (2026-08-04) — `docs/modules-system.md`
+    is now published on-site at `/modules/system/`, same shape as the governance
+    fix. Both GitHub URLs were re-confirmed **404** for a logged-out visitor
+    before replacing them.
+    **3 remain, all in `/wallet/`** → `GeoWallet/issues` (repo confirmed 404).
+    `/wallet/support/` and `/wallet/privacy/` both send users to a nonexistent
+    issue tracker, so the documented support channel does not exist for anyone
+    outside the org. Unlike the other two, this one **needs a real support
+    destination, not a published doc** — an owner decision, deferred to the
+    `/wallet/` folder audit.
+    Separately verified and fine: `/who-we-are/`'s "the original bot source is
+    public" link to `github.com/LewSales/Discord-Bot` returns **200**.
 
 11. **41.7 MB of `/images/` is unreferenced — delete or keep?** Found
     2026-08-04 (see the `/images/` entry). Deliberately not removed, because the
