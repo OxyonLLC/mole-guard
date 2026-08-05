@@ -82,6 +82,31 @@ raw send-to-wallet crypto flow.)
 ## Still TODO (needs LewSales)
 
 - [ ] `PAYPAL_CLIENT_ID` in `.env` (live id when ready; sandbox id to test)
-- [ ] Crypto provider choice + one hosted payment link per WinLEW product
-- [ ] Real WinLEW products: names, prices, descriptions, images (replace the
-      three `EDIT ME` placeholders in `products.json`)
+- [ ] Crypto provider choice + one hosted payment link per WinLEW product —
+      all five WinLEW products still carry the `TODO_PASTE_…` placeholder, which
+      `merch.js` correctly renders as a disabled "Crypto checkout coming online"
+      button, so nothing is broken until these are filled in
+- [x] ~~Real WinLEW products: names, prices, descriptions, images (replace the
+      three `EDIT ME` placeholders)~~ — **done.** All five WinLEW products have
+      real names, prices and descriptions; no `EDIT ME` placeholders remain.
+      Two (`winlew-logo-tee`, `winlew-builder-tee`) still have `image: null`
+      and fall back to a glyph placeholder, so photos for those are the only
+      product-content gap left.
+
+## Audit checkpoint — 2026-08-04
+
+Checked during the `/merch/` folder audit:
+
+- **All 9 XYO prices match `shop.xyo.network` exactly** (verified by fetching
+  each product page and reading its `product:price:amount`), and all 9
+  `productUrl`s return 200. `config.catalogLastVerified` bumped to `2026-08-04`.
+  Re-run that check before launch — these are XYO's prices, not ours to guess.
+- **The v1 client-side-order caveat above is still accurate and still the main
+  launch risk.** `createOrder` builds the PayPal amount in the browser from
+  `product.price` and `state.discountPct`, so the documented manual check —
+  compare each order total against the price sheet before shipping — is the
+  only control. Worth replacing with a server-side create/capture flow before
+  volume makes manual checking impractical.
+- Product images were resized: the hero tee PNG was 3.9 MB rendered into a
+  366px box. `products.json` and `/merch/index.html` now point at 900px
+  WebP/JPEG derivatives; the source PNGs are untouched on disk.

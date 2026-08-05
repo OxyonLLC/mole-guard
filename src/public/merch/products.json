@@ -3,7 +3,7 @@
     "xyoCheckoutMode": "linkout",
     "xyoStoreUrl": "https://shop.xyo.network",
     "currency": "USD",
-    "catalogLastVerified": "2026-07-29",
+    "catalogLastVerified": "2026-08-04",
     "holderDiscount": {
       "pctPerMillionWinlew": 1,
       "capPct": 15,
@@ -31,12 +31,23 @@
       "name": "$WinLEW First Tee Shirt",
       "price": 40.0,
       "description": "Black first-run tee with the WinLEW wordmark on the front and ecosystem artwork on the back.",
-      "image": "/merch/img/winlew-first-tee-shirt.png",
+      "image": "/merch/img/winlew-first-tee-shirt-900.jpg",
       "hasOptions": true,
-      "options": { "size": ["S", "M", "L", "XL", "2XL"] },
+      "options": {
+        "size": [
+          "S",
+          "M",
+          "L",
+          "XL",
+          "2XL"
+        ]
+      },
       "checkout": {
         "paypal": true,
-        "crypto": { "provider": "hosted-link", "url": "TODO_PASTE_NOWPAYMENTS_OR_COINBASE_COMMERCE_LINK" }
+        "crypto": {
+          "provider": "hosted-link",
+          "url": "TODO_PASTE_NOWPAYMENTS_OR_COINBASE_COMMERCE_LINK"
+        }
       }
     },
     {
@@ -47,10 +58,21 @@
       "description": "Gold LEW logo artwork with a floating Bitcoin mark, stacked coins, and mining rigs.",
       "image": null,
       "hasOptions": true,
-      "options": { "size": ["S", "M", "L", "XL", "2XL"] },
+      "options": {
+        "size": [
+          "S",
+          "M",
+          "L",
+          "XL",
+          "2XL"
+        ]
+      },
       "checkout": {
         "paypal": true,
-        "crypto": { "provider": "hosted-link", "url": "TODO_PASTE_NOWPAYMENTS_OR_COINBASE_COMMERCE_LINK" }
+        "crypto": {
+          "provider": "hosted-link",
+          "url": "TODO_PASTE_NOWPAYMENTS_OR_COINBASE_COMMERCE_LINK"
+        }
       }
     },
     {
@@ -61,10 +83,21 @@
       "description": "Builder mole artwork with helmet, blueprints, and shovel in a tunnel build scene.",
       "image": null,
       "hasOptions": true,
-      "options": { "size": ["S", "M", "L", "XL", "2XL"] },
+      "options": {
+        "size": [
+          "S",
+          "M",
+          "L",
+          "XL",
+          "2XL"
+        ]
+      },
       "checkout": {
         "paypal": true,
-        "crypto": { "provider": "hosted-link", "url": "TODO_PASTE_NOWPAYMENTS_OR_COINBASE_COMMERCE_LINK" }
+        "crypto": {
+          "provider": "hosted-link",
+          "url": "TODO_PASTE_NOWPAYMENTS_OR_COINBASE_COMMERCE_LINK"
+        }
       }
     },
     {
@@ -73,12 +106,23 @@
       "name": "$WinLEW EST 2024 Tee",
       "price": 40.0,
       "description": "Plain black tee with the gold WinLEW wordmark and EST 2024 front graphic.",
-      "image": "/merch/img/winlew-est-2024.png",
+      "image": "/merch/img/winlew-est-2024-900.jpg",
       "hasOptions": true,
-      "options": { "size": ["S", "M", "L", "XL", "2XL"] },
+      "options": {
+        "size": [
+          "S",
+          "M",
+          "L",
+          "XL",
+          "2XL"
+        ]
+      },
       "checkout": {
         "paypal": true,
-        "crypto": { "provider": "hosted-link", "url": "TODO_PASTE_NOWPAYMENTS_OR_COINBASE_COMMERCE_LINK" }
+        "crypto": {
+          "provider": "hosted-link",
+          "url": "TODO_PASTE_NOWPAYMENTS_OR_COINBASE_COMMERCE_LINK"
+        }
       }
     },
     {
@@ -87,12 +131,23 @@
       "name": "$WinLEW Solana Mole Tee",
       "price": 40.0,
       "description": "Gold-on-black Solana Mole artwork with tooling, circuitry, and the Solana mark.",
-      "image": "/merch/img/winlew-solana-mole.png",
+      "image": "/merch/img/winlew-solana-mole-900.jpg",
       "hasOptions": true,
-      "options": { "size": ["S", "M", "L", "XL", "2XL"] },
+      "options": {
+        "size": [
+          "S",
+          "M",
+          "L",
+          "XL",
+          "2XL"
+        ]
+      },
       "checkout": {
         "paypal": true,
-        "crypto": { "provider": "hosted-link", "url": "TODO_PASTE_NOWPAYMENTS_OR_COINBASE_COMMERCE_LINK" }
+        "crypto": {
+          "provider": "hosted-link",
+          "url": "TODO_PASTE_NOWPAYMENTS_OR_COINBASE_COMMERCE_LINK"
+        }
       }
     },
     {
@@ -192,7 +247,13 @@
     }
   ],
   "linkouts": [
-    { "label": "Shop all XYO", "url": "https://shop.xyo.network/shop-all/" },
-    { "label": "SentinelX hardware", "url": "https://shop.xyo.network/sentinelx/" }
+    {
+      "label": "Shop all XYO",
+      "url": "https://shop.xyo.network/shop-all/"
+    },
+    {
+      "label": "SentinelX hardware",
+      "url": "https://shop.xyo.network/sentinelx/"
+    }
   ]
 }

@@ -1317,6 +1317,89 @@ those services directly.
 
 ---
 
+### 22. `/merch/` — an honest teaser, a well-staged shop, and a 3.9 MB og:image that never rendered
+
+Two pages: `index.html` (public "coming soon" teaser, `index, follow`) and
+`shop.html` (the real shop, **`noindex, nofollow, noarchive`** with no inbound
+links anywhere), plus `merch.js`, `products.json` and 12 images. `MERCH_README.md`
+documents the whole thing.
+
+**The staging is done properly and deserves recording.** `shop.html` is
+unlinked and noindexed; `merch.js` renders a *disabled* "Crypto checkout coming
+online" button whenever a product's crypto URL still matches `/^TODO_/`, and an
+empty `PAYPAL_CLIENT_ID` produces "PayPal checkout coming online" rather than a
+broken button. Nothing half-built is reachable or clickable.
+
+The teaser's copy is also the right kind of careful: *"nothing is on sale yet,
+and there's no pre-order, waitlist, or deposit. If you see one, it isn't us."*
+That is a real anti-scam control on a page announcing a drop, and it should
+survive future edits.
+
+#### The one visitor-facing defect: the social card was broken
+
+`og:image` was **`/merch/img/winlew-first-tee-shirt.png`** — a *relative* path.
+Open Graph requires an absolute URL, so scrapers had nothing to fetch and the
+share card rendered imageless. Every other page on the site already uses the
+absolute form. Fixed, and `og:url` added to match the site's pattern.
+
+The same file was also the page's hero. At **3,949 KB / 1536px wide**, rendered
+into a box measured at **366px** on desktop and 276px on mobile — so every
+visitor to a public, indexed page pulled ~4 MB to fill a 366px slot, and every
+share unfurl pulled it too (slow enough that some scrapers time out).
+
+Now serves a 900px WebP (**118 KB**) with a JPEG fallback (128 KB) via the same
+`<picture>` pattern `/home/` already uses, and a 269 KB 1200px JPEG for
+`og:image`. Verified visually identical at the real display width. The two other
+WinLEW PNGs (1.2 MB and 1.8 MB, used by the staged shop) got the same treatment
+via `products.json`. **Source PNGs left untouched on disk.**
+
+Same shape as `/images/`: WinLEW's own artwork is 1.2–3.9 MB while the
+XYO-supplied JPEGs alongside it are 16–63 KB and needed nothing.
+
+#### The XYO catalog is accurate — verified against XYO's own store
+
+These are someone else's prices, so they were checked rather than trusted. All
+**9 XYO products**: `productUrl` returns 200, and the price matches
+`shop.xyo.network`'s own `product:price:amount` **exactly** ($35/$35/$35/$20/
+$65/$65/$35/$75/$75). `config.catalogLastVerified` bumped `2026-07-29` →
+`2026-08-04`. Checkout stays `linkout` — the code comments note this only
+changes if XYO grants written resale authorization, which is the correct posture.
+
+#### The holder discount is real and computed server-side
+
+The teaser promises "a discount that scales with what they hold, calculated from
+your verified wallet at checkout". `/api/merch/discount` does exactly that:
+session-gated, reads the live verified-wallet balance, 1% per 1M capped at 15%,
+WinLEW section only — and **fails closed** (`discountPct: 0` on no session or
+error). Config in `products.json` matches the route's defaults.
+
+#### Doc drift corrected
+
+`MERCH_README.md`'s TODO said to "replace the three `EDIT ME` placeholders in
+`products.json`". That work is **done** — all five WinLEW products have real
+names, prices and descriptions, and no placeholder remains. (An early grep of
+mine appeared to find one; it was matching "EDIT" inside "orange **EDIT**ION".)
+Marked complete, and replaced with what is genuinely still outstanding: the
+crypto payment links, and photos for the two products that still have
+`image: null` and fall back to a glyph.
+
+#### Already documented, still the main launch risk
+
+`MERCH_README.md` already carries an explicit warning that v1 PayPal checkout is
+client-side and "a tampered client could construct its own order amount", with
+the mitigation *"check the order total against the price sheet in your PayPal
+dashboard before shipping anything."* Confirmed accurate: `createOrder` builds
+the amount in the browser from `product.price` and `state.discountPct`, so the
+server-computed discount can simply be ignored by a modified client. Recorded as
+register item 18 — not a new discovery, but the control is manual and does not
+scale.
+
+**Confidence: HIGH** — prices fetched from XYO's live store, exposure controls
+and the TODO-guard read from source, both pages re-rendered at 1440 and 390 with
+zero broken images and zero page errors.
+
+---
+
 ## Items needing human confirmation
 
 1. ~~Original token supply unresolved~~ **RESOLVED 2026-08-03.** Original
@@ -1418,3 +1501,12 @@ those services directly.
     remain in `src/public/`). The Discord bot is now the only place still
     handing out `.xyz` addresses. Cosmetic, but it is the first URL many users
     see.
+18. **Merch v1 takes payment on a client-computed amount.** Already documented
+    in `MERCH_README.md` and confirmed 2026-08-04: `createOrder` builds the
+    PayPal total in the browser, so a modified client can pay an amount of its
+    choosing regardless of the server-computed holder discount. The documented
+    control — check every order total against the price sheet before shipping —
+    works but is manual. Worth a server-side create/capture flow before launch,
+    or at least before volume makes manual checking impractical. **Not urgent
+    today:** `PAYPAL_CLIENT_ID` is blank, so the buttons are inert and nothing
+    can be bought yet.

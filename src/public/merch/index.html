@@ -9,7 +9,13 @@
   <meta property="og:title" content="WinLEW Merch — Coming Soon" />
   <meta property="og:description" content="We didn't build a token. We built an ecosystem. The first $WinLEW tee is coming." />
   <meta property="og:type" content="website" />
-  <meta property="og:image" content="/merch/img/winlew-first-tee-shirt.png" />
+  <!-- Was a RELATIVE path to the 3.9 MB source PNG. Two problems: Open Graph
+       requires an absolute URL (most scrapers drop a relative one, so the card
+       showed no image at all), and a 3.9 MB unfurl is slow enough that some
+       scrapers time out. Now an absolute URL to a 269 KB 1200px JPEG — every
+       other page on the site already uses the absolute form. -->
+  <meta property="og:image" content="https://winlew.co/merch/img/winlew-first-tee-shirt-og.jpg" />
+  <meta property="og:url" content="https://winlew.co/merch/" />
   <link rel="icon" type="image/x-icon" href="/images/favicon.ico" />
   <link rel="stylesheet" href="/assets/nav.css" />
   <link rel="stylesheet" href="/assets/premium.css" />
@@ -90,8 +96,17 @@
         <p class="fine">BUILD. LEARN. WIN.</p>
       </div>
       <div>
-        <img class="shot" src="/merch/img/winlew-first-tee-shirt.png"
-             alt="Black WinLEW tee — front reads EST. 2024, WINLEW, Community · Utility · Transparency; back shows the builder mole with a wrench and coin over a circuit plate, reading We didn't build a token, we built an ecosystem, $WinLEW, Build. Learn. Win." />
+        <!-- The source PNG is 1536px wide and 3.9 MB; this box renders at 366px
+             on desktop and 276px on mobile, so every visitor to a public page
+             was pulling ~4 MB to fill a 366px slot. Serving a 900px WebP (118
+             KB) with a JPEG fallback (128 KB) — same <picture> pattern /home/
+             already uses for its hero. Verified visually identical at the real
+             display width. The original PNG is left in place untouched. -->
+        <picture>
+          <source srcset="/merch/img/winlew-first-tee-shirt-900.webp" type="image/webp" />
+          <img class="shot" src="/merch/img/winlew-first-tee-shirt-900.jpg" width="900" height="600" loading="eager"
+               alt="Black WinLEW tee — front reads EST. 2024, WINLEW, Community · Utility · Transparency; back shows the builder mole with a wrench and coin over a circuit plate, reading We didn't build a token, we built an ecosystem, $WinLEW, Build. Learn. Win." />
+        </picture>
         <div class="shotNote">Drop 01 — front &amp; back. Design preview.</div>
       </div>
     </div>
