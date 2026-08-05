@@ -74,6 +74,11 @@
     .statusChip.research    { border-color: rgba(160,90,230,.30);  background: rgba(160,90,230,.10);  color: #d9baff; }
     .statusChip.partnership { border-color: rgba(85,220,240,.28);  background: rgba(85,220,240,.10);  color: #aeeef8; }
     .statusChip.future      { border-color: rgba(240,201,137,.35); background: rgba(240,201,137,.10); color: #f0c989; }
+    /* "Deferred" is a real state in the module registry (ROADMAP_ITEM_STATES.DEFERRED)
+       that this page previously had no vocabulary for — so the one item carrying it,
+       the Cross-Chain Bridge, was simply absent. Committed-then-paused is not the
+       same as "research" and must not be shown as such. */
+    .statusChip.deferred    { border-color: rgba(255,255,255,.26);  background: rgba(255,255,255,.07);  color: #ded3c8; }
     .filterRow { display: flex; gap: 8px; flex-wrap: wrap; margin: 14px 0 4px; }
     .filterBtn {
       padding: 8px 13px;
@@ -180,6 +185,7 @@
         <div class="wlStat"><div class="n">🚧 In Progress</div><div class="l">Active engineering priority</div></div>
         <div class="wlStat"><div class="n">🗓 Planned</div><div class="l">Direction set, not yet started</div></div>
         <div class="wlStat"><div class="n">🔬 Research</div><div class="l">Explored — not a commitment</div></div>
+        <div class="wlStat"><div class="n">⏸ Deferred</div><div class="l">Committed, then paused — still on the roadmap</div></div>
         <div class="wlStat"><div class="n">🤝 Partnership</div><div class="l">Depends on another party too</div></div>
         <div class="wlStat"><div class="n">🎯 Future Goal</div><div class="l">Long-term direction</div></div>
       </div>
@@ -193,6 +199,7 @@
     <button class="filterBtn" type="button" data-filter="progress">🚧 In Progress</button>
     <button class="filterBtn" type="button" data-filter="planned">🗓 Planned</button>
     <button class="filterBtn" type="button" data-filter="research">🔬 Research</button>
+    <button class="filterBtn" type="button" data-filter="deferred">⏸ Deferred</button>
     <button class="filterBtn" type="button" data-filter="partnership">🤝 Partnership</button>
     <button class="filterBtn" type="button" data-filter="future">🎯 Future Goal</button>
   </div>
@@ -250,6 +257,23 @@
         <p>Recurring community events with schedules and results published openly.</p>
         <div class="rmLinks"><a href="/events/">View Events →</a></div>
       </div>
+      <!-- Proof of Value did not appear anywhere on this page — not once. It is
+           the idea the whole project is organised around ("Proof of Value, NOT
+           Wealth"), it is a live module with its own public page, and Phase 4
+           records it as COMPLETE. A roadmap that omits the project's central
+           shipped mechanism is not a roadmap of this project. -->
+      <div class="rmCard" data-status="complete">
+        <span class="statusChip complete">✅ Complete</span>
+        <h3>Proof of Value</h3>
+        <p>A unified 0–100 contribution score across Quiz, Faucet, Games, and wallet verification — with anti-farm guardrails, recomputed live and never stored.</p>
+        <div class="rmLinks"><a href="/proof-of-value/">What it means →</a><a href="/modules/proof-of-value-engine.html">Technical detail →</a></div>
+      </div>
+      <div class="rmCard" data-status="complete">
+        <span class="statusChip complete">✅ Complete</span>
+        <h3>Sponsors &amp; Partners</h3>
+        <p>A structured, evidence-backed record of community partners, sponsors, and ecosystem collaborators — with each claim checked rather than asserted.</p>
+        <div class="rmLinks"><a href="/partners/">View Partners →</a></div>
+      </div>
       <div class="rmCard" data-status="complete">
         <span class="statusChip complete">✅ Complete</span>
         <h3>Transparency Center</h3>
@@ -268,28 +292,58 @@
         <p>Live service status for every WinLEW system — checked continuously, shown honestly.</p>
         <div class="rmLinks"><a href="/health/">View Health →</a></div>
       </div>
+      <!-- Governance shipped and is registered live at 100% (modulesData.js:
+           status "live", route /governance/, Phase 5 "Governance Module v1" =
+           COMPLETE) but was missing from this section entirely, even though the
+           page links to /governance/submit/ from three separate CTAs. A shipped
+           module you can already use should not be discoverable only via a
+           call-to-action button. -->
+      <div class="rmCard" data-status="complete">
+        <span class="statusChip complete">✅ Complete</span>
+        <h3>Governance v1</h3>
+        <p>Server-verified community voting with a point-in-time eligibility snapshot, plus a reviewed proposal-submission queue. Proposals themselves are an ongoing program.</p>
+        <div class="rmLinks"><a href="/governance/">Open Governance →</a></div>
+      </div>
       <div class="rmCard" data-status="complete">
         <span class="statusChip complete">✅ Complete</span>
         <h3>Whitepaper</h3>
         <p>The full written record of what WinLEW is, how it works, and why.</p>
         <div class="rmLinks"><a href="/whitepaper/">Open Whitepaper →</a></div>
       </div>
+      <!-- Retitled from "Discord Bot Integration" to the registry's own name for
+           this module. The registry item Phase 4 tracks here is the automated
+           reward/redemption flow — bots and web sharing one settlement path —
+           which is a stronger and more checkable claim than "integrated with
+           shared identity", and it stops this card and the registry drifting
+           into two different names for one thing. -->
       <div class="rmCard" data-status="complete">
         <span class="statusChip complete">✅ Complete</span>
-        <h3>Discord Bot Integration</h3>
-        <p>Mole Guard, faucet, quiz, and utility bots — integrated with the website's shared identity.</p>
+        <h3>Discord ↔ Web Parity</h3>
+        <p>Mole Guard, faucet, and quiz bots share the same underlying data and the same settlement logic as the website — an automated reward/redemption flow where a claim pays the same either way you make it.</p>
         <div class="rmLinks"><a href="/discord-bots/">View Discord Bots →</a></div>
       </div>
+      <!-- Was "WinLEW Website v3.3.3". Correct on 2026-07-19 when this page was
+           built, wrong by 2026-07-26 (v3.3.4) and wrong again at v3.3.5 — a
+           hardcoded version on a page that makes zero API calls has no way to
+           stay true, and this project has already been burned by exactly that
+           (RELEASE_VERSION was hardcoded once before and went stale; it now
+           reads package.json). The milestone here was never the digits, it was
+           the unification — so the digits are gone rather than re-pinned to a
+           number that starts rotting the next time anyone tags a release. -->
       <div class="rmCard" data-status="complete">
         <span class="statusChip complete">✅ Complete</span>
-        <h3>WinLEW Website v3.3.3</h3>
-        <p>The current platform release — shared navigation, unified design, and one identity across every page.</p>
+        <h3>Unified Website Platform</h3>
+        <p>Shared navigation, one design system, and a single identity across every page — replacing what used to be a set of separately-built pages.</p>
         <div class="rmLinks"><a href="/">Open Home →</a></div>
       </div>
+      <!-- Said "17 of 23". The live count (17) was right; the total was not —
+           MODULES has held 24 entries since the registry's first commit
+           (bed5538), so "23" was never accurate, not merely stale. Guarded now
+           by test/mole/roadmapPageRegistry.test.mjs so it cannot drift again. -->
       <div class="rmCard" data-status="complete">
         <span class="statusChip complete">✅ Complete</span>
-        <h3>17 of 23 Platform Modules Live</h3>
-        <p>The module registry tracks every platform capability — most are already shipped.</p>
+        <h3>17 of 24 Platform Modules Live</h3>
+        <p>The module registry tracks every platform capability — most are already shipped, and the rest are listed with their real status.</p>
         <div class="rmLinks"><a href="/modules/">View Modules →</a></div>
       </div>
     </div>
@@ -335,6 +389,21 @@
         <p>Improving Discord bots, expanding moderation utilities, and adding quality-of-life improvements requested by the community.</p>
         <div class="rmLinks"><a href="/discord-bots/">View Discord Bots →</a></div>
       </div>
+      <!-- Both of the cards below are registry items that carry real, non-final
+           state and had no representation on this page at all. Omitting an
+           in-progress item is not neutral: it makes the roadmap look like it
+           only has finished work and vague programs. -->
+      <div class="rmCard" data-status="progress">
+        <span class="statusChip progress">🚧 In Progress</span>
+        <h3>Mobile App Beta</h3>
+        <p>Android has a signed release build targeting API 35 with its own app home. iOS is structurally complete but has never been compiled — so this is a beta on one platform, not a shipped app on two.</p>
+      </div>
+      <div class="rmCard" data-status="progress">
+        <span class="statusChip progress">🚧 In Progress</span>
+        <h3>Quests &amp; Progression</h3>
+        <p>Streaks and milestone badges are live. Seasonal ladders, skill brackets, and access tiers are not built yet — the registry tracks this one as partial, not complete.</p>
+        <div class="rmLinks"><a href="/modules/quests-progression.html">View Module →</a></div>
+      </div>
     </div>
   </div>
 
@@ -343,28 +412,57 @@
     <h2>Upcoming</h2>
     <p class="muted" style="font-size:14px;">Direction we've committed to — quarters, not fake dates. Planned means planned, not guaranteed.</p>
     <div class="rmGrid two">
+      <!-- Quarter tags carried no year. On a page that describes itself as a
+           living document, a bare "Q4" reads as permanently-almost-here no
+           matter how long it sits there. Years added so a stale item becomes
+           visibly stale. -->
       <div class="rmCard" data-status="partnership">
         <span class="statusChip partnership">🤝 Partnership</span>
-        <span class="quarterTag">Q3</span>
+        <span class="quarterTag">Q3 2026</span>
         <h3>Community Collaboration</h3>
         <p>We plan to welcome @2brz from X into the WinLEW ecosystem. This collaboration is intended to strengthen community engagement and expand educational content.</p>
       </div>
       <div class="rmCard" data-status="planned">
         <span class="statusChip planned">🗓 Planned</span>
-        <span class="quarterTag">Q3 / Q4</span>
+        <span class="quarterTag">Q3 / Q4 2026</span>
         <h3>More Educational Content</h3>
         <p>Continue expanding quizzes, improving documentation, and improving guides for new users.</p>
         <div class="rmLinks"><a href="/quiz/">Open Quiz →</a><a href="/whitepaper/">Open Whitepaper →</a></div>
       </div>
+      <!-- This card said "Continue integrating WinLEW records into XL1", which
+           contradicted its own chip ("Planned — direction set, not yet started")
+           and isn't supported by the code. The only XL1 touchpoint that exists
+           is read-only: web.js reads a user's XL1 wallet out of the GeoAgora
+           ownership summary to build a profile link. Nothing writes any WinLEW
+           record to XL1, and the registry says plainly that no official public
+           XL1 bridging mechanism exists yet. "Continue" claimed an in-flight
+           effort that isn't in flight. -->
       <div class="rmCard" data-status="planned">
         <span class="statusChip planned">🗓 Planned</span>
-        <span class="quarterTag">Q4</span>
+        <span class="quarterTag">Q4 2026</span>
         <h3>XL1 Integration</h3>
-        <p>One of our largest engineering priorities. Continue integrating WinLEW records into XL1 wherever appropriate — increasing transparency and verifiability, and laying the foundation for future ecosystem features.</p>
+        <p>One of our largest engineering priorities, and not yet started. Today the only XL1 touchpoint is read-only — we can read a linked XL1 wallet to build a profile link. The intent is to begin recording WinLEW data to XL1 where it genuinely adds verifiability, once a public mechanism for doing so is available.</p>
+      </div>
+      <!-- The Cross-Chain Bridge was absent from this page entirely, which is
+           the one outcome modulesData.js explicitly guards against: a
+           2026-07-12 product decision recorded it as RETAINED on the roadmap —
+           deferred, not cancelled — and validateModulesRegistry() fails loudly
+           if that is reversed in code. The public roadmap it is "retained on"
+           has to actually show it, or the guard protects a promise no visitor
+           can see. -->
+      <div class="rmCard" data-status="deferred">
+        <span class="statusChip deferred">⏸ Deferred</span>
+        <h3>Cross-Chain Bridge</h3>
+        <p>Named in the original Phase 5 roadmap and deliberately kept here rather than quietly dropped. It was scoped around future interoperability with XL1, and no official public XL1 bridging mechanism exists yet — so implementation has not started and we are not giving it a date.</p>
+      </div>
+      <div class="rmCard" data-status="planned">
+        <span class="statusChip planned">🗓 Planned</span>
+        <h3>Platform v2 Enhancements</h3>
+        <p>Advanced analytics and multi-language support. Direction only — there is no implementation yet, and no date attached to it.</p>
       </div>
       <div class="rmCard" data-status="partnership">
         <span class="statusChip partnership">🤝 Partnership</span>
-        <span class="quarterTag">Q4</span>
+        <span class="quarterTag">Q4 2026</span>
         <h3>Sponsorship Announcement</h3>
         <p>During December we plan to announce an organization or entity that WinLEW will sponsor to help grow their ecosystem. We are intentionally keeping details private until discussions are complete — we have already had the opportunity to test one of their projects and look forward to sharing more when appropriate.</p>
       </div>

@@ -2020,6 +2020,137 @@ live machine, drip amount read from the live API, play routes traced server-side
 
 ---
 
+### 31. `/roadmap/` — the page that promises to say what's real, omitting six things that are
+
+`index.html` only. Static, **zero API calls**, 40 cards. No console errors, no
+overflow at 390, all eight status filters work, all internal links resolve.
+
+The framing is genuinely good and I want to say so before the findings: *"A
+living document, not marketing"*, *"Planned ≠ guaranteed — we say which is
+which"*, every status defined inline in a legend, and a Research section that
+opens **"Research items are not commitments."** That is a better standard than
+most projects set for themselves. Every finding below is this page failing its
+own standard, not a low one.
+
+#### The shape of the problem: nothing connects this page to the registry
+
+`src/mole/modulesData.js` is the canonical registry — 24 modules, 5 roadmap
+phases, `validateModulesRegistry()`, `npm run modules:validate`. `/roadmap/`
+makes **zero** calls to it and shares **zero** vocabulary with it. Its six
+statuses (Complete / In Progress / Planned / Research / Partnership / Future
+Goal) exist nowhere in `ROADMAP_ITEM_STATES` or `MODULE_STATUSES`.
+
+Divergent vocabulary is defensible — a public roadmap can speak plainer than an
+internal registry, and this one defines its terms. What is not defensible is
+that the page was hand-maintained with no check of any kind, so the registry
+moved and the page didn't. Which is exactly what `/modules/system/` — a page
+published during audit #23 — warns against in as many words: *"Never hand-edit
+the same status across multiple HTML files."*
+
+#### Six things the registry knows that the page didn't say
+
+| Registry | State | On the page |
+|---|---|---|
+| `proof-of-value` | live, Phase 4 COMPLETE | **absent — zero mentions** |
+| `cross-chain-bridge` | deferred, retention guarded in code | **absent** |
+| `governance` | live, 100%, Phase 5 COMPLETE | **absent** (yet linked from 3 CTAs) |
+| `mobile-app-beta` | beta, Phase 4 live | **absent** |
+| `platform-v2-enhancements` | planned, Phase 5 NOT_STARTED | **absent** |
+| `quests-progression` | partial, 40% | **absent** |
+
+Two of these are worse than the others.
+
+**Proof of Value appeared zero times.** It is the idea the entire project is
+organised around — the site has a whole page titled *"Proof of Value, NOT
+Wealth"* — it is a live module, and Phase 4 records it COMPLETE. A roadmap of
+this project that never mentions it is not a roadmap of this project.
+
+**The Cross-Chain Bridge is the one item the code explicitly protects.** A
+2026-07-12 product decision recorded it as *retained* on the roadmap — deferred,
+not cancelled — and `validateModulesRegistry()` carries a dedicated block that
+fails loudly if that is reversed in code. Meanwhile the public roadmap it is
+"retained on" didn't mention it at all. The guard was protecting a promise no
+visitor could see. The page also had no vocabulary for *deferred*: committed-
+then-paused isn't "research" and isn't "planned", so a `⏸ Deferred` status was
+added to the legend, the filter row, and the chip styling rather than
+misfiling the Bridge under a state that flatters it.
+
+#### Two numbers, one wrong from birth and one that rots on a schedule
+
+**"17 of 23 Platform Modules Live."** The live count was right. The total was
+never right — `MODULES` has held **24** entries since the registry's first
+commit (`bed5538`), so this was wrong the day it was typed, not gradually. Now
+17 of 24, and asserted against the registry by test.
+
+**"WinLEW Website v3.3.3."** True on 2026-07-19 when the page was built. False
+by 2026-07-26 (v3.3.4). False again now (v3.3.5). A static page with no API
+calls has no mechanism to keep a version current, and this project has already
+been burned by precisely this once before — `RELEASE_VERSION` was hardcoded, went
+stale, and now reads `package.json`. The milestone here was the unification, not
+the digits, so the card is now **"Unified Website Platform"** and a test fails if
+any `vN.N.N` string reappears on the page.
+
+#### A card that contradicted its own chip
+
+The **XL1 Integration** card was chipped `🗓 Planned` — defined on that same page
+as *"Direction set, not yet started"* — while its body read *"**Continue**
+integrating WinLEW records into XL1."* Both cannot be true.
+
+The code says which one is: nothing writes any WinLEW record to XL1. The only
+XL1 touchpoint that exists is **read-only** — `web.js:270` reads a linked XL1
+wallet out of the GeoAgora ownership summary to build a profile link. The other
+34 XL1 references are a CoinGecko price ticker and quiz questions *about* XL1.
+The registry itself states there is no official public XL1 bridging mechanism
+yet. Reworded to say it hasn't started, to describe the read-only reality, and
+to make the dependency explicit.
+
+#### Smaller
+
+- Quarter tags carried **no year** (`Q3`, `Q4`). On a self-described living
+  document a bare "Q4" reads as permanently-almost-here however long it sits.
+  Now `Q3 2026` / `Q4 2026`, so a stale item becomes visibly stale.
+- The completed card **"Discord Bot Integration"** is the registry's
+  `discord-web-parity`; retitled to **"Discord ↔ Web Parity"** so one thing
+  doesn't carry two names, and its copy now makes the checkable claim (shared
+  settlement logic) rather than the vague one.
+- **`Sponsors & Partners`** is live in the registry but the page showed only
+  "Partner Expansion" as in-progress — implying partnerships are upcoming rather
+  than existing. Added as complete alongside the in-progress expansion.
+
+#### Guarded by test, and the test's own bug
+
+`test/mole/roadmapPageRegistry.test.mjs` (5 tests): module counts match the
+registry, no hardcoded version, the Bridge stays visible, every Phase 4/5 item
+appears, and no card uses a status the legend doesn't define (or vice versa —
+a filter with no cards renders an empty page).
+
+Verified by reverting each defect: deleting the Bridge card fails 2 tests,
+dropping Proof of Value fails 1, reintroducing a version string fails 1.
+
+**That verification caught a real bug in my own test.** The first run of the
+Bridge check *passed* after I had deleted the Bridge card. Cause: I stripped
+HTML tags and `<!-- -->` comments, but not `<style>` and `<script>` **bodies** —
+so the CSS comment I had written explaining the Deferred chip, which contains
+the words "Cross-Chain Bridge", was being counted as visible page text and
+satisfied the assertion on its own. A test that only ever passes proves
+nothing; this one needed to be watched failing first. Both blocks are now
+dropped wholesale before text extraction.
+
+#### Checked, no finding
+
+- **`/mole-hub/ROADMAP.md`** (publicly readable, register item 19) does **not**
+  compete with this page — it is a Gaming Hub *architecture* doc (module layout,
+  file responsibilities), not a product roadmap. No contradiction.
+- **`images/ROADMAP.png`** is referenced nowhere — already covered by the orphan
+  image register item, not re-raised here.
+
+**Confidence: HIGH** — every claim checked against `modulesData.js` directly,
+version against `package.json`, XL1 against the full source tree, module count
+against registry history, and the rendered page driven in a real browser.
+`npm test` 787/787, `modules:validate` clean.
+
+---
+
 ## Items needing human confirmation
 
 1. ~~Original token supply unresolved~~ **RESOLVED 2026-08-03.** Original
@@ -2153,6 +2284,19 @@ live machine, drip amount read from the live API, play routes traced server-side
     `terms*.html` / `privacy*.html` duplicates. Same family as items 6
     (canonical tags) and 8 (302 vs 301): duplicate-route hygiene, worth one
     deliberate pass rather than folder by folder.
+21. **`src/public/.tmp-shots/` holds 16 MB / 55 debug screenshots.** Found while
+    auditing `/roadmap/`. It is **gitignored and untracked**, so it can never
+    reach the site through a `git pull` — but the website is uploaded by hand
+    from `src/public/`, and a folder-level upload would publish all 55. They are
+    audit render-checks (`roadmap-390.png`, `roadmap-current-desktop.png`, …)
+    with no purpose once their check is done. Safe to delete outright; flagged
+    rather than deleted because 55 files is not my call to make unasked.
+22. **`/roadmap/` shares no data source with the module registry.** Fixed the
+    six specific drifts (see #31) and pinned them with tests, but the page is
+    still hand-maintained HTML that a test can only catch *after* someone edits
+    the registry. The durable fix is to render those cards from
+    `modulesData.js` the way `/modules/` does. Bigger than an audit pass, and it
+    changes how the page is built — owner decision.
 19. **59 internal development docs are publicly downloadable** under
     `/mole-hub/docs/` (58 specs + `ROADMAP.md`, 232 KB). Directory listing is
     403 but every file returns 200 at its exact URL. **Not a breach** — checked
