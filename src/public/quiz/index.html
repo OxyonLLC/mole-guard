@@ -51,9 +51,18 @@
         <div class="hub-banner"><img src="/images/page-headers/quiz.png" alt="Quiz — test your knowledge and earn rewards" loading="lazy" /></div>
         <div class="catalog-top">
           <div class="catalog-copy">
-            <div class="catalog-kicker">WinLEW Quiz • played in Discord • tracked here</div>
+            <!-- The kicker said "played in Discord • tracked here" and the
+                 sub-heading "The WinLEW quiz runs in Discord… This board is your
+                 live scoreboard". Both understate this page: it also runs the
+                 quiz. /api/quiz/play/next and /play/answer are live and
+                 session-gated, and the Daily Quiz and Sponsor Quiz sections
+                 further down are a full play surface with a per-day cap
+                 (QUIZ_WEB_DAILY_CAP, default 20 scored answers). Telling a
+                 visitor to go to Discord while offering them the quiz on the
+                 same screen sent them away from a feature that already works. -->
+            <div class="catalog-kicker">WinLEW Quiz • play here or in Discord • one shared score</div>
             <h1 class="catalog-title">Answer. Climb. Earn.</h1>
-            <p class="catalog-sub">The WinLEW quiz runs in Discord — answer questions to bank points, and points pay out in WinLEW each cycle. This board is your live scoreboard: where you rank, how the current cycle is trending, and what's on the line.</p>
+            <p class="catalog-sub">Answer questions to bank points, and points pay out in WinLEW each cycle. You can play right on this page or with <code>/quiz</code> in Discord — it's the same question bank, the same points balance and the same payout queue either way. Below you'll also find where you rank, how the current cycle is trending, and what's on the line.</p>
           </div>
           <div class="catalog-utility card">
             <div class="catalog-utility-label">Current Cycle</div>

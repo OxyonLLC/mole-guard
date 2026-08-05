@@ -22,6 +22,11 @@ function parseBoolean(value, fallback = false) {
  * `.env` reloads take effect without a process restart mattering here.
  */
 export function getFaucetConfig() {
+  // PAIRED WITH QUIZ_MIN_REDEMPTION_WINLEW (src/quiz/db.js, defaults 1500).
+  // /quiz/ publicly states its redemption minimum is "matched to one faucet
+  // drip"; production sets both to 1500 via env, but these code defaults
+  // disagree, so leaving DRIP_AMOUNT unset would quietly falsify that page.
+  // Change them together. (Audited 2026-08-05.)
   const dripAmountRaw = String(process.env.DRIP_AMOUNT ?? '1000').trim() || '1000';
   assertSafeDecimalAmount(dripAmountRaw); // throws on a catastrophic misconfiguration
 

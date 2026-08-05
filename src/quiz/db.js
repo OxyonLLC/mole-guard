@@ -38,6 +38,11 @@ const QUIZ_MAX_REDEMPTION_WINLEW = readPositiveNumberEnv('QUIZ_MAX_REDEMPTION_WI
 // worth less than one faucet click: points below this accumulate (manual
 // /redeem rejects, cycle close carries the balance into the open cycle)
 // instead of settling dust on-chain every day.
+// PAIRED WITH DRIP_AMOUNT (src/faucet/config.js). /quiz/ tells users the
+// minimum is "matched to one faucet drip", and in production both are 1500.
+// The CODE DEFAULTS do not agree though — the faucet falls back to 1000 —
+// so if DRIP_AMOUNT is ever unset the two silently diverge and that public
+// claim stops being true. Change them together. (Audited 2026-08-05.)
 const QUIZ_MIN_REDEMPTION_WINLEW = readPositiveNumberEnv('QUIZ_MIN_REDEMPTION_WINLEW') || 1500;
 
 // src/shared/rewardMultipliers.js is ESM; this file is CommonJS, so it's

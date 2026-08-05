@@ -1944,6 +1944,82 @@ sites traced, the faucet's exclusion confirmed by searching all of `src/faucet/`
 
 ---
 
+### 30. `/quiz/` — closes two open register items, and one page that talked itself out of its own feature
+
+`index.html` + `js/app.js` + `css/quiz.css`. All internal links resolve, no
+overflow at 1440 or 390, no broken images, no console errors.
+
+#### Register item 5 — RESOLVED: the bank is exactly 242
+
+Counted from source: **115 regular** (Easy 40 / Medium 35 / Hard 40) plus
+**127 sponsor** (XYO 72, WinLEW 55) = **242**, matching the figure recorded when
+the item was opened. **No "250+" claim survives anywhere in `src/public/`** — the
+overclaim the item warned about is gone. Item closed.
+
+#### Register item 4 — RESOLVED: the live cadence is quarterly
+
+The item said cadence "cannot be determined off-box" because quiz reads come
+from the serving machine's local `db.json`. With the API back up it can now be
+read directly: `/api/quiz/cycle` returns **`C3`, 2026-07-02 → 2026-10-01 = 91
+days**. Quarterly, on the original `C` prefix.
+
+That reconciles cleanly with everything else: `db.js` defaults to
+`DEFAULT_CYCLE_LENGTH_DAYS = 91` / `DEFAULT_CYCLE_PREFIX = 'C'`, and
+`docs/quiz-sponsor-split-and-cycle-cadence.md` states the monthly switch **"has
+not been"** triggered. The `/cycleswitchmonthly` command exists and was never
+run.
+
+**And no public page states a cadence at all** — the only two "weekly" hits in
+`src/public/` are about the Dashboard's *weekly activity summary*, not payouts.
+So there was nothing to correct. Item closed.
+
+> A note on method: my own working memory recorded that quiz cycles had been
+> "switched quarterly→weekly live". The live machine says otherwise. The
+> recorded note was wrong, and checking the box rather than trusting the note is
+> the only reason that didn't become a published error.
+
+#### The page sent visitors to Discord to use a feature it already offers
+
+The kicker read *"played in Discord • tracked here"* and the sub-heading *"The
+WinLEW quiz runs in Discord… This board is your live scoreboard."*
+
+Both understate it. `/api/quiz/play/next` and `/play/answer` are live and
+session-gated, and the **Daily Quiz** and **Sponsor Quiz** sections further down
+the same page are a full play surface with a per-day cap
+(`QUIZ_WEB_DAILY_CAP`, default 20 scored answers). The page was telling people
+to leave for Discord while offering them the quiz two screens below.
+
+Rewritten to say you can play here or in Discord, on the same question bank,
+points balance and payout queue.
+
+#### Verified true — no change
+
+- **"minimum per redemption (matched to one faucet drip)"** — true in
+  production. The live faucet reports `rules.amount: 1500` and
+  `QUIZ_MIN_REDEMPTION_WINLEW` is 1500.
+- **"2BRZ 🔜 Coming soon"** — honest: the sponsor pools are XYO and WinLEW only,
+  with no 2BRZ questions, so the disabled tile is not faking a feature.
+- **"same redeemable points balance, same queue, same payout worker"** as
+  Discord `/redeem` — the web redeem path writes the same pending-redemption
+  record.
+
+#### One latent fragility, guarded rather than changed
+
+The two constants behind the "matched to one faucet drip" claim have **different
+code defaults**: `QUIZ_MIN_REDEMPTION_WINLEW` falls back to **1500**,
+`DRIP_AMOUNT` to **1000**. Production sets both to 1500 via env, so the claim
+holds today — but leaving `DRIP_AMOUNT` unset would silently falsify a published
+statement.
+
+Deliberately did **not** change a money default, which is the owner's call.
+Instead both declarations now carry a cross-reference naming the other and
+saying they must move together.
+
+**Confidence: HIGH** — question pools counted from source, cadence read from the
+live machine, drip amount read from the live API, play routes traced server-side.
+
+---
+
 ## Items needing human confirmation
 
 1. ~~Original token supply unresolved~~ **RESOLVED 2026-08-03.** Original
@@ -1969,11 +2045,16 @@ sites traced, the faucet's exclusion confirmed by searching all of `src/faucet/`
    Partial corroboration from the pool timeline established 2026-08-04: the
    oldest WinLEW pool (Raydium `5nTz…`) was created 2025-02-10, so trading
    pre-dates that only via the bonding curve, consistent with a Dec 2024 launch.
-4. **Quiz cycle cadence cannot be determined off-box** — quiz reads come from the
-   live machine's local `db.json`, never Mongo. Any page stating a cadence must
-   be checked against the live machine.
-5. **Quiz bank is 242 questions, not "250+".** Any page claiming 250+ overstates;
-   any claiming 100+ understates.
+4. ~~**Quiz cycle cadence cannot be determined off-box.**~~ **RESOLVED
+   2026-08-05** (see #30). Read from the live machine once the API was back:
+   `/api/quiz/cycle` returns `C3`, 2026-07-02 → 2026-10-01 = **91 days,
+   quarterly**, on the original `C` prefix. Matches `db.js`'s defaults and the
+   cadence doc's own note that the monthly switch "has not been" triggered. No
+   public page states a cadence, so nothing needed correcting.
+5. ~~**Quiz bank is 242 questions, not "250+".**~~ **RESOLVED 2026-08-05**
+   (see #30). Recounted from source: 115 regular (40/35/40) + 127 sponsor
+   (XYO 72, WinLEW 55) = **242**. No "250+" claim survives anywhere in
+   `src/public/`.
 6. **Site-wide: only 4 of 57 `index.html` pages carry `rel="canonical"`.** Noted
    while auditing `/faucet/`, not a fault of that page. This matters more than
    usual here because the audit has already found duplicate game routes
