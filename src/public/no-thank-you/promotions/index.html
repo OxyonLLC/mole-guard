@@ -131,14 +131,26 @@
 
   <div class="box">
     <h2>What we do instead — earn it, don't get gifted it</h2>
-    <p class="muted">Everything is open to anyone, no DM required, no follower count checked:</p>
+    <!-- The governance line said "verify your wallet and you get a free vote,
+         because you took the time." That is false, and every other surface on
+         the site says so correctly: voting needs a verified wallet holding at
+         least 1,000,000 WinLEW (GOVERNANCE_CONFIG.minWinlewToVote — enforced at
+         web.js:1435, stated on /governance/ and in the Discord command at
+         commands.js:421). Verification alone gets you nothing.
+         Describing a 1,000,000-token gate as free-for-verifying is exactly the
+         kind of overclaim this page exists to argue against, so it is stated
+         plainly instead. The faucet and quiz lines had the same shape of
+         omission — both carry a holder check — and now say so. "No DM
+         required, no follower count checked" stays: that is the real contrast
+         with a paid-promo deal, and it is true. -->
+    <p class="muted">Everything is open on the same terms for everyone — no DM required, no follower count checked, no deal to negotiate:</p>
     <ul class="yesList">
-      <li><a href="/faucet/">Faucet</a> — claim WinLEW directly, on a cooldown, no permission needed.</li>
-      <li><a href="/quiz/">Quiz</a> — learn the ecosystem, earn points, redeem them for real WinLEW.</li>
+      <li><a href="/faucet/">Faucet</a> — claim WinLEW on a cooldown, no permission and nobody's approval needed. Needs a linked wallet that already holds some WinLEW.</li>
+      <li><a href="/quiz/">Quiz</a> — learn the ecosystem and earn points free; redeeming those points for real WinLEW needs a linked wallet holding WinLEW.</li>
       <li><a href="/mole-hub/">The Mole Hub</a> — play the games, earn from your own runs.</li>
       <li><a href="/bounties/">Bug bounties</a> — find something real and broken, get paid for it.</li>
       <li><a href="/contribute/">Contribute</a> — back the reserves and earn Clout, publicly ranked and on-chain verified.</li>
-      <li><a href="/governance/">Governance</a> — <a href="/mole-link/">verify your wallet</a> and you get a free vote, because you took the time.</li>
+      <li><a href="/governance/">Governance</a> — one wallet, one vote. It isn't bought and it isn't granted by us, but it is held: you need a <a href="/mole-link/">verified wallet</a> holding at least 1,000,000 WinLEW.</li>
     </ul>
     <p class="muted">
       That's the deal: contribution is the only thing that earns standing here. Nobody gets a bag for having an audience.

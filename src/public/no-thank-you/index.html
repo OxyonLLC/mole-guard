@@ -69,7 +69,13 @@
   <div class="box wlGlow wlIn">
     <div class="mole" aria-hidden="true">🦔</div>
     <h1>No thank you.</h1>
-    <p class="muted">This is a private asset folder, not a page — there's nothing here to browse, list, or take. Every real image on WinLEW is already shown in context, on the page it belongs to.</p>
+  <!-- Said "Every real image on WinLEW is already shown in context, on the page
+       it belongs to." The /images/ audit (2026-08-05) established that is not
+       true: 23 files in that folder are referenced by nothing on the site at
+       all. A small overclaim, but a self-defeating one on the page whose whole
+       job is to tell a scraper there is nothing here worth taking — the folder
+       does hold things shown nowhere. Narrowed to what is actually true. -->
+    <p class="muted">This is a private asset folder, not a page — there's nothing here to browse, list, or take. The images this site actually uses are already shown in context, on the pages they belong to.</p>
     <p class="muted">If you're looking for something specific, the real pages are all linked from here:</p>
     <p><a class="btn primary" href="/">← Back to WinLEW</a></p>
   </div>

@@ -2239,6 +2239,80 @@ defect confirmed and then re-confirmed fixed in a real browser at two viewports.
 
 ---
 
+### 33. `/no-thank-you/` — BACKFILL: the anti-shill page gave away a vote it can't give
+
+**This folder was skipped by the alphabetical pass** — it sits between
+`/mole-link/` (#25) and `/partners/` (#26) and no entry was ever written. Found
+while auditing `/scripts/`, and audited here in full. Exactly the failure mode
+this document's own resume rule warns about.
+
+Two pages, both static, zero API calls. All internal links resolve on both.
+Nav identity for `/no-thank-you/promotions/` was broken and is fixed in #32.
+
+#### `/no-thank-you/` — the asset-folder deterrent
+
+Correctly `noindex, nofollow`, and correctly wired: `/images/`,
+`page-headers/` and `page-icons/` all redirect here instead of listing.
+
+One overclaim: *"Every real image on WinLEW is already shown in context, on the
+page it belongs to."* Audit #19 established that **23 files in `/images/` are
+referenced by nothing on the site**. Small, but self-defeating on the one page
+whose job is to tell a scraper there's nothing here worth taking — the folder
+does hold things shown nowhere. Narrowed to "the images this site actually
+uses".
+
+#### `/no-thank-you/promotions/` — good page, one claim it can't back
+
+Deliberately `index, follow` (its sibling is `noindex`), and the comment
+explaining why is right: it's the link to reply to promo DMs with, and the page
+that lets anyone check an "I'm sponsored by WinLEW" claim. The content is
+strong and the position is unambiguous — *"if someone says WinLEW is paying
+them to promote it, they're lying."*
+
+**The finding:** under *"What we do instead — earn it, don't get gifted it"* it
+said:
+
+> Governance — verify your wallet and you get a free vote, because you took the
+> time.
+
+That is false. Voting requires a verified wallet **holding at least 1,000,000
+WinLEW** — `GOVERNANCE_CONFIG.minWinlewToVote`, enforced at `web.js:1435`.
+Verification alone gets you nothing. And the rest of the site says so correctly:
+`/governance/`, `/governance/rules/` (twice) and the Discord command text at
+`commands.js:421` all state the figure. This page was the only surface
+contradicting it.
+
+The irony is the point. A page arguing that standing must be earned rather than
+gifted described a million-token gate as free-for-showing-up — the exact shape
+of overclaim it exists to oppose. Rewritten to state the requirement plainly
+while keeping the argument: *"It isn't bought and it isn't granted by us, but it
+is held."*
+
+Two sibling bullets had the same shape of omission and now say so: the
+**faucet** needs a linked wallet already holding WinLEW
+(`FAUCET_MIN_HOLDER_BALANCE`, default 1, holder check on by default), and quiz
+**redemption** is holder-only (`redemption.js:91-122`) even though playing and
+earning points is free. The lead-in *"no DM required, no follower count
+checked"* was kept — that is the real contrast with a paid-promo deal, and it
+is true.
+
+#### Guarded
+
+`test/mole/governanceMinimumPublished.test.mjs` asserts the three pages stating
+the minimum agree with `GOVERNANCE_CONFIG`, that none reintroduces the
+verification-alone wording, and — guarding its own premise — that eligibility is
+still balance-gated at all, so if voting ever genuinely became free the prose
+gets revisited rather than the test quietly enforcing a stale rule. The figure
+has moved once already (1 → 1,000,000 on 2026-07-17), which is why it needs
+pinning. Verified failing against the original wording.
+
+**Confidence: HIGH** — eligibility traced from the public claim through
+`resolveSnapshotEligibility` → `checkLiveWinlewEligibility` →
+`GOVERNANCE_CONFIG.minWinlewToVote`; faucet and quiz gates read from source;
+links resolved; nav verified in-browser. `npm test` 794/794.
+
+---
+
 ## Items needing human confirmation
 
 1. ~~Original token supply unresolved~~ **RESOLVED 2026-08-03.** Original
