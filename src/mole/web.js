@@ -2753,6 +2753,24 @@ try {
     }
   });
 
+  // SECURITY (fixed 2026-08-05, /profile/ audit). This route used to return the
+  // FULL private payload to anyone who supplied a wallet address, with no
+  // session check at all — an IDOR. Wallet addresses are public by design: they
+  // are on /leaderboards/, the /contribute/ board, /burn/, and Solscan. So
+  // anyone could enumerate them and read each owner's Discord username and
+  // globalName, every linked wallet, live balance, faucet cooldown timing,
+  // governance participation and reward history. Confirmed against the live API
+  // during the audit: 42,718 bytes, knownWallets populated, and the
+  // faucet.cooldownReady / nextClaimAt fields that buildPublicProfilePayload
+  // exists specifically to strip.
+  //
+  // The caller supplying a wallet address is not evidence they control it. So
+  // the full payload is now released only when a valid session proves the
+  // requester IS that wallet's owner; everything else gets exactly what
+  // /api/profile/public returns. The client's legitimate use (session expired,
+  // wallet still remembered in this browser) still works — it just degrades to
+  // the public view, which is correct, because at that moment the server has no
+  // evidence of ownership either.
   app.get("/api/profile/by-wallet", simpleRateLimit({ windowMs: 10_000, max: 40 }), async (req, res) => {
     const wallet = String(req.query.wallet || "").trim();
     const appKey = String(req.query.app || "mole");
@@ -2761,7 +2779,10 @@ try {
       const hit = findLinkedProfileByWallet(wallet);
       if (!hit?.discordUserId) return res.status(404).json({ error: "profile_not_found" });
       const payload = await buildProfilePayload(appKey, hit.discordUserId);
-      return res.json(payload);
+
+      const session = getSession(String(req.query.session || ""));
+      const isOwner = !!session && session.discordUserId === hit.discordUserId;
+      return res.json(isOwner ? payload : buildPublicProfilePayload(payload));
     } catch (error) {
       return res.status(500).json({ error: error?.message || "profile_failed" });
     }

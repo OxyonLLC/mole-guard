@@ -115,7 +115,20 @@ function getAuth() {
   };
 }
 
+// Set from the payload the server actually returned. Until 2026-08-05 the view
+// mode was inferred from the URL alone, which was fine only because
+// /api/profile/by-wallet handed out the full payload to anybody. Now that it
+// releases the reduced payload unless a session proves ownership, the URL can
+// say "owner view" while the response is public — so the server's own
+// publicView flag has to win, or the page renders owner-only sections empty
+// instead of hiding them.
+let serverSaysPublicView = false;
+function notePayloadViewMode(payload) {
+  serverSaysPublicView = payload?.publicView === true;
+}
+
 function isPublicView() {
+  if (serverSaysPublicView) return true;
   const url = new URL(window.location.href);
   const urlWallet = String(url.searchParams.get("wallet") || "").trim();
   const hasExplicitPublic = url.searchParams.get("public") === "1";
@@ -1044,7 +1057,15 @@ async function loadProfile(auth) {
     }
   }
   if (auth.wallet) {
-    return await api(`/api/profile/by-wallet?wallet=${encodeURIComponent(auth.wallet)}&app=${encodeURIComponent(auth.app)}`);
+    // Send the session if we still have one. The server releases the full
+    // payload only when it proves this wallet's owner is the caller (see the
+    // security note on /api/profile/by-wallet); without it the response is the
+    // same reduced payload /api/profile/public returns, carrying
+    // publicView: true so the UI hides owner-only sections rather than
+    // rendering them empty.
+    const q = new URLSearchParams({ wallet: auth.wallet, app: auth.app });
+    if (auth.session) q.set("session", auth.session);
+    return await api(`/api/profile/by-wallet?${q.toString()}`);
   }
   throw new Error("profile_not_found");
 }
@@ -1122,6 +1143,10 @@ async function boot() {
 
   try {
     const payload = await loadProfile(auth);
+    // Must run BEFORE applyProfilePayload — it decides whether owner-only
+    // sections render at all, and the server may have returned the reduced
+    // payload even though the URL looks like an owner view.
+    notePayloadViewMode(payload);
     applyProfilePayload(payload);
     fillProfileForm(payload, {
       ...auth,

@@ -4,6 +4,13 @@
   <meta charset="utf-8" />
   <title>Redirecting to WinLEW Profile…</title>
   <meta name="viewport" content="width=device-width, initial-scale=1,viewport-fit=cover" />
+  <!-- Redirect stubs were indexable. /verify/profile.html has THREE live
+       URLs (/profile/, /profile.html, and itself); without noindex the two
+       thin stubs compete with the real page in search results, and a
+       searcher can land on a page whose only content is "redirecting".
+       Canonical points at the real dashboard either way. -->
+  <meta name="robots" content="noindex, nofollow" />
+  <link rel="canonical" href="https://winlew.co/verify/profile.html" />
   <meta http-equiv="refresh" content="0; url=/verify/profile.html" />
   <script>
     (function () {

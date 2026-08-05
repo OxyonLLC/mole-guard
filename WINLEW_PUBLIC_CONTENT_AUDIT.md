@@ -1781,6 +1781,103 @@ contrast re-verified across the full page tree.
 
 ---
 
+## 🔴 SECURITY — private dashboard data was readable from a wallet address alone
+
+Found 2026-08-05 auditing `/profile/`. Fixed in the same pass, with a regression
+test proven to catch it.
+
+### `GET /api/profile/by-wallet` returned the full private payload, unauthenticated
+
+The dashboard has three profile endpoints. Two were correct:
+
+- `/api/profile/me` — checks `getSession()`, 401s without a valid one.
+- `/api/profile/public` — no session, but returns
+  `buildPublicProfilePayload(...)`, a deliberately reduced view.
+
+The third was not. **`/api/profile/by-wallet` had only a rate limit.** It took a
+wallet address from the query string, trusted it, and returned the *same
+unfiltered payload* `/api/profile/me` gives an authenticated owner.
+
+**Wallet addresses are public on this site by design** — they are printed on
+`/leaderboards/`, the `/contribute/` board, `/burn/`, and Solscan. So anyone
+could take a wallet from a public leaderboard and read that person's private
+dashboard.
+
+**Confirmed against the live API** during the audit, using the owner's own
+published Dev wallet so no third party's data was touched. The response was
+**42,718 bytes** and contained:
+
+| field | why it matters |
+|---|---|
+| `wallets.knownWallets` — **3 entries** | every other wallet that person has linked; `buildPublicProfilePayload` forces this to `[]` |
+| `faucet.cooldownReady`, `faucet.nextClaimAt` | the code's own comment marks these *"owner-only"* |
+| `discord.username`, `globalName`, `linkedRoleFlags` | the public view is reduced to `displayRoles` alone |
+| `holdings.balance` | live token balance |
+| `governance`, `quiz`, `games`, `participation`, `recentActivity`, `proofOfValue`, `milestones` | full activity history |
+| `publicView` flag | **absent** — confirming this was the private payload |
+
+The existence of `buildPublicProfilePayload`, and its explicit comment that
+faucet cooldown status *"is owner-only"*, is what makes this unambiguous: the
+project had already decided these fields were private, and one route handed
+them out anyway.
+
+**Fix.** Supplying a wallet address is not evidence of controlling it, so the
+full payload is now released only when a valid session proves the caller *is*
+that wallet's owner (`session.discordUserId === hit.discordUserId`). Everything
+else receives exactly what `/api/profile/public` returns. Response for an
+unauthenticated caller went **42,718 → 2,682 bytes**.
+
+The client's legitimate use — session expired, wallet still remembered in this
+browser — still works; it now passes its session when it has one, and otherwise
+degrades to the public view, which is correct, because at that moment the server
+has no evidence of ownership either.
+
+**Client fix required alongside it.** `isPublicView()` derived the view mode from
+the *URL* only. That was safe only while the endpoint handed everyone the full
+payload. Now the URL can say "owner view" while the response is public, so the
+server's `publicView` flag wins — otherwise owner-only sections would render
+empty instead of hiding.
+
+**Regression test:** `test/mole/profileByWalletPrivacy.test.mjs` — 4 tests
+against the real server on an isolated data dir. Asserts the unauthenticated
+response is flagged `publicView`, carries no `knownWallets`, none of the
+owner-only faucet fields, and — the check that catches a future field being
+added carelessly — that a second linked wallet appears **nowhere in the raw
+response body**. An invalid session is treated as no session. **Verified to
+actually fail:** reverting the one-line fix failed 3 of the 4 tests.
+
+> ⚠️ **This is a backend fix — it needs a server restart, not a file upload.**
+> `web.js` is server-side. Until the backend restarts, the live endpoint remains
+> exploitable. The client half (`profile.js`) is static and does need uploading,
+> but uploading it alone does not close the hole.
+
+---
+
+### 28. `/profile/` — a redirect stub, and three indexable URLs for one dashboard
+
+`/profile/index.html` is a 1,726-byte redirect stub to `/verify/profile.html`
+(the real 42 KB dashboard + 52 KB of JS, which belongs to `/verify/`'s own
+audit). The stub is well built: meta-refresh **plus** a JS fallback **plus** a
+visible link, so it works with JavaScript disabled, and it preserves
+`search` + `hash` so a deep link survives the hop.
+
+**`/profile.html` at the site root is a byte-identical second stub** to the same
+target. So the dashboard has three live URLs — `/profile/`, `/profile.html`, and
+`/verify/profile.html` — and **neither stub carried `noindex`**, leaving two
+thin "redirecting…" pages competing with the real dashboard in search results.
+Both now carry `noindex, nofollow` and a canonical pointing at the real page.
+
+**The wider pattern, recorded as register item 20:** of **30 redirect stubs**
+across `src/public/`, only **6** carry `noindex`. This is the same family as
+items 6 (4 of 57 pages have `rel=canonical`) and 8 (permanent redirects served
+as 302) — duplicate-route hygiene, best fixed in one deliberate pass rather than
+folder by folder.
+
+**Confidence: HIGH** — the vulnerability reproduced against the live API and
+closed against a real server in test; stub behaviour read directly.
+
+---
+
 ## Items needing human confirmation
 
 1. ~~Original token supply unresolved~~ **RESOLVED 2026-08-03.** Original
@@ -1902,6 +1999,13 @@ contrast re-verified across the full page tree.
     or at least before volume makes manual checking impractical. **Not urgent
     today:** `PAYPAL_CLIENT_ID` is blank, so the buttons are inert and nothing
     can be bought yet.
+20. **Only 6 of 30 redirect stubs carry `noindex`.** Found while auditing
+    `/profile/`, whose two stubs are now fixed. The other 24 are thin
+    "redirecting…" pages that can be indexed in place of their real targets —
+    including `/verify.html`, `/health.html`, and the eight top-level
+    `terms*.html` / `privacy*.html` duplicates. Same family as items 6
+    (canonical tags) and 8 (302 vs 301): duplicate-route hygiene, worth one
+    deliberate pass rather than folder by folder.
 19. **59 internal development docs are publicly downloadable** under
     `/mole-hub/docs/` (58 specs + `ROADMAP.md`, 232 KB). Directory listing is
     403 but every file returns 200 at its exact URL. **Not a breach** — checked
