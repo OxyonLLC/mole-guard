@@ -1229,6 +1229,94 @@ machine**. This is the same failure mode recorded on 2026-08-01.
 
 ---
 
+### 21. `/links/` — the two X accounts were swapped, and the site disagreed with itself
+
+One 14 KB `index.html`. Every internal link resolves; every external link
+resolves (the 403s from DexScreener, Solscan and Coinbase are user-agent bot
+blocks, the same pattern `winlew.co` itself returns — all three load in a
+browser). One `<h1>`, no `rel="canonical"` (site-wide item 6).
+
+#### @WinLewToken and @LetEveryOneWin were described backwards
+
+The page whose entire job is saying which account is which had both wrong:
+
+| | `/links/` said | actually |
+|---|---|---|
+| `@WinLewToken` | "Token account" | runs the X/Twitter **faucet** & giveaway program |
+| `@LetEveryOneWin` | "Faucet / bot account" | the official **project** account, and the burn program |
+
+This was not a simple typo — **the codebase genuinely contradicted itself**, which
+is why it survived. `/home/`, `/whitepaper/`, `/contribute/` and `web.js`'s
+`xFaucetReserve` component (`winlew.sol` / `GFxz42…EhAp` is *"held by
+@WinLewToken — the X giveaway host account"*) all said one thing. `/links/` and
+`/who-we-are/` said the opposite — and `/who-we-are/` contradicted **itself**,
+describing `@LetEveryOneWin` as the faucet account in one section while stating
+*"X (Twitter) Faucet Reserve — winlew.sol — held by @WinLewToken"* in another.
+`bot.js` contradicted itself too: its `!xwallet` reply and its `!links` list
+disagreed.
+
+**Resolved by the owner's own DNS**, which no page can argue with:
+
+```
+faucet.winlew.xyz -> x.com/winlewtoken
+burn.winlew.xyz   -> x.com/leteveryonewin
+dev.winlew.xyz    -> x.com/lewsales
+```
+
+So `@WinLewToken` is the faucet account and `@LetEveryOneWin` is the token/burn
+account. Corrected in three places: `/links/`, `/who-we-are/` (out of folder
+order, but leaving a now-disproven statement live was not defensible), and
+`bot.js`'s `!links` command — where the two "Direct:" handles were printed
+beside the *very vanity domains that redirect to the other account*, so the
+command disagreed with its own links on the same line.
+
+#### "Every winlew.co page" was missing eight of them
+
+The hero promises "every winlew.co page". Diffed the Explore grid against
+`nav.js`'s own path list: **9 of 38 nav-advertised paths were absent.**
+
+- **4 of the 7 `/ecosystem/` pages** — GeoJustice, GeoPresence, GeoProof and
+  uBlock — while GeoWallet, GeoAgora and GeoHackers were listed. All seven are
+  live (200), carry no `noindex`, and are in nav.js's menu. Added.
+- **`/merch/`** — was deliberately out of nav while private, but became a public,
+  indexable "coming soon" teaser on 2026-07-31 (nav.js documents the change).
+  Added.
+- Legitimately omitted, left alone: `/discord-bots/terms.html` and
+  `privacy.html` (covered by the Policies link) and `/no-thank-you/promotions/`
+  (an opt-out, not a destination).
+
+#### Smaller corrections
+
+- **Raydium was labelled "Post-graduation swap"** — the wrong market. The
+  post-graduation market is the PumpSwap pool `Hmif58…` (created 2026-07-22);
+  Raydium's `5nTz…` was created 2025-02-10 and is the established *secondary*
+  route, which is how `/home/` and `/transparency/` both describe it. Relabelled.
+- **DexTools URL carried an `/en` locale segment DexTools 301s away**, costing
+  every visitor a redirect. Now the canonical path, verified 200.
+
+#### Verified correct — no change
+
+- **"CoinGecko — Not yet listed" is true**, and worth confirming rather than
+  assuming, since the page is on GeckoTerminal (CoinGecko's DEX product) which
+  is easily mistaken for a listing. CoinGecko's search API returns zero results
+  for "WinLEW" and its contract endpoint returns `coin not found`.
+- The **Coinbase** card's careful wording — "Trackable and tradeable via
+  Coinbase's onchain DEX view — not a formal exchange listing" — is exactly the
+  distinction that matters, and is left as written.
+- The "not yet listed" dashed-card pattern is a good honesty device and should
+  be kept for future platforms.
+
+**Flagged for its own folder:** `/mole-link/` ("Link Wallet + Roles") and
+`/verify/` are two entry points to the same wallet-linking flow — 4.8 KB versus
+25 KB, same stated purpose. Not added to `/links/`: advertising both before the
+duplication is resolved would just move the confusion onto this page.
+
+**Confidence: HIGH.** The account mapping rests on live DNS resolution plus four
+agreeing in-repo sources; the CoinGecko and DexTools claims were tested against
+those services directly.
+
+---
+
 ## Items needing human confirmation
 
 1. ~~Original token supply unresolved~~ **RESOLVED 2026-08-03.** Original
@@ -1318,3 +1406,15 @@ machine**. This is the same failure mode recorded on 2026-08-01.
     during that folder's audit because its 16-pill list was badly out of date;
     the rest are left alone rather than churning 30 files. Owner decision
     whether to sweep.
+16. **`/mole-link/` and `/verify/` are two front doors to one flow.** Both link
+    a Solana wallet to Discord; `/mole-link/` is 4.8 KB and `/verify/` is 25 KB,
+    and nav.js advertises both ("Link Wallet + Roles" and "Verify Wallet").
+    Found while auditing `/links/`, deliberately not resolved there. Which is
+    canonical is an owner call — the same shape as the `/mole-hub/` alias
+    question already settled at #12.
+17. **`bot.js`'s `!links` prints `WinLEW.xyz` as "The OFFICIAL Website".** It
+    does redirect to `winlew.co`, so it works — but the site has otherwise moved
+    entirely off `.xyz` (the `/health/` audit confirmed zero subdomain URLs
+    remain in `src/public/`). The Discord bot is now the only place still
+    handing out `.xyz` addresses. Cosmetic, but it is the first URL many users
+    see.

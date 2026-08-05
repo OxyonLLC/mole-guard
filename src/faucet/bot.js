@@ -1649,11 +1649,18 @@ client.on('messageCreate', async (message) => {
         await message.reply(
           `🔗 **All $WinLEW Links:**
 ` +
-            `• Burn/Token X Account: 💥<http://burn.WinLEW.xyZ> • Direct: <https://x.com/WinLewToken>
+            // The two "Direct:" handles used to be swapped relative to the
+            // vanity domains printed beside them: burn.WinLEW.xyz actually
+            // redirects to x.com/leteveryonewin and faucet.WinLEW.xyz to
+            // x.com/winlewtoken (checked 2026-08-04), so this command told
+            // users the opposite of where its own links go. The !xwallet reply
+            // above and web.js's xFaucetReserve component both already had it
+            // right; only this list was wrong.
+            `• Burn/Token X Account: 💥<http://burn.WinLEW.xyZ> • Direct: <https://x.com/LetEveryOneWin>
 ` +
             `• Dev's X Account: 🛠️<http://dev.WinLEW.xyZ> • Direct: <https://x.com/LewSales>
 ` +
-            `• Faucet X Account: 🤖<http://faucet.WinLEW.xyZ> • Direct: <https://x.com/LetEveryOneWin>
+            `• Faucet X Account: 🤖<http://faucet.WinLEW.xyZ> • Direct: <https://x.com/WinLewToken>
 ` +
             `• The OFFICIAL Website: 🌐<http://WinLEW.xyZ>
 ` +
