@@ -209,7 +209,17 @@
 <div class="box wlIn">
   <div class="wlEyebrow">Markets</div>
   <h2>📈 Active Markets</h2>
-  <p class="muted">Market references last manually verified: 2026-07-24.</p>
+  <!-- "Active" was doing a lot of unquantified work here. The page's own
+       distinction is Active (has liquidity) vs Historical (none), which is a
+       fair rule — but a reader seeing "Active · established" reasonably infers
+       a busier market than a few hundred dollars of depth. Re-verified on
+       GeckoTerminal 2026-08-05 and the pool depth now appears beside the
+       label, so the word is anchored to a number instead of standing alone.
+       Depth is quoted rather than 24h volume deliberately: volume swings
+       hourly and would be stale in a static page within the day, whereas
+       reserve depth is the stable figure that actually decides whether a
+       market is usable. -->
+  <p class="muted">Market references last manually verified: 2026-08-05. Pool depth shown below was read from GeckoTerminal on that date — it moves with the market, so treat it as a checkpoint, not a live figure, and follow the links for current numbers.</p>
   <div class="tableWrap">
     <table>
       <thead>
@@ -230,7 +240,7 @@
               <a class="btn" href="https://dex.coinmarketcap.com/token/solana/DnrcdQVH7fdbmm4EyD7LjT9mNNozF5HuWMeKcpvjpump/" target="_blank" rel="noreferrer noopener">CMC Dexscan ↗</a>
             </div>
           </td>
-          <td>Current post-graduation market for the permanent mint.</td>
+          <td>Current post-graduation market for the permanent mint. Pool depth ≈ $5,600 (2026-08-05).</td>
         </tr>
         <tr>
           <td><strong>Raydium</strong></td>
@@ -246,7 +256,7 @@
               <a class="btn" href="https://solscan.io/account/5nTz6Cq7U54TArLEFMgFUatcZXh5NG9BVrecqMrJ92Lx" target="_blank" rel="noreferrer noopener">Solscan ↗</a>
             </div>
           </td>
-          <td>Established secondary market that remains available after graduation.</td>
+          <td>Established secondary market that remains available after graduation. Pool depth ≈ $600 (2026-08-05) — thin; the PumpSwap market above is the primary route.</td>
         </tr>
       </tbody>
     </table>
@@ -351,7 +361,16 @@
 <div class="box wlIn">
   <div class="wlEyebrow">Reference</div>
   <h2>📈 Tokenomics</h2>
-  <p class="muted">The tokenomics figures communicated at launch represent the original allocation and are preserved here as historical documentation, not edited retroactively. Since then, allocations have moved as described above: a 50M lock and a 15M team lock were placed via Jupiter Lock, 22M+ was placed in a Streamflow vesting contract, and dedicated reserve wallets fund the faucet (both Discord and website) and ongoing development. Cross-reference any historical figure against the live components above — that's the actual current state, not the original plan.</p>
+  <!-- This paragraph said "22M+ was placed in a Streamflow vesting contract",
+       singular. There are TWO. The second (7,013,300 tokens, full cliff to
+       Oct 29 2030) was itself once missing from this page entirely and was
+       added as a live component on 2026-07-17 — but this summary was never
+       updated to match, so the page listed the lock and then under-reported it
+       one section later. Verified on-chain 2026-08-05: 22,069,652.82 and
+       7,013,300.00 respectively. Summarising 94.08M of locked supply as 87.07M
+       is exactly the kind of quiet undercount a transparency page cannot
+       afford, even in a paragraph explicitly labelled as historical context. -->
+  <p class="muted">The tokenomics figures communicated at launch represent the original allocation and are preserved here as historical documentation, not edited retroactively. Since then, allocations have moved as described above: a 50M lock and a 15M team lock were placed via Jupiter Lock, and <strong>two separate</strong> Streamflow vesting contracts hold a further 22M+ and 7M+ — with dedicated reserve wallets funding the faucet (both Discord and website) and ongoing development. Cross-reference any historical figure against the live components above — that's the actual current state, not the original plan.</p>
 </div>
 
 <footer>

@@ -105,6 +105,12 @@ Pump.fun and later graduated to its active post-bonding market."
 | Faucet wallet rule | `!drip` pays only a wallet already registered to the account | `src/faucet/service.js` |
 | Modules | 24 records: 17 live, 1 partial, 1 beta, 1 internal, 1 deferred, 1 planned, 2 historical | `src/mole/modulesData.js` |
 | Mobile | Signed release APK, targetSdk 35; iOS never compiled | `mobile/`, `docs/mobile-beta.md` |
+| Total supply | **950,000,000** (orig 1,000,000,000; 50,000,000 destroyed) — read live, never hardcode it into a page | on-chain `getTokenSupply`, 2026-08-05 |
+| Mint / freeze authority | **Both renounced (null)** — verified directly on-chain, not from the site | `getAccountInfo` jsonParsed, 2026-08-05 |
+| Locks | 50,000,000.00 Jupiter · 15,000,000.00 Jupiter team · 22,069,652.82 Streamflow · **7,013,300.00 second Streamflow** = 94.08M. There are TWO Streamflow contracts — prose that says one under-counts by ~7M | on-chain, 2026-08-05 |
+| Burn wallet | Holds 50,000,000 — **staged, NOT destroyed**. Same figure as the amount already destroyed, so never add them or call the balance "burned" | on-chain, 2026-08-05 |
+| `.sol` names | `burn.winlew.sol`, `winlew.sol`, `diglew.sol`, `dev.winlew.sol`, `lewsales.sol` all resolve to their listed addresses | SNS on-chain, 2026-08-05 |
+| Markets | PumpSwap `Hmif…` created 2026-07-22T15:59:15Z, depth ~$5,603 · Raydium `5nTz…` created 2025-02-10, depth ~$601 · pump.fun `H3Ho…` depth $0. **All three had $0 24h volume** | GeckoTerminal, 2026-08-05 |
 | Governance | Full voting from Discord (`/mole proposals|vote|myvote|votes|propose`); vote choices private; board sealed under 5 voters | `src/mole/commands.js`, `governanceStore.js` |
 | Roadmap phases | 5 phases; 1–4 complete, **Phase 5 ongoing** — never describe Phase 5 as finished | `ROADMAP_PHASES` |
 | Cross-Chain Bridge | **Deferred, retained** by 2026-07-12 decision — never "live", "complete", "cancelled", nor absent from `/roadmap/`; guarded in `validateModulesRegistry()` **and** `test/mole/roadmapPageRegistry.test.mjs` | `modulesData.js:761, 844-860` |

@@ -2379,6 +2379,109 @@ target checked for indexability, redirects confirmed in-browser. `npm test`
 
 ---
 
+### 35. `/transparency/` — every hard number checks out; the prose under-counted its own locks
+
+`index.html` + `js/app.js`. One endpoint (`/api/transparency/status`), nine
+tracked components, three market addresses. This is the page with the most to
+lose from being wrong, so almost everything here is verification rather than
+correction — and almost everything held.
+
+#### Verified on-chain, 2026-08-05 — all true
+
+Read directly from Solana rather than taken from the page or the backend:
+
+| Claim | On-chain |
+|---|---|
+| Total supply | **950,000,000** ✓ |
+| Mint authority | **null — renounced** ✓ |
+| Freeze authority | **null — none** ✓ |
+| 50M Token Lock | **50,000,000.00** exactly ✓ |
+| 15M Team Lock | **15,000,000.00** exactly ✓ |
+| Streamflow (22M) | **22,069,652.82** ✓ |
+| Streamflow (7M) | **7,013,300.00** ✓ |
+| Graduation "July 22, 2026" | PumpSwap pool created **2026-07-22T15:59:15Z** ✓ |
+| Historical pump.fun market "reporting no liquidity" | reserve **$0.00** ✓ |
+
+**All five `.sol` names re-resolved live via SNS** and every one still points at
+the address it is listed against: `burn.winlew.sol`, `winlew.sol`,
+`diglew.sol`, `dev.winlew.sol`, `lewsales.sol`. This mattered more than usual —
+`/partners/` (#26) found a lapsed registration presented as current, and a
+`.sol` primary-domain bug was fixed on 2026-07-30, so these were checked rather
+than trusted. They are clean.
+
+**The "never invents a number" promise is real.** `app.js`'s header comment
+claims a failed lookup shows "temporarily unavailable" and never falls back to a
+zero. Tested by rendering the page against a backend returning 502: all seven
+live stats showed `—`, **zero** `.statVal` cells showed a fabricated `0`, a
+plain error notice appeared, and there were no console errors at either 1440 or
+390.
+
+**The burn wallet is described precisely.** It holds 50,000,000 — the same
+figure as the total destroyed to date — which is exactly the coincidence that
+invites a reader to double-count. The component text pre-empts it: *"The balance
+shown is what's currently in the wallet, **not yet destroyed**."* 50M destroyed
+plus 50M staged also reconciles with the stated 100M long-term target.
+
+#### The finding: the tokenomics paragraph under-reports the locks it lists
+
+The summary read:
+
+> a 50M lock and a 15M team lock were placed via Jupiter Lock, **22M+ was placed
+> in a Streamflow vesting contract**
+
+There are **two** Streamflow contracts. The second holds **7,013,300** tokens on
+a full cliff to Oct 29 2030, and `web.js` records that it *"was previously
+missing from the Transparency Center entirely"* before being added as a live
+component on 2026-07-17. The component was added; the paragraph one section
+below was not updated. So the page listed the lock and then under-reported it —
+**94.08M of locked supply summarised as 87.07M**.
+
+Nobody was misled in a self-serving direction (the error understates how much
+is locked), but a transparency page cannot carry a quiet undercount, and the
+fix is one sentence.
+
+#### "Active" was doing unquantified work
+
+The markets table labelled both live pools "Active" with no figure attached.
+The page's own rule — Active means it has liquidity, Historical means it
+doesn't — is fair and correctly applied. But re-verified 2026-08-05:
+
+- PumpSwap `Hmif…` — depth **$5,603**, 24h volume **$0.00**, zero trades
+- Raydium `5nTz…` — depth **$601**, 24h volume **$0.00**, zero trades
+
+"Active · established" over $601 of depth invites a reader to picture more than
+is there. Depth now appears beside each label with its verification date, and
+the Raydium row says plainly that it is thin and that PumpSwap is the primary
+route. Depth is quoted rather than 24h volume on purpose: volume swings hourly
+and would be stale in static HTML within the day, while depth is the stable
+figure that decides whether a market is usable. The stale "last verified
+2026-07-24" line was moved to 2026-08-05, since I had just re-verified it.
+
+#### Guarded
+
+`test/mole/transparencyPageClaims.test.mjs` — the tokenomics prose must account
+for every Streamflow component in the registry (fails on the old singular
+wording, verified); the mint printed on the page must equal the canonical
+`MINT` constant and be the only mint-like address shown, since the page tells
+readers to "always verify the mint"; no page address may be unknown to the
+backend; and total supply must never be hardcoded, because it falls with every
+burn and the page promises it is read live.
+
+#### Method note
+
+**`winlew.co` returned 403 to every request from this machine — including the
+plain HTML page**, not just the API. That is my egress being blocked, not an
+outage, and it is a broader block than the User-Agent trap recorded earlier.
+Live-API verification was therefore impossible from here; everything above was
+verified against Solana RPC and GeckoTerminal directly instead, which is the
+stronger source anyway.
+
+**Confidence: HIGH** for every on-chain figure (read from chain, not from the
+site). The only unverified item is how the live endpoint renders in production,
+for the access reason above.
+
+---
+
 ## Items needing human confirmation
 
 1. ~~Original token supply unresolved~~ **RESOLVED 2026-08-03.** Original
@@ -2527,6 +2630,17 @@ target checked for indexability, redirects confirmed in-browser. `npm test`
     the registry. The durable fix is to render those cards from
     `modulesData.js` the way `/modules/` does. Bigger than an audit pass, and it
     changes how the page is built — owner decision.
+25. **The "Historical pump.fun launch market" may not be the launch market.**
+    `H3HoYtV5…` is correctly a pump.fun pool and correctly reports $0 liquidity,
+    so its *status* is right. But GeckoTerminal dates its creation
+    **2025-07-19** — five months **after** the Raydium pool (`5nTz…`,
+    2025-02-10) that the page calls an "established secondary" market, and well
+    after the owner-stated 2024-12-07 launch (register item 3). If it were the
+    launch market it should be the oldest. Possible explanations exist (a
+    bonding-curve account indexed later, or a pump.fun AMM pool created at a
+    different stage), so this is a question for the owner rather than a
+    correction — the label "launch" is the only part not supported by the
+    dates.
 24. **Six stale build artifacts sit in `/geoagora/`**, publicly reachable by
     exact URL: `index_260503214320.html`, `index_260503230853.html`,
     `index_260506025236.html`, `index_260506025319.html`, `index-web.html`, and
