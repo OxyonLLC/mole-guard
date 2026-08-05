@@ -1,8 +1,18 @@
 // Single source of truth for "how do PoV and Contribute reward multipliers
-// combine, and what's the hard ceiling" — every payout chokepoint (faucet
-// service.js, quiz db.js, games rewardRules.js) calls getCombinedRewardMultiplier()
-// instead of independently fetching+multiplying+capping, so this policy can
-// never drift between the three systems.
+// combine, and what's the hard ceiling" — each payout chokepoint calls
+// getCombinedRewardMultiplier() instead of independently
+// fetching+multiplying+capping, so this policy can never drift between them.
+//
+// Actual callers, verified 2026-08-05:
+//   • quiz    — src/quiz/db.js:51
+//   • games   — src/mole/web.js:2996 (into validateRewardClaim's rewardMultiplier)
+//   • faucet  — DOES NOT APPLY IT. The header here used to claim "faucet
+//     service.js" was a caller; it is not, and nothing under src/faucet/ so
+//     much as mentions a multiplier. The faucet pays a flat DRIP_AMOUNT
+//     (config.js:25) to every claimant regardless of tier. That is a
+//     reasonable design — an equal-drip faucet is the one place tier bonuses
+//     would feel least fair — but it must not be described as integrated when
+//     it isn't. /proof-of-value/ now states the same split publicly.
 //
 // Both source multipliers (src/mole/proofOfValue.js's getPovRewardMultiplier,
 // src/mole/contributions.js's getContributionRewardMultiplier) are

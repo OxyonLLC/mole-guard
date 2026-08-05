@@ -115,7 +115,13 @@
       <div class="signalCard"><div class="pct">25%</div><div class="label">🎮 Games<br>Mole Hub claims</div></div>
       <div class="signalCard"><div class="pct">25%</div><div class="label">🪪 Verification<br>signed wallet proof</div></div>
     </div>
-    <p style="margin-top:14px;">Each sub-score scales with diminishing returns (a square-root curve) — early participation matters more than pure grinding — plus a small streak-based bonus sourced from your quiz streak. Tiers:</p>
+    <!-- Said "a square-root curve". That was v2.4. The exponent was softened
+         from 0.5 (sqrt) to 0.75 in v2.5 on 2026-07-30, deliberately, so that
+         reaching the top is roughly a six-month task instead of a two-week one
+         — proofOfValue.js documents the change and the reasoning at lines
+         35-55. Describing it as a square root understated how much work the
+         back half takes. -->
+    <p style="margin-top:14px;">Each sub-score scales with diminishing returns — early participation counts for more than pure grinding, while the last stretch of each sub-score takes roughly half its cap on its own, so the top is a months-long climb rather than a weekend one. A small streak-based bonus, sourced from your quiz streak, sits on top. Tiers:</p>
     <div class="rankLadder">
       <span class="rankStep">Newcomer</span><span class="rankStep range">0–19</span><span class="rankArrow">→</span>
       <span class="rankStep">Participant</span><span class="rankStep range">20–44</span><span class="rankArrow">→</span>
@@ -123,7 +129,32 @@
       <span class="rankStep">Pillar</span><span class="rankStep range">70–89</span><span class="rankArrow">→</span>
       <span class="rankStep">Legend</span><span class="rankStep range">90–100</span>
     </div>
-    <div class="notReadyNote">Proof of Value is explicitly informational — it's a status and recognition layer, and it never touches a payout-eligible field (quiz points, faucet claims, or game payouts directly). It sits on top of, and unifies, the real reward systems.</div>
+    <!-- This said Proof of Value "never touches a payout-eligible field (quiz
+         points, faucet claims, or game payouts directly)". That is not true and
+         has not been for some time. povRewardMultiplier() feeds
+         getCombinedRewardMultiplier(), which is passed into validateRewardClaim
+         as rewardMultiplier and drives the amount actually banked — so tier
+         changes what a Quiz or Mole Hub claim pays. Verified 2026-08-05 at
+         quiz/db.js:51 and web.js:2996.
+         Hiding a real earnings bonus on the page whose whole argument is
+         "we reward participation, not wealth" was the wrong way round: the
+         bonus IS the argument, and a user comparing two payouts for identical
+         work deserves to know why they differ. Stated plainly instead, with
+         the caps, and with the faucet correctly excluded — it pays a flat
+         DRIP_AMOUNT and applies no multiplier at all. -->
+    <div class="notReadyNote">
+      <strong>Your tier does affect what you earn — a little, and with a hard ceiling.</strong>
+      Reaching a higher tier applies a small bonus to what a <strong>Quiz</strong> or <strong>Mole Hub</strong>
+      claim pays: Contributor +5%, Pillar +8%, Legend +12%. Newcomer and Participant get no bonus and no penalty —
+      the multiplier never drops below 1. It stacks with the separate Clout bonus from
+      <a href="/contribute/">contributions</a> (up to +5%), and the two together are capped at <strong>+25%</strong>,
+      whatever else changes.
+      <br><br>
+      The <strong>faucet is not affected</strong> — every claim pays the same flat amount regardless of tier.
+      And Proof of Value never alters the underlying record: it does not add quiz points, invent faucet claims,
+      or change a game score. It adjusts the payout on work you already did, which is the whole point —
+      showing up consistently is worth slightly more than showing up once.
+    </div>
   </div>
 
   <div class="box">

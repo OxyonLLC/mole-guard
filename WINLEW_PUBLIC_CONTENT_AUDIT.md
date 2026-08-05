@@ -1878,6 +1878,72 @@ closed against a real server in test; stub behaviour read directly.
 
 ---
 
+### 29. `/proof-of-value/` — the page told two different untruths about its own engine
+
+One 10 KB `index.html`, no JS. Links resolve, no overflow at 1440 or 390, no
+console errors. The parts that were right were right precisely: the four
+signal weights (25% each) match `POV_WEIGHTS` exactly, and every tier boundary
+on the ladder — 0/20/45/70/90 — matches `TIERS` exactly.
+
+Two things did not match, and both had drifted silently because nothing tied
+the prose to the constants.
+
+#### It described a curve the engine stopped using
+
+The page said each sub-score scales "with diminishing returns (**a square-root
+curve**)". That was true of v2.4. `POV_CURVE_EXPONENT` is **0.75**, changed from
+0.5 on 2026-07-30 in v2.5 — deliberately, and documented in
+`proofOfValue.js:35-55`: the owner had reached 67 after two weeks and called for
+the top to be "a ~6-month task". Describing it as a square root understated how
+much work the back half now takes. Rewritten to describe the real shape without
+naming an exponent, so it stays true if the number is tuned again.
+
+#### It denied affecting payouts, while affecting payouts
+
+> "Proof of Value is explicitly informational — it's a status and recognition
+> layer, and it **never touches a payout-eligible field** (quiz points, faucet
+> claims, or game payouts directly)."
+
+Not true. `povRewardMultiplier()` feeds `getCombinedRewardMultiplier()`, which is
+passed to `validateRewardClaim()` as `rewardMultiplier` and drives the amount
+actually banked. Traced to two live call sites: **`quiz/db.js:51`** and
+**`web.js:2996`**. A Legend earns **+12%** on the same claim a Newcomer makes
+(Contributor +5%, Pillar +8%), stacking with Clout's +5% under a combined
+**+25%** ceiling.
+
+Hiding that on the page whose entire argument is *"we reward participation, not
+wealth"* was backwards — **the bonus is the argument**. And a user comparing two
+payouts for identical work had no way to explain the difference. Now stated
+plainly, with every percentage, both caps, and the fact that the multiplier
+never drops below 1 (no penalty for being new).
+
+**Scope corrected while verifying it:** the faucet is **not** affected. It pays a
+flat `DRIP_AMOUNT` to every claimant regardless of tier, and nothing under
+`src/faucet/` mentions a multiplier at all. `rewardMultipliers.js`'s own header
+claimed "faucet service.js" was a caller — it never was. Comment corrected with
+the three verified call sites and the faucet's exclusion called out as
+deliberate design, since an equal-drip faucet is the one place a tier bonus
+would feel least fair.
+
+#### Pinned so it cannot drift a third time
+
+`test/mole/proofOfValue.test.mjs` gained four tests that parse the published page
+and compare it against the engine: every printed tier bonus must match
+`POV_REWARD_MULTIPLIERS`, every printed boundary must match `TIERS`, the page may
+not call the curve a square root while the exponent isn't 0.5, and it may not
+claim payouts are untouched while any multiplier exceeds 1.
+
+They compare **rendered text**, not markup — the tier ladder splits each label
+and its range across separate spans, so "Legend" and "90" are adjacent on screen
+but not in the HTML. Strict about numbers, loose about wording, so the page stays
+free to be rewritten. **Verified to actually fail:** changing Legend to 1.2 in
+the engine failed the bonus test with "page must state Legend +20%".
+
+**Confidence: HIGH** — every constant read from the engine, both multiplier call
+sites traced, the faucet's exclusion confirmed by searching all of `src/faucet/`.
+
+---
+
 ## Items needing human confirmation
 
 1. ~~Original token supply unresolved~~ **RESOLVED 2026-08-03.** Original

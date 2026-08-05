@@ -13,6 +13,8 @@ import {
   computeStreakMultiplier,
   POV_WEIGHTS,
   POV_CURVE_EXPONENT,
+  POV_REWARD_MULTIPLIERS,
+  TIERS,
 } from '../../src/mole/proofOfValue.js';
 
 const EMPTY_SIGNALS = {
@@ -227,5 +229,78 @@ describe('proofOfValue: tierProgress (Version 2.3)', () => {
     assert.equal(tierProgress(-50).pointsToNextTier, 20);
     assert.equal(tierProgress(500).tier, 'Legend');
     assert.equal(tierProgress(NaN).tier, 'Newcomer');
+  });
+});
+
+// Added 2026-08-05 during the /proof-of-value/ audit, which found the public
+// page describing the engine wrongly in two separate ways at once:
+//   1. it called the curve "a square-root curve" — true of v2.4, but the
+//      exponent was deliberately softened to 0.75 in v2.5 so reaching the top
+//      is a ~6-month task, and
+//   2. it claimed Proof of Value "never touches a payout-eligible field",
+//      while povRewardMultiplier() was already changing what Quiz and Mole Hub
+//      claims actually pay.
+//
+// Both were silent drift: nothing tied the prose to the constants. These tests
+// do, by parsing the published page. They are deliberately loose about wording
+// and strict about numbers — the page should stay free to be rewritten, but not
+// free to state a percentage the engine does not implement.
+describe('proofOfValue: the public page cannot drift from the engine', () => {
+  const pagePath = new URL('../../src/public/proof-of-value/index.html', import.meta.url);
+
+  // Compare against the RENDERED text, not the markup: the tier ladder splits
+  // every label and its range into separate spans, so "Legend" and "90" are
+  // adjacent on screen but not in the HTML. Stripping tags also keeps these
+  // tests from breaking on harmless restyling. Assertions use ok() rather than
+  // match() so a failure reports the claim, not the entire page.
+  async function pageText() {
+    const { readFileSync } = await import('node:fs');
+    return readFileSync(pagePath, 'utf8')
+      .replace(/<!--[\s\S]*?-->/g, ' ')
+      .replace(/<(script|style)[\s\S]*?<\/\1>/gi, ' ')
+      .replace(/<[^>]+>/g, ' ')
+      .replace(/\s+/g, ' ');
+  }
+
+  test('every tier bonus printed on the page matches POV_REWARD_MULTIPLIERS', async () => {
+    const text = await pageText();
+    for (const [tier, multiplier] of Object.entries(POV_REWARD_MULTIPLIERS)) {
+      const pct = Math.round((multiplier - 1) * 100);
+      if (pct === 0) continue; // Newcomer/Participant earn no bonus, nothing to print
+      assert.ok(
+        new RegExp(`${tier}\\s*\\+${pct}%`).test(text),
+        `page must state "${tier} +${pct}%" — POV_REWARD_MULTIPLIERS says ${multiplier}`,
+      );
+    }
+  });
+
+  test('the page does not claim the curve is a square root', async () => {
+    const text = await pageText();
+    if (POV_CURVE_EXPONENT !== 0.5) {
+      assert.ok(
+        !/square[- ]root/i.test(text),
+        `POV_CURVE_EXPONENT is ${POV_CURVE_EXPONENT}, so the page must not call the curve a square root`,
+      );
+    }
+  });
+
+  test('the page does not claim PoV leaves payouts untouched', async () => {
+    const text = await pageText();
+    if (Object.values(POV_REWARD_MULTIPLIERS).some((m) => m > 1)) {
+      assert.ok(
+        !/never touches a payout-eligible field/i.test(text),
+        'a tier multiplier above 1 changes real payouts, so the page must not deny it',
+      );
+    }
+  });
+
+  test('every tier boundary printed on the page matches TIERS', async () => {
+    const text = await pageText();
+    for (const { min, label } of TIERS) {
+      assert.ok(
+        new RegExp(`${label}\\s*${min}`).test(text),
+        `page must show "${label}" starting at ${min} — TIERS says that tier begins there`,
+      );
+    }
   });
 });
