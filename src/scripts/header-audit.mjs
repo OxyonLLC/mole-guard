@@ -9,7 +9,12 @@ import { fileURLToPath } from 'node:url';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
-const publicRoot = path.resolve(__dirname, '..');
+// Moved 2026-08-05 from src/public/scripts/ to here, alongside every other dev
+// tool. It had been living inside the published web root, so this build script
+// was downloadable at https://winlew.co/scripts/header-audit.mjs — harmless to
+// read (no secrets, and nothing on the site loads it) but it is tooling, not
+// site content, and the web root should only hold things meant to be served.
+const publicRoot = path.resolve(__dirname, '../public');
 
 const MIME_TYPES = {
   '.css': 'text/css; charset=utf-8',
@@ -29,10 +34,30 @@ const MIME_TYPES = {
   '.webp': 'image/webp',
 };
 
+// Must cover every internal path in nav.js's NAV_GROUPS — this list is what
+// the header audit actually visits, so anything absent here is a page whose
+// nav can break without any tool noticing. It had drifted by 13 routes,
+// including /home/, /proof-of-value/, /links/, /merch/, /mole-link/ and all
+// seven /ecosystem/ pages; seven of those turned out to be rendering the
+// wrong nav identity entirely. test/nav/navRouteCoverage.test.mjs now fails
+// if NAV_GROUPS gains a route this list doesn't have.
 const DEFAULT_ROUTES = [
   '/about/',
   '/',
   '/bounties/',
+  '/ecosystem/geoagora/',
+  '/ecosystem/geohackers/',
+  '/ecosystem/geojustice/',
+  '/ecosystem/geopresence/',
+  '/ecosystem/geoproof/',
+  '/ecosystem/geowallet/',
+  '/ecosystem/ublock/',
+  '/home/',
+  '/links/',
+  '/merch/',
+  '/mole-link/',
+  '/no-thank-you/promotions/',
+  '/proof-of-value/',
   '/burn/',
   '/contribute/',
   '/discord-bots/',

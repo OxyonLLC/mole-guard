@@ -604,7 +604,11 @@
       // (2026-07-26) — not a destination anyone navigates to intentionally,
       // but still gets a correct nav identity rather than silently falling
       // back to Home's.
-      match: ['/no-thank-you/'],
+      // '/no-thank-you/promotions/' added 2026-08-05: it is a real nav entry
+      // (NAV_GROUPS lists it) and matching here is EXACT, not by prefix, so the
+      // parent's entry never covered it and it rendered as Home — the exact
+      // fallback this entry's own note was written to prevent.
+      match: ['/no-thank-you/', '/no-thank-you/promotions/'],
       nav: NAV_SETS.home,
       active: 'home',
       metric: 'wallet',
@@ -612,6 +616,35 @@
       accentRgb: '214,168,102',
       accentText: '#f0c989',
       icon: { type: 'image', src: '/images/avatars/winlew-logo-128.png', alt: 'WinLEW icon' },
+    },
+    {
+      // The seven ecosystem sister-project pages (2026-08-05). All seven are
+      // listed in NAV_GROUPS, so they are reachable from every page on the
+      // site, yet none had a PAGE_CONFIGS entry — verified in a real browser,
+      // all seven rendered with PAGE_CONFIGS[0]: the storefront's
+      // "WELCOME • LEARN • BEGIN" subtitle, its icon, and "Home" highlighted
+      // as the active link, on a page that is not Home.
+      //
+      // 'active' is deliberately an id no pill in NAV_SETS.home carries. None
+      // of the five primary pills IS this page, so the honest result is that
+      // nothing highlights — better than pointing the highlight at Home, which
+      // is what the fallback was doing.
+      match: [
+        '/ecosystem/geowallet/',
+        '/ecosystem/geoagora/',
+        '/ecosystem/geojustice/',
+        '/ecosystem/geohackers/',
+        '/ecosystem/geopresence/',
+        '/ecosystem/geoproof/',
+        '/ecosystem/ublock/',
+      ],
+      nav: NAV_SETS.home,
+      active: 'ecosystem',
+      metric: 'wallet',
+      subtitle: 'ECOSYSTEM • BUILD • CONNECT',
+      accentRgb: '214,168,102',
+      accentText: '#f0c989',
+      icon: { type: 'glyph', value: '🧭', alt: 'WinLEW ecosystem icon' },
     },
   ];
 

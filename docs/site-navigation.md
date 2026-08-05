@@ -165,6 +165,26 @@ all three surfaces identically with zero risk of desktop/mobile/footer drift.
   (81 tests now — 27 pages × 3 viewports, was 75) and
   `scripts/header-audit.mjs`'s route list, since neither tool had ever
   covered them.
+- **THIS BUG RECURRED (2026-08-05), because the fix above was manual.** Adding
+  two pages to two hardcoded lists by hand fixed those two pages and left the
+  mechanism untouched, so it happened again — this time to eight pages: the
+  seven `/ecosystem/<slug>/` sister-project pages and
+  `/no-thank-you/promotions/`. All eight are listed in `NAV_GROUPS`, all eight
+  had no `PAGE_CONFIGS` entry, and all eight were verified in a real browser
+  rendering the storefront's `WELCOME • LEARN • BEGIN` subtitle with **Home**
+  highlighted as the active link. Neither the e2e `PAGES` list nor
+  `header-audit.mjs`'s routes covered any of them, which is why nothing caught
+  it.
+
+  **`test/nav/navRouteCoverage.test.mjs` now closes this for good.** It parses
+  `NAV_GROUPS` and fails if any nav route lacks an exact `PAGE_CONFIGS` entry
+  or is missing from the header-audit route list. Remember `PAGE_CONFIGS`
+  matching is **exact, not by prefix** — a parent entry never covers its
+  children, which is precisely how `/no-thank-you/promotions/` slipped past an
+  entry whose own comment was about avoiding the Home fallback.
+- **`header-audit.mjs` moved out of the published web root** (2026-08-05):
+  `src/public/scripts/` → `src/scripts/`, joining every other dev tool, and run
+  with `npm run header:audit`. It had been downloadable from the live site.
 - **Fixed a pre-existing active-state bug found in the same audit**: the
   `/policies/` page's `PAGE_CONFIGS` entry had been copy-pasted from Discord
   Bots (`nav: NAV_SETS.bots`, `active: 'bots'`), so visiting `/policies/`

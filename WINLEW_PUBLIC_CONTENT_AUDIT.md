@@ -2151,6 +2151,94 @@ against registry history, and the rendered page driven in a real browser.
 
 ---
 
+### 32. `/scripts/` — a build tool on the live site, and the eight pages its blind spot was hiding
+
+One file: `header-audit.mjs`, 17 KB, **not** gitignored, therefore downloadable
+at `https://winlew.co/scripts/header-audit.mjs`.
+
+Read in full first. It is a genuinely well-built local dev tool — serves
+`src/public/` on port 8137, drives headless Chrome across 26 routes × 8 widths ×
+5 zooms, and reports nav/header geometry. It even carries proper path-traversal
+protection (`withinRoot()`). **No secrets, keys, tokens or internal hostnames**
+— the `token` matches are its own local report-correlation protocol. Nothing on
+the site loads it, and it imports `node:` modules, so a browser could not run it
+even if something tried.
+
+So the exposure is low. But it is *tooling*, not site content, and it was the
+only one of eleven dev scripts not living in `src/scripts/`. Moved there,
+`publicRoot` repointed, and given an npm entry (`npm run header:audit`) like
+every sibling.
+
+#### The thing worth finding: its route list had drifted, and the gap was hiding a live bug
+
+`DEFAULT_ROUTES` is what the tool actually visits, so anything absent is a page
+whose nav can break unwatched. It had drifted from `nav.js`'s `NAV_GROUPS` by
+**13 routes** — `/home/`, `/proof-of-value/`, `/links/`, `/merch/`,
+`/mole-link/`, `/no-thank-you/promotions/`, and all seven `/ecosystem/` pages.
+The nav e2e test's own `PAGES` list was missing the same 13 plus `/about/`.
+
+Three hardcoded copies of "the list of pages" (`NAV_GROUPS`, `DEFAULT_ROUTES`,
+e2e `PAGES`), nothing keeping them in step. Checking what the blind spot
+contained turned up a real, live defect:
+
+**Eight pages in the navigation menu had no `PAGE_CONFIGS` entry at all.**
+`PAGE_CONFIGS` matching is **exact, not prefix-based**, so they fell through to
+`PAGE_CONFIGS[0]` — the storefront. Verified in a real browser at 1440 and 390,
+all eight rendered with the storefront's `WELCOME • LEARN • BEGIN` subtitle, its
+icon, and **"Home" highlighted as the active link**:
+
+- the seven `/ecosystem/<slug>/` sister-project pages (GeoWallet, GeoAgora,
+  GeoJustice, GeoHackers, GeoPresence, GeoProof, uBlock)
+- `/no-thank-you/promotions/`
+
+Every one is reachable from the menu on every page of the site.
+
+`/no-thank-you/promotions/` is the sharpest of these: its **parent's**
+`PAGE_CONFIGS` entry carries a comment saying the page *"still gets a correct
+nav identity rather than silently falling back to Home's"* — written by someone
+who understood the trap exactly, for an entry that did not cover its own child.
+
+#### This is the second time, and last time the fix was manual
+
+`docs/site-navigation.md` already records this identical bug: `/bounties/` and
+`/who-we-are/` rendered the homepage's identity for the same reason. That fix
+added those two pages to the two hardcoded lists **by hand and added no guard**
+— so it fixed two pages and left the mechanism intact, and it recurred with
+eight more.
+
+Fixed properly this time:
+- A `PAGE_CONFIGS` entry for the seven ecosystem pages
+  (`ECOSYSTEM • BUILD • CONNECT`). Its `active` id deliberately matches no pill
+  — none of the five primary pills *is* one of these pages, so nothing
+  highlighting is the honest outcome, rather than highlighting Home.
+- `/no-thank-you/promotions/` added to its parent's match array.
+- The 13 missing routes added to `DEFAULT_ROUTES`.
+- **`test/nav/navRouteCoverage.test.mjs`** parses `NAV_GROUPS` and fails if any
+  nav route lacks an exact `PAGE_CONFIGS` entry, if header-audit doesn't visit
+  it, or if the tool reappears under `src/public/`. It includes a
+  parser-sanity test, because a parse that silently returns nothing would make
+  every other assertion pass vacuously.
+
+Verified by reverting: removing one ecosystem path from `PAGE_CONFIGS` fails the
+coverage test naming that exact page; putting the script back in the web root
+fails the location test. (The first revert attempt was **my** error, not the
+test's — a blind `str.replace` stripped the path from `NAV_GROUPS` too, so both
+sides lost it and the test correctly saw no gap.)
+
+#### Deliberately not done
+
+The nav e2e `PAGES` list was **left alone**. It drives real browsers × 3
+viewports, so adding 14 routes means +42 browser tests for a property the new
+static test already guarantees more cheaply. Noting the choice rather than
+quietly widening the slowest suite in the repo.
+
+**Confidence: HIGH** — script read end to end, secrets scanned, all 26 routes
+resolved to real files, the three page lists diffed programmatically, and the
+defect confirmed and then re-confirmed fixed in a real browser at two viewports.
+`npm test` 791/791.
+
+---
+
 ## Items needing human confirmation
 
 1. ~~Original token supply unresolved~~ **RESOLVED 2026-08-03.** Original
@@ -2297,6 +2385,11 @@ against registry history, and the rendered page driven in a real browser.
     the registry. The durable fix is to render those cards from
     `modulesData.js` the way `/modules/` does. Bigger than an audit pass, and it
     changes how the page is built — owner decision.
+23. **`/scripts/header-audit.mjs` is still live on the server.** Moved out of
+    `src/public/` in the repo (see #32), but a hand-upload does not delete
+    remote files — the old URL keeps serving until `/scripts/` is removed on
+    the host. Harmless content, but the point of the move was that it stops
+    being published. Same applies to any other file this audit relocates.
 19. **59 internal development docs are publicly downloadable** under
     `/mole-hub/docs/` (58 specs + `ROADMAP.md`, 232 KB). Directory listing is
     403 but every file returns 200 at its exact URL. **Not a breach** — checked
