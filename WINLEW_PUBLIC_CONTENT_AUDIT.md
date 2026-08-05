@@ -2467,6 +2467,25 @@ readers to "always verify the mint"; no page address may be unknown to the
 backend; and total supply must never be hardcoded, because it falls with every
 burn and the page promises it is read live.
 
+#### A second correction, caught by the fact register doing its job
+
+The page called `H3HoYtV5…` the **"Historical pump.fun launch market"**, under a
+heading reading "Historical Launch Infrastructure". It is not the launch market.
+
+I first logged this as an open question for the owner. That was wrong: the fact
+register already settled it on **2026-08-04** at HIGH confidence — *"`H3Ho…` is
+**not** the launch market — it post-dates Raydium by 5 months."* My own 2026-08-05
+reads agree: pump.fun pool created **2025-07-19**, Raydium **2025-02-10**, and
+the stated launch is December 2024.
+
+This is the register earning its keep, and a reminder to consult it *before*
+opening a new question rather than after. Corrected to "Superseded pump.fun
+market", with the creation date stated and the bonding-curve launch described
+separately — the token did launch through pump.fun, just not through this pool.
+On a page whose stated purpose is that WinLEW "does not rewrite or hide its
+history", getting the order of its own markets wrong is the worst available
+error.
+
 #### Method note
 
 **`winlew.co` returned 403 to every request from this machine — including the
@@ -2630,17 +2649,6 @@ for the access reason above.
     the registry. The durable fix is to render those cards from
     `modulesData.js` the way `/modules/` does. Bigger than an audit pass, and it
     changes how the page is built — owner decision.
-25. **The "Historical pump.fun launch market" may not be the launch market.**
-    `H3HoYtV5…` is correctly a pump.fun pool and correctly reports $0 liquidity,
-    so its *status* is right. But GeckoTerminal dates its creation
-    **2025-07-19** — five months **after** the Raydium pool (`5nTz…`,
-    2025-02-10) that the page calls an "established secondary" market, and well
-    after the owner-stated 2024-12-07 launch (register item 3). If it were the
-    launch market it should be the oldest. Possible explanations exist (a
-    bonding-curve account indexed later, or a pump.fun AMM pool created at a
-    different stage), so this is a question for the owner rather than a
-    correction — the label "launch" is the only part not supported by the
-    dates.
 24. **Six stale build artifacts sit in `/geoagora/`**, publicly reachable by
     exact URL: `index_260503214320.html`, `index_260503230853.html`,
     `index_260506025236.html`, `index_260506025319.html`, `index-web.html`, and
