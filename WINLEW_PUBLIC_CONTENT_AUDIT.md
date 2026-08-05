@@ -1601,6 +1601,72 @@ launch-tested at two viewports.
 
 ---
 
+### 25. `/mole-link/` — a page in the menu with no way out of it
+
+One 4.8 KB `index.html`. Content is accurate throughout and the security posture
+is good.
+
+#### It rendered with no navigation at all
+
+The page loaded `nav.css` and `nav.js` but carried **no `.nav` markup**, so
+`buildTwoLevelNav()` hit its `if (!navInner || !links) return` guard and exited
+immediately. Result: zero site navigation — no primary row, no Menu, no
+Dashboard, no footer.
+
+That matters more here than it would elsewhere, because `/mole-link/` **is in the
+shared menu** as "Link Wallet + Roles" (`NAV_GROUPS`). Anyone reaching it the
+intended way landed on a page with no way onward except the browser back button.
+Same defect `/community/` had at #6.
+
+Fixed by adding the standard nav shell and the wallet-auth wiring. It was also
+absent from `PAGE_CONFIGS`, so it would have fallen back to `PAGE_CONFIGS[0]`
+and shown the wrong identity — added to `/verify/`'s config instead of getting
+its own, since they are one journey. Renders at 1440 and 390 with 5 pills, the
+verify avatar and accent, "VERIFY • LINK • TRUST", an auto-injected footer, no
+overflow and no errors.
+
+#### Correcting register item 16 — this is not a duplicate of `/verify/`
+
+Item 16 recorded these as "two front doors to the same flow" and asked which is
+canonical. Having now read both, **that framing was wrong and is withdrawn.**
+
+- `/mole-link/` (4.8 KB) is a **launcher**: it explains the three steps and
+  offers four entry points — start Mole verification, start *Utility* app
+  verification, open the Dashboard/Verify page, or run `/mole link` in Discord.
+- `/verify/` (25 KB) is **where the wallet signature actually happens**.
+
+They are a chooser and its destination, not rivals. The size difference that
+first suggested duplication is exactly what you would expect. Nothing to
+consolidate; item 16 closed.
+
+#### Verified correct — no change
+
+- **`/mole link` is a real registered subcommand** (`commands.js:118`), so
+  "the same flow as `/mole link` in Discord" is accurate.
+- **Both linked-role entry points work**: `/verify/api-proxy.php/linked-role/mole`
+  and `.../utility` each return **302 to `discord.com/oauth2/authorize`** with
+  the correct per-app client id, `identify role_connections.write` scope, and a
+  state parameter. The separate Utility app registration referenced by the
+  second CTA is real (`web.js:537`).
+- The anti-phishing footnote — verification "never asks you to approve a
+  transaction, share a seed phrase, or DM anyone" — is exactly right for a
+  wallet-linking page and should survive future edits.
+
+> **Not a finding, recorded so it is not re-diagnosed.** The OAuth `redirect_uri`
+> resolves to the raw **ngrok** hostname rather than `winlew.co`. This is
+> deliberate and already handled: `web.js:911` documents that Discord's
+> registered redirect points at the backend origin, and
+> `brandedBotRedirectPage()` makes every link on the post-OAuth page absolute to
+> `winlew.co` precisely so nobody is stranded on the tunnel host. The residual
+> consequence is structural, not a bug: while the tunnel is down, verification
+> is down with it — as it was earlier the same day (see the infrastructure note
+> under #20).
+
+**Confidence: HIGH** — nav behaviour confirmed by render, both OAuth entry
+points followed to Discord, the Discord subcommand located in source.
+
+---
+
 ## Items needing human confirmation
 
 1. ~~Original token supply unresolved~~ **RESOLVED 2026-08-03.** Original
@@ -1699,12 +1765,14 @@ launch-tested at two viewports.
     during that folder's audit because its 16-pill list was badly out of date;
     the rest are left alone rather than churning 30 files. Owner decision
     whether to sweep.
-16. **`/mole-link/` and `/verify/` are two front doors to one flow.** Both link
-    a Solana wallet to Discord; `/mole-link/` is 4.8 KB and `/verify/` is 25 KB,
-    and nav.js advertises both ("Link Wallet + Roles" and "Verify Wallet").
-    Found while auditing `/links/`, deliberately not resolved there. Which is
-    canonical is an owner call — the same shape as the `/mole-hub/` alias
-    question already settled at #12.
+16. ~~**`/mole-link/` and `/verify/` are two front doors to one flow.**~~
+    **WITHDRAWN 2026-08-05** after auditing `/mole-link/` (see #25). They are not
+    duplicates: `/mole-link/` is a *launcher* offering four entry points
+    (Mole verification, Utility-app verification, Dashboard, or `/mole link` in
+    Discord), and `/verify/` is where the wallet signature actually happens. A
+    chooser and its destination. The size difference that suggested duplication
+    is exactly what that split predicts. Nothing to consolidate; no owner
+    decision needed.
 17. **`bot.js`'s `!links` prints `WinLEW.xyz` as "The OFFICIAL Website".** It
     does redirect to `winlew.co`, so it works — but the site has otherwise moved
     entirely off `.xyz` (the `/health/` audit confirmed zero subdomain URLs

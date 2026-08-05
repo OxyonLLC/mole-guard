@@ -29,6 +29,27 @@
   </style>
 </head>
 <body>
+  <!-- This page loaded nav.css and nav.js but carried no .nav markup at all, so
+       buildTwoLevelNav() returned early on its `if (!navInner || !links)` guard
+       and the page rendered with ZERO site navigation. It is reachable from the
+       shared menu ("Link Wallet + Roles"), so anyone arriving here had no way
+       onward except the browser back button. Same defect /community/ had.
+       Adding the standard shell; nav.js fills in the primary row, the grouped
+       Menu and the account controls, and /mole-link/ now shares /verify/'s
+       identity in PAGE_CONFIGS so it inherits the right icon and accent. -->
+  <div class="nav">
+    <div class="navInner">
+      <a class="navBrand" href="/">WinLEW</a>
+      <div class="navLinks" id="siteNavLinks"></div>
+      <div class="navRight">
+        <a class="pill navProfile" href="/verify/profile.html">📊 Dashboard</a>
+        <div class="navBalanceChip" aria-label="Your WinLEW balance"><span class="navBalanceIcon">◎</span><span id="navWalletAmount">—</span><span class="navBalanceTicker">LEW</span></div>
+        <button id="navWalletConnect" class="pill" type="button" title="Connect your wallet (links to your Discord-verified wallet)">Connect wallet</button>
+        <button class="navToggle" type="button" aria-expanded="false" aria-controls="siteNavLinks" aria-label="Toggle navigation">☰</button>
+      </div>
+    </div>
+  </div>
+
   <div class="wrap">
     <section class="card">
       <div class="eyebrow">Wallet Verification</div>
@@ -73,6 +94,18 @@
       </p>
     </section>
   </div>
+  <script src="/assets/wallet-auth.js"></script>
+  <script>
+    (function () {
+      var A = window.WinLEWAuth;
+      if (!A) return;
+      document.getElementById('navWalletConnect')?.addEventListener('click', function (e) {
+        A.walletLogin({ triggerBtn: e.currentTarget, onSuccess: function () { window.location.reload(); } });
+      });
+      if (A.getAuth().session) A.setConnectedUi(A.getCachedWallet() || 'connected');
+      A.refreshWalletBalance();
+    })();
+  </script>
   <script defer src="/assets/nav.js"></script>
 </body>
 </html>

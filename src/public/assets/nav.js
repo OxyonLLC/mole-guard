@@ -314,7 +314,10 @@
       icon: { type: 'glyph', value: '🏆', alt: 'WinLEW leaderboards icon' },
     },
     {
-      match: ['/verify/'],
+      // /mole-link/ is the launcher that starts this same flow (Discord OAuth
+      // for the Mole or Utility app); /verify/ is where the wallet signature
+      // actually happens. Same identity, so the two read as one journey.
+      match: ['/verify/', '/mole-link/'],
       nav: NAV_SETS.verify,
       active: 'home',
       metric: 'wallet',
