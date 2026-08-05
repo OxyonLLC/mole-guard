@@ -1667,6 +1667,65 @@ points followed to Discord, the Discord subcommand located in source.
 
 ---
 
+### 26. `/partners/` — the most carefully-hedged page on the site, with one stale holding
+
+`index.html` + `js/app.js`, rendering from `/api/partners/status`. All internal
+links resolve, no overflow at 1440 or 390, no console errors, and the page
+degrades to an honest "couldn't load" message when the API is unavailable.
+
+**This page sets the standard the rest of the site is being measured against,
+and that deserves recording rather than passing over.** The hero states outright
+that it is *"a historical, evidence-based record… not a promotional logo wall or
+a paid-placement directory"*, and the ecosystem table is introduced with
+*"Paid listing/infrastructure services are not sponsorships."* Both are true of
+the data behind them.
+
+The single partner record is hedged exactly as it should be. 2BRZ carries
+`status: "status-unconfirmed"` and a summary saying the public language was
+*"promotional framing, not a documented formal legal or financial arrangement."*
+Confirmed the card renders that summary directly under the status pill, so the
+caveat reaches the reader rather than living only in the data. Verified
+independently: the 2BRZ mint is real on-chain (GeckoTerminal returns name
+`2BRZ`, symbol `2BRZ`), and all three evidence links — the X announcement,
+`2brz.com`, and the pump.fun coin page — return 200.
+
+**The `dex-rugcheck-services` entry is a model worth copying.** Two
+owner-supplied statements give different dates (April 24 2025 vs "August"), and
+rather than silently picking one, the record carries
+`verification: "conflicting-dates"` and preserves both with a pointer to the
+fuller note. That is the correct handling of an unresolvable conflict.
+
+#### The one correction: a lapsed registration listed as a current holding
+
+`winlew-token-registration` read *"Registration of the winlew.token domain as
+part of the project's official-domain footprint alongside winlew.co"* — present
+tense, on a list introduced as "verified purchases, registrations, and programs".
+
+`winlew.token` no longer resolves. Established during the `/home/` audit at #18
+and re-confirmed here: the owner states the lookup came from a RugCheck-paid
+verification package that expired over a year ago, and `.token` is absent from
+AllDomains' current 48-TLD list, so it cannot even be re-registered under that
+suffix today. `/home/` already had its "type winlew.token into your explorer"
+instruction removed; this record was the other half of the same claim and was
+still standing.
+
+Rewritten to say the purchase was real and the name no longer works, relabelled
+"(lapsed)", with the lapse evidence and the historical screenshot
+(`/images/solscan-domain.png`) recorded in the notes. The entry is kept, not
+deleted — it belongs in a historical spend record.
+
+> ⚠️ **This fix needs a backend restart, not a file upload.** Unlike almost
+> everything else in this audit, `partnersData.js` is **server-side** — the page
+> fetches it from `/api/partners/status`. Confirmed against the live API mid-
+> audit: it still returns the old `"winlew.token Domain Registration"` label.
+> Re-uploading static files will not change it.
+
+**Confidence: HIGH** — partner records read from source and validated, live API
+payload compared field-by-field against what `app.js` renders, mint confirmed
+on-chain, every evidence link followed.
+
+---
+
 ## Items needing human confirmation
 
 1. ~~Original token supply unresolved~~ **RESOLVED 2026-08-03.** Original

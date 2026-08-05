@@ -124,13 +124,18 @@ export const ECOSYSTEM_SUPPORT = [
   },
   {
     id: "winlew-token-registration",
-    label: "winlew.token Domain Registration",
+    label: "winlew.token Domain Registration (lapsed)",
     category: "Infrastructure",
-    summary: "Registration of the winlew.token domain as part of the project's official-domain footprint alongside winlew.co.",
+    // Was: "Registration of the winlew.token domain as part of the project's
+    // official-domain footprint alongside winlew.co" — present tense, listed
+    // among current holdings. It no longer resolves. Established during the
+    // /home/ content audit (2026-08-04), which removed the instruction telling
+    // visitors to type winlew.token into an explorer.
+    summary: "A past registration of the winlew.token name, which resolved on Solscan to the WinLEW mint. It no longer resolves and is not part of the project's current domain footprint — winlew.co is. Recorded here because the purchase was real, not because the name still works.",
     dateIso: null,
     evidence: [],
     verification: "owner-supplied",
-    notes: "No independent registration-date evidence was available to check for this sprint.",
+    notes: "No independent registration-date evidence was available. Lapse confirmed two ways on 2026-08-04: the owner states the name-lookup came from a RugCheck-paid verification package that expired over a year ago, and `.token` is absent from AllDomains' current 48-TLD list, so it cannot be re-registered under that suffix today. Historical proof that it once worked is /images/solscan-domain.png, a screenshot of Solscan resolving winlew.token with Domain Owner set to the WinLEW mint.",
   },
   {
     id: "community-giveaways",
