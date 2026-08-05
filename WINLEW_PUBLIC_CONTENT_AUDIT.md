@@ -2313,6 +2313,72 @@ links resolved; nav verified in-browser. `npm test` 794/794.
 
 ---
 
+### 34. `/sponsors/` — one 455-byte stub, and the sitewide sweep it was the last excuse to postpone
+
+`/sponsors/` is a single redirect stub to `/partners/` (audited at #26). It is
+correct: canonical present, redirect preserves `location.search` and
+`location.hash`, `PAGE_CONFIGS` gives it the right identity for the moment
+before the jump, and nothing on the site links to it — it exists purely so an
+old or guessed URL lands somewhere real. Verified in a browser.
+
+Its only defect was the one **register item 20** describes, and since this
+folder's whole content *is* a redirect stub, this was the right moment to do
+the sweep that item asks for rather than fix one file and move on.
+
+#### Register item 20 — RESOLVED: all 38 stubs, not the 6 that had it
+
+The item recorded "only 6 of 30 redirect stubs carry `noindex`". A full walk
+found **38** stubs (the earlier count was low), of which **23 were missing it**
+— including `/verify.html`, `/health.html`, `/winlew-forge.html`,
+`/discord-bots.html`, and all eight root-level `terms*.html` / `privacy*.html`
+twins of the real nested policy pages. Every one could be indexed in place of
+the page it points at, so a searcher lands on a page whose only content is the
+word "redirecting".
+
+All 38 now carry `noindex, nofollow`.
+
+#### Canonical: added where it's true, removed where it isn't
+
+The same pass would naturally have added a canonical to all 34 stubs lacking
+one. That would have been wrong for two groups, and I removed 13 canonicals I
+had just added once the targets were checked:
+
+- **Directory guards** (`/images/`, `/images/avatars/`, `page-headers/`,
+  `page-icons/`, `/geo-index.html`, `/geowallet-index.html`) point at
+  `/no-thank-you/`, which is **itself `noindex`**. A canonical naming a
+  noindex page as the real version of this one is a contradictory signal.
+- **Pre-launch lockdown stubs** (`/geoagora/*`, `/geohackers/index.html`) point
+  at `/`. A canonical there tells a crawler the stub *is* the storefront, which
+  already has its own canonical.
+
+`noindex` alone is the correct and sufficient signal for both. Canonical was
+kept or added only where a stub is a genuine alias of one specific real page —
+`/verify.html` → `/verify/`, `/terms.html` → `/discord-bots/terms.html`,
+`/sponsors/` → `/partners/`, the three `/game-hub|gamehub|gaming-hub/` spellings
+→ `/mole-hub/`. 25 stubs carry one; 13 correctly do not.
+
+`landing.html` was left as-is: it already had `noindex` and its canonical to `/`
+is legitimate, because it genuinely is an alias of the homepage.
+
+#### Guarded
+
+`test/nav/redirectStubHygiene.test.mjs` walks `src/public/`, finds every file
+under 3 KB containing a redirect, and fails if any lacks `noindex` or declares a
+canonical pointing at `/no-thank-you/`. Includes a collector-sanity assertion,
+since a broken walk would make the rest pass vacuously. Verified failing with
+`noindex` stripped from `/verify.html`.
+
+Ten representative redirects were then driven in a real browser to confirm the
+inserted `<meta>` didn't disturb the redirect script — all ten land on the right
+page.
+
+**Confidence: HIGH** — stub set enumerated programmatically rather than by
+guesswork (which is how the original count of 30 came in low), every canonical
+target checked for indexability, redirects confirmed in-browser. `npm test`
+797/797.
+
+---
+
 ## Items needing human confirmation
 
 1. ~~Original token supply unresolved~~ **RESOLVED 2026-08-03.** Original
@@ -2439,13 +2505,15 @@ links resolved; nav verified in-browser. `npm test` 794/794.
     or at least before volume makes manual checking impractical. **Not urgent
     today:** `PAYPAL_CLIENT_ID` is blank, so the buttons are inert and nothing
     can be bought yet.
-20. **Only 6 of 30 redirect stubs carry `noindex`.** Found while auditing
-    `/profile/`, whose two stubs are now fixed. The other 24 are thin
-    "redirecting…" pages that can be indexed in place of their real targets —
-    including `/verify.html`, `/health.html`, and the eight top-level
-    `terms*.html` / `privacy*.html` duplicates. Same family as items 6
-    (canonical tags) and 8 (302 vs 301): duplicate-route hygiene, worth one
-    deliberate pass rather than folder by folder.
+20. ~~**Only 6 of 30 redirect stubs carry `noindex`.**~~ **RESOLVED 2026-08-05**
+    during `/sponsors/` (see #34). The real count was **38 stubs, 23 missing
+    `noindex`** — the original 30 was low because it was eyeballed rather than
+    walked. All 38 now carry it, canonical was added only where a stub is a
+    true alias of one real page (and 13 removed where the target was
+    `/no-thank-you/` or `/`), and
+    `test/nav/redirectStubHygiene.test.mjs` fails if a new stub ships without
+    it. Items 6 (canonical tags) and 8 (302 vs 301) remain open — those are
+    server-config questions, not file contents.
 21. **`src/public/.tmp-shots/` holds 16 MB / 55 debug screenshots.** Found while
     auditing `/roadmap/`. It is **gitignored and untracked**, so it can never
     reach the site through a `git pull` — but the website is uploaded by hand
@@ -2459,6 +2527,13 @@ links resolved; nav verified in-browser. `npm test` 794/794.
     the registry. The durable fix is to render those cards from
     `modulesData.js` the way `/modules/` does. Bigger than an audit pass, and it
     changes how the page is built — owner decision.
+24. **Six stale build artifacts sit in `/geoagora/`**, publicly reachable by
+    exact URL: `index_260503214320.html`, `index_260503230853.html`,
+    `index_260506025236.html`, `index_260506025319.html`, `index-web.html`, and
+    the `.htm` twin under `/discord-bots/Main-home.htm`. All now redirect and
+    are `noindex` (see #34), so they leak nothing and rank nowhere — but they
+    are dated save-copies nobody meant to publish. Deleting them is safe;
+    flagged rather than done because `/geoagora/` is owner-skipped territory.
 23. **`/scripts/header-audit.mjs` is still live on the server.** Moved out of
     `src/public/` in the repo (see #32), but a hand-upload does not delete
     remote files — the old URL keeps serving until `/scripts/` is removed on
