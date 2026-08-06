@@ -2,6 +2,7 @@
 
 **$WinLEW — "Let's EveryOne Win"**
 Version 1.0 · Built on Solana
+Last updated: 2026-08-01. This is a living document — see §14.
 
 ---
 

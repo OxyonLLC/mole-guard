@@ -2699,6 +2699,67 @@ no content-accuracy review of the marketing copy, by agreement.
 
 ---
 
+### 38. `/whitepaper/` — the hand-maintained twins really are in sync; one date wasn't
+
+`index.html` (45 KB, served) + `whitepaper.md` (29 KB, the "Download Markdown"
+copy). The page does **not** render the markdown — they are two independently
+hand-maintained copies of the same document, a drift risk on record since the
+2026-07-16 polish pass.
+
+**They are in sync, and that deserves saying.** Compared three ways: all 14
+section headings match; every substantive figure (thousands-separated amounts,
+precise decimals, percentages) appears in both with **zero** on either side
+alone; and a sentence-level prose diff surfaced only page chrome and artefacts
+of my own normaliser. Someone has kept these aligned by hand across many edits.
+
+#### Verified against the chain today, not against the site
+
+The token-identity table checks out completely — mint
+`Dnrcd…pump`, decimals **6**, total supply **950,000,000**, **mint authority
+None (renounced)**, **freeze authority None** — all read directly from Solana
+during the `/transparency/` pass earlier the same day. "32 verified
+transactions" matches the burn register.
+
+The supply-reconciliation passage is also correct and well-judged. It states
+the ~292,922 gap plainly, explains it as early recipients burning their own
+tokens from their own wallets, and refuses to invent ledger entries to make the
+arithmetic close — matching register item 1's resolution without overclaiming
+certainty about attribution it cannot have.
+
+#### The finding: the downloadable copy had no date
+
+The served page carries **"Last updated: 2026-08-01. This is a living document
+— see §14."** The markdown twin carried only "Version 1.0 · Built on Solana".
+
+So the copy a reader *keeps* — the portable one, the one that gets forwarded and
+quoted — was the one with no way to tell how current it was, on a document whose
+own §14 is about being a living document. Added to the markdown header,
+matching the served page exactly. The date was **not** bumped to today: no
+content changed, and moving it would falsely imply the figures were re-checked.
+
+My substantive-figure diff nearly missed this, because a bare `2026-08-01`
+matches neither the thousands-separator nor the decimal pattern. The
+sentence-level diff is what caught it.
+
+#### Guarded
+
+`test/mole/whitepaperTwinsInSync.test.mjs` — every markdown section must appear
+on the served page; both copies must quote exactly the same figures (in either
+direction); both must carry a `Last updated` date **and agree on it**; and both
+must still state the live total supply. Verified failing with the new date line
+removed.
+
+Rendered clean at 1440 and 390: 15 `<h2>`, no overflow, no console errors, 42
+internal links, and `/whitepaper/whitepaper.md` serves 200.
+
+**Confidence: HIGH** — token identity read from chain, burn figures cross-checked
+against the register, twin sync measured three independent ways. One figure
+could not be verified from here: the faucet distribution total
+(**1,287,846.66** across 1,001 payouts to 41 wallets) comes from
+`npm run faucet:scan`, which only produces data on the serving machine.
+
+---
+
 ## Items needing human confirmation
 
 1. ~~Original token supply unresolved~~ **RESOLVED 2026-08-03.** Original
