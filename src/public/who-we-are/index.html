@@ -252,7 +252,14 @@
     </div>
 
     <ul class="checklist" style="margin-top:16px;">
-      <li>Every confirmed burn (34.8M+ WinLEW so far, toward a public 100M target) is listed with its own transaction signature on <a href="/burn/">Burn Center</a> — click "view transaction" on any entry and read it yourself.</li>
+      <!-- Said "34.8M+". That was the total before the 2026-08-01 burn of
+           14,878,231.210253 — 34.83M + 14.88M is exactly the 49,707,077.187484
+           that burnEvents.js, /burn/ and the whitepaper all report, so this
+           line simply never got updated after that burn. It understated the
+           project's own record by ~15M, which is the safe direction to be
+           wrong in and still wrong. Guarded now by
+           test/mole/whoWeAreBurnFigure.test.mjs so it cannot drift again. -->
+      <li>Every confirmed burn (49.7M+ WinLEW as of August 2026, toward a public 100M target) is listed with its own transaction signature on <a href="/burn/">Burn Center</a> — click "view transaction" on any entry and read it yourself.</li>
       <li>Team and community token locks (50M Jupiter Lock, 15M Team Lock, two Streamflow vesting contracts) are on-chain, program-owned escrow accounts, each with its own address — full detail on <a href="/transparency/">Transparency Center</a>.</li>
       <li>Mint authority is renounced — supply can only ever go down (via a real burn instruction), never be inflated.</li>
     </ul>

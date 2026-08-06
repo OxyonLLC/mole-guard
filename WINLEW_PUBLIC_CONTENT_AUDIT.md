@@ -2760,6 +2760,100 @@ could not be verified from here: the faucet distribution total
 
 ---
 
+### 39. `/who-we-are/` — a stale burn total, understating the project's own record by 15M
+
+Static, no API calls. Renders clean at 1440 and 390; all 39 internal links
+resolve.
+
+This is the page a wallet-security reviewer is pointed at, and it holds up. The
+five published addresses (developer, Discord/Web faucet, burn, X faucet, mint)
+all match what I read on **chain** during `/transparency/`. "Mint authority is
+renounced" — verified on-chain. "10 Public reserve & lock addresses" — 9
+`TRANSPARENCY_COMPONENTS` plus the mint, exactly 10. `github.com/LewSales/Discord-Bot`,
+offered as "the original bot source is public", returns **HTTP 200** and is
+still public.
+
+**The finding:** *"Every confirmed burn (34.8M+ WinLEW so far…)"*. The canonical
+ledger says **49,707,077.187484**. The arithmetic identifies the cause exactly —
+34.83M plus the 2026-08-01 burn of 14,878,231.210253 is 49,707,077.187484 — so
+this line was written before that burn and never updated, while `/burn/` and the
+whitepaper both moved. It understated the project's own achievement by ~15M,
+which is the safe direction to be wrong in and still wrong on a page whose
+argument is "don't take our word for it".
+
+Corrected to 49.7M+ with an "as of" date, and guarded:
+`test/mole/whoWeAreBurnFigure.test.mjs` reads `summarizeBurnEvents()` and fails
+if the page overstates at all, or trails the ledger by more than a rounding
+step — so the *next* burn fails the suite rather than silently ageing the page.
+Verified failing against the old 34.8M figure.
+
+**Confidence: HIGH.**
+
+---
+
+### 40. `/winlew-forge/` — one module claimed finished on a page that is otherwise scrupulous
+
+Static page plus one endpoint, `POST /api/forge/ai`. Renders clean at both
+widths, 38 links, none dead.
+
+**The endpoint is properly gated** — valid session, then
+`isGovernanceMaintainer()` or 403, behind a 10-per-15s rate limit. That matters
+because it spends the project's own AI credits, and the page says so plainly:
+*"running a brain requires a connected WinLEW maintainer wallet, since it uses
+the project's own API keys. Anyone can view the workspace; only maintainers can
+run it."* Accurate.
+
+Both advertised brains are real: `routeForgePrompt()` dispatches to
+`sendAnthropic()` and `sendOpenAI()`. The image and Web3 catalogues are every
+one `status: 'planned'`, matching the page's "Scaffolded" and "Planned" tags.
+
+**The finding:** **📦 Project Vault was tagged "Ready".** Nothing is built —
+the page has no `localStorage`, no `indexedDB` and no save path of any kind,
+and `/api/forge/ai` is the only Forge route the live backend serves (the
+`health`/`catalog` routes live in `src/public-server.js`, a separate dev
+server). Its two siblings are honestly tagged "Scaffolded" and "Planned", which
+is exactly what made this stand out: on a page whose hero admits the Forge is
+internal and half-built, the single module claiming completion was the only
+line that wasn't straight. Retagged **Planned**, and "Keep … in one place"
+reworded to state the intent and that nothing is stored yet.
+
+**Confidence: HIGH.**
+
+---
+
+### 41. `/xyo/` — the partnership disclaimer is exemplary; one biographical figure doesn't line up
+
+Static, no API calls, clean at both widths, 39 links, none dead. **The last
+folder in the alphabetical pass.**
+
+**On the one thing that matters most here, this page is a model.** The fact
+register's standing rule is that nothing in this repo establishes an official
+XYO partnership, so XYO work must never be described as one. The page says so
+three separate times — a header badge (*"Independent community initiative · Not
+an official partner"*), a dedicated callout (*"WinLEW is not officially
+partnered with, sponsored by, or endorsed by XYO"*), and again in the Journey
+section (*"To be explicit: that partnership has not been announced and does not
+exist today"*). It even frames an official partnership as an aspiration to be
+earned "through years of demonstrated work — not through assumptions."
+
+Two standing decisions are also honoured correctly: every sister-project link
+goes to `/ecosystem/<slug>/` rather than the locked-down raw app paths
+`/geoagora/` and `/geohackers/`, and **Oxyon is not named anywhere**.
+
+**One item for the owner** (register 29): the page states the founder has been
+an XYO community leader for *"roughly five years"* while the WinLEW effort has
+been building toward XYO for *"about six years"* — i.e. building toward the
+ecosystem a year longer than being a leader in it. It is reconcilable
+(*member* for six years, *leader* for five), but as written the ordering reads
+oddly on a page whose whole case is "measured by what's shipped and verifiable".
+Both figures are owner-stated and unverifiable from this repo, so this is
+flagged rather than rewritten — it is his own history to state.
+
+**Confidence: HIGH** on everything checkable; the two year-counts are
+owner-stated.
+
+---
+
 ## Items needing human confirmation
 
 1. ~~Original token supply unresolved~~ **RESOLVED 2026-08-03.** Original
@@ -2908,6 +3002,11 @@ could not be verified from here: the faucet distribution total
     the registry. The durable fix is to render those cards from
     `modulesData.js` the way `/modules/` does. Bigger than an audit pass, and it
     changes how the page is built — owner decision.
+29. **`/xyo/`'s two year-counts don't line up.** "~5 yrs Community
+    leadership" vs "~6 yrs Building toward XYO" — building toward the
+    ecosystem a year longer than leading in it. Reconcilable (member six,
+    leader five), but it reads oddly on that page in particular. Owner-stated
+    and unverifiable here; his history to correct or explain.
 26. **`/verify/api-proxy.php` still echoes `curl_error()` to the client**, which
     names the tunnel host whenever it is unreachable. The one-line fix was
     written and then **reverted deliberately** (see #36): no PHP parser exists

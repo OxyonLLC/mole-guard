@@ -232,8 +232,17 @@
         </div>
       </div>
       <div class="card moduleCard">
-        <div class="moduleHeader"><h3>📦 Project Vault</h3><span class="tag">Ready</span></div>
-        <p>Keep prompts, architecture notes, game concepts, and reward-loop ideas in one place so the Forge becomes a real internal studio dashboard.</p>
+        <!-- Tagged "Ready". Nothing is built: the page has no localStorage,
+             no indexedDB and no save path of any kind, and the only Forge route
+             the backend serves is /api/forge/ai — there is no vault endpoint.
+             Its two sibling modules are honestly tagged "Scaffolded" and
+             "Planned", which is what makes this one stand out: on a page whose
+             own hero says the Forge is internal and half-built, one module
+             claiming to be finished is the only line that isn't straight.
+             "Keep … in one place" reworded to describe the intent, not a
+             capability. -->
+        <div class="moduleHeader"><h3>📦 Project Vault</h3><span class="tag">Planned</span></div>
+        <p>Intended as one place for prompts, architecture notes, game concepts, and reward-loop ideas, so the Forge becomes a real internal studio dashboard. Nothing is stored yet — there is no save path built.</p>
         <div class="list" style="margin-top:14px;">
           <div class="listItem">Game loop concepts</div>
           <div class="listItem">Narrative / worldbuilding seeds</div>
