@@ -482,11 +482,18 @@ function updateDesktopHandoff() {
     return;
   }
   wrap.style.display = "block";
+  // canonicalVerifyUrl() keeps the query string, so `url` contains
+  // ?session=<token> — a bearer credential, not just a location.
+  //
+  // This used to also do:
+  //   qr.src = `https://api.qrserver.com/...&data=${encodeURIComponent(url)}`
+  // which handed that token to a third-party server on every desktop load, to
+  // render a picture. Removed 2026-08-05; the element is gone from the HTML
+  // too. Anything reintroducing a QR here must build it locally — the token
+  // must never leave winlew.co.
   const url = canonicalVerifyUrl();
   const input = $("handoffLink");
   if (input) input.value = url;
-  const qr = $("handoffQr");
-  if (qr) qr.src = `https://api.qrserver.com/v1/create-qr-code/?size=220x220&data=${encodeURIComponent(url)}`;
   $("btnCopyHandoff")?.addEventListener("click", async () => {
     const ok = await copyText(url);
     setStatus(ok ? "📋 Verify link copied." : "Copy failed. Long-press the link field and copy it manually.", ok ? "ok" : "warn");

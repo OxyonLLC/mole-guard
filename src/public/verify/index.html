@@ -203,11 +203,13 @@
       width:28px;height:28px;border-radius:50%;display:grid;place-items:center;
       font-weight:950;background:rgba(214,168,102,.14);border:1px solid rgba(214,168,102,.24);
     }
+    /* Was `220px 1fr` — the first column held the QR image. With the image
+       removed (see the handoff block below) a two-column grid would strand the
+       remaining content in a 220px-wide column, so this is a single column
+       now. */
     .handoff{
-      display:grid;grid-template-columns:220px 1fr;gap:16px;align-items:center;
+      display:grid;grid-template-columns:1fr;gap:16px;align-items:center;
     }
-    @media (max-width: 760px){.handoff{grid-template-columns:1fr}}
-    .handoff img{width:220px;height:220px;border-radius:18px;border:1px solid var(--line);background:#fff}
     .note{
       padding:12px 14px;border-radius:14px;background:rgba(255,255,255,.04);border:1px dashed rgba(255,255,255,.12);
       color:var(--muted);font-size:14px;line-height:1.6;
@@ -308,15 +310,38 @@
           </div>
         </div>
 
+        <!-- The QR image here was built by api.qrserver.com: link.js set
+             img.src to that third party's URL with the FULL verify link in the
+             query string — and the verify link carries ?session=<token>.
+             That token is a bearer credential: anyone holding it inside its
+             15-minute life can complete a link and point this Discord
+             account's faucet and payout wallets at their own address
+             (walletLink.js buildVerifiedWalletRecord). It was being sent
+             off-origin automatically on every desktop load, including for
+             people who never opened this section, because an <img> fetches
+             whether or not its <details> is expanded.
+             A credential must not be handed to a third party to draw a
+             picture. The QR is gone rather than reimplemented, because a
+             hand-rolled encoder is exactly the kind of change that cannot be
+             verified without a scanner — see the audit entry for the
+             follow-up options (local encoder, or a one-time handoff code
+             minted by the backend). Copy link and the two wallet handoff
+             buttons are the paths that actually complete the flow, and they
+             are untouched. -->
         <details id="desktopHandoff" class="handoffDetails" style="display:none;">
           <summary><span>Finish on phone if needed</span><span class="summaryHint">desktop backup</span></summary>
-          <div class="muted" style="margin:10px 0 12px;line-height:1.6;">On desktop, scan the verify link with your phone if you want to finish inside a mobile wallet.</div>
+          <div class="muted" style="margin:10px 0 12px;line-height:1.6;">On desktop, send the verify link to your phone if you want to finish inside a mobile wallet — copy it into your own notes, messages, or password manager, or use a wallet handoff button below.</div>
           <div class="handoff">
-            <img id="handoffQr" alt="QR code for the verify page" />
             <div>
               <div class="field">
                 <label for="handoffLink">Verify link</label>
                 <input id="handoffLink" type="text" readonly />
+              </div>
+              <div class="note" style="margin:10px 0 12px;">
+                <strong>Treat this link like a password.</strong> It contains a one-time session
+                for <em>your</em> Discord account and works for about 15 minutes. Send it only to
+                your own device — anyone who opens it in that window can link <em>their</em> wallet
+                to your account. Never paste it into a chat, a ticket, or a screenshot.
               </div>
               <div class="actions">
                 <button class="btn primary" type="button" id="btnCopyHandoff">Copy link</button>

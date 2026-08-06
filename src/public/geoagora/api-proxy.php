@@ -38,6 +38,22 @@ function getProxyPath(): string
     // Collapse accidental double slashes in the path only.
     $pathInfo = preg_replace('#/+#', '/', $pathInfo);
 
+    // Reject dot-segments. Without this, ?path=/../api/whatever produced a
+    // target of "<base>/geoagora-api/../api/whatever", and curl normalises
+    // that to "<base>/api/whatever" when it builds the request line — so the
+    // /geoagora-api prefix could be escaped and any backend route reached
+    // through this file, bypassing the allowlist that /verify/api-proxy.php
+    // enforces for exactly this reason. That proxy was hardened against this
+    // in cca23fa; these sibling copies were not, which left the control
+    // undone by a file next door. Found 2026-08-05 during the /verify/ audit.
+    if (preg_match('#(?:^|/)\.\.?(?:/|$)#', $pathInfo)) {
+        http_response_code(400);
+        header('Content-Type: application/json');
+        header('Cache-Control: no-store');
+        echo json_encode(['ok' => false, 'error' => 'invalid_proxy_path']);
+        exit;
+    }
+
     return $pathInfo ?: '/';
 }
 
@@ -103,7 +119,10 @@ if ($method !== 'GET' && $method !== 'HEAD') {
 $response = curl_exec($ch);
 
 if ($response === false) {
-    $error = curl_error($ch);
+    // Was echoing both curl's message and the full $target, which published
+    // the backend tunnel URL to any visitor the moment the tunnel was down.
+    // Logged server-side instead, matching /verify/api-proxy.php.
+    error_log('[geoagora-proxy] request failed: ' . curl_error($ch) . ' target=' . $target);
     curl_close($ch);
 
     http_response_code(502);
@@ -112,8 +131,6 @@ if ($response === false) {
     echo json_encode([
         'ok' => false,
         'error' => 'proxy_request_failed',
-        'detail' => $error,
-        'target' => $target,
     ]);
     exit;
 }

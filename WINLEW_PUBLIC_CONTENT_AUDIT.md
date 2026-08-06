@@ -2501,6 +2501,153 @@ for the access reason above.
 
 ---
 
+### 36. `/verify/` — the safety claims are all true; the handoff link was not treated like the credential it is
+
+The wallet-link flow. Audited deliberately slowly, read-only first, and one
+planned fix was **reverted rather than shipped** because it could not be
+verified here (below).
+
+#### The headline claims are true — checked, not assumed
+
+> **Security note:** this flow uses a one-time ownership signature only.
+> It does **not** request a transaction and it cannot move funds.
+
+- **"cannot move funds"** — `link.js` references **no** transaction API at all:
+  no `signTransaction`, `signAllTransactions`, `sendTransaction`,
+  `signAndSendTransaction`, no `Transaction`, `SystemProgram` or transfer. It
+  uses `signMessage` only, and a wallet is not even considered usable unless it
+  exposes `solana:signMessage`.
+- **"one-time"** — enforced server-side. `getActiveChallenge()` refuses a
+  `used` or expired challenge, and `completeLink()` sets `used = true` **after**
+  the signature verifies (so a mistyped attempt doesn't burn it). 5-minute
+  expiry.
+- **Replay across accounts is blocked** — the signed message must contain the
+  exact nonce, `Discord: <id>` and `Expires: <ts>`; Ed25519 is verified
+  server-side with `nacl.sign.detached.verify` against the claimed pubkey, with
+  signature and key length checks and a base58 guard.
+
+The `api-proxy.php` boundary is also in good shape: dot-segments rejected
+before the prefix allowlist (with a comment explaining that curl normalises
+`..` itself), a redirect host allowlist, a fresh header list so nothing the
+browser sends is forwarded, and the client-IP claim only honoured alongside a
+shared secret. `api-proxy-secret.php` is gitignored via `**/*secret*` and has
+never been committed.
+
+#### The finding: the verify link is a bearer credential, and it was being posted to a third party
+
+`/verify/` is opened from Discord as `/verify/?session=<token>`. That token can
+complete a link and repoint the account's **faucet and payout wallets**
+(`buildVerifiedWalletRecord`), for 15 minutes.
+
+The desktop handoff drew its QR by setting `img.src` to
+`api.qrserver.com/v1/create-qr-code/?…&data=<the whole verify URL>` — **token
+included**. It fired automatically on every desktop load, including for people
+who never expanded that collapsed section, because an `<img>` fetches whether
+or not its `<details>` is open.
+
+Demonstrated rather than argued: serving the pre-fix files in a real browser
+with `?session=SECRETTOKEN123`, the outbound request to `api.qrserver.com`
+contains the token. (The request was aborted in the harness; nothing real was
+sent.)
+
+The QR is removed rather than reimplemented. A hand-rolled QR encoder is
+precisely the change that cannot be verified without a scanner, and this is not
+the page to ship unverifiable code to. **Copy link and the Phantom/Solflare
+handoff buttons — the paths that actually complete the flow — are untouched**,
+and `.handoff`'s grid went from `220px 1fr` to `1fr` so the remaining content
+doesn't sit in the vacated 220px column. Restoring a QR later means a local
+encoder or a one-time handoff code minted by the backend; both are noted as
+follow-ups, neither is a blocker.
+
+The page also now says what the link is. Its only security note was about
+signatures — true, but it would leave someone thinking the copyable link is
+harmless, on the page where a stuck user is most likely to paste what's on
+screen into a help channel.
+
+#### A sibling proxy was quietly undoing the verify proxy's allowlist
+
+`/geoagora/api-proxy.php` (and its identical twin under `assets/`) had **no
+path allowlist and no dot-segment rejection**. `?path=/../api/…` produced
+`<base>/geoagora-api/../api/…`, which curl normalises to `<base>/api/…` —
+escaping the prefix and reaching any backend route, bypassing the control
+`/verify/api-proxy.php` enforces for exactly this reason. Both also echoed the
+full `$target`, publishing the tunnel URL to any visitor whenever it was down.
+
+Severity is bounded and stated honestly: the backend's only non-`/api` routes
+are `/health`, `/link`, `/linked-role` and `/discord-oauth-callback`; there are
+no admin or debug routes, `/link` only redirects, the callback 400s without a
+valid code, and this proxy never forwards `Location`, so it is not an open
+redirect. The point is that the allowlist exists so a *future* route can't
+become publicly reachable by accident — and a copy of the file next door
+removed that guarantee. Same shape as the `PAGE_CONFIGS` recurrence in #32: the
+fix landed on one file and not its siblings.
+
+Dot-segments now rejected (regex copied verbatim from the hardened proxy) and
+the target no longer echoed.
+
+#### Deliberately NOT shipped
+
+I had also removed `curl_error()` from `/verify/api-proxy.php`'s error body
+(project precedent: raw errors are logged, never returned). **Reverted, and the
+file is byte-identical to HEAD.** There is no PHP binary, container or Windows
+PHP available in this environment, so the edit could not be syntax-checked —
+and that one file gates *every* API call the site makes. An unverifiable change
+to it, while the owner is away and slow to restore, is not worth a tidier error
+string. Logged as a register item to land when a parser is available.
+
+The `/geoagora/` copies were kept to a different standard on purpose: they are
+off the critical path, and a PHP fatal there fails *closed* (the open proxy
+stops working), which is the safe direction. Their diff was reviewed
+content-only and the added regex is byte-identical to the proven one.
+
+#### Black text — the same root cause, twice more
+
+Raised by the owner mid-audit with a screenshot of the Dashboard. Swept all
+**64 real pages** in a browser, computing each element's colour against its
+effective background:
+
+- **`/verify/profile.html`** — `.pill,.btn` set background, border and weight
+  but **no `color`**. `<a class="btn">` looked fine only because of
+  `a{color:inherit}`; the **24 `<button class="btn">`** on the page fell back to
+  the UA's black — "Copy address", "Disconnect", "Reconnect / switch wallet" at
+  **1.08:1** against AA's 4.5:1. Exactly the owner's screenshot.
+- **`/mole-hub/`** — `.catalog-lane` is a `<button>` with no `color`, on a
+  near-black gradient. `.catalog-lane p` and the icon set their own colours, so
+  only `.catalog-lane-title` ("Instant Web Play", "Mobile-Native Play") went
+  black-on-black.
+
+Buttons inherit neither `color` nor `font` — the same root cause as the nav
+Connect-Wallet pill fixed on 2026-07-27, in two rules that pass missed. Only
+`color` was added, **not** `font:inherit`, which would also change font-size
+(button default ~13.3px vs the 16px body) and reflow 24 controls. Verified
+after: `rgb(246,239,232)`, `font-size` unchanged at 13.33px.
+
+**The first sweep produced false positives and was rebuilt.** It flagged
+`/app/`'s Connect button and `/jdid93hf8dh/`'s download link, both of which are
+dark text on a *gold gradient* — correct and readable. A gradient makes
+`backgroundColor` transparent, so walking ancestors for a solid colour finds a
+dark panel and reports a contrast failure that isn't there. Rewritten to read
+the gradient's own colour stops; the rebuilt sweep reports **no dark-on-dark
+text on any of the 64 pages**.
+
+#### Guarded
+
+`test/mole/verifyPageSecrecy.test.mjs` — no third-party host may appear in
+`link.js` beyond the wallet vendors the user explicitly hands off to; the QR
+pattern and `handoffQr` element must not return; the working handoff controls
+must still exist; the credential warning must be present; and no
+transaction-signing API may appear. Its own first version failed against the
+explanatory comment quoting the removed URL — corrected to judge code, not
+prose, then re-verified failing against a genuine reintroduction.
+
+**Confidence: HIGH** on every claim checked (signature flow traced from page to
+`nacl` verification; leak demonstrated in a browser before and after; contrast
+measured, not eyeballed). `npm test` **807/807** — one `/contribute/`
+`networkidle` timeout appeared on the first run and passed clean on re-run; it
+is a browser-test flake on a page this pass never touched.
+
+---
+
 ## Items needing human confirmation
 
 1. ~~Original token supply unresolved~~ **RESOLVED 2026-08-03.** Original
@@ -2649,6 +2796,24 @@ for the access reason above.
     the registry. The durable fix is to render those cards from
     `modulesData.js` the way `/modules/` does. Bigger than an audit pass, and it
     changes how the page is built — owner decision.
+26. **`/verify/api-proxy.php` still echoes `curl_error()` to the client**, which
+    names the tunnel host whenever it is unreachable. The one-line fix was
+    written and then **reverted deliberately** (see #36): no PHP parser exists
+    in this environment, and that file gates every API call on the site. Land
+    it the next time it can be syntax-checked (`php -l`), together with the
+    matching change already made to the `/geoagora/` copies.
+27. **`WEB_PROXY_SHARED_SECRET` is absent from this checkout's `.env`**, while
+    the PHP side's `api-proxy-secret.php` is present. If the *serving* machine
+    is also missing it, the 2026-08-01 per-IP rate-limit fix is inert — the
+    backend ignores the forwarded IP and buckets the whole shared host
+    together. That fails safe, so nothing is broken, but the fix isn't doing
+    its job. Cannot be checked from here (`winlew.co` 403s this machine
+    entirely); worth one look at the live `.env`.
+28. **Restoring the handoff QR** removed in #36 needs one of: a QR encoder
+    running locally in the page, or a short one-time handoff code minted by the
+    backend and exchanged for the session. The second is better — it would mean
+    the copyable link stops being a 15-minute bearer credential at all — but it
+    is a backend change and needs a restart.
 24. **Six stale build artifacts sit in `/geoagora/`**, publicly reachable by
     exact URL: `index_260503214320.html`, `index_260503230853.html`,
     `index_260506025236.html`, `index_260506025319.html`, `index-web.html`, and
