@@ -2989,13 +2989,12 @@ owner-stated.
     `test/nav/redirectStubHygiene.test.mjs` fails if a new stub ships without
     it. Items 6 (canonical tags) and 8 (302 vs 301) remain open — those are
     server-config questions, not file contents.
-21. **`src/public/.tmp-shots/` holds 16 MB / 55 debug screenshots.** Found while
-    auditing `/roadmap/`. It is **gitignored and untracked**, so it can never
-    reach the site through a `git pull` — but the website is uploaded by hand
-    from `src/public/`, and a folder-level upload would publish all 55. They are
-    audit render-checks (`roadmap-390.png`, `roadmap-current-desktop.png`, …)
-    with no purpose once their check is done. Safe to delete outright; flagged
-    rather than deleted because 55 files is not my call to make unasked.
+21. ~~**`src/public/.tmp-shots/` holds 16 MB / 55 debug screenshots.**~~
+    **RESOLVED 2026-08-06** — deleted at the owner's request. 52 PNGs plus 3
+    `header-audit-*.json` reports, all untracked and gitignored, all
+    regenerable via `npm run header:audit`. Nothing referenced them. Removing
+    them can't affect the site (they were never uploaded intentionally) and
+    closes the risk that a folder-level hand-upload would publish them.
 22. **`/roadmap/` shares no data source with the module registry.** Fixed the
     six specific drifts (see #31) and pinned them with tests, but the page is
     still hand-maintained HTML that a test can only catch *after* someone edits
