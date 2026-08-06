@@ -2648,6 +2648,57 @@ is a browser-test flake on a page this pass never touched.
 
 ---
 
+### 37. `/wallet/` — FAST PASS (owner-flagged as Alpha / soft beta)
+
+Audited quickly at the owner's request, since GeoWallet is pre-release and this
+route is skippable. No changes made — the findings are all owner decisions.
+
+**It is not the wallet app.** `/wallet/index.html` is a **static marketing
+page**: zero `<script>` tags, no service-worker registration, no manifest link.
+"Launch Web Wallet" points at the real deployment on
+`aesthetic-pastelito-8546f6.netlify.app`. `./support/` and `./privacy/` both
+exist and resolve.
+
+That matters, because the folder *looks* alarming and isn't. It contains
+`sw.js`, `workbox-*.js` and a `manifest.webmanifest` declaring
+`scope: "/"`, `start_url: "/"`, plus a Workbox
+`createHandlerBoundToURL("/index.html")` — all of which, if they were live,
+would mean an installed GeoWallet opening the **WinLEW storefront** and a
+service worker trying to claim the whole origin. **None of it is wired up**:
+the landing page loads none of these files, so nothing registers and nothing
+is hijacked. Checked before reporting, rather than raising an alarm off a
+grep.
+
+**Verified clean:** no secrets or key-shaped strings anywhere in the folder,
+and no keyed third-party RPC hosts (Alchemy/Infura/Helius/QuickNode) baked into
+the bundles.
+
+#### Owner decisions, not fixed
+
+1. **7.20 MB of the 11 MB is unreferenced** — a whole `dist/` was copied in and
+   the landing page uses 5.35 MB of it. The dead weight includes two app
+   bundles at **2.1 MB each** (`index-cxcgskas.js`, `index-BDK3NTMu.js`), an
+   1.8 MB `GeoWallet.png`, and duplicate 334 KB icons. Deleting the
+   unreferenced set is safe *for this page*, but it is another project's build
+   output, so it is the owner's call.
+2. **`netlify.toml` is publicly readable** at `/wallet/netlify.toml`. It has no
+   secrets, but it documents the private GeoWallet repo's internal layout —
+   `apps/web`, `apps/extension`, `packages/*`, the pnpm/turbo build command and
+   the `@geowallet/web` target. It is inert on this host (openresty, not
+   Netlify). Same family as register item 19. `_redirects` / `_redirects.txt`
+   are likewise inert Netlify SPA-fallback files.
+3. **`robots: index,follow`** on a soft-beta product page. Flagged, deliberately
+   **not** changed: this is a marketing page with a launch CTA, so being
+   indexed is plausibly the intent — unlike `/merch/`, which was noindexed
+   precisely because it was *not* meant to be found yet. Worth one conscious
+   decision either way.
+
+**Confidence: HIGH** on what was checked (page behaviour read from source,
+secret scan run, byte accounting measured). Not a full pass — no live render,
+no content-accuracy review of the marketing copy, by agreement.
+
+---
+
 ## Items needing human confirmation
 
 1. ~~Original token supply unresolved~~ **RESOLVED 2026-08-03.** Original
