@@ -10,6 +10,13 @@
 *.key
 id_rsa*
 **/wallet*.json
+# Vanity-address grinding output. `solana-keygen grind` names its result after
+# the PUBKEY it found (e.g. WenB2q…CUNT.json), which matches none of the
+# patterns above — so without this line a live mint private key would sit in
+# the repo as an ordinary-looking untracked .json, one `git add -A` away from
+# being published. Ignore the directory, not a filename shape.
+vanity/
+**/vanity/
 
 # ─── Dependencies / build ────────────────────────────────────────────────────
 node_modules/
