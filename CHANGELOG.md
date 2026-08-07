@@ -4,6 +4,45 @@ All notable changes to WinLEW / Mole-Guard are recorded here.
 
 ## Unreleased
 
+## v3.3.6 — 2026-08-06
+
+A full accuracy audit of every public page. 42 folders in `src/public/` were
+checked line by line against the code, the chain, and a real browser — nothing
+here was accepted because it sounded right. Two of the findings were security
+issues, and both are fixed.
+
+### Security: your dashboard was readable from your wallet address alone
+- **`/api/profile/by-wallet` handed the full private payload to anyone who knew a wallet address.** No session, no proof of ownership — just an address in a URL returned the whole dashboard, including every other wallet linked to that account and the claim-cooldown state. It now returns a trimmed public view unless the request carries the owner's own session; the private response dropped from 42,718 bytes to 2,682. A regression test asserts a second linked wallet appears nowhere in the public body, and was confirmed to fail before the fix.
+
+### Security: the verify hand-off link was being sent to a third party
+- **`/verify/` was posting your session token to an outside QR service.** Opening the page from Discord puts a one-time session in the URL, and that token can complete a wallet link — which repoints the account's faucet and payout wallets. The desktop hand-off drew its QR code by handing that whole URL to `api.qrserver.com`, automatically, on every desktop load, including for people who never opened that section. The QR is gone; **Copy link and the Phantom/Solflare hand-offs are untouched**, and the page now says plainly that the link is a credential and must not be pasted into chat.
+- A sibling proxy under `/geoagora/` accepted `..` in its path, which let it reach past its own prefix to any backend route — bypassing the allowlist `/verify/api-proxy.php` enforces for exactly that reason. Closed, and both proxies stopped publishing the tunnel URL in error responses.
+
+### Navigation: eight pages in the menu wore the wrong identity
+- **The seven `/ecosystem/` project pages and `/no-thank-you/promotions/` all rendered as the storefront** — its subtitle, its icon, and "Home" highlighted as the active link, on pages that are not Home. `PAGE_CONFIGS` matches paths exactly, so a page without its own entry silently falls back to the first one. This had already happened once before and been fixed by hand; it recurred because no test covered it. It is now covered: adding a page to the menu without giving it an identity fails the suite.
+
+### Accuracy: figures that had quietly gone stale
+- `/roadmap/` was missing **six** registry items, including Proof of Value — the project's central mechanism — and the Cross-Chain Bridge, which the code explicitly protects as retained-but-deferred. It also claimed "17 of 23 modules" (the registry has always had 24) and a version number that had been wrong twice in three weeks.
+- `/transparency/` described **one** Streamflow vesting contract when there are two, understating locked supply by ~7M, and mislabelled a 2025 pump.fun pool as the original launch market when the Raydium pool predates it by five months.
+- `/who-we-are/` still said 34.8M burned; the ledger says 49.71M. The gap is exactly the 2026-08-01 burn.
+- `/proof-of-value/` claimed the engine "never touches a payout-eligible field" while tier bonuses were changing what Quiz and Mole Hub claims pay. The bonus is now stated with its caps, and the faucet correctly excluded.
+- `/no-thank-you/promotions/` told readers a verified wallet earns a free governance vote. Voting needs 1,000,000 WinLEW, as every other page correctly says.
+- Every corrected figure is now pinned by a test that reads the same source the page should have.
+
+### Search: thin redirect pages could outrank the real ones
+- **38 "redirecting…" stubs, 23 of them indexable**, competing in search results with the pages they point at — including `/verify.html`, `/health.html` and the root-level terms/privacy duplicates. All now `noindex`, with canonical tags added only where a stub genuinely is an alias of one real page.
+
+### Readability and weight
+- **Black-on-black button text fixed** on the Dashboard and Mole Hub. Buttons inherit neither colour nor font, so `.btn` rules that set only a background left the label at the browser's default black — measured at 1.08:1 against a 4.5:1 standard. All 64 pages were then measured in a browser; none carry dark-on-dark text.
+- Large images that were being drawn into small boxes are gone: Mole Hub 10.43 MB → 1.26 MB, nav avatars 10.11 MB → 224 KB, the merch social card 3.9 MB → 118 KB.
+- A build tool that had been living in the published web root, and 16 MB of leftover debug screenshots, were removed from the site.
+
+### For operators
+- `.env.example` now documents **every** environment variable the code reads, with each default taken from source rather than assumed.
+- `FAUCET_PAYOUTS_DRY_RUN` is an allowlist (`1`/`true`/`yes`/`on`), **not** "any non-empty value" — anything else reads as false and sends real payouts. The previous wording could have cost tokens.
+- New: `npm run header:audit` (moved out of the web root), plus tests covering nav coverage, redirect-stub hygiene, and the published figures on `/roadmap/`, `/transparency/`, `/who-we-are/` and the whitepaper.
+
+
 ## v3.3.5 — 2026-08-02
 
 ### Faucet: unlimited anonymous claims are over

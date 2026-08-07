@@ -115,7 +115,7 @@ Pump.fun and later graduated to its active post-bonding market."
 | Roadmap phases | 5 phases; 1–4 complete, **Phase 5 ongoing** — never describe Phase 5 as finished | `ROADMAP_PHASES` |
 | Cross-Chain Bridge | **Deferred, retained** by 2026-07-12 decision — never "live", "complete", "cancelled", nor absent from `/roadmap/`; guarded in `validateModulesRegistry()` **and** `test/mole/roadmapPageRegistry.test.mjs` | `modulesData.js:761, 844-860` |
 | XL1 integration | **Read-only, and not started.** The sole touchpoint reads a linked XL1 wallet from the GeoAgora ownership summary to build a profile link. Nothing writes WinLEW records to XL1, and no public bridging mechanism exists. Never say "continue integrating" | `src/mole/web.js:270` |
-| Release version | Read from `package.json` — currently **3.3.5**. Never hardcode a version into a static page; `/roadmap/` did and was wrong twice in three weeks | `package.json`, `src/shared/command-inventory.js:10` |
+| Release version | Read from `package.json` — currently **3.3.6**. Never hardcode a version into a static page; `/roadmap/` did and was wrong twice in three weeks | `package.json`, `src/shared/command-inventory.js:10` |
 
 ## Partnerships
 
