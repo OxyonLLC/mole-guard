@@ -59,6 +59,7 @@ const DEFAULT_ROUTES = [
   '/no-thank-you/promotions/',
   '/proof-of-value/',
   '/burn/',
+  '/contact/',
   '/contribute/',
   '/discord-bots/',
   '/events/',

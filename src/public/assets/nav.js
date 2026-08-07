@@ -217,6 +217,13 @@
       { id: 'faucet', label: 'Faucet', path: '/faucet/' },
       { id: 'quiz', label: 'Quiz', path: '/quiz/' },
     ],
+    contact: [
+      { id: 'home', label: 'Home', path: '/' },
+      { id: 'contact', label: 'Contact', path: '/contact/' },
+      { id: 'who-we-are', label: 'Who We Are', path: '/who-we-are/' },
+      { id: 'bots', label: 'Discord Bots', path: '/discord-bots/' },
+      { id: 'about', label: 'About', path: ABOUT_PATH },
+    ],
     proofOfValue: [
       { id: 'home', label: 'Home', path: '/' },
       { id: 'proof-of-value', label: 'Proof of Value', path: '/proof-of-value/' },
@@ -577,6 +584,16 @@
       icon: { type: 'glyph', value: '🔗', alt: 'WinLEW links icon' },
     },
     {
+      match: ['/contact/'],
+      nav: NAV_SETS.contact,
+      active: 'contact',
+      metric: 'wallet',
+      subtitle: 'CONTACT • ASK • REACH',
+      accentRgb: '214,168,102',
+      accentText: '#f0c989',
+      icon: { type: 'glyph', value: '✉️', alt: 'WinLEW contact icon' },
+    },
+    {
       match: ['/proof-of-value/'],
       nav: NAV_SETS.proofOfValue,
       active: 'proof-of-value',
@@ -677,6 +694,7 @@
         { label: 'Links', path: '/links/' },
         { label: 'About', path: ABOUT_PATH },
         { label: 'Who We Are', path: '/who-we-are/' },
+        { label: 'Contact', path: '/contact/' },
         { label: 'Discord Bots', path: '/discord-bots/' },
         { label: 'Proof of Value', path: '/proof-of-value/' },
         { label: 'Terms / Policies', path: '/policies/' },
