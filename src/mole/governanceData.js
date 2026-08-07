@@ -118,11 +118,30 @@ export const GOVERNANCE_CONFIG = Object.freeze({
   // currently holds at least this many WinLEW (display units, not base
   // units — compared directly against getOwnerTokenSnapshot().winlewBalance,
   // which is already a ui-amount float from web3.js's parsed token account).
-  // Raised from 1 to 1,000,000 on 2026-07-17 — 1 WinLEW was a near-zero bar
-  // that let any wallet vote regardless of real commitment to the project;
-  // 1,000,000 is a deliberate, meaningful-but-not-prohibitive floor (not
-  // "cheap," per the project owner's own framing).
-  minWinlewToVote: 1_000_000,
+  // 2026-08-06 — THE GATE IS SPLIT IN TWO. History, because the two numbers
+  // below only make sense together:
+  //   • Until 2026-07-17 this was 1. "Verify your wallet and you get a free
+  //     vote" was therefore effectively true, and it was deliberate — the
+  //     free vote was the INCENTIVE to verify.
+  //   • On 2026-07-17 it was raised to 1,000,000 at the owner's request, to
+  //     make the bar meaningful rather than a formality. Correct on its own
+  //     terms, but it silently removed that incentive for every holder under
+  //     a million tokens, and left published copy promising something the
+  //     code no longer did.
+  //   • Splitting it keeps both intents instead of trading one for the other:
+  //     verifying earns your voice back, and 1,000,000 still means something
+  //     — it is now what gates AMPLIFYING that voice.
+  //
+  // The free vote. Any verified wallet holding a real (non-zero) balance gets
+  // exactly one vote, which is the whole of "one-wallet-one-vote" below.
+  minWinlewToVote: 1,
+  // Buying additional weight on top of that free vote (see
+  // resolveVoteWeightInfo in src/mole/web.js and governanceVoteCredits.js)
+  // requires holding this much. Purchased weight is paid for with governance
+  // contributions and is separately capped at MAX_PURCHASED_VOTES_PER_PROPOSAL,
+  // so this is a third, independent limit: a small holder always has a voice,
+  // and only a committed holder can raise theirs — never past the cap.
+  minWinlewToPurchaseVotes: 1_000_000,
   // Voting method: one verified wallet = one vote. No token-weighting in
   // v1 — see docs/governance-v1.md's "Token snapshot decision" section for
   // why (no historical-balance snapshot infrastructure exists in this

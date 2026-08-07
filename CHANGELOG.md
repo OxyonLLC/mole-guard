@@ -4,6 +4,13 @@ All notable changes to WinLEW / Mole-Guard are recorded here.
 
 ## Unreleased
 
+### Governance: verifying earns your vote again — the gate is split in two
+- **Any verified wallet can vote again.** The bar to cast a vote is back to holding **1 WinLEW**, where it was until 2026-07-17. Verifying was always meant to be what earned you a voice; when the minimum was raised to 1,000,000 that incentive quietly disappeared for every holder under a million tokens, and published copy went on promising something the code no longer did.
+- **1,000,000 WinLEW now gates *amplifying* a vote, not having one.** Buying additional weight on top of your free vote — paid for with governance contributions, and still capped at `MAX_PURCHASED_VOTES_PER_PROPOSAL` — requires holding at least 1,000,000. So both intents survive: a small holder always has a voice, and only a committed holder can raise theirs, never past the ceiling.
+- Purchased weight is judged on the **same snapshot-locked balance** eligibility used, not a fresh live read, so weight can never be bought against a balance that differs from the one that qualified you. It fails closed: if no balance is available, you keep your free vote and get no purchased weight.
+- **The honest trade-off, stated on `/governance/rules/` rather than left to be discovered:** while voting required 1,000,000, briefly funding a wallet at a proposal's snapshot boundary cost a million tokens per vote. It no longer does — a sybil vote now costs a Discord account and a verified wallet. What it buys is capped at one vote, purchased weight still needs the full 1,000,000 held, and quorum still applies.
+
+
 ## v3.3.6 — 2026-08-06
 
 A full accuracy audit of every public page. 42 folders in `src/public/` were

@@ -418,7 +418,7 @@ App: **${appKey}**`,
         }
         return interaction.editReply(
           `❌ Not eligible to vote on this proposal (\`${eligibility.reason}\`). ` +
-          `Voting needs a verified wallet holding at least ${Number(GOVERNANCE_CONFIG.minWinlewToVote).toLocaleString()} WinLEW.`
+          `Your free vote needs a verified wallet holding at least ${Number(GOVERNANCE_CONFIG.minWinlewToVote).toLocaleString()} WinLEW.`
         );
       }
 
@@ -426,7 +426,9 @@ App: **${appKey}**`,
       // allocate:true is deliberate and mirrors /api/governance/vote — this
       // is the moment a vote is actually cast, so purchased weight for this
       // proposal is locked in now, not previewed.
-      const voteWeight = await resolveVoteWeightInfo(interaction.user.id, proposal.id, { allocate: true });
+      // balance comes from the eligibility result above so purchased weight is
+      // judged on the same snapshot-locked number — see resolveVoteWeightInfo.
+      const voteWeight = await resolveVoteWeightInfo(interaction.user.id, proposal.id, { allocate: true, balance: eligibility.balance });
       const totalWeight = 1 + voteWeight.purchasedWeight;
       const result = castVote({ proposal, walletAddress: eligibility.wallet, discordUserId: interaction.user.id, choice, weight: totalWeight });
       if (!result.ok) {

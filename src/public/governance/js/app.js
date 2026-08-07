@@ -140,7 +140,10 @@ async function loadProposals() {
     setText('statUpcoming', allProposals.filter((p) => UPCOMING_STATUSES.has(p.status)).length);
     setText('statCompleted', allProposals.filter((p) => CLOSED_STATUSES.has(p.status)).length);
     setText('statMinBalance', data.config?.minWinlewToVote != null ? Number(data.config.minWinlewToVote).toLocaleString() : '—');
-    setText('eligMin', data.config?.minWinlewToVote != null ? Number(data.config.minWinlewToVote).toLocaleString() : '1,000,000');
+    setText('eligMin', data.config?.minWinlewToVote != null ? Number(data.config.minWinlewToVote).toLocaleString() : '1');
+    // Second half of the 2026-08-06 split gate — the bar for buying weight
+    // on top of the free vote, not the bar for voting at all.
+    setText('eligPurchaseMin', data.config?.minWinlewToPurchaseVotes != null ? Number(data.config.minWinlewToPurchaseVotes).toLocaleString() : '1,000,000');
 
     // Hero strip mirrors the same fetched proposal list — no second data source.
     setText('heroActiveProposals', allProposals.filter((p) => ACTIVE_STATUSES.has(p.status)).length);

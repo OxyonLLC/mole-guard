@@ -1483,8 +1483,27 @@ export async function resolveGovernanceEligibility(discordUserId, proposal = nul
 // purchased weight is just 0 rather than blocking the free vote entirely.
 // Exported (2026-07-31) so the Discord /mole vote command reuses this exact
 // implementation — one allocate:true call site per surface, never a fork.
-export async function resolveVoteWeightInfo(discordUserId, proposalId, { allocate = false } = {}) {
+export async function resolveVoteWeightInfo(discordUserId, proposalId, { allocate = false, balance = null } = {}) {
   const fallback = { purchasedWeight: 0, maxWeight: MAX_PURCHASED_VOTES_PER_PROPOSAL, usdPerVote: USD_PER_VOTE, pricingAvailable: false, winlewPerVote: null };
+  // 2026-08-06 split gate: the free vote needs only a verified wallet with a
+  // real balance, but BUYING weight on top needs minWinlewToPurchaseVotes.
+  //
+  // `balance` is passed in from the eligibility result the caller already
+  // resolved rather than re-read here. Two reasons: it avoids a second RPC on
+  // every vote, and — more importantly — eligibility is snapshot-locked per
+  // proposal (governanceSnapshot.js), so re-reading live would let someone
+  // whose snapshot says one thing buy weight against a different, later
+  // balance. Weight must be decided on the same number eligibility was.
+  //
+  // Fails CLOSED: a caller that supplies no balance gets no purchased weight.
+  // The free vote is unaffected either way, so the failure mode is "your vote
+  // still counts once", never "your vote is refused".
+  const purchaseFloor = Number(GOVERNANCE_CONFIG.minWinlewToPurchaseVotes) || 0;
+  const heldBalance = Number(balance);
+  const mayPurchase = Number.isFinite(heldBalance) && heldBalance >= purchaseFloor;
+  if (!mayPurchase) {
+    return { ...fallback, purchaseFloor, mayPurchase: false };
+  }
   try {
     const [contributionSummary, mint] = await Promise.all([
       getUserContributionSummary(discordUserId),
@@ -1506,10 +1525,12 @@ export async function resolveVoteWeightInfo(discordUserId, proposalId, { allocat
       pricingAvailable: true,
       winlewPerVote: pricing.winlewPerVote,
       totalContributedWinlew,
+      purchaseFloor,
+      mayPurchase: true,
     };
   } catch (err) {
     console.warn("[governance] resolveVoteWeightInfo failed, defaulting to 0 purchased weight:", err?.message || err);
-    return fallback;
+    return { ...fallback, purchaseFloor, mayPurchase };
   }
 }
 
@@ -3988,7 +4009,7 @@ app.post("/api/profile/update", simpleRateLimit({ windowMs: 10_000, max: 30 }), 
       return res.json({
         ok: true,
         generatedAt: new Date().toISOString(),
-        config: { minWinlewToVote: GOVERNANCE_CONFIG.minWinlewToVote, votingMethod: GOVERNANCE_CONFIG.votingMethod, version: GOVERNANCE_CONFIG.version },
+        config: { minWinlewToVote: GOVERNANCE_CONFIG.minWinlewToVote, minWinlewToPurchaseVotes: GOVERNANCE_CONFIG.minWinlewToPurchaseVotes, votingMethod: GOVERNANCE_CONFIG.votingMethod, version: GOVERNANCE_CONFIG.version },
         proposals: PROPOSALS.map(publicProposalSummary),
       });
     } catch (error) {
@@ -4082,8 +4103,17 @@ app.post("/api/profile/update", simpleRateLimit({ windowMs: 10_000, max: 30 }), 
       if (!proposal) return res.status(404).json({ ok: false, error: "proposal_not_found" });
       const eligibility = await resolveGovernanceEligibility(s.discordUserId, proposal);
       const votingOpen = VOTABLE_STATUSES.includes(proposal.status);
-      const voteWeight = await resolveVoteWeightInfo(s.discordUserId, proposal.id);
-      return res.json({ ok: true, ...eligibility, votingOpen, minWinlewToVote: GOVERNANCE_CONFIG.minWinlewToVote, voteWeight });
+      // Balance comes from the eligibility result so purchased weight is
+      // judged on the same (snapshot-locked) number eligibility was.
+      const voteWeight = await resolveVoteWeightInfo(s.discordUserId, proposal.id, { balance: eligibility.balance });
+      return res.json({
+        ok: true,
+        ...eligibility,
+        votingOpen,
+        minWinlewToVote: GOVERNANCE_CONFIG.minWinlewToVote,
+        minWinlewToPurchaseVotes: GOVERNANCE_CONFIG.minWinlewToPurchaseVotes,
+        voteWeight,
+      });
     } catch (error) {
       return res.status(500).json({ ok: false, error: error?.message || "governance_eligibility_failed" });
     }
@@ -4099,7 +4129,12 @@ app.post("/api/profile/update", simpleRateLimit({ windowMs: 10_000, max: 30 }), 
       const verification = getWalletVerificationStatus(linked);
       if (!verification.verified || !verification.wallet) return res.json({ ok: true, hasVoted: false, vote: null });
       const vote = getWalletVote(proposal.id, verification.wallet);
-      const voteWeight = await resolveVoteWeightInfo(s.discordUserId, proposal.id);
+      // Read-only preview. Resolve eligibility purely to learn the snapshot
+      // balance, so the purchased-weight figure shown here matches what the
+      // vote route would actually allocate. Failing soft to null balance just
+      // shows 0 purchased weight; it never blocks reading your own vote.
+      const weightEligibility = await resolveGovernanceEligibility(s.discordUserId, proposal).catch(() => null);
+      const voteWeight = await resolveVoteWeightInfo(s.discordUserId, proposal.id, { balance: weightEligibility?.balance ?? null });
       return res.json({ ok: true, hasVoted: !!vote, vote: vote ? { choice: vote.choice, weight: vote.weight || 1, castAtIso: vote.castAtIso, updatedAtIso: vote.updatedAtIso } : null, voteWeight });
     } catch (error) {
       return res.status(500).json({ ok: false, error: error?.message || "governance_my_vote_failed" });
@@ -4130,7 +4165,7 @@ app.post("/api/profile/update", simpleRateLimit({ windowMs: 10_000, max: 30 }), 
       // allocation (src/mole/governanceVoteCredits.js), not just previews
       // it — this is the one call site that should ever do that, since it's
       // the point a vote is actually being cast/updated.
-      const voteWeight = await resolveVoteWeightInfo(s.discordUserId, proposal.id, { allocate: true });
+      const voteWeight = await resolveVoteWeightInfo(s.discordUserId, proposal.id, { allocate: true, balance: eligibility.balance });
       const totalWeight = 1 + voteWeight.purchasedWeight;
       const result = castVote({ proposal, walletAddress: eligibility.wallet, discordUserId: s.discordUserId, choice, weight: totalWeight });
       if (!result.ok) return res.status(400).json({ ok: false, error: result.error });
