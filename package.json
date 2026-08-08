@@ -3,7 +3,7 @@
   "version": "3.3.6",
   "private": true,
   "type": "module",
-  "description": "The Mole Guard \u2014 Linked Roles + WinLEW mainnet verification + Watchdog heartbeat",
+  "description": "The Mole Guard — Linked Roles + WinLEW mainnet verification + Watchdog heartbeat",
   "scripts": {
     "start": "node src/index.js",
     "dev": "node --watch src/index.js",
@@ -41,7 +41,8 @@
     "docker:build": "docker compose build",
     "docker:dev": "docker compose up --build",
     "docker:shell": "docker compose run --rm moleguard bash",
-    "airdrop:clean": "node src/scripts/clean-airdrop-list.js"
+    "airdrop:clean": "node src/scripts/clean-airdrop-list.js",
+    "scan:secrets": "node src/scripts/scan-secrets.js"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^0.92.0",

@@ -6,6 +6,12 @@
 # Keypairs / private keys / wallets (e.g. src/faucet/bot-keypair.json).
 **/*keypair*
 **/*secret*
+# ...but the secret SCANNER is not a secret. The rule above excluded
+# src/scripts/scan-secrets.js, so the tool CI depends on would never have been
+# committed, and every push would have failed with a confusing "module not
+# found". Caught before the first commit; a test asserts it stays tracked
+# (test/ci/workflowHygiene.test.mjs).
+!src/scripts/scan-secrets.js
 *.pem
 *.key
 id_rsa*

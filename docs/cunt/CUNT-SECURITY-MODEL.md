@@ -31,7 +31,7 @@ unclaimed.
 
 | Surface | Severity | One line |
 |---|---|---|
-| CI/CD | **HIGH** | There is none. §56 requires automated secret scanning; nothing runs automatically. |
+| CI/CD | ~~HIGH~~ **CLOSED 2026-08-08** | Workflow added: secret scan, full test suite, dependency audit, on every push. |
 | Dependencies | **HIGH** | 12 high-severity advisories, 5 in direct deps, one directly relevant to token parsing. |
 | Program upgrade authority | **HIGH** | Structurally dominates every other control. |
 | Treasury custody | MEDIUM ⏳ | One key, one machine. Empty today. |
@@ -50,23 +50,52 @@ unclaimed.
 
 ## 3. HIGH findings
 
-### 3.1 There is no CI, and §56 requires one
+### 3.1 ~~There is no CI~~ — CLOSED 2026-08-08
 
-`.github/workflows` does not exist. Nothing runs automatically on push.
+**Resolved.** `.github/workflows/ci.yml` now runs on every push and pull
+request: a secret scan, the full test suite plus `modules:validate`, and a
+dependency audit.
 
-§56 asks for automated checks for secret files, private-key patterns,
-accidental mnemonic exposure, test failures, static analysis, dependency
-vulnerabilities and tokenomics invariant tests. **All of those exist as code
-and none of them is enforced.** The 942-test suite, the §42 invariants and the
-"no secrets in the manifest" check only run when someone remembers.
+Three properties worth recording, each guarded by
+`test/ci/workflowHygiene.test.mjs`:
 
-The only thing standing between a keypair and a public repo today is
-`.gitignore` plus manual review. That worked — this sprint verified it several
-times by hand — but "it worked because someone checked" is not a control.
+- **Least privilege** — `permissions: contents: read`, so the write-capable
+  default token is never handed to a job.
+- **No secrets** — no step references `secrets.*`. These checks run on public
+  code; a CI job holding a credential is a place one can leak from.
+- **No third-party actions** — only `actions/checkout` and
+  `actions/setup-node`. The secret scanner is our own dependency-free script,
+  and its job deliberately has **no `npm ci`**, so a malicious package install
+  cannot compromise the job that looks for leaked keys.
 
-**Mitigation:** a workflow running `npm test`, `npm audit`, and a secret scan
-(gitleaks or equivalent) on every push. This is the cheapest HIGH on the list
-to close and it makes every other guarantee in these documents self-enforcing.
+The scanner (`npm run scan:secrets`) reports rule name and location only and
+**never prints matched text** — a scanner that echoes a secret into a public
+build log has published the thing it guards. A test asserts no `console.log`
+interpolates a match.
+
+Building it found something worth keeping: the first version flagged **219
+false positives** on a clean repository, because it treated any 60+ character
+base58 run as a possible key — and a Solana **transaction signature is also 64
+bytes**, hence also ~88 base58 characters. Length cannot separate a signature
+from a secret key. That rule was removed rather than tuned; secrets are caught
+by variable name and by filename shape (`solana-keygen grind` names its output
+after the pubkey, so a live mint key lands as an ordinary-looking `.json`).
+
+Verified by planting a keypair file, an inline 64-byte array and a quoted
+mnemonic: all caught, nothing leaked into the output.
+
+The original finding is preserved below because the reasoning still applies to
+anything CI does not yet cover.
+
+> **(Original finding.)** Nothing ran automatically on push. §56 asks for checks
+> on secret files, key patterns, mnemonics, test failures, static analysis,
+> dependency vulnerabilities and tokenomics invariants. All of those existed as
+> code and none was enforced — the only thing between a keypair and a public
+> repo was `.gitignore` plus manual review. That worked, and "it worked because
+> someone checked" is not a control.
+
+**Still not covered:** static analysis and formatting (§56) — no linter is
+installed, and adding one is a separate decision.
 
 ### 3.2 Dependency advisories — 26, of which 12 are high
 
@@ -245,7 +274,8 @@ server never learns. Do not build the custodial version.
 
 Security preconditions, feeding `CUNT-MAINNET-GATE.md`:
 
-1. CI running tests, `npm audit` and a secret scan on every push.
+1. ~~CI running tests, `npm audit` and a secret scan on every push.~~ **DONE.**
+   Ratchet the audit gate from `critical` to `high` once item 2 is complete.
 2. Dependency review complete, production versions pinned, `bigint-buffer`
    chain resolved.
 3. Multisig created and **tested** — six authority rows assume something that

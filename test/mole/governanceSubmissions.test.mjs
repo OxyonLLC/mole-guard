@@ -127,6 +127,8 @@ describe('createSubmission — field validation', () => {
     assert.equal(res.error, 'seed_phrase_not_allowed');
   });
 
+  // secret-scan-ok: pem-private-key — this is a truncated placeholder in a test
+  // asserting the app REJECTS pasted private keys. Not a real key.
   test('rejects a private-key PEM block', () => {
     const fields = validFields({ alternatives: '-----BEGIN PRIVATE KEY-----\nMIIBVQ...\n-----END PRIVATE KEY-----' });
     const res = createSubmission({ discordUserId: synthUser('g'), wallet: synthWallet('g'), fields });
