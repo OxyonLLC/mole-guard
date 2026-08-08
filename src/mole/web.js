@@ -3284,6 +3284,55 @@ app.post("/api/profile/update", simpleRateLimit({ windowMs: 10_000, max: 30 }), 
         dexscreener: "https://dexscreener.com/solana/5nTz6Cq7U54TArLEFMgFUatcZXh5NG9BVrecqMrJ92Lx",
       },
     },
+    // The two pool vaults (added 2026-08-08). The "liquidity" component above
+    // is the PoolState account itself, and a PoolState holds no tokens — only
+    // ~0.0053 SOL of rent. So /transparency/ was listing an "Established
+    // Raydium Pool" worth about a cent while the position inside it was
+    // 35.5M WinLEW. The pool's real inventory lives in two separate vault
+    // token accounts, which is what these two components read.
+    //
+    // Both addresses were decoded from the PoolState account's raw bytes
+    // rather than copied from a block explorer: Raydium CPMM lays out
+    // 8-byte discriminator | amm_config 32 | pool_creator 32 |
+    // token_0_vault @72 | token_1_vault @104 | lp_mint @136 |
+    // token_0_mint @168 | token_1_mint @200. The decode is self-verifying — it
+    // yields lp_mint 8y5pTux9…uEnm4 and token_1_mint Dnrcd…pump, which are the
+    // known LP mint and the canonical WinLEW mint. Balances were then read back
+    // from both vaults and matched Solscan.
+    //
+    // IMPORTANT — these are NOT locked supply, and must never be presented
+    // next to the Jupiter/Streamflow locks as though they were. Pool inventory
+    // is withdrawable by whoever holds the LP tokens, at any time, with no
+    // cliff. At the time of writing the LP mint's 409.13 supply was held 53.66%
+    // by the Developer Reserve (which is also the pool_creator), 43.82% by
+    // D8oJSdqo…A5ZEz and 2.52% by 6jzprDfy…Nhv41, neither of which is a project
+    // wallet. So roughly half of this can be pulled by the project and the rest
+    // belongs to outside liquidity providers. The purpose strings below say so;
+    // do not "simplify" them into "locked".
+    {
+      id: "liquidityVaultWinlew",
+      label: "Raydium Pool — WinLEW Side",
+      icon: "💧",
+      purpose: "The WinLEW actually sitting in the Raydium pool and quotable as liquidity. This is tradeable inventory, not locked supply: it is withdrawable by whoever holds the pool's LP tokens, with no lock or cliff, and it shrinks or grows as people trade against it. Shown separately from the pool account above, which holds only rent.",
+      kind: "tokenAccount",
+      address: "61mr6d5jAbCvy1tLZycJauESbJJDuu2DvQgqnvDuvijB",
+      heldBy: [{ label: "Raydium CPMM pool vault (program-owned)", url: "https://raydium.io/" }],
+      links: {
+        solscan: "https://solscan.io/account/61mr6d5jAbCvy1tLZycJauESbJJDuu2DvQgqnvDuvijB",
+      },
+    },
+    {
+      id: "liquidityVaultSol",
+      label: "Raydium Pool — SOL Side",
+      icon: "💧",
+      purpose: "The wrapped SOL paired against the WinLEW side of the same Raydium pool. Together the two vaults are the pool's real depth. Like the WinLEW side, this is withdrawable by LP holders and is not a lock.",
+      kind: "tokenAccount",
+      address: "5RXuyxh8WQ4dJ3hN1r55zvD1aL3npB8ookzH86frhcBm",
+      heldBy: [{ label: "Raydium CPMM pool vault (program-owned)", url: "https://raydium.io/" }],
+      links: {
+        solscan: "https://solscan.io/account/5RXuyxh8WQ4dJ3hN1r55zvD1aL3npB8ookzH86frhcBm",
+      },
+    },
     {
       id: "lock50m",
       label: "50M Token Lock",

@@ -80,6 +80,48 @@ test("the tokenomics summary accounts for every Jupiter Lock too", () => {
   }
 });
 
+test("the Raydium pool vaults are never described as locked supply", () => {
+  // Added 2026-08-08 with the vault components themselves. The pool holds
+  // 35.5M WinLEW — bigger than any single Jupiter lock — so there is a real
+  // pull toward listing it next to them as supply "taken out of circulation".
+  // It is not. Pool inventory is withdrawable by whoever holds the LP tokens,
+  // with no cliff, and at the time of writing 53.66% of that LP was held by
+  // the Developer Reserve. Describing it as locked would be the single most
+  // consequential false claim this page could make.
+  const block = componentBlock();
+  const vaultIds = [...block.matchAll(/id: "(liquidityVault[^"]*)"/g)].map((m) => m[1]);
+  assert.equal(vaultIds.length, 2, `expected 2 liquidity vault components, found ${vaultIds.length}`);
+
+  for (const id of vaultIds) {
+    const start = block.indexOf(`id: "${id}"`);
+    const purpose = (block.slice(start).match(/purpose: "([^"]*)"/) || [])[1] || "";
+    assert.ok(purpose, `no purpose string parsed for ${id}`);
+    assert.match(
+      purpose,
+      /withdrawable/i,
+      `${id} must state that the balance is withdrawable — it is pool inventory, not a lock.`
+    );
+    assert.match(
+      purpose,
+      /not locked supply|is not a lock/i,
+      `${id} must explicitly deny being locked supply. It sits beside four real locks on the ` +
+        `page and will be read as a fifth unless it says otherwise.`
+    );
+  }
+});
+
+test("pool liquidity is not counted as locked supply in the prose", () => {
+  // The companion to the check above, on the other side of the page. The
+  // tokenomics paragraph enumerates locked supply; the 35.5M in the pool must
+  // not be folded into that total.
+  const lockedSentence = (prose.match(/[^.]*locked[^.]*\./gi) || []).join(" ");
+  assert.ok(
+    !/35[.,]?5\s*M|35,491,700/i.test(lockedSentence),
+    "The tokenomics prose appears to count the ~35.5M of Raydium pool liquidity as locked " +
+      "supply. It is withdrawable by LP holders and must not be added to the lock totals."
+  );
+});
+
 test("the mint shown on the page is the canonical mint", () => {
   // The page tells readers "always verify the mint — symbols and names can be
   // copied", so the address it prints must be the one every payout, holder
