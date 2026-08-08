@@ -166,4 +166,6 @@ Do not re-litigate these on the other machine:
   `src/cunt/PAGE-NOTES.md` for the four things holding that up.
 - Bot scaffold: `src/cunt/commands.js` — `CUNT_MINT` is `null` until minted;
   set it there and the Discord disclaimer updates itself
-- Airdrop list: cleaned to **148 payable** (`npm run airdrop:clean` to re-verify)
+- Airdrop list: **155 payable** (`npm run airdrop:clean` to re-verify) — cleaned
+  to 148 on 2026-08-07, then +7 registrations recovered from the old PC on
+  2026-08-08

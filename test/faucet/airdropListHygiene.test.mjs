@@ -8,11 +8,22 @@
 // address, once as its SNS alias "lewsales.sol"), two duplicated wallets, and
 // one banned wallet.
 //
-// That dirt is historical: it came from the legacy `!register` at
-// src/faucet/_legacy/other pc/bot.js:1124, which pushed raw args[0] with no SNS
-// resolution and no dedupe. The current handler (src/faucet/bot.js:1161)
-// resolves and dedupes, so this cannot recur — these tests exist to prove the
-// cleanup happened and to catch a regression in the handler.
+// That dirt is historical: it came from the legacy `!register`, which pushed
+// raw args[0] with no SNS resolution and no dedupe. (It lived at
+// src/faucet/_legacy/other pc/bot.js:1124; that folder was deleted 2026-08-08.)
+// The current handler (src/faucet/bot.js:1161) resolves and dedupes, so this
+// cannot recur — these tests exist to prove the cleanup happened and to catch a
+// regression in the handler.
+//
+// Grew to 155 on 2026-08-08. Deleting that legacy folder turned up seven valid
+// registrations that existed ONLY there and had never been carried across —
+// including a holder of 11M WinLEW. They were added to both lists after being
+// checked against these same rules. See
+// A.i-Talks/legacy-registrations-recovered-2026-08-08.md.
+//
+// Note these tests deliberately assert PROPERTIES, not a count. A count would
+// have to be edited every time someone registers, and an assertion people edit
+// reflexively is one that stops being read.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';

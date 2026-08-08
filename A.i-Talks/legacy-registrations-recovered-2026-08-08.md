@@ -46,9 +46,23 @@ mistyped address, and it should NOT be paid.
 That last pair is a good argument for the input validation the current
 `!register` path has and the old one did not.
 
-## Decision needed
+## Decision taken — all seven were added (2026-08-08)
 
-These were **not** added to `airdrops.json` automatically. Paying an airdrop
+Owner's call: *"lets ensure those wallets are not skipped."* All seven were
+appended to both `airdrops.json` and `registrations.json`, taking each list
+from 148 to **155**. `npm run airdrop:clean` re-validated afterwards: 155 → 155
+payable, both files agree, no project-owned address, no ban, no duplicate.
+
+`J2zpRTr…AvyM` was included despite never appearing on-chain. **Solana
+addresses carry no checksum**, so a mistyped address and a freshly generated
+wallet that has never received anything are indistinguishable — there is no
+test that separates them. Excluding it would have risked skipping a real
+person, which is the exact failure being corrected here. The cost of being
+wrong is one ATA rent (0.00203928 SOL) and the tokens sent to it.
+
+## Original analysis — why this was a judgement call
+
+These were **not** added automatically at first. Paying an airdrop
 is money leaving the treasury, and this list mixes a major holder with a
 never-seen address and two dead accounts. Options, per wallet:
 
