@@ -41,6 +41,9 @@ export const REJECT = Object.freeze({
   BUDGET_EXHAUSTED: "budget_exhausted",
   VAULT_INSUFFICIENT: "vault_insufficient",
   NOT_ELIGIBLE: "not_eligible",
+  NOT_REGISTERED: "not_registered",
+  WALLET_ALREADY_REGISTERED: "wallet_already_registered",
+  IDENTITY_ALREADY_REGISTERED: "identity_already_registered",
 });
 
 class ProtocolError extends Error {
@@ -68,10 +71,61 @@ const big = (v, field) => {
 export function createState({ vaultBalance = 0n } = {}) {
   return {
     epochs: new Map(),
-    claims: new Set(), // "<epoch>:<claimant>" — models the ClaimRecord PDA
+    claims: new Set(), // "<epoch>:<identityHash>" — models the ClaimRecord PDA
+    registrations: new Map(), // wallet -> identityHash  (models Registration PDA)
+    identities: new Map(), // identityHash -> wallet     (models IdentityRecord PDA)
     vaultBalance: big(vaultBalance, "vaultBalance"),
     totalClaimed: 0n,
   };
+}
+
+/**
+ * Bind a wallet to a verified identity. THIS IS THE SYBIL GATE, and it is worth
+ * being exact about why, because the obvious reading is wrong:
+ *
+ *   Signing a Solana transaction ALREADY proves control of the signing key.
+ *   So "only verified wallets may claim", read as key-ownership, gates nothing
+ *   — a sybil operator legitimately controls all 100 of their wallets.
+ *
+ * The resistance comes entirely from binding a wallet to something costlier to
+ * mass-produce than a keypair. For WinLEW that is a Discord identity:
+ * wallet_links.json is keyed by Discord user ID, so verification proves
+ * "this human's Discord account controls this wallet", not merely "someone
+ * controls this wallet".
+ *
+ * A chain cannot see Discord, so the binding has to be attested on-chain by a
+ * registration authority. That is a real, new trust assumption — whoever can
+ * register decides who can claim — and it is recorded as its own row in the
+ * authority matrix rather than hidden inside "eligibility".
+ *
+ * `identityHash` is a hash, never a raw Discord ID: the registry is public and
+ * a plaintext ID list would deanonymise every participant.
+ */
+export function registerParticipant(state, { wallet, identityHash }) {
+  if (!wallet || typeof wallet !== "string") throw new TypeError("wallet must be an address string");
+  if (!identityHash || typeof identityHash !== "string") throw new TypeError("identityHash must be a string");
+
+  const existingIdentity = state.registrations.get(wallet);
+  if (existingIdentity !== undefined) {
+    throw new ProtocolError(REJECT.WALLET_ALREADY_REGISTERED);
+  }
+  // One identity may bind exactly one wallet. Without this, a single verified
+  // person registers 100 wallets and the gate does nothing at all.
+  if (state.identities.has(identityHash)) {
+    throw new ProtocolError(REJECT.IDENTITY_ALREADY_REGISTERED);
+  }
+
+  state.registrations.set(wallet, identityHash);
+  state.identities.set(identityHash, wallet);
+  return { wallet, identityHash };
+}
+
+export function isRegistered(state, wallet) {
+  return state.registrations.has(wallet);
+}
+
+export function identityOf(state, wallet) {
+  return state.registrations.get(wallet) ?? null;
 }
 
 /**
@@ -126,10 +180,24 @@ export function statusAt(epoch, nowTs) {
   return EPOCH_STATUS.OPEN;
 }
 
-const claimKey = (epochNumber, claimant) => `${epochNumber}:${claimant}`;
+// Claim records are keyed by IDENTITY, not by wallet. With one-wallet-per-
+// identity enforced at registration the two are equivalent today — this is
+// defence in depth. If the 1:1 binding is ever relaxed (say, to let someone
+// rotate a compromised wallet), keying by wallet would silently hand that
+// person a second claim; keying by identity does not.
+//
+// On chain: ClaimRecord PDA seeded ["claim", epoch as u64 LE, identity_hash].
+const claimKey = (epochNumber, identityHash) => `${epochNumber}:${identityHash}`;
 
-export function hasClaimed(state, epochNumber, claimant) {
-  return state.claims.has(claimKey(epochNumber, claimant));
+/** Accepts a wallet and resolves it to its identity. Unregistered → false. */
+export function hasClaimed(state, epochNumber, wallet) {
+  const identityHash = state.registrations.get(wallet);
+  if (identityHash === undefined) return false;
+  return state.claims.has(claimKey(epochNumber, identityHash));
+}
+
+export function identityHasClaimed(state, epochNumber, identityHash) {
+  return state.claims.has(claimKey(epochNumber, identityHash));
 }
 
 /**
@@ -150,10 +218,17 @@ export function claim(state, { epochNumber, claimant, nowTs, isEligible = () => 
   if (status === EPOCH_STATUS.CLOSED) throw new ProtocolError(REJECT.AFTER_WINDOW);
   if (status === EPOCH_STATUS.FINALIZED) throw new ProtocolError(REJECT.NOT_OPEN);
 
+  // THE SYBIL GATE (owner decision 2026-08-08): only registered wallets claim.
+  // See registerParticipant() for why this, and not the signature, is the gate.
+  const identityHash = state.registrations.get(claimant);
+  if (identityHash === undefined) throw new ProtocolError(REJECT.NOT_REGISTERED);
+
   // INVARIANT 5 — one claim per identity per epoch. On chain the ClaimRecord
   // PDA's existence enforces this in the runtime; here the Set models it.
-  if (hasClaimed(state, epochNumber, claimant)) throw new ProtocolError(REJECT.ALREADY_CLAIMED);
+  if (identityHasClaimed(state, epochNumber, identityHash)) throw new ProtocolError(REJECT.ALREADY_CLAIMED);
 
+  // Any FURTHER eligibility rules layer on top. Registration is not optional
+  // and cannot be switched off by passing an isEligible that returns true.
   if (!isEligible(claimant, epoch)) throw new ProtocolError(REJECT.NOT_ELIGIBLE);
 
   // INVARIANT 6 — the epoch cannot distribute more than its authorized budget.
@@ -169,7 +244,7 @@ export function claim(state, { epochNumber, claimant, nowTs, isEligible = () => 
   state.totalClaimed += epoch.rewardPerClaim;
   epoch.claimsCompleted += 1;
   epoch.uniqueClaimers += 1; // equal by construction — INVARIANT 5 guarantees it
-  state.claims.add(claimKey(epochNumber, claimant));
+  state.claims.add(claimKey(epochNumber, identityHash));
 
   return epoch.rewardPerClaim;
 }

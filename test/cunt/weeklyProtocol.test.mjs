@@ -12,22 +12,30 @@
 // test below, or an explicit note saying why it cannot be modelled off-chain.
 import test from "node:test";
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import * as protocol from "../../src/cunt/epoch.js";
 
 const {
   EPOCH_STATUS, REJECT, ProtocolError,
   createState, fundVault, createEpoch, statusAt, claim, finalizeEpoch, accounting, hasClaimed,
+  registerParticipant, isRegistered, identityOf,
 } = protocol;
 
 const T0 = 1_800_000_000; // arbitrary Tuesday
 const DAY = 86_400;
 
-function setup({ budget = 1000n, perClaim = 100n, vault = 10_000n } = {}) {
+// Claiming now requires registration (the sybil gate). setup() pre-registers a
+// pool of participants so the tests below exercise the claim rules rather than
+// the gate; the gate has its own tests further down.
+const POOL = ["alice", "a", "b", "c", "d", "whale", "late", "eager", "stranger", "1:bob"];
+
+function setup({ budget = 1000n, perClaim = 100n, vault = 10_000n, register = POOL } = {}) {
   const state = createState({ vaultBalance: vault });
   const epoch = createEpoch(state, {
     epochNumber: 1, startTs: T0, endTs: T0 + DAY,
     rewardBudget: budget, rewardPerClaim: perClaim,
   });
+  for (const w of register) registerParticipant(state, { wallet: w, identityHash: `id-${w}` });
   return { state, epoch, mid: T0 + DAY / 2 };
 }
 
@@ -111,6 +119,7 @@ test("the vault is a separate constraint from the budget", () => {
   // must fail as VAULT_INSUFFICIENT, not silently overdraw.
   const state = createState({ vaultBalance: 150n });
   createEpoch(state, { epochNumber: 1, startTs: T0, endTs: T0 + DAY, rewardBudget: 1000n, rewardPerClaim: 100n });
+  for (const w of ["a", "b"]) registerParticipant(state, { wallet: w, identityHash: `id-${w}` });
   claim(state, { epochNumber: 1, claimant: "a", nowTs: T0 + 10 });
   rejects(() => claim(state, { epochNumber: 1, claimant: "b", nowTs: T0 + 10 }), REJECT.VAULT_INSUFFICIENT);
   assert.equal(state.vaultBalance, 50n);
@@ -122,6 +131,7 @@ test("Phase F: overflow — huge amounts keep exact precision", () => {
   const huge = 10n ** 18n;
   const state = createState({ vaultBalance: huge });
   createEpoch(state, { epochNumber: 1, startTs: T0, endTs: T0 + DAY, rewardBudget: huge, rewardPerClaim: huge - 1n });
+  registerParticipant(state, { wallet: "whale", identityHash: "id-whale" });
   const paid = claim(state, { epochNumber: 1, claimant: "whale", nowTs: T0 + 1 });
   assert.equal(paid, huge - 1n);
   assert.equal(state.vaultBalance, 1n, "exactly one base unit must remain — not 0, not 2");
@@ -267,4 +277,119 @@ test("an epoch cannot be created with an impossible window or reward", () => {
   assert.throws(() => createEpoch(state, { ...base, rewardPerClaim: 0n }), RangeError);
   assert.throws(() => createEpoch(state, { ...base, rewardPerClaim: 101n }), RangeError, "per-claim above budget guarantees a stuck epoch");
   assert.throws(() => createEpoch(state, { ...base, rewardBudget: -1n }), RangeError);
+});
+
+// ── The sybil gate (owner decision 2026-08-08: verified wallets only) ────────
+//
+// The gate is NOT "prove you own the key" — signing the claim transaction
+// already proves that, so it would gate nothing. The gate is the binding of a
+// wallet to a verified identity that is costlier to mass-produce than a
+// keypair. These tests exist to prove the binding is what does the work.
+
+test("an unregistered wallet cannot claim", () => {
+  const { state, mid } = setup({ register: [] });
+  rejects(() => claim(state, { epochNumber: 1, claimant: "nobody", nowTs: mid }), REJECT.NOT_REGISTERED);
+  assert.equal(state.totalClaimed, 0n);
+});
+
+test("registration cannot be bypassed by a permissive isEligible", () => {
+  // Registration is a hard prerequisite, not one rule among several. If an
+  // eligibility callback could wave it through, the gate would be advisory.
+  const { state, mid } = setup({ register: [] });
+  rejects(
+    () => claim(state, { epochNumber: 1, claimant: "nobody", nowTs: mid, isEligible: () => true }),
+    REJECT.NOT_REGISTERED
+  );
+});
+
+test("further eligibility rules still layer on top of registration", () => {
+  const { state, mid } = setup();
+  rejects(
+    () => claim(state, { epochNumber: 1, claimant: "alice", nowTs: mid, isEligible: () => false }),
+    REJECT.NOT_ELIGIBLE
+  );
+});
+
+test("THE SYBIL TEST — 100 wallets behind one identity get exactly one claim", () => {
+  // This is the whole point of the decision. A sybil operator generates a
+  // hundred keypairs and legitimately controls every one of them, so signature
+  // checks are useless. Only the identity binding stops them.
+  const state = createState({ vaultBalance: 1_000_000n });
+  createEpoch(state, { epochNumber: 1, startTs: T0, endTs: T0 + DAY, rewardBudget: 1_000_000n, rewardPerClaim: 100n });
+
+  registerParticipant(state, { wallet: "sybil-wallet-0", identityHash: "hash-of-one-discord-account" });
+
+  // The other 99 wallets cannot even register — the identity is taken.
+  let registrationsRefused = 0;
+  for (let i = 1; i < 100; i++) {
+    try {
+      registerParticipant(state, { wallet: `sybil-wallet-${i}`, identityHash: "hash-of-one-discord-account" });
+      assert.fail(`wallet ${i} should not have been able to register`);
+    } catch (e) {
+      assert.equal(e.reason, REJECT.IDENTITY_ALREADY_REGISTERED);
+      registrationsRefused++;
+    }
+  }
+  assert.equal(registrationsRefused, 99);
+
+  // And they cannot claim.
+  claim(state, { epochNumber: 1, claimant: "sybil-wallet-0", nowTs: T0 + 10 });
+  for (let i = 1; i < 100; i++) {
+    rejects(() => claim(state, { epochNumber: 1, claimant: `sybil-wallet-${i}`, nowTs: T0 + 10 }), REJECT.NOT_REGISTERED);
+  }
+
+  assert.equal(state.totalClaimed, 100n, "one identity must yield exactly one claim, not 100");
+});
+
+test("one identity may bind only one wallet", () => {
+  const state = createState();
+  registerParticipant(state, { wallet: "w1", identityHash: "same-person" });
+  rejects(() => registerParticipant(state, { wallet: "w2", identityHash: "same-person" }), REJECT.IDENTITY_ALREADY_REGISTERED);
+  assert.equal(identityOf(state, "w1"), "same-person");
+  assert.equal(identityOf(state, "w2"), null);
+});
+
+test("one wallet may bind only one identity", () => {
+  const state = createState();
+  registerParticipant(state, { wallet: "w1", identityHash: "person-a" });
+  rejects(() => registerParticipant(state, { wallet: "w1", identityHash: "person-b" }), REJECT.WALLET_ALREADY_REGISTERED);
+  assert.equal(identityOf(state, "w1"), "person-a");
+});
+
+test("claim records are keyed by identity, so relaxing the 1:1 binding is still safe", () => {
+  // Defence in depth. If the binding is ever loosened — say to let someone
+  // rotate a compromised wallet — keying claims by WALLET would silently hand
+  // that person a second claim in the same epoch. Keying by identity does not.
+  const state = createState({ vaultBalance: 10_000n });
+  createEpoch(state, { epochNumber: 1, startTs: T0, endTs: T0 + DAY, rewardBudget: 10_000n, rewardPerClaim: 100n });
+  registerParticipant(state, { wallet: "old-wallet", identityHash: "person" });
+  claim(state, { epochNumber: 1, claimant: "old-wallet", nowTs: T0 + 10 });
+
+  // Simulate a rotation that a future version might allow.
+  state.registrations.set("new-wallet", "person");
+  rejects(() => claim(state, { epochNumber: 1, claimant: "new-wallet", nowTs: T0 + 10 }), REJECT.ALREADY_CLAIMED);
+  assert.equal(state.totalClaimed, 100n);
+});
+
+test("a registration attempt that fails leaves no partial state", () => {
+  const state = createState();
+  registerParticipant(state, { wallet: "w1", identityHash: "person-a" });
+  const before = { regs: state.registrations.size, ids: state.identities.size };
+  rejects(() => registerParticipant(state, { wallet: "w2", identityHash: "person-a" }), REJECT.IDENTITY_ALREADY_REGISTERED);
+  assert.equal(state.registrations.size, before.regs, "a refused registration must not add a wallet mapping");
+  assert.equal(state.identities.size, before.ids);
+  assert.ok(!isRegistered(state, "w2"));
+});
+
+test("identity hashes, not raw Discord IDs — the registry is public", () => {
+  // A public on-chain registry of plaintext Discord IDs would deanonymise every
+  // participant. The model cannot enforce hashing, but it documents the
+  // requirement and this test pins the intent for whoever writes the program.
+  const src = readFileSync(new URL("../../src/cunt/epoch.js", import.meta.url), "utf8");
+  // assert.ok, not assert.match — a failing match against a whole source file
+  // dumps the entire file into the output and buries the message.
+  assert.ok(
+    /identityHash`? is a hash, never a raw Discord ID/.test(src),
+    "epoch.js must state that the registry stores a hash, not a plaintext identity"
+  );
 });

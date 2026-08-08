@@ -65,6 +65,16 @@
   ],
   "$releases_note": "'Released' means authorized for use under approved community mechanisms — NOT sent to wallets (§7). Triggers are null because §8 forbids finalising them before simulation.",
 
+  "eligibility": {
+    "model": "VERIFIED_WALLETS_ONLY",
+    "decided": "2026-08-08",
+    "binding": "wallet -> hashed verified identity, 1:1",
+    "identity_source": "WinLEW Discord verification (wallet_links.json is keyed by Discord user ID)",
+    "identity_stored_as": "HASH",
+    "$why": "Signing a claim transaction already proves key ownership, so 'verified wallet' read as key-control gates nothing — a sybil operator legitimately controls all their wallets. The resistance comes from binding a wallet to something costlier to mass-produce than a keypair. See docs/cunt/CUNT-WEEKLY-PROTOCOL.md §9.",
+    "$base_size_warning": "As of 2026-08-08 only 5 wallets have ever completed verification (wallet_links.json, source=verified-default), against 155 registrations. Gating on verification today would exclude ~97% of registrants."
+  },
+
   "team_vesting": {
     "total": 100000000,
     "status": "PROPOSED",
@@ -196,6 +206,14 @@
       "can_be_revoked": false, "should_be_revoked": false,
       "multisig": false, "program_controlled": true, "publicly_verifiable": true,
       "notes": "Same reasoning. Early closure by a human would be a denial-of-claim power."
+    },
+    {
+      "id": "register_participant",
+      "action": "Register a wallet as a verified participant",
+      "current": "NOT_YET_EXISTS", "future": "MULTISIG",
+      "can_be_revoked": false, "should_be_revoked": false,
+      "multisig": true, "program_controlled": false, "publicly_verifiable": true,
+      "notes": "NEW TRUST ASSUMPTION created by the verified-wallet-gating decision (2026-08-08). A chain cannot see Discord, so the wallet-to-identity binding must be attested on-chain by an authority — which means whoever can register decides who can claim. It cannot mint, move or steal anything, but it CAN exclude a real participant, and it CAN admit a sybil by registering fabricated identities. That second one is the failure mode that matters: the gate is only as good as the honesty of this authority."
     },
     {
       "id": "claim_tuesday",

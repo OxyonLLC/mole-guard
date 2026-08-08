@@ -1,6 +1,6 @@
 # CUNT Authority Matrix
 
-**Status: INCUBATION.** Nothing here is deployed. 14 of the 17 actions below
+**Status: INCUBATION.** Nothing here is deployed. 15 of the 18 actions below
 act on something that does not exist yet.
 
 > Machine-readable source: `authority_matrix` in
@@ -9,7 +9,7 @@ act on something that does not exist yet.
 > fails the build if they disagree (§27), including the headline counts in §4.
 
 §49 says this exercise "will expose hidden trust assumptions." It did. The
-three it found are in §2, before the table, because they matter more than the
+four it found are in §2, before the table, because they matter more than the
 table.
 
 ---
@@ -31,12 +31,12 @@ meaninglessness:
 
 ---
 
-## 2. The three hidden trust assumptions
+## 2. The four hidden trust assumptions
 
 ### 2.1 Upgrade authority dominates every other row
 
 This is the big one, and it is easy to miss because it looks like one row
-among seventeen.
+among eighteen.
 
 **Whoever can upgrade the program can replace the claim logic, the vault
 rules, and the guarantees in this matrix.** Every row marked
@@ -86,6 +86,25 @@ position is explicitly locked. "We provided liquidity" is not a commitment that
 it stays. Whether to lock it, and for how long, is an open decision for
 `CUNT-LIQUIDITY-POLICY.md` (§12).
 
+### 2.4 The registration authority can admit a sybil
+
+Added 2026-08-08 with the verified-wallet-gating decision, because that decision
+*creates* an authority that did not exist before.
+
+A chain cannot see Discord. So the wallet-to-identity binding that makes the
+sybil gate work has to be **attested on-chain by someone**. That someone
+decides who may claim.
+
+It cannot mint, move or steal anything. But it can do two things worth naming:
+
+- **Exclude** a genuine participant by declining to register them.
+- **Admit a sybil** by registering fabricated identities.
+
+The second is the one that matters, because it is silent. The gate is exactly
+as strong as the honesty of this authority — which is why it is a `MULTISIG`
+row and not a single key, and why the registry must be publicly auditable so an
+implausible burst of registrations is visible to everyone.
+
 ---
 
 ## 3. The matrix
@@ -123,6 +142,7 @@ are ❌ / ❌ rather than an oversight.
 
 | Action | Current | Future | R? | SR? | MS | PDA | Ver |
 |---|---|---|---|---|---|---|---|
+| Register a verified participant | `NOT_YET_EXISTS` | `MULTISIG` | ❌ | ❌ | ✅ | — | ✅ |
 | Fund the reward vault | `NOT_YET_EXISTS` | `MULTISIG` | ❌ | ❌ | ✅ | — | ✅ |
 | **Withdraw from the vault** | `NOT_YET_EXISTS` | **`NOBODY`** | ❌ | ❌ | — | ✅ | ✅ |
 | Open an epoch | `NOT_YET_EXISTS` | `PROGRAM_PDA` | ❌ | ❌ | — | ✅ | ✅ |
@@ -177,7 +197,7 @@ treasury key, and if it dies nothing about the token changes.
 
 | State | Actions |
 |---|---|
-| `NOT_YET_EXISTS` | 14 |
+| `NOT_YET_EXISTS` | 15 |
 | `OWNER_SINGLE_KEY` | 3 |
 
 The three single-key actions today are: **move the community treasury**
@@ -205,7 +225,8 @@ weaken without the diff being public.
 <!--
 authority-matrix-rows: mint_new_tokens, freeze_token_account,
 move_community_treasury, access_team_vesting, release_community_tranche,
-fund_tuesday_vault, withdraw_tuesday_vault, open_epoch, close_epoch,
+register_participant, fund_tuesday_vault, withdraw_tuesday_vault, open_epoch,
+close_epoch,
 claim_tuesday, set_reward_per_claim, override_claim_history, pause_protocol,
 upgrade_program, modify_liquidity, publish_manifest, operate_bot
 
