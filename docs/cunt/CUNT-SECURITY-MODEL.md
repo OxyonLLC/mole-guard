@@ -39,7 +39,7 @@ unclaimed.
 | Backend availability | MEDIUM | A single ngrok tunnel is the entire backend's reachability. Demonstrated down today. |
 | Registration authority | MEDIUM | Can admit sybils silently. |
 | Vanity grinder | LOW | Official Anza CLI; no custom crypto. |
-| Vanity user service | **NOT ASSESSED** | Highest-risk unbuilt component — `CUNT-VANITY-SERVICE-THREAT-MODEL.md` (§23). |
+| Vanity user service | **ASSESSED 2026-08-08 — DO NOT BUILD AS DESCRIBED** | The construction that would make it safe does not exist on Ed25519. See `CUNT-VANITY-SERVICE-THREAT-MODEL.md`. |
 | Bot | LOW | Holds no treasury key; reports rather than enforces. |
 | Website | LOW | Static; all state comes from the API. |
 | Deployment keys | LOW | On ext4, mode 600, outside the repo. |
@@ -266,20 +266,30 @@ transactions only. No mainnet financial transaction has been made this sprint.
 
 ---
 
-## 6. Not assessed: the vanity wallet service
+## 6. The vanity wallet service — assessed, and recommended against
 
-§22–23 propose selling generated vanity wallets. **This is the highest-risk
-component in the entire project** and it is deliberately out of scope here —
-§23 requires its own `CUNT-VANITY-SERVICE-THREAT-MODEL.md`.
+Full analysis in [`CUNT-VANITY-SERVICE-THREAT-MODEL.md`](CUNT-VANITY-SERVICE-THREAT-MODEL.md).
 
-Stated now so the gap is not mistaken for a clean bill of health: any design
-where **we generate a key for someone else** means we have, at some moment,
-held their private key. Operator retention, database leak, log exposure,
-backups, support access and clipboard theft are all live threats, and §23 is
-explicit that the service must not ship until that model is resolved.
+The hoped-for mitigation was "user-supplied entropy the server never learns" —
+split-key generation, the construction that makes paid vanity services
+defensible on Bitcoin. **It does not transfer to Solana.** On secp256k1 the
+private key IS the scalar, so a user secret and a service offset combine into a
+usable key the service never sees. On Ed25519 the importable private half is a
+32-byte SEED and the signing scalar is a one-way hash of it, so the combined
+scalar has no seed and no standard wallet can import the result.
 
-The mitigation direction is client-side generation or user-supplied entropy the
-server never learns. Do not build the custodial version.
+Consequence, and it is structural rather than an implementation detail:
+
+> **If we perform the computation, we hold the key.**
+
+So "careful custodial" is the only custodial option, and it still means holding
+customer keys — with a blast radius that grows with every sale and never
+shrinks. Recommendation is to sell the **grinder**, not the key: client-side
+generation, open source, nothing transmitted.
+
+A test asserts the structural facts the finding rests on, so if Solana's key
+format ever changes the conclusion is revisited rather than silently
+inherited.
 
 ## 7. Before mainnet
 
