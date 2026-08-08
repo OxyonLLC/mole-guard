@@ -70,6 +70,13 @@ jobs:
         run: npm test
       - name: Validate module registry
         run: npm run modules:validate
+      # The bots, payout workers and web server are started by pm2 and are not
+      # imported by any test — importing them would connect to Discord and the
+      # chain. So a green suite does not prove those entry points can load. This
+      # resolves every bare import in the codebase against the installed tree
+      # without executing anything.
+      - name: Verify every import resolves
+        run: npm run verify:imports
 
   audit:
     name: Dependency audit
