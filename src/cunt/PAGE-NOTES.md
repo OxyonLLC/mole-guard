@@ -1,6 +1,35 @@
-# /cunt/ landing-page concept
+# /cunt/future/ landing-page concept
 
-Drop this folder into the WinLEW public root as `public/cunt/`.
+The page lives at **`src/public/cunt/future/`** and is served at
+`winlew.co/cunt/future/`.
+
+**These notes deliberately live outside `src/public/`.** They were previously at
+`src/public/cunt/README.md`, which meant the whole staging posture — including
+the unfinished-claims checklist at the bottom of this file — was downloadable by
+anyone who guessed the URL. Do not move this file back under the web root.
+
+## Why the page is one level down (2026-08-08)
+
+`/cunt/` itself is a **guard stub** that redirects to `/no-thank-you/`, the same
+pattern used for `/images/` and the other directory guards. The real page sits at
+`/cunt/future/`.
+
+The point is that the page is *live but unlisted* — reachable if you know the
+path, invisible otherwise — because the token is still months out and the owner
+does not want it shown off before it is finished. Four things hold that up, and
+all four have to stay true:
+
+1. `noindex, nofollow` on the page itself.
+2. Not in `src/public/assets/nav.js` — no nav entry, no `PAGE_CONFIGS` row.
+3. **Nothing links to it.** This is the one that will break first; a single
+   `href="/cunt/future/"` from any indexed page undoes the rest.
+4. **Not in `robots.txt`** — and it must stay out. A `Disallow: /cunt/future/`
+   line would *advertise* the exact path to anyone who reads the file, which is
+   the opposite of the goal. `noindex` is the mechanism; `robots.txt` is not.
+
+The path is obscurity, not security. There is nothing secret on the page — it is
+a deliberately unfinished teaser. Treat it as "don't show it off yet", not as
+access control, and never put anything on it that would matter if found.
 
 ## What this build intentionally does
 - Keeps the WinLEW dark / warm shell DNA while giving the meme page its own graffiti identity.
@@ -29,12 +58,13 @@ Two consequences the page has to carry, and does:
    It costs nothing to admit, because there were **zero outside buyers**.
 
 ## Files
-- `index.html`
-- `assets/styles.css`
-- `assets/app.js` — the copy-address handler; it no-ops safely while there is no
+- `src/public/cunt/index.html` — the guard stub (redirect to `/no-thank-you/`)
+- `src/public/cunt/future/index.html`
+- `src/public/cunt/future/assets/styles.css`
+- `src/public/cunt/future/assets/app.js` — the copy-address handler; it no-ops safely while there is no
   mint (`if (!button || !contract) return;`), so the button is simply absent.
-- `images/gods-joke-platypus.png`
-- `images/original-cu-nt-art.png` (held as an alternate/reference asset)
+- `src/public/cunt/future/images/gods-joke-platypus.png`
+- `src/public/cunt/future/images/original-cu-nt-art.png` (held as an alternate/reference asset)
 
 ## MUST be true before `noindex` comes off
 

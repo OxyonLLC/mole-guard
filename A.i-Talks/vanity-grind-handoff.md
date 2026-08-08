@@ -156,12 +156,14 @@ Do not re-litigate these on the other machine:
   dates, not conditions.
 - Revoke mint authority at creation.
 - The token is on **Solana**, not Base. The Base original (`0x555c…0804`) is
-  retired; `/cunt/` states that history rather than hiding it.
+  retired; the page states that history rather than hiding it.
 
 ## Where the rest of the context lives
 
 - Full plan: `~/.claude/plans/silly-singing-lerdorf.md` on the laptop (not in git)
-- `/cunt/` page: `src/public/cunt/` — still `noindex`
+- `/cunt/future/` page: `src/public/cunt/future/` — `noindex`, and `/cunt/` is a
+  guard stub redirecting to `/no-thank-you/`. Live but unlisted on purpose; see
+  `src/cunt/PAGE-NOTES.md` for the four things holding that up.
 - Bot scaffold: `src/cunt/commands.js` — `CUNT_MINT` is `null` until minted;
   set it there and the Discord disclaimer updates itself
 - Airdrop list: cleaned to **148 payable** (`npm run airdrop:clean` to re-verify)

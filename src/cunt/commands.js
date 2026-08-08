@@ -63,7 +63,7 @@ export const DISCLAIMER = CUNT_MINT
       '⚠️ **This is not $WinLEW**, and it does not exist yet.',
       'No Solana mint has been created for this meme token. **Anyone selling one is lying.**',
       `$WinLEW — the real utility token — is \`${WINLEW_MINT}\`.`,
-      'When this one is minted, its address will be published here and on winlew.co/cunt/.',
+      'When this one is minted, its address will be published here and on winlew.co/cunt/future/.',
     ].join('\n');
 
 /** @deprecated Kept so nothing silently breaks if an older import lingers. */
@@ -99,7 +99,13 @@ async function handleAbout(interaction) {
       '',
       DISCLAIMER,
       '',
-      `Read the lore: ${SITE_BASE}/cunt/`,
+      // The page lives at /cunt/future/, not /cunt/ — /cunt/ is a guard stub
+      // that redirects to /no-thank-you/. The nested path is deliberate: the
+      // page is live but unlisted (noindex, in no nav, linked from nowhere)
+      // until launch. This bot is the ONLY thing that publishes the path, so
+      // when it goes live the page stops being unlisted. That is fine at
+      // launch and wrong before it — check the page is ready first.
+      `Read the lore: ${SITE_BASE}/cunt/future/`,
     ].join('\n')
   );
 }
