@@ -67,6 +67,39 @@ export function assertSafeDecimalAmount(input, { maxIntegerDigits = 12 } = {}) {
 }
 
 /**
+ * Thousands separators for a token amount that is about to be shown to a
+ * person. `!supply` read "950000000", `!balance` read "13026704.34" and
+ * `!whoami` read "34864869.615257" — all correct and all genuinely hard to
+ * read at a glance.
+ *
+ * Deliberately string-based rather than Number(v).toLocaleString():
+ *
+ *  - toLocaleString() defaults to maximumFractionDigits: 3, so it SILENTLY
+ *    rounds a balance. "34864869.615257" would have been shown as
+ *    "34,864,869.615". Wrong numbers are worse than unformatted ones on a
+ *    faucet receipt.
+ *  - Going through Number at all costs precision at the top of this token's
+ *    range (950M with 6 decimals is 15 significant digits, right at the edge
+ *    of a double).
+ *
+ * Grouping the digits as text has neither problem. Anything that is not a
+ * plain decimal — already-formatted text, an em dash, exponential notation —
+ * is handed back untouched rather than mangled.
+ *
+ * @param {string|number|bigint|null|undefined} value
+ * @returns {string}
+ */
+export function formatAmountWithCommas(value) {
+  if (value == null) return '';
+  const raw = String(value).trim();
+  const match = /^(-?)(\d+)(?:\.(\d+))?$/.exec(raw);
+  if (!match) return raw;
+  const [, sign, intPart, fracPart] = match;
+  const grouped = intPart.replace(/\B(?=(\d{3})+(?!\d))/g, ',');
+  return fracPart ? `${sign}${grouped}.${fracPart}` : `${sign}${grouped}`;
+}
+
+/**
  * Base units back to a human display string (for receipts/UI), given the
  * same exact-arithmetic guarantee in reverse.
  */

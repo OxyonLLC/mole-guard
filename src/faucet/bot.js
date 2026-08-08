@@ -27,6 +27,7 @@ import { buildHelpOverview, buildCommandsCatalog, buildModHelp, buildNavigationM
 import { initFaucetStorage, loadManagedJson, writeManagedJson } from './storage.js';
 import { claimFaucet } from './service.js';
 import { getStatusForUser, getStatusForWallet, migrateLegacyV2IfNeeded, listClaimsSince } from './claimStore.js';
+import { formatAmountWithCommas as fmtAmt } from './amount.js';
 import { banWallet, unbanWallet, listBans, describeCluster } from './walletBans.js';
 import { findCoTimingPairs, formatGap } from './coTiming.js';
 import { assertSingleInstance } from '../shared/singleInstance.js';
@@ -750,7 +751,7 @@ client.on('messageCreate', async (message) => {
           break;
         }
 
-        await message.reply(`🔍 Balance: ${total} ${EFFECTIVE_TOKEN_SYMBOL}\nWallet: \`${resolved.pubkey.toBase58()}\`${label}`);
+        await message.reply(`🔍 Balance: ${fmtAmt(total)} ${EFFECTIVE_TOKEN_SYMBOL}\nWallet: \`${resolved.pubkey.toBase58()}\`${label}`);
         break;
       }
       case 'faucet': {
@@ -810,8 +811,8 @@ client.on('messageCreate', async (message) => {
               const e = result.eligibility;
               await message.reply({
                 content:
-                  `❌ Holder-only faucet: your saved wallet must already hold at least ${e.config.minHolderBalance} $${e.config.tokenSymbol}.\n` +
-                  `Wallet: \`${e.wallet.address}\`\nCurrent balance: ${e.balance}\n\n${WHY_HOLDER_ONLY}\n\n${BUY_WINLEW_NOTE}`,
+                  `❌ Holder-only faucet: your saved wallet must already hold at least ${fmtAmt(e.config.minHolderBalance)} $${e.config.tokenSymbol}.\n` +
+                  `Wallet: \`${e.wallet.address}\`\nCurrent balance: ${fmtAmt(e.balance)}\n\n${WHY_HOLDER_ONLY}\n\n${BUY_WINLEW_NOTE}`,
                 components: [buildBuyWinlewButtonsRow({ ActionRowBuilder, ButtonBuilder, ButtonStyle })],
               });
               break;
@@ -896,9 +897,9 @@ client.on('messageCreate', async (message) => {
           // see guildRoles.js's roleCatalog().
           const newTotal = await getWinlewBalance(new PublicKey(claim.wallet)).catch(() => null);
           await message.reply(
-            `💧 Dripped ${claim.amountDisplay} ${EFFECTIVE_TOKEN_SYMBOL} to \`${claim.wallet}\`${primaryName ? ` (${primaryName})` : ''}.\n` +
+            `💧 Dripped ${fmtAmt(claim.amountDisplay)} ${EFFECTIVE_TOKEN_SYMBOL} to \`${claim.wallet}\`${primaryName ? ` (${primaryName})` : ''}.\n` +
               `Tx: <https://solscan.io/tx/${claim.signature}>\n` +
-              (newTotal != null ? `New total: ${newTotal} ${EFFECTIVE_TOKEN_SYMBOL}\n` : '') +
+              (newTotal != null ? `New total: ${fmtAmt(newTotal)} ${EFFECTIVE_TOKEN_SYMBOL}\n` : '') +
               '_Holder faucet confirmed._',
           );
         } catch (err) {
@@ -1185,7 +1186,7 @@ client.on('messageCreate', async (message) => {
         await message.reply(
           `✅ Saved wallet for <@${message.author.id}>\n` +
             `Wallet: \`${address}\`${primaryName ? ` (${primaryName})` : ''}\n` +
-            `Current $${EFFECTIVE_TOKEN_SYMBOL} balance: ${balance}\n` +
+            `Current $${EFFECTIVE_TOKEN_SYMBOL} balance: ${fmtAmt(balance)}\n` +
             'You can now use `!drip` with no arguments. This also marks the wallet for payouts and airdrops.',
         );
         break;
@@ -1206,7 +1207,7 @@ client.on('messageCreate', async (message) => {
 ` +
             `Source: ${describeLinkedWalletSource(linked.source)}
 ` +
-            `Current $${EFFECTIVE_TOKEN_SYMBOL} balance: ${balance}`,
+            `Current $${EFFECTIVE_TOKEN_SYMBOL} balance: ${fmtAmt(balance)}`,
         );
         break;
       }
@@ -1237,7 +1238,7 @@ client.on('messageCreate', async (message) => {
 ` +
             `Source: ${describeLinkedWalletSource(linked.source)}
 ` +
-            `Current $${EFFECTIVE_TOKEN_SYMBOL} balance: ${balance}
+            `Current $${EFFECTIVE_TOKEN_SYMBOL} balance: ${fmtAmt(balance)}
 ` +
             `${status.blocked ? `Faucet cooldown: ${formatRemaining(status.nextEligibleAt - Date.now())} (last claimed via ${status.lastClaimSource || 'unknown'})` : 'Faucet cooldown: ready now'}`,
         );
@@ -1264,7 +1265,7 @@ client.on('messageCreate', async (message) => {
         const balance = await getWinlewBalance(new PublicKey(linked.address)).catch(() => 0);
         await message.reply(
           `📋 Faucet status for \`${linked.address}\`\n` +
-            `Holder balance: ${balance} $${EFFECTIVE_TOKEN_SYMBOL}\n` +
+            `Holder balance: ${fmtAmt(balance)} $${EFFECTIVE_TOKEN_SYMBOL}\n` +
             `Eligibility floor: ${MIN_HOLDER_BALANCE} $${EFFECTIVE_TOKEN_SYMBOL}\n` +
             `${status.blocked ? `Next claim in ${formatRemaining(status.nextEligibleAt - Date.now())} (last claimed via ${status.lastClaimSource || 'unknown'})` : 'You can claim now.'}\n` +
             '_Discord and website share one faucet cooldown._',
@@ -1576,7 +1577,7 @@ client.on('messageCreate', async (message) => {
       }
       case 'supply': {
         const info = await connection.getTokenSupply(TOKEN_MINT);
-        await message.reply(`🌐 Total supply: ${info.value.uiAmount} ${EFFECTIVE_TOKEN_SYMBOL}`);
+        await message.reply(`🌐 Total supply: ${fmtAmt(info.value.uiAmount)} ${EFFECTIVE_TOKEN_SYMBOL}`);
         break;
       }
       case 'buy': {
