@@ -10,23 +10,37 @@ A Solana **token mint address** for the community meme token $CUNT.
 
 | Target | Status |
 |---|---|
-| `…CUNT` (suffix only) | **DONE** — banked, see below |
-| `W…CUNT` | grinding on the laptop, 23h in, no match |
-| `Wen…CUNT` | the real goal — not feasible on CPU |
+| `…CUNT` (suffix only) | **DONE** — banked |
+| `W…CUNT` | **DONE 2026-08-08** — banked, took 24h on CPU |
+| `Wen…CUNT` | the real goal — still not feasible on CPU |
 
-## What is already banked — do not re-grind this
+## Already banked — do not re-grind either of these
+
+Both are PUBLIC addresses, safe to write down. The keypair files live on the
+**laptop** at `~/winlew-vanity/` (ext4, dir 700, files 600) and are NOT in the
+repo and must never be.
 
 ```
-13CrW3Tc2mCxyxYo86qQTcPGUYqrGbYiFF4TpvX3CUNT
+13CrW3Tc2mCxyxYo86qQTcPGUYqrGbYiFF4TpvX3CUNT     …CUNT      44 chars
+WhPApnQQXf33cJsfboHAijwQqSmfhLAudeBm4aNCUNT      W…CUNT     43 chars
 ```
 
-Keypair lives on the **laptop** at `~/winlew-vanity/` (ext4, dir 700, file 600).
-It is NOT in the repo and must never be. Verified: derived pubkey matches the
-filename, ends `CUNT` case-sensitively, 44 chars. Never used on-chain — zero
-lamports, zero transactions.
+Both verified the same way: pubkey **derived from the file**, not read off the
+filename, then pattern-checked case-sensitively. Both confirmed to **not exist
+on-chain** — zero lamports, zero transactions — so they are free to mint.
 
-**Do not copy it to this machine unless you intend to mint from here.** See the
-timing note at the bottom.
+`W…CUNT` took 20.9 billion keys over 24 hours, **1.94× the expected count** —
+the unluckiest ~14%. Nothing was wrong; that is just the tail of a geometric
+distribution.
+
+> **The 43-character length is the leading-character theory confirming itself.**
+> `W` can only be the first character of a 43-digit pubkey, which is exactly why
+> it carries a 17× penalty. A prefix in the `2`–`H` range would have found the
+> same shape of address in roughly 40 minutes instead of 24 hours.
+
+**Do not copy the keypair files to another machine unless you intend to mint
+from there.** See the timing note at the bottom — moving a mint key around early
+only widens the window.
 
 ## The numbers that matter
 
@@ -52,11 +66,12 @@ And `Wen…CUNT` is 58⁶ ÷ P(W) = **37.4 trillion**.
 
 | Target | Laptop CPU (253k/s) | GTX 1660 (est. 150–300M/s) |
 |---|---|---|
-| `W…CUNT` | 12h expected (23h spent) | **~1 minute** |
+| `W…CUNT` | **took 24h — done** | ~1 minute |
 | `Wen…CUNT` | **4.6 years** | **~1.5–3 days** |
 
-The GPU is ~800× the laptop. This is why the CPU grind is being abandoned rather
-than finished — it is 23 hours into a job this machine does in a minute.
+The GPU is ~800× the laptop. `W…CUNT` cost a full day of pegged CPU here and
+would have been a coffee break on the GPU — which is the whole argument for
+doing `Wen…CUNT` there and not attempting it on a CPU at all.
 
 **Benchmark before committing to a long run.** The 1660 figure is estimated from
 core count and generation, not measured. Method used on the laptop: grind a short
@@ -76,6 +91,10 @@ solana-keygen --version     # expect 4.1.1 or newer
 
 `solana-keygen grind` is **CPU only** — it will not use the GPU. For `Wen…CUNT`
 you need a CUDA vanity grinder, built from source (see security note).
+
+**The only thing left to grind is `Wen…CUNT`.** The other two are done; if the
+GPU work never happens, `WhPApnQQ…aNCUNT` is a perfectly good mint address and
+nothing is blocked.
 
 For reference, the CPU command that has been running:
 
