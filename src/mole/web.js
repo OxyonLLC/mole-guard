@@ -3303,6 +3303,32 @@ app.post("/api/profile/update", simpleRateLimit({ windowMs: 10_000, max: 30 }), 
       heldBy: [{ label: "Jupiter Lock escrow (program-owned)", url: "https://lock.jup.ag/" }],
     },
     {
+      // Added 2026-08-08. Locked out of the X (Twitter) Faucet Reserve in
+      // 5Q2dFg4Ct9Cs8XrxLGKUpWF1FXkKpMAppBvWKJcHqpr58fbnHoyWPAfrf1m3dC3mx5oFFhWrLv3k5hWeHgn1E7ZC
+      // — verified on-chain: Jupiter Lock program LocpQgucEQHbqNABEYvBvwoxCPsSbG91A1QaQhQQqjn,
+      // GFxz…EhAp went 31,136,088.15 → 6,136,088.15 and this escrow went 0 → 25,000,000.
+      //
+      // The address below is the escrow PDA that OWNS the token account, not
+      // the token account itself — same shape as the two locks above, and
+      // confirmed by reading it with getTokenAccountsByOwner (returns exactly
+      // 25,000,000, the way E8Pu…KzSo returns 50,000,000). The escrow token
+      // account is 2fMxzcrqkCRWqV2P8T5DiBmAjTBDwHWDYEWPkJ14qpne, recorded here
+      // for reference the way the Streamflow contract IDs are below.
+      //
+      // Schedule, read off the lock itself: cliff Sep 1 2031 releasing ZERO,
+      // then the full 25,000,000 on Aug 30 2036. So it is a ten-year lock in
+      // practice, not the five-year one intended — the owner has said as much
+      // publicly, and it is described here as what it actually does rather
+      // than what it was meant to do.
+      id: "lock25mFaucet",
+      label: "25M Faucet Lock",
+      icon: "🔒",
+      purpose: "Faucet runway locked via Jupiter Lock — 25M set aside from the X Faucet Reserve so future drips stay funded. Cliff Sep 1 2031 releases nothing; the full 25M unlocks Aug 30 2036. A ten-year lock, and it unlocks back to the X Faucet Reserve, not to a person.",
+      kind: "owner",
+      address: "8jr1Zov74VbbDyvuW55Hei2LgMuki9N5W2hUVnB2f986",
+      heldBy: [{ label: "Jupiter Lock escrow (program-owned)", url: "https://lock.jup.ag/" }],
+    },
+    {
       // Streamflow's own "Contract ID" for this lock is
       // EGAWzqjhhXzaHrRv9rcAT1ujaUNmFznUtLyQAciBxTA9 — that's the contract
       // state account, not the token account. The address below is the

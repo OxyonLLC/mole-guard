@@ -60,6 +60,26 @@ test("the tokenomics summary accounts for BOTH Streamflow contracts", () => {
     );
 });
 
+test("the tokenomics summary accounts for every Jupiter Lock too", () => {
+  // Generalised 2026-08-08 after a THIRD Jupiter lock (25M faucet runway) was
+  // created and the prose still said "a 50M lock and a 15M team lock". Exactly
+  // the same drift the Streamflow check above exists for — a lock is added as a
+  // component, and the paragraph one section below is not updated, so the page
+  // lists supply it then under-reports.
+  const ids = [...componentBlock().matchAll(/id: "(lock[^"]*)"/g)].map((m) => m[1]);
+  assert.ok(ids.length >= 3, `expected at least 3 Jupiter lock components, found ${ids.length}`);
+  for (const id of ids) {
+    // Each lock's headline size must appear in the prose. lock50m -> "50M".
+    const size = (id.match(/lock(\d+)m/i) || [])[1];
+    if (!size) continue;
+    assert.ok(
+      new RegExp(`${size}M`, "i").test(prose),
+      `Component "${id}" exists but the tokenomics paragraph never mentions ${size}M. ` +
+        `The page would list the lock and then under-report locked supply.`
+    );
+  }
+});
+
 test("the mint shown on the page is the canonical mint", () => {
   // The page tells readers "always verify the mint — symbols and names can be
   // copied", so the address it prints must be the one every payout, holder
