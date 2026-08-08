@@ -61,6 +61,11 @@ jobs:
           node-version: '24'
           cache: npm
       - run: npm ci
+      # Without this the browser e2e suite skips itself and CI reports green on
+      # 90 fewer assertions. The suite now throws rather than skips when CI is
+      # set, so a missing browser fails loudly instead of quietly.
+      - name: Install Chromium for the e2e suite
+        run: npx playwright install --with-deps chromium
       - name: Full test suite
         run: npm test
       - name: Validate module registry
@@ -81,17 +86,19 @@ jobs:
       - name: Report all advisories
         run: npm audit || true
 
-      # Blocking: CRITICAL only, for now.
+      # Blocking gate — HIGH and above, with written exceptions.
       #
-      # The repository currently carries 12 high-severity advisories, mostly in
-      # the Solana dependency chain (see CUNT-SECURITY-MODEL.md §3.2). Failing
-      # the build on `high` today would make CI red on every push from the
-      # moment it is introduced — and a permanently red CI is one everybody
-      # learns to ignore, which is worse than not having it.
+      # RATCHETED 2026-08-08 from `--audit-level=critical` after the §57
+      # dependency review. Plain `--audit-level=high` is not usable here: the
+      # remaining high advisories are all in the Solana/Bonfida chain and have
+      # NO forward fix — npm's suggested fix for each is a downgrade
+      # (@solana/spl-token 0.4.14 -> 0.1.8), so the build would be permanently
+      # red for something nobody can act on.
       #
-      # So the gate starts at `critical` and RATCHETS: once §57's dependency
-      # review is done and the high advisories are resolved or accepted in
-      # writing, change this to `--audit-level=high`. That is a mainnet-gate
-      # precondition, not an optional tidy-up.
-      - name: Fail on critical advisories
-        run: npm audit --audit-level=critical
+      # audit-gate.js therefore fails on any advisory at high or above that is
+      # not on an explicit ACCEPTED list, each entry carrying a reason. A NEW
+      # high advisory in a future package fails the build; the four known ones
+      # do not. It also warns when an acceptance no longer matches any
+      # advisory, so the list cannot quietly rot.
+      - name: Audit gate (high and above, minus written exceptions)
+        run: npm run audit:gate

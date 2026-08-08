@@ -32,7 +32,7 @@ unclaimed.
 | Surface | Severity | One line |
 |---|---|---|
 | CI/CD | ~~HIGH~~ **CLOSED 2026-08-08** | Workflow added: secret scan, full test suite, dependency audit, on every push. |
-| Dependencies | **HIGH** | 12 high-severity advisories, 5 in direct deps, one directly relevant to token parsing. |
+| Dependencies | ~~HIGH~~ **CLOSED 2026-08-08** | 26 → 11 advisories, high 12 → 4. Remainder accepted in writing and gate-enforced. |
 | Program upgrade authority | **HIGH** | Structurally dominates every other control. |
 | Treasury custody | MEDIUM ⏳ | One key, one machine. Empty today. |
 | Mint keypair | MEDIUM | Squat window between grinding and minting. |
@@ -97,7 +97,18 @@ anything CI does not yet cover.
 **Still not covered:** static analysis and formatting (§56) — no linter is
 installed, and adding one is a separate decision.
 
-### 3.2 Dependency advisories — 26, of which 12 are high
+### 3.2 ~~Dependency advisories~~ — CLOSED 2026-08-08
+
+**Resolved.** 26 → 11 advisories, high 12 → 4. `axios` was removed entirely as
+an unused direct dependency, non-breaking patches were applied, and the four
+remaining highs are accepted in writing and enforced by `npm run audit:gate`.
+Full detail in [`CUNT-DEPENDENCY-REVIEW.md`](CUNT-DEPENDENCY-REVIEW.md),
+including the finding that `npm audit fix --force` would DOWNGRADE
+@solana/web3.js from 1.98.4 to 0.0.3 while reporting a security improvement.
+
+The original finding follows.
+
+#### (Original) 26 advisories, of which 12 high
 
 Measured with `npm audit`, not assumed. 0 critical, 12 high, 14 moderate.
 **Five are direct dependencies**, not transitive.
@@ -275,9 +286,10 @@ server never learns. Do not build the custodial version.
 Security preconditions, feeding `CUNT-MAINNET-GATE.md`:
 
 1. ~~CI running tests, `npm audit` and a secret scan on every push.~~ **DONE.**
-   Ratchet the audit gate from `critical` to `high` once item 2 is complete.
-2. Dependency review complete, production versions pinned, `bigint-buffer`
-   chain resolved.
+   Gate ratcheted from `critical` to high-with-written-exceptions.
+2. ~~Dependency review complete, production versions pinned.~~ **DONE.**
+   `bigint-buffer` chain remains unresolved upstream and is accepted in
+   writing — re-check whenever @solana/spl-token publishes.
 3. Multisig created and **tested** — six authority rows assume something that
    does not exist.
 4. Treasury migrated to multisig **before** funding.

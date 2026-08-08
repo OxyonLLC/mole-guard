@@ -110,6 +110,20 @@ before(async () => {
     const { chromium } = await import('playwright');
     browser = await chromium.launch();
   } catch (err) {
+    // Skipping locally is deliberate — a contributor without Chromium should
+    // still be able to run `npm test`. Skipping in CI is not: it silently drops
+    // 90 assertions and reports green.
+    //
+    // This is not hypothetical. `npm audit fix` bumped playwright 1.61 -> 1.62
+    // on 2026-08-08, which invalidated the installed browser, and the suite
+    // quietly went from 951 passing to 861 passing + 90 skipped. Nothing
+    // failed, so nothing drew attention to it.
+    if (process.env.CI) {
+      throw new Error(
+        `Chromium is unavailable in CI (${err.message}). The e2e suite must RUN in CI, not skip — ` +
+          `add "npx playwright install --with-deps chromium" to the workflow.`
+      );
+    }
     chromiumAvailable = false;
     console.warn(`[site-nav.e2e] Skipping: Chromium unavailable (${err.message}). Run "npx playwright install chromium" to enable this suite.`);
   }

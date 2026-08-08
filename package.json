@@ -42,14 +42,14 @@
     "docker:dev": "docker compose up --build",
     "docker:shell": "docker compose run --rm moleguard bash",
     "airdrop:clean": "node src/scripts/clean-airdrop-list.js",
-    "scan:secrets": "node src/scripts/scan-secrets.js"
+    "scan:secrets": "node src/scripts/scan-secrets.js",
+    "audit:gate": "node src/scripts/audit-gate.js"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^0.92.0",
     "@bonfida/spl-name-service": "^3.0.16",
     "@solana/spl-token": "^0.4.14",
     "@solana/web3.js": "^1.98.4",
-    "axios": "^1.13.2",
     "bs58": "^5.0.0",
     "discord.js": "^14.25.1",
     "dotenv": "^17.4.2",
