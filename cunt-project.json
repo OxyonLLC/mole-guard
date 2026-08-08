@@ -106,10 +106,162 @@
 
   "authorities": {
     "mint_authority": { "holder": null, "policy": "REVOKE_AFTER_GENESIS", "decided": false, "revoked": false },
-    "freeze_authority": { "holder": null, "policy": "PREFER_NONE", "decided": false, "revoked": false },
-    "program_upgrade_authority": { "holder": null, "policy": "UNDECIDED", "decided": false, "revoked": false }
+    "freeze_authority": { "holder": null, "policy": "NEVER_SET", "decided": false, "revoked": false },
+    "program_upgrade_authority": { "holder": null, "policy": "MULTISIG_THEN_RESTRICT", "decided": false, "revoked": false }
   },
-  "$authorities_note": "§20/§21/§50. Nothing is revoked during this sprint. 'decided: false' means the policy is a recommendation, not a commitment.",
+  "$authorities_note": "§20/§21/§50. Nothing is revoked during this sprint. 'decided: false' means the policy is a recommendation, not a commitment. These three are also rows in authority_matrix below; tokenomicsInvariants keeps the two consistent.",
+
+  "$authority_vocabulary": {
+    "holders": {
+      "NOBODY": "No key or program can perform this. The strongest state.",
+      "NOT_YET_EXISTS": "The thing this acts on has not been created.",
+      "OWNER_SINGLE_KEY": "One private key held by one person. A single point of failure.",
+      "MULTISIG": "M-of-N signers. Not yet created (§18).",
+      "PROGRAM_PDA": "Enforced by on-chain program logic. No human key can perform it.",
+      "ANY_PARTICIPANT": "Permissionless — any eligible wallet, acting for itself.",
+      "GOVERNANCE": "Community process. Does not exist for $CUNT yet."
+    },
+    "$note": "Free text in these fields would drift into meaninglessness. The test validates every current/future value against this vocabulary."
+  },
+
+  "authority_matrix": [
+    {
+      "id": "mint_new_tokens",
+      "action": "Mint new $CUNT",
+      "current": "NOT_YET_EXISTS", "future": "NOBODY",
+      "can_be_revoked": true, "should_be_revoked": true,
+      "multisig": false, "program_controlled": false, "publicly_verifiable": true,
+      "notes": "§20. Revoke immediately AFTER genesis allocation — revoking first makes the supply unmintable. Irreversible, which is the point: nobody can ever dilute holders."
+    },
+    {
+      "id": "freeze_token_account",
+      "action": "Freeze / thaw any holder's token account",
+      "current": "NOT_YET_EXISTS", "future": "NOBODY",
+      "can_be_revoked": true, "should_be_revoked": true,
+      "multisig": false, "program_controlled": false, "publicly_verifiable": true,
+      "notes": "§21. Preferred outcome is to set freeze authority to None AT CREATION rather than revoke later — 'revoke later' leaves a window in which it existed and could have been used. A freeze authority is the power to confiscate by immobilisation."
+    },
+    {
+      "id": "move_community_treasury",
+      "action": "Move the Community CUNT treasury",
+      "current": "OWNER_SINGLE_KEY", "future": "MULTISIG",
+      "can_be_revoked": false, "should_be_revoked": false,
+      "multisig": true, "program_controlled": false, "publicly_verifiable": true,
+      "notes": "THE LARGEST CURRENT TRUST ASSUMPTION. One key can move the entire community allocation today. §18 requires migration to 2-of-3 or 3-of-5 before it holds value. Cannot be 'revoked' — custody must be replaced, not removed."
+    },
+    {
+      "id": "access_team_vesting",
+      "action": "Withdraw team tokens",
+      "current": "NOT_YET_EXISTS", "future": "PROGRAM_PDA",
+      "can_be_revoked": false, "should_be_revoked": false,
+      "multisig": false, "program_controlled": true, "publicly_verifiable": true,
+      "notes": "§9. Enforced by a vesting contract (Streamflow/Jupiter), not a promise. The second 50M tranche must not unlock on price, volume or market cap."
+    },
+    {
+      "id": "release_community_tranche",
+      "action": "Authorize a community release (BELLY→CRAWL→RUN→TUESDAY)",
+      "current": "NOT_YET_EXISTS", "future": "PROGRAM_PDA",
+      "can_be_revoked": false, "should_be_revoked": false,
+      "multisig": false, "program_controlled": true, "publicly_verifiable": true,
+      "notes": "§8. Triggers undecided and must be simulated first. A human-callable release_any_amount() is exactly the admin function §37 forbids."
+    },
+    {
+      "id": "fund_tuesday_vault",
+      "action": "Move tokens INTO the Tuesday reward vault",
+      "current": "NOT_YET_EXISTS", "future": "MULTISIG",
+      "can_be_revoked": false, "should_be_revoked": false,
+      "multisig": true, "program_controlled": false, "publicly_verifiable": true,
+      "notes": "Funding is safe to be human-authorised — it can only ever ADD to what participants can claim. The dangerous direction is out, not in."
+    },
+    {
+      "id": "withdraw_tuesday_vault",
+      "action": "Move tokens OUT of the Tuesday reward vault (other than by a claim)",
+      "current": "NOT_YET_EXISTS", "future": "NOBODY",
+      "can_be_revoked": false, "should_be_revoked": false,
+      "multisig": false, "program_controlled": true, "publicly_verifiable": true,
+      "notes": "§16: 'Humans should not possess a private key capable of arbitrarily emptying the Tuesday reward vault.' There must be NO instruction that does this. Not multisig-gated — absent."
+    },
+    {
+      "id": "open_epoch",
+      "action": "Open a Tuesday epoch",
+      "current": "NOT_YET_EXISTS", "future": "PROGRAM_PDA",
+      "can_be_revoked": false, "should_be_revoked": false,
+      "multisig": false, "program_controlled": true, "publicly_verifiable": true,
+      "notes": "Should follow from the clock, not from an operator deciding it is Tuesday. If a human must open each epoch, a missed press cancels everyone's week."
+    },
+    {
+      "id": "close_epoch",
+      "action": "Close / finalize a Tuesday epoch",
+      "current": "NOT_YET_EXISTS", "future": "PROGRAM_PDA",
+      "can_be_revoked": false, "should_be_revoked": false,
+      "multisig": false, "program_controlled": true, "publicly_verifiable": true,
+      "notes": "Same reasoning. Early closure by a human would be a denial-of-claim power."
+    },
+    {
+      "id": "claim_tuesday",
+      "action": "Claim the Tuesday reward",
+      "current": "NOT_YET_EXISTS", "future": "ANY_PARTICIPANT",
+      "can_be_revoked": false, "should_be_revoked": false,
+      "multisig": false, "program_controlled": true, "publicly_verifiable": true,
+      "notes": "§14: users actively claim; nothing is pushed to them. Miss it and it is 'See You Next Tuesday'."
+    },
+    {
+      "id": "set_reward_per_claim",
+      "action": "Change the per-claim reward amount",
+      "current": "NOT_YET_EXISTS", "future": "MULTISIG",
+      "can_be_revoked": false, "should_be_revoked": false,
+      "multisig": true, "program_controlled": true, "publicly_verifiable": true,
+      "notes": "§37 bounded configuration: adjustable ONLY within limits fixed at deployment. An unbounded setter is equivalent to draining the vault slowly."
+    },
+    {
+      "id": "override_claim_history",
+      "action": "Edit or erase a participant's claim record",
+      "current": "NOT_YET_EXISTS", "future": "NOBODY",
+      "can_be_revoked": false, "should_be_revoked": false,
+      "multisig": false, "program_controlled": true, "publicly_verifiable": true,
+      "notes": "§37 names override_claim_history() as a function that must not exist. Proof of Tuesday is worthless if it is editable."
+    },
+    {
+      "id": "pause_protocol",
+      "action": "Pause the protocol",
+      "current": "NOT_YET_EXISTS", "future": "MULTISIG",
+      "can_be_revoked": true, "should_be_revoked": false,
+      "multisig": true, "program_controlled": true, "publicly_verifiable": true,
+      "notes": "§51. May halt NEW claims only. Must never move or confiscate user funds. Undecided whether it should exist at all — a pause is also a censorship power."
+    },
+    {
+      "id": "upgrade_program",
+      "action": "Upgrade the Weekly CUNT program",
+      "current": "NOT_YET_EXISTS", "future": "MULTISIG",
+      "can_be_revoked": true, "should_be_revoked": true,
+      "multisig": true, "program_controlled": false, "publicly_verifiable": true,
+      "notes": "§50. STRICTLY MORE POWERFUL THAN EVERY OTHER ROW: whoever can upgrade can replace the claim logic, the vault rules and this matrix. Every 'PROGRAM_PDA' guarantee below is really a guarantee about the CURRENT bytecode. Lifecycle: developer → multisig → restricted/immutable. Do not make it immutable before it is tested."
+    },
+    {
+      "id": "modify_liquidity",
+      "action": "Add or remove pool liquidity",
+      "current": "NOT_YET_EXISTS", "future": "MULTISIG",
+      "can_be_revoked": false, "should_be_revoked": false,
+      "multisig": true, "program_controlled": false, "publicly_verifiable": true,
+      "notes": "§12. Whoever holds the LP tokens can withdraw the position — established fact, not theory: WinLEW's own Raydium pool is 53.66% LP-held by its Developer Reserve. Lock policy undecided."
+    },
+    {
+      "id": "publish_manifest",
+      "action": "Change cunt-project.json (supply, allocations, addresses)",
+      "current": "OWNER_SINGLE_KEY", "future": "OWNER_SINGLE_KEY",
+      "can_be_revoked": false, "should_be_revoked": false,
+      "multisig": false, "program_controlled": false, "publicly_verifiable": true,
+      "notes": "Off-chain and intentionally so. It describes reality; it cannot change it. If the manifest and the chain disagree, THE CHAIN WINS (§64). Git history is the audit trail."
+    },
+    {
+      "id": "operate_bot",
+      "action": "Run the $CUNT Discord bot",
+      "current": "OWNER_SINGLE_KEY", "future": "OWNER_SINGLE_KEY",
+      "can_be_revoked": false, "should_be_revoked": false,
+      "multisig": false, "program_controlled": false, "publicly_verifiable": false,
+      "notes": "§29: the bot REPORTS state, the chain ENFORCES it. It must hold no treasury key. If it dies, nothing about the token changes. Not publicly verifiable — which is precisely why it must never be authoritative."
+    }
+  ],
 
   "project_controlled_addresses": [
     { "address": "WhPApnQQXf33cJsfboHAijwQqSmfhLAudeBm4aNCUNT", "label": "Weekly CUNT (reserved)", "kind": "RESERVED_SYSTEM" },
