@@ -243,3 +243,42 @@ test("no simulator touches the network or the filesystem", () => {
     assert.ok(!src.includes(banned), `simulators must not reference ${banned} — they are pure arithmetic`);
   }
 });
+
+// ── Liquidity policy claims (§12) ───────────────────────────────────────────
+test("the policy's opening table is reproducible", () => {
+  // CUNT-LIQUIDITY-POLICY.md §3 publishes a table people will choose a number
+  // from. Regenerate it and check the doc still says what the model says.
+  const doc = readFileSync(new URL("../../docs/cunt/CUNT-LIQUIDITY-POLICY.md", import.meta.url), "utf8");
+  for (const [sol, slip10] of [[10, 100.3], [50, 20.3], [250, 4.3]]) {
+    const m = modelOpening({ cuntInPool: 100_000_000, solInPool: sol, solUsd: 150, probeBuysSol: [1, 10] });
+    const got = m.impacts[1].slippagePct;
+    assert.ok(
+      Math.abs(got - slip10) < 0.15,
+      `${sol} SOL: model says a 10 SOL buy slips ${got.toFixed(1)}%, the doc says ${slip10}%`
+    );
+    assert.ok(doc.includes(`${slip10}%`), `the doc must state ${slip10}% for the ${sol} SOL row`);
+  }
+});
+
+test("splitting liquidity across two venues makes both worse", () => {
+  // §6 recommends a single venue at birth. The reason is arithmetic: slippage
+  // depends on the SOL side alone, so halving it into two pools roughly doubles
+  // the slippage in each.
+  const whole = simulateBuy({ tokenAmount: 100_000_000, solAmount: 100, solIn: 5 });
+  const half = simulateBuy({ tokenAmount: 50_000_000, solAmount: 50, solIn: 5 });
+  assert.ok(
+    half.slippagePct > whole.slippagePct * 1.8,
+    `splitting should roughly double slippage: ${whole.slippagePct.toFixed(2)}% -> ${half.slippagePct.toFixed(2)}%`
+  );
+});
+
+test("LP fees are too small to fund anything, at real volume", () => {
+  // §1 of the policy states $6.87/year on WinLEW's real pool. That figure is
+  // load-bearing — it is the reason no plan may assume LP income.
+  const LP_SHARE_OF_VOLUME = 0.0025 * 0.84; // 0.25% trade fee, LPs keep 84%
+  const winlewDailyVolume = 8.96;
+  const yearly = winlewDailyVolume * 365 * LP_SHARE_OF_VOLUME;
+  assert.ok(yearly < 10, `LP fees should be under $10/year, computed $${yearly.toFixed(2)}`);
+  const poolValue = 714;
+  assert.ok((yearly / poolValue) * 100 < 2, "APR must be under 2% — not an income stream");
+});
