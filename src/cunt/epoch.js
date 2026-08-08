@@ -74,6 +74,7 @@ export function createState({ vaultBalance = 0n } = {}) {
     claims: new Set(), // "<epoch>:<identityHash>" — models the ClaimRecord PDA
     registrations: new Map(), // wallet -> identityHash  (models Registration PDA)
     identities: new Map(), // identityHash -> wallet     (models IdentityRecord PDA)
+    registeredAt: new Map(), // identityHash -> unix ts  (eligibility start)
     vaultBalance: big(vaultBalance, "vaultBalance"),
     totalClaimed: 0n,
   };
@@ -101,7 +102,7 @@ export function createState({ vaultBalance = 0n } = {}) {
  * `identityHash` is a hash, never a raw Discord ID: the registry is public and
  * a plaintext ID list would deanonymise every participant.
  */
-export function registerParticipant(state, { wallet, identityHash }) {
+export function registerParticipant(state, { wallet, identityHash, registeredAtTs = null }) {
   if (!wallet || typeof wallet !== "string") throw new TypeError("wallet must be an address string");
   if (!identityHash || typeof identityHash !== "string") throw new TypeError("identityHash must be a string");
 
@@ -117,7 +118,12 @@ export function registerParticipant(state, { wallet, identityHash }) {
 
   state.registrations.set(wallet, identityHash);
   state.identities.set(identityHash, wallet);
-  return { wallet, identityHash };
+  // When someone registered decides which epochs they could POSSIBLY have
+  // claimed. Without it, joining at epoch 50 would show 49 "missed" Tuesdays
+  // and a ruined record for someone who did nothing wrong. null means "treat as
+  // eligible from the beginning", which is only correct in tests.
+  state.registeredAt.set(identityHash, registeredAtTs);
+  return { wallet, identityHash, registeredAtTs };
 }
 
 export function isRegistered(state, wallet) {
