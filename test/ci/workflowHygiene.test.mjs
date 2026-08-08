@@ -114,3 +114,27 @@ test("the secret scanner is actually tracked in git", () => {
     "scan-secrets.js is not tracked — check the `**/*secret*` rule in .gitignore has its negation"
   );
 });
+
+test("npm is the only package manager — no second lockfile", () => {
+  // Decided 2026-08-08. yarn.lock and package-lock.json both existed and
+  // resolved DIFFERENT trees: nanoid 5.1.7 vs 5.1.16, http-proxy-middleware
+  // 3.0.5 vs 3.0.7. Security patches landed in one and not the other, and
+  // nothing surfaced the divergence — a dependency review measured the wrong
+  // tree and reported it fixed.
+  //
+  // Two lockfiles is not untidiness, it is two sources of truth that must be
+  // updated in lockstep by hand with nothing enforcing it.
+  for (const stray of ["yarn.lock", ".yarnrc.yml", "pnpm-lock.yaml"]) {
+    const tracked = execSync(`git ls-files ${stray}`, { cwd: repoRoot }).toString().trim();
+    assert.equal(tracked, "", `${stray} is tracked. This project uses npm; a second lockfile means two trees.`);
+  }
+  assert.ok(
+    existsSync(resolve(repoRoot, "package-lock.json")),
+    "package-lock.json must exist — it is the single source of truth for the dependency tree"
+  );
+  const pkg = JSON.parse(readFileSync(resolve(repoRoot, "package.json"), "utf8"));
+  assert.ok(
+    !pkg.packageManager || pkg.packageManager.startsWith("npm@"),
+    `package.json declares packageManager "${pkg.packageManager}" — it must be npm or absent`
+  );
+});

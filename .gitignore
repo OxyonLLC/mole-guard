@@ -31,9 +31,16 @@ vanity/
 
 # ─── Dependencies / build ────────────────────────────────────────────────────
 node_modules/
+# npm is the package manager (decided 2026-08-08). yarn.lock and package-lock
+# both existed and resolved DIFFERENT trees — security patches landed in one and
+# not the other, which is invisible until something is exploited. These are
+# ignored so a stray `yarn install` cannot quietly reintroduce a second source
+# of truth; test/ci/workflowHygiene.test.mjs fails if one is ever committed.
+yarn.lock
+.yarnrc.yml
+.yarn/
 dist/
 build/
-.yarn/
 *.tsbuildinfo
 
 # ─── Runtime data (regenerable; large; may hold sensitive content) ───────────
