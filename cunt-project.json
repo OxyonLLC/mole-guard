@@ -1,0 +1,135 @@
+{
+  "$comment": [
+    "CANONICAL MACHINE-READABLE MANIFEST for See You Next Tuesday / $CUNT (spec §48).",
+    "This file is the SINGLE SOURCE OF TRUTH for supply, allocations, releases and",
+    "identities (§27). Documents, tests, the website and bots must READ these numbers",
+    "rather than restating them. docs/cunt/CUNT-TOKENOMICS.md is checked against this",
+    "file by test/cunt/tokenomicsInvariants.test.mjs, so the two cannot drift.",
+    "NO SECRETS. Public addresses only. Never add a private key to this file.",
+    "Nulls are honest: they mean 'not decided yet', not 'zero'."
+  ],
+
+  "version": "0.1.0",
+  "spec_revision": "MASTER SPRINT 2026-08-08",
+  "last_updated": "2026-08-08",
+
+  "identity": {
+    "project_name": "See You Next Tuesday",
+    "symbol": "CUNT",
+    "public_brand": "TUESDAY",
+    "mascot": "Platypus",
+    "mascot_concept": "God's Joke",
+    "chain": "solana"
+  },
+
+  "status": {
+    "phase": "INCUBATION",
+    "stage": "BELLY",
+    "deployment_status": "NOT_DEPLOYED",
+    "program_status": "NOT_SPECIFIED",
+    "treasury_status": "SINGLE_KEY_RESERVED",
+    "liquidity_status": "NO_POOL",
+    "mainnet_approved": false
+  },
+
+  "supply": {
+    "total": 1000000000,
+    "decimals": null,
+    "$decimals_note": "Undecided. 6 would match $WinLEW. Not a canonical fact in the spec, so it is not invented here (§65)."
+  },
+
+  "allocations": {
+    "community": { "amount": 800000000, "percent": 80 },
+    "team": { "amount": 100000000, "percent": 10 },
+    "market_liquidity": { "amount": 100000000, "percent": 10 }
+  },
+
+  "$allocation_history": [
+    {
+      "date": "2026-08-07",
+      "third_bucket": "protocol_locked",
+      "note": "100M was a community-owned permanent floor, making the community share 90%."
+    },
+    {
+      "date": "2026-08-08",
+      "third_bucket": "market_liquidity",
+      "note": "Spec §6/§66 makes the 100M market/liquidity, moving the community share to 80%. Confirmed by the owner. Recorded per §55 because it changes a stated number."
+    }
+  ],
+
+  "community_releases": [
+    { "stage": "BELLY", "amount": 300000000, "cumulative": 300000000, "status": "PLANNED", "trigger": null },
+    { "stage": "CRAWL", "amount": 200000000, "cumulative": 500000000, "status": "PLANNED", "trigger": null },
+    { "stage": "RUN", "amount": 200000000, "cumulative": 700000000, "status": "PLANNED", "trigger": null },
+    { "stage": "FINAL_TUESDAY", "amount": 100000000, "cumulative": 800000000, "status": "PLANNED", "trigger": null }
+  ],
+  "$releases_note": "'Released' means authorized for use under approved community mechanisms — NOT sent to wallets (§7). Triggers are null because §8 forbids finalising them before simulation.",
+
+  "team_vesting": {
+    "total": 100000000,
+    "status": "PROPOSED",
+    "tranches": [
+      { "name": "first", "amount": 50000000, "percent": 5, "trigger": null },
+      { "name": "second", "amount": 50000000, "percent": 5, "trigger": null }
+    ],
+    "$note": "§9: the second tranche must NOT unlock on price, volume or market cap. Triggers stay null until approved."
+  },
+
+  "vanity_targets": {
+    "mint": {
+      "label": "Official $CUNT Mint",
+      "pattern": "wen...CUNT",
+      "accepted_cases": ["wen", "Wen"],
+      "$case_note": "Owner decision 2026-08-08: grind both concurrently and take whichever lands first, halving expected wall-clock time. Either is acceptable.",
+      "address": null,
+      "status": "SEARCHING",
+      "expected_keys": 37383456078208
+    },
+    "weekly": {
+      "label": "Weekly CUNT",
+      "pattern": "W...CUNT",
+      "address": "WhPApnQQXf33cJsfboHAijwQqSmfhLAudeBm4aNCUNT",
+      "status": "RESERVED",
+      "role_finalized": false,
+      "$note": "Reserved system keypair. A vanity keypair is NOT a program ID or PDA (§2B); the final technical role is undecided."
+    },
+    "community": {
+      "label": "Community CUNT",
+      "pattern": "...CUNT",
+      "address": "13CrW3Tc2mCxyxYo86qQTcPGUYqrGbYiFF4TpvX3CUNT",
+      "status": "RESERVED",
+      "role_finalized": false,
+      "custody": "SINGLE_KEY",
+      "$note": "§18: long-term custody must migrate to multisig or program-enforced control. Single-key custody is a known MEDIUM finding, not the end state."
+    }
+  },
+
+  "authorities": {
+    "mint_authority": { "holder": null, "policy": "REVOKE_AFTER_GENESIS", "decided": false, "revoked": false },
+    "freeze_authority": { "holder": null, "policy": "PREFER_NONE", "decided": false, "revoked": false },
+    "program_upgrade_authority": { "holder": null, "policy": "UNDECIDED", "decided": false, "revoked": false }
+  },
+  "$authorities_note": "§20/§21/§50. Nothing is revoked during this sprint. 'decided: false' means the policy is a recommendation, not a commitment.",
+
+  "project_controlled_addresses": [
+    { "address": "WhPApnQQXf33cJsfboHAijwQqSmfhLAudeBm4aNCUNT", "label": "Weekly CUNT (reserved)", "kind": "RESERVED_SYSTEM" },
+    { "address": "13CrW3Tc2mCxyxYo86qQTcPGUYqrGbYiFF4TpvX3CUNT", "label": "Community CUNT Treasury (reserved)", "kind": "TREASURY" }
+  ],
+  "$disclosure_note": "§19/§43: every project-controlled identity is disclosed here. These must never be counted as independent community holders in our own analytics (§42 INVARIANT 7).",
+
+  "related_tokens": [
+    {
+      "label": "THE FIRST CUNT",
+      "chain": "base",
+      "contract": "0x555cc44a50f228da3a48ea8b8ab0d4831bff0804",
+      "status": "RETIRED",
+      "is_this_project": false,
+      "$note": "The Base original. Documented, never hidden (§1), and never to be presented as the Solana token."
+    }
+  ],
+
+  "mainnet_gate": {
+    "passed": false,
+    "$note": "See docs/cunt/CUNT-MAINNET-GATE.md when written. Every item in §60 must be checked before mainnet."
+  }
+}
