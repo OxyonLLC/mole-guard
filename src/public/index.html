@@ -280,6 +280,16 @@
     const fmtUsd = (n) => Number.isFinite(n) ? `$${n.toLocaleString('en-US', { maximumFractionDigits: n < 1 ? 6 : 2 })}` : null;
     const fmtCompact = (n) => Number.isFinite(n) ? Number(n).toLocaleString('en-US', { maximumFractionDigits: 0 }) : null;
 
+    // Fixed 2026-08-08. All three fetches below called /api/... directly.
+    // Apache 404s every /api/* path on winlew.co — only /verify/api-proxy.php
+    // reaches the Node backend — so PRICE, MARKET CAP, 24H VOLUME, LIQUIDITY,
+    // BURN PROGRESS and CIRCULATING SUPPLY were ALL blank in production for
+    // one single reason. It works in local testing, where Node serves /api
+    // itself, which is why it shipped and stayed broken. hubApiUrl()
+    // (assets/wallet-auth.js, loaded above this block) rewrites the path on
+    // the shared host and is a no-op locally.
+    const api = (path) => window.WinLEWAuth?.hubApiUrl ? window.WinLEWAuth.hubApiUrl(path) : path;
+
     // Fetched via this site's own /api/price/status (src/mole/web.js), not
     // DexScreener/GeckoTerminal directly — GeckoTerminal's API sends no
     // CORS header at all (a browser can't read the response even though
@@ -287,8 +297,13 @@
     // this token in testing (real data one request, {pairs:null} the very
     // next, no code change in between). The server tries both plus
     // pump.fun and picks whichever actually returns a price.
+    // Fixed 2026-08-08: this called '/api/price/status' directly, which
+    // Apache 404s on winlew.co — only /verify/api-proxy.php reaches Node. It
+    // worked in local testing (Node serves /api there), so the card silently
+    // showed "—" for every stat in production only. hubApiUrl() rewrites the
+    // path on the shared host and is a no-op locally.
     try {
-      const res = await fetch('/api/price/status?market=primary');
+      const res = await fetch(api('/api/price/status?market=primary'));
       const data = await res.json();
       if (data?.ok) {
         set('statPrice', fmtUsd(Number(data.priceUsd)));
@@ -306,7 +321,7 @@
     }
 
     try {
-      const res = await fetch('/api/burn/status');
+      const res = await fetch(api('/api/burn/status'));
       const data = await res.json();
       if (data?.ok && data.progress) {
         const target = Number(data.progress.targetBaseUnits);
@@ -319,7 +334,7 @@
     }
 
     try {
-      const res = await fetch('/api/transparency/status');
+      const res = await fetch(api('/api/transparency/status'));
       const data = await res.json();
       const supply = fmtCompact(Number(data?.mint?.supply));
       if (supply) set('statSupply', supply);

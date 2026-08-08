@@ -1790,7 +1790,21 @@
   }
 
   async function fetchJson(url, label){
-    const res = await fetch(url, {
+    // Fixed 2026-08-08. On winlew.co there is NO direct route to the Node
+    // backend at /api/* — Apache 404s it, and only /verify/api-proxy.php
+    // (forwarding to the active ngrok tunnel) reaches Node. A direct
+    // fetch("/api/...") works in local/Docker testing, where Node serves /api
+    // itself, which is exactly why this shipped broken and stayed broken: the
+    // widget was correct everywhere except production.
+    //
+    // hubApiUrl() (assets/wallet-auth.js, already loaded by this page)
+    // rewrites /api/x?y=z into /verify/api-proxy.php?path=/api/x&y=z on the
+    // shared host and leaves it untouched locally. Route every /api/ call
+    // through it — see the same fix on the landing page.
+    const target = (String(url).startsWith("/api/") && window.WinLEWAuth?.hubApiUrl)
+      ? window.WinLEWAuth.hubApiUrl(url)
+      : url;
+    const res = await fetch(target, {
       cache: "no-store",
       headers: { accept: "application/json" },
     });
@@ -1924,8 +1938,25 @@
     btn.addEventListener("click", () => setToggle(btn.getAttribute("data-view")));
   });
 
-  // Initial + refresh loop
-  loadStats();
+  // Initial + refresh loop.
+  //
+  // The first call MUST wait for DOMContentLoaded. This script block sits at
+  // ~line 1711, but assets/wallet-auth.js — which defines the
+  // window.WinLEWAuth.hubApiUrl() that fetchJson() needs to reach the backend
+  // through /verify/api-proxy.php — is loaded further down the page. Calling
+  // loadStats() inline here runs it before that script exists, so the very
+  // first fetch falls back to a bare /api/... URL and 404s on winlew.co.
+  // DOMContentLoaded fires only after every synchronous script in the
+  // document has run, so the helper is guaranteed to be there.
+  //
+  // The 30s interval would have recovered on its own, which is precisely what
+  // made this hard to see: the card was broken on load and fine 30 seconds
+  // later. Do not "simplify" this back to a bare loadStats() call.
+  if (document.readyState === "loading") {
+    document.addEventListener("DOMContentLoaded", () => loadStats());
+  } else {
+    loadStats();
+  }
   setInterval(() => loadStats(false), 30000);
 
 

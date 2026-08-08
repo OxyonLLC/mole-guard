@@ -291,7 +291,18 @@
 
       const auth = window.WinLEWAuth?.getAuth?.() || {};
       try {
-        const res = await fetch('/api/forge/ai', {
+        // Fixed 2026-08-08 alongside the same bug on the landing page and
+        // /home/. Apache 404s every /api/* path on winlew.co; only
+        // /verify/api-proxy.php reaches Node, so this POST never arrived and
+        // the Forge's AI step failed in production while working locally.
+        // Safe to read window.WinLEWAuth here even though wallet-auth.js is
+        // loaded further down the page — this runs from a user action, long
+        // after every script has parsed (the getAuth() call above relies on
+        // exactly the same thing).
+        const forgeUrl = window.WinLEWAuth?.hubApiUrl
+          ? window.WinLEWAuth.hubApiUrl('/api/forge/ai')
+          : '/api/forge/ai';
+        const res = await fetch(forgeUrl, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
