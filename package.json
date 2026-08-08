@@ -44,7 +44,8 @@
     "airdrop:clean": "node src/scripts/clean-airdrop-list.js",
     "scan:secrets": "node src/scripts/scan-secrets.js",
     "audit:gate": "node src/scripts/audit-gate.js",
-    "verify:imports": "node src/scripts/verify-imports.js"
+    "verify:imports": "node src/scripts/verify-imports.js",
+    "vanity": "node src/scripts/vanity.js"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^0.92.0",

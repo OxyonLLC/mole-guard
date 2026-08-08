@@ -81,7 +81,7 @@ retracting anything**, because the page has never stated Solana tokenomics.
 |---|---|
 | `@solana/web3.js` ^1.98.4, `@solana/spl-token` ^0.4.14 | yes |
 | Anchor / Rust / `Cargo.toml` / `programs/` | **no — none** |
-| Test runner | `node --test`, `test/**/*.test.{cjs,mjs}` — **850 passing** |
+| Test runner | `node --test`, `test/**/*.test.{cjs,mjs}` — **962 passing** |
 | Docs convention | `docs/` flat, kebab-case (`governance-v1.md`). §47 asks for `docs/cunt/` + numbered files; §62 names 16 `CUNT-*.md`. This file follows §62. |
 
 ---
@@ -139,10 +139,10 @@ Every existing estimate, and the handoff document on the GPU machine, targets
 **`Wen`** with a capital W.
 
 Difficulty is **identical** — both `w` and `W` fall in the `K`–`z` base58 band
-that carries the 1-in-982 leading-character penalty, so either way:
+that carries the 1-in-999 leading-character penalty, so either way:
 
 ```
-58⁶ ÷ P(leading char) = 37,383,456,078,208 keys expected  (~37.4 trillion)
+58⁶ ÷ P(leading char) = 38,042,681,545,262 keys expected  (~38.0 trillion)
   laptop CPU (253k/s)  ≈ 4.7 years        — not viable
   GTX 1660 (est.)      ≈ 1.4–2.9 days     — viable
 ```
