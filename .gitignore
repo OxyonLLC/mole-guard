@@ -17,6 +17,11 @@ id_rsa*
 # being published. Ignore the directory, not a filename shape.
 vanity/
 **/vanity/
+# Timestamped backups written by src/scripts/clean-airdrop-list.js (and the
+# same convention used by hand elsewhere, e.g. src/faucet/.env.bak-*). These are
+# point-in-time copies of data files; the cleaned version is what belongs in
+# git, and the backup is a local undo, not history.
+*.bak-*
 
 # ─── Dependencies / build ────────────────────────────────────────────────────
 node_modules/
