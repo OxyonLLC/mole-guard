@@ -2,9 +2,13 @@
 
 Reviewed 2026-08-08. Closes the second HIGH in `CUNT-SECURITY-MODEL.md`.
 
-**Result: 26 advisories → 11.** High severity **12 → 4**. Every remaining one is
-reviewed, accepted in writing, and enforced by a gate that fails on anything
-new.
+**Result (npm's tree): 26 advisories → 11**, high **12 → 4**, remainder accepted
+in writing and gate-enforced.
+
+> **⚠ Read §6 first.** That headline describes the tree **npm** installs. This
+> project declares **yarn** as its package manager, and the two lockfiles resolve
+> materially different trees. The first pass of this review measured and fixed
+> the wrong one.
 
 ---
 
@@ -143,7 +147,40 @@ Verified both ways: removing `bigint-buffer` from the list fails the build with
 a specific message; adding a fictional package produces a stale-acceptance
 warning.
 
-## 6. Two lockfiles, and the security fixes nearly missed one
+## 6. Two lockfiles — and yarn is the real one
+
+**Evidence, not preference:**
+
+- `.yarnrc.yml` is **tracked**, and `.yarn/` exists — Yarn Berry artifacts that
+  only appear from real use.
+- `package.json` declares `"packageManager": "yarn@4.12.0"`.
+- Commit `25e159c` added `playwright` and updated **`yarn.lock` only**.
+  `package-lock.json` has not been touched by a dependency change since the
+  initial commit.
+
+So **yarn is what this project actually uses**, and `package-lock.json` is the
+stale artifact. This review reached for npm by default and measured the wrong
+tree; the CI written earlier the same day uses `npm ci` for the same reason.
+Neither was a considered decision.
+
+### The trees genuinely differ
+
+`yarn npm audit --recursive` on the tree yarn installs: **34 advisories — 1
+critical, 12 high, 18 moderate, 3 low.** Very different from npm's 11.
+
+The critical is `tar@7.5.13` (decompression DoS), pulled via
+`node-gyp@12.3.0` — and **`tar` does not appear in `package-lock.json` at
+all**. Yarn resolves build tooling npm's tree never installs.
+
+Worth keeping in proportion: `node-gyp`/`tar` is **build-time** tooling, so a
+decompression DoS there is far less serious than a runtime issue. It is
+reported because it demonstrates the divergence, not because it is urgent.
+
+*(Note: `yarn npm audit` without `--recursive` checks direct dependencies only
+and reported "clean". That narrower default is worth knowing — it is a
+reassuring number that does not mean what it appears to.)*
+
+## 7. The original framing of this problem
 
 `package.json` declares:
 
@@ -160,10 +197,34 @@ unpatched versions.** Anyone installing with yarn, which is what the project
 declares, would have restored the vulnerable tree, and the fix would have
 looked applied while not being applied.
 
-Caught and corrected with `yarn install --mode=update-lockfile`, which updates
-the lockfile without relinking `node_modules` — so the tree the 951 tests were
-verified against is untouched. `axios` is now absent from both, and the
-Berry-format header is preserved.
+### The correction
+
+The first attempt at this ran `yarn install --mode=update-lockfile`, which
+removed `axios` from `yarn.lock` — and that was reported here as the lockfiles
+being back in sync. **They were not.** Only the removal carried across; the
+version patches did not, because `npm audit fix` had bumped packages within
+their ranges and yarn had independently resolved older in-range versions.
+
+Spot-checking showed the disagreement plainly:
+
+| Package | package-lock | yarn.lock (before fix) |
+|---|---|---|
+| `playwright` | 1.62.1 | 1.61.1 |
+| `discord.js` | 14.27.0 | 14.25.1 |
+| `nanoid` | 5.1.16 | **5.1.7** (vulnerable) |
+| `http-proxy-middleware` | 3.0.7 | **3.0.5** (vulnerable) |
+
+So the security patches existed only in the lockfile the project does **not**
+declare. Corrected by re-resolving **within the existing ranges**:
+
+```
+yarn up "nanoid@^5.0.7" "http-proxy-middleware@^3.0.3" "morgan@^1.10.0" --mode=update-lockfile
+```
+
+The range constraint matters. A bare `yarn up nanoid http-proxy-middleware`
+took **major** versions (nanoid 5→6, http-proxy-middleware 3→4) and rewrote the
+ranges in `package.json` — untested majors, and exactly what §57 forbids. That
+was reverted. Both lockfiles now agree on all three packages.
 
 > A related trap: plain `npm install` **rewrites `yarn.lock` wholesale into
 > Yarn v1 format** — a 4,520-line reformat that appeared in this review's
@@ -184,7 +245,7 @@ lockstep by hand, and nothing enforces that. Three coherent options:
 This is a real risk while unresolved, because it is invisible: the failure mode
 is a security patch that silently applies to only half the project.
 
-## 7. Follow-ups
+## 8. Follow-ups
 
 1. **`node-cron` 3.0.3 → 4.6.0** is the one genuine forward upgrade available.
    Deliberately **not** taken here — §57 warns against upgrading during
