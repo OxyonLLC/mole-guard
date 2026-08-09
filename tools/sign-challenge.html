@@ -31,6 +31,10 @@
   .ok { color:var(--ok); } .bad { color:var(--bad); } .warn { color:var(--warn); } .dim { color:var(--dim); }
   .note { color:var(--dim); font-size:.8rem; margin-top:.7rem; }
   code { color:var(--warn); }
+  .hint { margin-top:.9rem; padding:.85rem 1rem; border:1px solid var(--warn); border-left-width:3px;
+          border-radius:4px; background:#221a10; font-size:.82rem; color:var(--ink); }
+  .hint strong { color:var(--warn); }
+  .hint pre { margin:.6rem 0; font-size:.78rem; }
 </style>
 </head>
 <body>
@@ -59,6 +63,15 @@
       <button id="sign" class="ghost" disabled>Sign message</button>
     </div>
     <div class="status" id="status">Connect the wallet holding this key. With a Ledger, attach it and open the Solana app first.</div>
+    <div class="hint" id="hint" style="display:none">
+      <strong>This is probably a derivation path difference, not the wrong device.</strong>
+      One Ledger shows different addresses in different apps, because they derive Solana differently:
+      <pre>Ledger Live   m/44'/501'/0'      →  usb://ledger?key=0
+Phantom       m/44'/501'/0'/0'   →  usb://ledger?key=0/0</pre>
+      Both are real keys from the same seed. Decide which one is the signer, record the path
+      alongside the address, and sign with a tool pointed at <em>that</em> path — the signer set
+      is immutable once created, so the address you commit is the address you are stuck with.
+    </div>
   </section>
 
   <section id="out" style="display:none">
@@ -124,9 +137,17 @@ $("connect").addEventListener("click", async () => {
     if (connected !== expected) {
       // Refusing here is the point: signing with the wrong account would prove
       // possession of a key that is not going into the multisig.
+      //
+      // The likeliest cause is NOT a wrong device. Ledger Live derives Solana
+      // at m/44'/501'/0' while Phantom uses m/44'/501'/0'/0', so one physical
+      // Ledger shows two different addresses depending on which app you ask.
+      // Both are real keys from the same seed. Saying so beats "wrong account",
+      // which sends people hunting for a device that is sitting right there.
       $("sign").disabled = true;
-      return setStatus("Connected account is " + connected + " — that is NOT the expected signer. Switch accounts in the wallet.", "bad");
+      $("hint").style.display = "block";
+      return setStatus("Connected account is " + connected + " — not the expected signer.", "bad");
     }
+    $("hint").style.display = "none";
     $("sign").disabled = false;
     setStatus("Connected as " + connected + " — matches the expected signer.", "ok");
   } catch (e) { setStatus("Connect failed: " + (e?.message || e), "bad"); }

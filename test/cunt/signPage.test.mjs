@@ -73,10 +73,17 @@ test("the page refuses to sign with the wrong account", () => {
   // Signing with whatever happens to be connected would prove possession of a
   // key that is not going into the multisig — the one mistake this page could
   // make that looks like success.
-  assert.match(html, /that is NOT the expected signer/i);
+  assert.match(html, /not the expected signer/i);
   assert.match(html, /\$\("sign"\)\.disabled = true/, "the sign button must be disabled on mismatch");
   // And it must state the Ledger fallback rather than leave a dead end.
   assert.match(html, /solana sign-offchain-message/);
+
+  // A refusal that just says "wrong account" sends someone hunting for a device
+  // sitting in front of them. The real cause, hit on the first signer, is that
+  // one Ledger derives different addresses in different apps.
+  assert.match(html, /derivation path/i, "the mismatch must explain the likeliest cause");
+  assert.match(html, /m\/44'\/501'\/0'/, "it must show both paths concretely");
+  assert.match(html, /usb:\/\/ledger\?key=0\/0/);
 });
 
 test("the server binds localhost only and serves exactly one file", () => {

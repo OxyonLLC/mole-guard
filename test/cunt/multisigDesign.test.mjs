@@ -266,6 +266,25 @@ test("the signer set is immutable, which makes possession a precondition", () =>
   assert.equal(ms.status, "DESIGNED_NOT_CREATED");
 });
 
+test("an address is never recorded without its derivation path", () => {
+  // Found on the first real signer: one Ledger showed C9FQV…k171x in Ledger
+  // Live and C5se…G4P2 in Phantom. Both real, same seed, different path. An
+  // address alone is therefore ambiguous, and "signer A" meaning two different
+  // addresses depending on which app was open is how a dead slot gets created
+  // in a set that can never be changed.
+  assert.match(ms.$derivation_path_rule, /m\/44'\/501'\/0'/);
+  assert.match(ms.$derivation_path_rule, /usb:\/\/ledger\?key=0\/0/);
+  assert.match(ms.$derivation_path_rule, /neither app is wrong/i);
+  assert.match(ms.$path_choice_guidance, /device itself displays/i);
+
+  for (const s of ms.signers) {
+    assert.ok("derivation_path" in s, `signer ${s.id} must carry a derivation_path field`);
+    if (s.address) {
+      assert.ok(s.derivation_path, `signer ${s.id} has an address but no derivation path — that pair is ambiguous`);
+    }
+  }
+});
+
 test("the three locations are resolved and each is a real blast radius", () => {
   const locations = ms.signers.map((s) => s.location);
   assert.deepEqual([...new Set(locations)].sort(), ["bank-deposit-box", "daughters-house", "home"]);

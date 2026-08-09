@@ -179,6 +179,51 @@ That is why §4's possession check is a *precondition*, not a formality: a publi
 key that can't sign becomes a **permanent dead slot**, and a 2-of-3 with a dead
 slot is a 2-of-2 with no recovery.
 
+## 1c. One Ledger, two addresses — record the derivation path
+
+Found on the first real signer, and it would have quietly ruined the set.
+
+The same physical Ledger showed:
+
+| Tool | Address |
+|---|---|
+| **Ledger Live** ("Solana 1") | `C9FQVuWxxpiiecCkeC58n2cE9dX33rgoh6HQcFbk171x` |
+| **Phantom** ("Ledger 1") | `C5seVdzeSGDsRueJZ5jiUS2qSx4YaBvtCGnesjXSG4P2` |
+
+Neither app is wrong. They derive Solana differently:
+
+```
+Ledger Live   m/44'/501'/0'      →  usb://ledger?key=0
+Phantom       m/44'/501'/0'/0'   →  usb://ledger?key=0/0
+```
+
+Both are genuine keys from the same seed, both recoverable from the same 24
+words. **An address without its derivation path is ambiguous** — and "signer A"
+meaning two different addresses depending on which app happened to be open is
+exactly how a dead slot gets committed to a set that can never be changed.
+
+So `derivation_path` is recorded next to `address` for every signer, and a test
+refuses an address that arrives without one.
+
+**Which to pick:** prefer the address the **device itself displays**. Not
+aesthetics — recovery. In a disaster you will be restoring from steel and
+confirming against the hardware, not against a browser extension. Both paths
+are signable from the CLI, so the choice is free; recording it is not.
+
+Confirm the mapping on your own device rather than trusting the table:
+
+```powershell
+solana-keygen pubkey "usb://ledger?key=0"
+solana-keygen pubkey "usb://ledger?key=0/0"
+```
+
+### This is what the possession check is for
+
+The signing page **refused to sign** because the connected account did not match
+the expected signer. Without that refusal it would have produced a completely
+valid signature — proving possession of a key that was not going into the
+multisig. The check earned its place on its first real use.
+
 ## 2. Before you touch a device
 
 Decide where each key will live, and write it down as a **blast radius, not a
