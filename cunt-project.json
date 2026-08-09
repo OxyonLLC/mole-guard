@@ -462,8 +462,8 @@
       {
         "id": "treasury_custody",
         "what": "…CUNT treasury custody finalized",
-        "status": "todo",
-        "note": "Single key today. §18 multisig required BEFORE funding."
+        "status": "partial",
+        "note": "DESIGN PROVEN 2026-08-09, NOT YET APPLIED. Still a single key TODAY — the authority matrix's current state correctly reads OWNER_SINGLE_KEY. What changed: the straightforward fix does not exist for a vanity address (migrating means moving funds to a DIFFERENT address and discarding the vanity, and a ground key can never live on a hardware wallet), so the key is made IRRELEVANT instead — an SPL token account created AT 13Cr...CUNT with owner = the 2-of-3. Proven on a local validator: the vanity key attempting to spend is rejected with 'Error: owner does not match' (0x4), 1-of-3 with MissingRequiredSignature, 2-of-3 accepted. The three signers exist and are possession-proven. PARTIAL not done because creating the account is a mainnet action behind the §61 gate. §18 still requires this BEFORE funding, not after."
       },
       {
         "id": "supply_finalized",
@@ -576,8 +576,8 @@
       {
         "id": "backups_tested",
         "what": "backups tested",
-        "status": "todo",
-        "note": "§59. No tested recovery procedure."
+        "status": "partial",
+        "note": "§59. ONE OF THREE TESTED, 2026-08-09. Signer C's steel plate was restored — the 24 words read FROM THE PLATE derived exactly the expected public key — which is a real recovery test rather than a claim, and it mattered most there because C's plate is the only copy that will exist. A's and B's plates have NEVER been restored; both keys still have working devices, so the plates are untested backups of keys that currently work. That is precisely the state §59 warns about. PARTIAL until all three are restored, and re-tested every 180 days thereafter. Note this covers KEY backups only — no test of project/data backup or restore procedure has been done at all."
       },
       {
         "id": "no_secret_leakage",
@@ -597,7 +597,8 @@
         "status": "todo",
         "note": "Not given. The sprint stops here (§61 Phase I)."
       }
-    ]
+    ],
+    "$counts_note": "Counts are derived from items[].status, never written by hand. As of 2026-08-09: 5 done, 5 partial, 12 todo, 3 blocked. Two items moved todo -> partial on 2026-08-09 (treasury_custody, backups_tested); neither moved to done, because in both cases the remaining step is a mainnet action or an untested plate."
   },
   "multisig": {
     "status": "DESIGNED_NOT_CREATED",

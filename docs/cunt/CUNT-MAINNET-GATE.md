@@ -35,6 +35,12 @@ The two reserved keys have never been touched. Nothing was created.
 `winlew.co/cunt/future/` returns 200. That was the intent: **live but
 undiscoverable**. Verified in production:
 
+> **2026-08-09:** the whole host is returning **403 on every path**, including
+> ones that do not exist (which should 404) — with FTP down at the same time.
+> That is a hosting-account or document-root permission failure, not a change
+> to the site, and nothing in this sprint touched `src/public/`. The
+> verification below stands from 08-08; re-check it once the host is restored.
+
 - `/cunt/` → guard stub, `noindex, nofollow`, redirects to `/no-thank-you/`
 - `/cunt/future/` → `noindex, nofollow`, says **"Not minted yet"**
 - **0** mentions of it on the live homepage, **0** in the live `nav.js`
@@ -56,7 +62,11 @@ Everything **WinLEW** is production, and always was.
 
 ## 2. The gate
 
-**5 done · 3 partial · 14 todo · 3 blocked**
+**5 done · 5 partial · 12 todo · 3 blocked**
+
+Two items moved `todo` → `partial` on 2026-08-09. **Neither moved to done**, for
+the same reason both times: what remains is a mainnet action or an untested
+steel plate — not a missing piece of work.
 
 ### ✅ Done (5)
 
@@ -68,20 +78,21 @@ Everything **WinLEW** is production, and always was.
 | all project wallets labeled | both reserved identities disclosed |
 | no secret leakage | scanner in CI every push; keys on ext4 outside the repo; verified by planting one |
 
-### ◐ Partial (3)
+### ◐ Partial (5)
 
 | Item | State |
 |---|---|
-| multisig tested | MECHANISM PROVEN 2026-08-08 on a local validator: 1-of-3 rejected with MissingRequiredSignature, 2-of-3 accepted, either pair works, revocation kills minting. Still PARTIAL because our own multisig does not exist on any network — three real keys on three devices have not been created. Design in CUNT-MULTISIG-DESIGN.md; control model is KEY_SECURITY_ONLY (owner holds all three). |
+| multisig tested | **MECHANISM PROVEN** on a local validator: 1-of-3 rejected with `MissingRequiredSignature`, 2-of-3 accepted, either pair works, revocation kills minting. **SIGNER SET COMPLETE 2026-08-09** — three keys, three devices, three locations, each possession-proven by a nonce-bound signature verified offline, each with its derivation path recorded, all device identities distinct. PARTIAL because the multisig *account* does not exist on any network. Control model `KEY_SECURITY_ONLY`. |
+| …CUNT treasury custody finalized | **DESIGN PROVEN, NOT APPLIED.** Still one key today. The straightforward fix does not exist for a vanity address, so the key is made *irrelevant* instead: a token account at `13Cr…CUNT` with `owner` = the 2-of-3. Validator-proven — the vanity key cannot spend (`Error: owner does not match`, `0x4`). PARTIAL because creating the account is a mainnet action. |
+| backups tested | **ONE OF THREE.** C's steel plate was restored — words read *from the plate* derived the expected pubkey. A's and B's have **never** been restored: untested backups of keys that currently work, which is exactly what §59 warns about. Covers key backups only; no project/data restore has been tested at all. |
 | release controller tested | Simulated off-chain; not implemented. |
-| security audit complete | Internal model done, 2 HIGHs closed. NOT an audit (§38). |
+| security audit complete | Internal model done, 2 HIGHs closed, 1 MEDIUM closed structurally. NOT an audit (§38). |
 
-### ☐ To do (14)
+### ☐ To do (12)
 
 | Item | State |
 |---|---|
 | W…CUNT role finalized | Key banked and unclaimed. Its technical role is undecided — a vanity keypair is not a program ID. |
-| …CUNT treasury custody finalized | Single key today. §18 multisig required BEFORE funding. |
 | team vesting finalized | 2x50M proposed; triggers null. Must not unlock on price. |
 | community-release conditions finalized | Objective trigger simulated; thresholds not chosen. reward_per_claim must be ~17,500 or the schedule takes 47 years. |
 | liquidity amount finalized | 100M bucket agreed; SOL side unknown and gates the opening price. |
@@ -91,7 +102,6 @@ Everything **WinLEW** is production, and always was.
 | upgrade authority policy finalized | Dominates every other control. Lifecycle undecided. |
 | independent review complete | None. Must never be conflated with the internal one. |
 | transparency site complete | /cunt/future/ is a teaser. No /cunt/transparency/ exists. |
-| backups tested | §59. No tested recovery procedure. |
 | deployment runbook reviewed | No mainnet runbook written — deliberately. |
 | final human approval received | Not given. The sprint stops here (§61 Phase I). |
 
@@ -110,9 +120,17 @@ Ranked by how much they unlock, not by effort.
 1. **How much SOL is available for liquidity.** Gates the opening price, the
    slippage, the FDV, and the entire §3 table of the liquidity policy. Nothing
    downstream can be chosen first.
-2. **Who the multisig signers are.** Six authority-matrix rows assume a
-   multisig. §18 forbids inventing signer identities, so this needs real
-   people, and it must exist *before* the treasury is funded.
+2. ~~**Who the multisig signers are.**~~ — **ANSWERED 2026-08-09.** 2-of-3, all
+   three keys held by the owner on three devices in three locations, each
+   possession-proven. §18 is satisfied: real identities, not invented ones.
+   Seven authority rows are unblocked in design. **It must still exist before
+   the treasury is funded** — creating the account is the remaining step, and
+   it is a mainnet action.
+
+   Replaced in this ranking by: **the upgrade-authority lifecycle**, which now
+   dominates the list. Every `program_controlled` guarantee reads "no human can
+   do X *without first upgrading the program*", and nothing about the multisig
+   changes that.
 3. **`reward_per_claim`.** The simulator found the staged release takes **47
    years** at 1,000 CUNT/claim. It needs to be ~17,500 to clear BELLY in a
    year, or the staged model is decorative.
