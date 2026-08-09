@@ -74,10 +74,10 @@ brand identity, multisig design, key ceremony.
 `liquiditySim.js`, `releaseSim.js`, `vanityEstimate.js`, `multisigVerify.js`,
 plus the bot scaffold.
 
-**5 tools** — `scan-secrets`, `audit-gate`, `verify-imports`, `vanity`,
-`cunt:multisig-verify`.
+**6 tools** — `scan-secrets`, `audit-gate`, `verify-imports`, `vanity`,
+`cunt:multisig-verify`, `cunt:sign-page`.
 
-**176 tests** across the CUNT and CI areas; 1030 in the full suite.
+**181 tests** across the CUNT and CI areas; 1035 in the full suite.
 
 `cunt-project.json` is the §48 manifest and the single source of truth — every
 document is checked against it by test.

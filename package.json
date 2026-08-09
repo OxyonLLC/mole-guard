@@ -46,7 +46,8 @@
     "audit:gate": "node src/scripts/audit-gate.js",
     "verify:imports": "node src/scripts/verify-imports.js",
     "vanity": "node src/scripts/vanity.js",
-    "cunt:multisig-verify": "node src/scripts/cunt-multisig-verify.js"
+    "cunt:multisig-verify": "node src/scripts/cunt-multisig-verify.js",
+    "cunt:sign-page": "node src/scripts/cunt-sign-page.js"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^0.92.0",
