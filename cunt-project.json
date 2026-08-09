@@ -648,14 +648,16 @@
         "storage": "Ledger 2 — kept at the daughter's house with its steel phrase. This is the second signing key, so it must stay reachable.",
         "wallet_app": "Ledger",
         "os": "Ledger firmware",
-        "address": null,
+        "address": "2uyi68Buh5oGH6gquoMbS7h3WGQQRUE4YL8qfTgoB2G5",
         "device": "ledger-2",
         "location": "daughters-house",
         "backup_location": "daughters-house",
         "online": false,
-        "possession_proven": false,
-        "derivation_path": null,
-        "device_id": null
+        "possession_proven": true,
+        "derivation_path": "m/44'/501'/0'",
+        "device_id": "5X3MbUStiq5PX8FCVqHvzBa78fXSWkqiNFJ6fHjAW4kv",
+        "keypair_uri": "usb://ledger?key=0",
+        "possession_proof": "PROVEN 2026-08-09. Signed the nonce-bound challenge on Ledger 2 and verified offline; encoding offchain-v0-format-0. SEPARATE DEVICE CONFIRMED with Ledger 1 physically disconnected: device_id 5X3MbUSt... differs from signer A's 8UB1TY6C..., and usb://ledger?key=1 on Ledger 1 returns EH86jJJGEL6Uztd1wSRFJnQcZfE6L6fGf1WhG7ScbtNG — NOT this address — so this is not account index 1 on A's seed. Both facts were needed: the same-seed failure is invisible from the addresses alone."
       },
       {
         "id": "C",
