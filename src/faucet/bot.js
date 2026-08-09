@@ -1752,7 +1752,7 @@ function loadLastTweetId() {
 
 (async () => {
   // Refuse to boot if another copy of this bot already holds the token.
-  // PM2 (ecosystem.config.cjs) and runner.js (`yarn dev:all`, i.e. Docker)
+  // PM2 (ecosystem.config.cjs) and runner.js (`npm run dev:all`, i.e. Docker)
   // both start THIS file, so having both supervisors up logs in twice and
   // every command is handled twice — confirmed 2026-08-01 by a single
   // !restart producing two replies. Before claimStore's atomic reservation

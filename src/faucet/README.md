@@ -29,7 +29,7 @@ This bot brings **price data from multiple sources**, **faucet automation**, **c
 ### 2. **Install Dependencies**
 
 ```sh
-npm install
+npm ci
 ```
 
 ### 3. **Configuration**
@@ -65,6 +65,13 @@ npm install
 
 ```sh
 npm start
+```
+
+Before restart/deploy, validate the checkout exactly once:
+
+```sh
+npm test
+npm run verify:imports
 ```
 
 ---
@@ -199,6 +206,7 @@ This build exposes both prefix commands and slash commands. `!help`, `!commands`
 
 - **Keep your .env safe!** Never commit it with secrets.
 - Run the bot under `pm2` or Docker for auto-restart on crash.
+- Stick to npm only. `package-lock.json` is the single source of truth.
 - Back up your keypair file securely.
 - Update dependencies regularly for security.
 - Extend or modify fetchers as new price APIs emerge.
