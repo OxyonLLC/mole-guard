@@ -1,8 +1,19 @@
 # Multisig Design (§18, §50)
 
-**Status: DESIGNED, NOT CREATED.** No multisig exists on any network.
+**Status: SIGNERS EXIST AND ARE PROVEN. THE MULTISIG ACCOUNT DOES NOT.**
 
-Six authority-matrix rows assume one. This closes the design half of that gap.
+Seven authority-matrix rows assume one. As of 2026-08-09:
+
+| | |
+|---|---|
+| Design | complete |
+| Enforcement | **proven** on a local validator — §4 |
+| Signer keys | **three, on three devices, all possession-proven** — §2 |
+| The multisig account | **does not exist on any network** |
+
+That last line is the whole remaining gap, and it is a **§61-gated mainnet
+action** rather than outstanding work. Keys existing is not the multisig
+existing, and a test asserts that sentence cannot be written by accident.
 
 ---
 
@@ -40,17 +51,49 @@ honest sentence is:
 If that sentence is unacceptable to publish, the fix is a genuinely independent
 signer, not a softer sentence.
 
-## 2. Recommended: 2-of-3
+## 2. 2-of-3 — built 2026-08-09
 
-| Key | Held by | Stored on |
-|---|---|---|
-| **A** | owner | hardware wallet, daily-use device |
-| **B** | owner | **separate wallet on separate hardware**, offline, not the serving machine |
-| **C** | owner | third device or a sealed offline backup, offsite |
+Addresses live in `cunt-project.json`, not here, so there is one place to read
+them and one place they can drift from.
+
+| Key | Held on | Derivation | Location | Proven |
+|---|---|---|---|---|
+| **A** | Ledger 1 + steel | `m/44'/501'/0'` | home | ✅ |
+| **B** | Ledger 2 + steel | `m/44'/501'/0'` | daughter's house | ✅ |
+| **C** | **steel only** — generated in Phantom on a clean Android phone, device then wiped | `m/44'/501'/0'/0'` | bank deposit box | ✅ |
+
+```
+distinct locations              3
+distinct devices                3
+MOST KEYS AT ONE LOCATION       1
+keys with online exposure       0
+PASS  no single location or device is fatal to signing or to theft
+```
 
 **2-of-3, not 2-of-2.** A 2-of-2 has no recovery: lose either key and the
 treasury is frozen permanently. 2-of-3 survives losing any one key, which is
 the failure this is mostly defending against.
+
+### Three things this arrangement records that a key list would not
+
+**Every address carries its derivation path.** One Ledger showed *two different
+addresses* depending on the app asking — Ledger Live derives `m/44'/501'/0'`,
+Phantom `m/44'/501'/0'/0'`. Both are real keys from one seed. An address without
+its path is ambiguous, and "signer A" meaning two different things is how a dead
+slot gets committed.
+
+**Every signer carries a device identity.** Two signers on one device is two
+accounts on **one seed** — a 2-of-3 that is really a 1-of-2 — and it is
+**cryptographically invisible** from the public keys. Only the device
+identifier distinguishes it. A test asserts no two signers share one.
+
+**C is phrase-only, deliberately.** Three Ledgers would have meant one vendor,
+one firmware, one update channel. That cannot be engineered away at a threshold
+of 2 — any vendor holding two devices has the threshold — but C having no live
+device at all means no remote software compromise can reach all three keys.
+Generating it on a phone that had never run a wallet was the owner's call, and a
+better one than a third Ledger: A and B came off Ledger firmware, C off an
+entirely different stack.
 
 ### The one hard rule about the third key
 
@@ -193,22 +236,41 @@ Two caveats that must travel with the decision:
 The full procedure is **`CUNT-KEY-CEREMONY.md`**, with `npm run
 cunt:multisig-verify` checking each step. In outline:
 
-1. Create the three keys **on three devices**. Never all on one machine, even
-   temporarily — and never all from one seed phrase at different derivation
-   paths, which looks unrelated on-chain and is a 1-of-1.
-2. `check` the three public keys: off-curve (a PDA silently makes this a
-   2-of-2), near-duplicates, and reuse of any WinLEW address.
-3. `possession` — prove each device can actually sign. An address written down
-   is not a key you can use.
-4. `plan` — measure loss **and** compromise separately. Two keys in one place
-   fails both.
-5. Test recovery from the backup **before** it matters (§59).
-6. Create the multisig, then the treasury token account at `13Cr…CUNT`.
-7. **Migrate the treasury designation before funding**, not after.
-8. Publish the arrangement, including who holds what, per §19.
+| | Step | |
+|---|---|---|
+| ✅ | **1.** Create the three keys **on three devices**. Never all on one machine, even temporarily — and never all from one seed phrase at different derivation paths, which looks unrelated on-chain and is a 1-of-1. | done |
+| ✅ | **2.** `check` the three public keys: off-curve (a PDA silently makes this a 2-of-2), near-duplicates, reuse of any WinLEW address. | done |
+| ✅ | **3.** `possession` — prove each device can actually sign. An address written down is not a key you can use. | done, all three |
+| ✅ | **4.** `plan` — measure loss **and** compromise separately. Two keys in one place fails both. | passes, exit 0 |
+| ◐ | **5.** Test recovery from the backup **before** it matters (§59). | **C only.** A's and B's plates have never been restored. |
+| ☐ | **6.** Create the multisig, then the treasury token account at `13Cr…CUNT`. | §61-gated |
+| ☐ | **7.** **Migrate the treasury designation before funding**, not after. | §61-gated |
+| ☐ | **8.** Publish the arrangement, including who holds what, per §19. | after 6–7 |
 
 Steps 6–8 are mainnet actions and stay behind the §61 gate. Steps 1–5 sign
-nothing on-chain and can be done at any time.
+nothing on-chain.
+
+**Step 5 is the one that is genuinely incomplete.** C's plate was restored and
+re-derived — it had to be, since once the phone was wiped the plate became the
+only copy. A's and B's are *untested backups of keys that currently work*, which
+is exactly the situation §59 describes: a backup that has never been restored is
+a hope. `plan` warns past 180 days.
+
+### Step 3 is a precondition, not a formality
+
+Because the signer set is **immutable**. Proven by trying it:
+
+```
+Program log: Error: account or token already in use
+Program ...failed: custom program error: 0x6
+```
+
+There is no add-, remove- or replace-signer instruction. Rotating a signer means
+creating a **new multisig and transferring every authority to it**. So a public
+key that cannot sign becomes a *permanent* dead slot — and a 2-of-3 with a dead
+slot is a 2-of-2 with no recovery.
+
+That is why possession is proven before creation rather than discovered after.
 
 ## 6. Settled: this is key-security only
 
@@ -231,9 +293,30 @@ and this closes it.
 
 ## 7. Open
 
+- **Create the multisig account.** The only remaining step of the design, and a
+  §61-gated mainnet action. Everything it needs exists and is verified.
+- **Restore A's and B's steel plates.** Step 5 above. On a 180-day clock.
 - Whether to introduce a genuinely independent signer later. Only then may
   `control_model` change from `KEY_SECURITY_ONLY`, and only then may the
   disclosure sentence be rewritten.
 - Whether to adopt Squads for the general-purpose role, and reviewing it if so.
 - 2-of-3 now; revisit 3-of-5 if the signer set ever becomes genuinely
   independent.
+
+## 8. What this design still does not defend against
+
+Stated here rather than left to inference, because a document that only lists
+strengths is marketing.
+
+| Threat | Status |
+|---|---|
+| **The owner** | Not defended against, by design. Three keys, one person. §6. |
+| **Coercion** | Not defended against. A 2-of-3 held by one person is one conversation, and the locations are known to that person. |
+| **Vendor concentration** | Accepted and named. At `m=2` any vendor with two devices has the threshold; C being phrase-only is the free mitigation, not a cure. |
+| **Upgrade authority** | Untouched by any of this. Every `program_controlled` guarantee still reads "no human can do X *without first upgrading the program*" — see the authority matrix §2.1. A multisig on the upgrade authority changes who, not what. |
+| **A's and B's untested plates** | Open. Step 5. |
+
+The honest summary is the one §6 already gives: this converts *"one bad laptop
+loses the treasury"* into *"one bad laptop loses nothing."* That is a real and
+worthwhile change. It is not decentralisation, and §43 forbids describing it as
+any.
