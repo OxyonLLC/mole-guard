@@ -129,10 +129,16 @@ export function editDistance(a, b) {
  * Bound to the address, the purpose and a nonce, so a signature captured
  * anywhere else cannot be replayed into this ceremony.
  */
-export function proofChallenge({ address, nonce, purpose = "CUNT multisig signer proof-of-possession" }) {
+export function proofChallenge({ address, nonce, purpose = "CUNT multisig signer proof-of-possession", oneline = false }) {
   if (!norm(address)) throw new VerifyError("address required");
   if (!norm(nonce)) throw new VerifyError("nonce required");
-  return `${purpose}\naddress: ${norm(address)}\nnonce: ${norm(nonce)}`;
+  // Ledger's off-chain message signing accepts restricted ASCII; a newline can
+  // push the message into a UTF-8 format the Solana app refuses. The one-line
+  // form signs everywhere. Both bind the same three facts, so neither is weaker
+  // — but the VERIFIER must be told which was signed, since a signature is over
+  // exact bytes.
+  const sep = oneline ? " | " : "\n";
+  return `${purpose}${sep}address: ${norm(address)}${sep}nonce: ${norm(nonce)}`;
 }
 
 /**

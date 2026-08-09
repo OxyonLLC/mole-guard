@@ -107,6 +107,31 @@ test("proof-of-possession verifies the real key and rejects any other", () => {
   assert.match(verifyPossession({ address, message, signature: bs58.encode(Buffer.alloc(10)) }).reason, /64/);
 });
 
+test("both challenge forms bind the same facts, and neither accepts a foreign signature", () => {
+  // Ledger's off-chain signing takes restricted ASCII, so a newline can be
+  // refused outright. The one-line form exists for that, and must be exactly as
+  // strong — same address, same nonce, just a different separator.
+  const kp = Keypair.generate();
+  const address = kp.publicKey.toBase58();
+  const nonce = "a1b2c3d4";
+  const sign = (m) => bs58.encode(nacl.sign.detached(new TextEncoder().encode(m), kp.secretKey));
+
+  const multi = proofChallenge({ address, nonce });
+  const one = proofChallenge({ address, nonce, oneline: true });
+  assert.notEqual(multi, one, "the two forms must differ, or the flag does nothing");
+  assert.ok(!one.includes("\n"), "the one-line form must contain no newline");
+  for (const form of [multi, one]) {
+    assert.ok(form.includes(address) && form.includes(nonce), "both forms must bind address and nonce");
+    assert.equal(verifyPossession({ address, message: form, signature: sign(form) }).ok, true);
+  }
+
+  // A signature over one form must NOT verify against the other — the CLI
+  // retries the alternate deliberately; it must not silently pass here.
+  assert.equal(verifyPossession({ address, message: multi, signature: sign(one) }).ok, false);
+  // And neither form accepts a different key or a different nonce.
+  assert.equal(verifyPossession({ address, message: one, signature: sign(proofChallenge({ address, nonce: "ffff", oneline: true })) }).ok, false);
+});
+
 test("loss and compromise are different questions and need different arithmetic", () => {
   // A backup makes loss LESS likely (both copies must go) and theft MORE likely
   // (either copy will do). Computing only one of them is the common mistake.

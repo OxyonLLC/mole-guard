@@ -65,13 +65,18 @@ function bankedVanity() {
 function checkCommand() {
   const addresses = positional;
   const m = Number(flag("threshold", 2));
-  if (addresses.length < 2) {
-    say("usage: cunt:multisig-verify check <A> <B> <C> [--threshold 2]");
-    say(`${C.d}Public addresses only. Never paste a seed phrase or a private key into this tool.${C.x}`);
+  if (addresses.length < 1) {
+    say("usage: cunt:multisig-verify check <A> [B] [C] [--threshold 2]");
+    say(`${C.d}One address at a time is fine — the ceremony is sequential.`);
+    say("Public addresses only. Never paste a seed phrase or a private key into this tool." + C.x);
     process.exit(2);
   }
 
-  say(`\n${C.b}SIGNER SET${C.x}  ${m}-of-${addresses.length}\n`);
+  // The runbook is explicit that keys are made one device at a time, so a
+  // single address must be checkable. Set-level checks need a set and are
+  // skipped rather than faked.
+  const partial = addresses.length < 3;
+  say(`\n${C.b}SIGNER${addresses.length > 1 ? " SET" : ""}${C.x}  ${partial ? `${addresses.length} of 3 declared` : `${m}-of-${addresses.length}`}\n`);
 
   const banked = bankedVanity();
   for (const [i, raw] of addresses.entries()) {
@@ -101,29 +106,49 @@ function checkCommand() {
     say();
   }
 
-  const { findings } = verifySignerSet(addresses, { m });
-  say(`${C.b}SET${C.x}`);
-  if (!findings.length) say(`    ${mark.pass}  distinct, no typos, threshold arithmetic sound`);
-  for (const f of findings) {
-    say(`    ${mark[f.level]}  ${f.message}`);
-    if (f.level === "fail") fail();
+  if (addresses.length >= 2) {
+    // Threshold arithmetic only means something once the set is complete —
+    // checking 2-of-2 against a half-declared 2-of-3 would be a false alarm.
+    const { findings } = verifySignerSet(addresses, { m: partial ? addresses.length : m });
+    say(`${C.b}SET${C.x}`);
+    const real = partial ? findings.filter((f) => f.code !== "NO_RECOVERY" && f.code !== "TOO_FEW") : findings;
+    if (!real.length) say(`    ${mark.pass}  distinct, no typos${partial ? "" : ", threshold arithmetic sound"}`);
+    for (const f of real) {
+      say(`    ${mark[f.level]}  ${f.message}`);
+      if (f.level === "fail") fail();
+    }
   }
 
-  say(`\n${C.d}Structure is only half of it. Run \`plan\` for the loss/compromise matrix,${C.x}`);
-  say(`${C.d}and \`challenge\`/\`possession\` to prove each device can actually sign.${C.x}\n`);
+  if (partial) {
+    const remaining = 3 - addresses.length;
+    say(`${C.y}  ${remaining} signer${remaining > 1 ? "s" : ""} still to declare.${C.x}`);
+    say(`  ${C.d}Duplicate and typo checks only compare what is present, and the${C.x}`);
+    say(`  ${C.d}threshold cannot be judged until all three are here.${C.x}`);
+  }
+
+  say(`\n${C.d}Structure is only half of it. Prove this device can SIGN before going further —${C.x}`);
+  say(`${C.d}the signer set is immutable once created, so an unusable key is permanent:${C.x}`);
+  say(`${C.d}  npm run cunt:multisig-verify -- challenge ${addresses[0]}${C.x}\n`);
 }
 
 function challengeCommand() {
   const address = positional[0];
-  if (!address) { say("usage: cunt:multisig-verify challenge <ADDRESS> [--nonce N]"); process.exit(2); }
+  if (!address) { say("usage: cunt:multisig-verify challenge <ADDRESS> [--nonce N] [--oneline]"); process.exit(2); }
   const nonce = flag("nonce") || randomBytes(16).toString("hex");
-  const message = proofChallenge({ address, nonce });
+  const oneline = args.includes("--oneline");
+  const message = proofChallenge({ address, nonce, oneline });
   say(`\n${C.b}Sign this exact message on the device holding ${address}${C.x}`);
-  say(`${C.d}Phantom: Settings → Sign Message.  CLI: solana sign-offchain-message${C.x}\n`);
+  say(`${C.d}Phantom (works with a Ledger attached): Settings → Sign Message`);
+  say(`Ledger via CLI: solana sign-offchain-message -k usb://ledger "<message>"${C.x}\n`);
   say("─".repeat(64));
   say(message);
   say("─".repeat(64));
-  say(`\nThen verify it:\n  npm run cunt:multisig-verify -- possession ${address} --nonce ${nonce} --signature <SIG>\n`);
+  say(`\nThen verify it:\n  npm run cunt:multisig-verify -- possession ${address} --nonce ${nonce}${oneline ? " --oneline" : ""} --signature <SIG>\n`);
+  if (!oneline) {
+    say(`${C.d}If the Ledger refuses this message, re-run with --oneline. Its off-chain`);
+    say(`signing accepts restricted ASCII, and a newline can push the message into`);
+    say(`a UTF-8 format the Solana app rejects. Neither form is weaker.${C.x}\n`);
+  }
   say(`${C.d}Keep the nonce — it binds the signature to this ceremony so an old one cannot be replayed.${C.x}\n`);
 }
 
@@ -132,11 +157,24 @@ function possessionCommand() {
   const nonce = flag("nonce");
   const signature = flag("signature");
   if (!address || !nonce || !signature) {
-    say("usage: cunt:multisig-verify possession <ADDRESS> --nonce N --signature S");
+    say("usage: cunt:multisig-verify possession <ADDRESS> --nonce N --signature S [--oneline]");
     process.exit(2);
   }
-  const message = proofChallenge({ address, nonce });
-  const r = verifyPossession({ address, message, signature });
+  // A signature is over exact bytes, so try both forms rather than fail on a
+  // format mismatch and send someone hunting for a non-existent key problem.
+  const oneline = args.includes("--oneline");
+  let message = proofChallenge({ address, nonce, oneline });
+  let r = verifyPossession({ address, message, signature });
+  if (!r.ok) {
+    const alt = proofChallenge({ address, nonce, oneline: !oneline });
+    const altResult = verifyPossession({ address, message: alt, signature });
+    if (altResult.ok) {
+      say(`\n  ${mark.warn}  signature matches the ${oneline ? "multi-line" : "one-line"} form, not the ${oneline ? "one-line" : "multi-line"} one`);
+      say(`  ${C.d}Accepted — it binds the same address and nonce.${C.x}`);
+      message = alt;
+      r = altResult;
+    }
+  }
   if (r.ok) {
     say(`\n  ${mark.pass}  ${address}`);
     say(`  ${C.d}the device holding this key signed the challenge — it can sign for real${C.x}\n`);
