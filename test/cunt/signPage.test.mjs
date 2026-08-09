@@ -86,3 +86,22 @@ test("the server binds localhost only and serves exactly one file", () => {
   const pkg = JSON.parse(readFileSync(resolve(repoRoot, "package.json"), "utf8"));
   assert.equal(pkg.scripts["cunt:sign-page"], "node src/scripts/cunt-sign-page.js");
 });
+
+test("the signing page can never land on a port this project already uses", () => {
+  // It originally defaulted to 8787, which IS the WinLEW site's port. Visiting
+  // it with the site running served the site, which looks exactly like this
+  // tool having been added to winlew.co. It had not been — but the number made
+  // that indistinguishable, and a number you have to explain is a bug.
+  const server = readFileSync(resolve(repoRoot, "src/scripts/cunt-sign-page.js"), "utf8");
+  const config = readFileSync(resolve(repoRoot, "src/mole/config.js"), "utf8");
+  const sitePort = config.match(/PORT:[^\n]*default\((\d+)\)/)?.[1];
+  assert.ok(sitePort, "the site's default port must be findable, or this guard is blind");
+
+  assert.ok(!new RegExp(`\\b${sitePort}\\b`).test(server.replace(/\/\/[^\n]*/g, "")),
+    `the sign page must not hardcode the site's port (${sitePort}) outside a comment`);
+  assert.match(server, /SIGN_PAGE_PORT \|\| 0/, "it must default to an OS-assigned port");
+  assert.ok(!/process\.env\.PORT\b/.test(server),
+    "PORT means the website in this repo — reading it would reintroduce the collision");
+  // And it must report the port it actually got, not the one it asked for.
+  assert.match(server, /server\.address\(\)\.port/);
+});
