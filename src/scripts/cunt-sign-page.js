@@ -6,13 +6,14 @@
 // src/public/ — a page that asks a wallet to sign an arbitrary message has no
 // business being reachable on winlew.co. A test asserts it stays out.
 //
-// Binds 127.0.0.1 only, serves exactly one file, and reads nothing else off
-// disk. WSL forwards localhost, so a browser on Windows reaches a server
-// started here.
+// Binds 127.0.0.1 by default and serves exactly one file, reading nothing else
+// off disk. WSL forwards localhost, so a browser on Windows reaches a server
+// started here. `--lan` binds 0.0.0.0 instead, for signing from a phone.
 
 import { createServer } from "node:http";
 import { readFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
+import { networkInterfaces } from "node:os";
 import { fileURLToPath } from "node:url";
 
 const REPO = resolve(dirname(fileURLToPath(import.meta.url)), "../..");
@@ -32,6 +33,16 @@ const PAGE = resolve(REPO, "tools/sign-challenge.html");
 // NOT read, because in this repo PORT means the website.
 const port = Number(process.env.SIGN_PAGE_PORT || 0);
 
+// --lan binds the LAN interface so a PHONE can reach the page. Off by default.
+//
+// Serving it on the LAN is safe in a way that is worth stating rather than
+// assuming: the page holds no secret, stores nothing, and sends nothing. All it
+// can do is ASK a wallet to sign, which the wallet will not do without the
+// owner tapping approve on the device. The worst a neighbour can do is load a
+// static page and read a challenge that is already public.
+const lan = process.argv.includes("--lan");
+const host = lan ? "0.0.0.0" : "127.0.0.1";
+
 const server = createServer((req, res) => {
   if (req.method !== "GET") { res.writeHead(405).end(); return; }
   // One file, no path handling, so there is no traversal surface at all.
@@ -43,20 +54,28 @@ const server = createServer((req, res) => {
   res.end(readFileSync(PAGE));
 });
 
-server.listen(port, "127.0.0.1", () => {
+server.listen(port, host, () => {
   const actual = server.address().port;
+  const urls = lan
+    ? Object.values(networkInterfaces())
+        .flat()
+        .filter((i) => i && i.family === "IPv4" && !i.internal)
+        .map((i) => `    http://${i.address}:${actual}     <- reachable from your phone`)
+        .join("\n") || "    (no LAN interface found)"
+    : `    http://localhost:${actual}`;
   console.log(`
   Signer proof-of-possession page
 
-    http://localhost:${actual}
+${urls}
+${lan ? `    http://localhost:${actual}\n` : ""}
 
   Open that in the browser where your wallet extension lives. With a Ledger,
   attach it and open the Solana app first.
 
-  This is NOT the WinLEW site. It is a throwaway process serving one file from
+  ${lan ? "LAN mode: any device on this network can load the page. It holds no secret\n  and can only ASK a wallet to sign, which needs your approval on the device.\n\n  " : ""}This is NOT the WinLEW site. It is a throwaway process serving one file from
   tools/, and it stops when you press Ctrl-C. The site lives on its own port
   and does not serve this page — tools/ is outside src/public/ entirely.
 
-  Local only: bound to 127.0.0.1, no network calls, no third-party code.
+  Bound to ${host}. No network calls, no third-party code, nothing stored.
 `);
 });

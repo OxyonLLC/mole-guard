@@ -88,8 +88,15 @@ test("the page refuses to sign with the wrong account", () => {
 
 test("the server binds localhost only and serves exactly one file", () => {
   const server = readFileSync(resolve(repoRoot, "src/scripts/cunt-sign-page.js"), "utf8");
-  assert.match(server, /listen\(port, "127\.0\.0\.1"/, "must not bind 0.0.0.0");
+  // LAN binding must be OPT-IN. Serving on 0.0.0.0 by default would put the
+  // page on every network the machine joins, forever, without anyone choosing it.
+  assert.match(server, /const host = lan \? "0\.0\.0\.0" : "127\.0\.0\.1"/, "localhost must be the default");
+  assert.match(server, /argv\.includes\("--lan"\)/, "LAN mode must require an explicit flag");
   assert.ok(!/req\.url/.test(server), "no path handling means no traversal surface");
+  // And it must report the interface it actually bound, not a hardcoded claim —
+  // the banner previously said "bound to 127.0.0.1" unconditionally.
+  assert.ok(!/Bound to 127\.0\.0\.1|Local only: bound to 127/.test(server), "the banner must not hardcode the host");
+  assert.match(server, /Bound to \$\{host\}/);
   const pkg = JSON.parse(readFileSync(resolve(repoRoot, "package.json"), "utf8"));
   assert.equal(pkg.scripts["cunt:sign-page"], "node src/scripts/cunt-sign-page.js");
 });

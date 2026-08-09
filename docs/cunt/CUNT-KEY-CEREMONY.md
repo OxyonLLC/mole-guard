@@ -235,20 +235,45 @@ It also means **the steel plate is the only copy in existence.** Get a word
 wrong and wipe the device and the key is gone — and you would not find out until
 you needed it, which is the day you are already having a bad time.
 
-So the order is not negotiable:
+### Generated on a phone, not on Ledger 3
 
-1. Generate the seed on **Ledger 3**.
-2. Record the address and `device_id`:
-   `solana-keygen pubkey usb://ledger` and `solana-keygen pubkey "usb://ledger?key=0"`
-3. **Sign the challenge** — possession proven while the device still works.
-4. Write the 24 words to steel.
-5. **Wipe Ledger 3 and restore it from the steel.** Re-derive the address. It
-   must match exactly what step 2 printed.
-6. Wipe again. The steel goes to the bank box.
+Ledger 3 **has funds on it** and must not be wiped for this. C is generated
+instead in Phantom on an **Android phone that has never run a crypto wallet**.
 
-**Step 5 is the whole point.** It is the only thing that proves the plate is
-right, and it can only be done while the phrase is still recoverable from the
-device. Skip it and you are trusting your handwriting with the treasury.
+That is a better answer than it looks. The phone is a *generator*, not the key —
+it gets wiped afterwards and the steel goes to the bank box. And it means A and
+B came off Ledger firmware while C came off an entirely different stack, so a
+Ledger problem at generation time cannot have touched all three.
+
+### The steel is verified by reading FROM it
+
+1. Generate the seed in Phantom on the clean phone. Note the address it shows.
+2. Write the 24 words to steel.
+3. On Windows, type the words **from the plate** — not from the phone:
+   ```powershell
+   solana-keygen pubkey "prompt://?key=0/0"
+   ```
+   It must derive the address from step 1.
+4. Sign the challenge with the same URI:
+   ```powershell
+   solana sign-offchain-message -k "prompt://?key=0/0" "<challenge>"
+   ```
+5. Wipe Phantom from the phone. The steel goes to the bank box.
+
+**Steps 3 and 4 are one act, and that is the point.** Signing in Phantom would
+prove the *phone* holds a key — it proves nothing about the plate, and the plate
+is the only copy that will exist. Reading from the steel tests the artifact that
+actually matters.
+
+`prompt://` reads the phrase interactively and writes nothing to disk. The
+tradeoff, stated rather than hidden: the phrase passes through the Windows
+machine once. The alternative leaves the plate unverified, which is worse for a
+key whose only copy *is* the plate.
+
+**Watch the path.** Phantom derives `m/44'/501'/0'/0'` — that is
+`prompt://?key=0/0`, not `?key=0`. It is the same trap that gave signer A two
+different addresses. If `?key=0/0` does not match, try `?key=0`, and record
+whichever one does.
 
 Step 5 is also what sets `last_recovery_test` in the manifest — which is why
 `plan` exits non-zero until it happens. §59: *a backup that has never been

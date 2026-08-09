@@ -640,7 +640,8 @@
         "derivation_path": "m/44'/501'/0'",
         "keypair_uri": "usb://ledger?key=0",
         "possession_proof": "PROVEN 2026-08-09. Signed the nonce-bound challenge on the Ledger and verified offline. Encoding: Solana off-chain message envelope v0 format 0 (restricted ASCII) — NOT raw UTF-8. Path confirmed empirically: usb://ledger?key=0 reaches this address, which is the one Ledger Live displays as 'Solana 1'.",
-        "device_id": "8UB1TY6CAdqMCbUgczinwkN6uepZtJa7hZ2mjUvTGszJ"
+        "device_id": "8UB1TY6CAdqMCbUgczinwkN6uepZtJa7hZ2mjUvTGszJ",
+        "phrase_only": false
       },
       {
         "id": "B",
@@ -657,22 +658,24 @@
         "derivation_path": "m/44'/501'/0'",
         "device_id": "5X3MbUStiq5PX8FCVqHvzBa78fXSWkqiNFJ6fHjAW4kv",
         "keypair_uri": "usb://ledger?key=0",
-        "possession_proof": "PROVEN 2026-08-09. Signed the nonce-bound challenge on Ledger 2 and verified offline; encoding offchain-v0-format-0. SEPARATE DEVICE CONFIRMED with Ledger 1 physically disconnected: device_id 5X3MbUSt... differs from signer A's 8UB1TY6C..., and usb://ledger?key=1 on Ledger 1 returns EH86jJJGEL6Uztd1wSRFJnQcZfE6L6fGf1WhG7ScbtNG — NOT this address — so this is not account index 1 on A's seed. Both facts were needed: the same-seed failure is invisible from the addresses alone."
+        "possession_proof": "PROVEN 2026-08-09. Signed the nonce-bound challenge on Ledger 2 and verified offline; encoding offchain-v0-format-0. SEPARATE DEVICE CONFIRMED with Ledger 1 physically disconnected: device_id 5X3MbUSt... differs from signer A's 8UB1TY6C..., and usb://ledger?key=1 on Ledger 1 returns EH86jJJGEL6Uztd1wSRFJnQcZfE6L6fGf1WhG7ScbtNG — NOT this address — so this is not account index 1 on A's seed. Both facts were needed: the same-seed failure is invisible from the addresses alone.",
+        "phrase_only": false
       },
       {
         "id": "C",
         "holder": "owner",
-        "storage": "PHRASE ONLY on steel, in the bank safe deposit box. Ledger 3 generates the seed, the phrase is written to steel, then the DEVICE IS WIPED — the key has no live device and no update channel.",
+        "storage": "PHRASE ONLY on steel, in the bank safe deposit box. Generated in Phantom on a clean Android phone that has never run a crypto wallet, then the phone is wiped. The key has no live device and no update channel.",
         "address": null,
         "device": "steel-plate",
         "location": "bank-deposit-box",
         "backup_location": null,
         "online": false,
         "possession_proven": false,
-        "wallet_app": null,
-        "os": null,
+        "wallet_app": "Phantom (generator only — wiped after)",
+        "os": "Android (generator only)",
         "derivation_path": null,
-        "device_id": null
+        "device_id": null,
+        "phrase_only": true
       }
     ],
     "placement_status": "DECLARED_PLAN",
@@ -717,11 +720,13 @@
     "$vendor_concentration": "ACCEPTED RISK, named rather than engineered away. With a threshold of 2 and 3 keys, ANY vendor holding 2+ devices reaches the threshold, so eliminating concentration would need 3 different vendors — impractical. The trade is taken because device compromise and key loss are far more likely than a Ledger secure-element break, which has not happened in the wild, whereas phone wallets are drained routinely. The free mitigation is applied: signer C is PHRASE ONLY with its device wiped, so it has no firmware and no update channel at all. A remote software compromise therefore cannot reach all three keys.",
     "$how_the_chain_knows": "VERIFIED on a local validator 2026-08-09. InitializeMultisig writes the signer PUBLIC KEYS into the 355-byte multisig account itself: m=2, n=3, is_initialized=true, and 11 signer slots of which 3 hold our keys and 8 are zeroed (they read as the all-ones base58 address). The account is owned by the SPL Token program. On each instruction the program reads that stored list, counts how many of the transaction's signers appear in it, and rejects with MissingRequiredSignature below m. Nothing about devices, locations or people is on chain — the chain knows THREE PUBLIC KEYS and a number. Every placement decision in this manifest is off-chain policy the chain cannot enforce.",
     "$signer_set_is_immutable": "PROVEN 2026-08-09. There is no instruction to add, remove or replace a signer. Re-initializing an existing multisig to swap one key was rejected with 'Error: account or token already in use' (custom program error 0x6). CONSEQUENCE: a wrong or unusable public key in the set is PERMANENT — rotating a signer means creating a NEW multisig and transferring every authority to it. This is why possession must be proven for all three keys BEFORE creation: a key that cannot sign becomes a dead slot, and a 2-of-3 with a dead slot is a 2-of-2 with no recovery.",
-    "$signer_c_generation": "Ledger 3 generates the seed inside its secure element — that IS offline generation, and it removes the need for the live-USB workaround entirely. Write the phrase to steel, verify the derived public key, then WIPE the device. The key then exists only as steel in the bank box: no battery, no firmware, no attack surface.",
+    "$signer_c_generation": "REVISED 2026-08-09. Ledger 3 was the original plan; it HAS FUNDS ON IT and must not be wiped. C is instead generated in Phantom on an Android phone that has never run a crypto wallet — a clean generator, and a different software stack from A and B, so a Ledger firmware problem at generation time cannot have touched all three. The phone is a GENERATOR, not the key: the steel is the key, the phone is wiped afterwards. A phone in a bank box would be a dead battery within months.",
     "$derivation_path_rule": "FOUND THE HARD WAY 2026-08-09, on the first real signer. One physical Ledger shows DIFFERENT addresses in different apps because they derive Solana differently: Ledger Live uses m/44'/501'/0' (solana CLI: usb://ledger?key=0) while Phantom uses m/44'/501'/0'/0' (usb://ledger?key=0/0). Ledger Live showed C9FQV...k171x; Phantom showed C5seVdzeSGDsRueJZ5jiUS2qSx4YaBvtCGnesjXSG4P2. Both are real keys from the same seed and neither app is wrong. CONSEQUENCE: an address without its derivation path is ambiguous, and 'signer A' meaning two addresses depending on which app was open is exactly how a dead slot gets committed. Every signer MUST record derivation_path alongside address. The signing page caught this on its first real use by refusing to sign with a non-matching account — without that check it would have produced a valid signature proving possession of a key that was not going into the multisig.",
     "$path_choice_guidance": "Prefer the address the DEVICE ITSELF displays (Ledger Live, m/44'/501'/0'). The reason is recovery, not preference: in a disaster you will be restoring from steel and confirming against the hardware, not against a browser extension. Both paths are signable from the CLI, so the choice is free — but it must be recorded, and the signing tool must be pointed at the recorded path.",
     "$signer_pubkey_disclosure": "DECIDED 2026-08-09. Signer PUBLIC keys are recorded here. They are not secrets: InitializeMultisig writes all three into a 355-byte on-chain account that anyone can read, so they become permanently public the moment the multisig exists, and §19 requires publishing the arrangement anyway. An earlier guard asserted no signer pubkey appeared anywhere in the repo; that conflated 'public key' with 'secret' and would have forced the ceremony to keep no record of itself. The guard now asserts what actually matters: addresses live ONLY in this manifest, and no private key or seed phrase appears anywhere (enforced separately by npm run scan:secrets).",
     "$offchain_encoding_note": "`solana sign-offchain-message` signs a WRAPPED envelope — b'\\xffsolana offchain' + version + format + u16 length + message — while a browser wallet's signMessage() signs the RAW bytes. Both are valid and they are different signatures over different data. The verifier initially understood only the raw form and REJECTED signer A's genuine signature, which looks exactly like a broken device. It now tries both and reports which matched.",
-    "$device_id_rule": "The identifier the solana CLI echoes as usb://ledger/<pubkey>. It identifies the PHYSICAL DEVICE, so two signers sharing one device_id are two accounts on ONE SEED — a 2-of-3 that is really a 1-of-2, because one recovery phrase yields both keys. This is invisible from the addresses: no amount of pubkey checking can detect it, which is exactly why it is recorded and asserted. RAISED 2026-08-09 when signer B's candidate appeared in the same Ledger Live account list as A, named 'CUNT-2' beside 'Solana Cunt-1' — the pattern produced by clicking 'Add account', which adds the next account index on the SAME device. Capture it with only that Ledger connected: solana-keygen pubkey usb://ledger echoes the device URI."
+    "$device_id_rule": "The identifier the solana CLI echoes as usb://ledger/<pubkey>. It identifies the PHYSICAL DEVICE, so two signers sharing one device_id are two accounts on ONE SEED — a 2-of-3 that is really a 1-of-2, because one recovery phrase yields both keys. This is invisible from the addresses: no amount of pubkey checking can detect it, which is exactly why it is recorded and asserted. RAISED 2026-08-09 when signer B's candidate appeared in the same Ledger Live account list as A, named 'CUNT-2' beside 'Solana Cunt-1' — the pattern produced by clicking 'Add account', which adds the next account index on the SAME device. Capture it with only that Ledger connected: solana-keygen pubkey usb://ledger echoes the device URI.",
+    "$signer_c_verification": "The steel must be verified by READING FROM IT, not from the phone. Signing in Phantom proves the PHONE holds a key; it proves nothing about the plate, and the plate will be the only copy. So possession and steel-verification are ONE step: type the words from the steel into `solana-keygen pubkey \"prompt://?key=0/0\"` and confirm it derives the address Phantom displayed, then sign the challenge with the same URI. prompt:// reads interactively and writes nothing to disk. Accepted tradeoff: the phrase passes through the Windows machine once. The alternative — signing on the phone — never verifies the plate, which is the larger risk for a key whose only copy IS the plate. NOTE THE PATH: Phantom derives m/44'/501'/0'/0' (prompt://?key=0/0), not m/44'/501'/0' — the same trap that produced two addresses for signer A.",
+    "$phrase_only_rule": "At least one signer must be phrase_only: no live device, no firmware, no update channel. It is what guarantees a remote software compromise cannot reach all three keys, and it cannot be inferred from an empty wallet_app field — signer C HAS a wallet_app (Phantom) because something had to generate the seed; that app is wiped afterwards and the key exists only as steel. 'Generated by' and 'lives on' are different facts and need different fields."
   }
 }
