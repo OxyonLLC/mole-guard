@@ -223,7 +223,7 @@ test("signer addresses live only in the manifest, and nowhere else", () => {
   // Actual secret SHAPES are scan-secrets' job, not a regex over prose.
   const allowedFields = new Set([
     "id", "holder", "storage", "wallet_app", "os", "address", "device", "location",
-    "backup_location", "online", "possession_proven", "derivation_path", "keypair_uri", "possession_proof", "device_id", "phrase_only",
+    "backup_location", "online", "possession_proven", "derivation_path", "keypair_uri", "possession_proof", "device_id", "phrase_only", "plate_restored",
   ]);
   for (const s of manifest.multisig.signers) {
     const unexpected = Object.keys(s).filter((k) => !allowedFields.has(k));

@@ -242,7 +242,7 @@ cunt:multisig-verify` checking each step. In outline:
 | ✅ | **2.** `check` the three public keys: off-curve (a PDA silently makes this a 2-of-2), near-duplicates, reuse of any WinLEW address. | done |
 | ✅ | **3.** `possession` — prove each device can actually sign. An address written down is not a key you can use. | done, all three |
 | ✅ | **4.** `plan` — measure loss **and** compromise separately. Two keys in one place fails both. | passes, exit 0 |
-| ◐ | **5.** Test recovery from the backup **before** it matters (§59). | **C only.** A's and B's plates have never been restored. |
+| ◐ | **5.** Test recovery from the backup **before** it matters (§59). | **C only.** A's and B's plates have never been restored — owner scheduled **2026-08-15**. |
 | ☐ | **6.** Create the multisig, then the treasury token account at `13Cr…CUNT`. | §61-gated |
 | ☐ | **7.** **Migrate the treasury designation before funding**, not after. | §61-gated |
 | ☐ | **8.** Publish the arrangement, including who holds what, per §19. | after 6–7 |
@@ -295,7 +295,7 @@ and this closes it.
 
 - **Create the multisig account.** The only remaining step of the design, and a
   §61-gated mainnet action. Everything it needs exists and is verified.
-- **Restore A's and B's steel plates.** Step 5 above. On a 180-day clock.
+- **Restore A's and B's steel plates.** Step 5 above. Scheduled 2026-08-15; on a 180-day clock thereafter.
 - Whether to introduce a genuinely independent signer later. Only then may
   `control_model` change from `KEY_SECURITY_ONLY`, and only then may the
   disclosure sentence be rewritten.

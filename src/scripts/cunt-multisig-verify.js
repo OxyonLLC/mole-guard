@@ -283,16 +283,27 @@ function planCommand() {
     say(`\n  ${mark.pass}  no single location or device is fatal to signing or to theft`);
   }
 
-  const tested = ms.last_recovery_test || null;
+  // PER SIGNER, not one project-wide date. A single "tested 0 days ago" reads
+  // as all three when it may mean one — and the untested ones are precisely the
+  // plates nobody has a reason to doubt, because their devices still work.
   say(`\n${C.b}RECOVERY${C.x}\n`);
-  if (!tested) {
+  const untested = [];
+  for (const s of signers) {
+    const when = s.plate_restored ?? null;
+    if (!when) {
+      untested.push(s.id);
+      say(`  ${mark.fail}  ${s.id}  plate NEVER restored`);
+      continue;
+    }
+    const days = Math.floor((Date.now() - Date.parse(when)) / 86400000);
+    if (days > 180) say(`  ${mark.warn}  ${s.id}  restored ${days} days ago — past the 180-day re-test`);
+    else say(`  ${mark.pass}  ${s.id}  restored ${days} days ago`);
+  }
+  if (untested.length) {
     fail();
-    say(`  ${mark.fail}  no recovery test recorded. A backup that has never been restored is a hope.`);
-  } else {
-    const days = Math.floor((Date.now() - Date.parse(tested)) / 86400000);
-    const level = days > 180 ? "warn" : "pass";
-    if (level === "warn") say(`  ${mark.warn}  last recovery test was ${days} days ago — re-test every 180 days`);
-    else say(`  ${mark.pass}  recovery tested ${days} days ago`);
+    say(`\n  ${mark.fail}  ${untested.length} of ${signers.length} plates never restored (${untested.join(", ")}).`);
+    say(`        ${C.d}A backup that has never been restored is a hope. These are the easiest`);
+    say(`        ones to skip, because their devices still work — which is the point of §59.${C.x}`);
   }
   say();
 }

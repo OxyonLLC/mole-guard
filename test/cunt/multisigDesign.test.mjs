@@ -198,7 +198,7 @@ test("a sound plan is never recorded as a built configuration", () => {
   if (!anyAddress) {
     assert.equal(ms.placement_status, "DECLARED_PLAN");
     assert.ok(ms.signers.every((s) => s.possession_proven === false));
-    assert.equal(ms.last_recovery_test, null, "an untested recovery must keep `plan` failing");
+    assert.ok(ms.signers.every((s) => !s.plate_restored), "an untested recovery must keep `plan` failing");
     assert.match(ms.$placement_status_note, /No key has been generated/i);
   } else {
     // Keys existing is NOT the multisig existing. This is the sentence the
@@ -347,6 +347,31 @@ test("the three locations are resolved and each is a real blast radius", () => {
   assert.match(ms.$offsite_locations_unconfirmed, /two locations cannot hold three keys/i);
   // And the safe must not be mistaken for fire protection.
   assert.match(ms.$offsite_locations_unconfirmed, /burglary resistance, not fire protection/i);
+});
+
+test("recovery is tracked per plate, because one date overstates it", () => {
+  // `last_recovery_test` as a single project-wide date printed "recovery tested
+  // 0 days ago" in green while TWO of three plates had never been restored.
+  // The untested ones are the easiest to skip precisely because their devices
+  // still work — which is the failure §59 describes.
+  assert.match(ms.$plate_restored_rule, /OVERSTATES/i);
+  for (const s of ms.signers) {
+    assert.ok("plate_restored" in s, `signer ${s.id} must track its own plate`);
+  }
+  const restored = ms.signers.filter((s) => s.plate_restored);
+  assert.ok(restored.length >= 1, "at least C's plate was restored during the ceremony");
+
+  // A plate restored means that key's phrase derived the expected address, so
+  // it cannot be claimed for a signer with no address.
+  for (const s of restored) {
+    assert.ok(s.address, `signer ${s.id} claims a restored plate but has no address to have derived`);
+  }
+
+  // The ceremony being COMPLETE must never imply recovery is complete.
+  if (ms.ceremony_status === "COMPLETE") {
+    assert.match(ms.$ceremony_status_note, /What is NOT complete/i);
+    assert.match(ms.$ceremony_status_note, /never been restored/i);
+  }
 });
 
 test("no document claims the multisig makes an action accountable to anyone", () => {
