@@ -209,28 +209,71 @@ test("the excluded machines and the cloud-account trap stay recorded", () => {
   assert.match(ms.$placement_rationale, /serving PC|serving machine/i);
   assert.match(ms.$placement_rationale, /gaming PC/i);
   assert.match(ms.$placement_rationale, /chmod is a no-op/i);
-  assert.match(ms.$placement_rationale, /SOFTWARE keys/i, "a phone is not a hardware wallet and must not be filed as one");
+  assert.match(
+    ms.$placement_rationale,
+    /never exports it/i,
+    "why a Ledger beats the phone plan must be stated, not assumed"
+  );
 
-  // The finding a device count cannot show: independent hardware behind one
-  // password is one key.
+  // The finding a device count cannot show, kept because it is why the phone
+  // plan was rejected: independent hardware behind one password is one key.
   assert.match(ms.$cloud_backup_warning, /ONE key, not several/i);
   assert.match(ms.$cloud_backup_warning, /EITHER copy while loss needs BOTH/i);
 
-  // Two phones running the same wallet app share one update channel — a single
-  // point of failure that physical separation cannot fix.
-  const apps = ms.signers.map((s) => s.wallet_app).filter(Boolean);
-  const oses = ms.signers.map((s) => s.os).filter(Boolean);
-  assert.equal(new Set(apps).size, apps.length, "no two signers may run the same wallet app");
-  assert.equal(new Set(oses).size, oses.length, "no two signers may run the same OS");
-  assert.match(ms.$software_diversity, /one update channel/i);
+  // Vendor concentration cannot be engineered away at m=2, n=3 — any vendor
+  // holding 2 devices has the threshold, so avoiding it entirely would need 3
+  // vendors. What CAN be guaranteed is that a remote software compromise never
+  // reaches all three: at least one key must have no live device at all.
+  const coldOnly = ms.signers.filter((s) => !s.wallet_app && s.online === false);
+  assert.ok(
+    coldOnly.length >= 1,
+    "at least one signer must be phrase-only — no wallet app, no firmware, no update channel"
+  );
+  assert.ok(ms.signers.every((s) => s.online === false), "no signer's seed may touch a networked system");
+  assert.match(ms.$vendor_concentration, /ACCEPTED RISK/i, "the trade must be named, not hidden");
+  assert.match(ms.$vendor_concentration, /PHRASE ONLY/i);
+  // A Ledger-generated seed is BIP39, so the phrase outlives the vendor.
+  assert.match(ms.$software_diversity, /vendor-neutral/i);
   // Hardware upgrades the key that signs, not the one that sits in a drawer.
   assert.match(ms.$hardware_wallet_placement, /replaces A or B — NOT C/i);
 
   // Phrases are keys too.
   assert.match(ms.$phrase_placement, /not pooled at home/i);
-  // And the one thing not yet in hand must not quietly read as settled.
-  assert.match(ms.$offsite_locations_unconfirmed, /NOT yet chosen/i);
-  assert.match(ms.$signer_c_generation, /no-outfile/);
+  assert.match(ms.$signer_c_generation, /WIPE the device/i);
+});
+
+test("the chain knows three public keys and a number — nothing else", () => {
+  // Answers "how would the system know these are the sigs": InitializeMultisig
+  // writes the signer PUBKEYS into the account itself. Every placement decision
+  // in this manifest is off-chain policy the chain cannot enforce, and saying
+  // so plainly is the difference between a security model and a vibe.
+  assert.match(ms.$how_the_chain_knows, /355-byte/);
+  assert.match(ms.$how_the_chain_knows, /11 signer slots/i);
+  assert.match(ms.$how_the_chain_knows, /MissingRequiredSignature/);
+  assert.match(ms.$how_the_chain_knows, /off-chain policy the chain cannot enforce/i);
+});
+
+test("the signer set is immutable, which makes possession a precondition", () => {
+  // PROVEN: re-initializing to swap a key fails with 'account or token already
+  // in use' (0x6). So a key that cannot sign is a PERMANENT dead slot, and a
+  // 2-of-3 with a dead slot is a 2-of-2 with no recovery.
+  assert.match(ms.$signer_set_is_immutable, /PROVEN/);
+  assert.match(ms.$signer_set_is_immutable, /already in use/i);
+  assert.match(ms.$signer_set_is_immutable, /0x6/);
+  assert.match(ms.$signer_set_is_immutable, /creating a NEW multisig/i);
+  // The ceremony must therefore prove possession BEFORE creation, not after.
+  assert.ok(ms.signers.every((s) => s.possession_proven === false));
+  assert.equal(ms.status, "DESIGNED_NOT_CREATED");
+});
+
+test("the three locations are resolved and each is a real blast radius", () => {
+  const locations = ms.signers.map((s) => s.location);
+  assert.deepEqual([...new Set(locations)].sort(), ["bank-deposit-box", "daughters-house", "home"]);
+  assert.match(ms.$offsite_locations_unconfirmed, /RESOLVED/);
+  // The rejected attempt must stay recorded — it is the reason the bank box exists.
+  assert.match(ms.$offsite_locations_unconfirmed, /two locations cannot hold three keys/i);
+  // And the safe must not be mistaken for fire protection.
+  assert.match(ms.$offsite_locations_unconfirmed, /burglary resistance, not fire protection/i);
 });
 
 test("token authorities and general-purpose needs are kept separate", () => {

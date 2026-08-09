@@ -60,36 +60,57 @@ the *shape* that doesn't fit, not the quality.
 Dry-run through `plan` **before any key exists**, which is the only cheap time
 to find out an arrangement is wrong.
 
-| | Device | Wallet / OS | Location | Cloud backup |
-|---|---|---|---|---|
-| **A** | phone 1 | **Phantom / iOS** | home | **disabled** |
-| **B** | phone 2 | **Solflare / Android** | offsite — *not yet chosen* | disabled, or a different account |
-| **C** | steel/paper, **no device** | none | second offsite — *not yet chosen* | n/a |
+| | Key lives as | Location | Seed touches a network? |
+|---|---|---|---|
+| **A** | **Ledger 1** + steel phrase | home | no |
+| **B** | **Ledger 2** + steel phrase | daughter's house | no |
+| **C** | **steel phrase only** — Ledger 3 generates it, then the device is wiped | **bank deposit box** | no |
 
-### Different wallet, different OS — a fourth axis
+Owner inventory: this PC, the serving PC, a child's gaming PC, ~6 phones, and
+**three Ledgers**.
 
-Splitting A and B across **Phantom/iOS** and **Solflare/Android** buys
-independence that location and device count cannot: different vendor, different
-operating system, different app store, different cloud ecosystem. A malicious
-or simply broken Phantom release cannot reach B; an iOS-specific compromise
-cannot reach B either.
+### Three Ledgers replaced the phone plan, and solved "I can't generate offline"
 
-Two phones running the *same* wallet app are two devices sharing **one update
-channel** — which is a single point of failure that no amount of physical
-separation fixes.
+A Ledger generates its seed **inside the secure element and never exports it**.
+That *is* offline generation — it removes the need for the live-USB workaround
+entirely. All three seeds have `online: false`, where the phone plan had two
+exposed.
 
-Both are BIP39, so either phrase restores into any standard wallet. The
-diversity costs nothing in recoverability and is not vendor lock-in.
+### The two locations that didn't work
 
-### If you buy a hardware wallet, it replaces A or B — not C
+The first attempt was **home + the home safe + daughter's house**, and it failed
+the matrix outright:
 
-**Hardware belongs where signing happens, not where a backup sits.** C is a cold
-key touched almost never, and a device stored at a relative's house can arrive
-with a dead battery, a pending firmware update, or having been helpfully tidied
-away. Steel has no battery and no failure mode.
+```
+  "safe" destroyed or breached      lost 2   left 1   sign? NO   stolen? YES
+```
 
-Upgrading a frequently-used software key to hardware buys far more than
-upgrading a cold backup, and costs the same.
+**Two locations cannot hold three keys when the threshold is 2.** Whichever
+place holds two both hands a burglar the threshold and takes recovery if lost.
+That's arithmetic, not a preference — the bank box is what resolves it.
+
+Worth knowing why the safe wasn't enough on its own: **steel handles fire,
+separation handles theft.** A steel plate survives a house fire regardless —
+fires peak around 1100 °C and steel goes well past that — so a safe buys
+burglary resistance, not fire protection, and only if it's bolted down.
+
+### The tradeoff being accepted
+
+Three Ledgers means **one vendor, one firmware, one update channel** — the same
+concentration that ruled out two phones running the same wallet app.
+
+It can't be engineered away: at a threshold of 2, *any* vendor holding two
+devices has the threshold, so avoiding it would need three different vendors.
+The trade is taken deliberately, because a Ledger secure-element break has not
+happened in the wild while phone wallets are drained routinely.
+
+The free mitigation is applied: **C is phrase-only with its device wiped**, so
+it has no firmware and no update channel at all. A remote software compromise
+therefore cannot reach all three keys.
+
+And a Ledger-generated seed is **BIP39** — the phrase is vendor-neutral even
+though the device is not. If Ledger ships bad firmware or disappears, any
+standard wallet restores it.
 
 Owner inventory: this PC, the serving PC, a child's gaming PC, ~6 phones.
 
@@ -106,34 +127,57 @@ Excluded, and why:
 | The serving PC | `$hard_rule` — it runs the bots |
 | The gaming PC | mods, trainers, installers: the highest-malware-exposure machine in a household |
 
-Two things this plan depends on:
-
-- **Phones behind one Apple ID or Google account are one key.** The matrix shows
-  it exactly — a shared-cloud breach loses *zero* keys and still hands over the
-  threshold, because compromise takes **either** copy while loss needs **both**.
-  Independent hardware behind one password is not independent.
-- **A phone is a software key.** Above a file on a laptop, below a hardware
-  wallet. A real tradeoff, not a dealbreaker — just don't file it as hardware.
-
-And the recovery phrases are keys too: **each phrase stays at its own device's
+The recovery phrases are keys too: **each phrase stays at its own device's
 location**, never pooled in one drawer at home. Pooled, one breach exposes all
 three; separated, any one location costs exactly one key, which a 2-of-3
 survives.
 
-### Signer C needs no device at all
+> The rejected phone plan is kept in the manifest (`$cloud_backup_warning`)
+> because its lesson outlives it: **six phones behind one Apple ID are one key.**
+> A shared-cloud breach loses *zero* keys and still hands over the threshold —
+> compromise takes **either** copy while loss needs **both**.
 
-Boot any machine — including the gaming PC — from a **Linux live USB with
-networking off**. The host OS never runs, so none of what makes it untrusted is
-loaded:
+## 1b. How the chain knows these are the signers
+
+Verified on a local validator, not described from memory. `InitializeMultisig`
+writes the signer **public keys into the multisig account itself**:
 
 ```
-solana-keygen new --no-outfile     # prints the phrase, writes nothing to disk
+multisig account : GcZSQ…4jtk        owned by: SPL Token program
+size on chain    : 355 bytes
+  m (threshold)  : 2
+  n (signers)    : 3
+  signer slots   :
+     1  CriuQ1bGbS8q8s7VcJpZgTfWakuh8NtnPpuGDKzP11tM   <-- A
+     2  3nGHpD9bMFeQj8cwdzjyApfWd3E7THaDnA4SVxvMVNL2   <-- B
+     3  EebgVevAnfsrDJiTV6TreoSoa1gz8xWrHa8UGwsiDkX6   <-- C
+     4  11111111111111111111111111111111   (empty)
+     …  eight more empty slots
 ```
 
-Copy it by hand to steel, verify the derived pubkey, power off.
+On every instruction the Token program reads that stored list, counts how many
+of the transaction's signers appear in it, and rejects below `m` with
+`MissingRequiredSignature`.
 
-**The one thing not yet in hand is the two offsite locations.** Any two will do,
-provided they do not burn in the same fire as the house or as each other.
+**The chain knows three public keys and a number.** It knows nothing about
+Ledgers, safes, bank boxes or people — every placement decision in this document
+is off-chain policy that the chain cannot enforce.
+
+### The signer list can never be changed
+
+Also proven, by trying it. Swapping one key by re-initializing the multisig:
+
+```
+Program log: Error: account or token already in use
+Program ...failed: custom program error: 0x6
+```
+
+There is no add-signer, remove-signer or replace-signer instruction. **Rotating
+a signer means creating a new multisig and transferring every authority to it.**
+
+That is why §4's possession check is a *precondition*, not a formality: a public
+key that can't sign becomes a **permanent dead slot**, and a 2-of-3 with a dead
+slot is a 2-of-2 with no recovery.
 
 ## 2. Before you touch a device
 
