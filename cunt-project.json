@@ -639,7 +639,8 @@
         "possession_proven": true,
         "derivation_path": "m/44'/501'/0'",
         "keypair_uri": "usb://ledger?key=0",
-        "possession_proof": "PROVEN 2026-08-09. Signed the nonce-bound challenge on the Ledger and verified offline. Encoding: Solana off-chain message envelope v0 format 0 (restricted ASCII) — NOT raw UTF-8. Path confirmed empirically: usb://ledger?key=0 reaches this address, which is the one Ledger Live displays as 'Solana 1'."
+        "possession_proof": "PROVEN 2026-08-09. Signed the nonce-bound challenge on the Ledger and verified offline. Encoding: Solana off-chain message envelope v0 format 0 (restricted ASCII) — NOT raw UTF-8. Path confirmed empirically: usb://ledger?key=0 reaches this address, which is the one Ledger Live displays as 'Solana 1'.",
+        "device_id": "8UB1TY6CAdqMCbUgczinwkN6uepZtJa7hZ2mjUvTGszJ"
       },
       {
         "id": "B",
@@ -653,7 +654,8 @@
         "backup_location": "daughters-house",
         "online": false,
         "possession_proven": false,
-        "derivation_path": null
+        "derivation_path": null,
+        "device_id": null
       },
       {
         "id": "C",
@@ -667,7 +669,8 @@
         "possession_proven": false,
         "wallet_app": null,
         "os": null,
-        "derivation_path": null
+        "derivation_path": null,
+        "device_id": null
       }
     ],
     "placement_status": "DECLARED_PLAN",
@@ -716,6 +719,7 @@
     "$derivation_path_rule": "FOUND THE HARD WAY 2026-08-09, on the first real signer. One physical Ledger shows DIFFERENT addresses in different apps because they derive Solana differently: Ledger Live uses m/44'/501'/0' (solana CLI: usb://ledger?key=0) while Phantom uses m/44'/501'/0'/0' (usb://ledger?key=0/0). Ledger Live showed C9FQV...k171x; Phantom showed C5seVdzeSGDsRueJZ5jiUS2qSx4YaBvtCGnesjXSG4P2. Both are real keys from the same seed and neither app is wrong. CONSEQUENCE: an address without its derivation path is ambiguous, and 'signer A' meaning two addresses depending on which app was open is exactly how a dead slot gets committed. Every signer MUST record derivation_path alongside address. The signing page caught this on its first real use by refusing to sign with a non-matching account — without that check it would have produced a valid signature proving possession of a key that was not going into the multisig.",
     "$path_choice_guidance": "Prefer the address the DEVICE ITSELF displays (Ledger Live, m/44'/501'/0'). The reason is recovery, not preference: in a disaster you will be restoring from steel and confirming against the hardware, not against a browser extension. Both paths are signable from the CLI, so the choice is free — but it must be recorded, and the signing tool must be pointed at the recorded path.",
     "$signer_pubkey_disclosure": "DECIDED 2026-08-09. Signer PUBLIC keys are recorded here. They are not secrets: InitializeMultisig writes all three into a 355-byte on-chain account that anyone can read, so they become permanently public the moment the multisig exists, and §19 requires publishing the arrangement anyway. An earlier guard asserted no signer pubkey appeared anywhere in the repo; that conflated 'public key' with 'secret' and would have forced the ceremony to keep no record of itself. The guard now asserts what actually matters: addresses live ONLY in this manifest, and no private key or seed phrase appears anywhere (enforced separately by npm run scan:secrets).",
-    "$offchain_encoding_note": "`solana sign-offchain-message` signs a WRAPPED envelope — b'\\xffsolana offchain' + version + format + u16 length + message — while a browser wallet's signMessage() signs the RAW bytes. Both are valid and they are different signatures over different data. The verifier initially understood only the raw form and REJECTED signer A's genuine signature, which looks exactly like a broken device. It now tries both and reports which matched."
+    "$offchain_encoding_note": "`solana sign-offchain-message` signs a WRAPPED envelope — b'\\xffsolana offchain' + version + format + u16 length + message — while a browser wallet's signMessage() signs the RAW bytes. Both are valid and they are different signatures over different data. The verifier initially understood only the raw form and REJECTED signer A's genuine signature, which looks exactly like a broken device. It now tries both and reports which matched.",
+    "$device_id_rule": "The identifier the solana CLI echoes as usb://ledger/<pubkey>. It identifies the PHYSICAL DEVICE, so two signers sharing one device_id are two accounts on ONE SEED — a 2-of-3 that is really a 1-of-2, because one recovery phrase yields both keys. This is invisible from the addresses: no amount of pubkey checking can detect it, which is exactly why it is recorded and asserted. RAISED 2026-08-09 when signer B's candidate appeared in the same Ledger Live account list as A, named 'CUNT-2' beside 'Solana Cunt-1' — the pattern produced by clicking 'Add account', which adds the next account index on the SAME device. Capture it with only that Ledger connected: solana-keygen pubkey usb://ledger echoes the device URI."
   }
 }

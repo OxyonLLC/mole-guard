@@ -295,6 +295,26 @@ test("an address is never recorded without its derivation path", () => {
   }
 });
 
+test("no two signers may live on the same physical device", () => {
+  // The failure this catches is invisible from the addresses. Clicking "Add
+  // account" in Ledger Live gives you the next account index on the SAME seed,
+  // producing two unrelated-looking pubkeys that one recovery phrase unlocks.
+  // At a threshold of 2 that is the whole treasury behind one phrase — and no
+  // amount of checking public keys can detect it. The device identifier can.
+  assert.match(ms.$device_id_rule, /ONE SEED/);
+  assert.match(ms.$device_id_rule, /invisible from the addresses/i);
+
+  const ids = ms.signers.map((s) => s.device_id).filter(Boolean);
+  assert.equal(new Set(ids).size, ids.length, "two signers report the same device_id — that is one seed, not two keys");
+
+  // A hardware signer that has proven possession must have been identified.
+  for (const s of ms.signers) {
+    if (s.possession_proven && /ledger/i.test(s.device || "")) {
+      assert.ok(s.device_id, `signer ${s.id} proved possession but its physical device was never identified`);
+    }
+  }
+});
+
 test("the three locations are resolved and each is a real blast radius", () => {
   const locations = ms.signers.map((s) => s.location);
   assert.deepEqual([...new Set(locations)].sort(), ["bank-deposit-box", "daughters-house", "home"]);
