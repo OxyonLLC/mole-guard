@@ -13,6 +13,9 @@ import {
   createState, createEpoch, registerParticipant, claim,
 } from "../../src/cunt/epoch.js";
 import { proofOfTuesday, eligibleEpochs, leaderboard } from "../../src/cunt/proofOfTuesday.js";
+import { readFileSync } from "node:fs";
+import { fileURLToPath } from "node:url";
+import { dirname, resolve } from "node:path";
 
 const T0 = 1_800_000_000;
 const WEEK = 7 * 86_400;
@@ -213,4 +216,29 @@ test("someone who never claimed is absent from the board, not ranked last", () =
   join(state, "lurker");
   const board = leaderboard(state, { asOfTs: after(3) });
   assert.equal(board.length, 0, "a board of non-participants is just a user list");
+});
+
+test("the doc admits the project can grant rank, not only that rank cannot be bought", () => {
+  // §5's reassuring half — "you cannot buy a past Tuesday" — is true and
+  // incomplete. Every record starts with a registration the project controls,
+  // so the board's issuer can seed it, and the record being derived and
+  // unforgeable protects its INTEGRITY, not its PROVENANCE. That is a sharper
+  // limitation than the sybil one already listed, and the easiest to leave out.
+  const repoRoot = resolve(dirname(fileURLToPath(import.meta.url)), "../..");
+  const prose = (t) => t.replace(/^[ \t]*>[ \t]?/gm, "").replace(/[*`_]/g, "").replace(/\s+/g, " ");
+  const doc = prose(readFileSync(resolve(repoRoot, "docs/cunt/CUNT-PROOF-OF-TUESDAY.md"), "utf8"));
+  const manifest = JSON.parse(readFileSync(resolve(repoRoot, "cunt-project.json"), "utf8"));
+
+  assert.match(doc, /You cannot buy rank\. The project can grant it\./i);
+  assert.match(doc, /measuring the issuer/i);
+  // The multisig must not be presented as a fix for it.
+  assert.equal(manifest.multisig.independent_signers, 0);
+  assert.match(doc, /hard to steal; it does not make admissions reviewed/i);
+  // And the doc must state what it may NOT be used to claim.
+  assert.match(doc, /must not be cited as evidence that participation was organic/i);
+
+  // The registry is the actual check, and it is unbuilt — so the gate item it
+  // depends on may not be done while that is true.
+  const gate = manifest.mainnet_gate.items.find((i) => i.id === "transparency_site");
+  assert.notEqual(gate.status, "done", "the public registry is what makes admissions checkable");
 });

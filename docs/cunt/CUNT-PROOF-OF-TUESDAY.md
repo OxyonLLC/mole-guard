@@ -125,6 +125,38 @@ whale who showed up twice ranks below a regular who showed up ten times.
 - **Automation.** A script that claims every Tuesday builds a perfect streak
   with no human attention at all. Proof of Tuesday measures *a claim landing*,
   not *a person caring*. Nothing on chain can tell those apart.
+- **The project itself.** Below — the one that matters most here.
+
+### You cannot buy rank. The project can grant it.
+
+Easy to miss, because §5's headline is the reassuring half.
+
+Every record on this board begins with a **registration**, and
+`register_participant` is held by the project. So while no amount of CUNT buys a
+past Tuesday, the registration authority can admit identities that then accrue
+histories legitimately, indistinguishably and forever. The record being
+*derived* and *unforgeable* works exactly as well for a manufactured participant
+as a real one — those properties protect the record's integrity, not its
+provenance.
+
+**A multisig does not fix this.** `register_participant` resolves to `MULTISIG`,
+which reads like a check on admissions and is not one: `independent_signers` is
+**0**, so two signatures are one person signing twice. The multisig makes that
+key hard to *steal*; it does not make admissions *reviewed*. See
+`CUNT-WEEKLY-PROTOCOL.md` §9.
+
+This lands harder here than on the token, because the token never claimed to be
+unbuyable and **this board's entire proposition is that rank must be earned week
+by week.** A leaderboard whose issuer can seed it is measuring the issuer.
+
+**The only real check is a publicly readable registration registry** — every
+admission visible, so anyone can count them, date them, and notice a burst of
+new identities appearing shortly before a snapshot. It is a §60 gate item and it
+is **not built**.
+
+Until it is, this document must not be cited as evidence that participation was
+organic. It is evidence that claims were *made* — a smaller and more honest
+claim.
 
 ### And it has its own bias
 
@@ -176,3 +208,7 @@ a concrete argument for more.
 4. What the public leaderboard shows, given identities are hashes — a display
    name has to come from somewhere, and pulling Discord names back in
    re-introduces the deanonymisation problem hashing was meant to avoid.
+5. **Whether the leaderboard should ship before the registration registry
+   does.** §5 says a board whose issuer can seed it is measuring the issuer, and
+   the registry is what makes that checkable. Shipping the board first is the
+   more tempting order and the less honest one.
