@@ -197,11 +197,18 @@ test("a sound plan is never recorded as a built configuration", () => {
   const anyAddress = ms.signers.some((s) => s.address);
   if (!anyAddress) {
     assert.equal(ms.placement_status, "DECLARED_PLAN");
-    assert.equal(ms.status, "DESIGNED_NOT_CREATED");
     assert.ok(ms.signers.every((s) => s.possession_proven === false));
     assert.equal(ms.last_recovery_test, null, "an untested recovery must keep `plan` failing");
     assert.match(ms.$placement_status_note, /No key has been generated/i);
+  } else {
+    // Keys existing is NOT the multisig existing. This is the sentence the
+    // whole sprint is arranged to stop anyone writing by accident.
+    assert.equal(ms.placement_status, "REALISED");
+    assert.match(ms.$placement_status_note, /MULTISIG ITSELF STILL DOES NOT EXIST/i);
   }
+  // Either way, and this never relaxes until the §61 gate is passed.
+  assert.equal(ms.status, "DESIGNED_NOT_CREATED");
+  assert.equal(manifest.status.mainnet_approved, false);
 });
 
 test("the excluded machines and the cloud-account trap stay recorded", () => {
