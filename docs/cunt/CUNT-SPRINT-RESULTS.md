@@ -77,7 +77,7 @@ plus the bot scaffold.
 **5 tools** — `scan-secrets`, `audit-gate`, `verify-imports`, `vanity`,
 `cunt:multisig-verify`.
 
-**169 tests** across the CUNT and CI areas; 1023 in the full suite.
+**172 tests** across the CUNT and CI areas; 1026 in the full suite.
 
 `cunt-project.json` is the §48 manifest and the single source of truth — every
 document is checked against it by test.

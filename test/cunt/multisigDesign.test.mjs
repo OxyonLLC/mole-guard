@@ -13,6 +13,7 @@ import { fileURLToPath } from "node:url";
 import { dirname, resolve } from "node:path";
 import { createInitializeMultisigInstruction, decodeInitializeMultisigInstruction, MULTISIG_SIZE, TOKEN_PROGRAM_ID } from "@solana/spl-token";
 import { Keypair } from "@solana/web3.js";
+import { lossMatrix, suspectedSharedSite } from "../../src/cunt/multisigVerify.js";
 
 const repoRoot = resolve(dirname(fileURLToPath(import.meta.url)), "../..");
 const manifest = JSON.parse(readFileSync(resolve(repoRoot, "cunt-project.json"), "utf8"));
@@ -169,6 +170,67 @@ test("the ceremony runbook forbids generating the keys anywhere but the devices"
   assert.match(ceremony, /A backup that has never been restored is a hope/i);
   // And it must not read as permission to go to mainnet.
   assert.match(ceremony, /remain behind the §61 approval gate/i);
+});
+
+test("the declared placement plan has no single point of failure", () => {
+  // The plan is now enforced, not just written down. Move a signer into a
+  // location that already holds one and this fails — which is the point: the
+  // first arrangement the owner proposed measured 3 keys at one location and
+  // two single points of failure, and looked completely reasonable.
+  const m = Number(String(ms.threshold).split("-")[0]);
+  const { measurements } = lossMatrix(ms.signers, m);
+  assert.deepEqual(measurements.single_points_of_failure, []);
+  assert.ok(
+    measurements.max_keys_at_one_location < m,
+    `${measurements.max_keys_at_one_location} keys share a location with a threshold of ${m} — one burglary reaches it`
+  );
+  assert.equal(measurements.distinct_locations, 3, "three keys need three blast radii");
+  assert.equal(measurements.redundancy, 1);
+
+  // Locations must not be two names for one building.
+  assert.deepEqual(suspectedSharedSite(ms.signers.flatMap((s) => [s.location, s.backup_location])), []);
+});
+
+test("a sound plan is never recorded as a built configuration", () => {
+  // The matrix reads placement only, so a plan and a finished ceremony measure
+  // identically. Nothing may imply the keys exist while they do not.
+  const anyAddress = ms.signers.some((s) => s.address);
+  if (!anyAddress) {
+    assert.equal(ms.placement_status, "DECLARED_PLAN");
+    assert.equal(ms.status, "DESIGNED_NOT_CREATED");
+    assert.ok(ms.signers.every((s) => s.possession_proven === false));
+    assert.equal(ms.last_recovery_test, null, "an untested recovery must keep `plan` failing");
+    assert.match(ms.$placement_status_note, /No key has been generated/i);
+  }
+});
+
+test("the excluded machines and the cloud-account trap stay recorded", () => {
+  // Each of these was a real candidate. The reasons are the value, not the list.
+  assert.match(ms.$placement_rationale, /serving PC|serving machine/i);
+  assert.match(ms.$placement_rationale, /gaming PC/i);
+  assert.match(ms.$placement_rationale, /chmod is a no-op/i);
+  assert.match(ms.$placement_rationale, /SOFTWARE keys/i, "a phone is not a hardware wallet and must not be filed as one");
+
+  // The finding a device count cannot show: independent hardware behind one
+  // password is one key.
+  assert.match(ms.$cloud_backup_warning, /ONE key, not several/i);
+  assert.match(ms.$cloud_backup_warning, /EITHER copy while loss needs BOTH/i);
+
+  // Two phones running the same wallet app share one update channel — a single
+  // point of failure that physical separation cannot fix.
+  const apps = ms.signers.map((s) => s.wallet_app).filter(Boolean);
+  const oses = ms.signers.map((s) => s.os).filter(Boolean);
+  assert.equal(new Set(apps).size, apps.length, "no two signers may run the same wallet app");
+  assert.equal(new Set(oses).size, oses.length, "no two signers may run the same OS");
+  assert.match(ms.$software_diversity, /one update channel/i);
+  // Hardware upgrades the key that signs, not the one that sits in a drawer.
+  assert.match(ms.$hardware_wallet_placement, /replaces A or B — NOT C/i);
+
+  // Phrases are keys too.
+  assert.match(ms.$phrase_placement, /not pooled at home/i);
+  // And the one thing not yet in hand must not quietly read as settled.
+  assert.match(ms.$offsite_locations_unconfirmed, /NOT yet chosen/i);
+  assert.match(ms.$signer_c_generation, /no-outfile/);
 });
 
 test("token authorities and general-purpose needs are kept separate", () => {

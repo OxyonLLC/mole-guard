@@ -55,6 +55,86 @@ right architecture for a user wallet, the wrong one for a 2-of-3. Its crypto is
 sound (`@scure/bip39`, `@noble/curves`, key material zeroed after use); it is
 the *shape* that doesn't fit, not the quality.
 
+## 1a. The declared plan (2026-08-09)
+
+Dry-run through `plan` **before any key exists**, which is the only cheap time
+to find out an arrangement is wrong.
+
+| | Device | Wallet / OS | Location | Cloud backup |
+|---|---|---|---|---|
+| **A** | phone 1 | **Phantom / iOS** | home | **disabled** |
+| **B** | phone 2 | **Solflare / Android** | offsite — *not yet chosen* | disabled, or a different account |
+| **C** | steel/paper, **no device** | none | second offsite — *not yet chosen* | n/a |
+
+### Different wallet, different OS — a fourth axis
+
+Splitting A and B across **Phantom/iOS** and **Solflare/Android** buys
+independence that location and device count cannot: different vendor, different
+operating system, different app store, different cloud ecosystem. A malicious
+or simply broken Phantom release cannot reach B; an iOS-specific compromise
+cannot reach B either.
+
+Two phones running the *same* wallet app are two devices sharing **one update
+channel** — which is a single point of failure that no amount of physical
+separation fixes.
+
+Both are BIP39, so either phrase restores into any standard wallet. The
+diversity costs nothing in recoverability and is not vendor lock-in.
+
+### If you buy a hardware wallet, it replaces A or B — not C
+
+**Hardware belongs where signing happens, not where a backup sits.** C is a cold
+key touched almost never, and a device stored at a relative's house can arrive
+with a dead battery, a pending firmware update, or having been helpfully tidied
+away. Steel has no battery and no failure mode.
+
+Upgrading a frequently-used software key to hardware buys far more than
+upgrading a cold backup, and costs the same.
+
+Owner inventory: this PC, the serving PC, a child's gaming PC, ~6 phones.
+
+**Device count was never the constraint.** The first arrangement built from that
+list — three keys, three devices, all at home, phones on one cloud account —
+measured **3 keys at one location and two single points of failure**. The same
+three keys, moved apart, measure clean. Nothing about the keys changed.
+
+Excluded, and why:
+
+| Machine | Reason |
+|---|---|
+| This PC | dev machine, and `/mnt/c` is v9fs where `chmod` is a no-op |
+| The serving PC | `$hard_rule` — it runs the bots |
+| The gaming PC | mods, trainers, installers: the highest-malware-exposure machine in a household |
+
+Two things this plan depends on:
+
+- **Phones behind one Apple ID or Google account are one key.** The matrix shows
+  it exactly — a shared-cloud breach loses *zero* keys and still hands over the
+  threshold, because compromise takes **either** copy while loss needs **both**.
+  Independent hardware behind one password is not independent.
+- **A phone is a software key.** Above a file on a laptop, below a hardware
+  wallet. A real tradeoff, not a dealbreaker — just don't file it as hardware.
+
+And the recovery phrases are keys too: **each phrase stays at its own device's
+location**, never pooled in one drawer at home. Pooled, one breach exposes all
+three; separated, any one location costs exactly one key, which a 2-of-3
+survives.
+
+### Signer C needs no device at all
+
+Boot any machine — including the gaming PC — from a **Linux live USB with
+networking off**. The host OS never runs, so none of what makes it untrusted is
+loaded:
+
+```
+solana-keygen new --no-outfile     # prints the phrase, writes nothing to disk
+```
+
+Copy it by hand to steel, verify the derived pubkey, power off.
+
+**The one thing not yet in hand is the two offsite locations.** Any two will do,
+provided they do not burn in the same fire as the house or as each other.
+
 ## 2. Before you touch a device
 
 Decide where each key will live, and write it down as a **blast radius, not a

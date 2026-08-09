@@ -166,6 +166,16 @@ function planCommand() {
 
   const { scenarios, measurements } = lossMatrix(signers, m);
 
+  // A sound PLAN and a built ARRANGEMENT measure identically here — the matrix
+  // only reads placement. Without this banner a green result on a manifest full
+  // of nulls reads as "the ceremony is done".
+  const unbuilt = signers.filter((s) => !s.address);
+  if (unbuilt.length) {
+    say(`\n${C.y}${C.b}  MEASURING A PLAN, NOT A CONFIGURATION${C.x}`);
+    say(`  ${C.d}No address recorded for ${unbuilt.map((s) => s.id).join(", ")} — ${unbuilt.length === signers.length ? "no key exists yet" : "some keys do not exist yet"}.`);
+    say(`  Everything below measures where the keys are INTENDED to live.${C.x}`);
+  }
+
   say(`\n${C.b}MEASUREMENTS${C.x}\n`);
   const rows = [
     ["signers / threshold", `${measurements.signers} / ${measurements.threshold}`],
