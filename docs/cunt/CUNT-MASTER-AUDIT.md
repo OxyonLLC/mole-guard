@@ -7,6 +7,15 @@ until the audit is read.
 Everything below was verified against the repository, the chain, or a live
 request on 2026-08-08. Nothing is asserted from memory.
 
+> **This is a point-in-time record and is not rewritten.** What each finding
+> became is tracked in the `Now` columns and in §10, added 2026-08-09. An audit
+> that gets edited to match later reality stops being evidence of anything —
+> the value is in what was true when it was written, and in being able to see
+> what moved.
+>
+> For current state read `cunt-project.json`; for the narrative read
+> `CUNT-SPRINT-RESULTS.md`.
+
 ---
 
 ## 1. Executive summary
@@ -18,13 +27,13 @@ describing software that does not exist.
 
 Headline findings:
 
-| # | Finding | Severity |
-|---|---|---|
-| 1 | **There is no vanity grinder to audit.** §3/§4/Phase C assume one exists. | HIGH — blocks Phase C as written |
-| 2 | **There is no Rust/Anchor toolchain.** The Weekly CUNT program (§13–17, §37, §50) is a new language and build system in a pure-Node repo. | HIGH — largest scope item in the sprint |
-| 3 | **The 10% "protocol-locked" bucket became "market/liquidity."** This silently changes the community share from 90% to 80%. | HIGH — a published claim depends on it |
-| 4 | `wen` (lowercase) contradicts the `Wen` (capital) target every existing estimate was computed for. | MEDIUM — wrong case wastes the whole grind |
-| 5 | A custom on-chain program reverses a documented prior decision to use Streamflow/Jupiter instead. | MEDIUM — needs an explicit overrule, per §55 |
+| # | Finding | Severity | Now (2026-08-09) |
+|---|---|---|---|
+| 1 | **There is no vanity grinder to audit.** §3/§4/Phase C assume one exists. | HIGH — blocks Phase C as written | **Resolved as a non-gap.** Both keys came from Anza's CLI, which is the *mitigation* for the Profanity disaster, not an omission. A wrapper + estimator was built instead; we still write no key generator. |
+| 2 | **There is no Rust/Anchor toolchain.** The Weekly CUNT program (§13–17, §37, §50) is a new language and build system in a pure-Node repo. | HIGH — largest scope item in the sprint | **Open, deliberately.** Specified not written: `src/cunt/epoch.js` is an executable specification with 32 tests any implementation must pass. |
+| 3 | **The 10% "protocol-locked" bucket became "market/liquidity."** This silently changes the community share from 90% to 80%. | HIGH — a published claim depends on it | **Closed.** Owner-confirmed, recorded in `$allocation_history` per §55, and invariant-tested. |
+| 4 | `wen` (lowercase) contradicts the `Wen` (capital) target every existing estimate was computed for. | MEDIUM — wrong case wastes the whole grind | **Closed.** Either case accepted, both to run concurrently. Moot for now: no grind is running and `WhPApnQQ…aNCUNT` is a viable fallback mint. |
+| 5 | A custom on-chain program reverses a documented prior decision to use Streamflow/Jupiter instead. | MEDIUM — needs an explicit overrule, per §55 | **Closed as recorded.** The reversal is written down in the plan file rather than left implicit. Streamflow still recommended for team vesting, which genuinely *is* a schedule. |
 
 No CRITICAL findings. Specifically, **§63's critical checks pass**: no private
 key was exposed, and no live transaction was executed.
@@ -228,14 +237,14 @@ sprint cannot reach mainnet anyway (§60), so nothing is lost by sequencing it.
 
 ## 7. Security findings (§36 classification)
 
-| Sev | Finding | Status |
-|---|---|---|
-| — | Private keys in repo / logs / web root | **None found.** §63 passes. |
-| — | Vanity keys squatted | **No.** Both unclaimed as of 2026-08-08. |
-| LOW | `A.i-Talks/vanity-grind-handoff.md` names `~/winlew-vanity/` | Acceptable. §3 warns against publishing secret *paths*; this is a local home directory in an internal doc, not a public one. Worth revisiting if that doc is ever published. |
-| MEDIUM | Single-key custody of Community CUNT | Exactly what §18 anticipates. No multisig exists. Must be resolved before the treasury holds value — architecture only this sprint, per §18. |
-| MEDIUM | Mint keypair generate→mint gap | The window between grinding and minting is the squat risk. §2 keys have been idle since 2026-08-07. Mitigation is unchanged: grind → mint in one session, never months apart. |
-| INFO | `src/cunt/commands.js` not registered | The bot cannot leak anything because it does not run. `CUNT_MINT = null` makes the disclaimer say the token does not exist — correct today. |
+| Sev | Finding | Status as audited (08-08) | Now (08-09) |
+|---|---|---|---|
+| — | Private keys in repo / logs / web root | **None found.** §63 passes. | Still none. Scanner runs in CI on every push and reports location only, never matched text. |
+| — | Vanity keys squatted | **No.** Both unclaimed as of 2026-08-08. | Unchanged. |
+| LOW | `A.i-Talks/vanity-grind-handoff.md` names `~/winlew-vanity/` | Acceptable. §3 warns against publishing secret *paths*; this is a local home directory in an internal doc, not a public one. Worth revisiting if that doc is ever published. | Unchanged, and still contingent on that doc staying internal. |
+| MEDIUM | Single-key custody of Community CUNT | Exactly what §18 anticipates. No multisig exists. Must be resolved before the treasury holds value — architecture only this sprint, per §18. | **CLOSED, structurally.** Not mitigated — *removed*. The token account is created **at** `13Cr…CUNT` with `owner` = the 2-of-3, so the vanity keypair signs `createAccount` once and is then inert. Proven on a validator: it cannot spend (`Error: owner does not match`, `0x4`). See §10. |
+| MEDIUM | Mint keypair generate→mint gap | The window between grinding and minting is the squat risk. §2 keys have been idle since 2026-08-07. Mitigation is unchanged: grind → mint in one session, never months apart. | **Open and unchanged.** No grind has run; the banked keys are now two days older. |
+| INFO | `src/cunt/commands.js` not registered | The bot cannot leak anything because it does not run. `CUNT_MINT = null` makes the disclaimer say the token does not exist — correct today. | Unchanged. |
 
 ---
 
@@ -243,14 +252,18 @@ sprint cannot reach mainnet anyway (§60), so nothing is lost by sequencing it.
 
 These block later phases. Phase A does not depend on them.
 
-1. **`wen` or `Wen`?** §2A says lowercase; all prior work targets capital.
-   Decide before the GPU box starts. (§4)
-2. **Confirm the 10% bucket is market/liquidity, not a community floor** —
-   this moves the community share from 90% to 80%. (§5)
-3. **Write Rust this sprint, or specify-only?** Recommendation in §6 is
-   specify-only, defer the toolchain.
-4. **Deliverable order.** §62 lists 16 documents plus simulators, tests and
-   prototypes. That is more than one sprint. Recommended order in §9.
+1. ~~**`wen` or `Wen`?**~~ — **answered:** either, run concurrently. (§4)
+2. ~~**Confirm the 10% bucket is market/liquidity**~~ — **answered:** confirmed,
+   community share is 80%, recorded per §55. (§5)
+3. ~~**Write Rust this sprint, or specify-only?**~~ — **answered:**
+   specify-only. `epoch.js` is the executable spec.
+4. ~~**Deliverable order.**~~ — **answered and executed.** All 16 documents
+   exist; the order used is §9's.
+
+All four are closed. The open questions moved to
+`CUNT-SPRINT-RESULTS.md` §21, where the live one is **how much SOL is
+available for liquidity** — it gates the opening-price decision and therefore
+most of what remains.
 
 ---
 
@@ -271,3 +284,36 @@ none of which requires the open questions to be settled:
 5. `CUNT-VANITY-GRINDER-AUDIT.md` + the `vanity` wrapper and estimator (§4).
 
 Deferred until answered: anything requiring Rust, and any grind.
+
+**All five were delivered in that order.** Nothing in the sequence had to be
+re-ordered, which is the only real test of a plan like this.
+
+---
+
+## 10. What Phase A could not have found (added 2026-08-09)
+
+Phase A audited the **repository**. The findings above are all of the form
+"this file says X and that file says Y" — real, and cheap to find by reading.
+
+A second day was spent doing the things that cannot be read: running a multisig
+on a validator, and creating three real signer keys on three real devices. It
+produced five findings of a completely different character, and **none of them
+were discoverable by audit.**
+
+| Finding | Why reading could not have found it |
+|---|---|
+| **One Ledger shows two addresses** | Ledger Live derives `m/44'/501'/0'`, Phantom `m/44'/501'/0'/0'`. Nothing in the repo mentions either. It appears only when a physical device is in your hand. |
+| **Two signers can share one seed** | "Add account" in Ledger Live yields the next index on the *same* device. The resulting pubkeys are unrelated-looking and pass every structural check. **Cryptographically invisible** — only the device identifier distinguishes it. |
+| **Two locations cannot hold three keys** | At `m=2`, whichever place holds two both hands a burglar the threshold *and* takes recovery. Arithmetic, but it only surfaces once real places are named. |
+| **The SPL signer set is immutable** | No add/remove/replace instruction exists. Found by *attempting* it (`account or token already in use`, `0x6`). This turns proof-of-possession from good practice into a precondition. |
+| **`sign-offchain-message` ≠ `signMessage`** | The CLI signs a wrapped envelope; browser wallets sign raw bytes. Our verifier knew only one and **rejected a valid signature** — a false negative indistinguishable from broken hardware. |
+
+### The lesson worth keeping
+
+Every one of these produces a **working-looking result.** A PDA in the signer
+set, a same-seed pair, a two-location layout, a mistyped steel plate — all pass
+inspection and fail only on the day the treasury is needed.
+
+Phase A was right to be a reading exercise, and it caught what reading catches.
+But **an audit of a system that has never been run is an audit of intentions.**
+The gap between the two is where this project's real findings were.
