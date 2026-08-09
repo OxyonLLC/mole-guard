@@ -1,6 +1,6 @@
 # $CUNT Master Sprint — Results
 
-**2026-08-08. 22 commits. 1000/1000 tests passing.**
+**2026-08-08. 23 commits. 1004/1004 tests passing.**
 
 **Nothing was deployed. No token exists. Zero mainnet transactions.**
 
@@ -75,7 +75,7 @@ brand identity, multisig design.
 
 **4 tools** — `scan-secrets`, `audit-gate`, `verify-imports`, `vanity`.
 
-**150 tests** across the CUNT and CI areas; 1000 in the full suite.
+**150 tests** across the CUNT and CI areas; 1004 in the full suite.
 
 `cunt-project.json` is the §48 manifest and the single source of truth — every
 document is checked against it by test.
@@ -227,7 +227,7 @@ enforced by test, so it cannot be quietly marked done.
 
 ## 17. Test results
 
-**1000/1000 passing, 0 skipped.** 150 of them are new CUNT/CI tests.
+**1004/1004 passing, 0 skipped.** 150 of them are new CUNT/CI tests.
 
 Several were verified **non-vacuous by planting a violation** — a keypair file,
 a third-party CI action, a `secrets.*` reference, a fourth allocation bucket, a

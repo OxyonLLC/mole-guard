@@ -46,7 +46,7 @@ signer, not a softer sentence.
 |---|---|---|
 | **A** | owner | hardware wallet, daily-use device |
 | **B** | owner | **separate wallet on separate hardware**, offline, not the serving machine |
-| **C** | the dev *if a different person* — otherwise owner, offsite | third device or a sealed offline backup |
+| **C** | owner | third device or a sealed offline backup, offsite |
 
 **2-of-3, not 2-of-2.** A 2-of-2 has no recovery: lose either key and the
 treasury is frozen permanently. 2-of-3 survives losing any one key, which is
@@ -136,12 +136,30 @@ reasoned about.
 5. **Migrate the treasury designation before funding**, not after.
 6. Publish the arrangement, including who holds what, per §19.
 
-## 6. Open
+## 6. Settled: this is key-security only
 
-- **Is "the dev" a different person from the owner?** This decides whether the
-  arrangement can honestly be called distributed. It is not a technical
-  question and cannot be answered by this document.
-- Whether to introduce a genuinely independent third signer, and who.
+Owner, 2026-08-08: **"it's just me, no dev."**
+
+So all three keys are held by one person. That closes the question in §1 and
+fixes the disclosure:
+
+> **This is a key-security multisig, not a governance one.** It protects
+> against key loss, key theft and device compromise. It does not protect
+> against the owner, and must never be published as distributed control.
+
+**Independent signers: 0.** That is recorded in the manifest as a number rather
+than as prose, so adding one is a deliberate change rather than a gradual
+reinterpretation.
+
+It is still worth building. A single key is one bad laptop away from losing the
+treasury; a 2-of-3 across three devices is not. That is the realistic threat,
+and this closes it.
+
+## 7. Open
+
+- Whether to introduce a genuinely independent signer later. Only then may
+  `control_model` change from `KEY_SECURITY_ONLY`, and only then may the
+  disclosure sentence be rewritten.
 - Whether to adopt Squads for the general-purpose role, and reviewing it if so.
 - 2-of-3 now; revisit 3-of-5 if the signer set ever becomes genuinely
   independent.

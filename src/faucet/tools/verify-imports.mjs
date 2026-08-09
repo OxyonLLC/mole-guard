@@ -7,8 +7,12 @@ const includeExtensions = new Set(['.js', '.mjs', '.cjs']);
 const skipDirs = new Set(['.git', '_legacy', 'assets', 'node_modules', 'test']);
 
 const staticImportPattern =
-  /\b(?:import|export)\s+(?:[^"'`]*?\s+from\s+)?["'`]([^"'`]+)["'`]/g;
-const dynamicImportPattern = /\bimport\s*\(\s*["'`]([^"'`]+)["'`]\s*\)/g;
+  // The character classes exclude NEWLINES on purpose. Without that, [^"'`]*?
+  // spans lines, so `export function unbanWallet(wallet) {` at walletBans.js:86
+  // paired with a quoted string 28 lines below and reported a module called
+  // "wallet". A module specifier can never contain a newline.
+  /\b(?:import|export)\s+(?:[^"'`\n]*?\s+from\s+)?["'`]([^"'`\n]+)["'`]/g;
+const dynamicImportPattern = /\bimport\s*\(\s*["'`]([^"'`\n]+)["'`]\s*\)/g;
 
 async function walk(dir) {
   const entries = await fs.readdir(dir, { withFileTypes: true });

@@ -42,9 +42,19 @@ const ACCEPTED = {
   "@bonfida/spl-name-service": "No forward fix. npm suggests 0.1.25, a downgrade from 3.0.16. Used for SNS (.sol) resolution in 5 files.",
 };
 
-function audit() {
+// This repo has TWO dependency trees. src/faucet is its own package with its
+// own node_modules, and pm2 runs the faucet with cwd=src/faucet, so THAT is the
+// tree the money-handling process actually loads. Auditing only the root left
+// it on unpatched lodash/undici/ws — found 2026-08-08 when the other machine's
+// commit surfaced the nested package. Both are audited now.
+const TREES = [
+  { name: "root", cwd: "." },
+  { name: "src/faucet", cwd: "src/faucet" },
+];
+
+function audit(cwd) {
   try {
-    return JSON.parse(execSync("npm audit --json", { maxBuffer: 64 * 1024 * 1024, stdio: ["ignore", "pipe", "ignore"] }).toString());
+    return JSON.parse(execSync("npm audit --json", { cwd, maxBuffer: 64 * 1024 * 1024, stdio: ["ignore", "pipe", "ignore"] }).toString());
   } catch (err) {
     // npm audit exits non-zero when advisories exist; the JSON is still on
     // stdout and is what we actually want.
@@ -53,13 +63,26 @@ function audit() {
   }
 }
 
-const report = audit();
-const totals = report.metadata?.vulnerabilities || {};
-const entries = Object.entries(report.vulnerabilities || {});
+let entries = [];
+let totals = {};
+for (const tree of TREES) {
+  let report;
+  try {
+    report = audit(tree.cwd);
+  } catch {
+    console.log(`  ${tree.name}: no package.json or audit unavailable — skipped`);
+    continue;
+  }
+  const t = report.metadata?.vulnerabilities || {};
+  for (const [k, v] of Object.entries(t)) totals[k] = (totals[k] || 0) + v;
+  for (const [name, v] of Object.entries(report.vulnerabilities || {})) {
+    entries.push([`${name} (${tree.name})`, { ...v, _pkg: name }]);
+  }
+}
 
 const gated = entries.filter(([, v]) => atOrAbove(v.severity));
-const unaccepted = gated.filter(([name]) => !(name in ACCEPTED));
-const accepted = gated.filter(([name]) => name in ACCEPTED);
+const unaccepted = gated.filter(([, v]) => !(v._pkg in ACCEPTED));
+const accepted = gated.filter(([, v]) => v._pkg in ACCEPTED);
 
 console.log(`  threshold: ${THRESHOLD} and above`);
 console.log(`  totals: ${ORDER.map((s) => `${s}:${totals[s] ?? 0}`).join("  ")}`);
@@ -71,7 +94,7 @@ if (accepted.length) {
 
 // An acceptance that no longer matches a real advisory is stale — it may be
 // hiding a regression, or upstream may finally have shipped a fix worth taking.
-const stale = Object.keys(ACCEPTED).filter((n) => !entries.some(([m]) => m === n));
+const stale = Object.keys(ACCEPTED).filter((n) => !entries.some(([, v]) => v._pkg === n));
 if (stale.length) {
   console.log(`\n  ⚠ ${stale.length} acceptance(s) no longer match any advisory — remove them:`);
   for (const n of stale) console.log(`    · ${n}`);
