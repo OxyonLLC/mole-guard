@@ -468,7 +468,7 @@
         "id": "release_conditions",
         "what": "community-release conditions finalized",
         "status": "todo",
-        "note": "Objective trigger simulated; thresholds not chosen. reward_per_claim must be ~17,500 or the schedule takes 47 years."
+        "note": "Owner 2026-08-08: nothing set, all prospective; WinLEW may run a community vote on it. Note the simulator finding stands regardless — under ~10,000 CUNT/claim the staged model is decorative."
       },
       {
         "id": "liquidity_amount",
@@ -480,13 +480,13 @@
         "id": "initial_sol",
         "what": "initial SOL liquidity finalized",
         "status": "blocked",
-        "note": "No figure exists. Blocks the liquidity policy's whole §3."
+        "note": "Owner 2026-08-08: not going live for a few months; SOL figure unknown at this time. Remains the gate on the opening price."
       },
       {
         "id": "lp_control",
         "what": "LP control finalized",
         "status": "todo",
-        "note": "Recommendation is burn. Not decided."
+        "note": "Owner 2026-08-08: \"I kind of like all of the above.\" Burn/lock/retain are mutually exclusive FOR A GIVEN POSITION, but the 100M bucket can be SPLIT across all three. See CUNT-LIQUIDITY-POLICY.md."
       },
       {
         "id": "mint_authority",
@@ -510,7 +510,7 @@
         "id": "multisig_tested",
         "what": "multisig tested",
         "status": "blocked",
-        "note": "Does not exist. Six authority rows assume it. Signers not identified."
+        "note": "Owner 2026-08-08 proposed signers: \"me, the dev\" and possibly the existing system wallets. TWO PROBLEMS RECORDED: if owner and dev are the same person that is a 1-of-1 with extra steps, not a multisig; and system wallets are automation keys that already exist on the serving machine, so reusing them gives an attacker who compromises that machine multiple signatures. §18 needs independent signers on separate hardware."
       },
       {
         "id": "program_tested",

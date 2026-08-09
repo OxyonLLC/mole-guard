@@ -1,6 +1,6 @@
 # $CUNT Master Sprint — Results
 
-**2026-08-08. 20 commits. 988/988 tests passing.**
+**2026-08-08. 21 commits. 994/994 tests passing.**
 
 **Nothing was deployed. No token exists. Zero mainnet transactions.**
 
@@ -10,7 +10,7 @@ Format per §68.
 
 ## 1. Executive summary
 
-The sprint delivered 13 documents, 6 off-chain modules and 138 tests, and
+The sprint delivered 14 documents, 6 off-chain modules and 144 tests, and
 stopped at the approval gate as §61 Phase I requires.
 
 Its most valuable output was not a document. It was **four findings that
@@ -65,16 +65,17 @@ Everything below was checked, not assumed:
 
 ## 5. What was created
 
-**13 documents** — master audit, tokenomics, authority matrix, weekly protocol,
+**14 documents** — master audit, tokenomics, authority matrix, weekly protocol,
 proof of tuesday, simulators, security model, dependency review, vanity grinder
-audit, vanity service threat model, liquidity policy, testnet plan, mainnet gate.
+audit, vanity service threat model, liquidity policy, testnet plan, mainnet gate,
+brand identity.
 
 **6 modules** — `epoch.js` (reference protocol), `proofOfTuesday.js`,
 `liquiditySim.js`, `releaseSim.js`, `vanityEstimate.js`, plus the bot scaffold.
 
 **4 tools** — `scan-secrets`, `audit-gate`, `verify-imports`, `vanity`.
 
-**138 tests** across the CUNT and CI areas; 988 in the full suite.
+**144 tests** across the CUNT and CI areas; 994 in the full suite.
 
 `cunt-project.json` is the §48 manifest and the single source of truth — every
 document is checked against it by test.
@@ -226,7 +227,7 @@ enforced by test, so it cannot be quietly marked done.
 
 ## 17. Test results
 
-**988/988 passing, 0 skipped.** 138 of them are new CUNT/CI tests.
+**994/994 passing, 0 skipped.** 144 of them are new CUNT/CI tests.
 
 Several were verified **non-vacuous by planting a violation** — a keypair file,
 a third-party CI action, a `secrets.*` reference, a fourth allocation bucket, a

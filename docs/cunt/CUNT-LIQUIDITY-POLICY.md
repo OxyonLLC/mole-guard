@@ -113,6 +113,33 @@ and should not be described as "locked liquidity", because it is not.
 collecting fees. That would dominate a plain burn if it exists as described —
 **verify it directly before relying on it**, rather than on this sentence.)*
 
+## 5b. "All of the above" — a split, and it works
+
+Owner leaning 2026-08-08. Burn, lock and retain are mutually exclusive **for a
+given position**, but the 100M market bucket does not have to be one position.
+
+A worked split, illustrative only:
+
+| Portion | Treatment | What it buys |
+|---|---|---|
+| 50M | **burned** | the provable claim — "this half can never be pulled" |
+| 30M | **time-locked**, non-team beneficiary | verifiable commitment with an exit if the venue dies |
+| 20M | **multisig-retained** | the operational reserve — a second venue later, or a migration |
+
+Honest accounting of what this costs:
+
+- The credibility claim weakens from *"we cannot"* to *"we cannot touch half"*.
+  That is still far stronger than most projects and much stronger than a bare
+  lock, but it is a different sentence and must be written as one.
+- **It must never be described as "liquidity is locked".** The precise
+  statement is "50% burned, 30% locked until <date>, 20% multisig-controlled",
+  with all three verifiable on-chain.
+- Three positions is three things to publish and keep accurate on
+  `/cunt/transparency/`, not one.
+
+The split is a legitimate answer, and the ratios are the decision. What is not
+legitimate is choosing a split and then describing it with the burn's sentence.
+
 ## 6. Venue
 
 **Single primary venue at birth — Raydium.** §10's leaning, and the simulator
