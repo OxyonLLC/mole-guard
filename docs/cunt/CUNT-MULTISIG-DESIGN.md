@@ -1,0 +1,147 @@
+# Multisig Design (§18, §50)
+
+**Status: DESIGNED, NOT CREATED.** No multisig exists on any network.
+
+Six authority-matrix rows assume one. This closes the design half of that gap.
+
+---
+
+## 1. The distinction that decides everything
+
+Owner's answer 2026-08-08: signers would be *"me, the dev"*, with a **separate
+wallet** for the second key.
+
+The separate wallet is a real improvement and worth doing. But it is worth
+being exact about what it buys, because the two things get conflated and only
+one of them can be published:
+
+| | Protects against | Does the separate wallet help? |
+|---|---|---|
+| **Key-security multisig** | one key stolen, one key lost, one machine compromised | **Yes — completely** |
+| **Governance multisig** | one *person* acting unilaterally | **No — not at all** |
+
+If both keys are held by the same person, no arrangement of them prevents that
+person from signing twice. N keys, one human, one decision.
+
+**That is fine.** Key-security is the more likely failure by a wide margin — a
+compromised laptop is a far more probable way to lose a treasury than a founder
+deciding to take it. A 2-of-3 the owner fully controls is a genuine and
+worthwhile upgrade on a single key.
+
+**What is not fine is describing it as the other thing.** §43 forbids
+manufactured decentralisation. "Treasury secured by 2-of-3 multisig" reads to
+almost everyone as *distributed control*. If one person holds every key, the
+honest sentence is:
+
+> "The treasury is held in a 2-of-3 multisig. All three keys are currently
+> controlled by the project owner on separate devices, so this protects against
+> key loss and device compromise — not against the owner."
+
+If that sentence is unacceptable to publish, the fix is a genuinely independent
+signer, not a softer sentence.
+
+## 2. Recommended: 2-of-3
+
+| Key | Held by | Stored on |
+|---|---|---|
+| **A** | owner | hardware wallet, daily-use device |
+| **B** | owner | **separate wallet on separate hardware**, offline, not the serving machine |
+| **C** | the dev *if a different person* — otherwise owner, offsite | third device or a sealed offline backup |
+
+**2-of-3, not 2-of-2.** A 2-of-2 has no recovery: lose either key and the
+treasury is frozen permanently. 2-of-3 survives losing any one key, which is
+the failure this is mostly defending against.
+
+### The one hard rule about the third key
+
+**Key C must not live on the serving machine**, and must not be an existing
+system/automation wallet.
+
+That was the specific problem with *"we could use the system wallets"*: those
+keys already exist, already sit on the machine that runs the bots, and are used
+by automation. Reusing one means an attacker who compromises that machine
+obtains **two signatures at once** — which is precisely the event a multisig
+exists to survive. It converts a 2-of-3 into a 1-of-1 for anyone who gets in.
+
+## 3. Two different multisigs are needed
+
+This is a technical finding, not a preference. Verified against
+`@solana/spl-token`:
+
+### SPL Token native multisig — for token authorities
+
+`createInitializeMultisigInstruction` exists in the **SPL Token program
+itself**. No external program, no upgrade authority, no additional trust.
+
+Verified offline (no funds needed):
+
+```
+program              SPL Token (native)
+account size         355 bytes
+threshold m=2        encodes correctly with 3 signers
+rent-exempt cost     0.00336168 SOL, one-off
+max signers          11
+```
+
+It can hold **mint authority** and **freeze authority** directly, which are the
+two most dangerous token-level powers.
+
+**But it only authorises SPL Token instructions.** It cannot approve a program
+upgrade, manage an LP position, or sign an arbitrary transaction.
+
+### General-purpose multisig — for everything else
+
+Program upgrade authority, LP management and treasury transfers of anything
+that is not a plain SPL transfer need a general-purpose multisig (Squads is the
+usual Solana choice).
+
+**Not verified here** — it is third-party software and would need its own
+review before holding value. Recorded as a decision, not a recommendation.
+
+### Which covers what
+
+| Authority | Multisig type |
+|---|---|
+| Mint authority | SPL native — then **revoked entirely** after genesis |
+| Freeze authority | never set (§21) — no multisig needed |
+| Community treasury | SPL native for token transfers |
+| Tuesday vault funding | SPL native |
+| LP position | general-purpose |
+| Program upgrade | general-purpose — the most powerful row |
+| Registration authority | general-purpose |
+
+## 4. What is proven and what is not
+
+**Proven offline:** a 2-of-3 is expressible, the threshold encodes correctly,
+it is native to SPL Token, and it costs under a cent to create.
+
+**NOT proven: runtime enforcement.** The test that matters — *1 of 3 signers
+attempts to mint and is refused, 2 of 3 succeeds* — requires a funded devnet
+account, and **both devnet faucets were unavailable when attempted**
+(public devnet returned 429, Alchemy devnet 403).
+
+That is an environment limitation, not a design doubt, and it stays listed as
+unproven until it is actually run. It is Phase 4 of `CUNT-TESTNET-PLAN.md`, and
+the exit criterion is unchanged: **a failed M−1 attempt**, executed, not
+reasoned about.
+
+## 5. Sequence
+
+1. Create the three keys on three devices. **Never all on one machine, even
+   temporarily.**
+2. Test recovery from the backup **before** it matters (§59) — a backup that
+   has never been restored is a hope.
+3. Create the multisig **on devnet**, prove M−1 fails and M succeeds.
+4. Create it on mainnet.
+5. **Migrate the treasury designation before funding**, not after.
+6. Publish the arrangement, including who holds what, per §19.
+
+## 6. Open
+
+- **Is "the dev" a different person from the owner?** This decides whether the
+  arrangement can honestly be called distributed. It is not a technical
+  question and cannot be answered by this document.
+- Whether to introduce a genuinely independent third signer, and who.
+- Whether to adopt Squads for the general-purpose role, and reviewing it if so.
+- 2-of-3 now; revisit 3-of-5 if the signer set ever becomes genuinely
+  independent.

@@ -510,7 +510,7 @@
         "id": "multisig_tested",
         "what": "multisig tested",
         "status": "blocked",
-        "note": "Owner 2026-08-08 proposed signers: \"me, the dev\" and possibly the existing system wallets. TWO PROBLEMS RECORDED: if owner and dev are the same person that is a 1-of-1 with extra steps, not a multisig; and system wallets are automation keys that already exist on the serving machine, so reusing them gives an attacker who compromises that machine multiple signatures. §18 needs independent signers on separate hardware."
+        "note": "DESIGNED 2026-08-08 (see CUNT-MULTISIG-DESIGN.md and the multisig block): 2-of-3, SPL native for token authorities, separate hardware per key, no system wallets. Still BLOCKED because runtime enforcement is unproven — the devnet faucets were unavailable. Also open: whether owner and dev are the same person, which decides whether it can honestly be called distributed control."
       },
       {
         "id": "program_tested",
@@ -579,5 +579,52 @@
         "note": "Not given. The sprint stops here (§61 Phase I)."
       }
     ]
+  },
+  "multisig": {
+    "status": "DESIGNED_NOT_CREATED",
+    "threshold": "2-of-3",
+    "$why_not_2of2": "2-of-2 has no recovery — losing either key freezes the treasury permanently. 2-of-3 survives losing any one key, which is the failure this mostly defends against.",
+    "token_authorities": {
+      "mechanism": "SPL Token native multisig",
+      "verified_offline": true,
+      "account_bytes": 355,
+      "rent_sol": 0.00336168,
+      "covers": [
+        "mint authority",
+        "freeze authority",
+        "token transfers"
+      ]
+    },
+    "general_purpose": {
+      "mechanism": "UNDECIDED (Squads is the usual choice)",
+      "verified": false,
+      "covers": [
+        "program upgrade authority",
+        "LP position",
+        "registration authority"
+      ],
+      "$note": "Third-party software; needs its own review before holding value."
+    },
+    "signers": [
+      {
+        "id": "A",
+        "holder": "owner",
+        "storage": "hardware wallet, daily-use device"
+      },
+      {
+        "id": "B",
+        "holder": "owner",
+        "storage": "SEPARATE wallet on separate hardware, offline — owner decision 2026-08-08"
+      },
+      {
+        "id": "C",
+        "holder": "dev if a different person, else owner offsite",
+        "storage": "third device or sealed offline backup"
+      }
+    ],
+    "$hard_rule": "No signer key may live on the serving machine, and no existing system/automation wallet may be reused as a signer. Those keys already sit on the machine that runs the bots, so reusing one hands an attacker who compromises it TWO signatures at once — converting a 2-of-3 into a 1-of-1 for exactly the event a multisig exists to survive.",
+    "$disclosure_requirement": "If all keys are held by one person this is a KEY-SECURITY multisig, not a governance one. It must be published as such: 'all three keys are currently controlled by the project owner on separate devices, so this protects against key loss and device compromise — not against the owner.' Calling it distributed control when one person holds every key is the manufactured decentralisation §43 forbids.",
+    "enforcement_proven": false,
+    "$enforcement_note": "Runtime M-of-N enforcement is NOT yet proven. The test that matters (1-of-3 refused, 2-of-3 accepted) needs a funded devnet account; both faucets were unavailable when attempted 2026-08-08 — public devnet 429, Alchemy devnet 403. Phase 4 of the testnet plan."
   }
 }
