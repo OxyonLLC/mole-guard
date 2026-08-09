@@ -145,14 +145,59 @@ so the gap is visible.
 
 Disclosed per §19. Both are reserved vanity identities; neither holds anything.
 
-| Address | Role | Custody |
-|---|---|---|
-| `WhPApnQQXf33cJsfboHAijwQqSmfhLAudeBm4aNCUNT` | Weekly CUNT (reserved) | single key |
-| `13CrW3Tc2mCxyxYo86qQTcPGUYqrGbYiFF4TpvX3CUNT` | Community CUNT Treasury (reserved) | single key |
+| Address | Role | Custody today | End state |
+|---|---|---|---|
+| `WhPApnQQXf33cJsfboHAijwQqSmfhLAudeBm4aNCUNT` | Weekly CUNT (reserved) | single key | role undecided |
+| `13CrW3Tc2mCxyxYo86qQTcPGUYqrGbYiFF4TpvX3CUNT` | Community CUNT Treasury (reserved) | single key | **token account owned by a 2-of-3** |
 
-Single-key custody of the treasury is a **known MEDIUM finding**, not the
-intended end state. §18 requires migration to multisig or program-enforced
-control before it holds value.
+### How the 800M will actually be held (decided 2026-08-09)
+
+Single-key custody of the treasury was a **MEDIUM finding**. It is now closed in
+design — and how it closed is worth stating, because the obvious route did not
+exist.
+
+**"Migrate it to a multisig later" is unavailable for a vanity address.**
+Migrating means moving the tokens to a *different* address, which throws the
+vanity away. And a ground key can never live on a hardware wallet — it is a
+software keyfile by construction. So the finding could not be closed by holding
+that key more carefully.
+
+**Instead the key is made irrelevant.** The treasury is an SPL **token account
+created at that address** whose `owner` is a 2-of-3 multisig. The vanity keypair
+signs `createAccount` once and can never authorise anything again — exactly like
+a mint keypair after `InitializeMint`.
+
+Verified on a local validator: the vanity key attempting to spend is rejected
+with `Error: owner does not match` (`0x4`); one of three signers is rejected
+with `MissingRequiredSignature`; two of three succeed.
+
+Two consequences that matter for tokenomics specifically:
+
+- **That address can hold `$CUNT` and nothing else.** A token account is
+  mint-specific — no SOL, no other tokens. Anything else the project holds needs
+  a different address.
+- **It is not an ATA.** Senders must use the literal address; anything deriving
+  an associated token account from the multisig computes a different one.
+
+The 2-of-3's three keys exist and are possession-proven. **The multisig account
+itself does not exist yet** — creating it is a §61-gated mainnet action, which
+is why `custody today` above still honestly reads *single key*.
+
+### Burning
+
+There is **no burn address, and no key for one.** Supply is reduced with the SPL
+`burn` instruction, authorised by the multisig, executed directly from the
+treasury — which permanently reduces the mint's total supply and is checkable
+with `getTokenSupply`.
+
+This follows WinLEW's own hard-won distinction (`docs/burn-program.md` §4): a
+burn *wallet* is just a wallet, and tokens sitting in one are **still part of
+total supply**. Burning from the treasury leaves no "is it actually burned?"
+ambiguity to explain later.
+
+**No burn amount, schedule or commitment exists.** This records a mechanism, not
+a plan — any actual burn is a separate decision requiring explicit approval, on
+the same terms WinLEW's burn program already follows.
 
 The official mint (`wen…CUNT` / `Wen…CUNT`) has **not been found**. Its
 manifest address is `null`, and it must stay `null` until a real mint exists —

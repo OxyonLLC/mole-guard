@@ -18,6 +18,11 @@ import { dirname, resolve } from "node:path";
 const repoRoot = resolve(dirname(fileURLToPath(import.meta.url)), "../..");
 const manifest = JSON.parse(readFileSync(resolve(repoRoot, "cunt-project.json"), "utf8"));
 const doc = readFileSync(resolve(repoRoot, "docs/cunt/CUNT-TOKENOMICS.md"), "utf8");
+// Markdown hard-wraps prose and bolds phrases, so a literal match fails on
+// formatting rather than content. This has now bitten several doc tests in this
+// sprint: normalise emphasis and whitespace before matching ANY prose. Raw
+// `doc` is kept for structural checks like table rows.
+const prose = (t) => t.replace(/^[ \t]*>[ \t]?/gm, "").replace(/[*`_]/g, "").replace(/\s+/g, " ");
 
 const { community, team, market_liquidity: market } = manifest.allocations;
 const TOTAL = manifest.supply.total;
@@ -194,4 +199,44 @@ test("the allocation change is recorded, per §55", () => {
     "the protocol_locked -> market_liquidity change must be recorded"
   );
   assert.ok(/what changed|What changed/.test(doc), "the doc must explain the change too");
+});
+
+test("the doc's custody claim tracks the manifest, and never runs ahead of it", () => {
+  // How the 800M is held is a tokenomics fact, not just a security one, so the
+  // doc states it — which means it can drift. It must match the manifest, and
+  // it must never imply the multisig exists when it does not.
+  const c = manifest.vanity_targets.community;
+  assert.equal(c.custody, "MULTISIG_OWNED_TOKEN_ACCOUNT");
+  assert.match(doc, /token account owned by a 2-of-3/i, "the end state must be stated");
+
+  // The two costs must travel with the decision. A token account is
+  // mint-specific and is not an ATA; both change what that address can be used
+  // for, and both are easy to omit because they are inconvenient.
+  assert.match(doc, /mint-specific/i);
+  assert.match(doc, /not an ATA/i);
+
+  // And the honest present tense: the multisig account does not exist, so
+  // custody TODAY is still a single key.
+  if (manifest.multisig.status !== "CREATED") {
+    assert.match(prose(doc), /does not exist yet/i,
+      "while no multisig exists the doc must say so, not describe the end state as current");
+    // Check the treasury's own table ROW rather than guessing at column
+    // adjacency — the header and the value sit on different lines.
+    const row = doc.split("\n").find((l) => l.startsWith("|") && l.includes(manifest.vanity_targets.community.address));
+    assert.ok(row, "the treasury must appear in the project-controlled table");
+    assert.match(row, /single key/i, "its 'custody today' cell must still read single key");
+  }
+});
+
+test("the burn mechanism needs no address and no key", () => {
+  // Recorded here because "we burned it" is a supply claim, and a burn WALLET
+  // does not reduce supply — WinLEW learned that the expensive way.
+  assert.equal(manifest.burn.burn_address_required, false);
+  assert.equal(manifest.burn.keys_required, 0);
+  assert.match(prose(doc), /no burn address, and no key for one/i);
+  assert.match(prose(doc), /still part of total supply/i,
+    "the doc must say why a burn wallet is not a burn");
+
+  // §52: a mechanism must never read as a commitment.
+  assert.match(prose(doc), /No burn amount, schedule or commitment exists/i);
 });
