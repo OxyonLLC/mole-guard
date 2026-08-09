@@ -110,20 +110,52 @@ review before holding value. Recorded as a decision, not a recommendation.
 | Program upgrade | general-purpose — the most powerful row |
 | Registration authority | general-purpose |
 
-## 4. What is proven and what is not
+## 4. Enforcement — PROVEN 2026-08-08
 
-**Proven offline:** a 2-of-3 is expressible, the threshold encodes correctly,
-it is native to SPL Token, and it costs under a cent to create.
+Run, not reasoned about. §60's exit criterion was **a failed M−1 attempt**, and
+that is what this is.
 
-**NOT proven: runtime enforcement.** The test that matters — *1 of 3 signers
-attempts to mint and is refused, 2 of 3 succeeds* — requires a funded devnet
-account, and **both devnet faucets were unavailable when attempted**
-(public devnet returned 429, Alchemy devnet 403).
+**Environment:** a **local validator** (`solana-test-validator` **4.1.1**), not
+devnet. Devnet's faucet returned 429 repeatedly and Alchemy devnet 403. The
+substitution is arguably an improvement: the local validator runs **4.1.1**,
+while devnet runs **4.2.0-rc.0** — a release candidate *ahead* of mainnet's
+**4.1.0**. Throwaway keys, ledger destroyed afterwards.
 
-That is an environment limitation, not a design doubt, and it stays listed as
-unproven until it is actually run. It is Phase 4 of `CUNT-TESTNET-PLAN.md`, and
-the exit criterion is unchanged: **a failed M−1 attempt**, executed, not
-reasoned about.
+| # | Test | Result |
+|---|---|---|
+| 1 | Create 2-of-3 | `m=2`, `n=3`, initialized |
+| 2 | Mint authority = the multisig | ✓, freeze authority `None` at creation (§21) |
+| 3 | **ONE of three signers mints** | **REJECTED**, supply stayed 0 |
+| 4 | **TWO of three (A+B) mints** | **ACCEPTED**, supply 1 |
+| 5 | **A different pair (B+C) mints** | **ACCEPTED**, supply 2 |
+| 6 | Revoke mint authority, then mint | **REJECTED** |
+
+### Why it was rejected matters as much as that it was
+
+A generic "simulation failed" proves nothing — it could be a fee, a blockhash,
+a malformed account. The program logs were read:
+
+```
+Program TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA invoke [1]
+Program log: Error: MissingRequiredSignature
+Program ...failed: missing required signature for instruction
+```
+
+That is the **SPL Token program itself** refusing for the **correct reason**.
+
+Test 5 matters independently: it shows *any* two signers work, not just the
+first two. A design where only one specific pair functions would have passed
+test 4 and still been broken.
+
+Test 6 was not planned and proves a second gate item: **mint authority
+revocation actually works**, and minting is impossible afterwards.
+
+### What this does NOT prove
+
+**Our multisig does not exist.** Three real keys on three devices have not been
+created on any network. This proves the *mechanism* enforces — not that we have
+configured one. The gate item is `partial`, not `done`, for exactly that
+reason.
 
 ## 5. Sequence
 

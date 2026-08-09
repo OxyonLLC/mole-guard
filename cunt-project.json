@@ -492,7 +492,7 @@
         "id": "mint_authority",
         "what": "mint authority policy finalized",
         "status": "todo",
-        "note": "Policy REVOKE_AFTER_GENESIS recorded; decided=false."
+        "note": "Policy REVOKE_AFTER_GENESIS recorded; decided=false. Revocation mechanism proven on a local validator 2026-08-08: after setAuthority(MintTokens, null), minting was rejected."
       },
       {
         "id": "freeze_authority",
@@ -509,8 +509,8 @@
       {
         "id": "multisig_tested",
         "what": "multisig tested",
-        "status": "blocked",
-        "note": "DESIGNED 2026-08-08 (see CUNT-MULTISIG-DESIGN.md and the multisig block): 2-of-3, SPL native for token authorities, separate hardware per key, no system wallets. Still BLOCKED because runtime enforcement is unproven — the devnet faucets were unavailable. SETTLED: owner holds all three keys (\"its just me, no dev\"), so this is key-security only and must be disclosed as such."
+        "status": "partial",
+        "note": "MECHANISM PROVEN 2026-08-08 on a local validator: 1-of-3 rejected with MissingRequiredSignature, 2-of-3 accepted, either pair works, revocation kills minting. Still PARTIAL because our own multisig does not exist on any network — three real keys on three devices have not been created. Design in CUNT-MULTISIG-DESIGN.md; control model is KEY_SECURITY_ONLY (owner holds all three)."
       },
       {
         "id": "program_tested",
@@ -624,11 +624,12 @@
     ],
     "$hard_rule": "No signer key may live on the serving machine, and no existing system/automation wallet may be reused as a signer. Those keys already sit on the machine that runs the bots, so reusing one hands an attacker who compromises it TWO signatures at once — converting a 2-of-3 into a 1-of-1 for exactly the event a multisig exists to survive.",
     "$disclosure_requirement": "If all keys are held by one person this is a KEY-SECURITY multisig, not a governance one. It must be published as such: 'all three keys are currently controlled by the project owner on separate devices, so this protects against key loss and device compromise — not against the owner.' Calling it distributed control when one person holds every key is the manufactured decentralisation §43 forbids.",
-    "enforcement_proven": false,
-    "$enforcement_note": "Runtime M-of-N enforcement is NOT yet proven. The test that matters (1-of-3 refused, 2-of-3 accepted) needs a funded devnet account; both faucets were unavailable when attempted 2026-08-08 — public devnet 429, Alchemy devnet 403. Phase 4 of the testnet plan.",
+    "enforcement_proven": true,
+    "$enforcement_note": "PROVEN 2026-08-08 on a LOCAL VALIDATOR (solana-test-validator 4.1.1 — closer to mainnet 4.1.0 than devnet, which runs 4.2.0-rc.0). Devnet was not used: its faucet returned 429 repeatedly and Alchemy devnet 403. Demonstrated: (1) 2-of-3 created, m=2 n=3 initialized; (2) mint authority set to the multisig, freeze authority None at creation; (3) ONE of three signers REJECTED by the SPL Token program with Error: MissingRequiredSignature — the correct reason, read from the program logs rather than inferred from a generic failure; (4) TWO of three accepted; (5) a DIFFERENT pair (B+C) also accepted, so any 2 work rather than only the first; (6) mint authority revoked, after which minting was rejected. WHAT IS NOT PROVEN: our actual multisig with real keys does not exist on any network. This proves the MECHANISM enforces, not that we have configured one.",
     "control_model": "KEY_SECURITY_ONLY",
     "$control_model_note": "SETTLED 2026-08-08 — owner: \"its just me, no dev\". All three keys are held by one person, so this is a key-security multisig and NOT a governance one. It protects against key loss, key theft and device compromise. It does not protect against the owner, and must never be published as distributed control (§43).",
     "independent_signers": 0,
-    "$independent_note": "Zero. If an independent signer is ever added, control_model may change to distributed and the disclosure sentence must be rewritten — not before."
+    "$independent_note": "Zero. If an independent signer is ever added, control_model may change to distributed and the disclosure sentence must be rewritten — not before.",
+    "$proof_environment": "local validator (solana-test-validator 4.1.1), throwaway keys, ledger destroyed after"
   }
 }

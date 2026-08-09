@@ -56,7 +56,7 @@ Everything **WinLEW** is production, and always was.
 
 ## 2. The gate
 
-**5 done · 2 partial · 14 todo · 4 blocked**
+**5 done · 3 partial · 14 todo · 3 blocked**
 
 ### ✅ Done (5)
 
@@ -68,12 +68,13 @@ Everything **WinLEW** is production, and always was.
 | all project wallets labeled | both reserved identities disclosed |
 | no secret leakage | scanner in CI every push; keys on ext4 outside the repo; verified by planting one |
 
-### ◐ Partial (2)
+### ◐ Partial (3)
 
 | Item | State |
 |---|---|
-| release controller tested | simulated off-chain; not implemented |
-| security audit complete | internal model done, two HIGHs closed — **this is not an audit** (§38) |
+| multisig tested | MECHANISM PROVEN 2026-08-08 on a local validator: 1-of-3 rejected with MissingRequiredSignature, 2-of-3 accepted, either pair works, revocation kills minting. Still PARTIAL because our own multisig does not exist on any network — three real keys on three devices have not been created. Design in CUNT-MULTISIG-DESIGN.md; control model is KEY_SECURITY_ONLY (owner holds all three). |
+| release controller tested | Simulated off-chain; not implemented. |
+| security audit complete | Internal model done, 2 HIGHs closed. NOT an audit (§38). |
 
 ### ☐ To do (14)
 
@@ -94,14 +95,13 @@ Everything **WinLEW** is production, and always was.
 | deployment runbook reviewed | No mainnet runbook written — deliberately. |
 | final human approval received | Not given. The sprint stops here (§61 Phase I). |
 
-### ⛔ Blocked (4)
+### ⛔ Blocked (3)
 
 | Item | Blocked by |
 |---|---|
-| `wen…CUNT` role finalized | key not found — 4.8 years CPU, days on GPU |
-| initial SOL liquidity finalized | **no SOL figure exists**, and it gates the opening price |
-| multisig tested | **the multisig does not exist**, and signers are not identified |
-| Tuesday program tested | **no program exists** |
+| wen…CUNT role finalized | Not found. 4.8y CPU / days on GPU. Either case accepted. |
+| initial SOL liquidity finalized | Owner 2026-08-08: not going live for a few months; SOL figure unknown at this time. Remains the gate on the opening price. |
+| Tuesday program tested | No program. Spec + 32-test reference model only. |
 
 ## 3. The four decisions that unblock the most
 

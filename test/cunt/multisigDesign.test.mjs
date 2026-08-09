@@ -66,15 +66,32 @@ test("the key-security vs governance distinction is recorded, not blurred", () =
   assert.match(doc, /key-security multisig/i);
 });
 
-test("enforcement is not claimed until it has been run", () => {
-  // Offline construction proves the shape, not the behaviour. The test that
-  // matters is 1-of-3 refused / 2-of-3 accepted, and it needs a funded devnet
-  // account. Marking this true without running it would be the exact failure
-  // the mainnet gate exists to prevent.
-  assert.equal(ms.enforcement_proven, false, "runtime enforcement has not been demonstrated");
-  assert.match(ms.$enforcement_note, /faucet|429|403/i, "record WHY it is unproven, not just that it is");
+test("enforcement claims are backed by a recorded proof", () => {
+  // This originally asserted enforcement_proven === false, and it FAILED the
+  // moment the proof was actually run — which is the test working, not
+  // breaking. What matters is not the value but that the value and its
+  // evidence agree, and that proving the MECHANISM is never mistaken for
+  // having configured our own multisig.
+  if (ms.enforcement_proven) {
+    assert.match(
+      ms.$enforcement_note,
+      /MissingRequiredSignature/,
+      "a proof must record WHY the M-1 attempt was rejected — a generic failure proves nothing"
+    );
+    assert.match(ms.$enforcement_note, /WHAT IS NOT PROVEN/i, "it must state the limits of the proof");
+    assert.ok(ms.$proof_environment, "record where it was proven — local validator and devnet are not the same claim");
+  } else {
+    assert.match(ms.$enforcement_note, /faucet|429|403|not yet/i, "record WHY it is unproven, not just that it is");
+  }
+
+  // Either way, the gate item cannot be done while our own multisig does not
+  // exist on any network. Proving SPL Token enforces is not the same as having
+  // three real keys on three devices.
   const gate = manifest.mainnet_gate.items.find((i) => i.id === "multisig_tested");
-  assert.notEqual(gate.status, "done", "the gate item cannot be done while enforcement is unproven");
+  assert.notEqual(gate.status, "done", "no multisig has been created with real keys");
+  if (ms.enforcement_proven) {
+    assert.equal(gate.status, "partial", "mechanism proven but not configured — that is 'partial'");
+  }
 });
 
 test("token authorities and general-purpose needs are kept separate", () => {
