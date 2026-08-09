@@ -16,7 +16,10 @@ import { Keypair } from "@solana/web3.js";
 
 const repoRoot = resolve(dirname(fileURLToPath(import.meta.url)), "../..");
 const manifest = JSON.parse(readFileSync(resolve(repoRoot, "cunt-project.json"), "utf8"));
-const prose = (t) => t.replace(/[*`_]/g, "").replace(/\s+/g, " ");
+// Strip blockquote markers BEFORE collapsing whitespace: a hard-wrapped `>`
+// quote otherwise leaves a stray "> " in the middle of a sentence, and the
+// match fails on formatting rather than content.
+const prose = (t) => t.replace(/^[ \t]*>[ \t]?/gm, "").replace(/[*`_]/g, "").replace(/\s+/g, " ");
 const doc = prose(readFileSync(resolve(repoRoot, "docs/cunt/CUNT-MULTISIG-DESIGN.md"), "utf8"));
 const ms = manifest.multisig;
 
@@ -92,6 +95,80 @@ test("enforcement claims are backed by a recorded proof", () => {
   if (ms.enforcement_proven) {
     assert.equal(gate.status, "partial", "mechanism proven but not configured — that is 'partial'");
   }
+});
+
+test("the key count stays derived from the authority matrix, not from intuition", () => {
+  // The instinct is one wallet per role, which would be 18. PDAs and revocation
+  // delete most of the list; if this number ever drifts upward, something has
+  // been added that should have been a PDA or revoked.
+  const inv = ms.key_inventory;
+  assert.equal(inv.secrets_held_forever, 4);
+  assert.equal(inv.secrets.length, 4);
+  assert.equal(inv.discarded_after_initialization.length, 3);
+
+  const rows = manifest.authority_matrix.rows || manifest.authority_matrix;
+  const futures = rows.map((r) => r.future);
+  assert.equal(futures.filter((f) => f === "NOBODY").length, 4);
+  assert.equal(futures.filter((f) => f === "PROGRAM_PDA").length, 4);
+  // Every MULTISIG row is served by the SAME 2-of-3 — that is why 7 rows cost 3 keys.
+  assert.ok(futures.filter((f) => f === "MULTISIG").length >= 7);
+  assert.match(inv.$same_signers_both_multisigs, /3 phrases, not 6/i);
+});
+
+test("the one-seed shortcut is written down as forbidden", () => {
+  // Deriving 3 signers from 1 phrase at different paths produces addresses that
+  // look unrelated on-chain. That is what makes it feel safe, and it is a 1-of-1.
+  assert.match(ms.key_inventory.$one_seed_warning, /NEVER derive/i);
+  assert.match(ms.key_inventory.$one_seed_warning, /single seed phrase/i);
+  assert.match(ms.key_inventory.$generation_rule, /generated ON the device/i);
+  assert.match(ms.key_inventory.$winlew_keys_excluded, /No WinLEW key/i);
+});
+
+test("the vanity suffix is recorded as a mnemonic, never as authentication", () => {
+  // 58^4 = 11,316,496 keys ≈ 45 seconds. Publishing "ends in CUNT = official"
+  // would build a phishing kit and price it at under a minute.
+  const n = manifest.naming;
+  assert.match(n.$vanity_is_not_authentication, /44\.7 seconds|45 seconds/);
+  assert.match(n.$vanity_is_not_authentication, /phishing kit/i);
+  assert.match(n.$vanity_is_not_authentication, /mnemonic/i);
+  // A domain is weaker than an address, not stronger — it can be re-pointed.
+  assert.match(n.$mutability_caveat, /re-pointed|repointed/i);
+  assert.match(n.$rule, /Domains are LABELS, not wallets/i);
+  assert.match(n.$multisig_is_not_a_wallet, /NO private key/i);
+});
+
+test("the burn needs no address and no key", () => {
+  assert.equal(manifest.burn.burn_address_required, false);
+  assert.equal(manifest.burn.keys_required, 0);
+  assert.match(manifest.burn.mechanism, /spl_token::burn/);
+  assert.match(manifest.burn.$why_no_burn_wallet, /still part of total supply/i);
+  // Recording a mechanism must never read as a scheduled commitment (§52).
+  assert.match(manifest.burn.$not_yet_scheduled, /No burn amount, schedule or commitment exists/i);
+});
+
+test("the community vanity address is custodied so its key stops mattering", () => {
+  const c = manifest.vanity_targets.community;
+  assert.equal(c.custody, "MULTISIG_OWNED_TOKEN_ACCOUNT");
+  assert.notEqual(c.custody, "SINGLE_KEY", "single-key custody of a ground vanity key was the MEDIUM finding");
+  assert.equal(c.role_finalized, true);
+  // The finding is closed by evidence, not by assertion.
+  assert.match(c.$custody_resolution, /owner does not match/, "record WHY the vanity key cannot spend");
+  assert.match(c.$custody_resolution, /MissingRequiredSignature/);
+  // And the tradeoffs must survive alongside the decision.
+  assert.ok(c.$caveats.some((x) => /MINT-SPECIFIC/i.test(x)), "a token account holds one mint only");
+  assert.ok(c.$caveats.some((x) => /NOT an ATA/i.test(x)));
+});
+
+test("the ceremony runbook forbids generating the keys anywhere but the devices", () => {
+  const ceremony = prose(readFileSync(resolve(repoRoot, "docs/cunt/CUNT-KEY-CEREMONY.md"), "utf8"));
+  assert.match(ceremony, /Never all on one machine, even temporarily/i);
+  assert.match(ceremony, /nobody generates these for you/i);
+  assert.match(ceremony, /blast radius, not a room/i);
+  // The asymmetry that makes the matrix worth running at all.
+  assert.match(ceremony, /Every backup you add makes loss less likely and theft more likely/i);
+  assert.match(ceremony, /A backup that has never been restored is a hope/i);
+  // And it must not read as permission to go to mainnet.
+  assert.match(ceremony, /remain behind the §61 approval gate/i);
 });
 
 test("token authorities and general-purpose needs are kept separate", () => {

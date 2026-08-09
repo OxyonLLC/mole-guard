@@ -104,7 +104,7 @@ review before holding value. Recorded as a decision, not a recommendation.
 |---|---|
 | Mint authority | SPL native — then **revoked entirely** after genesis |
 | Freeze authority | never set (§21) — no multisig needed |
-| Community treasury | SPL native for token transfers |
+| Community treasury | SPL native — a **token account at `13Cr…CUNT` owned by the multisig** (§4a) |
 | Tuesday vault funding | SPL native |
 | LP position | general-purpose |
 | Program upgrade | general-purpose — the most powerful row |
@@ -157,16 +157,58 @@ created on any network. This proves the *mechanism* enforces — not that we hav
 configured one. The gate item is `partial`, not `done`, for exactly that
 reason.
 
+## 4a. The treasury keeps its vanity address — PROVEN 2026-08-08
+
+`13Cr…CUNT` was recorded as `custody: SINGLE_KEY`, a MEDIUM finding. The
+obvious fix — "migrate it to a multisig later" — **is not available**: migrating
+means moving funds to a *different* address, which discards the vanity.
+
+The real fix is to create an SPL **token account at that address** whose `owner`
+field is the 2-of-3. The vanity keypair signs `SystemProgram.createAccount`
+once and is then inert, exactly like a mint keypair.
+
+Run on a local validator, logs read rather than inferred:
+
+| # | Test | Result |
+|---|---|---|
+| 1 | Token account created **at** the vanity address | ✓ not an ATA |
+| 2 | Owner is the 2-of-3 multisig | ✓ |
+| 3 | **The vanity key tries to spend** | **REJECTED** — `Error: owner does not match` (`0x4`) |
+| 4 | One of three signers spends | **REJECTED** — `MissingRequiredSignature` |
+| 5 | A different pair (B+C) spends | **ACCEPTED** |
+
+This **closes** the finding rather than mitigating it: the key stops mattering
+instead of being better guarded.
+
+Two caveats that must travel with the decision:
+
+- A token account is **mint-specific**. This address holds `$CUNT` and nothing
+  else — no SOL, no other tokens. A general wallet here would mean keeping the
+  key forever, which reopens the finding.
+- It is **not an ATA**. Senders must use this literal address; anything
+  deriving an ATA from the multisig computes a different one.
+
 ## 5. Sequence
 
-1. Create the three keys on three devices. **Never all on one machine, even
-   temporarily.**
-2. Test recovery from the backup **before** it matters (§59) — a backup that
-   has never been restored is a hope.
-3. Create the multisig **on devnet**, prove M−1 fails and M succeeds.
-4. Create it on mainnet.
-5. **Migrate the treasury designation before funding**, not after.
-6. Publish the arrangement, including who holds what, per §19.
+The full procedure is **`CUNT-KEY-CEREMONY.md`**, with `npm run
+cunt:multisig-verify` checking each step. In outline:
+
+1. Create the three keys **on three devices**. Never all on one machine, even
+   temporarily — and never all from one seed phrase at different derivation
+   paths, which looks unrelated on-chain and is a 1-of-1.
+2. `check` the three public keys: off-curve (a PDA silently makes this a
+   2-of-2), near-duplicates, and reuse of any WinLEW address.
+3. `possession` — prove each device can actually sign. An address written down
+   is not a key you can use.
+4. `plan` — measure loss **and** compromise separately. Two keys in one place
+   fails both.
+5. Test recovery from the backup **before** it matters (§59).
+6. Create the multisig, then the treasury token account at `13Cr…CUNT`.
+7. **Migrate the treasury designation before funding**, not after.
+8. Publish the arrangement, including who holds what, per §19.
+
+Steps 6–8 are mainnet actions and stay behind the §61 gate. Steps 1–5 sign
+nothing on-chain and can be done at any time.
 
 ## 6. Settled: this is key-security only
 

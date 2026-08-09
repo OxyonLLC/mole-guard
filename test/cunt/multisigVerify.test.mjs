@@ -1,0 +1,189 @@
+// Signer-set verification (§18, §50). The checks here exist because each one
+// fails SILENTLY in production — you find out the day you try to spend.
+import test from "node:test";
+import assert from "node:assert/strict";
+import { execFileSync } from "node:child_process";
+import { readFileSync } from "node:fs";
+import { fileURLToPath } from "node:url";
+import { dirname, resolve } from "node:path";
+import { Keypair, PublicKey } from "@solana/web3.js";
+import bs58 from "bs58";
+import nacl from "tweetnacl";
+import {
+  inspectAddress, verifySignerSet, lossMatrix, proofChallenge, verifyPossession,
+  editDistance, suspectedSharedSite, RESERVED_ADDRESSES,
+} from "../../src/cunt/multisigVerify.js";
+
+const repoRoot = resolve(dirname(fileURLToPath(import.meta.url)), "../..");
+const manifest = JSON.parse(readFileSync(resolve(repoRoot, "cunt-project.json"), "utf8"));
+const codes = (r) => r.issues.map((i) => i.code);
+
+test("an off-curve address is caught — it is a PDA that can never sign", () => {
+  // THE silent one. A PDA has no private key. Put one in a 2-of-3 and you have
+  // not made a weaker 2-of-3, you have made a 2-of-2 with no recovery.
+  const [pda] = PublicKey.findProgramAddressSync([Buffer.from("seed")], new PublicKey("TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA"));
+  const r = inspectAddress(pda.toBase58());
+  assert.equal(r.onCurve, false);
+  assert.ok(codes(r).includes("OFF_CURVE"));
+  assert.equal(r.valid, false);
+  assert.match(r.issues.find((i) => i.code === "OFF_CURVE").message, /2-of-2 with no recovery/);
+
+  // and a real keypair passes
+  assert.equal(inspectAddress(Keypair.generate().publicKey.toBase58()).valid, true);
+});
+
+test("mangled pastes are rejected before they reach a transaction", () => {
+  const good = Keypair.generate().publicKey.toBase58();
+  assert.ok(codes(inspectAddress("")).includes("EMPTY"));
+  assert.ok(codes(inspectAddress("0OIl-not-base58")).includes("NOT_BASE58"));
+  assert.ok(codes(inspectAddress(good.slice(0, 20))).includes("WRONG_LENGTH"), "a truncated paste must not pass");
+});
+
+test("the banked leading-zero address survives a base58 round-trip", () => {
+  // 13Cr...CUNT begins with '1', which is a literal 0x00 byte. Any base58
+  // implementation that routes through a BigInt drops it and produces a
+  // DIFFERENT 43-char address. This asserts ours does not.
+  const addr = manifest.vanity_targets.community.address;
+  const r = inspectAddress(addr);
+  assert.equal(r.bytes, 32);
+  assert.equal(bs58.decode(addr)[0], 0, "a leading '1' must decode to a zero byte");
+  assert.equal(bs58.encode(bs58.decode(addr)), addr, "round-trip must be lossless");
+  assert.ok(!codes(r).includes("ROUNDTRIP"));
+});
+
+test("program addresses and the incinerator are never valid signers", () => {
+  for (const [address, label] of RESERVED_ADDRESSES) {
+    const r = inspectAddress(address);
+    assert.ok(codes(r).includes("RESERVED") || codes(r).includes("OFF_CURVE"), `${label} must be rejected`);
+    assert.equal(r.valid, false);
+  }
+});
+
+test("a ground vanity address warns — it cannot live on a hardware wallet", () => {
+  const r = inspectAddress(manifest.vanity_targets.weekly.address);
+  assert.ok(codes(r).includes("VANITY"));
+  assert.match(r.issues.find((i) => i.code === "VANITY").message, /hardware wallet/i);
+});
+
+test("m-of-m is rejected: no recovery is worse than the theft it prevents", () => {
+  const two = [Keypair.generate().publicKey.toBase58(), Keypair.generate().publicKey.toBase58()];
+  const { findings } = verifySignerSet(two, { m: 2 });
+  const f = findings.find((x) => x.code === "NO_RECOVERY");
+  assert.ok(f, "2-of-2 must be rejected");
+  assert.match(f.message, /frozen permanently/i);
+
+  const three = [...two, Keypair.generate().publicKey.toBase58()];
+  assert.deepEqual(verifySignerSet(three, { m: 2 }).findings, [], "a clean 2-of-3 has no findings");
+});
+
+test("a one-character typo is caught, not accepted as a third key", () => {
+  // Base58 drops 0/O/I/l to prevent confusion, and people still transpose.
+  // Two addresses differing by one char are one address and a mistake.
+  const a = Keypair.generate().publicKey.toBase58();
+  const typo = a.slice(0, -1) + (a.at(-1) === "a" ? "b" : "a");
+  assert.equal(editDistance(a, typo), 1);
+  const { findings } = verifySignerSet([a, typo, Keypair.generate().publicKey.toBase58()], { m: 2 });
+  assert.ok(findings.some((f) => f.code === "NEAR_DUPLICATE"));
+
+  const dup = [a, a, Keypair.generate().publicKey.toBase58()];
+  assert.ok(verifySignerSet(dup, { m: 2 }).findings.some((f) => f.code === "DUPLICATE"));
+});
+
+test("proof-of-possession verifies the real key and rejects any other", () => {
+  // Skipping this is how a ceremony ends holding a key nobody can use.
+  const kp = Keypair.generate();
+  const address = kp.publicKey.toBase58();
+  const nonce = "0123456789abcdef";
+  const message = proofChallenge({ address, nonce });
+  const sign = (k, m) => bs58.encode(nacl.sign.detached(new TextEncoder().encode(m), k.secretKey));
+
+  assert.equal(verifyPossession({ address, message, signature: sign(kp, message) }).ok, true);
+  assert.equal(verifyPossession({ address, message, signature: sign(Keypair.generate(), message) }).ok, false);
+
+  // The nonce binds the signature to THIS ceremony — an old one cannot be replayed.
+  const other = proofChallenge({ address, nonce: "ffffffffffffffff" });
+  assert.equal(verifyPossession({ address, message: other, signature: sign(kp, message) }).ok, false);
+  assert.equal(verifyPossession({ address, message, signature: "not-base58-0OIl" }).ok, false);
+  assert.match(verifyPossession({ address, message, signature: bs58.encode(Buffer.alloc(10)) }).reason, /64/);
+});
+
+test("loss and compromise are different questions and need different arithmetic", () => {
+  // A backup makes loss LESS likely (both copies must go) and theft MORE likely
+  // (either copy will do). Computing only one of them is the common mistake.
+  const signers = [
+    { id: "A", device: "ledger", location: "house", backup_location: "vault" },
+    { id: "B", device: "trezor", location: "office" },
+    { id: "C", device: "steel", location: "vault" },
+  ];
+  const { scenarios } = lossMatrix(signers, 2);
+  const vault = scenarios.find((s) => s.scenario.includes("vault"));
+
+  // A's device is elsewhere, so a vault fire does NOT destroy A -- only C.
+  assert.deepEqual(vault.lost, ["C"], "loss requires BOTH copies gone");
+  // But a vault breach exposes A's backup AND C -- that is the threshold.
+  assert.deepEqual(vault.exposed, ["A", "C"], "compromise requires EITHER copy");
+  assert.equal(vault.can_still_sign, true);
+  assert.equal(vault.attacker_has_threshold, true, "two exposed keys meet a threshold of 2");
+  assert.equal(vault.fatal, true, "survivable loss plus sufficient exposure is still fatal");
+});
+
+test("two keys in one place makes a 2-of-3 a 1-of-1 against that place", () => {
+  const bad = [
+    { id: "A", device: "ledger", location: "home" },
+    { id: "B", device: "trezor", location: "home" },
+    { id: "C", device: "steel", location: "vault" },
+  ];
+  const { measurements } = lossMatrix(bad, 2);
+  assert.equal(measurements.max_keys_at_one_location, 2);
+  assert.ok(measurements.single_points_of_failure.length > 0);
+  assert.equal(measurements.effective_threshold_against_worst_case, 1);
+
+  const good = [
+    { id: "A", device: "ledger", location: "house" },
+    { id: "B", device: "trezor", location: "office" },
+    { id: "C", device: "steel", location: "vault" },
+  ];
+  const m2 = lossMatrix(good, 2).measurements;
+  assert.deepEqual(m2.single_points_of_failure, []);
+  assert.equal(m2.max_keys_at_one_location, 1);
+  assert.equal(m2.redundancy, 1);
+  assert.equal(m2.losses_until_frozen, 2);
+});
+
+test("locations in one building are flagged as one blast radius", () => {
+  // The matrix trusts the names. "home-office" and "home-safe" read as two
+  // places and burn in one fire.
+  const shared = suspectedSharedSite(["home-office", "home-safe", "bank-vault"]);
+  assert.equal(shared.length, 1);
+  assert.equal(shared[0].site, "home");
+  assert.deepEqual(suspectedSharedSite(["house", "office", "bank-vault"]), []);
+});
+
+test("no signer public key is ever committed to the repository", () => {
+  const grep = (needle) => {
+    try {
+      return execFileSync("git", ["grep", "-l", "--", needle], { cwd: repoRoot, encoding: "utf8" }).split("\n").filter(Boolean);
+    } catch { return []; }
+  };
+
+  // First prove the DETECTION works, so this cannot pass by being vacuous while
+  // the signer list is empty. A known-present address must be found.
+  assert.ok(grep(manifest.vanity_targets.community.address).length > 0, "the search itself must work");
+  assert.deepEqual(grep(Keypair.generate().publicKey.toBase58()), [], "a random address must not match");
+
+  // Then apply it to whatever signers are declared.
+  for (const s of manifest.multisig.signers) {
+    if (!s.address) continue;
+    assert.deepEqual(grep(s.address), [], `signer ${s.id}'s address is committed to the repo`);
+  }
+});
+
+test("the verifier is wired up and cannot sign, send or create anything", () => {
+  const pkg = JSON.parse(readFileSync(resolve(repoRoot, "package.json"), "utf8"));
+  assert.equal(pkg.scripts["cunt:multisig-verify"], "node src/scripts/cunt-multisig-verify.js");
+
+  const src = readFileSync(resolve(repoRoot, "src/scripts/cunt-multisig-verify.js"), "utf8");
+  for (const forbidden of ["sendTransaction", "sendAndConfirm", "createMultisig", "Keypair.generate", "secretKey", "fromSecretKey"]) {
+    assert.ok(!src.includes(forbidden), `the verifier must not reference ${forbidden} — it is read-only by design`);
+  }
+});

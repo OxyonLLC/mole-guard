@@ -65,17 +65,19 @@ Everything below was checked, not assumed:
 
 ## 5. What was created
 
-**15 documents** — master audit, tokenomics, authority matrix, weekly protocol,
+**16 documents** — master audit, tokenomics, authority matrix, weekly protocol,
 proof of tuesday, simulators, security model, dependency review, vanity grinder
 audit, vanity service threat model, liquidity policy, testnet plan, mainnet gate,
-brand identity, multisig design.
+brand identity, multisig design, key ceremony.
 
-**6 modules** — `epoch.js` (reference protocol), `proofOfTuesday.js`,
-`liquiditySim.js`, `releaseSim.js`, `vanityEstimate.js`, plus the bot scaffold.
+**7 modules** — `epoch.js` (reference protocol), `proofOfTuesday.js`,
+`liquiditySim.js`, `releaseSim.js`, `vanityEstimate.js`, `multisigVerify.js`,
+plus the bot scaffold.
 
-**4 tools** — `scan-secrets`, `audit-gate`, `verify-imports`, `vanity`.
+**5 tools** — `scan-secrets`, `audit-gate`, `verify-imports`, `vanity`,
+`cunt:multisig-verify`.
 
-**150 tests** across the CUNT and CI areas; 1004 in the full suite.
+**169 tests** across the CUNT and CI areas; 1023 in the full suite.
 
 `cunt-project.json` is the §48 manifest and the single source of truth — every
 document is checked against it by test.

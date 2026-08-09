@@ -145,10 +145,29 @@
       "pattern": "...CUNT",
       "address": "13CrW3Tc2mCxyxYo86qQTcPGUYqrGbYiFF4TpvX3CUNT",
       "status": "RESERVED",
-      "role_finalized": false,
-      "custody": "SINGLE_KEY",
-      "$note": "§18: long-term custody must migrate to multisig or program-enforced control. Single-key custody is a known MEDIUM finding, not the end state."
+      "role_finalized": true,
+      "role": "community treasury — an SPL TOKEN ACCOUNT at this address whose owner field is the 2-of-3 multisig",
+      "custody": "MULTISIG_OWNED_TOKEN_ACCOUNT",
+      "$custody_resolution": "DECIDED 2026-08-08, and it CLOSES the former MEDIUM finding rather than mitigating it. Previously SINGLE_KEY: a ground vanity key that holds value must be kept secret forever, can never live on a hardware wallet, and cannot 'migrate to a multisig' — migrating means moving funds to a DIFFERENT address, which discards the vanity. Instead the token account is created AT this address with owner = the multisig. The vanity keypair signs SystemProgram.createAccount once and is then inert, exactly like a mint keypair. PROVEN on a local validator 2026-08-08: the vanity key attempting to spend was rejected by the SPL Token program with 'Error: owner does not match' (custom program error 0x4), 1-of-3 was rejected with MissingRequiredSignature, and 2-of-3 (B+C) succeeded.",
+      "$caveats": [
+        "A token account is MINT-SPECIFIC: this address can hold $CUNT and nothing else — no SOL, no other tokens. A general-purpose wallet here would require keeping the key forever, which reopens the finding.",
+        "It is NOT an ATA. Senders must use this literal address; anything deriving an ATA from the multisig computes a different one. Integrations must hardcode it.",
+        "The address begins with '1', i.e. a literal 0x00 leading byte. Any base58 implementation routing through a BigInt drops it and yields a DIFFERENT 43-char address. Round-trip verified; a test pins it."
+      ]
     }
+  },
+  "naming": {
+    "$rule": "Domains are LABELS, not wallets. Point a new .sol subdomain at a NEW $CUNT address to get the WinLEW association for free. Never reuse the wallet an existing WinLEW domain resolves to — burn.winlew.sol is EX5nxVKgRKaJVZLfDUinXie6HQ5GPhKwkZ419pRGaZ74, a live wallet with 27 signatures of WinLEW history, and diglew.sol is a live WinLEW identity.",
+    "$mutability_caveat": "A .sol domain can be re-pointed or transferred; an address cannot. Compromise the domain owner and everything sent 'to burn.winlew.sol' goes to the attacker. So the ADDRESS is the canonical record and the domain is a convenience alias — never the reverse. This makes a domain a weaker identity claim than a vanity address, not a stronger one.",
+    "$vanity_is_not_authentication": "A bare ...CUNT suffix costs 44.7 seconds expected at 253,000 keys/sec (58^4 = 11,316,496 keys). Anyone can mint a matching address before their coffee cools. Publishing 'ends in CUNT = official' therefore builds a phishing kit and prices it at under a minute. The vanity suffix is a MNEMONIC; the short, closed, published address list is the credential. Two vanity addresses is the ceiling, and both are already banked.",
+    "$multisig_is_not_a_wallet": "An SPL multisig account has NO private key — it is a 355-byte account owned by the Token program listing signer pubkeys and a threshold. A wallet cannot 'become' one. A domain may point AT the multisig account; that is all."
+  },
+  "burn": {
+    "mechanism": "spl_token::burn instruction, authorized by the 2-of-3 multisig, executed directly from the community treasury",
+    "burn_address_required": false,
+    "keys_required": 0,
+    "$why_no_burn_wallet": "docs/burn-program.md §4, on WinLEW: 'A burn wallet, by itself, is just a wallet — tokens sitting in it are still part of total supply.' The `burn` instruction permanently reduces the mint's supply and is verifiable via getTokenSupply. Burning straight from the multisig-owned treasury needs no extra address, no extra key, and leaves no 'is it actually burned?' ambiguity to explain later. SPL `burn` accepts a multisig authority.",
+    "$not_yet_scheduled": "No burn amount, schedule or commitment exists. This records the MECHANISM only. Any actual burn is a separate decision requiring explicit approval, per the same rule WinLEW's burn program follows."
   },
   "authorities": {
     "mint_authority": {
@@ -609,19 +628,59 @@
       {
         "id": "A",
         "holder": "owner",
-        "storage": "hardware wallet, daily-use device"
+        "storage": "hardware wallet, daily-use device",
+        "address": null,
+        "device": null,
+        "location": null,
+        "backup_location": null,
+        "online": null,
+        "possession_proven": false
       },
       {
         "id": "B",
         "holder": "owner",
-        "storage": "SEPARATE wallet on separate hardware, offline — owner decision 2026-08-08"
+        "storage": "SEPARATE wallet on separate hardware, offline — owner decision 2026-08-08",
+        "address": null,
+        "device": null,
+        "location": null,
+        "backup_location": null,
+        "online": null,
+        "possession_proven": false
       },
       {
         "id": "C",
         "holder": "owner",
-        "storage": "third device or sealed offline backup, offsite"
+        "storage": "third device or sealed offline backup, offsite",
+        "address": null,
+        "device": null,
+        "location": null,
+        "backup_location": null,
+        "online": null,
+        "possession_proven": false
       }
     ],
+    "$signer_field_note": "device/location/backup_location drive the loss-and-compromise matrix in `npm run cunt:multisig-verify -- plan`. A LOCATION IS A BLAST RADIUS, NOT A ROOM: if two spots burn in one fire or fall to one burglary, give them the SAME location name — 'home-office' and 'home-safe' are one location. possession_proven is set only after that device has signed a challenge; an address written down is not a key you can use.",
+    "last_recovery_test": null,
+    "$recovery_test_rule": "Restore each backup onto a clean device and confirm it derives the expected public key — BEFORE the treasury is funded, and again every 180 days. A backup that has never been restored is a hope.",
+    "key_inventory": {
+      "$derived_from": "The 18 authority_matrix rows: 4 end at NOBODY (revoked or never set), 4 at PROGRAM_PDA (derived — no private key exists), 1 at ANY_PARTICIPANT, 7 at MULTISIG (all served by ONE 2-of-3), 2 at OWNER_SINGLE_KEY (of which manifest edits are git, not a chain key).",
+      "secrets_held_forever": 4,
+      "secrets": [
+        "signer A",
+        "signer B",
+        "signer C",
+        "operational hot wallet (bot/payer) — trivial balance, disposable, rotatable, NOT a signer"
+      ],
+      "discarded_after_initialization": [
+        "mint keypair — irrelevant once InitializeMint runs",
+        "SPL multisig account keypair — irrelevant once InitializeMultisig runs",
+        "community treasury token-account keypair (13Cr…CUNT) — irrelevant once InitializeAccount runs"
+      ],
+      "$same_signers_both_multisigs": "The same three signers serve BOTH the SPL native multisig and the general-purpose one. With independent_signers: 0 and one holder, separate signer sets buy nothing against the actual threat (key loss, device compromise) — the same three devices already cover it. That is 3 phrases, not 6.",
+      "$one_seed_warning": "NEVER derive the three signers from a single seed phrase at different derivation paths. The addresses look unrelated on-chain, which makes it feel safer than it is; one phrase compromised is all three keys. GeoWallet's wallet-core is single-seed by design (m/44'/501'/0'/0') — correct for a user wallet, wrong for a 2-of-3.",
+      "$generation_rule": "Each key is generated ON the device that will hold it. A hardware wallet creates its seed internally and never exports it; a script that generates the seed for you throws away the only property the device has. Signer C, if not a hardware device, uses `solana-keygen new` on an offline machine — Anza's official CLI. We do not write key generators: see CUNT-VANITY-GRINDER-AUDIT.md §1 and the 2022 Profanity disaster (~$3.3M drained because a project wrote its own).",
+      "$winlew_keys_excluded": "No WinLEW key may serve as a $CUNT key. Branding linkage is free and reversible — say '$CUNT is from the WinLEW team', or point a .sol subdomain at a NEW address. Key linkage is permanent: it welds both projects into one transaction graph forever, and one compromise takes both treasuries. `cunt:multisig-verify check` git-greps every candidate against the repo for exactly this reason."
+    },
     "$hard_rule": "No signer key may live on the serving machine, and no existing system/automation wallet may be reused as a signer. Those keys already sit on the machine that runs the bots, so reusing one hands an attacker who compromises it TWO signatures at once — converting a 2-of-3 into a 1-of-1 for exactly the event a multisig exists to survive.",
     "$disclosure_requirement": "If all keys are held by one person this is a KEY-SECURITY multisig, not a governance one. It must be published as such: 'all three keys are currently controlled by the project owner on separate devices, so this protects against key loss and device compromise — not against the owner.' Calling it distributed control when one person holds every key is the manufactured decentralisation §43 forbids.",
     "enforcement_proven": true,

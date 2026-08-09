@@ -1,0 +1,245 @@
+#!/usr/bin/env node
+// Multisig signer verification. `npm run cunt:multisig-verify -- <command>`
+//
+//   check <A> <B> <C> [--threshold 2]   structural + reuse checks on three pubkeys
+//   challenge <ADDRESS> [--nonce N]     print the message a device must sign
+//   possession <ADDRESS> --nonce N --signature S
+//   plan [--file cunt-project.json]     loss/compromise matrix + measurements
+//
+// THIS TOOL NEVER TOUCHES A PRIVATE KEY. Every input is a public address or a
+// signature. It also never signs, sends, or broadcasts anything — it cannot
+// create the multisig, by design, because the sprint is halted at the mainnet
+// gate. It tells you whether what came off your three devices is sound.
+//
+// Generation happens ON THE DEVICES. A hardware wallet makes its seed inside
+// the device and never exports it; a script that generates it for you throws
+// away the only property the device has. See docs/cunt/CUNT-KEY-CEREMONY.md.
+
+import { execFileSync } from "node:child_process";
+import { existsSync, readFileSync, readdirSync } from "node:fs";
+import { randomBytes } from "node:crypto";
+import { dirname, join, resolve } from "node:path";
+import { fileURLToPath } from "node:url";
+import { homedir } from "node:os";
+import {
+  inspectAddress, verifySignerSet, lossMatrix, proofChallenge, verifyPossession, suspectedSharedSite,
+} from "../cunt/multisigVerify.js";
+
+const REPO = resolve(dirname(fileURLToPath(import.meta.url)), "../..");
+const args = process.argv.slice(2);
+const cmd = args[0];
+const flag = (name, dflt = null) => {
+  const i = args.indexOf(`--${name}`);
+  return i === -1 || i === args.length - 1 ? dflt : args[i + 1];
+};
+const positional = args.slice(1).filter((a, i, all) => !a.startsWith("--") && !(i > 0 && all[i - 1]?.startsWith("--")));
+
+const C = { r: "\x1b[31m", y: "\x1b[33m", g: "\x1b[32m", d: "\x1b[2m", b: "\x1b[1m", x: "\x1b[0m" };
+const say = (s = "") => console.log(s);
+const mark = { fail: `${C.r}FAIL${C.x}`, warn: `${C.y}WARN${C.x}`, pass: `${C.g}PASS${C.x}` };
+
+let exitCode = 0;
+const fail = () => { exitCode = 1; };
+
+/**
+ * Is this address already known to WinLEW? A git grep is exactly what caught a
+ * faucet claimant being proposed as a $CUNT authority — the address was sitting
+ * in src/faucet/faucet_claims.json.
+ */
+function repoReuse(address) {
+  try {
+    const out = execFileSync("git", ["grep", "-l", "--", address], { cwd: REPO, encoding: "utf8" });
+    return out.split("\n").filter(Boolean);
+  } catch {
+    return []; // git grep exits 1 when there are no matches
+  }
+}
+
+/** Banked vanity keys live outside the repo; their filenames are the addresses. */
+function bankedVanity() {
+  const dir = process.env.VANITY_DIR || join(homedir(), "winlew-vanity");
+  if (!existsSync(dir)) return [];
+  return readdirSync(dir).filter((f) => f.endsWith(".json")).map((f) => f.replace(/\.json$/, ""));
+}
+
+function checkCommand() {
+  const addresses = positional;
+  const m = Number(flag("threshold", 2));
+  if (addresses.length < 2) {
+    say("usage: cunt:multisig-verify check <A> <B> <C> [--threshold 2]");
+    say(`${C.d}Public addresses only. Never paste a seed phrase or a private key into this tool.${C.x}`);
+    process.exit(2);
+  }
+
+  say(`\n${C.b}SIGNER SET${C.x}  ${m}-of-${addresses.length}\n`);
+
+  const banked = bankedVanity();
+  for (const [i, raw] of addresses.entries()) {
+    const r = inspectAddress(raw);
+    const id = String.fromCharCode(65 + i);
+    say(`${C.b}${id}${C.x}  ${r.address}`);
+    say(`    ${C.d}${r.chars} chars, ${r.bytes ?? "?"} bytes, ${r.onCurve === null ? "curve unknown" : r.onCurve ? "on-curve" : "OFF-CURVE"}${C.x}`);
+    for (const issue of r.issues) {
+      say(`    ${mark[issue.level]}  ${issue.message}`);
+      if (issue.level === "fail") fail();
+    }
+
+    const hits = repoReuse(r.address);
+    if (hits.length) {
+      fail();
+      say(`    ${mark.fail}  already used by WinLEW — appears in ${hits.length} tracked file(s):`);
+      for (const h of hits.slice(0, 4)) say(`            ${h}`);
+      say(`    ${C.d}        key linkage is permanent. Use a new key and a .sol alias for the branding.${C.x}`);
+    }
+    if (banked.includes(r.address)) {
+      fail();
+      say(`    ${mark.fail}  this is a banked vanity keypair — a software keyfile, not a device key`);
+    }
+    if (!r.issues.length && !hits.length && !banked.includes(r.address)) {
+      say(`    ${mark.pass}  structurally sound, not reused`);
+    }
+    say();
+  }
+
+  const { findings } = verifySignerSet(addresses, { m });
+  say(`${C.b}SET${C.x}`);
+  if (!findings.length) say(`    ${mark.pass}  distinct, no typos, threshold arithmetic sound`);
+  for (const f of findings) {
+    say(`    ${mark[f.level]}  ${f.message}`);
+    if (f.level === "fail") fail();
+  }
+
+  say(`\n${C.d}Structure is only half of it. Run \`plan\` for the loss/compromise matrix,${C.x}`);
+  say(`${C.d}and \`challenge\`/\`possession\` to prove each device can actually sign.${C.x}\n`);
+}
+
+function challengeCommand() {
+  const address = positional[0];
+  if (!address) { say("usage: cunt:multisig-verify challenge <ADDRESS> [--nonce N]"); process.exit(2); }
+  const nonce = flag("nonce") || randomBytes(16).toString("hex");
+  const message = proofChallenge({ address, nonce });
+  say(`\n${C.b}Sign this exact message on the device holding ${address}${C.x}`);
+  say(`${C.d}Phantom: Settings → Sign Message.  CLI: solana sign-offchain-message${C.x}\n`);
+  say("─".repeat(64));
+  say(message);
+  say("─".repeat(64));
+  say(`\nThen verify it:\n  npm run cunt:multisig-verify -- possession ${address} --nonce ${nonce} --signature <SIG>\n`);
+  say(`${C.d}Keep the nonce — it binds the signature to this ceremony so an old one cannot be replayed.${C.x}\n`);
+}
+
+function possessionCommand() {
+  const address = positional[0];
+  const nonce = flag("nonce");
+  const signature = flag("signature");
+  if (!address || !nonce || !signature) {
+    say("usage: cunt:multisig-verify possession <ADDRESS> --nonce N --signature S");
+    process.exit(2);
+  }
+  const message = proofChallenge({ address, nonce });
+  const r = verifyPossession({ address, message, signature });
+  if (r.ok) {
+    say(`\n  ${mark.pass}  ${address}`);
+    say(`  ${C.d}the device holding this key signed the challenge — it can sign for real${C.x}\n`);
+  } else {
+    fail();
+    say(`\n  ${mark.fail}  ${address}`);
+    say(`  ${r.reason}\n`);
+  }
+}
+
+function planCommand() {
+  const file = flag("file", join(REPO, "cunt-project.json"));
+  const manifest = JSON.parse(readFileSync(file, "utf8"));
+  const ms = manifest.multisig || {};
+  const signers = ms.signers || [];
+  const m = Number(flag("threshold", String(ms.threshold || "2-of-3").split("-")[0]));
+
+  const missing = signers.filter((s) => !s.location || !s.device);
+  if (missing.length) {
+    say(`\n${C.y}Cannot measure yet.${C.x} These signers declare no device/location: ${missing.map((s) => s.id).join(", ")}`);
+    say(`\nAdd to each signer in ${file}:`);
+    say(`${C.d}  "device": "ledger-nano-x", "location": "home-office",${C.x}`);
+    say(`${C.d}  "backup_location": "bank-vault",   // omit if there is no backup${C.x}`);
+    say(`${C.d}  "online": false                    // true if the key or its backup ever touches a network${C.x}\n`);
+    process.exit(2);
+  }
+
+  const { scenarios, measurements } = lossMatrix(signers, m);
+
+  say(`\n${C.b}MEASUREMENTS${C.x}\n`);
+  const rows = [
+    ["signers / threshold", `${measurements.signers} / ${measurements.threshold}`],
+    ["keys you can lose and still spend", measurements.redundancy],
+    ["losses until frozen forever", measurements.losses_until_frozen],
+    ["keys an attacker needs", measurements.keys_attacker_needs],
+    ["distinct locations", measurements.distinct_locations],
+    ["distinct devices", measurements.distinct_devices],
+    ["MOST KEYS AT ONE LOCATION", measurements.max_keys_at_one_location],
+    ["keys with online exposure", measurements.keys_with_online_exposure],
+  ];
+  for (const [k, v] of rows) say(`  ${String(k).padEnd(36)} ${C.b}${v}${C.x}`);
+
+  if (measurements.max_keys_at_one_location >= m) {
+    fail();
+    say(`\n  ${mark.fail}  ${measurements.max_keys_at_one_location} keys share one location, and the threshold is ${m}.`);
+    say(`        ${C.d}One burglary reaches the threshold. One fire takes recovery.${C.x}`);
+  }
+
+  say(`\n${C.b}SCENARIOS${C.x}\n`);
+  say(`  ${"scenario".padEnd(40)} ${"lost".padEnd(6)} ${"left".padEnd(5)} ${"sign?".padEnd(6)} stolen?`);
+  say(`  ${"─".repeat(70)}`);
+  for (const s of scenarios) {
+    const sign = s.can_still_sign ? `${C.g}yes${C.x}   ` : `${C.r}NO${C.x}    `;
+    const steal = s.attacker_has_threshold ? `${C.r}YES${C.x}` : `${C.g}no${C.x}`;
+    say(`  ${s.scenario.slice(0, 39).padEnd(40)} ${String(s.lost.length).padEnd(6)} ${String(s.surviving).padEnd(5)} ${sign} ${steal}`);
+    if (s.fatal) fail();
+  }
+
+  const shared = suspectedSharedSite(signers.flatMap((s) => [s.location, s.backup_location]));
+  if (shared.length) {
+    say(`\n  ${mark.warn}  these names may be ONE blast radius, which the matrix above assumed were separate:`);
+    for (const g of shared) say(`        "${g.site}…" → ${g.locations.join(", ")}`);
+    say(`        ${C.d}If one fire or one burglary reaches both, rename them to the same location and re-run.${C.x}`);
+  }
+
+  if (measurements.single_points_of_failure.length) {
+    say(`\n  ${mark.fail}  ${measurements.single_points_of_failure.length} single point(s) of failure.`);
+    say(`        ${C.d}A ${m}-of-${measurements.signers} with a single point of failure is a 1-of-1 against that event.${C.x}`);
+    for (const s of measurements.single_points_of_failure) say(`        · ${s}`);
+  } else {
+    say(`\n  ${mark.pass}  no single location or device is fatal to signing or to theft`);
+  }
+
+  const tested = ms.last_recovery_test || null;
+  say(`\n${C.b}RECOVERY${C.x}\n`);
+  if (!tested) {
+    fail();
+    say(`  ${mark.fail}  no recovery test recorded. A backup that has never been restored is a hope.`);
+  } else {
+    const days = Math.floor((Date.now() - Date.parse(tested)) / 86400000);
+    const level = days > 180 ? "warn" : "pass";
+    if (level === "warn") say(`  ${mark.warn}  last recovery test was ${days} days ago — re-test every 180 days`);
+    else say(`  ${mark.pass}  recovery tested ${days} days ago`);
+  }
+  say();
+}
+
+const commands = { check: checkCommand, challenge: challengeCommand, possession: possessionCommand, plan: planCommand };
+
+if (!cmd || !commands[cmd]) {
+  say(`
+${C.b}cunt:multisig-verify${C.x} — check a signer set without ever touching a private key
+
+  check <A> <B> <C> [--threshold 2]   structural + reuse checks on three pubkeys
+  challenge <ADDRESS> [--nonce N]     print the message a device must sign
+  possession <ADDRESS> --nonce N --signature S
+  plan [--file cunt-project.json]     loss/compromise matrix + measurements
+
+${C.d}Generation happens on the devices, never here. This tool cannot sign,
+send, or create anything — it only verifies.${C.x}
+`);
+  process.exit(cmd ? 2 : 0);
+}
+
+commands[cmd]();
+process.exit(exitCode);

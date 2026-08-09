@@ -138,6 +138,6 @@ Publicly: no roadmap theatre, no quarterly promise grid.
 
 Internally: milestones, tests, deployment gates, an audit trail, versioning,
 and a mainnet gate that a **test refuses to let anyone flip**. This sprint
-produced 13 documents and 138 tests behind a page that says "no roadmap".
+produced 16 documents and 169 tests behind a page that says "no roadmap".
 
 The joke is only funny because the engineering underneath is not.
