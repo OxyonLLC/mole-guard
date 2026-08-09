@@ -224,6 +224,40 @@ the expected signer. Without that refusal it would have produced a completely
 valid signature — proving possession of a key that was not going into the
 multisig. The check earned its place on its first real use.
 
+## 1d. Signer C — the steel is the key, so the steel must be tested
+
+A and B keep working devices. C does not: Ledger 3 generates the seed, the words
+go to steel, the device is wiped. That is deliberate — it gives one key with no
+firmware and no update channel, so a Ledger software problem cannot reach all
+three.
+
+It also means **the steel plate is the only copy in existence.** Get a word
+wrong and wipe the device and the key is gone — and you would not find out until
+you needed it, which is the day you are already having a bad time.
+
+So the order is not negotiable:
+
+1. Generate the seed on **Ledger 3**.
+2. Record the address and `device_id`:
+   `solana-keygen pubkey usb://ledger` and `solana-keygen pubkey "usb://ledger?key=0"`
+3. **Sign the challenge** — possession proven while the device still works.
+4. Write the 24 words to steel.
+5. **Wipe Ledger 3 and restore it from the steel.** Re-derive the address. It
+   must match exactly what step 2 printed.
+6. Wipe again. The steel goes to the bank box.
+
+**Step 5 is the whole point.** It is the only thing that proves the plate is
+right, and it can only be done while the phrase is still recoverable from the
+device. Skip it and you are trusting your handwriting with the treasury.
+
+Step 5 is also what sets `last_recovery_test` in the manifest — which is why
+`plan` exits non-zero until it happens. §59: *a backup that has never been
+restored is a hope.*
+
+> Signing with C afterwards means a trip to the bank and restoring the phrase
+> onto a device. That inconvenience is a feature: C exists for the day a
+> laptop is gone, not for routine use. A and B are the working pair.
+
 ## 2. Before you touch a device
 
 Decide where each key will live, and write it down as a **blast radius, not a
