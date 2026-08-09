@@ -49,9 +49,24 @@ const fail = () => { exitCode = 1; };
 function repoReuse(address) {
   try {
     const out = execFileSync("git", ["grep", "-l", "--", address], { cwd: REPO, encoding: "utf8" });
-    return out.split("\n").filter(Boolean);
+    // Our OWN records of this signer are not reuse. Once an address is declared
+    // in the manifest it necessarily appears there, in the ceremony doc and in
+    // the signing page's default — re-checking it must not then report the
+    // project's own paperwork as a WinLEW collision.
+    const ours = new Set(["cunt-project.json", "docs/cunt/CUNT-KEY-CEREMONY.md", "tools/sign-challenge.html"]);
+    return out.split("\n").filter(Boolean).filter((f) => !ours.has(f) && !f.startsWith("test/"));
   } catch {
     return []; // git grep exits 1 when there are no matches
+  }
+}
+
+/** Is this address already a declared signer? Reported, not treated as reuse. */
+function declaredSigner(address) {
+  try {
+    const manifest = JSON.parse(readFileSync(join(REPO, "cunt-project.json"), "utf8"));
+    return (manifest.multisig?.signers || []).find((s) => s.address === address) || null;
+  } catch {
+    return null;
   }
 }
 
@@ -102,6 +117,15 @@ function checkCommand() {
     }
     if (!r.issues.length && !hits.length && !banked.includes(r.address)) {
       say(`    ${mark.pass}  structurally sound, not reused`);
+    }
+    const declared = declaredSigner(r.address);
+    if (declared) {
+      say(`    ${C.d}declared as signer ${declared.id}${declared.derivation_path ? ` at ${declared.derivation_path}` : ""}` +
+          `${declared.possession_proven ? `, ${C.g}possession proven${C.x}${C.d}` : `, ${C.y}possession NOT proven${C.x}${C.d}`}${C.x}`);
+      if (!declared.derivation_path) {
+        fail();
+        say(`    ${mark.fail}  recorded without a derivation path — one Ledger yields different addresses per path`);
+      }
     }
     say();
   }
@@ -177,7 +201,8 @@ function possessionCommand() {
   }
   if (r.ok) {
     say(`\n  ${mark.pass}  ${address}`);
-    say(`  ${C.d}the device holding this key signed the challenge — it can sign for real${C.x}\n`);
+    say(`  ${C.d}the device holding this key signed the challenge — it can sign for real${C.x}`);
+    say(`  ${C.d}encoding: ${r.encoding} — ${r.$note}${C.x}\n`);
   } else {
     fail();
     say(`\n  ${mark.fail}  ${address}`);

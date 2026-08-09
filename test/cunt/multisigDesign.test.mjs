@@ -261,9 +261,19 @@ test("the signer set is immutable, which makes possession a precondition", () =>
   assert.match(ms.$signer_set_is_immutable, /already in use/i);
   assert.match(ms.$signer_set_is_immutable, /0x6/);
   assert.match(ms.$signer_set_is_immutable, /creating a NEW multisig/i);
-  // The ceremony must therefore prove possession BEFORE creation, not after.
-  assert.ok(ms.signers.every((s) => s.possession_proven === false));
-  assert.equal(ms.status, "DESIGNED_NOT_CREATED");
+  // The ceremony must therefore prove possession for EVERY signer before the
+  // multisig is created. This originally asserted nothing was proven yet, which
+  // started failing the moment the ceremony made progress — the invariant is
+  // not "nothing is proven", it is "creation waits until all three are".
+  const proven = ms.signers.filter((s) => s.possession_proven);
+  if (ms.status !== "DESIGNED_NOT_CREATED") {
+    assert.equal(proven.length, ms.signers.length, "a multisig may not exist until every signer has proven possession");
+  }
+  for (const s of proven) {
+    assert.ok(s.address, `signer ${s.id} claims proven possession without an address`);
+    assert.ok(s.derivation_path, `signer ${s.id} claims proven possession without a derivation path`);
+    assert.match(s.possession_proof, /PROVEN/, `signer ${s.id} must record HOW it was proven`);
+  }
 });
 
 test("an address is never recorded without its derivation path", () => {

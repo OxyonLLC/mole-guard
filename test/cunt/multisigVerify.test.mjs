@@ -11,7 +11,7 @@ import bs58 from "bs58";
 import nacl from "tweetnacl";
 import {
   inspectAddress, verifySignerSet, lossMatrix, proofChallenge, verifyPossession,
-  editDistance, suspectedSharedSite, RESERVED_ADDRESSES,
+  editDistance, suspectedSharedSite, RESERVED_ADDRESSES, offchainEnvelope,
 } from "../../src/cunt/multisigVerify.js";
 
 const repoRoot = resolve(dirname(fileURLToPath(import.meta.url)), "../..");
@@ -184,23 +184,88 @@ test("locations in one building are flagged as one blast radius", () => {
   assert.deepEqual(suspectedSharedSite(["house", "office", "bank-vault"]), []);
 });
 
-test("no signer public key is ever committed to the repository", () => {
+test("signer addresses live only in the manifest, and nowhere else", () => {
+  // This originally asserted no signer pubkey appeared ANYWHERE in the repo.
+  // That conflated "public key" with "secret": InitializeMultisig writes all
+  // three into an on-chain account anyone can read, so they are permanently
+  // public the moment the multisig exists — and the rule would have forced the
+  // ceremony to keep no record of itself. What is worth enforcing is that they
+  // do not get scattered into code, docs or the website, where one would
+  // eventually drift out of sync with the manifest.
   const grep = (needle) => {
     try {
       return execFileSync("git", ["grep", "-l", "--", needle], { cwd: repoRoot, encoding: "utf8" }).split("\n").filter(Boolean);
     } catch { return []; }
   };
 
-  // First prove the DETECTION works, so this cannot pass by being vacuous while
-  // the signer list is empty. A known-present address must be found.
+  // Prove the search works first, so this cannot pass by being vacuous.
   assert.ok(grep(manifest.vanity_targets.community.address).length > 0, "the search itself must work");
   assert.deepEqual(grep(Keypair.generate().publicKey.toBase58()), [], "a random address must not match");
 
-  // Then apply it to whatever signers are declared.
+  // The manifest is the record; the ceremony doc explains the derivation-path
+  // finding using this exact address; the signing page pre-fills it. Anywhere
+  // else and it will eventually drift out of sync with the manifest.
+  const allowed = new Set(["cunt-project.json", "docs/cunt/CUNT-KEY-CEREMONY.md", "tools/sign-challenge.html"]);
   for (const s of manifest.multisig.signers) {
     if (!s.address) continue;
-    assert.deepEqual(grep(s.address), [], `signer ${s.id}'s address is committed to the repo`);
+    const stray = grep(s.address).filter((f) => !allowed.has(f));
+    assert.deepEqual(stray, [], `signer ${s.id}'s address has leaked outside the manifest: ${stray.join(", ")}`);
+    // Never on the website.
+    assert.ok(!grep(s.address).some((f) => f.startsWith("src/public/")), `signer ${s.id}'s address is on the public site`);
+    // An address is meaningless without the path that produced it.
+    assert.ok(s.derivation_path, `signer ${s.id} has an address but no derivation path`);
   }
+
+  // The relaxation above must not be read as relaxing what CAN'T be committed.
+  // A word-based scan is useless here — the manifest's own notes say "seed
+  // phrase" repeatedly, telling you not to commit one. Instead: whitelist the
+  // fields a signer may carry, so adding `"seed"` or `"secret"` fails the build.
+  // Actual secret SHAPES are scan-secrets' job, not a regex over prose.
+  const allowedFields = new Set([
+    "id", "holder", "storage", "wallet_app", "os", "address", "device", "location",
+    "backup_location", "online", "possession_proven", "derivation_path", "keypair_uri", "possession_proof",
+  ]);
+  for (const s of manifest.multisig.signers) {
+    const unexpected = Object.keys(s).filter((k) => !allowedFields.has(k));
+    assert.deepEqual(unexpected, [], `signer ${s.id} carries unexpected field(s): ${unexpected.join(", ")} — a new field is how key material gets in`);
+  }
+});
+
+test("both signing encodings verify — raw and the Solana off-chain envelope", () => {
+  // `solana sign-offchain-message` signs b"\xffsolana offchain" + version +
+  // format + u16 length + message. Browser wallets sign the raw bytes. The
+  // verifier knew only the raw form and REJECTED signer A's genuine Ledger
+  // signature — a false negative that looks exactly like a broken device.
+  const kp = Keypair.generate();
+  const address = kp.publicKey.toBase58();
+  const message = proofChallenge({ address, nonce: "cafe1234", oneline: true });
+  const sign = (bytes) => bs58.encode(nacl.sign.detached(bytes, kp.secretKey));
+
+  const raw = verifyPossession({ address, message, signature: sign(new TextEncoder().encode(message)) });
+  assert.equal(raw.ok, true);
+  assert.equal(raw.encoding, "raw");
+
+  for (const format of [0, 1, 2]) {
+    const r = verifyPossession({ address, message, signature: sign(offchainEnvelope(message, format)) });
+    assert.equal(r.ok, true, `off-chain envelope format ${format} must verify`);
+    assert.equal(r.encoding, `offchain-v0-format-${format}`);
+  }
+
+  // The envelope layout is exact — a wrong length field or domain silently
+  // breaks every CLI signature.
+  const env = offchainEnvelope("hi", 0);
+  assert.equal(new TextDecoder().decode(env.slice(1, 16)), "solana offchain");
+  assert.equal(env[0], 0xff);
+  assert.equal(env[16], 0, "version byte");
+  assert.equal(env[17], 0, "format byte");
+  assert.equal(env[18] | (env[19] << 8), 2, "u16 little-endian length");
+
+  // And a foreign signature still fails in BOTH encodings.
+  const other = Keypair.generate();
+  const foreign = bs58.encode(nacl.sign.detached(offchainEnvelope(message, 0), other.secretKey));
+  const bad = verifyPossession({ address, message, signature: foreign });
+  assert.equal(bad.ok, false);
+  assert.match(bad.reason, /either the raw or off-chain-envelope/i);
 });
 
 test("the verifier is wired up and cannot sign, send or create anything", () => {

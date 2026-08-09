@@ -631,13 +631,15 @@
         "storage": "Ledger 1 — seed generated inside the secure element, never exported. Recovery phrase on steel, kept at the same location.",
         "wallet_app": "Ledger",
         "os": "Ledger firmware",
-        "address": null,
+        "address": "C9FQVuWxxpiiecCkeC58n2cE9dX33rgoh6HQcFbk171x",
         "device": "ledger-1",
         "location": "home",
         "backup_location": "home",
         "online": false,
-        "possession_proven": false,
-        "derivation_path": null
+        "possession_proven": true,
+        "derivation_path": "m/44'/501'/0'",
+        "keypair_uri": "usb://ledger?key=0",
+        "possession_proof": "PROVEN 2026-08-09. Signed the nonce-bound challenge on the Ledger and verified offline. Encoding: Solana off-chain message envelope v0 format 0 (restricted ASCII) — NOT raw UTF-8. Path confirmed empirically: usb://ledger?key=0 reaches this address, which is the one Ledger Live displays as 'Solana 1'."
       },
       {
         "id": "B",
@@ -712,6 +714,8 @@
     "$signer_set_is_immutable": "PROVEN 2026-08-09. There is no instruction to add, remove or replace a signer. Re-initializing an existing multisig to swap one key was rejected with 'Error: account or token already in use' (custom program error 0x6). CONSEQUENCE: a wrong or unusable public key in the set is PERMANENT — rotating a signer means creating a NEW multisig and transferring every authority to it. This is why possession must be proven for all three keys BEFORE creation: a key that cannot sign becomes a dead slot, and a 2-of-3 with a dead slot is a 2-of-2 with no recovery.",
     "$signer_c_generation": "Ledger 3 generates the seed inside its secure element — that IS offline generation, and it removes the need for the live-USB workaround entirely. Write the phrase to steel, verify the derived public key, then WIPE the device. The key then exists only as steel in the bank box: no battery, no firmware, no attack surface.",
     "$derivation_path_rule": "FOUND THE HARD WAY 2026-08-09, on the first real signer. One physical Ledger shows DIFFERENT addresses in different apps because they derive Solana differently: Ledger Live uses m/44'/501'/0' (solana CLI: usb://ledger?key=0) while Phantom uses m/44'/501'/0'/0' (usb://ledger?key=0/0). Ledger Live showed C9FQV...k171x; Phantom showed C5seVdzeSGDsRueJZ5jiUS2qSx4YaBvtCGnesjXSG4P2. Both are real keys from the same seed and neither app is wrong. CONSEQUENCE: an address without its derivation path is ambiguous, and 'signer A' meaning two addresses depending on which app was open is exactly how a dead slot gets committed. Every signer MUST record derivation_path alongside address. The signing page caught this on its first real use by refusing to sign with a non-matching account — without that check it would have produced a valid signature proving possession of a key that was not going into the multisig.",
-    "$path_choice_guidance": "Prefer the address the DEVICE ITSELF displays (Ledger Live, m/44'/501'/0'). The reason is recovery, not preference: in a disaster you will be restoring from steel and confirming against the hardware, not against a browser extension. Both paths are signable from the CLI, so the choice is free — but it must be recorded, and the signing tool must be pointed at the recorded path."
+    "$path_choice_guidance": "Prefer the address the DEVICE ITSELF displays (Ledger Live, m/44'/501'/0'). The reason is recovery, not preference: in a disaster you will be restoring from steel and confirming against the hardware, not against a browser extension. Both paths are signable from the CLI, so the choice is free — but it must be recorded, and the signing tool must be pointed at the recorded path.",
+    "$signer_pubkey_disclosure": "DECIDED 2026-08-09. Signer PUBLIC keys are recorded here. They are not secrets: InitializeMultisig writes all three into a 355-byte on-chain account that anyone can read, so they become permanently public the moment the multisig exists, and §19 requires publishing the arrangement anyway. An earlier guard asserted no signer pubkey appeared anywhere in the repo; that conflated 'public key' with 'secret' and would have forced the ceremony to keep no record of itself. The guard now asserts what actually matters: addresses live ONLY in this manifest, and no private key or seed phrase appears anywhere (enforced separately by npm run scan:secrets).",
+    "$offchain_encoding_note": "`solana sign-offchain-message` signs a WRAPPED envelope — b'\\xffsolana offchain' + version + format + u16 length + message — while a browser wallet's signMessage() signs the RAW bytes. Both are valid and they are different signatures over different data. The verifier initially understood only the raw form and REJECTED signer A's genuine signature, which looks exactly like a broken device. It now tries both and reports which matched."
   }
 }

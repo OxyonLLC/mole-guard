@@ -141,9 +141,41 @@ export function proofChallenge({ address, nonce, purpose = "CUNT multisig signer
   return `${purpose}${sep}address: ${norm(address)}${sep}nonce: ${norm(nonce)}`;
 }
 
+// Solana's off-chain message envelope (agave offchain_message.rs).
+//
+// `solana sign-offchain-message` does NOT sign the raw text. It signs:
+//
+//   b"\xffsolana offchain"  16 bytes
+//   version                  u8   (0)
+//   format                   u8   (0 restricted-ascii, 1 limited-utf8, 2 extended)
+//   message length           u16 little-endian
+//   message
+//
+// Browser wallets' signMessage() sign the RAW bytes. Both are legitimate and
+// they are different signatures over different data — a verifier that knows
+// only one rejects valid signatures from the other, which looks exactly like a
+// broken device. This cost a real debugging round on the first signer.
+const OFFCHAIN_DOMAIN = new Uint8Array([0xff, ...new TextEncoder().encode("solana offchain")]);
+
+export function offchainEnvelope(message, format = 0, version = 0) {
+  const body = new TextEncoder().encode(message);
+  const out = new Uint8Array(OFFCHAIN_DOMAIN.length + 4 + body.length);
+  out.set(OFFCHAIN_DOMAIN, 0);
+  let i = OFFCHAIN_DOMAIN.length;
+  out[i++] = version;
+  out[i++] = format;
+  out[i++] = body.length & 0xff;
+  out[i++] = (body.length >> 8) & 0xff;
+  out.set(body, i);
+  return out;
+}
+
 /**
  * Verify a device really can sign. Skipping this is how a ceremony ends with a
  * key nobody can actually use — discovered later, when it matters.
+ *
+ * Accepts both encodings and reports which one matched, because "it failed" and
+ * "it failed in the form your tool produces" are very different problems.
  */
 export function verifyPossession({ address, message, signature }) {
   const pub = bs58.decode(norm(address));
@@ -155,8 +187,17 @@ export function verifyPossession({ address, message, signature }) {
   }
   if (pub.length !== 32) return { ok: false, reason: "address does not decode to 32 bytes" };
   if (sig.length !== 64) return { ok: false, reason: `signature is ${sig.length} bytes, expected 64` };
-  const ok = nacl.sign.detached.verify(new TextEncoder().encode(message), sig, pub);
-  return ok ? { ok: true } : { ok: false, reason: "signature does not verify against this address" };
+
+  const verify = (bytes) => nacl.sign.detached.verify(bytes, sig, pub);
+  if (verify(new TextEncoder().encode(message))) {
+    return { ok: true, encoding: "raw", $note: "raw UTF-8 — a browser wallet's signMessage()" };
+  }
+  for (const format of [0, 1, 2]) {
+    if (verify(offchainEnvelope(message, format))) {
+      return { ok: true, encoding: `offchain-v0-format-${format}`, $note: "Solana off-chain message envelope — `solana sign-offchain-message`" };
+    }
+  }
+  return { ok: false, reason: "signature does not verify against this address, in either the raw or off-chain-envelope encoding" };
 }
 
 /**
