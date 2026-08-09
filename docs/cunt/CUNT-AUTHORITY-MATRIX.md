@@ -74,6 +74,31 @@ is funded.
 before funding, not after** — moving a funded treasury is a strictly riskier
 operation than moving an empty designation.
 
+#### The fix is designed and proven — and deliberately not yet applied
+
+**`current` still reads `OWNER_SINGLE_KEY`, and that is correct.** This matrix
+records what is true, not what is planned. A row that upgraded itself on the
+strength of a design would be exactly the drift this document exists to prevent.
+
+What changed on 2026-08-09 is that the fix stopped being an aspiration:
+
+- **The straightforward version does not exist.** "Migrate it to a multisig
+  later" is unavailable for a *vanity* address — migrating means moving funds to
+  a **different** address, discarding the vanity — and a ground key can never
+  live on a hardware wallet. This row could not be fixed by better custody.
+- **The key is instead made irrelevant.** The treasury becomes an SPL token
+  account created **at** that address with `owner` = the 2-of-3. The vanity
+  keypair signs `createAccount` once and can never authorise anything again.
+- **Proven on a local validator**, logs read rather than inferred: the vanity
+  key attempting to spend is rejected with `Error: owner does not match`
+  (`0x4`), 1-of-3 with `MissingRequiredSignature`, 2-of-3 accepted.
+- **The signers exist.** Three keys, three devices, three locations, each
+  possession-proven by a nonce-bound signature verified offline.
+
+So the gap between `current` and `future` is now a **single gated action**
+rather than an open problem. Creating the account is a mainnet operation behind
+the §61 gate, which is why this row has not moved.
+
 ### 2.3 Liquidity is withdrawable by whoever holds the LP tokens
 
 Not theory. Measured on WinLEW's own Raydium pool on 2026-08-08: the LP mint's
@@ -208,6 +233,24 @@ Only one of the three touches value, and it holds nothing yet. That is a
 genuinely clean starting position — and the entire value of writing this down
 now is that it stays checkable as things get funded.
 
+### What the seven MULTISIG rows now cost
+
+Seven of the 18 rows resolve to `MULTISIG`. The instinct is that this means
+seven arrangements to build; it does not. **All seven are served by one
+2-of-3**, and the same three signers cover both the SPL native multisig (token
+authorities) and the general-purpose one (upgrade, LP, registration) — separate
+signer sets buy nothing when `independent_signers` is 0 and the threat is key
+loss rather than collusion.
+
+Counting the whole matrix that way gives **four secrets held forever**: signers
+A, B and C, plus one disposable operational hot wallet. Not eighteen. PDAs
+(4 rows) have no private key at all, revoked authorities (4 rows) have no
+holder, `publish_manifest` is git rather than a chain key, and `claim_tuesday`
+belongs to participants.
+
+**The keys exist and are proven.** What does not exist is the multisig account —
+creating it is a §61-gated action.
+
 ## 5. Target end state
 
 Four actions must become impossible **for everyone, including us**:
@@ -238,8 +281,14 @@ a capability nobody documented is a capability nobody reviewed.
 
 ## 6. Open decisions
 
-- Multisig topology (2-of-3 or 3-of-5) and **who the signers are**. §18 forbids
-  inventing signer identities, so this needs real people.
+- ~~Multisig topology and **who the signers are**.~~ — **SETTLED 2026-08-09.**
+  **2-of-3**, all three keys held by the project owner on three separate
+  devices in three separate locations, each possession-proven. Recorded as
+  `control_model: KEY_SECURITY_ONLY`, `independent_signers: 0`.
+  **This protects against key loss, theft and device compromise — not against
+  the owner**, and must never be published as distributed control (§43). §18 is
+  satisfied because these are real identities, not invented ones. Revisit
+  3-of-5 only if the signer set ever becomes genuinely independent.
 - Whether `pause` exists at all.
 - The upgrade-authority timeline: when developer → multisig, and whether
   immutable is ever the destination.
