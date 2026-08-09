@@ -349,6 +349,24 @@ test("the three locations are resolved and each is a real blast radius", () => {
   assert.match(ms.$offsite_locations_unconfirmed, /burglary resistance, not fire protection/i);
 });
 
+test("no document claims the multisig makes an action accountable to anyone", () => {
+  // The §43 risk is not one sentence in one file. "register_participant is
+  // multisig-gated" reads to almost everyone as "two people must agree" — and
+  // with independent_signers: 0 it is one person signing twice. The weekly
+  // protocol is where that misreading is most tempting, because it would make
+  // the sybil story sound stronger than it is.
+  const weekly = prose(readFileSync(resolve(repoRoot, "docs/cunt/CUNT-WEEKLY-PROTOCOL.md"), "utf8"));
+  assert.equal(ms.independent_signers, 0, "if this ever changes, the text below must be rewritten deliberately");
+  assert.match(weekly, /means less than it sounds/i, "the registration authority's limit must be stated");
+  assert.match(weekly, /one decision, made twice/i);
+  assert.match(weekly, /hard to steal — not that admissions are reviewed/i);
+
+  // And the contrast that makes it non-obvious: funding the vault IS safe
+  // regardless of who holds the keys, because that instruction only moves
+  // tokens in. Same multisig, very different value.
+  assert.match(weekly, /regardless of who holds the keys/i);
+});
+
 test("token authorities and general-purpose needs are kept separate", () => {
   // SPL native multisig only authorises SPL Token instructions. It cannot
   // approve a program upgrade or manage an LP position. Conflating the two

@@ -166,6 +166,13 @@ what participants can claim, so it is safe for a multisig to do. Removing is
 the dangerous direction — so there is **no instruction that removes tokens
 except by a valid claim**. Not multisig-gated. Absent.
 
+> Worth being explicit about why "safe for a multisig to do" is a real claim
+> here and not elsewhere in this document: it holds **regardless of who holds
+> the keys**. Even a multisig entirely controlled by one person cannot use
+> `fund_tuesday_vault` to take anything, because the instruction only moves
+> tokens *in*. Compare `register_participant` in §9, where the same multisig
+> buys much less.
+
 A test asserts the reference module exports nothing matching
 `withdraw|drain|sweep|rescue|emergency`. If someone adds one, the build fails
 and they have to argue for it in a diff.
@@ -298,6 +305,28 @@ raises the cost of a sybil from *free* to *the cost of aged, verifiable Discord
 accounts*. That is a real improvement and not a solution, and the protocol
 should never claim otherwise.
 
+### The registration authority is multisig, and that means less than it sounds
+
+`register_participant` resolves to `MULTISIG` in the authority matrix, and as of
+2026-08-09 that multisig has three real, possession-proven keys. It is easy to
+read that as *"admitting a sybil now requires two people to agree."*
+
+**It does not.** `control_model` is `KEY_SECURITY_ONLY` and
+`independent_signers` is **0** — all three keys are held by one person. Two
+signatures from one human is one decision, made twice.
+
+So the multisig protects the registration authority against **key theft and
+device compromise**, which is worth having. It does **not** make sybil admission
+accountable to anyone, and §43 forbids implying otherwise. The honest sentence
+is:
+
+> Registrations are gated by a key the project controls. The multisig means that
+> key is hard to steal — not that admissions are reviewed.
+
+Auditability has to come from somewhere else: a **publicly readable registration
+registry**, where anyone can count admissions and spot a burst. That is the real
+check, it is a §60 gate item, and it is still unbuilt.
+
 ## 10. Attack surface — Phase F
 
 Covered by the reference tests:
@@ -335,7 +364,11 @@ JavaScript model cannot prove anything about them and should not pretend to.
 5. **Epoch duration** — a full 24h Tuesday, or a shorter window inside it.
 6. **What funds the vault, and how often** — per-epoch top-up or a larger
    authorization drawn down over time.
-7. Who holds the registration authority, and how registrations are audited.
+7. ~~Who holds the registration authority~~ — **the 2-of-3, whose keys now
+   exist and are possession-proven.** Still open, and now the more important
+   half: **how registrations are audited.** With `independent_signers: 0` the
+   multisig is theft resistance, not review (§9) — so the public registry is
+   the only thing that would make admissions checkable.
 8. Whether unclaimed budget returns to the treasury or rolls into the next
    epoch. The model currently releases it; rolling it forward would make late
    Tuesdays richer than early ones, which may be desirable or may be a
