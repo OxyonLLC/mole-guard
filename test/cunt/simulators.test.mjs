@@ -282,3 +282,38 @@ test("LP fees are too small to fund anything, at real volume", () => {
   const poolValue = 714;
   assert.ok((yearly / poolValue) * 100 < 2, "APR must be under 2% — not an income stream");
 });
+
+// ── §45: what the objective trigger does NOT resist ─────────────────────────
+const prose = (t) => t.replace(/^[ \t]*>[ \t]?/gm, "").replace(/[*`_]/g, "").replace(/\s+/g, " ");
+const simDoc = () => prose(readFileSync(new URL("../../docs/cunt/CUNT-SIMULATORS.md", import.meta.url), "utf8"));
+
+test("sybilShare is recorded as uncomputable in production", () => {
+  // The model identifies sybils by NAME. That is correct inside a simulation
+  // and impossible outside one — so one of the five trigger conditions cannot
+  // currently be implemented. If the doc stops saying so, a condition that
+  // cannot be built starts looking like one that has been.
+  const src = readFileSync(new URL("../../src/cunt/releaseSim.js", import.meta.url), "utf8");
+  assert.match(src, /startsWith\("sybil-"\)/, "if the model stops labelling sybils, this finding needs rewriting");
+
+  const doc = simDoc();
+  assert.match(doc, /cannot be computed in production/i);
+  assert.match(doc, /not implementable/i);
+  assert.match(doc, /indistinguishable from genuine ones by construction/i);
+  // The trigger's guarantee must be stated at its real strength, not more.
+  assert.match(doc, /volume cannot summon a release/i);
+});
+
+test("the registration authority is named as the attacker the trigger does not stop", () => {
+  // §8's attacker is an OUTSIDER manufacturing volume. register_participant is
+  // held by the project, and it can manufacture the population the trigger
+  // measures. Only the elapsed-weeks condition genuinely constrains it.
+  const doc = simDoc();
+  assert.match(doc, /OUTSIDER manufacturing a population/i);
+  assert.match(doc, /Only the clock genuinely constrains it/i);
+
+  // And the inversion: the concentration ceiling is EASIER for a manufactured
+  // population than a real one, because real communities have whales.
+  assert.match(doc, /concentration condition inverts/i);
+  assert.match(doc, /real communities have whales/i);
+  assert.match(doc, /rewards whoever can distribute most carefully/i);
+});

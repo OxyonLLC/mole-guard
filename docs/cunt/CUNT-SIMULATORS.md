@@ -117,6 +117,35 @@ Tested to fire for a genuine, distributed community — and to be **held back** 
 concentration (12 participants → top 10 hold nearly everything) and by sybil
 dominance.
 
+### What it resists is an OUTSIDER manufacturing a population
+
+That is the attacker §8 describes, and the trigger handles it. It does not
+handle the one the authority matrix points at.
+
+`register_participant` is held by the project. Walk the same conditions as the
+**registration authority** rather than as an outside attacker:
+
+| Condition | An outsider | The registration authority |
+|---|---|---|
+| unique claimers ≥ 250 | expensive — needs 250 aged, verifiable accounts | **admit 250** |
+| elapsed weeks ≥ 12 | must wait | must wait |
+| ≥ 30% distributed | must actually claim | those identities claim; it distributes |
+| top-10 concentration ≤ 40% | hard — sybils cluster | **easier** — see below |
+| sybil share ≤ 25% | the binding condition | **unmeasurable** — see §6 |
+
+Only the clock genuinely constrains it.
+
+**The concentration condition inverts.** It exists to catch a population where a
+few holders dominate — which is what a *real* community looks like, because real
+communities have whales. A manufactured population spread evenly across 250
+identities puts the top 10 at roughly **4%**, comfortably inside the 40%
+ceiling. So the condition rewards whoever can distribute most carefully, and
+that is precisely the registration authority.
+
+None of this makes the objective trigger worse than the naive one — it is still
+strictly better, and §8's warning stands. But its guarantee should be read as
+**"volume cannot summon a release"**, not **"only a genuine community can."**
+
 ## 4. Findings
 
 ### 4.1 The release schedule is unreachable at plausible reward sizes
@@ -173,6 +202,27 @@ None of these are decisions; they are what the model implies.
    exists — gating raises the cost of sybils, it does not remove them.
 
 ## 6. Limits
+
+- **`sybilShare` cannot be computed in production, and the simulator hides
+  that.** The model identifies sybils by their name:
+
+  ```js
+  const sybilHeld = [...claimsByParticipant.entries()]
+    .filter(([id]) => id.startsWith("sybil-"))
+  ```
+
+  That is legitimate *inside a simulation* — it is how you measure whether the
+  trigger reacts to sybil dominance at all. But it means the model is **told**
+  which participants are fake, and nothing on-chain ever will be. A program
+  implementing `objectiveTrigger` would need an estimator that does not exist,
+  and identities admitted through the legitimate registration path would be
+  indistinguishable from genuine ones **by construction**.
+
+  So of the five conditions, one is currently **not implementable**. Either an
+  estimator is specified and its false-negative rate stated, or the condition is
+  dropped and the trigger stops claiming to measure sybil dominance. Quietly
+  shipping it as though the production value were as knowable as the simulated
+  one would be the worst of the three.
 
 - Both models are **deterministic and seeded**. A simulator whose output moves
   between runs cannot justify a decision.
