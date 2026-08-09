@@ -268,7 +268,20 @@ for (const viewport of VIEWPORTS) {
             const urlBefore = page.url();
             const activate = viewport.isMobile ? () => nonActive.tap() : () => nonActive.click();
             await assert.doesNotReject(activate(), 'activating a menu link must not be blocked by an intercepting element');
-            await page.waitForTimeout(300);
+            // Wait for the navigation, not for a fixed duration. This was
+            // waitForTimeout(300), which is a race: 300ms is ample on an idle
+            // machine and not always enough during a full-suite run, so the
+            // assertion below would intermittently compare the OLD url and fail
+            // with actual === expected. Diagnosed 2026-08-08 after one failure
+            // inside `npm test` and 3/3 passes in isolation.
+            //
+            // The .catch is deliberate: if navigation genuinely never happens,
+            // the assertion below reports it with a message naming the href,
+            // which a bare timeout error would not.
+            if (!isInternalSamePage) {
+              await page.waitForURL((u) => u.toString() !== urlBefore, { timeout: 10_000 }).catch(() => {});
+            }
+            await page.waitForTimeout(150);
             if (!isInternalSamePage) {
               assert.notEqual(page.url(), urlBefore, `activating "${href}" must navigate somewhere new`);
               const stillOpen = await page.evaluate(() => !!document.querySelector('.navFullMenuPanel.navOpen'));
