@@ -1056,6 +1056,51 @@ export const COMMUNITY_LIQUIDITY_EVENTS = [
     verifiedAtIso: "2026-07-25T00:00:00.000Z",
     explorerUrl: "https://solscan.io/tx/22MQnMJip5utgtAWjL3xV7dTawbVwxy3dhh4s81mh5g5vLqBjZsfuPjuDje6FqYhXnRfStgcBjjH8RctZWDkKWS4",
   },
+  // The two deposits below were found on 2026-08-10 by re-walking the LP
+  // mint's signature history from the 2026-07-25 baseline. The owner reported
+  // only the second one; the first had gone unrecorded for two days. That is
+  // the argument for walking the mint rather than transcribing reported
+  // signatures — the ledger's completeness cannot depend on someone
+  // remembering to mention a transaction.
+  //
+  // The mint had 65 signatures against the ledger's 58. Of the 7 unrecorded,
+  // 5 are correctly absent: two failed transactions (`3bF4bczz…` and
+  // `2vuzow9m…`, both InstructionError Custom:1) and three that touch no LP
+  // mintTo/burn at all (`3KLL4vg9…`, `57BZUaTu…` — plain WinLEW transfers;
+  // `3Arkrwvn…` — an LP token *transfer* between accounts, which moves a
+  // position without creating or destroying one).
+  {
+    id: "lp-2026-08-08-d6d5by-deposit-17",
+    discordHandle: null,
+    role: "founder",
+    wallet: "D6d5byBxBcddovgQ2UPUMpPDpJukjyC7C4Hcg3v4FRkZ",
+    type: LIQUIDITY_EVENT_TYPES.DEPOSIT,
+    dateIso: "2026-08-08T02:54:06Z",
+    winlewAmountBaseUnits: "4809185037706",
+    solAmountLamports: "614250000",
+    lpTokenAmount: "54079598156",
+    signature: "JPd9H9akvPtkb1y92JUs6WJgV7Gsck4V43fR74DC9RNSUeJWbSrYkGYRJUpWRbc3zN2HdXKDTvvNnookTm1R3x4",
+    poolAddress: TRACKED_POOL_ADDRESS,
+    evidenceSource: "Solana mainnet (Alchemy RPC), getTransaction jsonParsed -- Raydium CPMM 'Deposit' instruction (LP-mint mintTo), token-balance delta on the depositor's own wallet, independently verified 2026-08-10",
+    verifiedAtIso: "2026-08-10T00:00:00.000Z",
+    explorerUrl: "https://solscan.io/tx/JPd9H9akvPtkb1y92JUs6WJgV7Gsck4V43fR74DC9RNSUeJWbSrYkGYRJUpWRbc3zN2HdXKDTvvNnookTm1R3x4",
+  },
+  {
+    id: "lp-2026-08-10-d6d5by-deposit-18",
+    discordHandle: null,
+    role: "founder",
+    wallet: "D6d5byBxBcddovgQ2UPUMpPDpJukjyC7C4Hcg3v4FRkZ",
+    type: LIQUIDITY_EVENT_TYPES.DEPOSIT,
+    dateIso: "2026-08-10T05:30:00Z",
+    winlewAmountBaseUnits: "5674158864165",
+    solAmountLamports: "784267496",
+    lpTokenAmount: "66372790510",
+    signature: "5yFUvCuNRGaYD4kwKQS8S49ViGETusRSWBvfKzHEDrTCUkY22CsCnRaVUJMNrGPRtmSeK8Y1vM8TbQ1TeWaPE3ut",
+    poolAddress: TRACKED_POOL_ADDRESS,
+    evidenceSource: "Solana mainnet (Alchemy RPC), getTransaction jsonParsed -- Raydium CPMM 'Deposit' instruction (LP-mint mintTo), token-balance delta on the depositor's own wallet, independently verified 2026-08-10",
+    verifiedAtIso: "2026-08-10T00:00:00.000Z",
+    explorerUrl: "https://solscan.io/tx/5yFUvCuNRGaYD4kwKQS8S49ViGETusRSWBvfKzHEDrTCUkY22CsCnRaVUJMNrGPRtmSeK8Y1vM8TbQ1TeWaPE3ut",
+  },
 ];
 
 /**

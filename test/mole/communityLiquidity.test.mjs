@@ -135,7 +135,9 @@ describe('communityLiquidity: summarizeCommunityLiquidity', () => {
   test('the real seeded data sums to the independently-verified on-chain totals', () => {
     const summary = summarizeCommunityLiquidity();
     assert.equal(summary.length, 11);
-    assert.equal(COMMUNITY_LIQUIDITY_EVENTS.length, 58);
+    // 58 until 2026-08-10, when re-walking the LP mint found two founder
+    // deposits (2026-08-08 and 2026-08-10) that were not in the ledger.
+    assert.equal(COMMUNITY_LIQUIDITY_EVENTS.length, 60);
 
     let totalDeposited = 0n;
     let totalWithdrawn = 0n;
@@ -143,12 +145,33 @@ describe('communityLiquidity: summarizeCommunityLiquidity', () => {
       totalDeposited += BigInt(row.totalWinlewDepositedBaseUnits);
       totalWithdrawn += BigInt(row.totalWinlewWithdrawnBaseUnits);
     }
-    assert.equal(totalDeposited.toString(), '113397729415654');
+    assert.equal(totalDeposited.toString(), '123881073317525');
     assert.equal(totalWithdrawn.toString(), '57102537754173');
 
     const activeCount = summary.filter((s) => s.status === LIQUIDITY_PROVIDER_STATUSES.ACTIVE).length;
     assert.equal(activeCount, 3); // founder wallet + millerknoll + one single-deposit provider
     assert.equal(summary.length - activeCount, 8);
+  });
+
+  test("the founder wallet's net LP matches the balance held on-chain", () => {
+    // The one assertion here that can be checked against something outside
+    // this repo. summarizeCommunityLiquidity() derives net LP by summing the
+    // ledger's own mint/burn amounts, so if a deposit or withdrawal is missing
+    // the sum drifts from the wallet's real LP token balance.
+    //
+    // Read from mainnet on 2026-08-10, immediately after the deposit in
+    // signature 5yFUvCu…: the wallet's LP token account held 285.924362877
+    // (285924362877 base units, LP mint has 9 decimals). The ledger agrees.
+    //
+    // This is deliberately a static number, not a live RPC call — the suite
+    // runs offline. It going red is the intended signal that liquidity moved
+    // and the ledger has not caught up yet; re-walk the LP mint, add the
+    // events, then update this figure with the new on-chain balance.
+    const founder = summarizeCommunityLiquidity().find(
+      (s) => s.wallet === 'D6d5byBxBcddovgQ2UPUMpPDpJukjyC7C4Hcg3v4FRkZ'
+    );
+    assert.equal(founder.netLpTokenAmount.toString(), '285924362877');
+    assert.equal(founder.status, LIQUIDITY_PROVIDER_STATUSES.ACTIVE);
   });
 
   test('default parameter uses the real seeded COMMUNITY_LIQUIDITY_EVENTS when called with no arguments', () => {

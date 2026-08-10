@@ -1,6 +1,6 @@
 # Community Liquidity Providers — Transparency Center
 
-Date: 2026-07-25
+Date: 2026-07-25 (last re-walked 2026-08-10)
 Route: `/transparency/#community-liquidity`, `/transparency/#liquidity-farms`
 Scope: `src/mole/communityLiquidity.js`, the `communityLiquidity` field of `/api/transparency/status`, and the corresponding sections of `src/public/transparency/index.html` / `js/app.js`.
 
@@ -22,7 +22,7 @@ This is the same evidence standard as `src/mole/burnEvents.js` and `docs/burn-pr
 ## 3. What's tracked now
 
 - **11 wallets total**: 10 third-party community wallets + the project's own dev/founder wallet (`dev.winlew.sol`, already disclosed elsewhere on `/transparency/` as the Developer Reserve). The founder's own liquidity activity is shown here too, clearly labeled `role: "founder"` — not hidden, and not blended into the "community" count.
-- **58 events**: every deposit and withdraw, each independently verified, each permanently on the record. A wallet that has since withdrawn everything still appears — status `withdrawn` plus the date of its last withdrawal — rather than disappearing. Only 3 of the 11 wallets currently hold nonzero LP tokens (`status: "active"`): the founder wallet, millerknoll, and one previously-undocumented single-deposit wallet.
+- **60 events** (58 at the 2026-07-25 build, +2 on 2026-08-10 — see §7): every deposit and withdraw, each independently verified, each permanently on the record. A wallet that has since withdrawn everything still appears — status `withdrawn` plus the date of its last withdrawal — rather than disappearing. Only 3 of the 11 wallets currently hold nonzero LP tokens (`status: "active"`): the founder wallet, millerknoll, and one previously-undocumented single-deposit wallet.
 - **Farm round tags** (`FARM_PARTICIPATION`): which of the two farms each wallet historically staked its LP tokens into, independent of whether they've since unstaked. This is what lets the page (and any future farm 3/4/5) honestly say "this wallet also contributed to round 1 / round 2" even after everything nets to zero.
 
 ### 3.1 A real bug caught during this build
@@ -49,13 +49,59 @@ Both are documented on `/transparency/` under a new "🌾 Liquidity Farm Rounds"
 
 Same as `docs/burn-program.md` §8, adapted:
 
-1. Obtain the deposit/withdraw transaction signature (or find it via the LP mint's/farm's own signature history, same method as §2 above).
+1. **Walk the LP mint's signature history — do not just record the signature you were handed.** Diff it against the signatures already in `COMMUNITY_LIQUIDITY_EVENTS`; anything not present is a candidate. The 2026-08-10 re-walk (§7) is why this is step 1 rather than an optional cross-check: the owner reported one deposit and the walk found two.
 2. Fetch it via `getTransaction` (jsonParsed), confirm the LP-mint `mintTo`/`burn` instruction and the signer's own WinLEW/SOL token-balance delta.
 3. Add a new entry to `COMMUNITY_LIQUIDITY_EVENTS` in `src/mole/communityLiquidity.js` — base-unit amounts as strings, never numbers.
 4. If the wallet staked into a farm, add/update its entry in `FARM_PARTICIPATION`.
-5. Run `npm test` — `test/mole/communityLiquidity.test.mjs` validates shape and re-derives the seeded totals automatically (update the two hardcoded total assertions if the real seeded data changes).
+5. Run `npm test` — `test/mole/communityLiquidity.test.mjs` validates shape and re-derives the seeded totals automatically. Update the pinned figures when the seeded data changes: the event count, the two lifetime deposited/withdrawn totals, and the founder wallet's net LP (which must be re-read from mainnet, not just recomputed from the ledger — the point of that one is that it comes from outside this repo).
 6. No other file needs to change — the API route and frontend both read `COMMUNITY_LIQUIDITY_EVENTS` / `FARM_PROGRAMS` directly.
 
 ## 6. What this page does NOT do
 
 No wallet connect, no signing, no transaction construction, no private key handling anywhere in `src/public/transparency/`, `src/mole/communityLiquidity.js`, or the `/api/transparency/status` route — same boundary as the Burn Program (`docs/burn-program.md` §1).
+
+## 7. 2026-08-10 re-walk
+
+The owner reported one new liquidity deposit and gave its signature. Re-walking
+the LP mint from the 2026-07-25 baseline — rather than simply recording what was
+reported — found **two** unrecorded founder deposits:
+
+| Date | Signature | WinLEW in | SOL in | LP out |
+|---|---|---|---|---|
+| 2026-08-08T02:54:06Z | `JPd9H9ak…` | 4,809,185.037706 | 0.61425 | 54.079598156 |
+| 2026-08-10T05:30:00Z | `5yFUvCu…` | 5,674,158.864165 | 0.784267496 | 66.372790510 |
+
+Both from `D6d5byBxBcddovgQ2UPUMpPDpJukjyC7C4Hcg3v4FRkZ` (Developer Reserve,
+`dev.winlew.sol`) into the tracked Raydium CPMM pool `5nTz…`. The 2026-08-08 one
+had gone unrecorded for two days and nobody had noticed. **The ledger's
+completeness cannot depend on someone remembering to mention a transaction** —
+that is the whole reason step 1 of §5 is now "walk the mint."
+
+The mint held 65 signatures against the ledger's 58. Of the 7 unrecorded, 5 are
+correctly absent and stay absent:
+
+- `3bF4bczz…`, `2vuzow9m…` — **failed** transactions (`InstructionError` /
+  `Custom:1`). Nothing moved.
+- `3KLL4vg9…`, `57BZUaTu…` — plain WinLEW transfers with no LP `mintTo`/`burn`.
+- `3Arkrwvn…` — an LP token **transfer** between accounts. It moves a position
+  without creating or destroying one, so it is not a deposit or a withdrawal.
+  Worth being explicit about, because it is the one that most looks like an
+  event and is not.
+
+### Cross-check
+
+After adding both events, `summarizeCommunityLiquidity()` derives the founder
+wallet's net LP as **285,924,362,877** base units (285.924362877). The wallet's
+real LP token balance read from mainnet in the same session is identical. That
+equality is now pinned by a test — see "the founder wallet's net LP matches the
+balance held on-chain" in `test/mole/communityLiquidity.test.mjs`. It going red
+means liquidity moved and the ledger has not caught up.
+
+### One thing this must never be called
+
+These LP tokens sit in the Developer Reserve. They are **not locked and not
+burned** — this liquidity is withdrawable at any time by the wallet that holds
+it. It is a materially different thing from the two Streamflow locks that
+`/transparency/` reports separately, and no page, post or summary may describe
+it as "locked liquidity." The distinction is the reason the Transparency Center
+labels program-owned escrows honestly rather than naming a person.
