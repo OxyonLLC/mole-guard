@@ -19,6 +19,23 @@ RewriteRule ^log(/|$) - [F,L]
 # Do NOT force HTTPS here because many shared hosts/CDN setups
 # already terminate SSL upstream, which can cause redirect loops.
 
+# --- 301 vs 302: which rules are permanent ---------------------------------
+# Everything here was 302 (temporary), including retirements that are never
+# coming back. A 302 tells a search engine to keep indexing the OLD URL, so
+# /treasury/ and the three /mole-hub/ aliases were competing with the pages
+# they redirect to instead of handing over their ranking.
+#
+# Four rules below are now 301, chosen deliberately rather than sweeping the
+# file: /treasury/ (the page was retired, its stub file deleted) and
+# /gaming-hub/, /game-hub/, /gamehub/ (three older spellings of one route).
+# Those are permanent.
+#
+# The rest stay 302 on purpose. /verify, /health, /discord-bots and the
+# /geoagora legacy paths all point at LIVE routes that could plausibly move
+# again — and a 301 is cached hard by browsers, so undoing one means waiting
+# out every visitor's cache. Temporary is the honest answer where the answer
+# really is temporary.
+
 # Redirect only legacy direct requests to the new subdirectories.
 RewriteCond %{THE_REQUEST} \s/+verify(?:\.html)?[\s?] [NC]
 RewriteRule ^verify(?:\.html)?$ /verify/ [R=302,L,NC]
@@ -36,20 +53,20 @@ RewriteRule ^health(?:\.html)?$ /health/ [R=302,L,NC]
 # without mod_rewrite, and are marked noindex so they can't compete with
 # /mole-hub/ in search results.
 RewriteCond %{THE_REQUEST} \s/+gaming-hub(?:/|\.html)?[\s?] [NC]
-RewriteRule ^gaming-hub(?:\.html)?/?$ /mole-hub/ [R=302,L,NC]
+RewriteRule ^gaming-hub(?:\.html)?/?$ /mole-hub/ [R=301,L,NC]
 
 RewriteCond %{THE_REQUEST} \s/+game-hub(?:/|\.html)?[\s?] [NC]
-RewriteRule ^game-hub(?:\.html)?/?$ /mole-hub/ [R=302,L,NC]
+RewriteRule ^game-hub(?:\.html)?/?$ /mole-hub/ [R=301,L,NC]
 
 RewriteCond %{THE_REQUEST} \s/+gamehub(?:/|\.html)?[\s?] [NC]
-RewriteRule ^gamehub(?:\.html)?/?$ /mole-hub/ [R=302,L,NC]
+RewriteRule ^gamehub(?:\.html)?/?$ /mole-hub/ [R=301,L,NC]
 
 # The Treasury page was retired in favor of the Transparency Center — the
 # static redirect-stub file (src/public/treasury/index.html) was removed,
 # so this server-level rule is now the only thing keeping old /treasury/
 # links (bookmarks, external posts) from 404ing.
 RewriteCond %{THE_REQUEST} \s/+treasury(?:/|\.html)?[\s?] [NC]
-RewriteRule ^treasury(?:\.html)?/?$ /transparency/ [R=302,L,NC]
+RewriteRule ^treasury(?:\.html)?/?$ /transparency/ [R=301,L,NC]
 
 RewriteCond %{THE_REQUEST} \s/+geoagora(?:\.html)?[\s?] [NC]
 RewriteRule ^geoagora(?:\.html)?$ /geoagora/ [R=302,L,NC]
