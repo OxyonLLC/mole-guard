@@ -2889,21 +2889,59 @@ owner-stated.
    (see #30). Recounted from source: 115 regular (40/35/40) + 127 sponsor
    (XYO 72, WinLEW 55) = **242**. No "250+" claim survives anywhere in
    `src/public/`.
-6. **Site-wide: only 4 of 57 `index.html` pages carry `rel="canonical"`.** Noted
-   while auditing `/faucet/`, not a fault of that page. This matters more than
-   usual here because the audit has already found duplicate game routes
-   (`/mole-hub/` vs `/game-hub/` vs `/gamehub/` vs `/gaming-hub/`) — without
-   canonical tags, search engines choose which duplicate to index. Deferred to
-   the final repo-wide pass so it can be applied once, consistently.
+6. ~~**Site-wide: only 4 of 57 `index.html` pages carry `rel="canonical"`.**~~
+   **RESOLVED 2026-08-10.** The deferred repo-wide pass ran.
+   `rel="canonical"` added to **61 pages** — every indexable page that lacked
+   one. (The count had drifted to 11 by the time the pass ran; the redirect-stub
+   work in #20 had added some.) Redirect stubs and `noindex` pages were skipped,
+   since #20 already governs those.
+
+   `test/nav/indexingHygiene.test.mjs` now fails if an indexable page ships
+   without a canonical, with more than one, or — the assertion that actually
+   earns its keep — with one pointing at a **different** page. A missing
+   canonical costs a little ranking; a copy-pasted one hands that page's ranking
+   away entirely, and nothing looks wrong in a browser when it happens.
+
+   One classifier bug worth recording, because it is easy to repeat: matching
+   "has a `robots` meta tag" instead of "the directive contains `noindex`"
+   silently excludes `/merch/`, `/wallet/*` and `/no-thank-you/promotions/`,
+   all of which carry an explicit `content="index, follow"`.
 7. **500-Follower Giveaway follower count** (`src/mole/eventsData.js`) is a
    correctly-dated 2026-07-17 snapshot, now ~3 weeks stale. Owner-refreshable.
-8. **All `.htaccess` redirects are 302, including permanent retirements.**
-   `/treasury/` → `/transparency/` and the three hub aliases → `/mole-hub/` are
-   permanent, so **301** would be correct and would consolidate search ranking.
-   Not changed by the audit: 301s are cached hard by browsers and hard to undo,
-   so this is an owner decision.
-9. **No `sitemap.xml` and no `robots.txt` exist.** Optional, but standard for a
-   57-page site with retired duplicate routes.
+8. 🟡 **RESOLVED as far as it should be, 2026-08-10.** Owner chose 301 for the
+   four permanent retirements only: `/treasury/` → `/transparency/` and the
+   three hub aliases → `/mole-hub/`. The other four rules (`/verify`,
+   `/health`, `/discord-bots`, and the `/geoagora` legacy path) stay **302 on
+   purpose** — they point at live routes that could move again, and a 301 is
+   cached hard enough that undoing one means waiting out every visitor's cache.
+   The reasoning is written into `.htaccess` itself so a future sweep does not
+   "finish the job" by mistake.
+9. ~~**No `sitemap.xml` and no `robots.txt` exist.**~~ **RESOLVED 2026-08-10.**
+   Both now exist.
+
+   `sitemap.xml` is **generated** by `src/scripts/build-sitemap.mjs`
+   (`npm run sitemap:build`), not written by hand — on a 118-file site a
+   hand-written one is stale the first time someone adds a page. 66 URLs. It
+   deliberately carries no `<lastmod>`: the only two sources available are
+   filesystem mtime (churns on any checkout) and the file's last git commit date
+   (always one commit stale at build time, which would make the
+   "committed sitemap matches the generator" test flap red after every commit).
+   Google ignores a `lastmod` it does not trust. `changefreq` and `priority` are
+   omitted because Google has said it ignores both.
+
+   One page is excluded by hand with its reason recorded in the generator:
+   `/governance/proposal/`, a client-rendered shell driven by `?id=` where every
+   id serves identical markup. It keeps its self-canonical — that is what
+   consolidates the `?id=` variants onto one URL — but it is not a destination.
+
+   `robots.txt` has **no `Disallow` lines, and a test enforces that.** Two
+   reasons, both worth keeping: the file is world-readable, so a `Disallow`
+   advertises the path it means to hide; and a blocked page can never be
+   crawled, so its `noindex` is never read and it stays in the index with no
+   description. `noindex` is the mechanism on this site. The existing
+   unlisted-page test proved the point immediately by failing the first draft of
+   `robots.txt`, which named a test file whose own filename contains the string
+   that must never appear in a public file.
 10. 🟡 **PARTLY RESOLVED 2026-08-04.** Originally: 6 links on 5 public pages
     point into PRIVATE GitHub repos and 404 for every visitor — `mole-gaurd` (governance rules ×2, modules-system ×2) and
     `GeoWallet` (support/privacy issue links ×3). Highest impact: the
@@ -2929,22 +2967,53 @@ owner-stated.
     Separately verified and fine: `/who-we-are/`'s "the original bot source is
     public" link to `github.com/LewSales/Discord-Bot` returns **200**.
 
-11. **41.7 MB of `/images/` is unreferenced — delete or keep?** Found
-    2026-08-04 (see the `/images/` entry). Deliberately not removed, because the
-    repo cannot see links made from X, Discord or anywhere else off-site. The
-    safest subset to drop is the **13.8 MB of exact byte-for-byte duplicates**
-    of files that also live in `/mole-hub/assets/`, plus `TheMoleGaurd.png` and
-    `winlew.ico` which duplicate `TheMoleGuard.png` and `favicon.ico` — those
-    are recoverable from their twins even if an external link exists. Owner
-    decision.
+11. 🟡 **Approved subset REMOVED 2026-08-10; the rest stays.** Originally:
+    41.7 MB of `/images/` is unreferenced (found 2026-08-04, see the `/images/`
+    entry), and not removable outright because the repo cannot see links made
+    from X, Discord or anywhere else off-site.
+
+    Owner approved the duplicate subset. Deleted 8 files, **15 MB**: the seven
+    game cards and `hub-banner.png` that also live in `/mole-hub/assets/`, plus
+    `TheMoleGaurd.png`, the misspelled twin of `TheMoleGuard.png`. Before
+    deleting, confirmed that **no file in the repo references the `/images/`
+    path** for any of them — every reference points at the surviving
+    `/mole-hub/assets/` twin. That recoverability is the whole argument for this
+    subset: an off-site link can be repointed at a file that still exists.
+
+    `winlew.ico` was **not** deleted; it was re-encoded along with the other
+    favicon copies (see #13), which was the cheaper fix for the same bytes.
+
+    `src/public/images/` is now 45 MB, down from 60 MB. The remaining ~28 MB of
+    unreferenced content stays. Also found and deliberately left alone:
+    `/GeoWallet.png` ↔ `/wallet/assets/GeoWallet.png` (1.8 MB),
+    `geowallet-icon.png` in three places (0.7 MB), three
+    `rootglide-player-*.png` ↔ `generated/rootglide-*.png` pairs (0.6 MB), and a
+    2.9 MB pair under `/cunt/future/` — that last one inside halted-sprint
+    territory.
 12. **Two files carry literal ChatGPT export filenames** and are publicly
     reachable by exact URL (3.7 MB together). Rename, remove, or leave — but
     worth a deliberate choice rather than an accident.
-13. **`favicon.ico` is 712 KB, and exists in three byte-identical copies**
-    (`/favicon.ico`, `/images/favicon.ico`, `/mole-hub/favicon.ico` — 2.1 MB of
-    the same file). Functional, but ~50-100× a normal favicon, and it is
-    requested by every browser on every page. `/mole-hub/favicon.ico` is not
-    even referenced — that page's HTML points at `/images/favicon.ico`.
+13. ~~**`favicon.ico` is 712 KB, and exists in three byte-identical copies.**~~
+    **RESOLVED 2026-08-10, and it was worse than recorded.** Two corrections to
+    the original finding, both found only by opening the file rather than
+    trusting its extension:
+
+    - It is **not an ICO at all.** It is a 700×700 **PNG** with the extension
+      renamed. Browsers sniff content and cope, which is why nobody noticed.
+    - There are **five** byte-identical copies, not three — `/favicon.ico`,
+      `/discord-bots/favicon.ico`, `/images/favicon.ico`, `/images/winlew.ico`
+      and `/mole-hub/favicon.ico`. 3.65 MB of the same file.
+
+    Re-encoded with Pillow to a real multi-size ICO (16/32/48/64) at 20 KB each,
+    reclaiming **3.38 MB**. Every size was then checked to carry real content
+    (fully opaque, thousands of distinct colours) rather than assuming the
+    encode worked.
+
+    All five were re-encoded **in place** rather than de-duplicated to one file:
+    most pages reference `/images/favicon.ico`, and on a hand-uploaded static
+    site deleting a remote file needs the owner. Rewriting contents takes the
+    3.38 MB at zero risk. Pointing every page at a single `/favicon.ico` remains
+    a sensible follow-up and is not done.
 14. **The 22 `page-headers/*.png` render at 2.7× their native width** (~503px
     shown at 1374px), so every page's banner is soft on desktop. Fixing needs a
     re-export from the original artwork at ~1400px; it cannot be done by
