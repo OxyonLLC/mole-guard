@@ -90,7 +90,12 @@ test("the Raydium pool vaults are never described as locked supply", () => {
   // consequential false claim this page could make.
   const block = componentBlock();
   const vaultIds = [...block.matchAll(/id: "(liquidityVault[^"]*)"/g)].map((m) => m[1]);
-  assert.equal(vaultIds.length, 2, `expected 2 liquidity vault components, found ${vaultIds.length}`);
+  // Was 2 (a WinLEW-side card and a SOL-side card). Merged into one on 2026-08-11
+  // at the owner's request — same pool, same contract, double the space, and a
+  // meaningless "$WinLEW: 0" on the SOL card. The COUNT is not what this test
+  // protects; the WORDING is. One card must deny being locked supply just as
+  // loudly as two did.
+  assert.equal(vaultIds.length, 1, `expected 1 merged liquidity vault component, found ${vaultIds.length}`);
 
   for (const id of vaultIds) {
     const start = block.indexOf(`id: "${id}"`);

@@ -3466,27 +3466,35 @@ app.post("/api/profile/update", simpleRateLimit({ windowMs: 10_000, max: 30 }), 
     // belongs to outside liquidity providers. The purpose strings below say so;
     // do not "simplify" them into "locked".
     {
-      id: "liquidityVaultWinlew",
-      label: "Raydium Pool — WinLEW Side",
+      // Merged 2026-08-11 (owner request). These were two separate cards —
+      // "Raydium Pool — WinLEW Side" and "— SOL Side" — for the two halves of
+      // ONE pool. Double the space, and a meaningless "$WinLEW: 0" on the SOL
+      // card, since a wSOL vault holds no WinLEW. One card now shows both
+      // sides, which is also how anyone actually thinks about pool depth.
+      //
+      // Checked before merging, because it LOOKED like a bug and was not: the
+      // SOL figure comes from the vault's LAMPORTS, not a token balance. For a
+      // wrapped-SOL account those are the same thing — 5.649 lamport-SOL is
+      // 5.647 wSOL plus 0.00204 rent. The number was already right.
+      //
+      // IMPORTANT — this is NOT locked supply and must never be presented next
+      // to the Jupiter/Streamflow locks as though it were. Pool inventory is
+      // withdrawable by whoever holds the LP tokens, at any time, with no
+      // cliff; at the time of writing ~53.66% of that LP was held by the
+      // Developer Reserve (also the pool_creator) and the rest by outside
+      // providers. The purpose string says so. Pinned by
+      // transparencyPageClaims.test.mjs.
+      id: "liquidityVaults",
+      label: "Raydium Pool — Live Depth",
       icon: "💧",
-      purpose: "The WinLEW actually sitting in the Raydium pool and quotable as liquidity. This is tradeable inventory, not locked supply: it is withdrawable by whoever holds the pool's LP tokens, with no lock or cliff, and it shrinks or grows as people trade against it. Shown separately from the pool account above, which holds only rent.",
-      kind: "tokenAccount",
+      purpose: "Both sides of the Raydium pool: the WinLEW quotable as liquidity, and the wrapped SOL paired against it. Together these are the pool's real depth. This is tradeable inventory and is not locked supply — it is withdrawable by whoever holds the pool's LP tokens, with no lock or cliff, and it shrinks or grows as people trade against it. Shown separately from the pool account above, which holds only rent.",
+      kind: "poolVaults",
       address: "61mr6d5jAbCvy1tLZycJauESbJJDuu2DvQgqnvDuvijB",
-      heldBy: [{ label: "Raydium CPMM pool vault (program-owned)", url: "https://raydium.io/" }],
+      pairedAddress: "5RXuyxh8WQ4dJ3hN1r55zvD1aL3npB8ookzH86frhcBm",
+      heldBy: [{ label: "Raydium CPMM pool vaults (program-owned)", url: "https://raydium.io/" }],
       links: {
         solscan: "https://solscan.io/account/61mr6d5jAbCvy1tLZycJauESbJJDuu2DvQgqnvDuvijB",
-      },
-    },
-    {
-      id: "liquidityVaultSol",
-      label: "Raydium Pool — SOL Side",
-      icon: "💧",
-      purpose: "The wrapped SOL paired against the WinLEW side of the same Raydium pool. Together the two vaults are the pool's real depth. Like the WinLEW side, this is withdrawable by LP holders and is not a lock.",
-      kind: "tokenAccount",
-      address: "5RXuyxh8WQ4dJ3hN1r55zvD1aL3npB8ookzH86frhcBm",
-      heldBy: [{ label: "Raydium CPMM pool vault (program-owned)", url: "https://raydium.io/" }],
-      links: {
-        solscan: "https://solscan.io/account/5RXuyxh8WQ4dJ3hN1r55zvD1aL3npB8ookzH86frhcBm",
+        solscanSol: "https://solscan.io/account/5RXuyxh8WQ4dJ3hN1r55zvD1aL3npB8ookzH86frhcBm",
       },
     },
     {
@@ -3707,7 +3715,15 @@ app.post("/api/profile/update", simpleRateLimit({ windowMs: 10_000, max: 30 }), 
       TRANSPARENCY_COMPONENTS.map(async (component) => {
         try {
           let data;
-          if (component.kind === "tokenAccount") data = await getTokenAccountSnapshot(component.address);
+          if (component.kind === "poolVaults") {
+            // One card, two vaults: winlewBalance from the WinLEW side,
+            // solBalance from the wSOL side (whose lamports ARE the wrapped SOL).
+            const [winlewSide, solSide] = await Promise.all([
+              getTokenAccountSnapshot(component.address),
+              getTokenAccountSnapshot(component.pairedAddress),
+            ]);
+            data = { ...winlewSide, solBalance: solSide.solBalance, pairedAddress: component.pairedAddress };
+          } else if (component.kind === "tokenAccount") data = await getTokenAccountSnapshot(component.address);
           else if (component.kind === "program") data = await getProgramAccountSnapshot(component.address);
           else data = await getOwnerTokenSnapshot(component.address, { signatureLimit: 5 });
           return { ...component, ...data, ok: true };

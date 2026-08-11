@@ -1,3 +1,21 @@
+
+// How old the on-chain scan is, in hours. The faucet distribution figures come
+// from a checkpoint written by `npm run faucet:scan` on the serving machine —
+// they are a SNAPSHOT, not a live read, and they do not move until that scan is
+// run again.
+//
+// Why this matters: the "verified complete … nothing is missing" wording below
+// was true at scan time and is stated in the present tense. On 2026-08-11 the
+// checkpoint was 9.5 days old and the page was still reporting 1001 payouts
+// while the faucet was serving roughly six claims a day — so it was quietly
+// asserting completeness about a figure ~57 claims behind. A stale number
+// presented as current is worse than no number.
+function scanAgeHours(iso) {
+  const t = Date.parse(iso || '');
+  return Number.isFinite(t) ? (Date.now() - t) / 3600000 : Infinity;
+}
+const SCAN_STALE_AFTER_HOURS = 48;
+
 // WinLEW Faucet — website counterpart to Discord's !faucet/!drip. Shares
 // one cooldown with Discord via the server (src/faucet/service.js). The
 // browser never sends a wallet, amount, Discord ID, or claim source — the
@@ -294,9 +312,16 @@ async function loadDistributionStats() {
     setText('distChainSince', fmtDate(chain.firstPayoutAtIso));
     const note = document.getElementById('distChainNote');
     if (note) {
-      note.textContent = chain.reconciled
-        ? `Verified complete: every transaction this wallet has ever had was read, and total received minus total sent matches its live balance exactly. Wallet ${chain.wallet}. Last checked ${fmtDate(chain.lastScanAtIso)}.`
-        : `Wallet ${chain.wallet}. Last checked ${fmtDate(chain.lastScanAtIso)}.`;
+        const ageH = scanAgeHours(chain.lastScanAtIso);
+        // An unparseable/absent date must not render "as of 1970-01-01 — about
+        // Infinity day(s) ago", which is what the first version of this did.
+        const knownScan = Number.isFinite(Date.parse(chain.lastScanAtIso || ''));
+        const asOf = knownScan ? `Snapshot as of ${fmtDate(chain.lastScanAtIso)}` : 'Snapshot of unknown age';
+        note.textContent = ageH > SCAN_STALE_AFTER_HOURS
+          ? `${asOf}${knownScan ? ` — about ${Math.round(ageH / 24)} day(s) ago` : ''}. Claims made since then are NOT included; these figures move only when the next on-chain scan runs. Wallet ${chain.wallet}.`
+          : chain.reconciled
+            ? `${asOf}. Verified complete at that moment: every transaction this wallet has ever had was read and decoded, and total received minus total sent equalled its on-chain balance exactly. Wallet ${chain.wallet}.`
+            : `${asOf}. Wallet ${chain.wallet}.`;
     }
   }
 }
