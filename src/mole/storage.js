@@ -27,6 +27,17 @@ const MANAGED_JSON = {
     collection: () => String(process.env.MOLE_NATIVE_HANDOFFS_COLLECTION || 'mole_native_handoffs').trim(),
     fallback: () => ({}),
   },
+  // Desktop-to-phone hand-off for /verify/ — { [handoffId]: { code_hash,
+  // discord_user_id, grant_ttl_sec, ... } }, five-minute TTL, tombstoned on
+  // claim. Managed for the same multi-instance reason as native_handoffs.json:
+  // the desktop starts the hand-off and the phone claims it, and those two
+  // requests need not land on the same process. Note this store holds NO
+  // session token — only the Discord identity a fresh one will be minted for.
+  // See src/mole/webHandoff.js.
+  'web_handoffs.json': {
+    collection: () => String(process.env.MOLE_WEB_HANDOFFS_COLLECTION || 'mole_web_handoffs').trim(),
+    fallback: () => ({}),
+  },
   'wallet_challenges.json': {
     collection: () => String(process.env.MOLE_WALLET_CHALLENGES_COLLECTION || 'mole_wallet_challenges').trim(),
     fallback: () => ({}),

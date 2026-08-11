@@ -299,6 +299,29 @@
             </div>
           </div>
         </div>
+        <!-- Shown when this page is opened from a desktop hand-off link
+             (/verify/?h=…). The id in that URL redeems nothing on its own —
+             the six digits below are what completes the exchange, and they
+             only ever appeared on the computer that created the link. This is
+             what makes the link safe to put through Phantom's or Solflare's
+             universal-link servers. See src/mole/webHandoff.js. -->
+        <div id="handoffClaim" class="note" style="display:none;border-color:rgba(125,200,241,.45);margin-top:16px;">
+          <strong>Continue from your computer</strong>
+          <div class="muted" style="margin:8px 0 12px;line-height:1.6;">
+            Enter the six-digit pairing code showing on your computer screen.
+          </div>
+          <div class="field">
+            <label for="handoffClaimCode">Pairing code</label>
+            <input id="handoffClaimCode" type="text" inputmode="numeric" autocomplete="one-time-code"
+                   maxlength="7" placeholder="123 456"
+                   style="font-size:24px;letter-spacing:.16em;font-family:ui-monospace,SFMono-Regular,Menlo,monospace;" />
+          </div>
+          <div class="actions" style="margin-top:10px;">
+            <button class="btn primary" type="button" id="btnClaimHandoff">Continue</button>
+          </div>
+          <div id="handoffClaimMessage" class="note" style="display:none;margin-top:12px;"></div>
+        </div>
+
         <div id="noSessionBanner" class="note" style="display:none;border-color:rgba(241,194,125,.4);margin-top:16px;">
           <strong>Didn't come from a Discord link?</strong> That's fine — start here instead. This opens Discord's
           own login page, then brings you right back to this page ready to connect a wallet.
@@ -331,24 +354,44 @@
              are untouched. -->
         <details id="desktopHandoff" class="handoffDetails" style="display:none;">
           <summary><span>Finish on phone if needed</span><span class="summaryHint">desktop backup</span></summary>
-          <div class="muted" style="margin:10px 0 12px;line-height:1.6;">On desktop, send the verify link to your phone if you want to finish inside a mobile wallet — copy it into your own notes, messages, or password manager, or use a wallet handoff button below.</div>
+          <div class="muted" style="margin:10px 0 12px;line-height:1.6;">On desktop, send a hand-off link to your phone if you want to finish inside a mobile wallet. The link is paired with a six-digit code that stays on this screen — the link alone does nothing without it.</div>
           <div class="handoff">
             <div>
-              <div class="field">
-                <label for="handoffLink">Verify link</label>
-                <input id="handoffLink" type="text" readonly />
+              <!-- The link used to be /verify/?session=<live token>, and the two
+                   wallet buttons below wrapped it into an HTTPS request to
+                   phantom.app / solflare.com — putting a working session token
+                   into a third party's logs. It now carries only a hand-off id,
+                   redeemable once and only alongside the code shown here.
+                   See src/mole/webHandoff.js. -->
+              <div id="handoffStart">
+                <button class="btn primary" type="button" id="btnCreateHandoff">Create hand-off link</button>
               </div>
-              <div class="note" style="margin:10px 0 12px;">
-                <strong>Treat this link like a password.</strong> It contains a one-time session
-                for <em>your</em> Discord account and works for about 15 minutes. Send it only to
-                your own device — anyone who opens it in that window can link <em>their</em> wallet
-                to your account. Never paste it into a chat, a ticket, or a screenshot.
+
+              <div id="handoffActive" style="display:none;">
+                <div class="field">
+                  <label for="handoffLink">Hand-off link</label>
+                  <input id="handoffLink" type="text" readonly />
+                </div>
+
+                <div class="field" style="margin-top:12px;">
+                  <label for="handoffCode">Pairing code — type this on your phone</label>
+                  <div id="handoffCode" style="font-size:32px;font-weight:800;letter-spacing:.18em;font-family:ui-monospace,SFMono-Regular,Menlo,monospace;padding:10px 0;">— — —</div>
+                </div>
+
+                <div class="note" style="margin:10px 0 12px;">
+                  <strong>The code never leaves this screen.</strong> Send the link however you like —
+                  it expires in five minutes, works once, and is useless to anyone who doesn't also
+                  have these six digits. Don't send the code and the link the same way.
+                </div>
+
+                <div class="actions">
+                  <button class="btn primary" type="button" id="btnCopyHandoff">Copy link</button>
+                  <button class="btn" type="button" id="btnOpenHandoffPhantom">Phantom handoff</button>
+                  <button class="btn ghost" type="button" id="btnOpenHandoffSolflare">Solflare handoff</button>
+                </div>
               </div>
-              <div class="actions">
-                <button class="btn primary" type="button" id="btnCopyHandoff">Copy link</button>
-                <button class="btn" type="button" id="btnOpenHandoffPhantom">Phantom handoff</button>
-                <button class="btn ghost" type="button" id="btnOpenHandoffSolflare">Solflare handoff</button>
-              </div>
+
+              <div id="handoffMessage" class="note" style="display:none;margin-top:12px;"></div>
             </div>
           </div>
         </details>

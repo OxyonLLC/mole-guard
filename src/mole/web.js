@@ -11,6 +11,7 @@ import { createProxyMiddleware } from "http-proxy-middleware";
 import { getConfig } from "./config.js";
 import { createSession, getSession, revokeSession } from "./sessions.js";
 import { startNativeHandoff, depositNativeHandoff, claimNativeHandoff } from "./nativeHandoff.js";
+import { startWebHandoff, claimWebHandoff, peekWebHandoff } from "./webHandoff.js";
 import { trustedProxySetting, resolveClientKey } from "./clientIp.js";
 import {
   discordMe,
@@ -2645,6 +2646,47 @@ export async function startWeb() {
       return res.json(claimNativeHandoff({ handoffId, claimSecret }));
     } catch (error) {
       return res.status(400).json({ error: error?.message || "handoff_claim_failed" });
+    }
+  });
+
+  /**
+   * Desktop-to-phone hand-off for /verify/. See src/mole/webHandoff.js for why
+   * the link carries an id and a pairing code rather than the session token it
+   * used to carry — in short, the "Phantom handoff" and "Solflare handoff"
+   * buttons put that token into the path of a request to a third party.
+   *
+   * Rate limits are tighter than the native flow's. `claim` is the one that
+   * matters: a six-digit code is guessable in principle, so the per-record
+   * five-attempt cap is backed by a per-IP ceiling here to stop the same code
+   * being hammered across many records.
+   */
+  app.post("/api/verify/handoff/start", simpleRateLimit({ windowMs: 60_000, max: 10 }), (req, res) => {
+    try {
+      return res.json(startWebHandoff({ session: req.body?.session }));
+    } catch (error) {
+      const message = error?.message || "handoff_start_failed";
+      return res.status(message === "session_invalid" || message === "session_required" ? 401 : 400).json({ error: message });
+    }
+  });
+
+  app.post("/api/verify/handoff/claim", simpleRateLimit({ windowMs: 60_000, max: 10 }), (req, res) => {
+    try {
+      const { handoffId, pairingCode } = req.body || {};
+      return res.json(claimWebHandoff({ handoffId, pairingCode }));
+    } catch (error) {
+      return res.status(400).json({ error: error?.message || "handoff_claim_failed" });
+    }
+  });
+
+  // Polled by the originating desktop so it can show that its hand-off was
+  // used — the signal a user needs to notice a claim they did not make. Never
+  // returns a session, and requires the pairing code, so it is not a probe.
+  app.post("/api/verify/handoff/peek", simpleRateLimit({ windowMs: 60_000, max: 60 }), (req, res) => {
+    try {
+      const { handoffId, pairingCode } = req.body || {};
+      return res.json(peekWebHandoff({ handoffId, pairingCode }));
+    } catch (error) {
+      return res.status(400).json({ error: error?.message || "handoff_peek_failed" });
     }
   });
 

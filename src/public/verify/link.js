@@ -103,6 +103,11 @@ function hasUsableSession() {
   return !!new URLSearchParams(window.location.search).get("session");
 }
 
+/** True when this page was opened from a desktop hand-off link (/verify/?h=…). */
+function hasPendingHandoff() {
+  return !!new URLSearchParams(window.location.search).get("h");
+}
+
 function wireProfileLinks() {
   const href = buildProfileHref();
   const nav = document.getElementById('profileNavLink');
@@ -474,6 +479,137 @@ function updateWalletInstructions(key) {
   el.innerHTML = getInstructionHtml(key);
 }
 
+// The session token, wherever it currently lives. The page's own flow still
+// reads it straight out of the query string (see getChallenge/verifyAndSync),
+// so the URL is the primary source; storage is the fallback for a reload.
+function readSessionToken() {
+  try {
+    const fromUrl = new URL(window.location.href).searchParams.get("session");
+    return fromUrl || localStorage.getItem(SessionStore.session) || "";
+  } catch {
+    return "";
+  }
+}
+
+// ── Desktop → phone hand-off ────────────────────────────────────────────────
+//
+// This panel used to hand out canonicalVerifyUrl(), which keeps the query
+// string — so the "verify link" WAS `/verify/?session=<live token>`. The panel
+// even said "treat this link like a password… never paste it into a chat, a
+// ticket, or a screenshot", while the two buttons beside it did exactly that:
+// buildPhantomBrowseUrl() wraps the URL into `https://phantom.app/ul/browse/…`
+// and Solflare's equivalent, which are real HTTPS requests to those companies.
+// The token travelled in the path of a third-party request and landed in a
+// third party's logs. Same leak as the QR code removed in August 2026 for
+// handing the token to api.qrserver.com — that fix caught the picture and
+// missed the buttons next to it.
+//
+// Now the link carries a hand-off id and nothing else, and the six-digit
+// pairing code that redeems it is shown only on this screen. See
+// src/mole/webHandoff.js. THE RULE FOR ANY FUTURE EDIT HERE: build the link
+// from window.location.origin, never from location.href — the moment this
+// reads the current URL, whatever is in the query string ships with it.
+let HANDOFF = null;
+let HANDOFF_POLL = null;
+
+function handoffUrlFor(handoffId) {
+  const url = new URL("/verify/", window.location.origin);
+  url.searchParams.set("h", handoffId);
+  return url.toString();
+}
+
+function setHandoffMessage(text, cls) {
+  const el = $("handoffMessage");
+  if (!el) return;
+  el.textContent = text || "";
+  el.className = cls ? `note ${cls}` : "note";
+  el.style.display = text ? "block" : "none";
+}
+
+function stopHandoffPolling() {
+  if (HANDOFF_POLL) { clearInterval(HANDOFF_POLL); HANDOFF_POLL = null; }
+}
+
+function renderHandoff(active) {
+  const panel = $("handoffActive");
+  const startWrap = $("handoffStart");
+  if (panel) panel.style.display = active ? "block" : "none";
+  if (startWrap) startWrap.style.display = active ? "none" : "block";
+}
+
+async function createHandoff() {
+  const session = readSessionToken();
+  if (!session) {
+    showNoSessionBanner();
+    setHandoffMessage("No active session. Use “Verify with Discord” above to start one, then try again.", "warn");
+    return;
+  }
+  const btn = $("btnCreateHandoff");
+  if (btn) { btn.disabled = true; btn.textContent = "Creating…"; }
+  try {
+    const out = await api("/api/verify/handoff/start", {
+      method: "POST",
+      body: JSON.stringify({ session }),
+    });
+    HANDOFF = { id: out.handoffId, code: out.pairingCode, expiresAt: Number(out.expiresAt || 0) };
+
+    const url = handoffUrlFor(HANDOFF.id);
+    const input = $("handoffLink");
+    if (input) input.value = url;
+    const codeEl = $("handoffCode");
+    if (codeEl) codeEl.textContent = `${HANDOFF.code.slice(0, 3)} ${HANDOFF.code.slice(3)}`;
+
+    renderHandoff(true);
+    setHandoffMessage("Waiting for your phone…", "");
+    startHandoffPolling();
+  } catch (error) {
+    setHandoffMessage(friendlyHandoffError(error), "warn");
+  } finally {
+    if (btn) { btn.disabled = false; btn.textContent = "Create hand-off link"; }
+  }
+}
+
+function startHandoffPolling() {
+  stopHandoffPolling();
+  HANDOFF_POLL = setInterval(async () => {
+    if (!HANDOFF) return stopHandoffPolling();
+    if (HANDOFF.expiresAt && Date.now() / 1000 > HANDOFF.expiresAt) {
+      stopHandoffPolling();
+      setHandoffMessage("This hand-off expired. Create a new one if you still need it.", "warn");
+      renderHandoff(false);
+      HANDOFF = null;
+      return;
+    }
+    try {
+      const out = await api("/api/verify/handoff/peek", {
+        method: "POST",
+        body: JSON.stringify({ handoffId: HANDOFF.id, pairingCode: HANDOFF.code }),
+      });
+      if (out.status === "claimed") {
+        stopHandoffPolling();
+        // Deliberately worded so a user who did NOT just do this on their own
+        // phone recognises it as someone else having used the link.
+        setHandoffMessage("✅ Opened on a phone. If that wasn't you, disconnect and start a new session.", "ok");
+      } else if (out.status === "expired") {
+        stopHandoffPolling();
+        setHandoffMessage("This hand-off expired. Create a new one if you still need it.", "warn");
+        renderHandoff(false);
+        HANDOFF = null;
+      }
+    } catch { /* transient; the expiry check above is the backstop */ }
+  }, 4000);
+}
+
+function friendlyHandoffError(error) {
+  const msg = String(error?.message || error || "");
+  if (/session_invalid|session_required/.test(msg)) return "Your session has expired. Start a fresh one with “Verify with Discord” above.";
+  if (/pairing_code_mismatch/.test(msg)) return "That code doesn't match. Check the six digits on your computer screen.";
+  if (/handoff_already_claimed/.test(msg)) return "This link has already been used. Create a new hand-off on your computer.";
+  if (/handoff_not_found|handoff_expired/.test(msg)) return "This link has expired. Create a new hand-off on your computer.";
+  if (/HTTP 429|rate/i.test(msg)) return "Too many attempts. Wait a minute and try again.";
+  return "Hand-off failed. Please try again.";
+}
+
 function updateDesktopHandoff() {
   const wrap = $("desktopHandoff");
   if (!wrap) return;
@@ -482,24 +618,70 @@ function updateDesktopHandoff() {
     return;
   }
   wrap.style.display = "block";
-  // canonicalVerifyUrl() keeps the query string, so `url` contains
-  // ?session=<token> — a bearer credential, not just a location.
-  //
-  // This used to also do:
-  //   qr.src = `https://api.qrserver.com/...&data=${encodeURIComponent(url)}`
-  // which handed that token to a third-party server on every desktop load, to
-  // render a picture. Removed 2026-08-05; the element is gone from the HTML
-  // too. Anything reintroducing a QR here must build it locally — the token
-  // must never leave winlew.co.
-  const url = canonicalVerifyUrl();
-  const input = $("handoffLink");
-  if (input) input.value = url;
+  renderHandoff(false);
+
+  $("btnCreateHandoff")?.addEventListener("click", createHandoff);
   $("btnCopyHandoff")?.addEventListener("click", async () => {
-    const ok = await copyText(url);
-    setStatus(ok ? "📋 Verify link copied." : "Copy failed. Long-press the link field and copy it manually.", ok ? "ok" : "warn");
+    if (!HANDOFF) return;
+    const ok = await copyText(handoffUrlFor(HANDOFF.id));
+    setStatus(ok ? "📋 Hand-off link copied. The six-digit code stays on this screen." : "Copy failed. Long-press the link field and copy it manually.", ok ? "ok" : "warn");
   });
-  $("btnOpenHandoffPhantom")?.addEventListener("click", () => { window.open(buildPhantomBrowseUrl(url), "_blank", "noopener,noreferrer"); });
-  $("btnOpenHandoffSolflare")?.addEventListener("click", () => { window.open(buildSolflareBrowseUrl(url), "_blank", "noopener,noreferrer"); });
+  // Safe to hand these to Phantom/Solflare now: the URL carries only the
+  // hand-off id, which redeems nothing without the code.
+  $("btnOpenHandoffPhantom")?.addEventListener("click", () => {
+    if (HANDOFF) window.open(buildPhantomBrowseUrl(handoffUrlFor(HANDOFF.id)), "_blank", "noopener,noreferrer");
+  });
+  $("btnOpenHandoffSolflare")?.addEventListener("click", () => {
+    if (HANDOFF) window.open(buildSolflareBrowseUrl(handoffUrlFor(HANDOFF.id)), "_blank", "noopener,noreferrer");
+  });
+}
+
+// ── Phone side: /verify/?h=<id> ─────────────────────────────────────────────
+// The link on its own proves nothing, so the arriving device is asked for the
+// code showing on the computer that made it.
+function initHandoffClaim() {
+  let handoffId = "";
+  try { handoffId = new URL(window.location.href).searchParams.get("h") || ""; } catch {}
+  if (!handoffId) return;
+
+  const panel = $("handoffClaim");
+  if (!panel) return;
+  panel.style.display = "block";
+
+  const submit = async () => {
+    const code = ($("handoffClaimCode")?.value || "").trim();
+    if (!code) return;
+    const btn = $("btnClaimHandoff");
+    if (btn) { btn.disabled = true; btn.textContent = "Checking…"; }
+    try {
+      const out = await api("/api/verify/handoff/claim", {
+        method: "POST",
+        body: JSON.stringify({ handoffId, pairingCode: code }),
+      });
+      persistVerifyContext({ session: out.session, app: "mole" });
+      // Replace the URL with a real session URL: the page's own flow still
+      // reads ?session= from the query string, and this also drops ?h= so a
+      // reload can't try to re-claim a hand-off that is now spent.
+      const next = new URL("/verify/", window.location.origin);
+      next.searchParams.set("session", out.session);
+      next.searchParams.set("app", "mole");
+      window.location.replace(next.toString());
+    } catch (error) {
+      setHandoffClaimMessage(friendlyHandoffError(error), "warn");
+      if (btn) { btn.disabled = false; btn.textContent = "Continue"; }
+    }
+  };
+
+  $("btnClaimHandoff")?.addEventListener("click", submit);
+  $("handoffClaimCode")?.addEventListener("keydown", (e) => { if (e.key === "Enter") submit(); });
+}
+
+function setHandoffClaimMessage(text, cls) {
+  const el = $("handoffClaimMessage");
+  if (!el) return;
+  el.textContent = text || "";
+  el.className = cls ? `note ${cls}` : "note";
+  el.style.display = text ? "block" : "none";
 }
 
 function setSelectedWallet(key) {
@@ -736,7 +918,11 @@ function escapeHtml(s) {
 window.addEventListener("DOMContentLoaded", () => {
   syncStoredSession();
   wireProfileLinks();
-  if (!hasUsableSession()) showNoSessionBanner();
+  initHandoffClaim();
+  // A device arriving on a hand-off link legitimately has no session yet —
+  // the claim panel above IS its recovery path, so the "no session" banner
+  // would only be a second, wrong instruction.
+  if (!hasUsableSession() && !hasPendingHandoff()) showNoSessionBanner();
   // wallet tiles
   document.querySelectorAll(".walletTile").forEach((btn) => {
     btn.addEventListener("click", () => setSelectedWallet(btn.getAttribute("data-provider")));

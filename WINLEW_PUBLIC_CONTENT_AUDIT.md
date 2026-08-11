@@ -3088,11 +3088,50 @@ owner-stated.
     together. That fails safe, so nothing is broken, but the fix isn't doing
     its job. Cannot be checked from here (`winlew.co` 403s this machine
     entirely); worth one look at the live `.env`.
-28. **Restoring the handoff QR** removed in #36 needs one of: a QR encoder
-    running locally in the page, or a short one-time handoff code minted by the
-    backend and exchanged for the session. The second is better — it would mean
-    the copyable link stops being a 15-minute bearer credential at all — but it
-    is a backend change and needs a restart.
+28. 🟡 **DESKTOP PATH FIXED 2026-08-10; the mobile path is still open.**
+    Originally scoped as "restore the handoff QR." The better option named there
+    — mint a one-time code so the link stops being a bearer credential — is what
+    shipped, and building it surfaced that the problem was larger than the QR.
+
+    **What was actually wrong.** The desktop hand-off handed out
+    `canonicalVerifyUrl()`, which keeps the query string, so the "verify link"
+    *was* `/verify/?session=<live token>`. The panel warned "treat this link like
+    a password… never paste it into a chat, a ticket, or a screenshot" — while
+    the two buttons beside it did exactly that: `buildPhantomBrowseUrl()` and its
+    Solflare twin wrap the URL into `https://phantom.app/ul/browse/<encoded>`,
+    which are **real HTTPS requests to those companies**, putting a live session
+    token into a third party's logs. Same leak as the QR removed in #36; that fix
+    caught the picture and missed the buttons next to it, because the test
+    written at the time allowed the wallet vendors on the reasoning that "handing
+    the page to the wallet you are verifying with IS the feature." Handing it the
+    *page* and handing it the *credential* were one act only because the URL
+    carried both.
+
+    **Fixed** by `src/mole/webHandoff.js` + `/api/verify/handoff/{start,claim,peek}`:
+    the link now carries a hand-off id, redeemable once and only alongside a
+    six-digit pairing code that never leaves the desktop screen. The desktop's own
+    token never leaves the server — `claim` mints a fresh session for the same
+    Discord user, inheriting the remaining life of the original and capped at an
+    hour, so a hand-off can't extend authority. `peek` lets the originating screen
+    see that its hand-off was used, which is how a user notices a claim they did
+    not make. 21 tests, plus a guard in `verifyPageSecrecy.test.mjs` that fails if
+    the hand-off ever reads the current URL again. Full writeup:
+    `docs/verify-handoff.md`.
+
+    **STILL OPEN — the mobile path, which leaks the same way and is used more.**
+    `openMobileWalletBrowser()` in `src/public/assets/wallet-auth.js` sets
+    `target = window.location.href` and hands it to `buildPhantomBrowseUrl()`, so
+    on `/verify/?session=<token>` the live token still reaches phantom.app.
+    Deliberately not changed: a same-device hand-off has no second screen to show
+    a code on (the best available is an id-only hand-off with a ~1 minute TTL —
+    a large mitigation, not an elimination), and that path has never been run on a
+    real device, so an untested change risks the primary way users verify.
+
+    **Related, and the real root fix:** the verify flow reads the session *only*
+    from the query string, so `?session=` cannot just be stripped after pickup
+    without breaking login. Making it read from storage instead removes this whole
+    class of bug — 8 call sites across `verify/link.js`, `verify/profile.js` and
+    `assets/wallet-auth.js`.
 24. **Six stale build artifacts sit in `/geoagora/`**, publicly reachable by
     exact URL: `index_260503214320.html`, `index_260503230853.html`,
     `index_260506025236.html`, `index_260506025319.html`, `index-web.html`, and
