@@ -93,8 +93,33 @@
     return url.toString();
   }
 
+  /**
+   * The header every authenticated API call travels in.
+   *
+   * Sessions used to be passed as `?session=<token>` on the URL. That put the
+   * token in the address bar, in browser history, in the shared host's access
+   * log, and in this backend's own log file — the same credential-in-a-URL
+   * class that also leaked it to phantom.app twice. A header goes in none of
+   * those places.
+   *
+   * Attached centrally rather than at each call site so that a new API call
+   * cannot forget it, and so that removing `?session=` from the ~16 places that
+   * built it is a deletion rather than a migration.
+   */
+  const SESSION_HEADER = 'x-winlew-session';
+
   function hubApiFetch(path, options) {
-    return fetch(hubApiUrl(path), options);
+    const opts = options ? { ...options } : {};
+    try {
+      const session = getAuth().session;
+      if (session) {
+        // Preserve any headers the caller set, in whatever form they set them.
+        const headers = new Headers(opts.headers || {});
+        if (!headers.has(SESSION_HEADER)) headers.set(SESSION_HEADER, session);
+        opts.headers = headers;
+      }
+    } catch { /* no session available; the request goes out unauthenticated */ }
+    return fetch(hubApiUrl(path), opts);
   }
 
   async function readHubApiJson(response, fallback) {

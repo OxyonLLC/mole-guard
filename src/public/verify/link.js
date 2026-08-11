@@ -100,7 +100,10 @@ function showNoSessionBanner() {
 }
 
 function hasUsableSession() {
-  return !!new URLSearchParams(window.location.search).get("session");
+  // Storage-aware, not URL-only. The token is scrubbed from the address bar
+  // immediately after pickup (see scrubSessionFromUrl), so a URL-only check
+  // would declare every returning visitor logged out.
+  return !!readSessionToken();
 }
 
 /** True when this page was opened from a desktop hand-off link (/verify/?h=…). */
@@ -514,6 +517,48 @@ function updateWalletInstructions(key) {
   el.innerHTML = getInstructionHtml(key);
 }
 
+/** The app key, same precedence as the session token. */
+function readAppKey() {
+  try {
+    const fromUrl = new URL(window.location.href).searchParams.get("app");
+    return fromUrl || localStorage.getItem(SessionStore.app) || "mole";
+  } catch {
+    return "mole";
+  }
+}
+
+/**
+ * Takes the session token out of the address bar once it has been stored.
+ *
+ * Discord hands out /verify/?session=<token>, and until now that URL simply
+ * stayed there — in the address bar, in browser history, in any screenshot of
+ * the page, in the shared host's access log, and in anything the user copied
+ * and pasted to ask for help. The token is a bearer credential: whoever holds
+ * it inside its life can link THEIR wallet to the account.
+ *
+ * Everything on this page now reads the token through readSessionToken(), which
+ * prefers the URL and falls back to storage — so removing it from the URL after
+ * syncStoredSession() has persisted it changes nothing functionally.
+ *
+ * replaceState rather than pushState: the goal is that the credential-bearing
+ * URL never becomes a history entry the user can navigate back to.
+ *
+ * NOTE this does not remove the token from API calls. Those still travel as
+ * ?session= because /verify/api-proxy.php builds a fresh header list and drops
+ * anything the browser sent — deliberately, so a browser cannot spoof
+ * X-WinLEW-Proxy-Secret. Moving the transport to a header needs a change to
+ * that PHP file, which cannot be syntax-checked in this environment. See
+ * WINLEW_PUBLIC_CONTENT_AUDIT.md #26 and #28.
+ */
+function scrubSessionFromUrl() {
+  try {
+    const url = new URL(window.location.href);
+    if (!url.searchParams.has("session")) return;
+    url.searchParams.delete("session");
+    window.history.replaceState({}, "", url.toString());
+  } catch { /* older browser: leaving the URL alone is the safe failure */ }
+}
+
 // The session token, wherever it currently lives. The page's own flow still
 // reads it straight out of the query string (see getChallenge/verifyAndSync),
 // so the URL is the primary source; storage is the fallback for a reload.
@@ -798,9 +843,8 @@ async function getChallenge() {
   btn.textContent = "Generating…";
 
   try {
-    const params = new URLSearchParams(window.location.search);
-    const session = params.get("session");
-    const app = params.get("app") || "mole";
+    const session = readSessionToken();
+    const app = readAppKey();
     const wallet = $("wallet").value.trim();
 
     if (!session) {
@@ -899,9 +943,8 @@ async function verifyAndSync() {
     return;
   }
 
-  const params = new URLSearchParams(window.location.search);
-  const session = params.get("session");
-  const app = params.get("app") || "mole";
+  const session = readSessionToken();
+  const app = readAppKey();
 
   if (!session) {
     showNoSessionBanner();
@@ -952,6 +995,17 @@ function escapeHtml(s) {
 // ---------- boot ----------
 window.addEventListener("DOMContentLoaded", () => {
   syncStoredSession();
+  // Persist before scrubbing. This ordering is defensive rather than
+  // load-bearing, and it is worth knowing why: wallet-auth.js is loaded first
+  // by this page and its own getAuth() already writes the URL's session to
+  // 'winlew.verify.session' — the SAME key syncStoredSession() uses. So two
+  // independent paths persist it, and swapping these two lines does not
+  // actually log anyone out (verified by deliberately swapping them).
+  //
+  // Kept in this order anyway: link.js must not depend on another file having
+  // run first, and a future page that loads link.js alone would break silently
+  // if it did.
+  scrubSessionFromUrl();
   wireProfileLinks();
   initHandoffClaim();
   // A device arriving on a hand-off link legitimately has no session yet —

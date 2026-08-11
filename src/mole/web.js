@@ -559,6 +559,26 @@ function safeEqual(a, b) {
   return crypto.timingSafeEqual(aa, bb);
 }
 
+/**
+ * The caller's session token, wherever it travelled.
+ *
+ * Preference order is HEADER, then body, then query string — and the query
+ * string is last because it is the one we are trying to stop using. Twenty-one
+ * routes read `?session=<token>`, which put the token in the address bar, in
+ * browser history, in the shared host's access log, and (until it was redacted)
+ * in this process's own log file. See src/mole/logRedaction.js and
+ * WINLEW_PUBLIC_CONTENT_AUDIT.md #28.
+ *
+ * The query string is still accepted on purpose. Discord's /mole link hands out
+ * `/verify/?session=…`, a page may be open in a tab from before a deploy, and
+ * an old bookmark should not become a broken login. This reads all three so the
+ * transport can change underneath without a flag day.
+ */
+function sessionFromRequest(req) {
+  const header = req?.headers?.["x-winlew-session"];
+  return String(header || req?.body?.session || req?.query?.session || "").trim();
+}
+
 function isDiscordActivityDocumentRequest(req) {
   const path = String(req?.path || "");
   return /^(?:\/mole-hub(?:\/(?:index\.html)?)?)$/i.test(path);
@@ -2216,14 +2236,14 @@ export async function startWeb() {
   // expects from every other entry point.
   app.get("/link", (req, res) => {
     res.redirect(302, buildUiUrl(cfg.VERIFY_UI_URL || `${cfg.SITE_BASE_URL}/verify/`, {
-      session: req.query.session,
+      session: sessionFromRequest(req),
       app: req.query.app,
     }));
   });
 
   /** Challenge endpoint: support BOTH GET and POST so your frontend can do either */
   const challengeHandler = (req, res) => {
-    const sessionToken = String(req.query.session || req.body?.session || "");
+    const sessionToken = sessionFromRequest(req);
     const s = getSession(sessionToken);
     if (!s) return res.status(401).json({ error: "session_expired" });
 
@@ -2240,7 +2260,7 @@ export async function startWeb() {
   // Always answers ok:true so it can't be used to enumerate valid tokens.
   app.post("/api/session/logout", simpleRateLimit({ windowMs: 10_000, max: 30 }), (req, res) => {
     try {
-      revokeSession(String(req.body?.session || ""));
+      revokeSession(sessionFromRequest(req));
     } catch (error) {
       console.warn("[session] logout failed:", error?.message || error);
     }
@@ -2260,7 +2280,7 @@ export async function startWeb() {
   // when the wallet isn't verified or the RPC check is temporarily down,
   // so the client never shows a fabricated "0.00".
   app.get("/api/wallet/balance", simpleRateLimit({ windowMs: 10_000, max: 40 }), async (req, res) => {
-    const s = getSession(String(req.query.session || ""));
+    const s = getSession(sessionFromRequest(req));
     if (!s) return res.status(401).json({ ok: false, error: "session_expired" });
     try {
       const result = await resolveGovernanceEligibility(s.discordUserId);
@@ -2302,7 +2322,7 @@ export async function startWeb() {
   app.get("/api/merch/discount", simpleRateLimit({ windowMs: 10_000, max: 40 }), async (req, res) => {
     const pctPerMillion = Number(process.env.MERCH_DISCOUNT_PCT_PER_MILLION || 1);
     const capPct = Number(process.env.MERCH_DISCOUNT_CAP_PCT || 15);
-    const s = getSession(String(req.query.session || ""));
+    const s = getSession(sessionFromRequest(req));
     if (!s) return res.status(401).json({ ok: false, error: "session_expired", discountPct: 0, capPct });
     try {
       const result = await resolveGovernanceEligibility(s.discordUserId);
@@ -2387,7 +2407,7 @@ export async function startWeb() {
   // Owner-only order list, so fulfilment doesn't mean logging into PayPal and
   // eyeballing totals — the mismatch flag is computed, not spotted.
   app.get("/api/merch/orders", simpleRateLimit({ windowMs: 60_000, max: 30 }), (req, res) => {
-    const s = getSession(String(req.query.session || ""));
+    const s = getSession(sessionFromRequest(req));
     if (!s) return res.status(401).json({ ok: false, error: "session_expired" });
     if (!isGovernanceMaintainer(s.discordUserId)) return res.status(403).json({ ok: false, error: "maintainer_required" });
     return res.json({ ok: true, orders: listMerchOrders({ limit: Number(req.query.limit) || 100 }) });
@@ -2399,7 +2419,7 @@ export async function startWeb() {
   // proxy here would let anyone burn the owner's paid API credits. Rate-limited
   // on top. Never returns the raw provider payload, only provider/model/content.
   app.post("/api/forge/ai", simpleRateLimit({ windowMs: 15_000, max: 10 }), async (req, res) => {
-    const s = getSession(String(req.body?.session || ""));
+    const s = getSession(sessionFromRequest(req));
     if (!s) return res.status(401).json({ ok: false, error: "session_expired" });
     if (!isGovernanceMaintainer(s.discordUserId)) {
       return res.status(403).json({ ok: false, error: "maintainer_required" });
@@ -2420,7 +2440,7 @@ export async function startWeb() {
   // the confirmed result before recording anything" pattern documented in
   // src/mole/contributions.js.
   app.post("/api/contribute/build", simpleRateLimit({ windowMs: 15_000, max: 20 }), async (req, res) => {
-    const s = getSession(String(req.body?.session || req.query.session || ""));
+    const s = getSession(sessionFromRequest(req));
     if (!s) return res.status(401).json({ ok: false, error: "session_expired" });
     const linked = getLinkedWalletRecord(s.discordUserId);
     const verification = getWalletVerificationStatus(linked);
@@ -2448,7 +2468,7 @@ export async function startWeb() {
   // signed by this session's own verified wallet, so this is not usable as
   // a generic transaction relay.
   app.post("/api/contribute/submit", simpleRateLimit({ windowMs: 15_000, max: 10 }), async (req, res) => {
-    const s = getSession(String(req.body?.session || req.query.session || ""));
+    const s = getSession(sessionFromRequest(req));
     if (!s) return res.status(401).json({ ok: false, error: "session_expired" });
     const linked = getLinkedWalletRecord(s.discordUserId);
     const verification = getWalletVerificationStatus(linked);
@@ -2477,7 +2497,7 @@ export async function startWeb() {
   });
 
   app.post("/api/contribute/confirm", simpleRateLimit({ windowMs: 15_000, max: 20 }), async (req, res) => {
-    const s = getSession(String(req.body?.session || req.query.session || ""));
+    const s = getSession(sessionFromRequest(req));
     if (!s) return res.status(401).json({ ok: false, error: "session_expired" });
     const linked = getLinkedWalletRecord(s.discordUserId);
     const verification = getWalletVerificationStatus(linked);
@@ -2544,7 +2564,7 @@ export async function startWeb() {
   // Discord visibility for those — never trusts the reported error beyond
   // logging it verbatim (truncated), and only ever logs, never acts on it.
   app.post("/api/contribute/log-client-error", simpleRateLimit({ windowMs: 15_000, max: 20 }), async (req, res) => {
-    const s = getSession(String(req.body?.session || ""));
+    const s = getSession(sessionFromRequest(req));
     const cause = typeof req.body?.cause === "string" ? req.body.cause.slice(0, 40) : "unknown";
     const stage = typeof req.body?.stage === "string" ? req.body.stage.slice(0, 60) : "unknown";
     const message = typeof req.body?.message === "string" ? req.body.message.slice(0, 500) : "unknown error";
@@ -2610,7 +2630,7 @@ export async function startWeb() {
   });
 
   app.get("/api/contribute/mine", simpleRateLimit({ windowMs: 10_000, max: 30 }), async (req, res) => {
-    const s = getSession(String(req.query.session || ""));
+    const s = getSession(sessionFromRequest(req));
     if (!s) return res.status(401).json({ ok: false, error: "session_expired" });
     try {
       const summary = await getUserContributionSummary(s.discordUserId);
@@ -2628,7 +2648,7 @@ export async function startWeb() {
   // contribution. A maintainer checks the address on-chain by hand before
   // ever adding it to /transparency/.
   app.post("/api/contribute/external-submit", simpleRateLimit({ windowMs: 60_000, max: 6 }), async (req, res) => {
-    const s = getSession(String(req.body?.session || ""));
+    const s = getSession(sessionFromRequest(req));
     if (!s) return res.status(401).json({ ok: false, error: "session_expired" });
     const linked = getLinkedWalletRecord(s.discordUserId);
     const verification = getWalletVerificationStatus(linked);
@@ -2756,7 +2776,7 @@ export async function startWeb() {
    */
   app.post("/api/verify/handoff/start", simpleRateLimit({ windowMs: 60_000, max: 10 }), (req, res) => {
     try {
-      return res.json(startWebHandoff({ session: req.body?.session, mode: req.body?.mode }));
+      return res.json(startWebHandoff({ session: sessionFromRequest(req), mode: req.body?.mode }));
     } catch (error) {
       const message = error?.message || "handoff_start_failed";
       return res.status(message === "session_invalid" || message === "session_required" ? 401 : 400).json({ error: message });
@@ -2898,7 +2918,7 @@ try {
 
 
   app.get("/api/profile/me", simpleRateLimit({ windowMs: 10_000, max: 40 }), async (req, res) => {
-    const session = String(req.query.session || "");
+    const session = sessionFromRequest(req);
     const appKey = String(req.query.app || "mole");
     const s = getSession(session);
     if (!s) return res.status(401).json({ error: "session_expired" });
@@ -2937,7 +2957,7 @@ try {
       if (!hit?.discordUserId) return res.status(404).json({ error: "profile_not_found" });
       const payload = await buildProfilePayload(appKey, hit.discordUserId);
 
-      const session = getSession(String(req.query.session || ""));
+      const session = getSession(sessionFromRequest(req));
       const isOwner = !!session && session.discordUserId === hit.discordUserId;
       return res.json(isOwner ? payload : buildPublicProfilePayload(payload));
     } catch (error) {
@@ -3107,7 +3127,7 @@ app.post("/api/profile/update", simpleRateLimit({ windowMs: 10_000, max: 30 }), 
 
 
   app.get("/api/rewards/history", simpleRateLimit({ windowMs: 10_000, max: 40 }), async (req, res) => {
-    const session = String(req.query.session || "");
+    const session = sessionFromRequest(req);
     const appKey = String(req.query.app || "mole");
     const s = getSession(session);
     // Anonymous: read the guest's server-side game totals directly (no heavy
@@ -3203,7 +3223,7 @@ app.post("/api/profile/update", simpleRateLimit({ windowMs: 10_000, max: 30 }), 
   // Merge a guest's saved winnings into the connected Discord account, and apply
   // a one-time capped credit for pre-guest-id local winnings. Idempotent.
   app.post("/api/rewards/reconcile", simpleRateLimit({ windowMs: 15_000, max: 10 }), async (req, res) => {
-    const s = getSession(String(req.body?.session || ""));
+    const s = getSession(sessionFromRequest(req));
     if (!s) return res.status(401).json({ error: "session_expired" });
     const guest = sanitizeGuestId(req.body?.guestId);
     if (!guest) return res.status(400).json({ error: "invalid_guest" });
@@ -4307,7 +4327,7 @@ app.post("/api/profile/update", simpleRateLimit({ windowMs: 10_000, max: 30 }), 
   });
 
   app.get("/api/governance/eligibility/:id", simpleRateLimit({ windowMs: 10_000, max: 30 }), async (req, res) => {
-    const s = getSession(String(req.query.session || ""));
+    const s = getSession(sessionFromRequest(req));
     if (!s) return res.status(401).json({ error: "session_expired" });
     try {
       const proposal = getProposalById(String(req.params.id || ""), PROPOSALS);
@@ -4331,7 +4351,7 @@ app.post("/api/profile/update", simpleRateLimit({ windowMs: 10_000, max: 30 }), 
   });
 
   app.get("/api/governance/my-vote/:id", simpleRateLimit({ windowMs: 10_000, max: 30 }), async (req, res) => {
-    const s = getSession(String(req.query.session || ""));
+    const s = getSession(sessionFromRequest(req));
     if (!s) return res.status(401).json({ error: "session_expired" });
     try {
       const proposal = getProposalById(String(req.params.id || ""), PROPOSALS);
@@ -4357,7 +4377,7 @@ app.post("/api/profile/update", simpleRateLimit({ windowMs: 10_000, max: 30 }), 
   // client sends only { session, proposalId, choice }; it can never
   // supply its own wallet address or eligibility claim.
   app.post("/api/governance/vote", simpleRateLimit({ windowMs: 10_000, max: 15 }), async (req, res) => {
-    const s = getSession(String(req.body?.session || ""));
+    const s = getSession(sessionFromRequest(req));
     if (!s) return res.status(401).json({ error: "session_expired" });
     try {
       const proposal = getProposalById(String(req.body?.proposalId || ""), PROPOSALS);
@@ -4398,7 +4418,7 @@ app.post("/api/profile/update", simpleRateLimit({ windowMs: 10_000, max: 30 }), 
   // PROPOSALS; see src/mole/governanceSubmissions.js's module header and
   // docs/governance-v1.1-hardening.md.
   app.post("/api/governance/submissions", simpleRateLimit({ windowMs: 60_000, max: 6 }), async (req, res) => {
-    const s = getSession(String(req.body?.session || ""));
+    const s = getSession(sessionFromRequest(req));
     if (!s) return res.status(401).json({ ok: false, error: "session_expired" });
     try {
       const linked = getLinkedWalletRecord(s.discordUserId);
@@ -4421,7 +4441,7 @@ app.post("/api/profile/update", simpleRateLimit({ windowMs: 10_000, max: 30 }), 
   });
 
   app.get("/api/governance/submissions/mine", simpleRateLimit({ windowMs: 10_000, max: 30 }), (req, res) => {
-    const s = getSession(String(req.query.session || ""));
+    const s = getSession(sessionFromRequest(req));
     if (!s) return res.status(401).json({ ok: false, error: "session_expired" });
     try {
       return res.json({ ok: true, submissions: listSubmissionsByOwner(s.discordUserId) });
@@ -4436,7 +4456,7 @@ app.post("/api/profile/update", simpleRateLimit({ windowMs: 10_000, max: 30 }), 
   // ALSO a literal path with no :id, so ordering relative to /:id doesn't
   // matter here — kept adjacent to /mine for readability).
   app.get("/api/governance/submissions", simpleRateLimit({ windowMs: 10_000, max: 30 }), (req, res) => {
-    const s = getSession(String(req.query.session || ""));
+    const s = getSession(sessionFromRequest(req));
     if (!s) return res.status(401).json({ ok: false, error: "session_expired" });
     if (!isGovernanceMaintainer(s.discordUserId)) return res.status(403).json({ ok: false, error: "maintainer_required" });
     try {
@@ -4447,7 +4467,7 @@ app.post("/api/profile/update", simpleRateLimit({ windowMs: 10_000, max: 30 }), 
   });
 
   app.get("/api/governance/submissions/:id", simpleRateLimit({ windowMs: 10_000, max: 30 }), (req, res) => {
-    const s = getSession(String(req.query.session || ""));
+    const s = getSession(sessionFromRequest(req));
     if (!s) return res.status(401).json({ ok: false, error: "session_expired" });
     try {
       const submission = getSubmissionById(String(req.params.id || ""));
@@ -4467,7 +4487,7 @@ app.post("/api/profile/update", simpleRateLimit({ windowMs: 10_000, max: 30 }), 
   });
 
   app.post("/api/governance/submissions/:id/withdraw", simpleRateLimit({ windowMs: 10_000, max: 15 }), (req, res) => {
-    const s = getSession(String(req.body?.session || ""));
+    const s = getSession(sessionFromRequest(req));
     if (!s) return res.status(401).json({ ok: false, error: "session_expired" });
     try {
       const result = withdrawSubmission({ id: String(req.params.id || ""), discordUserId: s.discordUserId });
@@ -4488,7 +4508,7 @@ app.post("/api/profile/update", simpleRateLimit({ windowMs: 10_000, max: 30 }), 
   // outside this API (editing governanceData.js), by design — see
   // docs/governance-v1.1-hardening.md.
   app.post("/api/governance/submissions/:id/review", simpleRateLimit({ windowMs: 10_000, max: 30 }), (req, res) => {
-    const s = getSession(String(req.body?.session || ""));
+    const s = getSession(sessionFromRequest(req));
     if (!s) return res.status(401).json({ ok: false, error: "session_expired" });
     if (!isGovernanceMaintainer(s.discordUserId)) return res.status(403).json({ ok: false, error: "maintainer_required" });
     try {
@@ -4508,7 +4528,7 @@ app.post("/api/profile/update", simpleRateLimit({ windowMs: 10_000, max: 30 }), 
   });
 
   app.get("/api/quiz/me", simpleRateLimit({ windowMs: 10_000, max: 60 }), (req, res) => {
-    const s = getSession(String(req.query.session || ""));
+    const s = getSession(sessionFromRequest(req));
     if (!s) return res.status(401).json({ error: "session_expired" });
     try {
       const quiz = buildQuizSnapshot(s.discordUserId);
@@ -4556,7 +4576,7 @@ app.post("/api/profile/update", simpleRateLimit({ windowMs: 10_000, max: 30 }), 
   // getSession()'s discordUserId, never from a client-supplied wallet/user
   // id, so public-profile mode (no session) cannot reach this route.
   app.post("/api/quiz/redeem", simpleRateLimit({ windowMs: 15_000, max: 8 }), async (req, res) => {
-    const s = getSession(String(req.body?.session || ""));
+    const s = getSession(sessionFromRequest(req));
     if (!s) return res.status(401).json({ error: "session_expired" });
     try {
       const result = await redeemQuizPoints({ userId: s.discordUserId, amount: req.body?.amount, source: "web" });
@@ -4592,7 +4612,7 @@ app.post("/api/profile/update", simpleRateLimit({ windowMs: 10_000, max: 30 }), 
   }
 
   app.post("/api/quiz/play/next", simpleRateLimit({ windowMs: 10_000, max: 40 }), (req, res) => {
-    const s = getSession(String(req.body?.session || ""));
+    const s = getSession(sessionFromRequest(req));
     if (!s) return res.status(401).json({ error: "session_expired" });
     try {
       sweepQuizInstances();
@@ -4652,7 +4672,7 @@ app.post("/api/profile/update", simpleRateLimit({ windowMs: 10_000, max: 30 }), 
   });
 
   app.post("/api/quiz/play/answer", simpleRateLimit({ windowMs: 10_000, max: 60 }), (req, res) => {
-    const s = getSession(String(req.body?.session || ""));
+    const s = getSession(sessionFromRequest(req));
     if (!s) return res.status(401).json({ error: "session_expired" });
     try {
       const userId = String(s.discordUserId);
@@ -4723,7 +4743,7 @@ app.post("/api/profile/update", simpleRateLimit({ windowMs: 10_000, max: 30 }), 
   }
 
   app.get("/api/faucet/status", simpleRateLimit({ windowMs: 10_000, max: 60 }), async (req, res) => {
-    const s = getSession(String(req.query.session || ""));
+    const s = getSession(sessionFromRequest(req));
     if (!s) return res.status(401).json({ authenticated: false, error: "session_expired" });
     try {
       const eligibility = await checkEligibility({ discordUserId: s.discordUserId });
@@ -4761,7 +4781,7 @@ app.post("/api/profile/update", simpleRateLimit({ windowMs: 10_000, max: 30 }), 
   });
 
   app.post("/api/faucet/claim", simpleRateLimit({ windowMs: 15_000, max: 6 }), async (req, res) => {
-    const s = getSession(String(req.body?.session || ""));
+    const s = getSession(sessionFromRequest(req));
     if (!s) return res.status(401).json({ error: "session_expired" });
     try {
       // Only session-derived identity and an optional client idempotency
@@ -4816,7 +4836,7 @@ app.post("/api/profile/update", simpleRateLimit({ windowMs: 10_000, max: 30 }), 
   // processes it. Ownership-checked so a claim ID can never expose another
   // user's record.
   app.get("/api/faucet/claim/:id", simpleRateLimit({ windowMs: 10_000, max: 60 }), async (req, res) => {
-    const s = getSession(String(req.query.session || ""));
+    const s = getSession(sessionFromRequest(req));
     if (!s) return res.status(401).json({ error: "session_expired" });
     try {
       const claim = await getFaucetClaimById(String(req.params.id || ""));
@@ -4844,7 +4864,7 @@ app.post("/api/profile/update", simpleRateLimit({ windowMs: 10_000, max: 30 }), 
   // Dashboard's own use of this same function requests more; the faucet
   // page just needs a readable recent history, not a full export).
   app.get("/api/faucet/history", simpleRateLimit({ windowMs: 10_000, max: 30 }), async (req, res) => {
-    const s = getSession(String(req.query.session || ""));
+    const s = getSession(sessionFromRequest(req));
     if (!s) return res.status(401).json({ ok: false, error: "session_expired" });
     try {
       const history = await getClaimHistoryForUser(s.discordUserId, 100);

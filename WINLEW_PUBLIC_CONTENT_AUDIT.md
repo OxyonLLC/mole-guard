@@ -3177,11 +3177,33 @@ owner-stated.
     skipped — it passed with the leak fully restored. It now asserts that a
     wallet navigation was captured before checking anything about it.
 
-    **Related, and the real root fix:** the verify flow reads the session *only*
-    from the query string, so `?session=` cannot just be stripped after pickup
-    without breaking login. Making it read from storage instead removes this whole
-    class of bug — 8 call sites across `verify/link.js`, `verify/profile.js` and
-    `assets/wallet-auth.js`.
+    **Root fix, PARTLY DONE 2026-08-10.** The verify flow read the session *only*
+    from the query string, so `?session=` could not be stripped without logging
+    everyone out. Fixed: `hasUsableSession()`, `getChallenge()` and
+    `verifyAndSync()` now read through `readSessionToken()` (URL, then storage),
+    and `/verify/` **scrubs the token out of the address bar** with
+    `replaceState` once it is stored. The token no longer reaches the address
+    bar, browser history, a screenshot of the page, a copied link, or the shared
+    host's access log for the page request.
+
+    Server side, all 35 request reads now go through one `sessionFromRequest()`
+    helper that prefers a header, then body, then query string.
+
+    **BLOCKED for API calls, and the blocker is structural.** The client cannot
+    send the session as a header, because `/verify/api-proxy.php` builds its
+    outbound header list *from scratch* and deliberately carries nothing the
+    browser sent — that is what stops a browser spoofing
+    `X-WinLEW-Proxy-Secret` / `X-WinLEW-Client-IP`, which the per-IP rate limiter
+    trusts. Forwarding an allowlisted `X-WinLEW-Session` is a small change to
+    that file, and that file gates every API call on the site with no PHP parser
+    available here to check it (see #26). So API calls still carry `?session=`,
+    and the host's access log still sees it on those requests.
+
+    `hubApiFetch()` already attaches the header; it is dropped by the proxy
+    today and starts working the moment the PHP forwards it. Two independent
+    paths persist the session to the same `winlew.verify.session` key
+    (`wallet-auth.js`'s `getAuth()` and `link.js`'s `syncStoredSession()`) —
+    worth knowing before changing either.
 24. **Six stale build artifacts sit in `/geoagora/`**, publicly reachable by
     exact URL: `index_260503214320.html`, `index_260503230853.html`,
     `index_260506025236.html`, `index_260506025319.html`, `index-web.html`, and
