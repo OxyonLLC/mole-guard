@@ -3194,6 +3194,46 @@ owner-stated.
     remote files — the old URL keeps serving until `/scripts/` is removed on
     the host. Harmless content, but the point of the move was that it stops
     being published. Same applies to any other file this audit relocates.
+35. ~~**Every authenticated GET wrote a live session token to a log file.**~~
+    **RESOLVED 2026-08-10.** Found by sweeping for the token after the same leak
+    turned up twice in two days — the lesson being that two instances of one
+    class is a reason to look everywhere, not to assume there are two.
+
+    `src/mole/web.js` had `app.use(morgan("dev"))`. Morgan's `:url` token is
+    `req.originalUrl`, which includes the query string; **20+ authenticated GET
+    routes** take `?session=<token>` and **11+ client call sites** put it there;
+    and `ecosystem.config.cjs` sends each service's stdout to
+    `logs/<service>.out.log`. So every authenticated GET appended a live session
+    token to a file on disk.
+
+    The most durable form of this leak, and the reason it matters more than it
+    first sounds: a log file outlives the session it records, gets copied when
+    someone debugs, and gets pasted into a chat when someone asks for help. The
+    shared host's own access log was publicly downloadable until 2026-08-03 for
+    exactly that kind of reason (see the `/log/` block in `.htaccess`) — and
+    `/verify/?session=…` is a request that host logs too.
+
+    Fixed by `src/mole/logRedaction.js`, which overrides morgan's built-in
+    `:url` token so **every** format is covered — a bespoke `:safeUrl` would
+    have protected only the one format someone remembered to change. Values are
+    replaced, keys kept, so a log still shows a request was authenticated
+    without showing which session. Demonstrated end to end against real
+    express + morgan: `?session=<token>` before, `?session=[redacted]` after.
+
+    **Confirmed already on disk, and confirmed harmless:**
+    `logs/winlew-mole.out.log` holds 50 occurrences of 2 distinct tokens, last
+    written 2026-07-24. Sessions live for hours, so both expired weeks ago, and
+    `.gitignore:69` (`*.log`) meant they were never at risk of being committed.
+    The mechanism was real; this instance of it was not exploitable.
+
+    One found while writing the tests: the sensitive-key list held `apikey` and
+    `api_key`, and `X-Api-Key` matched neither because of the hyphen. Keys are
+    now normalised (lowercased, `-` and `_` stripped) on both sides, so
+    separator style cannot defeat a match.
+
+    **Containment, not the cure.** The cure is not putting credentials in URLs
+    at all — see #28.
+
 19. **59 internal development docs are publicly downloadable** under
     `/mole-hub/docs/` (58 specs + `ROADMAP.md`, 232 KB). Directory listing is
     403 but every file returns 200 at its exact URL. **Not a breach** — checked

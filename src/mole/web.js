@@ -3,6 +3,7 @@ import fs from "fs";
 import path from "path";
 import helmet from "helmet";
 import morgan from "morgan";
+import { installMorganRedaction } from "./logRedaction.js";
 import { fileURLToPath } from "url";
 import { createRequire } from "module";
 import crypto from "crypto";
@@ -1895,6 +1896,11 @@ export async function startWeb() {
     return (useActivityHeaders ? activitySecurityHeaders : defaultSecurityHeaders)(req, res, next);
   });
 
+  // Redact credentials from the logged URL before morgan sees it. Twenty-plus
+  // authenticated GET routes take ?session=<token>, and pm2 writes stdout to
+  // logs/*.out.log — so this was writing live session tokens to disk on every
+  // authenticated GET. See src/mole/logRedaction.js.
+  installMorganRedaction(morgan);
   app.use(morgan("dev"));
 
   /** Static: MUST be cwd-agnostic */
