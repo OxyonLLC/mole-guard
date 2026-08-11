@@ -3118,14 +3118,36 @@ owner-stated.
     the hand-off ever reads the current URL again. Full writeup:
     `docs/verify-handoff.md`.
 
-    **STILL OPEN — the mobile path, which leaks the same way and is used more.**
-    `openMobileWalletBrowser()` in `src/public/assets/wallet-auth.js` sets
-    `target = window.location.href` and hands it to `buildPhantomBrowseUrl()`, so
-    on `/verify/?session=<token>` the live token still reaches phantom.app.
-    Deliberately not changed: a same-device hand-off has no second screen to show
-    a code on (the best available is an id-only hand-off with a ~1 minute TTL —
-    a large mitigation, not an elimination), and that path has never been run on a
-    real device, so an untested change risks the primary way users verify.
+    **The mobile path is now fixed too** (2026-08-10, same day). It leaked the
+    same way and worse: `wallet-auth.js` is loaded by **56 pages** and its wallet
+    picker is reachable from all of them, so `target = window.location.href`
+    shipped the token from any page reached by a Discord link.
+
+    It uses `HANDOFF_MODES.DIRECT`, and the weakness is stated rather than
+    glossed: a same-device hand-off has no second screen, so there is nowhere to
+    show a code the link doesn't also reach, and the id alone redeems. What
+    changes is the kind of exposure — Phantom's logs go from receiving a session
+    token valid for hours and replayable without limit, to a **single-use id
+    valid for 120 seconds**. A leak of that is a race against a page loading a
+    second later, not a key. Not equivalent to the desktop flow and must not be
+    described as if it were.
+
+    **The root cause was neither panel.** All three `build*BrowseUrl()` helpers
+    took `url = currentBrowseUrl()` as a **default argument**, so any call
+    written without an argument silently shipped the current URL. The August QR
+    fix removed one caller and left the loaded gun on the table. The default is
+    gone, the parameter is required, and `currentBrowseUrl()` is deleted — the
+    leak can now only be reintroduced deliberately.
+
+    **Two findings from driving a real browser** (`test/nav/mobile-handoff.e2e.test.mjs`,
+    headless Chromium, iPhone UA, canary token, real click):
+    `link.js`'s own mobile target function **never runs for Phantom** —
+    `openWalletBrowser()` delegates to `wallet-auth.js` and excludes only Jupiter,
+    so sabotaging `link.js` changed nothing while sabotaging `wallet-auth.js`
+    failed instantly. And the **first version of that test was vacuous**: its
+    selector matched no element, so nothing was clicked and every assertion was
+    skipped — it passed with the leak fully restored. It now asserts that a
+    wallet navigation was captured before checking anything about it.
 
     **Related, and the real root fix:** the verify flow reads the session *only*
     from the query string, so `?session=` cannot just be stripped after pickup

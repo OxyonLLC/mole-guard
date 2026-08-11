@@ -32,7 +32,9 @@ const {
   claimWebHandoff,
   peekWebHandoff,
   normalizePairingCode,
+  HANDOFF_MODES,
   WEB_HANDOFF_TTL_SEC,
+  WEB_HANDOFF_DIRECT_TTL_SEC,
   HANDOFF_SESSION_MAX_TTL_SEC,
   __testing,
 } = await import('../../src/mole/webHandoff.js');
@@ -96,8 +98,8 @@ describe('webHandoff: claiming', () => {
     // If this ever passes with a wrong/absent code, the "Phantom handoff"
     // button is back to handing a working credential to a third party.
     const { handoffId } = startWebHandoff({ session: desktopSession() });
-    assert.throws(() => claimWebHandoff({ handoffId }), /invalid_handoff_claim/);
-    assert.throws(() => claimWebHandoff({ handoffId, pairingCode: '' }), /invalid_handoff_claim/);
+    assert.throws(() => claimWebHandoff({ handoffId }), /pairing_code_required/);
+    assert.throws(() => claimWebHandoff({ handoffId, pairingCode: '' }), /pairing_code_required/);
     assert.throws(() => claimWebHandoff({ handoffId, pairingCode: '000000' }), /pairing_code_mismatch|handoff_not_found/);
   });
 
@@ -232,6 +234,98 @@ describe('webHandoff: pairing code quality', () => {
     const seen = new Set();
     for (let i = 0; i < 40; i++) seen.add(startWebHandoff({ session: desktopSession() }).pairingCode);
     assert.ok(seen.size > 30, `only ${seen.size} distinct codes in 40 hand-offs`);
+  });
+});
+
+describe('webHandoff: DIRECT mode (same-device wallet browser)', () => {
+  const direct = (ttl = 3600) =>
+    startWebHandoff({ session: desktopSession(ttl), mode: HANDOFF_MODES.DIRECT });
+
+  test('mints no pairing code and stores no hash', () => {
+    // Minting a code and then ignoring it on the claim path would be worse than
+    // having none: the record would look like it had a second factor.
+    const out = direct();
+    assert.equal(out.pairingCode, '');
+    assert.equal(out.mode, HANDOFF_MODES.DIRECT);
+    assert.equal(records()[out.handoffId].code_hash, '');
+  });
+
+  test('lives for a fraction of a PAIRED hand-off', () => {
+    assert.equal(direct().ttlSec, WEB_HANDOFF_DIRECT_TTL_SEC);
+    assert.ok(WEB_HANDOFF_DIRECT_TTL_SEC < WEB_HANDOFF_TTL_SEC);
+  });
+
+  test('the id alone claims — this is the accepted, documented weakness', () => {
+    const { handoffId } = direct();
+    const out = claimWebHandoff({ handoffId });
+    assert.equal(out.ok, true);
+    assert.ok(getSession(out.session));
+  });
+
+  test('…but exactly once, so a leaked id is a race and not a key', () => {
+    // The whole security argument for DIRECT rests on this line.
+    const { handoffId } = direct();
+    claimWebHandoff({ handoffId });
+    assert.throws(() => claimWebHandoff({ handoffId }), /handoff_already_claimed/);
+  });
+
+  test('an unknown mode is refused rather than silently treated as direct', () => {
+    assert.throws(() => startWebHandoff({ session: desktopSession(), mode: 'nope' }), /invalid_handoff_mode/);
+    assert.throws(() => startWebHandoff({ session: desktopSession(), mode: '' }), /invalid_handoff_mode/);
+  });
+
+  test('peek is refused for direct hand-offs', () => {
+    // There is no code to authenticate with, so answering would let anyone
+    // holding the id watch it.
+    const { handoffId } = direct();
+    assert.throws(() => peekWebHandoff({ handoffId, pairingCode: '123456' }), /peek_unsupported/);
+  });
+
+  test('still cannot outlive the session it came from', () => {
+    const { handoffId } = direct(90);
+    const { expiresInSec } = claimWebHandoff({ handoffId });
+    assert.ok(expiresInSec <= 90 && expiresInSec > 0);
+  });
+});
+
+describe('webHandoff: DIRECT must not weaken PAIRED', () => {
+  test('a paired hand-off is never claimable without its code', () => {
+    // The regression that would quietly undo the desktop fix: if the mode check
+    // were inverted or defaulted wrong, every paired link becomes bearer again.
+    const { handoffId } = startWebHandoff({ session: desktopSession(), mode: HANDOFF_MODES.PAIRED });
+    assert.throws(() => claimWebHandoff({ handoffId }), /pairing_code_required/);
+    assert.throws(() => claimWebHandoff({ handoffId, pairingCode: '  ' }), /pairing_code_required/);
+  });
+
+  test('a record with no mode field is treated as paired, not direct', () => {
+    // Records written before DIRECT existed have no `mode`. The safe reading of
+    // a missing field is "requires a code".
+    const { handoffId, pairingCode } = startWebHandoff({ session: desktopSession() });
+    const d = records();
+    delete d[handoffId].mode;
+    writeJson(__testing.HANDOFF_FILE, d);
+    assert.throws(() => claimWebHandoff({ handoffId }), /pairing_code_required/);
+    assert.equal(claimWebHandoff({ handoffId, pairingCode }).ok, true);
+  });
+
+  test('a missing code never burns an attempt', () => {
+    // wallet-auth.js probes every ?h= it sees without a code. If that counted,
+    // five page loads would destroy a hand-off the user was about to complete.
+    const { handoffId, pairingCode } = startWebHandoff({ session: desktopSession() });
+    for (let i = 0; i < __testing.MAX_CLAIM_ATTEMPTS + 3; i++) {
+      assert.throws(() => claimWebHandoff({ handoffId }), /pairing_code_required/);
+    }
+    assert.equal(records()[handoffId].attempts, 0);
+    assert.equal(claimWebHandoff({ handoffId, pairingCode }).ok, true);
+  });
+
+  test('an attacker cannot downgrade a paired record by claiming mode', () => {
+    // The mode lives in the server-side record, never in the claim request.
+    const { handoffId } = startWebHandoff({ session: desktopSession(), mode: HANDOFF_MODES.PAIRED });
+    assert.throws(
+      () => claimWebHandoff({ handoffId, mode: HANDOFF_MODES.DIRECT }),
+      /pairing_code_required/
+    );
   });
 });
 

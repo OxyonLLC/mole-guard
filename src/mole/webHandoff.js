@@ -63,11 +63,41 @@ import { createSession, getSession } from "./sessions.js";
 
 const HANDOFF_FILE = "web_handoffs.json";
 
+/**
+ * Two modes, because the two flows have different amounts of secrecy available.
+ *
+ * PAIRED — desktop to phone. Two screens exist, so a six-digit code can be
+ *   displayed on one and typed into the other. The link is inert on its own.
+ *   This is the strong one.
+ *
+ * DIRECT — same device, when the user taps "Open in Phantom" and the wallet's
+ *   in-app browser opens as a separate storage context. There is NO second
+ *   screen, so there is nowhere to show a code the link doesn't also reach.
+ *   The id alone therefore redeems, and this mode is honestly weaker.
+ *
+ *   What it still buys is large. Before, the URL handed to phantom.app carried
+ *   a session token valid for hours and replayable any number of times. Now it
+ *   carries an id that is single-use and lives for two minutes, so redeeming it
+ *   means winning a race against a page that loads a second later. A leak of a
+ *   DIRECT id is a race; a leak of a session token was a key.
+ *
+ *   It is not equivalent to PAIRED and must not be described as if it were.
+ */
+export const HANDOFF_MODES = Object.freeze({ PAIRED: "paired", DIRECT: "direct" });
+
 /** Deliberately shorter than the native wrapper's 15 minutes. That one covers
  *  an unhurried first-time wallet round trip; this one covers typing six
  *  digits, and the link is a live target for exactly as long as this lasts.
  *  Re-generating is one click. */
 export const WEB_HANDOFF_TTL_SEC = 5 * 60;
+
+/** DIRECT lives for as long as an app switch plausibly takes and no longer:
+ *  tap, the OS resolves the universal link, the wallet cold-starts, the page
+ *  loads. Ten seconds is typical and this allows twelve times that. Every extra
+ *  second is a second the id is redeemable by whoever read it in transit, so
+ *  this should be raised only if real-device testing proves it too tight —
+ *  and then by the smallest amount that works. */
+export const WEB_HANDOFF_DIRECT_TTL_SEC = 120;
 
 /** Ceiling on the session handed to the phone. The real limit is the
  *  originating session's own remaining life; this only stops a very long-lived
@@ -144,28 +174,35 @@ function sweep(d) {
  * Returns the pairing code in clear exactly once, to the caller that already
  * holds the session. Only its hash is stored.
  */
-export function startWebHandoff({ session } = {}) {
+export function startWebHandoff({ session, mode = HANDOFF_MODES.PAIRED } = {}) {
   const token = String(session || "").trim();
   if (!token) throw new Error("session_required");
+  if (mode !== HANDOFF_MODES.PAIRED && mode !== HANDOFF_MODES.DIRECT) throw new Error("invalid_handoff_mode");
 
   const rec = getSession(token);
   if (!rec) throw new Error("session_invalid");
 
+  const direct = mode === HANDOFF_MODES.DIRECT;
   const d = sweep(db());
   const handoffId = nanoid(32);
-  const pairingCode = mintPairingCode();
+  // A DIRECT hand-off has no code at all. Minting one and not using it would
+  // be worse than none: it would look like a second factor in the record while
+  // the claim path ignored it.
+  const pairingCode = direct ? "" : mintPairingCode();
   const created = nowSec();
+  const ttl = direct ? WEB_HANDOFF_DIRECT_TTL_SEC : WEB_HANDOFF_TTL_SEC;
 
   // Never store the originating token. All the phone's session needs is the
   // Discord identity behind it, and the remaining life it is allowed to
   // inherit — so that is all this record holds.
   const remaining = Math.max(0, Number(rec.expires_at || 0) - created);
   d[handoffId] = {
-    code_hash: sha256Hex(pairingCode),
+    mode,
+    code_hash: direct ? "" : sha256Hex(pairingCode),
     discord_user_id: String(rec.discordUserId || ""),
     grant_ttl_sec: Math.min(remaining, HANDOFF_SESSION_MAX_TTL_SEC),
     created_at: created,
-    expires_at: created + WEB_HANDOFF_TTL_SEC,
+    expires_at: created + ttl,
     claimed_at: 0,
     attempts: 0,
   };
@@ -173,9 +210,10 @@ export function startWebHandoff({ session } = {}) {
 
   return {
     handoffId,
+    mode,
     pairingCode,
-    expiresAt: created + WEB_HANDOFF_TTL_SEC,
-    ttlSec: WEB_HANDOFF_TTL_SEC,
+    expiresAt: created + ttl,
+    ttlSec: ttl,
   };
 }
 
@@ -189,22 +227,36 @@ export function startWebHandoff({ session } = {}) {
 export function claimWebHandoff({ handoffId, pairingCode } = {}) {
   const id = String(handoffId || "").trim();
   const code = normalizePairingCode(pairingCode);
-  if (!id || !code) throw new Error("invalid_handoff_claim");
+  if (!id) throw new Error("invalid_handoff_claim");
 
   const d = sweep(db());
   const rec = d[id];
   if (!rec) throw new Error("handoff_not_found");
   if (rec.claimed_at) throw new Error("handoff_already_claimed");
 
-  if (!hashesMatch(sha256Hex(code), rec.code_hash)) {
-    rec.attempts = Number(rec.attempts || 0) + 1;
-    // Burn on too many misses. Deleting outright (rather than tombstoning) is
-    // right here: there was no legitimate claim, so there is nothing to report
-    // back, and leaving a record would let a flood pin storage.
-    if (rec.attempts >= MAX_CLAIM_ATTEMPTS) delete d[id];
-    else d[id] = rec;
-    save(d);
-    throw new Error("pairing_code_mismatch");
+  // Default to PAIRED for any record without an explicit mode. Records written
+  // before DIRECT existed have no `mode`, and the safe reading of a missing
+  // field is "the one that requires a code", never "the one that doesn't".
+  const direct = rec.mode === HANDOFF_MODES.DIRECT;
+
+  if (!direct) {
+    if (!code) {
+      // Distinct from a wrong code, and deliberately does NOT count as a failed
+      // attempt. The site-wide auto-claim in wallet-auth.js probes every ?h=
+      // it sees without a code; if that burned attempts, five page loads would
+      // destroy a hand-off the user was about to complete correctly.
+      throw new Error("pairing_code_required");
+    }
+    if (!hashesMatch(sha256Hex(code), rec.code_hash)) {
+      rec.attempts = Number(rec.attempts || 0) + 1;
+      // Burn on too many misses. Deleting outright (rather than tombstoning) is
+      // right here: there was no legitimate claim, so there is nothing to report
+      // back, and leaving a record would let a flood pin storage.
+      if (rec.attempts >= MAX_CLAIM_ATTEMPTS) delete d[id];
+      else d[id] = rec;
+      save(d);
+      throw new Error("pairing_code_mismatch");
+    }
   }
 
   const ttl = Number(rec.grant_ttl_sec || 0);
@@ -248,6 +300,12 @@ export function peekWebHandoff({ handoffId, pairingCode } = {}) {
   // Unknown and expired are deliberately the same answer, so an id alone
   // reveals nothing about whether it was ever real.
   if (!rec) return { ok: true, status: "expired" };
+
+  // A DIRECT record has no code, so there is nothing to authenticate against —
+  // answering at all would let anyone holding the id watch it. Nothing polls
+  // these anyway: the same-device flow completes in seconds and the screen that
+  // started it is gone.
+  if (rec.mode === HANDOFF_MODES.DIRECT) throw new Error("peek_unsupported");
 
   // Authenticate FIRST, including on a claimed record — otherwise holding the
   // id alone would be enough to learn that a hand-off existed and was used.

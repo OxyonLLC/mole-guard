@@ -76,29 +76,76 @@ without a code that only ever existed on the other screen.
   legible: "Opened on a phone. If that wasn't you, disconnect and start a new
   session."
 
-## 3. What is NOT fixed — the mobile path
+## 3. The mobile path
 
-**`openMobileWalletBrowser()` in `src/public/assets/wallet-auth.js` still leaks
-the same way.** It sets `target = window.location.href` and hands that to
-`buildPhantomBrowseUrl()`, so on `/verify/?session=<token>` the live token still
-goes to phantom.app. It is used more often than the desktop panel.
+`openMobileWalletBrowser()` in `src/public/assets/wallet-auth.js` leaked the
+same way and worse. It set `target = window.location.href` and handed that to
+`buildPhantomBrowseUrl()`, and since **56 pages load that file** and its wallet
+picker is reachable from all of them, any page arrived at from a Discord link
+shipped the token to phantom.app.
 
-Two reasons it was not changed here, both worth stating plainly rather than
-leaving as an oversight:
+Fixed too, with an honest caveat about strength.
 
-1. **A same-device hand-off has no second screen.** The pairing code works
-   because it appears somewhere the link does not travel. On one device there is
-   no such place. The available improvement is an id-only hand-off with a very
-   short TTL — the exposure drops from "a session token valid for hours" to "a
-   single-use id valid for about a minute, in a race the legitimate claim
-   effectively always wins" — but that is a mitigation, not an elimination.
-2. **That path has never been exercised on a real device** (parked since
-   2026-08-01). It is the primary way users verify, and it has a history of
-   breaking in ways only a phone reveals — see the `Browser.open()` note in
-   `wallet-auth.js`. Shipping an untested change there would risk more than the
-   leak costs.
+### DIRECT mode, and why it is weaker
 
-Tracked as register item 28 in `WINLEW_PUBLIC_CONTENT_AUDIT.md`.
+A same-device hand-off has **no second screen**. The pairing code works on
+desktop precisely because it appears somewhere the link does not travel; on one
+device there is no such place. So `HANDOFF_MODES.DIRECT` has no code and the id
+alone redeems.
+
+What it still buys is large, and it is worth being exact about the shape:
+
+| | Before | After |
+|---|---|---|
+| What Phantom's logs receive | a session token | a hand-off id |
+| Valid for | hours | **120 seconds** |
+| Reusable | yes, unlimited | **no, single use** |
+| To abuse it you must | possess it | **win a race** against a page that loads a second later |
+
+A leak of a DIRECT id is a race. A leak of a session token was a key. That is a
+real change in kind, and it is *not* equivalent to PAIRED — anything describing
+them as the same protection is wrong.
+
+`WEB_HANDOFF_DIRECT_TTL_SEC` should be raised only if real-device testing shows
+120s is too tight, and then by the smallest amount that works. Every extra
+second is a second the id stays redeemable by whoever read it in transit.
+
+### The root cause, which was neither panel
+
+All three `build*BrowseUrl()` helpers took `url = currentBrowseUrl()` as a
+**default argument**. Any call written without an argument silently shipped the
+current URL. The QR fix in August removed one *caller*; the loaded gun stayed on
+the table. The default is now gone and the parameter is required, so the leak
+can only be reintroduced deliberately, not by omission. `currentBrowseUrl()`
+itself is deleted.
+
+### Failing closed
+
+If `start` fails, `openMobileWalletBrowser()` shows a message and **goes
+nowhere**. The tempting `catch { target = location.href }` would restore the
+exact bug at the exact moment something is already wrong, so a test asserts the
+fallback does not exist.
+
+### What the browser test caught that source-reading could not
+
+`test/nav/mobile-handoff.e2e.test.mjs` drives real headless Chromium with an
+iPhone UA, a canary session token in the URL, a real click, and an assertion on
+the URL the browser was actually sent to.
+
+Two things only that test could tell us:
+
+1. **`link.js`'s own `mobileWalletTarget()` never runs for Phantom.**
+   `openWalletBrowser()` delegates phantom/solflare/geowallet to
+   `wallet-auth.js` whenever the shared helper exists — always, in practice —
+   and excludes only Jupiter. Sabotaging `link.js` changed nothing observable;
+   sabotaging `wallet-auth.js` failed the test immediately. The `link.js` path
+   is still fixed rather than deleted, because "the shared helper is always
+   there" is an assumption that should not be load-bearing for a credential.
+2. **The first version of that test was vacuous.** Its selector matched no
+   element, so no click happened, the captured-URL list was empty, and every
+   assertion was skipped — it passed with the leak fully restored. It now
+   asserts `walletUrls.length > 0` before checking anything else. A test that
+   cannot fail is worse than no test, because it is counted as coverage.
 
 ## 4. The other thing this did not do
 

@@ -542,8 +542,58 @@
     return !!readPendingHandoff();
   }
 
+  // ── The URL we hand the wallet ───────────────────────────────────────────
+  //
+  // This used to be `window.location.href`, full stop. On any page reached from
+  // a Discord link that URL is `…?session=<live token>`, and the wallet URLs
+  // below are `https://phantom.app/ul/browse/<encoded>` — real HTTPS requests
+  // to Phantom and Solflare. So every tap of "Open in Phantom" put a session
+  // token valid for hours into a third party's access logs, from any of the 56
+  // pages that load this file.
+  //
+  // Now the wallet gets the same PATH with a single-use hand-off id and no
+  // query string of ours. Same-device has no second screen, so unlike the
+  // desktop hand-off there is no pairing code — see HANDOFF_MODES.DIRECT in
+  // src/mole/webHandoff.js for why that is still a large improvement and why
+  // it is not equivalent.
+  //
+  // RULE FOR ANY FUTURE EDIT: never pass window.location.href to a
+  // build*BrowseUrl(). Build from origin + pathname, as below.
+  async function buildWalletTarget() {
+    const url = new URL(window.location.pathname, window.location.origin);
+
+    const session = getAuth().session;
+    if (!session) return url.href; // nothing to protect, nothing to hand over
+
+    const res = await hubApiFetch('/api/verify/handoff/start', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ session, mode: 'direct' }),
+    });
+    const data = await res.json().catch(() => null);
+    if (!res.ok || !data?.handoffId) {
+      // Fail closed. Falling back to location.href here would silently restore
+      // the exact leak this exists to remove, and it would do it precisely when
+      // something is already wrong.
+      const error = new Error(data?.error || 'handoff_start_failed');
+      error.handoffFailed = true;
+      throw error;
+    }
+    url.searchParams.set('h', data.handoffId);
+    return url.href;
+  }
+
   async function openMobileWalletBrowser(key) {
-    let target = window.location.href;
+    let target;
+    try {
+      target = await buildWalletTarget();
+    } catch (error) {
+      const msg = /session_invalid|session_required/.test(String(error?.message || ''))
+        ? 'Your session expired. Reconnect with Discord, then open your wallet again.'
+        : 'Could not start a secure wallet hand-off. Check your connection and try again.';
+      try { window.alert(msg); } catch {}
+      return;
+    }
 
     // Inside the wrapper, tag the URL the wallet will open so the page running
     // over there knows to hand its session back.
@@ -551,7 +601,7 @@
       const handoffId = await beginNativeHandoff();
       if (handoffId) {
         try {
-          const url = new URL(window.location.href);
+          const url = new URL(target);
           url.searchParams.set(NATIVE_HANDOFF_PARAM, handoffId);
           target = url.href;
         } catch { /* keep the untagged target */ }
@@ -966,6 +1016,54 @@
     document.addEventListener('DOMContentLoaded', initNativeHandoffDeposit);
   } else {
     initNativeHandoffDeposit();
+  }
+
+  /**
+   * Completes a DIRECT hand-off: the wallet's in-app browser has just opened
+   * `<same path>?h=<id>`, which is a different storage context with no session
+   * of its own.
+   *
+   * This lives here rather than in verify/link.js because the wallet picker is
+   * reachable from every page that loads this file, so the return can land
+   * anywhere — the hand-off deliberately preserves the path the user was on.
+   *
+   * PAIRED hand-offs (the desktop panel, /verify/?h=…) also match `?h=`. The
+   * server answers `pairing_code_required` for those and this backs off,
+   * leaving the code panel in verify/link.js to handle it. That probe costs
+   * nothing: a missing code never counts as a failed attempt, precisely so this
+   * site-wide check can run on every page load without destroying a hand-off
+   * the user is midway through.
+   */
+  async function claimDirectHandoffFromUrl() {
+    let handoffId = '';
+    try { handoffId = new URL(window.location.href).searchParams.get('h') || ''; } catch { return; }
+    if (!handoffId) return;
+    // Already carrying a session — the round trip is done, or this page was
+    // reloaded after a successful claim. Never spend a hand-off we don't need.
+    if (getAuth().session) return;
+
+    try {
+      const res = await hubApiFetch('/api/verify/handoff/claim', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ handoffId }),
+      });
+      const data = await res.json().catch(() => null);
+      if (!res.ok || !data?.session) return; // includes pairing_code_required
+
+      // Swap ?h= for the session the rest of the site reads. replace() rather
+      // than push so the spent hand-off id leaves the history entry too — and
+      // so a back-navigation cannot try to re-claim it.
+      const next = new URL(window.location.pathname, window.location.origin);
+      next.searchParams.set('session', data.session);
+      next.searchParams.set('app', getAuth().app || 'mole');
+      window.location.replace(next.href);
+    } catch { /* offline or blocked; the page still works, just signed out */ }
+  }
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', claimDirectHandoffFromUrl);
+  } else {
+    claimDirectHandoffFromUrl();
   }
 
   window.WinLEWAuth = {

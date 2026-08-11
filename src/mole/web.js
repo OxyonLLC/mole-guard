@@ -2662,7 +2662,7 @@ export async function startWeb() {
    */
   app.post("/api/verify/handoff/start", simpleRateLimit({ windowMs: 60_000, max: 10 }), (req, res) => {
     try {
-      return res.json(startWebHandoff({ session: req.body?.session }));
+      return res.json(startWebHandoff({ session: req.body?.session, mode: req.body?.mode }));
     } catch (error) {
       const message = error?.message || "handoff_start_failed";
       return res.status(message === "session_invalid" || message === "session_required" ? 401 : 400).json({ error: message });

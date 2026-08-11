@@ -317,9 +317,12 @@ function isMobileDevice() {
   return false;
 }
 
-function currentBrowseUrl() {
-  return window.location.href;
-}
+// currentBrowseUrl() used to live here, returning window.location.href, and it
+// was the DEFAULT argument of all three wallet-URL builders below. That default
+// is what leaked: any call written as buildPhantomBrowseUrl() silently shipped
+// the current URL — including ?session=<token> — to phantom.app. The helper is
+// gone and the parameter is now required, so the leak cannot be reintroduced by
+// omission, only deliberately.
 
 function canonicalVerifyUrl() {
   const url = new URL(window.location.href);
@@ -331,15 +334,15 @@ function currentRefUrl() {
   return window.location.origin;
 }
 
-function buildPhantomBrowseUrl(url = currentBrowseUrl()) {
+function buildPhantomBrowseUrl(url) {
   return `https://phantom.app/ul/browse/${encodeURIComponent(url)}?ref=${encodeURIComponent(currentRefUrl())}`;
 }
 
-function buildSolflareBrowseUrl(url = currentBrowseUrl()) {
+function buildSolflareBrowseUrl(url) {
   return `https://solflare.com/ul/v1/browse/${encodeURIComponent(url)}?ref=${encodeURIComponent(currentRefUrl())}`;
 }
 
-function buildGeoWalletBrowseUrl(url = currentBrowseUrl()) {
+function buildGeoWalletBrowseUrl(url) {
   // Custom scheme registered by the GeoWallet mobile app; opens the URL inside
   // GeoWallet's own in-app browser, which injects window.geowallet there.
   return `geowallet://browse?url=${encodeURIComponent(url)}`;
@@ -389,25 +392,57 @@ function openWalletBrowser(key) {
     return;
   }
 
-  if (k === "geowallet") {
-    window.location.href = buildGeoWalletBrowseUrl();
-    return;
-  }
-  if (k === "solflare") {
-    window.location.href = buildSolflareBrowseUrl();
-    return;
-  }
-  if (k === "phantom" || k === "auto") {
-    window.location.href = buildPhantomBrowseUrl();
-    return;
-  }
-  if (k === "jupiter") {
-    copyText(canonicalVerifyUrl()).then((ok) => {
-      setStatus(ok ? "📋 Verify link copied. Open Jupiter Mobile and paste this page into its browser/search." : "Copy the verify link manually into Jupiter Mobile.", ok ? "ok" : "warn");
+  // Every branch below used to default to currentBrowseUrl() === location.href,
+  // which on /verify/?session=<token> handed the live token to phantom.app /
+  // solflare.com, or onto the clipboard for Jupiter. Now each one gets a
+  // single-use DIRECT hand-off id and no query string of ours. Fails closed:
+  // falling back to location.href on error would restore the leak silently.
+  mobileWalletTarget().then((target) => {
+    if (!target) return;
+    if (k === "geowallet") { window.location.href = buildGeoWalletBrowseUrl(target); return; }
+    if (k === "solflare") { window.location.href = buildSolflareBrowseUrl(target); return; }
+    if (k === "jupiter") {
+      copyText(target).then((ok) => {
+        setStatus(ok ? "📋 Hand-off link copied. Open Jupiter Mobile and paste it into its browser/search — it expires in two minutes." : "Copy the link manually into Jupiter Mobile.", ok ? "ok" : "warn");
+      });
+      return;
+    }
+    window.location.href = buildPhantomBrowseUrl(target);
+  });
+}
+
+/**
+ * A same-path URL carrying a single-use DIRECT hand-off id, for opening inside
+ * a mobile wallet's in-app browser (a separate storage context, so it needs its
+ * own authority). Returns "" and explains itself if the hand-off can't be
+ * started — never the current URL, which is what used to leak.
+ *
+ * In practice this runs for JUPITER ONLY. openWalletBrowser() delegates
+ * phantom/solflare/geowallet to wallet-auth.js's openMobileWalletBrowser()
+ * whenever that shared function exists — which is always, since every page
+ * loads it — and explicitly excludes jupiter because Jupiter has no browse URL
+ * and works by copy/paste. Confirmed by driving a real headless browser: the
+ * Phantom click never reaches this function.
+ *
+ * It is still fixed rather than deleted, because "the shared helper is always
+ * there" is an assumption about load order and script availability, and the
+ * fallback must not be the leaking one on the day that assumption breaks.
+ */
+async function mobileWalletTarget() {
+  const session = readSessionToken();
+  const url = new URL(window.location.pathname, window.location.origin);
+  if (!session) return url.toString();
+  try {
+    const out = await api("/api/verify/handoff/start", {
+      method: "POST",
+      body: JSON.stringify({ session, mode: "direct" }),
     });
-    return;
+    url.searchParams.set("h", out.handoffId);
+    return url.toString();
+  } catch (error) {
+    setStatus(friendlyHandoffError(error), "warn");
+    return "";
   }
-  window.location.href = buildPhantomBrowseUrl();
 }
 
 // The real signal that matters is "no provider was found," not a guess about

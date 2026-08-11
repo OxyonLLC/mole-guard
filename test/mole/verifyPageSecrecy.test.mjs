@@ -23,15 +23,24 @@
 // screen, so Phantom and Solflare receive a location and nothing else. See
 // src/mole/webHandoff.js.
 //
-// KNOWN REMAINING GAP, tracked in WINLEW_PUBLIC_CONTENT_AUDIT.md #28: the
-// MOBILE path is unchanged and still leaks. wallet-auth.js's
-// openMobileWalletBrowser() sets `target = window.location.href` and hands it
-// to buildPhantomBrowseUrl(), so on /verify/?session=<token> the live token
-// still travels to phantom.app. It is not fixed here because a same-device
-// hand-off has no second screen to show a code on, and because that path has
-// never been exercised on a real device — changing it blind would risk the
-// primary way users verify. The tests below therefore cover the desktop panel
-// only, and must not be read as clearing the mobile one.
+// The MOBILE path leaked the same way and worse: wallet-auth.js is loaded by
+// 56 pages and its wallet picker can open a wallet browser from any of them, so
+// `target = window.location.href` shipped the token from any page reached by a
+// Discord link. Now closed too, with the honest caveat that a same-device
+// hand-off has no second screen and therefore no pairing code — see
+// HANDOFF_MODES.DIRECT in src/mole/webHandoff.js. DIRECT turns a session token
+// good for hours into a single-use id good for two minutes; that is a large
+// improvement and it is NOT equivalent to the desktop flow.
+//
+// The root cause of both was the same and is worth naming: all three
+// build*BrowseUrl() helpers took `url = currentBrowseUrl()` as a DEFAULT
+// ARGUMENT, so any call written without an argument silently shipped the
+// current URL. The default is gone and the parameter is required, which is what
+// makes the leak impossible by omission rather than by vigilance.
+//
+// Still open, tracked as register #28: the flow reads the session only from the
+// query string, so ?session= cannot simply be stripped from the URL after
+// pickup. That is the change that would remove the whole class.
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
@@ -61,6 +70,31 @@ function codeOnly(source) {
     .replace(/\/\*[\s\S]*?\*\//g, " ")
     .replace(/^\s*\/\/.*$/gm, " ")
     .replace(/<!--[\s\S]*?-->/g, " ");
+}
+
+/**
+ * The body of one named function, by brace matching.
+ *
+ * Written after a guard in this file passed while checking nothing. It used
+ * `/function buildWalletTarget\(\)\s*\{[\s\S]*?new URL\(…origin\)/` — and
+ * `[\s\S]*?` is unbounded, so when the real call was sabotaged the regex simply
+ * scanned on and matched an identical expression in a LATER function. The
+ * assertion was green and vacuous. Slice the body first, then assert inside it.
+ */
+function functionBody(source, signature) {
+  const start = source.indexOf(signature);
+  assert.notEqual(start, -1, `${signature} not found — the file changed shape`);
+  const open = source.indexOf("{", start);
+  assert.notEqual(open, -1, `no body found for ${signature}`);
+  let depth = 0;
+  for (let i = open; i < source.length; i++) {
+    if (source[i] === "{") depth++;
+    else if (source[i] === "}") {
+      depth--;
+      if (depth === 0) return source.slice(open, i + 1);
+    }
+  }
+  throw new Error(`unbalanced braces reading ${signature}`);
 }
 
 /** Hosts referenced by absolute URLs in a source file, comments excluded. */
@@ -104,12 +138,17 @@ test("the desktop hand-off link is built from the origin, never the current URL"
   // the path of a request to those companies. Building from origin makes that
   // impossible by construction, whatever the current URL happens to hold.
   const code = codeOnly(linkJs);
+  const body = functionBody(code, "function handoffUrlFor");
   assert.match(
-    code,
-    /function handoffUrlFor\([^)]*\)\s*\{[\s\S]*?new URL\("\/verify\/",\s*window\.location\.origin\)/,
+    body,
+    /new URL\("\/verify\/",\s*window\.location\.origin\)/,
     "handoffUrlFor() must construct from window.location.origin. If it ever reads " +
       "location.href or canonicalVerifyUrl(), whatever is in the query string — including " +
       "?session=<token> — ships to Phantom and Solflare."
+  );
+  assert.ok(
+    !/location\.href/.test(body),
+    "handoffUrlFor() reads the current URL."
   );
 
   for (const handler of ["btnCopyHandoff", "btnOpenHandoffPhantom", "btnOpenHandoffSolflare"]) {
@@ -149,6 +188,76 @@ test("the page explains that the code, not the link, is the secret", () => {
     !/Treat this link like a password/i.test(verifyHtml),
     "Stale warning: the hand-off link no longer contains a session token, and saying it does " +
       "trains users to protect the wrong half of the exchange."
+  );
+});
+
+// ── The mobile path ────────────────────────────────────────────────────────
+// wallet-auth.js is loaded by 56 pages and its wallet picker can open a wallet
+// browser from any of them, so `target = window.location.href` leaked the
+// session token from any page reached by a Discord link — more often than the
+// desktop panel ever did. These pin the replacement.
+const walletAuthJs = readFileSync(resolve(repoRoot, "src/public/assets/wallet-auth.js"), "utf8");
+
+test("the mobile wallet target is built from origin + pathname, never the full URL", () => {
+  const code = codeOnly(walletAuthJs);
+  const target = functionBody(code, "async function buildWalletTarget");
+  assert.match(
+    target,
+    /new URL\(window\.location\.pathname,\s*window\.location\.origin\)/,
+    "buildWalletTarget() must construct from origin + pathname. Reading location.href here " +
+      "is what put a live session token into Phantom's and Solflare's access logs."
+  );
+  assert.ok(
+    !/location\.href/.test(target),
+    "buildWalletTarget() reads the current URL — that is the leak, exactly."
+  );
+  const opener = functionBody(code, "async function openMobileWalletBrowser");
+  assert.ok(
+    !/target\s*=\s*window\.location\.href/.test(opener),
+    "openMobileWalletBrowser() assigns location.href to the wallet target again."
+  );
+});
+
+test("a failed hand-off never falls back to the leaking URL", () => {
+  // The tempting 'catch { target = location.href }' would restore the exact bug
+  // at the exact moment something is already going wrong.
+  const body = functionBody(codeOnly(walletAuthJs), "async function openMobileWalletBrowser");
+  assert.ok(/return;/.test(body), "openMobileWalletBrowser() must bail out when the hand-off fails.");
+  assert.ok(
+    !/location\.href/.test(body.slice(0, body.indexOf("const walletUrl"))),
+    "openMobileWalletBrowser() reads location.href before choosing a wallet URL — fail closed instead."
+  );
+});
+
+test("no wallet-URL builder defaults to the current location", () => {
+  // The original leak was a DEFAULT PARAMETER: all three builders in link.js
+  // read `url = currentBrowseUrl()`, so any call written without an argument
+  // silently shipped ?session=<token>. The parameter is now required in both
+  // files, which makes the leak impossible by omission.
+  for (const [name, source] of [["link.js", linkJs], ["wallet-auth.js", walletAuthJs]]) {
+    const code = codeOnly(source);
+    const defaults = [...code.matchAll(/function build(?:Phantom|Solflare|GeoWallet)BrowseUrl\(([^)]*)\)/g)]
+      .map((m) => m[1].trim())
+      .filter((arg) => arg.includes("="));
+    assert.deepEqual(
+      defaults,
+      [],
+      `${name} has a wallet-URL builder with a default argument (${defaults.join("; ")}). ` +
+        "Require the caller to pass a target — a default is how the session token leaked."
+    );
+  }
+  assert.ok(
+    !/function currentBrowseUrl/.test(codeOnly(linkJs)),
+    "currentBrowseUrl() is back. It existed only to be a leaking default."
+  );
+});
+
+test("the site-wide claim never spends a hand-off it does not need", () => {
+  const body = functionBody(codeOnly(walletAuthJs), "async function claimDirectHandoffFromUrl");
+  assert.ok(
+    /if \(getAuth\(\)\.session\) return;/.test(body),
+    "claimDirectHandoffFromUrl() must bail when a session already exists — otherwise a reload " +
+      "burns a hand-off, and hand-offs are single-use."
   );
 });
 
