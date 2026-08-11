@@ -3499,6 +3499,39 @@ app.post("/api/profile/update", simpleRateLimit({ windowMs: 10_000, max: 30 }), 
       heldBy: [{ label: "Jupiter Lock escrow (program-owned)", url: "https://lock.jup.ag/" }],
     },
     {
+      // Added 2026-08-11 by the second (independent) audit. The previous audit
+      // could not have caught this — the lock was created the same day — but it
+      // is the reason locked supply was being understated by 19.19M.
+      //
+      // Verified end to end rather than taken on report:
+      //   tx 2c1Ltdm36wGXrQEigBq4CFoALmcfjdYL2V7Pnn15weKnxG8QPJ2Fd62MmMHyJAEtRXEdaqfoXS7fMjzdV7RJk84H
+      //   2026-08-11T02:08:32Z, err:null, signer D6d5byBx…FRkZ (Developer Reserve)
+      //   program LocpQgucEQHbqNABEYvBvwoxCPsSbG91A1QaQhQQqjn (Jupiter Lock)
+      //   D6d5by… 29,192,210.751092 → 10,000,000; this escrow 0 → 19,192,210.751092
+      //
+      // The escrow's byte layout was not assumed. It was anchored by locating
+      // known pubkeys inside the account (mint at offset 40, Dev Reserve at 8
+      // and 72), then VALIDATED by reconstruction: cliff 9,192,210.751092 +
+      // 2,000,000 × 5 periods = 19,192,210.751092, matching the transfer to the
+      // base unit. Schedule: cliff 2028-08-11 releasing 9,192,210.751092, then
+      // 2M/year for 5 years, fully unlocked 2033-08-10, nothing claimed yet.
+      //
+      // NOT CLAIMED: the escrow's cancel_mode byte reads 0, which probably means
+      // it cannot be cancelled — but that enum was not confirmed against
+      // Jupiter's program source, so `purpose` below does not call it
+      // irrevocable. See WINLEW_FINAL_VERIFIED_FACTS.md §4.
+      //
+      // Same shape as the locks around it: the address is the escrow PDA that
+      // OWNS the token account, not the token account itself.
+      id: "lock19mDev",
+      label: "19.19M Developer Lock",
+      icon: "🔒",
+      purpose: "Developer Reserve self-lock via Jupiter Lock — 3-year cliff on Aug 11 2028 releasing 9,192,210.751092, then 2M/year through Aug 10 2033.",
+      kind: "owner",
+      address: "AvJi2mKqeUz3oRbY8GjSBkWEk3VQdjXaZ9XFnG7S6R5m",
+      heldBy: [{ label: "Jupiter Lock escrow (program-owned)", url: "https://lock.jup.ag/" }],
+    },
+    {
       id: "lock15mTeam",
       label: "15M Team Lock",
       icon: "🔒",
