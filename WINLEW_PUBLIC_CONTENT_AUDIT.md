@@ -3040,15 +3040,43 @@ owner-stated.
     remain in `src/public/`). The Discord bot is now the only place still
     handing out `.xyz` addresses. Cosmetic, but it is the first URL many users
     see.
-18. **Merch v1 takes payment on a client-computed amount.** Already documented
-    in `MERCH_README.md` and confirmed 2026-08-04: `createOrder` builds the
-    PayPal total in the browser, so a modified client can pay an amount of its
-    choosing regardless of the server-computed holder discount. The documented
-    control — check every order total against the price sheet before shipping —
-    works but is manual. Worth a server-side create/capture flow before launch,
-    or at least before volume makes manual checking impractical. **Not urgent
-    today:** `PAYPAL_CLIENT_ID` is blank, so the buttons are inert and nothing
-    can be bought yet.
+18. ~~**Merch v1 takes payment on a client-computed amount.**~~ **RESOLVED
+    2026-08-10.** `createOrder` called `actions.order.create({ amount })` in the
+    BROWSER with a total computed in the browser from a discount computed in the
+    browser, and `onApprove` captured it in the browser too — so the server never
+    saw the order at all, not even that a sale had happened. A modified client
+    could pay $0.01 for a $40 tee.
+
+    Now server-priced: `POST /api/merch/order` prices the basket in
+    `src/mole/merchOrders.js` from `products.json` plus the session's own
+    verified holdings, records the expected amount, and creates the PayPal order
+    server-side; `POST /api/merch/capture` captures and **checks what PayPal
+    actually took against that record** before confirming. The rule is that the
+    client names the product and never the price.
+
+    Details worth keeping:
+    - **The blocker was a documented instruction.** `.env.example` said "NEVER
+      put the PayPal secret anywhere", written when checkout was client-only —
+      and PayPal's REST API needs `client_credentials`, so that instruction was
+      what kept the hole open. Updated with the reasoning: the backend runs on
+      the owner's own machine, not the shared host, and already holds a Solana
+      keypair controlling real funds.
+    - **Fails closed.** With a client id but no secret, the page shows "checkout
+      coming online" rather than rendering buttons — a half-applied fix would be
+      worse than none, because the page would look fixed. `PAYPAL_ENV` defaults
+      to `sandbox`, so a misconfigured deploy fails to take money rather than
+      taking it for real.
+    - **Money is integer cents throughout.** The old client did float
+      arithmetic; `40.07 * 100` is `4006.9999999999995`.
+    - **Two bugs found while writing the tests:** the first draft read sizes from
+      `product.sizes`, which exists on no real product (the real shape is
+      `product.options.size` gated by `hasOptions`) — that would have rejected
+      every order naming a size, i.e. all of them. And bare `Number()` coercion
+      accepted `qty: true` as 1 and `qty: [3]` as 3; non-numeric types are now
+      refused outright.
+    - Maintainers can list orders at `GET /api/merch/orders`, with a computed
+      `mismatch` flag instead of a total to eyeball.
+
 20. ~~**Only 6 of 30 redirect stubs carry `noindex`.**~~ **RESOLVED 2026-08-05**
     during `/sponsors/` (see #34). The real count was **38 stubs, 23 missing
     `noindex`** — the original 30 was low because it was eyeballed rather than

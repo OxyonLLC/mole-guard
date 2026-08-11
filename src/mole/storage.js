@@ -38,6 +38,16 @@ const MANAGED_JSON = {
     collection: () => String(process.env.MOLE_WEB_HANDOFFS_COLLECTION || 'mole_web_handoffs').trim(),
     fallback: () => ({}),
   },
+  // Merch orders — { [paypalOrderId]: { productId, totalCents, status, ... } }.
+  // The server-priced expectation is written here BEFORE the money moves, and
+  // capture checks against it; that record is the whole mechanism, so it is
+  // managed (Mongo-mirrored) rather than a loose file that a redeploy could
+  // lose. Holds no card data — PayPal never sends any. See
+  // src/mole/merchOrders.js.
+  'merch_orders.json': {
+    collection: () => String(process.env.MOLE_MERCH_ORDERS_COLLECTION || 'mole_merch_orders').trim(),
+    fallback: () => ({}),
+  },
   'wallet_challenges.json': {
     collection: () => String(process.env.MOLE_WALLET_CHALLENGES_COLLECTION || 'mole_wallet_challenges').trim(),
     fallback: () => ({}),

@@ -12,6 +12,7 @@ import { getConfig } from "./config.js";
 import { createSession, getSession, revokeSession } from "./sessions.js";
 import { startNativeHandoff, depositNativeHandoff, claimNativeHandoff } from "./nativeHandoff.js";
 import { startWebHandoff, claimWebHandoff, peekWebHandoff } from "./webHandoff.js";
+import { createOrder as createMerchOrder, captureOrder as captureMerchOrder, paypalConfig, priceOrder, listOrders as listMerchOrders } from "./merchOrders.js";
 import { trustedProxySetting, resolveClientKey } from "./clientIp.js";
 import {
   discordMe,
@@ -2269,7 +2270,17 @@ export async function startWeb() {
   // integration). The PayPal secret must never appear here or anywhere in
   // the frontend; v1 checkout is client-side Smart Buttons only.
   app.get("/api/merch/config", simpleRateLimit({ windowMs: 10_000, max: 40 }), (_req, res) => {
-    res.json({ ok: true, paypalClientId: String(process.env.PAYPAL_CLIENT_ID || "").trim() });
+    // `checkoutReady` is deliberately gated on the SECRET, not just the client
+    // id. With a client id alone the page could still render PayPal buttons —
+    // which is exactly the old client-priced flow this replaced. Better for
+    // checkout to say it is unavailable than to be available and insecure.
+    const paypal = paypalConfig();
+    res.json({
+      ok: true,
+      paypalClientId: paypal.clientId,
+      checkoutReady: paypal.configured,
+      paypalEnv: paypal.env,
+    });
   });
 
   // Holder discount: 1% per 1M $WinLEW held, capped at 15% (env-tunable).
@@ -2297,6 +2308,83 @@ export async function startWeb() {
     } catch (error) {
       return res.status(500).json({ ok: false, error: error?.message || "merch_discount_failed", discountPct: 0, capPct });
     }
+  });
+
+  // ── Merch checkout (server-priced) ───────────────────────────────────────
+  //
+  // Register #18. Checkout used to be PayPal Smart Buttons in client-side mode:
+  // the BROWSER called actions.order.create() with an amount it computed itself
+  // and then captured it itself, so a modified client could pay a cent for a
+  // $40 tee and the server never even learned a sale had happened. The
+  // documented control was checking every order by hand before shipping.
+  //
+  // The client now names the PRODUCT and never the PRICE. Everything monetary
+  // is derived in src/mole/merchOrders.js from products.json plus the session's
+  // own verified holdings, written down before the money moves, and checked
+  // against what PayPal actually took.
+
+  /** Resolves the holder discount the same way /api/merch/discount does. */
+  async function resolveMerchDiscount(session) {
+    const s = getSession(String(session || ""));
+    if (!s) return { discountPct: 0, discordUserId: "", wallet: "" };
+    try {
+      const result = await resolveGovernanceEligibility(s.discordUserId);
+      const balance = result.balanceCheckOk ? result.balance : null;
+      const pctPerMillion = Number(process.env.MERCH_DISCOUNT_PCT_PER_MILLION || 1);
+      const capPct = Number(process.env.MERCH_DISCOUNT_CAP_PCT || 15);
+      const discountPct = balance == null
+        ? 0
+        : Math.min(capPct, Math.floor(balance / 1_000_000) * pctPerMillion);
+      return { discountPct, discordUserId: s.discordUserId, wallet: result.wallet || "" };
+    } catch {
+      // A failed balance lookup means NO discount, never a default one. Failing
+      // open here would let an RPC outage become a site-wide sale.
+      return { discountPct: 0, discordUserId: s.discordUserId, wallet: "" };
+    }
+  }
+
+  app.post("/api/merch/order", simpleRateLimit({ windowMs: 60_000, max: 12 }), async (req, res) => {
+    if (!paypalConfig().configured) {
+      return res.status(503).json({ ok: false, error: "checkout_not_configured" });
+    }
+    try {
+      const { productId, size, qty, session } = req.body || {};
+      const { discountPct, discordUserId, wallet } = await resolveMerchDiscount(session);
+      const order = await createMerchOrder({ productId, size, qty, discountPct, discordUserId, wallet });
+      // Returns the id and the amount PayPal will show; never accepts either.
+      return res.json({ ok: true, id: order.id, amount: (order.totalCents / 100).toFixed(2), currency: order.currency });
+    } catch (error) {
+      const message = error?.message || "merch_order_failed";
+      const clientFault = /unknown_product|product_not_sold_here|product_not_available|invalid_quantity|invalid_size/.test(message);
+      return res.status(clientFault ? 400 : 502).json({ ok: false, error: message });
+    }
+  });
+
+  app.post("/api/merch/capture", simpleRateLimit({ windowMs: 60_000, max: 12 }), async (req, res) => {
+    if (!paypalConfig().configured) {
+      return res.status(503).json({ ok: false, error: "checkout_not_configured" });
+    }
+    try {
+      return res.json(await captureMerchOrder({ paypalOrderId: req.body?.orderId }));
+    } catch (error) {
+      const message = error?.message || "merch_capture_failed";
+      if (message === "amount_mismatch") {
+        // The order is already recorded with mismatch:true, so this is visible
+        // to a human even though the buyer only sees a generic failure.
+        console.error(`[merch] AMOUNT MISMATCH on order ${req.body?.orderId}: expected ${error.expected}, paid ${error.paid}`);
+        return res.status(409).json({ ok: false, error: "amount_mismatch" });
+      }
+      return res.status(/unknown_order|invalid_order_id/.test(message) ? 400 : 502).json({ ok: false, error: message });
+    }
+  });
+
+  // Owner-only order list, so fulfilment doesn't mean logging into PayPal and
+  // eyeballing totals — the mismatch flag is computed, not spotted.
+  app.get("/api/merch/orders", simpleRateLimit({ windowMs: 60_000, max: 30 }), (req, res) => {
+    const s = getSession(String(req.query.session || ""));
+    if (!s) return res.status(401).json({ ok: false, error: "session_expired" });
+    if (!isGovernanceMaintainer(s.discordUserId)) return res.status(403).json({ ok: false, error: "maintainer_required" });
+    return res.json({ ok: true, orders: listMerchOrders({ limit: Number(req.query.limit) || 100 }) });
   });
 
   // ── WinLEW Forge (internal, owner-only AI router) ────────────────────────

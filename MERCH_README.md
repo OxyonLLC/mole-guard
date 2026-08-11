@@ -61,15 +61,29 @@ XYO prices are set by XYO's store. Computed server-side at
 live-balance lookup the nav chip uses). Tunable via
 `MERCH_DISCOUNT_PCT_PER_MILLION` / `MERCH_DISCOUNT_CAP_PCT` in `.env`.
 
-⚠️ v1 PayPal checkout is client-side, so a tampered client could construct
-its own order amount — **check the order total against the price sheet in
-your PayPal dashboard before shipping anything.** (Same reason there's no
-raw send-to-wallet crypto flow.)
+✅ **Checkout is server-priced as of 2026-08-10.** The browser names the
+product, the quantity and the size; it never names a price. `POST
+/api/merch/order` prices the basket in `src/mole/merchOrders.js` from
+`products.json` plus the session's own verified holdings, records what it
+expects to be paid, and creates the PayPal order server-side. `POST
+/api/merch/capture` captures it and **checks what PayPal actually took against
+that record** before the buyer sees a confirmation. A mismatch is refused,
+logged, and flagged on the order.
+
+This replaces the old manual control ("compare every order total against the
+price sheet before shipping"), which was the only thing standing between a
+tampered client and a $0.01 tee.
 
 ## Payments — the two things you must configure
 
-1. **PayPal**: create a live app at developer.paypal.com, put the **client
-   id** (never the secret) in `.env` as `PAYPAL_CLIENT_ID=`. Blank = buttons
+1. **PayPal**: create an app at developer.paypal.com and put **both** the
+   client id and the secret in `.env` as `PAYPAL_CLIENT_ID=` /
+   `PAYPAL_CLIENT_SECRET=`, plus `PAYPAL_ENV=sandbox` or `live`. Both are
+   required — server-side pricing needs the secret, and with the client id
+   alone the page deliberately shows "checkout coming online" rather than
+   rendering buttons it cannot safely back. The secret belongs only in the
+   backend machine's `.env`; never in `src/public/`, a commit, or the web host.
+   Blank = buttons
    show "PayPal checkout coming online." Orders (with the buyer's shipping
    address) appear in your PayPal dashboard + email — that's where you
    fulfill from.
@@ -101,12 +115,14 @@ Checked during the `/merch/` folder audit:
   each product page and reading its `product:price:amount`), and all 9
   `productUrl`s return 200. `config.catalogLastVerified` bumped to `2026-08-04`.
   Re-run that check before launch — these are XYO's prices, not ours to guess.
-- **The v1 client-side-order caveat above is still accurate and still the main
-  launch risk.** `createOrder` builds the PayPal amount in the browser from
-  `product.price` and `state.discountPct`, so the documented manual check —
-  compare each order total against the price sheet before shipping — is the
-  only control. Worth replacing with a server-side create/capture flow before
-  volume makes manual checking impractical.
+- ~~**The v1 client-side-order caveat is the main launch risk.**~~ **FIXED
+  2026-08-10.** `createOrder` no longer builds an amount in the browser. See
+  the server-priced note above, `src/mole/merchOrders.js`, and its two test
+  files — `merchOrders.test.mjs` (pricing rules, including that a `price` sent
+  by the caller is ignored) and `merchClientPricing.test.mjs` (which fails if
+  the client ever constructs a PayPal order again). Order history is available
+  to maintainers at `GET /api/merch/orders`, with a computed `mismatch` flag
+  rather than a total to eyeball.
 - Product images were resized: the hero tee PNG was 3.9 MB rendered into a
   366px box. `products.json` and `/merch/index.html` now point at 900px
   WebP/JPEG derivatives; the source PNGs are untouched on disk.

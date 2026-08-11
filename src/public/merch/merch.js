@@ -19,6 +19,8 @@
     capPct: 15,
     paypalClientId: '',
     paypalReady: false,
+    // Only true when the SERVER can price and capture orders itself.
+    checkoutReady: false,
   };
 
   function esc(s) {
@@ -29,6 +31,20 @@
 
   function money(n) {
     return '$' + Number(n).toFixed(2);
+  }
+
+  /** The verified session, if the visitor has one. Drives the holder discount
+   *  server-side; an absent session simply means no discount, never an error. */
+  function sessionToken() {
+    return Auth ? (Auth.getAuth().session || '') : '';
+  }
+
+  /** POST/GET JSON through the shared proxy-aware fetch. Returns the parsed
+   *  body for both success and failure so callers can read `error`. */
+  function api(path, options) {
+    return Auth.hubApiFetch(path, options).then(function (res) {
+      return res.json().catch(function () { return null; });
+    });
   }
 
   function discountedPrice(price) {
@@ -260,10 +276,18 @@
       var res = await Auth.hubApiFetch('/api/merch/config');
       var j = await res.json();
       state.paypalClientId = (j && j.paypalClientId) || '';
+      state.checkoutReady = Boolean(j && j.checkoutReady);
     } catch (e) {
       state.paypalClientId = '';
+      state.checkoutReady = false;
     }
-    if (!state.paypalClientId) {
+    // Gated on checkoutReady, not just the client id. The server reports that
+    // flag only when it ALSO holds the PayPal secret — i.e. only when it can
+    // price and capture orders itself. With a client id alone the buttons would
+    // render and every order would fail at /api/merch/order, which is the right
+    // failure but a pointless one to show a buyer. Rendering them and letting
+    // the browser price the order is what this whole change removed.
+    if (!state.paypalClientId || !state.checkoutReady) {
       paypalUnavailable('PayPal checkout coming online.');
       return;
     }
@@ -291,41 +315,52 @@
       slot.dataset.mounted = '1';
       var note = card.querySelector('[data-role="paypalNote"]');
 
+      // THE RULE: this client names the PRODUCT and never the PRICE.
+      //
+      // It used to do both. createOrder called actions.order.create() in the
+      // browser with an amount computed in the browser from a discount computed
+      // in the browser, and onApprove captured in the browser too — so the
+      // server never saw the order at all and a modified client could pay a
+      // cent for a $40 tee. Anything below that starts computing money again is
+      // reintroducing that hole; see src/mole/merchOrders.js.
       window.paypal.Buttons({
         style: { layout: 'horizontal', height: 40, tagline: false },
-        createOrder: function (_data, actions) {
-          var qty = Math.max(1, Math.min(10, parseInt(card.querySelector('[data-role="qty"]').value, 10) || 1));
+        createOrder: function () {
+          var qtyEl = card.querySelector('[data-role="qty"]');
           var sizeSel = card.querySelector('[data-role="size"]');
-          var unit = discountedPrice(Number(product.price));
-          var total = Math.round(unit * qty * 100) / 100;
-          var desc = product.name +
-            (sizeSel ? ' (Size ' + sizeSel.value + ')' : '') +
-            (state.discountPct > 0 ? ' — holder discount ' + state.discountPct + '%' : '');
-          return actions.order.create({
-            purchase_units: [{
-              description: desc.slice(0, 127),
-              amount: {
-                value: total.toFixed(2),
-                breakdown: {
-                  item_total: { currency_code: 'USD', value: total.toFixed(2) },
-                },
-              },
-              items: [{
-                name: product.name.slice(0, 127),
-                unit_amount: { currency_code: 'USD', value: unit.toFixed(2) },
-                quantity: String(qty),
-              }],
-            }],
+          return api('/api/merch/order', {
+            method: 'POST',
+            headers: { 'content-type': 'application/json' },
+            body: JSON.stringify({
+              productId: product.id,
+              qty: Math.max(1, Math.min(10, parseInt(qtyEl && qtyEl.value, 10) || 1)),
+              size: sizeSel ? sizeSel.value : '',
+              session: sessionToken(),
+            }),
+          }).then(function (j) {
+            if (!j || !j.ok || !j.id) throw new Error((j && j.error) || 'order_failed');
+            return j.id;
           });
         },
-        onApprove: function (_data, actions) {
-          return actions.order.capture().then(function (details) {
+        onApprove: function (data) {
+          // Captured on the server, which checks what PayPal actually took
+          // against what it priced before showing the buyer a confirmation.
+          return api('/api/merch/capture', {
+            method: 'POST',
+            headers: { 'content-type': 'application/json' },
+            body: JSON.stringify({ orderId: data.orderID }),
+          }).then(function (j) {
             var buyRow = card.querySelector('.buyRow');
             var confirm = document.createElement('div');
             confirm.className = 'orderConfirm';
-            confirm.innerHTML = '✅ <strong>Order confirmed.</strong> PayPal order ID: ' +
-              esc(details && details.id || '(see PayPal email)') +
-              '<br />You’ll get a PayPal receipt by email — we ship to your PayPal address.';
+            if (!j || !j.ok) {
+              confirm.innerHTML = '⚠️ <strong>Payment needs review.</strong> Your PayPal order ID is ' +
+                esc(data.orderID) + '. Don\u2019t pay again — contact us with that ID and we\u2019ll sort it out.';
+            } else {
+              confirm.innerHTML = '✅ <strong>Order confirmed.</strong> PayPal order ID: ' +
+                esc(j.orderId || data.orderID) +
+                '<br />You\u2019ll get a PayPal receipt by email — we ship to your PayPal address.';
+            }
             buyRow.replaceChildren(confirm);
           });
         },
