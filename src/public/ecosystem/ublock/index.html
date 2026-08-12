@@ -51,12 +51,12 @@
   <div class="navInner">
     <a class="navBrand" href="/">WinLEW</a>
     <div class="navLinks" id="siteNavLinks">
-      <a class="pill" href="/">Home</a>
-      <a class="pill" href="/mole-hub/">The Mole Hub</a>
-      <a class="pill" href="/quiz/">Quiz</a>
-      <a class="pill" href="/faucet/">Faucet</a>
-      <a class="pill active" href="/ecosystem/ublock/">uBlock</a>
-    </div>
+        <!-- Intentionally empty. nav.js removes and rebuilds this row from
+             NAV_GROUPS on every page, so any <a> written here never renders —
+             it can only appear in the instant nav.js fails to load, which is
+             precisely when showing a stale menu is worst. The ELEMENT must
+             stay: nav.js bails out entirely if .navLinks is absent. -->
+      </div>
     <div class="navRight">
       <a class="pill navProfile" href="/verify/profile.html">📊 Dashboard</a>
       <button class="navToggle" type="button" aria-expanded="false" aria-controls="siteNavLinks" aria-label="Toggle navigation">☰</button>

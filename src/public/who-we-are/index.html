@@ -119,17 +119,12 @@
   <div class="navInner">
     <a class="navBrand" href="/">WinLEW</a>
     <div class="navLinks" id="siteNavLinks">
-      <a class="pill" href="/">Home</a>
-      <a class="pill" href="/verify/">Verify</a>
-      <a class="pill" href="/mole-hub/">The Mole Hub</a>
-      <a class="pill" href="/quiz/">Quiz</a>
-      <a class="pill" href="/faucet/">Faucet</a>
-      <a class="pill" href="/whitepaper/">Whitepaper</a>
-      <a class="pill" href="/transparency/">Transparency</a>
-      <a class="pill" href="/burn/">Burn</a>
-      <a class="pill" href="/who-we-are/">Who We Are</a>
-      <a class="pill" href="/discord-bots/">Discord Bots</a>
-    </div>
+        <!-- Intentionally empty. nav.js removes and rebuilds this row from
+             NAV_GROUPS on every page, so any <a> written here never renders —
+             it can only appear in the instant nav.js fails to load, which is
+             precisely when showing a stale menu is worst. The ELEMENT must
+             stay: nav.js bails out entirely if .navLinks is absent. -->
+      </div>
     <div class="navRight">
       <a class="pill navProfile" href="/verify/profile.html">📊 Dashboard</a>
       <div class="navBalanceChip" aria-label="Your WinLEW balance"><span class="navBalanceIcon">◎</span><span id="navWalletAmount">—</span><span class="navBalanceTicker">LEW</span></div>

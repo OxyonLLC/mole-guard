@@ -673,6 +673,34 @@
   // buildGroupedPanel() and buildSiteFooter() below) — editing it here is
   // the only change needed for all three surfaces to stay in sync.
   const NAV_GROUPS = [
+    // GROUP ORDER — reversed 2026-08-11 at the owner's request.
+    //
+    // On 2026-07-28 this was deliberately changed the OTHER way, to lead with
+    // START HERE, on the reasoning that a new visitor needs orientation before
+    // they need a game. The owner has since watched it in use and concluded the
+    // opposite: almost everyone arriving already knows what WinLEW is and came
+    // to do something. This is a considered reversal, not drift — if it is ever
+    // flipped back, that should be an equally deliberate decision.
+    {
+      title: 'PLAY & PARTICIPATE',
+      items: [
+        // Ways to actually play/earn, then the pages that report on them.
+        // Proof of Value + Link Wallet moved to START HERE (orientation);
+        // Bug Bounties + Community Events to EXPLORE & BUILD. "Verify
+        // Wallet" stays here as the returning-user entry; START HERE
+        // carries the newcomer wording. Quiz/Faucet are labelled for what
+        // you get out of them, not just what they are.
+        { label: 'Dashboard', path: '/verify/profile.html' },
+        { label: 'Verify Wallet', path: '/verify/' },
+        { label: 'The Mole Hub', path: '/mole-hub/' },
+        { label: 'Claimable Quiz', path: '/quiz/' },
+        { label: '$WinLEW Faucet', path: '/faucet/' },
+        // "$WinLEW Leaderboards" because the page is no longer just game
+        // scores — it now carries Clout (contributions) and Governance
+        // (participation) too.
+        { label: '$WinLEW Leaderboards', path: '/leaderboards/' },
+      ],
+    },
     {
       // First group, deliberately (2026-07-28, direct project-owner
       // request): orientation before participation. Home/About/Who We
@@ -682,7 +710,16 @@
       // even is before asking, despite all of it already being published.
       // Play & Participate moving off the top spot is intentional, not an
       // oversight — see the same request for why.
-      title: 'START HERE',
+      // Renamed from 'START HERE' on 2026-08-11. Once PLAY & PARTICIPATE moved
+      // above it, 'START HERE' was pointing at the second group — telling
+      // people to start somewhere they had already scrolled past.
+      //
+      // 'LEARN & CONNECT' is what the group actually holds: learn (Home,
+      // About, Who We Are, Proof of Value) and connect (Contact, Discord Bots,
+      // Link Wallet, Policies). It also keeps the house 'X & Y' pattern the
+      // other groups use, and at 15 characters sits inside the 20 that
+      // TRUST & TRANSPARENCY already proves the layout takes.
+      title: 'LEARN & CONNECT',
       // Ordered as a newcomer's actual reading path (2026-07-31, owner
       // request): what this is → who runs it → what you earn by taking
       // part → the one action that unlocks it (verify) → the bots → the
@@ -691,10 +728,16 @@
       // edge falls at the bottom of the column instead of the middle.
       items: [
         { label: 'Home', path: '/home/' },
-        { label: 'Links', path: '/links/' },
+        // 'Links' moved to THIRD-PARTY LINKS (2026-08-11), where it now reads
+        // 'All external links' — the same page, in the group people will look
+        // in for it. Listing it twice in one menu is duplication, not
+        // discoverability.
         { label: 'About', path: ABOUT_PATH },
-        { label: 'Who We Are', path: '/who-we-are/' },
+        // Contact above Who We Are (owner request 2026-08-11): someone looking
+        // for a way to reach the project is trying to DO something; someone
+        // reading Who We Are is browsing. The action goes first.
         { label: 'Contact', path: '/contact/' },
+        { label: 'Who We Are', path: '/who-we-are/' },
         { label: 'Discord Bots', path: '/discord-bots/' },
         { label: 'Proof of Value', path: '/proof-of-value/' },
         { label: 'Terms / Policies', path: '/policies/' },
@@ -727,31 +770,40 @@
       ],
     },
     {
-      title: 'PLAY & PARTICIPATE',
-      items: [
-        // Ways to actually play/earn, then the pages that report on them.
-        // Proof of Value + Link Wallet moved to START HERE (orientation);
-        // Bug Bounties + Community Events to EXPLORE & BUILD. "Verify
-        // Wallet" stays here as the returning-user entry; START HERE
-        // carries the newcomer wording. Quiz/Faucet are labelled for what
-        // you get out of them, not just what they are.
-        { label: 'Dashboard', path: '/verify/profile.html' },
-        { label: 'Verify Wallet', path: '/verify/' },
-        { label: 'The Mole Hub', path: '/mole-hub/' },
-        { label: 'Claimable Quiz', path: '/quiz/' },
-        { label: '$WinLEW Faucet', path: '/faucet/' },
-        // "$WinLEW Leaderboards" because the page is no longer just game
-        // scores — it now carries Clout (contributions) and Governance
-        // (participation) too.
-        { label: '$WinLEW Leaderboards', path: '/leaderboards/' },
-      ],
-    },
-    {
       title: 'GOVERNANCE',
       items: [
         { label: 'Governance', path: '/governance/' },
         { label: 'Submit a Proposal', path: '/governance/submit/' },
         { label: 'Sponsors & Partners', path: '/partners/' },
+      ],
+    },
+    {
+      // THIRD-PARTY LINKS — added 2026-08-11 at the owner's request, so people do
+      // not have to hunt for where the token trades and how to check it.
+      //
+      // This REVERSES a 2026-07-19 decision that external links stay embedded on
+      // pages and out of the nav. Recorded so it reads as a decision, not drift.
+      //
+      // Deliberately SMALL. /links/ already carries all thirteen external
+      // destinations; duplicating them here would create a second place to
+      // maintain the same URLs, which is how two lists drift apart. These are the
+      // few worth one click — buy, chart, verify — and "All external links" goes
+      // to the page that owns the full set. A test asserts every URL here also
+      // appears on /links/, so the short list cannot contradict the long one.
+      //
+      // Every URL was copied from /links/ rather than composed, and the pair is
+      // the PumpSwap market verified primary on 2026-08-11 (31.64 wSOL vs
+      // Raydium's 5.65).
+      title: 'THIRD-PARTY LINKS',
+      items: [
+        { label: 'Buy on Pump.fun', path: 'https://swap.pump.fun/?input=So11111111111111111111111111111111111111112&output=DnrcdQVH7fdbmm4EyD7LjT9mNNozF5HuWMeKcpvjpump', external: true },
+        { label: 'Swap on Raydium', path: 'https://raydium.io/swap/?inputMint=sol&outputMint=DnrcdQVH7fdbmm4EyD7LjT9mNNozF5HuWMeKcpvjpump', external: true },
+        { label: 'Chart — DexScreener', path: 'https://dexscreener.com/solana/Hmif58VXfzzjHmWnX7dDcRh6MKwoz5cTw676HbvSgFtL', external: true },
+        { label: 'Chart — GeckoTerminal', path: 'https://www.geckoterminal.com/solana/pools/Hmif58VXfzzjHmWnX7dDcRh6MKwoz5cTw676HbvSgFtL', external: true },
+        { label: 'Token on Solscan', path: 'https://solscan.io/token/DnrcdQVH7fdbmm4EyD7LjT9mNNozF5HuWMeKcpvjpump', external: true },
+        { label: 'Safety — RugCheck', path: 'https://rugcheck.xyz/tokens/DnrcdQVH7fdbmm4EyD7LjT9mNNozF5HuWMeKcpvjpump', external: true },
+        { label: 'CoinMarketCap', path: 'https://dex.coinmarketcap.com/token/solana/DnrcdQVH7fdbmm4EyD7LjT9mNNozF5HuWMeKcpvjpump/', external: true },
+        { label: 'All external links', path: '/links/' },
       ],
     },
     {
