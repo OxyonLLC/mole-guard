@@ -100,3 +100,19 @@ test("no mainnet deployment is planned in this sprint", () => {
     "the testnet plan must not contain a mainnet deployment procedure — that is CUNT-MAINNET-GATE.md, gated on approval"
   );
 });
+
+// ── Guard the guard ─────────────────────────────────────────────────────────
+// Added 2026-08-11 after a mutation sweep: blanking each file a guard claims to
+// protect, and checking the guard goes red. Four test/subject pairs in this
+// directory survived their subject being EMPTIED.
+//
+// The cause is structural, not sloppiness: an assertion of the form "this file
+// must NOT contain X" is trivially satisfied by a file containing nothing. Such
+// a test cannot tell "safe" from "deleted". Pairing every absence assertion
+// with a presence assertion is what closes that hole.
+
+test("subject src/cunt/epoch.js is present and substantial", () => {
+  const src = readFileSync(resolve(repoRoot, "src/cunt/epoch.js"), "utf8");
+  assert.ok(src.length > 500, "src/cunt/epoch.js is empty or near-empty — every \"must not contain\" assertion about it would pass vacuously.");
+  assert.ok(src.includes('export'), "src/cunt/epoch.js no longer contains 'export' — the subject changed shape, so the absence checks below prove nothing.");
+});

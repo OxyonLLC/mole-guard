@@ -230,6 +230,32 @@ passed as an argv and every fetch threw into a `catch` that rendered failure as
 "no balance". It now aborts instead.
 
 This is recorded because it is the same class of defect the audit exists to
-find: **a false clean result is more dangerous than a visible failure.** Any
-test in this repository that has never been watched failing should be treated as
-unproven.
+find: **a false clean result is more dangerous than a visible failure.**
+
+### So the claim was tested, not just asserted
+
+Rather than leave "any test never watched failing should be treated as unproven"
+as a warning, it was measured. Every guard-style test (one that reads a source
+file and asserts on its contents — 37 of 89 test files) had its subject **blanked
+entirely**, then was re-run. A guard that still passes against an empty file is
+verifying nothing.
+
+| | pairs checked | vacuous |
+|---|---|---|
+| Guards protecting the live site | 24 | **0** |
+| Guards in the halted $CUNT sprint | 26 | 3 |
+| Guards written during this audit | 8 | **0** |
+
+**Every guard protecting winlew.co survived.** That includes the previous audit's
+work and everything added this pass.
+
+The three real failures were all in `test/cunt/`, and the cause was structural
+rather than careless: an assertion of the form *"this file must NOT contain X"*
+is trivially satisfied by a file containing nothing, so it cannot distinguish
+*safe* from *deleted*. Each is now paired with a presence assertion, and all
+three were re-verified going red against an emptied subject.
+
+A fourth flagged pair was a **false positive from the sweep's own extractor** —
+it treated a path inside an allowlist literal as a guarded subject, when that
+test never reads the file. Recorded because an audit tool that over-reports is
+its own kind of unreliable.

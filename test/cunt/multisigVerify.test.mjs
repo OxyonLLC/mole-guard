@@ -277,3 +277,20 @@ test("the verifier is wired up and cannot sign, send or create anything", () => 
     assert.ok(!src.includes(forbidden), `the verifier must not reference ${forbidden} — it is read-only by design`);
   }
 });
+
+// ── Guard the guard ─────────────────────────────────────────────────────────
+// Added 2026-08-11 after a mutation sweep: blanking each file a guard claims to
+// protect, and checking the guard goes red. Four test/subject pairs in this
+// directory survived their subject being EMPTIED.
+//
+// The cause is structural, not sloppiness: an assertion of the form "this file
+// must NOT contain X" is trivially satisfied by a file containing nothing. Such
+// a test cannot tell "safe" from "deleted". Pairing every absence assertion
+// with a presence assertion is what closes that hole.
+
+test("subject src/scripts/cunt-multisig-verify.js is present and substantial", () => {
+  const src = readFileSync(resolve(repoRoot, "src/scripts/cunt-multisig-verify.js"), "utf8");
+  assert.ok(src.length > 500, "src/scripts/cunt-multisig-verify.js is empty or near-empty — every \"must not contain\" assertion about it would pass vacuously.");
+  assert.ok(src.includes('possession'), "src/scripts/cunt-multisig-verify.js no longer contains 'possession' — the subject changed shape, so the absence checks below prove nothing.");
+  assert.ok(src.includes('challenge'), "src/scripts/cunt-multisig-verify.js no longer contains 'challenge' — the subject changed shape, so the absence checks below prove nothing.");
+});

@@ -93,3 +93,20 @@ test("no endpoint anywhere accepts a private key", () => {
     assert.ok(!re.test(web), `web.js appears to accept key material: ${re}`);
   }
 });
+
+// ── Guard the guard ─────────────────────────────────────────────────────────
+// Added 2026-08-11 after a mutation sweep: blanking each file a guard claims to
+// protect, and checking the guard goes red. Four test/subject pairs in this
+// directory survived their subject being EMPTIED.
+//
+// The cause is structural, not sloppiness: an assertion of the form "this file
+// must NOT contain X" is trivially satisfied by a file containing nothing. Such
+// a test cannot tell "safe" from "deleted". Pairing every absence assertion
+// with a presence assertion is what closes that hole.
+
+test("subject src/mole/web.js is present and substantial", () => {
+  const src = readFileSync(resolve(repoRoot, "src/mole/web.js"), "utf8");
+  assert.ok(src.length > 500, "src/mole/web.js is empty or near-empty — every \"must not contain\" assertion about it would pass vacuously.");
+  assert.ok(src.includes('app.get'), "src/mole/web.js no longer contains 'app.get' — the subject changed shape, so the absence checks below prove nothing.");
+  assert.ok(src.includes('app.post'), "src/mole/web.js no longer contains 'app.post' — the subject changed shape, so the absence checks below prove nothing.");
+});
