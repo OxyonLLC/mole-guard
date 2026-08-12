@@ -159,7 +159,16 @@
 
     <div class="buyRowLabel">Charts &amp; Verification</div>
     <div class="trustStrip">
-      <a class="wlChip" href="https://dexscreener.com/solana/Hmif58VXfzzjHmWnX7dDcRh6MKwoz5cTw676HbvSgFtL" target="_blank" rel="noreferrer noopener">📈 DexScreener</a>
+      <!-- DexScreener points at the RAYDIUM pool (5nTz…), not the primary
+           PumpSwap pool (Hmif58…), and that is deliberate. DexScreener hides a
+           pair once it has no volume — with 24h volume at $0 across every
+           WinLEW pool (verified 2026-08-12: its token-pairs, tokens and search
+           endpoints all return zero pairs for the mint), the PumpSwap page
+           renders "no pair found". The Raydium page still draws. The active
+           market is still Hmif58 and every page that NAMES a market says so;
+           this is a chart link, and a chart link that renders beats one that
+           does not. GeckoTerminal beside it covers the primary pool. -->
+      <a class="wlChip" href="https://dexscreener.com/solana/5nTz6Cq7U54TArLEFMgFUatcZXh5NG9BVrecqMrJ92Lx" target="_blank" rel="noreferrer noopener">📈 DexScreener</a>
       <a class="wlChip" href="https://www.geckoterminal.com/solana/pools/Hmif58VXfzzjHmWnX7dDcRh6MKwoz5cTw676HbvSgFtL" target="_blank" rel="noreferrer noopener">🦎 GeckoTerminal</a>
       <a class="wlChip" href="https://dex.coinmarketcap.com/token/solana/DnrcdQVH7fdbmm4EyD7LjT9mNNozF5HuWMeKcpvjpump/" target="_blank" rel="noreferrer noopener">📊 CoinMarketCap</a>
     </div>

@@ -75,7 +75,15 @@ const WINLEW_MARKET_LINKS = {
   historicalPair: 'H3HoYtV5tg6a2UZqSJhnCidgWcwX4h3KdNewfJMLMgfg',
   raydiumPair: '5nTz6Cq7U54TArLEFMgFUatcZXh5NG9BVrecqMrJ92Lx',
   pumpCoin: `https://pump.fun/coin/${WINLEW_MINT_ADDRESS}`,
-  dexscreenerPrimary: 'https://dexscreener.com/solana/Hmif58VXfzzjHmWnX7dDcRh6MKwoz5cTw676HbvSgFtL',
+  // Renamed from dexscreenerPrimary on 2026-08-12, because it no longer points
+  // at the primary market and a key called "primary" would invite someone to
+  // "fix" it back. DexScreener hides a pair once its volume is zero, and every
+  // WinLEW pool is at $0/24h — verified that day against its token-pairs,
+  // tokens and search endpoints, all three returning zero pairs for the mint —
+  // so the PumpSwap page renders "no pair found" while the Raydium one still
+  // draws. The primary market is still Hmif58 and geckoPrimary below is how a
+  // user reaches it; this key is only ever "a DexScreener chart that loads".
+  dexscreenerChart: 'https://dexscreener.com/solana/5nTz6Cq7U54TArLEFMgFUatcZXh5NG9BVrecqMrJ92Lx',
   geckoPrimary: 'https://www.geckoterminal.com/solana/pools/Hmif58VXfzzjHmWnX7dDcRh6MKwoz5cTw676HbvSgFtL',
   geckoHistorical: 'https://www.geckoterminal.com/solana/pools/H3HoYtV5tg6a2UZqSJhnCidgWcwX4h3KdNewfJMLMgfg',
   raydiumSwap: `https://raydium.io/swap/?inputMint=sol&outputMint=${WINLEW_MINT_ADDRESS}`,
@@ -1544,9 +1552,16 @@ client.on('messageCreate', async (message) => {
             `\`${RAYDIUM_POOL_ID}\`\n` +
             `Solscan <https://solscan.io/account/${RAYDIUM_POOL_ID}>\n` +
             `Raydium <https://raydium.io/liquidity/increase/?mode=add&pool_id=${RAYDIUM_POOL_ID}>\n` +
-            `📊 **Market pair** (DexScreener / pump.fun AMM)\n` +
+            `📊 **Market pair** (primary PumpSwap market)\n` +
             `\`${DEXSCREENER_POOL_ID}\`\n` +
-            `DexScreener <https://dexscreener.com/solana/${DEXSCREENER_POOL_ID}>\n` +
+            // GeckoTerminal rather than DexScreener here, unlike !dexscreener
+            // and !buylinks which switched to the Raydium pool on 2026-08-12.
+            // This line NAMES a specific pair, so its link has to open that
+            // pair — sending it to a different pool's chart would contradict
+            // the address printed directly above it. DexScreener renders "no
+            // pair found" for this pool while volume is zero; GeckoTerminal
+            // serves it (reserve $6,162 verified 2026-08-12).
+            `GeckoTerminal <${WINLEW_MARKET_LINKS.geckoPrimary}>\n` +
             `🏦 Reserve wallets → ${PREFIX}wallet • ${PREFIX}xwallet • ${PREFIX}devwallet — all independently verified at <https://winlew.co/transparency/>`,
         );
         break;
@@ -1585,7 +1600,10 @@ client.on('messageCreate', async (message) => {
         break;
       }
       case 'dexscreener': {
-        await message.reply(`📊 Check the primary post-graduation $WinLEW market on DexScreener:\n<${WINLEW_MARKET_LINKS.dexscreenerPrimary}>`);
+        await message.reply(
+          `📊 $WinLEW on DexScreener (Raydium pool — the one that renders at zero volume):\n<${WINLEW_MARKET_LINKS.dexscreenerChart}>\n` +
+            `🦎 The primary post-graduation PumpSwap market is on GeckoTerminal:\n<${WINLEW_MARKET_LINKS.geckoPrimary}>`,
+        );
         break;
       }
       case 'rugcheck': {
@@ -1669,7 +1687,7 @@ client.on('messageCreate', async (message) => {
 ` +
             `• CoinMarketCap Dexscan: 📈<${WINLEW_MARKET_LINKS.coinMarketCap}>
 ` +
-            `• DexScreener (Primary PumpSwap): 📊<${WINLEW_MARKET_LINKS.dexscreenerPrimary}>
+            `• DexScreener (Raydium pool): 📊<${WINLEW_MARKET_LINKS.dexscreenerChart}>
 ` +
             `• GeckoTerminal (Primary PumpSwap): 🦎<${WINLEW_MARKET_LINKS.geckoPrimary}>
 ` +
@@ -1708,7 +1726,7 @@ client.on('messageCreate', async (message) => {
         await message.reply(
           '🔗 **$WinLEW buy Links:**\n' +
             `• [Open pump.fun Coin Page]🏁(<${WINLEW_MARKET_LINKS.pumpCoin}>)\n` +
-            `• [Primary PumpSwap Chart]📊(<${WINLEW_MARKET_LINKS.dexscreenerPrimary}>)\n` +
+            `• [DexScreener Chart — Raydium pool]📊(<${WINLEW_MARKET_LINKS.dexscreenerChart}>)\n` +
             `• [Primary GeckoTerminal Market]🦎(<${WINLEW_MARKET_LINKS.geckoPrimary}>)\n` +
             `• [Swap on Raydium]💱(<${WINLEW_MARKET_LINKS.raydiumSwap}>)\n` +
             `• [Add Raydium Liquidity]🤝(<${WINLEW_MARKET_LINKS.raydiumLiquidity}>)\n` +

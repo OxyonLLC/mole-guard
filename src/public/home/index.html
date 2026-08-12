@@ -1162,7 +1162,10 @@
       <button class="tbtn" type="button" data-view="historical" aria-selected="false">History</button>
     </div>
 
-    <a class="pill" id="statsDexLink" href="https://dexscreener.com/solana/Hmif58VXfzzjHmWnX7dDcRh6MKwoz5cTw676HbvSgFtL" target="_blank" rel="noreferrer noopener">
+    <!-- Initial href only — the JS below rewrites it from the selected
+         market's defaultLink. Kept in step with WINLEW_MARKETS.primary so the
+         pre-script value isn't a link that renders "no pair found". -->
+    <a class="pill" id="statsDexLink" href="https://www.geckoterminal.com/solana/pools/Hmif58VXfzzjHmWnX7dDcRh6MKwoz5cTw676HbvSgFtL" target="_blank" rel="noreferrer noopener">
       <span id="statsLinkLabel">Open market ↗</span>
     </a>
   </div>
@@ -1743,7 +1746,16 @@
       dexName: "PumpSwap",
       status: "active",
       pairAddress: "Hmif58VXfzzjHmWnX7dDcRh6MKwoz5cTw676HbvSgFtL",
-      defaultLink: "https://dexscreener.com/solana/Hmif58VXfzzjHmWnX7dDcRh6MKwoz5cTw676HbvSgFtL",
+      // GeckoTerminal, not DexScreener, and for a different reason than the
+      // sitewide DexScreener→Raydium switch made on 2026-08-12. This link is
+      // market-SPECIFIC — it sits under the "Primary Post-Graduation Market"
+      // heading, so it has to open THIS pool. Pointing it at the Raydium
+      // DexScreener page would show a different market's data under that
+      // heading. DexScreener hides a zero-volume pair and every WinLEW pool is
+      // at $0/24h, so its page for this pool renders "no pair found";
+      // GeckoTerminal still serves it (reserve $6,162 verified 2026-08-12).
+      // The Raydium tab below already links GeckoTerminal for the same reason.
+      defaultLink: "https://www.geckoterminal.com/solana/pools/Hmif58VXfzzjHmWnX7dDcRh6MKwoz5cTw676HbvSgFtL",
     },
     raydium: {
       key: "raydium",

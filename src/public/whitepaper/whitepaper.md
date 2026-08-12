@@ -46,7 +46,7 @@ This history now includes a new market milestone. On **July 22, 2026**, the veri
 | Mint authority | None (renounced — no further tokens can ever be minted) |
 | Freeze authority | None |
 
-These token-identity fields were last manually checked against the mint on **August 1, 2026**. For live confirmation, verify on-chain: [Solscan](https://solscan.io/token/DnrcdQVH7fdbmm4EyD7LjT9mNNozF5HuWMeKcpvjpump), [DexScreener](https://dexscreener.com/solana/Hmif58VXfzzjHmWnX7dDcRh6MKwoz5cTw676HbvSgFtL), [GeckoTerminal](https://www.geckoterminal.com/solana/pools/Hmif58VXfzzjHmWnX7dDcRh6MKwoz5cTw676HbvSgFtL), [RugCheck](https://rugcheck.xyz/tokens/DnrcdQVH7fdbmm4EyD7LjT9mNNozF5HuWMeKcpvjpump).
+These token-identity fields were last manually checked against the mint on **August 1, 2026**. For live confirmation, verify on-chain: [Solscan](https://solscan.io/token/DnrcdQVH7fdbmm4EyD7LjT9mNNozF5HuWMeKcpvjpump), [DexScreener (Raydium)](https://dexscreener.com/solana/5nTz6Cq7U54TArLEFMgFUatcZXh5NG9BVrecqMrJ92Lx), [GeckoTerminal](https://www.geckoterminal.com/solana/pools/Hmif58VXfzzjHmWnX7dDcRh6MKwoz5cTw676HbvSgFtL), [RugCheck](https://rugcheck.xyz/tokens/DnrcdQVH7fdbmm4EyD7LjT9mNNozF5HuWMeKcpvjpump).
 
 Because mint authority is renounced, the total supply figure above is a hard ceiling — it can only go down (via burns, §4), never up.
 

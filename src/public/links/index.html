@@ -176,7 +176,11 @@
   <div class="box">
     <div class="sectionTag">📊 Charts &amp; Market Data</div>
     <div class="linkGrid">
-      <a class="linkCard" href="https://dexscreener.com/solana/Hmif58VXfzzjHmWnX7dDcRh6MKwoz5cTw676HbvSgFtL" target="_blank" rel="noreferrer noopener"><strong>📊 DexScreener</strong><span>Primary market</span></a>
+      <!-- Raydium pool on purpose: DexScreener drops a pair once its volume
+           hits zero, so the primary PumpSwap page currently renders "no pair
+           found" (verified 2026-08-12). GeckoTerminal below covers the primary
+           pool, so between the two cards a visitor always reaches a chart. -->
+      <a class="linkCard" href="https://dexscreener.com/solana/5nTz6Cq7U54TArLEFMgFUatcZXh5NG9BVrecqMrJ92Lx" target="_blank" rel="noreferrer noopener"><strong>📊 DexScreener</strong><span>Raydium pool — always renders</span></a>
       <a class="linkCard" href="https://www.geckoterminal.com/solana/pools/Hmif58VXfzzjHmWnX7dDcRh6MKwoz5cTw676HbvSgFtL" target="_blank" rel="noreferrer noopener"><strong>🦎 GeckoTerminal</strong><span>Primary pool</span></a>
       <a class="linkCard" href="https://dex.coinmarketcap.com/token/solana/DnrcdQVH7fdbmm4EyD7LjT9mNNozF5HuWMeKcpvjpump/" target="_blank" rel="noreferrer noopener"><strong>📈 CoinMarketCap</strong><span>DexScan</span></a>
       <a class="linkCard" href="https://rugcheck.xyz/tokens/DnrcdQVH7fdbmm4EyD7LjT9mNNozF5HuWMeKcpvjpump" target="_blank" rel="noreferrer noopener"><strong>🛡️ RugCheck</strong><span>Safety report</span></a>

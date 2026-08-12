@@ -121,3 +121,47 @@ test("the primary nav pill leads to the hub, not back to the landing page", () =
   const hubs = (body.match(/label: 'Hub', path: '\/home\/' \}/g) || []).length;
   assert.ok(hubs >= 20, `only ${hubs} nav sets point 'Hub' at /home/ — expected every set to.`);
 });
+
+// The standalone DexScreener chart link must point at the RAYDIUM pool.
+//
+// DexScreener hides a pair once its volume reaches zero. Verified 2026-08-12
+// against three of its endpoints — token-pairs/v1, latest/dex/tokens and
+// search — all of which returned zero pairs for the WinLEW mint while
+// GeckoTerminal still listed all three pools. With 24h volume at $0 everywhere,
+// DexScreener's page for the primary PumpSwap pool renders "no pair found"; its
+// page for the older Raydium pool still draws. The owner confirmed both from a
+// real browser, which this machine cannot do — dexscreener.com returns
+// Cloudflare 403 to every request from here.
+//
+// So the generic "see the chart" links deliberately point somewhere other than
+// the primary market, and that looks like a mistake to anyone tidying up. It
+// is not. Market-SPECIFIC links (the per-pool cards on /home/ and
+// /transparency/, which print a pair address and link it) still point at their
+// own pool and are not covered here — sending those elsewhere would contradict
+// the address printed beside them.
+test("the generic DexScreener chart link points at the pool that renders", () => {
+  const RAYDIUM = "5nTz6Cq7U54TArLEFMgFUatcZXh5NG9BVrecqMrJ92Lx";
+  const PRIMARY = "Hmif58VXfzzjHmWnX7dDcRh6MKwoz5cTw676HbvSgFtL";
+
+  const navChart = navGroupsBlock.match(
+    /label: 'Chart — DexScreener[^']*', path: 'https:\/\/dexscreener\.com\/solana\/([1-9A-HJ-NP-Za-km-z]+)'/,
+  );
+  assert.ok(navChart, "no DexScreener chart entry found in NAV_GROUPS");
+  assert.equal(
+    navChart[1],
+    RAYDIUM,
+    `The nav's DexScreener chart points at ${navChart[1]}. It must be the Raydium ` +
+      `pool ${RAYDIUM}; ${PRIMARY} renders "no pair found" at zero volume.`,
+  );
+
+  // /links/ is the page the nav is a shortcut into, so the two must agree — the
+  // subset assertion above would pass if BOTH regressed together.
+  assert.ok(
+    linksPage.includes(`https://dexscreener.com/solana/${RAYDIUM}`),
+    "/links/ no longer offers the Raydium DexScreener chart",
+  );
+  assert.ok(
+    !linksPage.includes(`https://dexscreener.com/solana/${PRIMARY}`),
+    "/links/ links DexScreener's primary-pool page, which renders \"no pair found\" at zero volume",
+  );
+});

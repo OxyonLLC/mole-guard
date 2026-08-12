@@ -813,7 +813,13 @@
       items: [
         { label: 'Buy on Pump.fun', path: 'https://swap.pump.fun/?input=So11111111111111111111111111111111111111112&output=DnrcdQVH7fdbmm4EyD7LjT9mNNozF5HuWMeKcpvjpump', external: true },
         { label: 'Swap on Raydium', path: 'https://raydium.io/swap/?inputMint=sol&outputMint=DnrcdQVH7fdbmm4EyD7LjT9mNNozF5HuWMeKcpvjpump', external: true },
-        { label: 'Chart — DexScreener', path: 'https://dexscreener.com/solana/Hmif58VXfzzjHmWnX7dDcRh6MKwoz5cTw676HbvSgFtL', external: true },
+        // DexScreener deliberately points at the RAYDIUM pool while
+        // GeckoTerminal points at the primary PumpSwap one. DexScreener hides a
+        // pair that has no volume, and with 24h volume at $0 everywhere the
+        // PumpSwap page renders "no pair found" (verified 2026-08-12). The
+        // Raydium page still draws, so the label says Raydium rather than
+        // implying this is the primary market — which it is not.
+        { label: 'Chart — DexScreener (Raydium)', path: 'https://dexscreener.com/solana/5nTz6Cq7U54TArLEFMgFUatcZXh5NG9BVrecqMrJ92Lx', external: true },
         { label: 'Chart — GeckoTerminal', path: 'https://www.geckoterminal.com/solana/pools/Hmif58VXfzzjHmWnX7dDcRh6MKwoz5cTw676HbvSgFtL', external: true },
         { label: 'Token on Solscan', path: 'https://solscan.io/token/DnrcdQVH7fdbmm4EyD7LjT9mNNozF5HuWMeKcpvjpump', external: true },
         { label: 'Safety — RugCheck', path: 'https://rugcheck.xyz/tokens/DnrcdQVH7fdbmm4EyD7LjT9mNNozF5HuWMeKcpvjpump', external: true },
