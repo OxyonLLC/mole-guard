@@ -41,14 +41,14 @@
 
   const NAV_SETS = {
     home: [
-      { id: 'home', label: 'Home', path: '/' },
+      { id: 'home', label: 'Hub', path: '/home/' },
       { id: 'mole-hub', label: 'Mole Hub', path: '/mole-hub/' },
       { id: 'quiz', label: 'Quiz', path: '/quiz/' },
       { id: 'faucet', label: 'Faucet', path: '/faucet/' },
       { id: 'about', label: 'About', path: ABOUT_PATH },
     ],
     about: [
-      { id: 'home', label: 'Home', path: '/' },
+      { id: 'home', label: 'Hub', path: '/home/' },
       { id: 'mole-hub', label: 'Mole Hub', path: '/mole-hub/' },
       { id: 'quiz', label: 'Quiz', path: '/quiz/' },
       { id: 'faucet', label: 'Faucet', path: '/faucet/' },
@@ -74,112 +74,112 @@
       { id: 'about', label: 'About', path: ABOUT_PATH },
     ],
     leaderboards: [
-      { id: 'home', label: 'Home', path: '/' },
+      { id: 'home', label: 'Hub', path: '/home/' },
       { id: 'leaderboards', label: 'Leaderboards', path: '/leaderboards/' },
       { id: 'quiz', label: 'Quiz', path: '/quiz/' },
       { id: 'faucet', label: 'Faucet', path: '/faucet/' },
       { id: 'about', label: 'About', path: ABOUT_PATH },
     ],
     verify: [
-      { id: 'home', label: 'Home', path: '/' },
+      { id: 'home', label: 'Hub', path: '/home/' },
       { id: 'mole-hub', label: 'Mole Hub', path: '/mole-hub/' },
       { id: 'quiz', label: 'Quiz', path: '/quiz/' },
       { id: 'faucet', label: 'Faucet', path: '/faucet/' },
       { id: 'about', label: 'About', path: ABOUT_PATH },
     ],
     governance: [
-      { id: 'home', label: 'Home', path: '/' },
+      { id: 'home', label: 'Hub', path: '/home/' },
       { id: 'governance', label: 'Governance', path: '/governance/' },
       { id: 'proposals', label: 'Proposals', path: GOVERNANCE_PROPOSALS_PATH },
       { id: 'vote', label: 'Vote', path: GOVERNANCE_VOTE_PATH },
       { id: 'about', label: 'About', path: ABOUT_PATH },
     ],
     burn: [
-      { id: 'home', label: 'Home', path: '/' },
+      { id: 'home', label: 'Hub', path: '/home/' },
       { id: 'burn', label: 'Burn', path: '/burn/' },
       { id: 'transparency', label: 'Transparency', path: '/transparency/' },
       { id: 'timeline', label: 'Timeline', path: BURN_TIMELINE_PATH },
       { id: 'about', label: 'About', path: ABOUT_PATH },
     ],
     transparency: [
-      { id: 'home', label: 'Home', path: '/' },
+      { id: 'home', label: 'Hub', path: '/home/' },
       { id: 'transparency', label: 'Transparency', path: '/transparency/' },
       { id: 'burn', label: 'Burn', path: '/burn/' },
       { id: 'governance', label: 'Governance', path: '/governance/' },
       { id: 'about', label: 'About', path: ABOUT_PATH },
     ],
     events: [
-      { id: 'home', label: 'Home', path: '/' },
+      { id: 'home', label: 'Hub', path: '/home/' },
       { id: 'events', label: 'Events', path: '/events/' },
       { id: 'mole-hub', label: 'Mole Hub', path: '/mole-hub/' },
       { id: 'quiz', label: 'Quiz', path: '/quiz/' },
       { id: 'about', label: 'About', path: ABOUT_PATH },
     ],
     modules: [
-      { id: 'home', label: 'Home', path: '/' },
+      { id: 'home', label: 'Hub', path: '/home/' },
       { id: 'modules', label: 'Modules', path: '/modules/' },
       { id: 'roadmap', label: 'Roadmap', path: ROADMAP_PATH },
       { id: 'governance', label: 'Governance', path: '/governance/' },
       { id: 'about', label: 'About', path: ABOUT_PATH },
     ],
     roadmap: [
-      { id: 'home', label: 'Home', path: '/' },
+      { id: 'home', label: 'Hub', path: '/home/' },
       { id: 'modules', label: 'Modules', path: '/modules/' },
       { id: 'roadmap', label: 'Roadmap', path: ROADMAP_PATH },
       { id: 'transparency', label: 'Transparency', path: '/transparency/' },
       { id: 'about', label: 'About', path: ABOUT_PATH },
     ],
     health: [
-      { id: 'home', label: 'Home', path: '/' },
+      { id: 'home', label: 'Hub', path: '/home/' },
       { id: 'health', label: 'Health', path: '/health/' },
       { id: 'transparency', label: 'Transparency', path: '/transparency/' },
       { id: 'verify', label: 'Verify', path: '/verify/' },
       { id: 'about', label: 'About', path: ABOUT_PATH },
     ],
     whitepaper: [
-      { id: 'home', label: 'Home', path: '/' },
+      { id: 'home', label: 'Hub', path: '/home/' },
       { id: 'whitepaper', label: 'Whitepaper', path: '/whitepaper/' },
       { id: 'transparency', label: 'Transparency', path: '/transparency/' },
       { id: 'governance', label: 'Governance', path: '/governance/' },
       { id: 'about', label: 'About', path: ABOUT_PATH },
     ],
     sponsors: [
-      { id: 'home', label: 'Home', path: '/' },
+      { id: 'home', label: 'Hub', path: '/home/' },
       { id: 'sponsors', label: 'Sponsors', path: '/partners/' },
       { id: 'events', label: 'Events', path: '/events/' },
       { id: 'transparency', label: 'Transparency', path: '/transparency/' },
       { id: 'about', label: 'About', path: ABOUT_PATH },
     ],
     dashboard: [
-      { id: 'home', label: 'Home', path: '/' },
+      { id: 'home', label: 'Hub', path: '/home/' },
       { id: 'dashboard', label: 'Dashboard', path: '/verify/profile.html' },
       { id: 'verify', label: 'Verify', path: '/verify/' },
       { id: 'governance', label: 'Governance', path: '/governance/' },
       { id: 'about', label: 'About', path: ABOUT_PATH },
     ],
     bots: [
-      { id: 'home', label: 'Home', path: '/' },
+      { id: 'home', label: 'Hub', path: '/home/' },
       { id: 'bots', label: 'Discord Bots', path: '/discord-bots/' },
       { id: 'modules', label: 'Modules', path: '/modules/' },
       { id: 'health', label: 'Health', path: '/health/' },
       { id: 'about', label: 'About', path: ABOUT_PATH },
     ],
     forge: [
-      { id: 'home', label: 'Home', path: '/' },
+      { id: 'home', label: 'Hub', path: '/home/' },
       { id: 'forge', label: 'Forge', path: '/winlew-forge/' },
       { id: 'modules', label: 'Modules', path: '/modules/' },
       { id: 'bots', label: 'Discord Bots', path: '/discord-bots/' },
       { id: 'about', label: 'About', path: ABOUT_PATH },
     ],
     contribute: [
-      { id: 'home', label: 'Home', path: '/' },
+      { id: 'home', label: 'Hub', path: '/home/' },
       { id: 'contribute', label: 'Contribute', path: '/contribute/' },
       { id: 'burn', label: 'Burn', path: '/burn/' },
       { id: 'transparency', label: 'Transparency', path: '/transparency/' },
       { id: 'about', label: 'About', path: ABOUT_PATH },
     ],
     xyo: [
-      { id: 'home', label: 'Home', path: '/' },
+      { id: 'home', label: 'Hub', path: '/home/' },
       { id: 'xyo', label: 'XYO', path: '/xyo/' },
       { id: 'whitepaper', label: 'Whitepaper', path: '/whitepaper/' },
       { id: 'transparency', label: 'Transparency', path: '/transparency/' },
@@ -187,14 +187,14 @@
       { id: 'about', label: 'About', path: ABOUT_PATH },
     ],
     bounties: [
-      { id: 'home', label: 'Home', path: '/' },
+      { id: 'home', label: 'Hub', path: '/home/' },
       { id: 'bounties', label: 'Bounties', path: '/bounties/' },
       { id: 'quiz', label: 'Quiz', path: '/quiz/' },
       { id: 'faucet', label: 'Faucet', path: '/faucet/' },
       { id: 'about', label: 'About', path: ABOUT_PATH },
     ],
     whoWeAre: [
-      { id: 'home', label: 'Home', path: '/' },
+      { id: 'home', label: 'Hub', path: '/home/' },
       { id: 'who-we-are', label: 'Who We Are', path: '/who-we-are/' },
       { id: 'transparency', label: 'Transparency', path: '/transparency/' },
       { id: 'whitepaper', label: 'Whitepaper', path: '/whitepaper/' },
@@ -204,41 +204,56 @@
     // primary row so it stops highlighting "Discord Bots" as its own active
     // link. See docs/site-navigation.md's 2026-07 changelog entry.
     policies: [
-      { id: 'home', label: 'Home', path: '/' },
+      { id: 'home', label: 'Hub', path: '/home/' },
       { id: 'policies', label: 'Policies', path: '/policies/' },
       { id: 'terms', label: 'Terms', path: '/discord-bots/terms.html' },
       { id: 'privacy', label: 'Privacy', path: '/discord-bots/privacy.html' },
       { id: 'about', label: 'About', path: ABOUT_PATH },
     ],
     links: [
-      { id: 'home', label: 'Home', path: '/' },
+      { id: 'home', label: 'Hub', path: '/home/' },
       { id: 'links', label: 'Links', path: '/links/' },
       { id: 'who-we-are', label: 'Who We Are', path: '/who-we-are/' },
       { id: 'faucet', label: 'Faucet', path: '/faucet/' },
       { id: 'quiz', label: 'Quiz', path: '/quiz/' },
     ],
     contact: [
-      { id: 'home', label: 'Home', path: '/' },
+      { id: 'home', label: 'Hub', path: '/home/' },
       { id: 'contact', label: 'Contact', path: '/contact/' },
       { id: 'who-we-are', label: 'Who We Are', path: '/who-we-are/' },
       { id: 'bots', label: 'Discord Bots', path: '/discord-bots/' },
       { id: 'about', label: 'About', path: ABOUT_PATH },
     ],
     proofOfValue: [
-      { id: 'home', label: 'Home', path: '/' },
+      { id: 'home', label: 'Hub', path: '/home/' },
       { id: 'proof-of-value', label: 'Proof of Value', path: '/proof-of-value/' },
       { id: 'quiz', label: 'Quiz', path: '/quiz/' },
       { id: 'faucet', label: 'Faucet', path: '/faucet/' },
       { id: 'about', label: 'About', path: ABOUT_PATH },
     ],
     merch: [
-      { id: 'home', label: 'Home', path: '/' },
+      { id: 'home', label: 'Hub', path: '/home/' },
       { id: 'mole-hub', label: 'Mole Hub', path: '/mole-hub/' },
       { id: 'faucet', label: 'Faucet', path: '/faucet/' },
       { id: 'about', label: 'About', path: ABOUT_PATH },
     ],
   };
 
+  // 2026-08-11 — the primary nav pill used to be { label: 'Home', path: '/' } on
+  // 25 of these configs. Two problems, and together they are why /home/ was
+  // getting forgotten:
+  //
+  //   1. The brand logo ALREADY links to '/', so the pill was a duplicate of the
+  //      thing sitting immediately to its left.
+  //   2. It therefore spent the most valuable slot in the nav on a page the user
+  //      could already reach, while /home/ — the 85 KB ecosystem hub that
+  //      actually shows what has been built — appeared nowhere except one row of
+  //      the mega-menu.
+  //
+  // The pill now points at /home/ and is labelled 'Hub', which is distinct from
+  // the logo and matches the language the landing page already uses ("Enter the
+  // Ecosystem Hub", and "Ecosystem Hub" in its footer). '/' stays reachable by
+  // the logo, which is where people look for it.
   const PAGE_CONFIGS = [
     {
       // Public first-visit landing page / storefront (2026-07-27 rework) —
@@ -727,7 +742,7 @@
       // Within each group the longest label goes last, so the ragged right
       // edge falls at the bottom of the column instead of the middle.
       items: [
-        { label: 'Home', path: '/home/' },
+        { label: 'Hub', path: '/home/' },
         // 'Links' moved to THIRD-PARTY LINKS (2026-08-11), where it now reads
         // 'All external links' — the same page, in the group people will look
         // in for it. Listing it twice in one menu is duplication, not

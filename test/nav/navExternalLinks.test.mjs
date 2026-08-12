@@ -88,3 +88,36 @@ test("Contact comes before Who We Are", () => {
   assert.ok(contact !== -1 && who !== -1, "Contact or Who We Are is missing from the nav");
   assert.ok(contact < who, "Who We Are moved back above Contact.");
 });
+
+test("the primary nav pill leads to the hub, not back to the landing page", () => {
+  // 2026-08-11. This pill was { label: 'Home', path: '/' } on 25 entries, which
+  // duplicated the brand logo (already href="/") and spent the most valuable
+  // slot in the nav on a page the visitor could already reach — while /home/,
+  // the 85 KB page that actually shows what has been built, appeared only as one
+  // row of the mega-menu. The owner's words: "home isn't on it once, and the
+  // home link that is, circles back to the landing page."
+  //
+  // Reads NAV_SETS, not PAGE_CONFIGS. The first version of this test sliced
+  // PAGE_CONFIGS — which does not contain the pills at all — so it failed even
+  // against correct code. A guard pointed at the wrong region is the same defect
+  // as a guard that matches too much; both stop describing reality.
+  const start = navSource.indexOf("const NAV_SETS = {");
+  assert.notEqual(start, -1, "NAV_SETS not found — nav.js changed shape");
+  const rawEnd = navSource.indexOf("\n  };", start);
+  assert.notEqual(rawEnd, -1, "end of NAV_SETS not found — check its indentation");
+
+  // Comments stripped before matching. The explanatory comment ABOVE NAV_SETS
+  // quotes the old `{ label: 'Home', path: '/' }` as the record of what was
+  // changed, and an earlier version of this test matched that comment and failed
+  // against correct code. Judge the code, never the prose describing it.
+  const body = navSource.slice(start, rawEnd).replace(/^\s*\/\/.*$/gm, " ");
+
+  assert.equal(
+    (body.match(/label: 'Home', path: '\/' \}/g) || []).length,
+    0,
+    "A primary nav pill labelled 'Home' points at '/'. The logo already goes there; " +
+      "this slot should lead to /home/."
+  );
+  const hubs = (body.match(/label: 'Hub', path: '\/home\/' \}/g) || []).length;
+  assert.ok(hubs >= 20, `only ${hubs} nav sets point 'Hub' at /home/ — expected every set to.`);
+});
