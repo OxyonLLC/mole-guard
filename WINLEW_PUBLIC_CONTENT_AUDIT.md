@@ -3018,14 +3018,31 @@ owner-stated.
     shown at 1374px), so every page's banner is soft on desktop. Fixing needs a
     re-export from the original artwork at ~1400px; it cannot be done by
     upscaling what is in the repo.
-15. **30+ pages carry hand-written `.navLinks` markup that never renders.**
-    `nav.js` calls `links.remove()` and rebuilds from config, so those 5–14
-    pills per page are dead — they appear only if `nav.js` fails to load, which
-    is also the only moment they could show a stale menu. Harmless today but a
-    maintenance trap: editing nav there has no effect. `/home/`'s was emptied
-    during that folder's audit because its 16-pill list was badly out of date;
-    the rest are left alone rather than churning 30 files. Owner decision
-    whether to sweep.
+15. ~~**30+ pages carry hand-written `.navLinks` markup that never renders.**~~
+    **RESOLVED 2026-08-12.** Originally: `nav.js` calls `links.remove()` and
+    rebuilds from config, so those 5–14 pills per page are dead — they appear
+    only if `nav.js` fails to load, which is also the only moment they could
+    show a stale menu. Harmless to a visitor but a maintenance trap: editing nav
+    there has no effect.
+
+    The owner chose to sweep. **473 pills across 55 pages** were retired in
+    `bdf9ef1`, each row left as the empty element with a comment saying why —
+    the element must stay, because `nav.js` bails out entirely if `.navLinks` is
+    absent.
+
+    That sweep **missed two pages**, found on 2026-08-12: the two `/ecosystem/`
+    entries for GeoAgora and GeoHackers, which both load `nav.js` and so had ten
+    dead pills between them. Swept now, same comment. The likely reason for the
+    miss is worth recording — the audit skips the *top-level* `/geoagora/` and
+    `/geohackers/` folders by owner decision, and these are differently-scoped
+    public sister-project pages that the skip does not cover.
+
+    **Guarded**: `test/nav/deadNavPills.test.mjs` fails if any `.navLinks` row
+    ships with an `<a>` in it. One trap in writing it, which is why the guard
+    strips comments first: the canonical "intentionally empty" comment contains
+    the literal text `<a>`, so a naive scan reports a pill on every page that
+    has already been fixed. Watched fail against a reinserted pill before being
+    trusted.
 16. ~~**`/mole-link/` and `/verify/` are two front doors to one flow.**~~
     **WITHDRAWN 2026-08-05** after auditing `/mole-link/` (see #25). They are not
     duplicates: `/mole-link/` is a *launcher* offering four entry points
