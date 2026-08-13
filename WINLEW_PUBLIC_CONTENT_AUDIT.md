@@ -3227,13 +3227,38 @@ owner-stated.
     asserts `curl_error()` may only feed `error_log()`, and separately that no
     proxy emits a `'detail'` field. Both watched failing against the pre-fix
     file.
-27. **`WEB_PROXY_SHARED_SECRET` is absent from this checkout's `.env`**, while
-    the PHP side's `api-proxy-secret.php` is present. If the *serving* machine
-    is also missing it, the 2026-08-01 per-IP rate-limit fix is inert — the
-    backend ignores the forwarded IP and buckets the whole shared host
-    together. That fails safe, so nothing is broken, but the fix isn't doing
-    its job. Cannot be checked from here (`winlew.co` 403s this machine
-    entirely); worth one look at the live `.env`.
+27. 🟡 **HANDED OFF 2026-08-12 — still needs one look at the serving machine.**
+    `WEB_PROXY_SHARED_SECRET` is absent from this checkout's `.env` (re-checked
+    2026-08-12, still absent), while the PHP side's `api-proxy-secret.php` is
+    present. If the *serving* machine is also missing it, the 2026-08-01 per-IP
+    rate-limit fix is inert — the backend ignores the forwarded IP and buckets
+    the whole shared host together. That fails safe, so nothing is broken, but
+    the fix isn't doing its job.
+
+    **Why it stayed open this long, and why it could not just be fixed here:**
+    `.env` is gitignored. It cannot be pushed, pulled, or read across machines,
+    so neither the check nor the fix can travel through the repo — the only
+    thing that can travel is instructions. The owner was away from the serving
+    PC on 2026-08-12, so instructions are what was written.
+
+    Two places now carry them, on the theory that whoever needs this will find
+    one or the other:
+    - `A.i-Talks/proxy-secret-2026-08-12.md` — full walkthrough for the
+      assistant on that machine: the hop topology, both sides to check, how to
+      generate and install the value, and the constraints `api-proxy.php`
+      enforces (printable ASCII, no CR/LF, 8–256 chars) so a bad value is not
+      dropped in silence.
+    - `.env.example`, inline above the key itself, for anyone who never opens
+      `A.i-Talks/`.
+
+    The check is `grep -c '^WEB_PROXY_SHARED_SECRET=.\+' .env`, which prints 1
+    or 0 and never the value. Verified against four fixtures — set, blank,
+    absent, commented-out — because an instruction sent to another machine gets
+    no second attempt if the regex is wrong. There is also a no-shell check: the
+    backend logs `[security] WEB_PROXY_SHARED_SECRET is unset ...` at every boot
+    when it is missing.
+
+    Closes when that machine reports back set / not set.
 28. 🟡 **DESKTOP PATH FIXED 2026-08-10; the mobile path is still open.**
     Originally scoped as "restore the handoff QR." The better option named there
     — mint a one-time code so the link stops being a bearer credential — is what
