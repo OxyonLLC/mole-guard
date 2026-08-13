@@ -33,6 +33,31 @@ function short(addr) {
   return s.length > 12 ? `${s.slice(0, 6)}…${s.slice(-6)}` : s;
 }
 
+// Everything this page renders comes from our own API, so this is not guarding
+// against a hostile string today. It exists because the supply section builds
+// table rows from server-supplied text — lock names, schedules, reasons — and a
+// future field that quotes an address or a "<" would otherwise break the markup
+// silently on the one page whose whole job is being checkable.
+function esc(value) {
+  return String(value ?? '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;');
+}
+
+// Thousands separators without touching the decimals. The summary tiles round
+// to 2dp for readability; the formula block must show every one of the 6
+// decimals, because a listing reviewer reproducing the arithmetic needs the
+// exact base-unit value — but 950000000 is hard to read and easy to misread by
+// an order of magnitude. toLocaleString cannot be used here: it would round the
+// fraction away, which is the one thing this must not do.
+function fmtExact(decimalString) {
+  const [whole, fraction] = String(decimalString ?? '').split('.');
+  const grouped = whole.replace(/\B(?=(\d{3})+(?!\d))/g, ',');
+  return fraction ? `${grouped}.${fraction}` : grouped;
+}
+
 function renderComponent(component) {
   const el = document.createElement('div');
   el.className = 'component';
@@ -260,6 +285,85 @@ function renderCommunityLiquidity(communityLiquidity) {
   renderFarmPrograms(communityLiquidity?.farmPrograms);
 }
 
+// ── Circulating supply ──────────────────────────────────────────────────────
+// Renders the server's circulatingSupply block. Deliberately dumb: it does no
+// arithmetic of its own, so the browser cannot arrive at a different answer
+// than the API. If the server says it could not compute the figure, this shows
+// the failure instead of a number — see the note in the markup for why an
+// incomplete calculation is worse than no calculation.
+function renderCirculatingSupply(cs) {
+  const loading = document.getElementById('csLoading');
+  const data = document.getElementById('csData');
+  const unavailable = document.getElementById('csUnavailable');
+  if (!loading || !data || !unavailable) return;
+
+  loading.classList.add('hidden');
+
+  if (!cs || cs.ok !== true) {
+    unavailable.classList.remove('hidden');
+    const list = document.getElementById('csProblems');
+    if (list) {
+      const problems = (cs && cs.problems) || ['The supply calculation was not returned by the API.'];
+      list.innerHTML = problems.map((p) => `<li>${esc(p)}</li>`).join('');
+    }
+    return;
+  }
+
+  data.classList.remove('hidden');
+  const set = (id, value) => { const el = document.getElementById(id); if (el) el.textContent = value; };
+
+  set('csTotal', fmtNumber(Number(cs.totalSupplyDisplay)));
+  set('csNonCirc', fmtNumber(Number(cs.nonCirculatingDisplay)));
+  set('csCirculating', fmtNumber(Number(cs.circulatingDisplay)));
+  set('csPct', `${cs.circulatingPct}%`);
+
+  // Full precision in the formula block — the summary tiles round for
+  // readability, but a listing reviewer reproducing the arithmetic needs every
+  // decimal, and the two must not disagree.
+  set('csFormulaTotal', `${fmtExact(cs.totalSupplyDisplay)} $WinLEW`);
+  set('csFormulaLocked', `− ${fmtExact(cs.nonCirculatingDisplay)} $WinLEW`);
+  set('csFormulaCirc', `= ${fmtExact(cs.circulatingDisplay)} $WinLEW`);
+  set('csFormulaPct', `${cs.circulatingPct}% circulating · ${cs.nonCirculatingPct}% non-circulating`);
+
+  const excluded = document.getElementById('csExcludedBody');
+  if (excluded) {
+    excluded.innerHTML = (cs.excluded || []).map((row) => {
+      const schedule = [row.lockType, row.cliffIso ? `cliff ${row.cliffIso}` : null,
+        row.fullyUnlockedIso ? `fully unlocked ${row.fullyUnlockedIso}` : null]
+        .filter(Boolean).map(esc).join('<br>');
+      // Says out loud where the timetable came from. The balance is always
+      // on-chain; the schedule is only on-chain for the one lock whose escrow
+      // bytes were decoded and reconstructed.
+      const source = row.scheduleSource === 'on-chain-decoded'
+        ? '<span class="statusPill">on-chain decoded</span>'
+        : '<span class="statusPill">project-reported schedule</span>';
+      const tx = row.evidenceTx
+        ? ` · <a href="https://solscan.io/tx/${esc(row.evidenceTx)}" target="_blank" rel="noreferrer noopener">lock tx ↗</a>`
+        : '';
+      return `<tr>
+        <td><strong>${esc(row.label)}</strong><br><code>${esc(short(row.address))}</code><br><span class="muted">${esc(row.reason)}</span></td>
+        <td style="text-align:right;"><code>${esc(fmtExact(row.amountDisplay))}</code></td>
+        <td>${esc(row.provider)}<br>${source}</td>
+        <td>${schedule}</td>
+        <td>${esc(row.vestedNote || 'Unknown')}<br><span class="muted">Early withdrawal: ${esc(row.earlyWithdrawal || 'Unknown')}</span></td>
+        <td><a href="${esc(row.solscanUrl)}" target="_blank" rel="noreferrer noopener">Solscan ↗</a>${tx}</td>
+      </tr>`;
+    }).join('');
+  }
+
+  const kept = document.getElementById('csNotExcludedBody');
+  if (kept) {
+    kept.innerHTML = (cs.notExcluded || []).map((row) => `<tr>
+      <td><strong>${esc(row.label)}</strong>${row.address ? `<br><code>${esc(short(row.address))}</code>` : ''}</td>
+      <td style="text-align:right;"><code>${row.amountDisplay == null ? 'unavailable' : esc(fmtExact(row.amountDisplay))}</code></td>
+      <td>${esc(row.reason)}</td>
+      <td>${row.solscanUrl ? `<a href="${esc(row.solscanUrl)}" target="_blank" rel="noreferrer noopener">Solscan ↗</a>` : '—'}</td>
+    </tr>`).join('');
+  }
+
+  set('csComputedAt', `Calculated ${new Date(cs.computedAtIso).toLocaleString()} from live Solana reads · mint ${cs.mint} · ${cs.decimals} decimals. Figures move as balances move; refresh for the current state.`);
+}
+
 async function loadTransparencyStatus() {
   try {
     const res = await hubApiFetch('/api/transparency/status');
@@ -295,6 +399,7 @@ async function loadTransparencyStatus() {
     const heroVerified = document.getElementById('heroVerifiedNow');
     if (heroVerified) heroVerified.textContent = (data.components || []).filter((c) => c.ok !== false).length;
 
+    renderCirculatingSupply(data.circulatingSupply);
     renderCommunityLiquidity(data.communityLiquidity);
     renderFaucetDistribution(data.faucetDistribution);
     wireCopyButtons(document);

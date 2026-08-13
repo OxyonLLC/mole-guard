@@ -343,8 +343,25 @@
     try {
       const res = await fetch(api('/api/transparency/status'));
       const data = await res.json();
-      const supply = fmtCompact(Number(data?.mint?.supply));
-      if (supply) set('statSupply', supply);
+      // This tile is labelled "Circulating Supply" and used to be fed
+      // data.mint.supply — which is TOTAL supply. Once /transparency/ began
+      // publishing a real circulating figure (2026-08-13) the two disagreed by
+      // the whole 138M of locked supply, on the most prominent supply number on
+      // the site. Prefer the computed figure; if it could not be computed, show
+      // total supply and RELABEL the tile rather than passing one off as the
+      // other.
+      const cs = data?.circulatingSupply;
+      if (cs && cs.ok === true) {
+        const circulating = fmtCompact(Number(cs.circulatingDisplay));
+        if (circulating) set('statSupply', circulating);
+      } else {
+        const supply = fmtCompact(Number(data?.mint?.supply));
+        if (supply) {
+          set('statSupply', supply);
+          const label = document.getElementById('statSupply')?.nextElementSibling;
+          if (label) label.textContent = 'Total Supply';
+        }
+      }
     } catch (err) {
       console.warn('[landing] transparency status fetch failed', err);
     }

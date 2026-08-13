@@ -85,6 +85,13 @@
     .compWho a { font-weight: 700; }
     .solChip { background: rgba(214,168,102,.08); border: 1px solid rgba(214,168,102,.25); border-radius: 8px; padding: 2px 8px; font-size: 11.5px; color: #e7c18f; }
     .compError { color: #ffb347; font-size: 13px; margin-top: 10px; }
+    /* Supply figures must never wrap mid-number. At narrow widths the amount
+       column was breaking "50,000,000" into "50,000,0 / 00", which on a page
+       whose entire purpose is being checkable reads as a different number.
+       .tableWrap already scrolls horizontally, so nowrap costs nothing. */
+    #circulatingSupplyBox td code { white-space: nowrap; }
+    /* ...except the address in the first column, which is long and SHOULD wrap. */
+    #circulatingSupplyBox td:first-child code { white-space: normal; word-break: break-all; }
     .tableWrap { overflow-x: auto; -webkit-overflow-scrolling: touch; margin-top: 12px; }
     .tableWrap table { width: 100%; border-collapse: collapse; font-size: 13px; }
     .tableWrap th, .tableWrap td { text-align: left; padding: 10px; border-bottom: 1px solid #4e3624; vertical-align: top; }
@@ -183,6 +190,81 @@
       <a class="btn" href="https://www.mexc.com/dex/onchain/sol/DnrcdQVH7fdbmm4EyD7LjT9mNNozF5HuWMeKcpvjpump" target="_blank" rel="noreferrer noopener">MEXC DEX ↗</a>
     </div>
     <div class="status-note"><strong>Always verify the mint.</strong> Symbols and names can be copied.</div>
+  </div>
+</div>
+
+<!-- Circulating supply. Placed directly under the mint card because that card
+     is where total supply is read, and this is the arithmetic performed on it.
+     Everything inside renders from /api/transparency/status's circulatingSupply
+     block, which is computed from the SAME live component reads as the cards
+     further down — so a number here cannot disagree with the card it cites.
+     Nothing is typed in. If any source is unreadable the section says so and
+     shows no figure at all, rather than publishing a total that is too high by
+     the size of whatever failed to load. -->
+<div class="box wlGlow wlIn" id="circulatingSupplyBox">
+  <div class="wlEyebrow">Supply accounting</div>
+  <h2>🧮 Circulating Supply</h2>
+  <p class="muted">Total supply minus the tokens that are demonstrably locked in third-party escrow or vesting contracts. Every figure below is read live from Solana and every line is independently checkable — the addresses are printed so the arithmetic can be reproduced without trusting this page.</p>
+
+  <div id="csLoading" class="muted">Loading live supply data…</div>
+
+  <div id="csData" class="hidden">
+    <div class="compStats">
+      <div class="statBox"><div class="statVal" id="csTotal">—</div><div class="statLbl">Total supply</div></div>
+      <div class="statBox"><div class="statVal" id="csNonCirc">—</div><div class="statLbl">Locked / vested (excluded)</div></div>
+      <div class="statBox"><div class="statVal" id="csCirculating">—</div><div class="statLbl">Circulating supply</div></div>
+      <div class="statBox"><div class="statVal" id="csPct">—</div><div class="statLbl">Circulating %</div></div>
+    </div>
+
+    <div class="status-note" id="csFormula">
+      <strong>The calculation.</strong>
+      <div class="tableWrap" style="margin-top:10px;">
+        <table>
+          <tbody>
+            <tr><td>Current total supply</td><td style="text-align:right;"><code id="csFormulaTotal">—</code></td></tr>
+            <tr><td>Less: qualifying locked / vested supply</td><td style="text-align:right;"><code id="csFormulaLocked">—</code></td></tr>
+            <tr><td><strong>Reported circulating supply</strong></td><td style="text-align:right;"><strong><code id="csFormulaCirc">—</code></strong></td></tr>
+            <tr><td class="muted">Circulating % / non-circulating %</td><td style="text-align:right;" class="muted"><code id="csFormulaPct">—</code></td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p class="muted" style="margin:10px 0 0;">There is no third line. Only escrowed and vesting balances are deducted — see below for what is deliberately left in.</p>
+    </div>
+
+    <h3 style="margin-top:22px;">🔒 What is excluded, and why</h3>
+    <p class="muted">Each of these is held by a third-party program — Jupiter Lock or Streamflow — under a release schedule, not in a wallet the project can spend from today. The amount shown is the escrow's live on-chain balance.</p>
+    <div class="tableWrap">
+      <table>
+        <thead>
+          <tr><th>Lock</th><th>$WinLEW</th><th>Provider</th><th>Type &amp; schedule</th><th>Claimable today</th><th>Verify</th></tr>
+        </thead>
+        <tbody id="csExcludedBody"></tbody>
+      </table>
+    </div>
+
+    <h3 style="margin-top:22px;">✅ What is <em>not</em> excluded, and why</h3>
+    <p class="muted">A project can shrink its reported circulating supply by calling any wallet a reserve. These balances are all project-accessible or freely tradeable, so they stay counted as circulating.</p>
+    <div class="tableWrap">
+      <table>
+        <thead>
+          <tr><th>Balance</th><th>$WinLEW</th><th>Why it stays in circulating supply</th><th>Verify</th></tr>
+        </thead>
+        <tbody id="csNotExcludedBody"></tbody>
+      </table>
+    </div>
+
+    <div class="status-note" style="margin-top:18px;">
+      <strong>Staged for burn is not burned.</strong> The burn wallet's balance is counted as circulating on this page. Those tokens still exist and the mint still counts them; they leave supply only when a Solana burn instruction destroys them. Verified burns that have actually executed are on the <a href="/burn/">Burn Center</a>.
+    </div>
+
+    <p class="muted" id="csComputedAt" style="margin-top:14px;"></p>
+  </div>
+
+  <div id="csUnavailable" class="hidden">
+    <p class="compError">⚠️ <strong>Circulating supply cannot be calculated right now.</strong></p>
+    <p class="muted">One or more of the on-chain sources this calculation depends on could not be read. No figure is shown, deliberately: a missing lock would not make the number slightly wrong, it would make it too high by the whole size of that lock, and it would look completely normal. Details:</p>
+    <ul class="muted" id="csProblems"></ul>
+    <p class="muted">Every underlying balance remains independently checkable on Solscan using the addresses in the components below.</p>
   </div>
 </div>
 

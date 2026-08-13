@@ -61,6 +61,7 @@ import {
   computeBurnProgress,
 } from "./burnEvents.js";
 import { baseUnitsToDecimalString } from "../faucet/amount.js";
+import { buildCirculatingSupply } from "./circulatingSupply.js";
 import { loadBurnScanCheckpoint } from "./evidence/burnCheckpoint.js";
 import { loadFaucetDistributionCheckpoint } from "./evidence/faucetDistributionCheckpoint.js";
 import { reconcileBurnRecords } from "./evidence/burnScanner.js";
@@ -3755,7 +3756,13 @@ app.post("/api/profile/update", simpleRateLimit({ windowMs: 10_000, max: 30 }), 
     // read from the faucet:scan checkpoint. Belongs here because the
     // Transparency Center already shows that wallet's current BALANCE; the
     // balance alone says nothing about how much has flowed through it.
-    return { mint, components, communityLiquidity, faucetDistribution: buildFaucetOnChainSummary() };
+    return {
+      mint,
+      components,
+      communityLiquidity,
+      faucetDistribution: buildFaucetOnChainSummary(),
+      circulatingSupply: buildCirculatingSupply(mint, components),
+    };
   }
 
   app.get("/api/transparency/status", simpleRateLimit({ windowMs: 10_000, max: 30 }), async (_req, res) => {
@@ -3835,9 +3842,14 @@ app.post("/api/profile/update", simpleRateLimit({ windowMs: 10_000, max: 30 }), 
     const res = await fetch(`https://frontend-api-v3.pump.fun/coins/${cfg.WINLEW_MINT}`);
     if (!res.ok) throw new Error(`pumpfun_http_${res.status}`);
     const data = await res.json();
-    const circulating = Number(data.total_supply) / 10 ** WINLEW_DECIMALS;
+    // Named for what it is. This was `circulating`, which was misleading in a
+    // codebase that now computes a real circulating supply 138M lower — but the
+    // DIVISOR is correct and must not be changed: pump.fun derives
+    // usd_market_cap from total supply, so dividing by anything else would
+    // recover the wrong price.
+    const supplyForPrice = Number(data.total_supply) / 10 ** WINLEW_DECIMALS;
     const marketCapUsd = Number(data.usd_market_cap);
-    const priceUsd = circulating > 0 ? marketCapUsd / circulating : NaN;
+    const priceUsd = supplyForPrice > 0 ? marketCapUsd / supplyForPrice : NaN;
     if (!priceUsd || !Number.isFinite(priceUsd)) throw new Error("pumpfun_no_price");
     const updatedAgeMs = data.updated_at ? Date.now() - Number(data.updated_at) * 1000 : null;
     return {
