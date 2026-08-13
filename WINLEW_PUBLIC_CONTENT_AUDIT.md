@@ -3354,17 +3354,40 @@ owner-stated.
     replaced with the proxy's observed values while its legitimate session still
     passes; an undersized token is dropped; absence adds nothing.
 
-    **What is deliberately NOT done yet, and why.** `wallet-auth.js`'s
-    `hubApiFetch` has been attaching the header for a while, but ~16 call sites
-    *also* append `?session=`, which is what actually authenticates today.
-    Removing those is the step that finally takes the token out of the access
-    log — and it must come **after** this proxy file is confirmed live. The site
-    is hand-uploaded file by file, so a partial deploy with the JS up and the
-    PHP not would authenticate nobody. Shipping both together would put a
-    site-wide auth outage one upload-ordering mistake away. Tracked in
-    `A.i-Talks/proxy-secret-2026-08-12.md` alongside the upload itself.
+    **The `?session=` removal landed 2026-08-13, made deploy-order-proof rather
+    than deploy-order-dependent.** All 16 call sites across 9 files now rely on
+    the header alone; `/verify/profile.js`'s separate `api()` helper, which had
+    its own raw `fetch` and was the last place still putting a token in a URL,
+    delegates to `hubApiFetch` when it is present.
 
-    **Guarded** by `test/nav/proxyHeaderAllowlist.test.mjs`: a per-proxy
+    The obvious risk was upload order: this site is hand-uploaded file by file
+    and **has served stale assets before**, so "JS up, PHP not" would have
+    authenticated nobody. Rather than depend on order, `hubApiFetch` detects. A
+    401 on a header-carrying request is retried once with `?session=`, and the
+    fallback latches for the rest of the page **only if that retry succeeds**.
+    Latching on success rather than on the 401 is the load-bearing detail: an
+    ordinarily expired session also returns 401, and latching there would push
+    the token back into URLs for the rest of the page over nothing.
+
+    **Guarded** by `test/nav/session-header-fallback.e2e.test.mjs` (real
+    Chromium, intercepted requests) across three deploy states: proxy forwards
+    the header (no retry, no token in any URL), proxy drops it (one clean
+    attempt, one successful retry, then latched), and session genuinely expired
+    (retried each time, never latched).
+
+    **Two of those tests were wrong first, and both failures are worth keeping.**
+    The original latch test drove the page's own load-time requests and **passed
+    with the latch deliberately moved onto the 401** — `/faucet/` issues its
+    calls concurrently, so all of them start before any 401 returns and every
+    one looks "clean" whatever the latch does. It was measuring timing, not
+    logic. Instrumenting the second failure showed the app *clears the session*
+    after repeated 401s, so the "expired" scenario had actually been measuring a
+    logged-out page. Both are correct application behaviour and a broken
+    harness; the sequential tests now run against a bare page served by the test
+    itself, which fetches nothing of its own. Re-run under sabotage afterwards,
+    including the exact mutation that previously slipped through.
+
+    Also guarded by `test/nav/proxyHeaderAllowlist.test.mjs`: a per-proxy
     allowlist of readable `$_SERVER['HTTP_*']` keys, plus a check that the
     session header is bounds-validated before forwarding. Writing it found
     something not previously recorded — the `/geoagora/` proxies forward

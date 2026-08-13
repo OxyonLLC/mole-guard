@@ -190,7 +190,7 @@ async function loadMe() {
   const auth = getAuth();
   if (!auth.session) return;
   try {
-    const res = await hubApiFetch(`/api/quiz/me?session=${encodeURIComponent(auth.session)}&app=${encodeURIComponent(auth.app)}`);
+    const res = await hubApiFetch(`/api/quiz/me?app=${encodeURIComponent(auth.app)}`);
     if (!res.ok) return; // not logged in / expired — leave the card hidden
     const data = await res.json();
     const q = data.quiz || {};

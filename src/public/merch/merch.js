@@ -229,7 +229,7 @@
       return;
     }
     try {
-      var res = await Auth.hubApiFetch('/api/merch/discount?session=' + encodeURIComponent(session));
+      var res = await Auth.hubApiFetch('/api/merch/discount');
       var j = await res.json();
       if (j && j.ok && j.discountPct > 0) {
         state.capPct = j.capPct || state.capPct;

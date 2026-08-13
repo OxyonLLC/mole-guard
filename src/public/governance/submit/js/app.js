@@ -112,7 +112,7 @@ async function loadMyDrafts() {
     return;
   }
   try {
-    const res = await hubApiFetch(`/api/governance/submissions/mine?session=${encodeURIComponent(auth.session)}`);
+    const res = await hubApiFetch('/api/governance/submissions/mine');
     const data = await res.json();
     if (!res.ok || !data.ok) throw new Error(data.error || 'load_failed');
     if (!data.submissions.length) {
@@ -196,7 +196,7 @@ async function handleSubmit(event) {
 
 async function checkVerifiedWallet(session) {
   try {
-    const res = await hubApiFetch(`/api/governance/eligibility/gov-launch-2026?session=${encodeURIComponent(session)}`);
+    const res = await hubApiFetch('/api/governance/eligibility/gov-launch-2026');
     const data = await res.json();
     // Only used here to learn whether a verified wallet exists at all —
     // never to gate on holding a balance. Any reason other than

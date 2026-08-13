@@ -180,7 +180,7 @@
       const btn = $('btnClaim');
       const note = $('claimNote');
       try {
-        const res = await A.hubApiFetch('/api/faucet/status?session=' + encodeURIComponent(session));
+        const res = await A.hubApiFetch('/api/faucet/status');
         const data = await A.readHubApiJson(res, 'status_failed');
         const el = (data && data.eligibility) || {};
 

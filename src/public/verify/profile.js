@@ -187,10 +187,22 @@ function applyPublicViewState(payload = {}, auth = {}) {
 }
 
 async function api(path, opts = {}) {
-  const r = await fetch(apiUrl(path), {
-    headers: { "Content-Type": "application/json" },
-    ...opts,
-  });
+  // Delegate to the shared hubApiFetch when it is present (profile.html loads
+  // wallet-auth.js immediately before this file). That is what attaches the
+  // x-winlew-session header and carries the deploy-safety retry, so this page
+  // stops being the one place that still put the session token in a URL.
+  //
+  // Looked up at call time rather than captured at load time so script-order
+  // changes cannot silently drop us back to the raw path, and kept as a
+  // fallback rather than a hard dependency because this file's own apiUrl()
+  // still works standalone.
+  const hubFetch = window.WinLEWAuth?.hubApiFetch;
+  const r = hubFetch
+    ? await hubFetch(path, { headers: { "Content-Type": "application/json" }, ...opts })
+    : await fetch(apiUrl(path), {
+        headers: { "Content-Type": "application/json" },
+        ...opts,
+      });
   const text = await r.text();
   let json;
   try { json = JSON.parse(text); } catch { json = null; }
@@ -587,7 +599,7 @@ async function loadContributions() {
   const auth = getAuth();
   if (!auth.session) return;
   try {
-    const summary = await api(`/api/contribute/mine?session=${encodeURIComponent(auth.session)}`);
+    const summary = await api('/api/contribute/mine');
     renderContributions(summary);
   } catch (e) {
     console.warn("[profile] contributions load failed:", e);
@@ -1051,7 +1063,7 @@ async function loadProfile(auth) {
   }
   if (auth.session) {
     try {
-      return await api(`/api/profile/me?session=${encodeURIComponent(auth.session)}&app=${encodeURIComponent(auth.app)}`);
+      return await api(`/api/profile/me?app=${encodeURIComponent(auth.app)}`);
     } catch (error) {
       if (!auth.wallet) throw error;
     }

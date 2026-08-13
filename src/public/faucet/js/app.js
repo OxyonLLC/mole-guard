@@ -169,7 +169,7 @@ async function loadStatus() {
     return;
   }
 
-  const { ok, status, data } = await getJson(`/api/faucet/status?session=${encodeURIComponent(auth.session)}`);
+  const { ok, status, data } = await getJson('/api/faucet/status');
   show('loadingCard', false);
 
   if (status === 401) {
@@ -349,7 +349,7 @@ function renderHistoryRow(claim) {
 
 async function loadHistory(auth) {
   if (!auth.session) { clearNavFaucetMetric(); show('historyCard', false); return; }
-  const { ok, data } = await getJson(`/api/faucet/history?session=${encodeURIComponent(auth.session)}`);
+  const { ok, data } = await getJson('/api/faucet/history');
   if (!ok || !data?.ok) { clearNavFaucetMetric(); show('historyCard', false); return; }
 
   show('historyCard', true);
@@ -371,7 +371,7 @@ async function loadHistory(auth) {
 async function pollClaim(claimId, auth) {
   for (let attempt = 0; attempt < 30; attempt += 1) {
     await new Promise((res) => setTimeout(res, 2000));
-    const { ok, data } = await getJson(`/api/faucet/claim/${encodeURIComponent(claimId)}?session=${encodeURIComponent(auth.session)}`);
+    const { ok, data } = await getJson(`/api/faucet/claim/${encodeURIComponent(claimId)}`);
     if (!ok || !data?.claim) continue;
     const { status, signature, explorerUrl } = data.claim;
     if (status === 'confirmed') {

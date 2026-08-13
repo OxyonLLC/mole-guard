@@ -503,7 +503,7 @@ async function refreshWalletVerification() {
   const auth = getAuthContext();
   if (!auth.session) return;
   try {
-    const res = await hubApiFetch(`/api/profile/me?session=${encodeURIComponent(auth.session)}&app=${encodeURIComponent(auth.app)}`);
+    const res = await hubApiFetch(`/api/profile/me?app=${encodeURIComponent(auth.app)}`);
     if (res.status === 401) {
       localStorage.removeItem(AuthKeys.session);
       localStorage.removeItem(AuthKeys.verification);
@@ -560,7 +560,7 @@ function getGuestId() {
 async function getServerWalletTotal() {
   const auth = getAuthContext();
   const url = auth.session
-    ? `/api/rewards/history?session=${encodeURIComponent(auth.session)}&app=${encodeURIComponent(auth.app)}`
+    ? `/api/rewards/history?app=${encodeURIComponent(auth.app)}`
     : `/api/rewards/history?guest=${encodeURIComponent(getGuestId())}`;
   try {
     const res = await hubApiFetch(url);

@@ -176,8 +176,8 @@ async function loadEligibilityAndVote(proposal) {
   }
   try {
     const [eligRes, voteRes] = await Promise.all([
-      hubApiFetch(`/api/governance/eligibility/${encodeURIComponent(proposal.id)}?session=${encodeURIComponent(auth.session)}`),
-      hubApiFetch(`/api/governance/my-vote/${encodeURIComponent(proposal.id)}?session=${encodeURIComponent(auth.session)}`),
+      hubApiFetch(`/api/governance/eligibility/${encodeURIComponent(proposal.id)}`),
+      hubApiFetch(`/api/governance/my-vote/${encodeURIComponent(proposal.id)}`),
     ]);
     const elig = await eligRes.json();
     const voteData = voteRes.ok ? await voteRes.json() : { hasVoted: false, vote: null };

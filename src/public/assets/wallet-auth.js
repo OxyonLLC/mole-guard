@@ -108,18 +108,61 @@
    */
   const SESSION_HEADER = 'x-winlew-session';
 
-  function hubApiFetch(path, options) {
+  /**
+   * Deploy-safety latch for the header→query-string migration.
+   *
+   * The header only reaches the backend if winlew.co's /verify/api-proxy.php
+   * forwards it, and that file is uploaded by hand, separately from these
+   * assets. This host has served stale assets before, so "both halves are live"
+   * is not something to assume — and with `?session=` now deleted from the call
+   * sites, a proxy that drops the header would authenticate nobody.
+   *
+   * So instead of depending on upload order, we detect. A 401 on a request that
+   * carried the header means the header did not arrive; retry that one request
+   * with `?session=` and, ONLY IF THAT SUCCEEDS, latch so the rest of the page
+   * load skips the doomed first attempt.
+   *
+   * Latching on success rather than on the 401 is the important detail: an
+   * ordinarily expired session also returns 401, and latching on that would put
+   * the token back into URLs for the rest of the page over nothing.
+   */
+  let sessionQueryFallback = false;
+
+  function withSessionQuery(path, session) {
+    const raw = String(path || '');
+    if (/[?&]session=/.test(raw)) return raw;
+    return raw + (raw.includes('?') ? '&' : '?') + 'session=' + encodeURIComponent(session);
+  }
+
+  async function hubApiFetch(path, options) {
     const opts = options ? { ...options } : {};
+    let session = '';
     try {
-      const session = getAuth().session;
-      if (session) {
-        // Preserve any headers the caller set, in whatever form they set them.
-        const headers = new Headers(opts.headers || {});
-        if (!headers.has(SESSION_HEADER)) headers.set(SESSION_HEADER, session);
-        opts.headers = headers;
-      }
+      session = getAuth().session || '';
     } catch { /* no session available; the request goes out unauthenticated */ }
-    return fetch(hubApiUrl(path), opts);
+
+    if (session) {
+      // Preserve any headers the caller set, in whatever form they set them.
+      const headers = new Headers(opts.headers || {});
+      if (!headers.has(SESSION_HEADER)) headers.set(SESSION_HEADER, session);
+      opts.headers = headers;
+    }
+
+    if (session && sessionQueryFallback) return fetch(hubApiUrl(withSessionQuery(path, session)), opts);
+
+    const res = await fetch(hubApiUrl(path), opts);
+    if (res.status !== 401 || !session) return res;
+
+    // Only retry what is safe to send twice. The 401 is returned by the session
+    // guard before any handler does work, so a repeat cannot double-apply
+    // anything — but a non-string body (stream/FormData) may already be
+    // consumed and cannot be replayed.
+    const body = opts.body;
+    if (body != null && typeof body !== 'string') return res;
+
+    const retry = await fetch(hubApiUrl(withSessionQuery(path, session)), opts);
+    if (retry.ok) sessionQueryFallback = true;
+    return retry;
   }
 
   async function readHubApiJson(response, fallback) {
@@ -968,7 +1011,7 @@
       return;
     }
     try {
-      const res = await hubApiFetch(`/api/wallet/balance?session=${encodeURIComponent(session)}`);
+      const res = await hubApiFetch('/api/wallet/balance');
       const data = await readHubApiJson(res, 'wallet_balance_failed');
       if (data.ok && data.balance !== null && data.balance !== undefined) {
         const formatted = formatCompactBalance(data.balance);

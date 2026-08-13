@@ -118,7 +118,7 @@ async function loadEligibilitySummary() {
     // global rule), so any real proposal id works for this summary check.
     const probeId = allProposals[0]?.id;
     if (!probeId) return;
-    const res = await hubApiFetch(`/api/governance/eligibility/${encodeURIComponent(probeId)}?session=${encodeURIComponent(auth.session)}`);
+    const res = await hubApiFetch(`/api/governance/eligibility/${encodeURIComponent(probeId)}`);
     const data = await res.json();
     if (!res.ok) { if (el) el.textContent = res.status === 401 ? 'Sign in to check eligibility.' : 'Eligibility temporarily unavailable.'; return; }
     if (data.eligible === null) { if (el) el.textContent = 'Eligibility temporarily unavailable — try again shortly.'; return; }
