@@ -116,37 +116,57 @@ If a Product Lead / accepted decision formally removes something from WinLEW's s
 - Status, progress, route, roadmap mapping, and last-verified date — these belong to the registry only. If you find yourself editing the same status string in a second HTML file, stop and fix the registry (and that page's fetch/render logic) instead.
 - Detail pages (the individual `/modules/*.html` explainer pages) may freely own their own longer prose, screenshots, and narrative — that content has no equivalent in the registry and isn't duplicated anywhere.
 
-### ⚠️ Known gap — the detail pages currently break the rule above (audited 2026-08-04)
+### Detail-page badges — hand-written, but enforced (closed 2026-08-13)
 
 All six `/modules/*.html` detail pages **hardcode their own status badge** and
-none of them fetches `/api/modules/status`. Only `/modules/index.html` renders
-from the registry. So the rule directly above is stated but not enforced, and
-`validate-modules.js` cannot catch a violation — it validates the registry, and
-never reads the detail pages' HTML.
+none of them fetches `/api/modules/status`; only `/modules/index.html` renders
+from the registry. That is still true, and it is fine now, because the
+duplication is checked by the suite instead of trusted. `validate-modules.js`
+still cannot catch it — it validates the registry and never opens these files —
+so the check lives in `test/mole/moduleDetailBadges.test.mjs`.
 
-Checked at audit time, they all still agree with the registry:
+The mapping it enforces (values shown as of 2026-08-13, after the two
+corrections noted below):
 
 | page | badge says | registry says |
 |---|---|---|
-| `core-infrastructure` | `ONLINE` | `live` (100) |
+| `core-infrastructure` | `LIVE` | `live` (100) |
 | `proof-of-value-engine` | `LIVE` | `live` (100) |
 | `quests-progression` | `PARTIAL (40%)` | `partial` (40) |
 | `utility-expansion` | `HISTORICAL` | `historical` |
 | `community-ops` | `HISTORICAL` | `historical` |
 | `games-trivia` | `LIVE` | *(not a module — it is a shared `docs[]` entry on `quiz` and `mole-hub`, both `live`)* |
 
-Note `core-infrastructure` already says **`ONLINE`**, which is not one of the ten
-controlled values — the exact drift this vocabulary exists to prevent, in its
-mildest form.
+**Closed 2026-08-13 by enforcement, not by rendering.** The pages still hold
+their own badges; `test/mole/moduleDetailBadges.test.mjs` now fails if any of
+them disagrees with its registry record — status, the `PARTIAL (n%)` percentage,
+and the phase title — and it checks in both directions, so editing the registry
+without the page fails just as loudly as editing the page without the registry.
+`games-trivia.html` is covered too: it owns no record, so it is checked against
+the two modules (`quiz`, `mole-hub`) whose `docs[]` point at it, and the test
+fails if those two ever stop agreeing, because then one badge cannot speak for
+both.
 
-Two ways to close this, in order of preference:
+**Why enforcement rather than option 1 above**, which this document previously
+preferred: fetching the badge from the API would make these static pages depend
+on the backend being up and would leave a crawler with no status at all. A badge
+that renders empty during an outage, or says "loading" forever, is worse than
+one that is briefly stale. Build-time generation — the pattern
+`src/scripts/build-roadmap.mjs` uses for `/roadmap/` — would get both, and is
+the right answer if this duplication ever grows past one status and one phase
+per page. For two fields it is heavier machinery than the failure justifies.
 
-1. **Have each detail page render its badge from `/api/modules/status`** by
-   route, the way `/modules/index.html` already does. Removes the duplication
-   rather than policing it.
-2. **Extend `validate-modules.js`** to parse each detail page's status badge and
-   fail if it disagrees with the registry record for that route. Cheaper, keeps
-   the pages static, but still leaves two copies of the truth.
+**Two real drifts were found the moment the test first ran**, having sat
+unnoticed since the pages were written:
 
-Until one is done, treat "edit the registry" as **also** meaning "grep
-`src/public/modules/*.html` for the old status string."
+- `core-infrastructure` said **`ONLINE`**, which is not one of the ten
+  controlled values, in two places on the page. Now `LIVE`. (The `online` CSS
+  class is kept — it is presentational, and renaming it would mean editing
+  styles to fix a wording bug.)
+- `proof-of-value-engine` said **`Phase 2 — Core Infrastructure`**, which was
+  never right: Phase 2 is the liquidity pool, the farm, locked supply and the
+  website. The registry records the module at Phase 4. Now
+  `Phase 4 — Engagement & Mechanism Roll-out`.
+
+You no longer need to grep `src/public/modules/*.html` after editing the
+registry — the suite does it.

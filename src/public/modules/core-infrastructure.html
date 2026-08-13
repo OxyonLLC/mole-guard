@@ -173,7 +173,16 @@
         <p class="sub">This is the base layer WinLEW is built on: a clean public home, a verified link hub, contract + pool references, and synced live stats. Everything is designed to be easy to verify, hard to spoof, and fast to understand — so newcomers don’t get lost and the community always has a source of truth.</p>
 
         <div class="statusRow">
-          <span class="statusBadge online"><span class="dot"></span><strong>Status:</strong> ONLINE</span>
+          <!-- Was "ONLINE", which is not one of the ten controlled status
+               values in modulesData.js — the exact drift that vocabulary
+               exists to prevent, in its mildest form. The registry says `live`,
+               whose public label is LIVE, and /modules/ has always rendered
+               this module as LIVE, so the two pages disagreed about the same
+               record. The `online` CSS class is kept: it is presentational
+               (it colours the dot) and renaming it would mean touching styles
+               to fix a wording bug. Pinned now by
+               test/mole/moduleDetailBadges.test.mjs. -->
+          <span class="statusBadge online"><span class="dot"></span><strong>Status:</strong> LIVE</span>
           <span class="statusBadge"><strong>Phase:</strong> Phase 1 — Foundation &amp; Tokenomics</span>
           <span class="statusBadge"><strong>Target:</strong> Q1 2026</span>
         </div>
@@ -197,7 +206,8 @@
       <div class="card heroPanel">
         <div class="panelTitle">
           <div>What this module covers</div>
-          <div class="muted" style="font-size:13px;">ONLINE</div>
+          <!-- Second copy of the same status on this page; see the badge above. -->
+          <div class="muted" style="font-size:13px;">LIVE</div>
         </div>
 
         <div class="shipList">

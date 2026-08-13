@@ -174,7 +174,16 @@
 
         <div class="statusRow">
           <span class="statusBadge online"><span class="dot"></span><strong>Status:</strong> LIVE</span>
-          <span class="statusBadge"><strong>Phase:</strong> Phase 2 — Core Infrastructure</span>
+          <!-- Was "Phase 2 — Core Infrastructure", which was never right:
+               Phase 2 is the liquidity pool, the farm, locked supply and the
+               website. Proof of Value appears in the original roadmap twice —
+               "Proof of Value visibility" in Phase 3 and "Proof of Value full
+               integration" in Phase 4 — and modulesData.js records the module
+               at roadmapPhase 4, which is the one that describes the engine as
+               it exists. Found 2026-08-13 by the new
+               test/mole/moduleDetailBadges.test.mjs, which is the first thing
+               ever to compare these hand-written badges against the registry. -->
+          <span class="statusBadge"><strong>Phase:</strong> Phase 4 — Engagement &amp; Mechanism Roll-out</span>
           <span class="statusBadge"><strong>Try it:</strong> <a href="/verify/profile.html" style="color:inherit;">/verify/profile.html</a></span>
         </div>
 
