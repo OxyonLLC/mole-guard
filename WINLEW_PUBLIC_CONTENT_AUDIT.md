@@ -3109,13 +3109,52 @@ owner-stated.
     regenerable via `npm run header:audit`. Nothing referenced them. Removing
     them can't affect the site (they were never uploaded intentionally) and
     closes the risk that a folder-level hand-upload would publish them.
-22. **`/roadmap/` shares no data source with the module registry.** STILL OPEN.
-    Fixed the six specific drifts (see #31) and pinned them with tests, but the
-    page is still hand-maintained HTML that a test can only catch *after*
-    someone edits the registry. The durable fix is to render those cards from
-    `modulesData.js` the way `/modules/` does. Bigger than an audit pass, and it
-    changes how the page is built — owner decision, deferred again on
-    2026-08-12 in favour of doing the data work first.
+22. ~~**`/roadmap/` shares no data source with the module registry.**~~
+    **RESOLVED 2026-08-12.** Originally: the page was hand-maintained HTML, so a
+    test could only catch drift *after* someone edited the registry, and could
+    never catch an omission at all.
+
+    **Not rendered client-side.** `/modules/` fetches `/api/modules/status` and
+    renders in the browser, which was the obvious precedent and was rejected:
+    it would cost `/roadmap/` two things it currently has — a crawler sees the
+    whole roadmap today and would see an empty one after, and the page keeps
+    working when the backend 502s, which it has. Instead
+    `src/scripts/build-roadmap.mjs` (`npm run roadmap:build`) generates the
+    cards at build time and the committed output stays static HTML. Same shape
+    as `build-sitemap.mjs`, whose committed output is likewise generated.
+
+    **Only the registry-backed cards are generated.** 26 of the page's 42 cards
+    come from `modulesData.js`, inside three marked regions. The other 16 —
+    Discord Ecosystem, Partner Expansion, the five Research cards,
+    Build/Map/Empower and the rest — are editorial programmes with no registry
+    record, sit outside the markers, and the generator never sees them. Giving
+    them fake module records to force uniformity would have been the wrong
+    trade.
+
+    Three optional per-record fields carry the exceptions, each documented above
+    the registry: `roadmapVisible: false` (only `shared-navigation`, which would
+    otherwise sit beside Core Infrastructure saying the same thing),
+    `roadmapTitle` with `{live}`/`{total}` placeholders (which is why the
+    "21 of 30" count can no longer be hand-typed wrong), and `roadmapBlurb`.
+
+    Net effect on the page: "Daily Faucet" and "Web Faucet" collapse into one
+    Faucet card, since the registry holds one faucet module whose own
+    description already covers both surfaces, and several headings now match
+    their registry names rather than diverging from `/modules/`.
+
+    **Guarded** by `test/mole/roadmapGenerated.test.mjs`: byte-exact match
+    against the generator, an idempotency check (a non-idempotent generator
+    would pass a freshly-built file while duplicating cards on every run), and
+    an independent coverage rule that does *not* reuse the generator's own
+    filter — a public, non-internal module must have a card or an explicit
+    `roadmapVisible: false`. Watched failing by editing the registry without
+    rebuilding, which is the exact scenario it exists for.
+
+    One test of mine was deleted rather than fixed: a second assertion that each
+    card's text appears in the page reimplemented the generator's HTML escaping
+    and failed on the four titles containing `&`. The byte-exact match already
+    covered it. A check that restates a stronger check only adds somewhere to be
+    wrong.
 
     **2026-08-12 — six modules registered, and the gap was in the registry, not
     the page.** Diffing module `route`s against `src/public/*/` found six live,

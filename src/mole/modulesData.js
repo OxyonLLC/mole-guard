@@ -69,6 +69,24 @@ const VERIFIED_2026_08_03 = "2026-08-03";
 // is simply absent. Launch dates are each surface's first commit, not a guess.
 const VERIFIED_2026_08_12 = "2026-08-12";
 
+// ── Optional roadmap fields ─────────────────────────────────────────────
+// Read only by src/scripts/build-roadmap.mjs, which generates the
+// registry-backed cards on /roadmap/ (content-audit register #22). All three
+// are optional and every one defaults to the plain record:
+//
+//   roadmapVisible  false to keep a module off /roadmap/ while leaving it on
+//                   /modules/. Default true. Use it when a card would restate
+//                   a neighbouring card, never to hide something awkward — the
+//                   whole point of #22 is that omissions are invisible.
+//   roadmapTitle    overrides `title` for the card heading. Supports {live}
+//                   and {total}, filled from the registry at build time.
+//   roadmapBlurb    overrides `shortDescription` for the card body. Only worth
+//                   it when the description is written for /modules/ and reads
+//                   wrong elsewhere.
+//
+// A module is excluded outright when its status is internal or historical —
+// neither belongs on a forward-looking public page.
+
 // ── Canonical module records ────────────────────────────────────────────
 // Grouped into understandable public modules, not one card per internal
 // technical component (e.g. Governance's snapshot/submission-queue/RPC-
@@ -549,6 +567,14 @@ export const MODULES = [
   {
     id: "shared-navigation",
     title: "Shared Navigation",
+    // Excluded from /roadmap/ (see the roadmap* field notes above the registry).
+    // It is live and public, but on a roadmap it would sit beside Core
+    // Infrastructure saying the same thing twice — "shared navigation" is
+    // literally part of that module's own description. /modules/ still lists it,
+    // because there the finer breakdown is the point. Marked rather than
+    // omitted so the exclusion is reviewable instead of looking like the gap
+    // that this whole pass just finished closing.
+    roadmapVisible: false,
     shortDescription: "One nav.css/nav.js pattern (hamburger collapse + persistent Dashboard chip) used site-wide.",
     fullDescription: "Every page shares the same responsive nav bar: a mobile hamburger collapse, an always-visible Dashboard chip, and active-link highlighting — defined once (src/public/assets/nav.css, nav.js) rather than duplicated per page.",
     category: C.PLATFORM_INFRASTRUCTURE,
@@ -646,6 +672,13 @@ export const MODULES = [
   {
     id: "modules-registry",
     title: "Modules & Roadmap Status",
+    // The only card whose title carries a number. {live}/{total} are filled by
+    // the generator from the registry itself, which is why the count on
+    // /roadmap/ cannot go stale the way "17 of 23" did — there is no longer a
+    // number for anyone to hand-type. shortDescription starts "This page —",
+    // true on /modules/ and false anywhere else, so the roadmap needs its own.
+    roadmapTitle: "{live} of {total} Platform Modules Live",
+    roadmapBlurb: "The module registry tracks every platform capability — most are already shipped, and the rest are listed with their real status.",
     shortDescription: "This page — the canonical, registry-driven public status center replacing scattered/stale status text.",
     fullDescription: "A single validated registry (src/mole/modulesData.js) drives this page, the homepage's roadmap section, and every other place module status is shown — so status can't silently drift out of sync across the site again.",
     category: C.PLATFORM_INFRASTRUCTURE,

@@ -53,10 +53,29 @@ Exactly ten controlled values (`MODULE_STATUSES` in modulesData.js) — never a 
 1. Edit the record in `src/mole/modulesData.js` (or the relevant `ROADMAP_PHASES` item).
 2. Update any longer editorial content on that module's own detail page if it has one (registry owns title/status/progress/route/summary/roadmap mapping/last-verified date; **detail pages own their longer prose** — don't hand-duplicate the fields the registry already owns).
 3. Run `npm run modules:validate`.
-4. Run the full test suite (`npm test`).
-5. Commit and push.
+4. **Run `npm run roadmap:build` and commit the result.** `/roadmap/` is a static page whose registry-backed cards are generated from this file (see "Generated output: /roadmap/" below). Skip this and the page keeps describing the previous state; `test/mole/roadmapGenerated.test.mjs` fails until you do.
+5. Run the full test suite (`npm test`).
+6. Commit and push.
 
 Never hand-edit the same status across multiple HTML files — that's exactly the drift this system exists to prevent.
+
+## Generated output: `/roadmap/`
+
+`src/public/roadmap/index.html` is **partly generated**. `src/scripts/build-roadmap.mjs` (`npm run roadmap:build`) rewrites only the three regions delimited by `<!-- roadmap:generated:start … -->` / `<!-- roadmap:generated:end … -->`; everything outside them is editorial content with no registry record (Discord Ecosystem, Partner Expansion, the Research cards, Build/Map/Empower) and is never touched.
+
+Why generated rather than fetched client-side like `/modules/`: the roadmap stays static HTML, so a crawler sees the whole page and it survives a backend outage. Same shape as `src/scripts/build-sitemap.mjs`.
+
+Three optional per-record fields control it, all documented above the registry in `modulesData.js`:
+
+| Field | Effect |
+|---|---|
+| `roadmapVisible: false` | Keep a module off `/roadmap/` while leaving it on `/modules/`. Only `shared-navigation` uses it. |
+| `roadmapTitle` | Overrides the card heading. Supports `{live}` / `{total}`, filled at build time — this is why the module count on the page cannot go stale. |
+| `roadmapBlurb` | Overrides the card body when `shortDescription` is written for `/modules/` and reads wrong elsewhere. |
+
+Modules with `status: internal` or `status: historical` are excluded outright.
+
+Two tests cover it: `roadmapGenerated.test.mjs` fails if the committed page differs from the generator's output, and `roadmapPageRegistry.test.mjs` independently checks the facts a test can compute (module count, Cross-Chain Bridge retention, Phase 4/5 coverage, status-legend validity).
 
 ## How to add a module
 
