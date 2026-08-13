@@ -109,6 +109,36 @@ if (filter_var($clientIp, FILTER_VALIDATE_IP)) {
     }
 }
 
+// The ONE browser header this proxy forwards (content-audit register #28).
+//
+// Everything above is a claim the proxy makes about the browser, which is why
+// nothing the browser sent is carried through: a visitor who could set
+// X-WinLEW-Proxy-Secret or X-WinLEW-Client-IP would forge their own rate-limit
+// identity. X-WinLEW-Session is categorically different. It is a bearer
+// credential the browser already holds and can already present as ?session= on
+// any request, so forwarding it grants no authority the visitor did not have —
+// it only changes where the token travels.
+//
+// Why that matters: as a query parameter the session lands in the shared host's
+// access log, in the backend's own logs, in Referer headers and in anything
+// that copies a URL. As a header it lands in none of them. The client
+// (wallet-auth.js hubApiFetch) has been sending this header for a while; this
+// file was silently dropping it, which is why ~16 call sites still append
+// ?session= as well and why the token is still in the logs today.
+//
+// DEPLOY ORDER MATTERS. This change is safe on its own — the query parameter
+// keeps working, so requests simply carry both. Removing ?session= from those
+// call sites must come LATER, only once this file is confirmed live, or a
+// partial upload (JS up, PHP not) authenticates nobody.
+$sessionHeader = trim($_SERVER['HTTP_X_WINLEW_SESSION'] ?? '');
+// Same printable-ASCII rule the secret above uses, for the same reason: a value
+// containing CR/LF would inject extra header lines into the request curl
+// builds. Tokens are nanoid(32) today; the bound is loose enough to survive a
+// format change and tight enough to make injection impossible.
+if ($sessionHeader !== '' && preg_match('/^[\x21-\x7e]{16,512}$/', $sessionHeader)) {
+    $headers[] = 'X-WinLEW-Session: ' . $sessionHeader;
+}
+
 $ch = curl_init($target);
 curl_setopt($ch, CURLOPT_RETURNTRANSFER, true);
 curl_setopt($ch, CURLOPT_CUSTOMREQUEST, $method);

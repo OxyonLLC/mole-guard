@@ -3332,15 +3332,47 @@ owner-stated.
     Server side, all 35 request reads now go through one `sessionFromRequest()`
     helper that prefers a header, then body, then query string.
 
-    **BLOCKED for API calls, and the blocker is structural.** The client cannot
-    send the session as a header, because `/verify/api-proxy.php` builds its
-    outbound header list *from scratch* and deliberately carries nothing the
-    browser sent — that is what stops a browser spoofing
-    `X-WinLEW-Proxy-Secret` / `X-WinLEW-Client-IP`, which the per-IP rate limiter
-    trusts. Forwarding an allowlisted `X-WinLEW-Session` is a small change to
-    that file, and that file gates every API call on the site with no PHP parser
-    available here to check it (see #26). So API calls still carry `?session=`,
-    and the host's access log still sees it on those requests.
+    **The structural blocker is GONE as of 2026-08-12; one staged step remains.**
+    Previously: the client could not send the session as a header, because
+    `/verify/api-proxy.php` builds its outbound header list *from scratch* and
+    deliberately carries nothing the browser sent — that is what stops a browser
+    spoofing `X-WinLEW-Proxy-Secret` / `X-WinLEW-Client-IP`, which the per-IP
+    rate limiter trusts. With php-cli installed (#26) that file can finally be
+    changed safely.
+
+    `X-WinLEW-Session` is now forwarded, and it is the **only** browser header
+    that proxy passes through. The reason it is safe is specific and does not
+    generalise: it is a bearer credential the browser already holds and can
+    already present as `?session=`, so forwarding grants no authority it did not
+    have — it only changes where the token travels. Every other `X-WinLEW-*`
+    header is a claim *about* the browser that only the proxy may make.
+
+    Exercised with the same userland-`curl_*` shim used for #26, five scenarios:
+    a normal token is forwarded; a value containing CRLF is dropped whole (no
+    injected header line); a browser sending its own `X-WinLEW-Proxy-Secret`,
+    `X-WinLEW-Client-IP` and `X-Forwarded-For` has all three discarded and
+    replaced with the proxy's observed values while its legitimate session still
+    passes; an undersized token is dropped; absence adds nothing.
+
+    **What is deliberately NOT done yet, and why.** `wallet-auth.js`'s
+    `hubApiFetch` has been attaching the header for a while, but ~16 call sites
+    *also* append `?session=`, which is what actually authenticates today.
+    Removing those is the step that finally takes the token out of the access
+    log — and it must come **after** this proxy file is confirmed live. The site
+    is hand-uploaded file by file, so a partial deploy with the JS up and the
+    PHP not would authenticate nobody. Shipping both together would put a
+    site-wide auth outage one upload-ordering mistake away. Tracked in
+    `A.i-Talks/proxy-secret-2026-08-12.md` alongside the upload itself.
+
+    **Guarded** by `test/nav/proxyHeaderAllowlist.test.mjs`: a per-proxy
+    allowlist of readable `$_SERVER['HTTP_*']` keys, plus a check that the
+    session header is bounds-validated before forwarding. Writing it found
+    something not previously recorded — the `/geoagora/` proxies forward
+    `Accept` and `Authorization` from the browser. Reviewed and kept: `Accept`
+    is content negotiation and `Authorization` is that app's own bearer
+    credential, carrying the same argument as the session here. The allowlist is
+    per-file rather than shared so that neither proxy's exceptions silently
+    license the other's.
 
     `hubApiFetch()` already attaches the header; it is dropped by the proxy
     today and starts working the moment the PHP forwards it. Two independent
