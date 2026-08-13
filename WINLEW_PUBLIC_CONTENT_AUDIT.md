@@ -3109,12 +3109,39 @@ owner-stated.
     regenerable via `npm run header:audit`. Nothing referenced them. Removing
     them can't affect the site (they were never uploaded intentionally) and
     closes the risk that a folder-level hand-upload would publish them.
-22. **`/roadmap/` shares no data source with the module registry.** Fixed the
-    six specific drifts (see #31) and pinned them with tests, but the page is
-    still hand-maintained HTML that a test can only catch *after* someone edits
-    the registry. The durable fix is to render those cards from
+22. **`/roadmap/` shares no data source with the module registry.** STILL OPEN.
+    Fixed the six specific drifts (see #31) and pinned them with tests, but the
+    page is still hand-maintained HTML that a test can only catch *after*
+    someone edits the registry. The durable fix is to render those cards from
     `modulesData.js` the way `/modules/` does. Bigger than an audit pass, and it
-    changes how the page is built — owner decision.
+    changes how the page is built — owner decision, deferred again on
+    2026-08-12 in favour of doing the data work first.
+
+    **2026-08-12 — six modules registered, and the gap was in the registry, not
+    the page.** Diffing module `route`s against `src/public/*/` found six live,
+    nav-linked surfaces with no record anywhere in `modulesData.js`:
+    `/contribute/`, `/leaderboards/`, `/bounties/`, `/policies/` (all LIVE),
+    plus `/merch/` and `/winlew-forge/` (both PARTIAL). So `/modules/` and
+    `/roadmap/` were not drifting here — they were silent, which no drift test
+    can catch. Nothing on either page was wrong; six things were simply absent.
+
+    Registry 24 → 30 entries, 17 → 21 live. Phase 3's "Leaderboards" item was
+    repointed from `quiz` to the new `leaderboards` module, which is the real
+    implementation. The two PARTIAL records state what does *not* work, and both
+    are listed under Current Focus rather than Completed Milestones.
+
+    `roadmapItem` is deliberately `null` on the five that were never on the
+    original whitepaper roadmap. The existing convention attaches such modules
+    to `"Platform v2 enhancements"`, but that item is NOT-STARTED, so pointing
+    shipped work at it is itself the drift this registry exists to catch. Three
+    older records (`shared-navigation`, `health-status`, `modules-registry`)
+    still do that and were left alone rather than churned.
+
+    **This pass is the argument for the fix.** The count test derives "N of M
+    Platform Modules Live" from the registry, so it went red the moment the
+    records landed and forced the page edit. That worked — but it only works for
+    the one number a test happens to compute. The four new cards had to be
+    written by hand, and nothing would have failed if they had not been.
 29. **`/xyo/`'s two year-counts don't line up.** "~5 yrs Community
     leadership" vs "~6 yrs Building toward XYO" — building toward the
     ecosystem a year longer than leading in it. Reconcilable (member six,

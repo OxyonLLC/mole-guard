@@ -61,6 +61,13 @@ const VERIFIED_2026_07_12 = "2026-07-12";
 // were re-read and re-dated; the rest still carry 2026-07-12 and are due a
 // pass.
 const VERIFIED_2026_08_03 = "2026-08-03";
+// The six modules added 2026-08-12. Every one was already live (or, for Merch
+// and the Forge, already partly live) and in the nav, with no record here at
+// all — so /modules/ and /roadmap/ were both under-reporting what exists. Found
+// by diffing module routes against src/public/*/ rather than by reading the
+// page, which is why they had gone unnoticed: nothing on the page is wrong, it
+// is simply absent. Launch dates are each surface's first commit, not a guess.
+const VERIFIED_2026_08_12 = "2026-08-12";
 
 // ── Canonical module records ────────────────────────────────────────────
 // Grouped into understandable public modules, not one card per internal
@@ -214,6 +221,59 @@ export const MODULES = [
     sortOrder: 60,
     icon: "🎪",
   },
+  {
+    id: "bug-bounties",
+    title: "Bug Bounties",
+    shortDescription: "A public ledger of bounties earned for finding real bugs — what is owed, what has been paid, and the on-chain proof of each payment.",
+    fullDescription: "Publishes every bug bounty the project has agreed to pay, in both states: still owed, and paid with a verifiable transaction. It sits under Foundation & Transparency rather than Community because its purpose is the same as /burn/ and /transparency/ — a claim about money that a reader can check instead of trust.",
+    category: C.FOUNDATION_TRANSPARENCY,
+    status: S.LIVE,
+    progress: 100,
+    route: "/bounties/",
+    docs: [],
+    roadmapPhase: 5,
+    // No roadmapItem: this was never on the original whitepaper roadmap. Left
+    // null deliberately rather than attached to "Platform v2 enhancements" —
+    // that item is NOT-STARTED, and pointing shipped work at it is the same
+    // drift this registry exists to catch. "Phase 5" alone renders fine
+    // (src/public/modules/js/app.js treats roadmapItem as optional).
+    roadmapItem: null,
+    launchDate: "2026-07-24",
+    lastVerifiedIso: VERIFIED_2026_08_12,
+    publicVisibility: true,
+    mobileSupport: true,
+    discordEquivalent: null,
+    relatedModules: ["transparency-center"],
+    evidence: ["src/public/bounties/"],
+    limitations: "The ledger is hand-maintained — a bounty agreed in Discord appears here only once someone adds it.",
+    ongoingOperation: true,
+    sortOrder: 70,
+    icon: "🐛",
+  },
+  {
+    id: "policies-legal",
+    title: "Policies & Legal",
+    shortDescription: "Every Terms of Service and Privacy Policy for the website and all five Discord bots, collected in one place.",
+    fullDescription: "A hub covering twelve policy documents across six products, plus /policies/abuse/ — the enforcement policy describing what gets a wallet or account refused from the faucet. Each bot's policy states what that bot actually stores, written in plain language against its real behaviour rather than boilerplate.",
+    category: C.FOUNDATION_TRANSPARENCY,
+    status: S.LIVE,
+    progress: 100,
+    route: "/policies/",
+    docs: [],
+    roadmapPhase: 5,
+    roadmapItem: null,
+    launchDate: "2026-07-19",
+    lastVerifiedIso: VERIFIED_2026_08_12,
+    publicVisibility: true,
+    mobileSupport: true,
+    discordEquivalent: null,
+    relatedModules: [],
+    evidence: ["src/public/policies/", "src/public/discord-bots/"],
+    limitations: "Policy text is reviewed by the project, not by a lawyer.",
+    ongoingOperation: false,
+    sortOrder: 80,
+    icon: "📜",
+  },
 
   // ── Community Participation ────────────────────────────────────────────
   {
@@ -361,6 +421,34 @@ export const MODULES = [
     icon: "🧠",
   },
   {
+    id: "leaderboards",
+    title: "Leaderboards",
+    shortDescription: "Cross-system rankings for Quiz, Faucet and the Gaming Hub, ranked by real earnings rather than raw score.",
+    fullDescription: "Aggregates ranking data that already existed inside reward history and faucet claims but had never been surfaced: per-game standings from src/mole/rewardHistory.js and per-user faucet totals from src/faucet/claimStore.js, split Web and Discord. Games rank on earnings and furthest level reached, not raw score, so a leaderboard cannot be flooded by replaying an easy level. Player names use the same masked-display model as Quiz.",
+    category: C.COMMUNITY_PARTICIPATION,
+    status: S.LIVE,
+    progress: 100,
+    route: "/leaderboards/",
+    docs: [{ label: "Leaderboards", url: "/leaderboards/" }],
+    // This one DOES map to an original roadmap promise. Phase 3's
+    // "Leaderboards" item pointed at the Quiz module because Quiz's internal
+    // standings were the closest thing that existed; the item now points here,
+    // at the real implementation.
+    roadmapPhase: 3,
+    roadmapItem: "Leaderboards",
+    launchDate: "2026-07-18",
+    lastVerifiedIso: VERIFIED_2026_08_12,
+    publicVisibility: true,
+    mobileSupport: true,
+    discordEquivalent: "Quiz and faucet standings are visible in Discord; a Discord games leaderboard is not built.",
+    relatedModules: ["quiz", "faucet", "mole-hub"],
+    evidence: ["src/public/leaderboards/", "src/mole/rewardHistory.js", "src/faucet/claimStore.js"],
+    limitations: "The Gaming Hub's Discord leaderboard is not built — the page says so rather than showing an empty table.",
+    ongoingOperation: false,
+    sortOrder: 160,
+    icon: "🏆",
+  },
+  {
     id: "quests-progression",
     title: "Quests & Progression",
     shortDescription: "Streaks and milestone badges are live; seasonal ladders, skill brackets, and access tiers are not yet built.",
@@ -383,6 +471,54 @@ export const MODULES = [
     ongoingOperation: false,
     sortOrder: 170,
     icon: "🎯",
+  },
+  {
+    id: "contribution-system",
+    title: "Contribution System",
+    shortDescription: "Send WinLEW to the Dev, Faucet, X Faucet or Burn reserve as a wallet-signed, on-chain-verified contribution.",
+    fullDescription: "A real transfer, not a self-reported one. The server builds an unsigned SPL transfer, the contributor's wallet signs and sends it, and the server then independently re-reads the confirmed transaction on-chain — signer, destination, mint and actual amount — before recording anything. The client-claimed amount is never trusted. Each cause card shows its destination's .sol name, address and who holds it, and a manual-send path accepts a pasted signature through the same verification, so no dApp request is required.",
+    category: C.COMMUNITY_PARTICIPATION,
+    status: S.LIVE,
+    progress: 100,
+    route: "/contribute/",
+    docs: [{ label: "Transparency", url: "/transparency/" }],
+    roadmapPhase: 5,
+    roadmapItem: null,
+    launchDate: "2026-07-19",
+    lastVerifiedIso: VERIFIED_2026_08_12,
+    publicVisibility: true,
+    mobileSupport: true,
+    discordEquivalent: null,
+    relatedModules: ["transparency-center", "burn-center", "dashboard"],
+    evidence: ["src/public/contribute/", "src/mole/contributions.js"],
+    limitations: "Phantom's own scanner has flagged the in-app send on this domain; the manual-send path exists so a contribution can still be made and verified while that is outstanding.",
+    ongoingOperation: false,
+    sortOrder: 180,
+    icon: "🤝",
+  },
+  {
+    id: "merch-store",
+    title: "Merch",
+    shortDescription: "Official WinLEW merch with a holder discount. The public page is a coming-soon teaser; the shop itself is staged and not yet open.",
+    fullDescription: "PARTIAL on purpose. What a visitor can reach today is /merch/, a teaser for the first drop — no checkout is reachable from it. The working shop is staged at /merch/shop.html, which is noindex and deliberately unlinked. Its checkout is real and server-priced: the basket is priced in src/mole/merchOrders.js from products.json plus the session's own verified holdings, and the capture step checks what PayPal actually took against the recorded expected amount. The client names the product and never the price.",
+    category: C.COMMUNITY_PARTICIPATION,
+    status: S.PARTIAL,
+    progress: 40,
+    route: "/merch/",
+    docs: [],
+    roadmapPhase: 5,
+    roadmapItem: null,
+    launchDate: "2026-07-30",
+    lastVerifiedIso: VERIFIED_2026_08_12,
+    publicVisibility: true,
+    mobileSupport: true,
+    discordEquivalent: null,
+    relatedModules: ["wallet-verification"],
+    evidence: ["src/public/merch/", "src/mole/merchOrders.js"],
+    limitations: "You cannot buy anything yet — the shop is unlinked and noindex, and nothing on /merch/ leads to a checkout. Crypto payment is not implemented; PayPal is the only method built. With no PayPal secret configured the shop shows 'checkout coming online' rather than rendering buttons, so a half-configured deploy cannot take money.",
+    ongoingOperation: false,
+    sortOrder: 190,
+    icon: "👕",
   },
 
   // ── Platform Infrastructure ─────────────────────────────────────────────
@@ -530,6 +666,30 @@ export const MODULES = [
     ongoingOperation: false,
     sortOrder: 250,
     icon: "🧩",
+  },
+  {
+    id: "winlew-forge",
+    title: "WinLEW Forge",
+    shortDescription: "A maintainer-only workbench for building WinLEW content with AI. One of its three modules is real; the other two are placeholders.",
+    fullDescription: "PARTIAL, and the page says so itself. The working part is the brain runner: POST /api/forge/ai, gated to WinLEW maintainers by Discord ID through the existing isGovernanceMaintainer() check and rate-limited. That gate is the whole design — ungated, it would be an open proxy spending the owner's own API keys, which is why this is not a public feature and is not planned to become one in its current shape.",
+    category: C.PLATFORM_INFRASTRUCTURE,
+    status: S.PARTIAL,
+    progress: 30,
+    route: "/winlew-forge/",
+    docs: [],
+    roadmapPhase: 5,
+    roadmapItem: null,
+    launchDate: "2026-06-22",
+    lastVerifiedIso: VERIFIED_2026_08_12,
+    publicVisibility: true,
+    mobileSupport: true,
+    discordEquivalent: null,
+    relatedModules: ["governance"],
+    evidence: ["src/public/winlew-forge/", "src/winlew-forge/ai-router.js"],
+    limitations: "Maintainer-only: a connected wallet that is not a maintainer gets a 403, by design. Asset Forge (image generation) and the Web3 Module cards are placeholders with no backend behind them. The OpenAI brain is optional and reports 'not configured' when no key is set.",
+    ongoingOperation: false,
+    sortOrder: 260,
+    icon: "🔨",
   },
 
   // ── Governance ───────────────────────────────────────────────────────────
@@ -729,7 +889,11 @@ export const ROADMAP_PHASES = [
       { label: "Full web platform", state: R.COMPLETE, moduleId: "core-infrastructure" },
       { label: "Authentication", state: R.COMPLETE, moduleId: "unified-authentication" },
       { label: "Trivia", state: R.COMPLETE, moduleId: "quiz" },
-      { label: "Leaderboards", state: R.COMPLETE, moduleId: "quiz" },
+      // Repointed from "quiz" to "leaderboards" on 2026-08-12. Quiz's internal
+      // standings were the closest thing that existed when this mapping was
+      // written; /leaderboards/ has been the real implementation since
+      // 2026-07-18 and now has a registry record of its own.
+      { label: "Leaderboards", state: R.COMPLETE, moduleId: "leaderboards" },
       { label: "Dashboard", state: R.COMPLETE, moduleId: "dashboard" },
       { label: "Quiz scores", state: R.COMPLETE, moduleId: "quiz" },
       { label: "Token balances", state: R.COMPLETE, moduleId: "dashboard" },

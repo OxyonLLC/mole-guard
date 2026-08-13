@@ -337,13 +337,46 @@
         <p>Shared navigation, one design system, and a single identity across every page — replacing what used to be a set of separately-built pages.</p>
         <div class="rmLinks"><a href="/">Open Home →</a></div>
       </div>
+      <!-- Contribution System, Leaderboards, Bug Bounties and Policies were
+           all live and in the nav with no registry record, so neither this page
+           nor /modules/ mentioned them. Added to modulesData.js on 2026-08-12
+           and given cards here in the same pass — the registry leads, the page
+           follows. Merch and the Forge were added too but are PARTIAL, so they
+           belong under Current Focus, not here. -->
+      <div class="rmCard" data-status="complete">
+        <span class="statusChip complete">✅ Complete</span>
+        <h3>Contribution System</h3>
+        <p>Send WinLEW to the Dev, Faucet, X Faucet or Burn reserve as a wallet-signed transfer. The server re-reads the confirmed transaction on-chain — signer, destination, mint and real amount — before recording anything, so the amount your browser claims is never what gets counted.</p>
+        <div class="rmLinks"><a href="/contribute/">Open Contribute →</a></div>
+      </div>
+      <div class="rmCard" data-status="complete">
+        <span class="statusChip complete">✅ Complete</span>
+        <h3>Leaderboards</h3>
+        <p>Rankings across Quiz, Faucet and the Gaming Hub, Web and Discord. Games rank on real earnings and furthest level reached rather than raw score, so replaying an easy level cannot flood the board.</p>
+        <div class="rmLinks"><a href="/leaderboards/">View Leaderboards →</a></div>
+      </div>
+      <div class="rmCard" data-status="complete">
+        <span class="statusChip complete">✅ Complete</span>
+        <h3>Bug Bounties</h3>
+        <p>A public ledger of bounties earned for finding real bugs — what is still owed, what has been paid, and the transaction proving each payment.</p>
+        <div class="rmLinks"><a href="/bounties/">View Bounties →</a></div>
+      </div>
+      <div class="rmCard" data-status="complete">
+        <span class="statusChip complete">✅ Complete</span>
+        <h3>Policies &amp; Legal</h3>
+        <p>Twelve Terms and Privacy documents covering the website and all five Discord bots, plus the enforcement policy setting out what gets a wallet refused from the faucet.</p>
+        <div class="rmLinks"><a href="/policies/">View Policies →</a></div>
+      </div>
       <!-- Said "17 of 23". The live count (17) was right; the total was not —
            MODULES has held 24 entries since the registry's first commit
            (bed5538), so "23" was never accurate, not merely stale. Guarded now
-           by test/mole/roadmapPageRegistry.test.mjs so it cannot drift again. -->
+           by test/mole/roadmapPageRegistry.test.mjs so it cannot drift again.
+           Both numbers moved to 21 of 30 on 2026-08-12 when the six missing
+           modules were registered — the test derives them from the registry, so
+           it demanded this edit rather than waiting to be noticed. -->
       <div class="rmCard" data-status="complete">
         <span class="statusChip complete">✅ Complete</span>
-        <h3>17 of 24 Platform Modules Live</h3>
+        <h3>21 of 30 Platform Modules Live</h3>
         <p>The module registry tracks every platform capability — most are already shipped, and the rest are listed with their real status.</p>
         <div class="rmLinks"><a href="/modules/">View Modules →</a></div>
       </div>
@@ -404,6 +437,24 @@
         <h3>Quests &amp; Progression</h3>
         <p>Streaks and milestone badges are live. Seasonal ladders, skill brackets, and access tiers are not built yet — the registry tracks this one as partial, not complete.</p>
         <div class="rmLinks"><a href="/modules/quests-progression.html">View Module →</a></div>
+      </div>
+      <!-- Merch and the Forge sit here rather than in Completed Milestones
+           because both are registered PARTIAL. Each card states what does NOT
+           work, which is the point of listing them at all — this project has
+           already shipped one round of pre-launch things described as though
+           you could use them (3fc0967), and a roadmap is the easiest place to
+           repeat that mistake. -->
+      <div class="rmCard" data-status="progress">
+        <span class="statusChip progress">🚧 In Progress</span>
+        <h3>Merch</h3>
+        <p>The first drop — the EST. 2024 tee, with a holder discount — is announced but not on sale. You cannot buy anything yet: the storefront is staged and unlinked, and nothing on the teaser page leads to a checkout. The checkout that exists is server-priced, so the price is never set by your browser. PayPal only; crypto payment is not built.</p>
+        <div class="rmLinks"><a href="/merch/">See the drop →</a></div>
+      </div>
+      <div class="rmCard" data-status="progress">
+        <span class="statusChip progress">🚧 In Progress</span>
+        <h3>WinLEW Forge</h3>
+        <p>A maintainer-only workbench, and deliberately not a public feature — ungated it would be an open proxy spending the project's own AI credits. One of its three modules is real; Asset Forge and the Web3 cards are placeholders with nothing behind them.</p>
+        <div class="rmLinks"><a href="/winlew-forge/">Open the Forge →</a></div>
       </div>
     </div>
   </div>
