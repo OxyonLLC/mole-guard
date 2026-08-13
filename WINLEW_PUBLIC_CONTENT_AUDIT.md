@@ -3194,12 +3194,39 @@ owner-stated.
     ecosystem a year longer than leading in it. Reconcilable (member six,
     leader five), but it reads oddly on that page in particular. Owner-stated
     and unverifiable here; his history to correct or explain.
-26. **`/verify/api-proxy.php` still echoes `curl_error()` to the client**, which
-    names the tunnel host whenever it is unreachable. The one-line fix was
-    written and then **reverted deliberately** (see #36): no PHP parser exists
-    in this environment, and that file gates every API call on the site. Land
-    it the next time it can be syntax-checked (`php -l`), together with the
-    matching change already made to the `/geoagora/` copies.
+26. ~~**`/verify/api-proxy.php` still echoes `curl_error()` to the client.**~~
+    **RESOLVED 2026-08-12.** It named the backend tunnel host whenever the
+    tunnel was unreachable — publishing the private origin exactly when the site
+    was broken and people were most likely to be looking. `curl_error()` now
+    goes to `error_log()` and the client gets `{"ok":false,"error":
+    "proxy_request_failed"}` with nothing else, matching the `/geoagora/`
+    copies. (Their comment claimed they already matched this file. They did
+    not — this file was the one still leaking.)
+
+    **The blocker is gone.** `php-cli` 8.3.6 was installed on both machines at
+    the owner's hand on 2026-08-12, so the fix that was written and reverted in
+    #36 could finally be checked. All three proxies are `php -l` clean.
+
+    **Verified by execution, not just linting**, which matters on a file that
+    gates every API call. This build of php has **no curl extension**, so
+    `curl_*` were undefined and therefore free to define in userland — a shim
+    drove the *real, unmodified* file through its failure branch. Evidence:
+
+    - before: `{"ok":false,"error":"proxy_request_failed","detail":"Could not
+      resolve host: …ngrok-free.dev"}`
+    - after: `{"ok":false,"error":"proxy_request_failed"}`, with the host and
+      full target URL appearing only on `stderr` (the server log)
+
+    Also re-checked with the same harness because the edit moved `curl_close()`:
+    the success path still passes a 200 body straight through, and the path
+    allowlist still rejects `/admin` and the `/api/../../admin` traversal.
+
+    **Guarded** by `test/nav/proxyErrorDisclosure.test.mjs` — deliberately
+    written in JS, not PHP: php-cli is not guaranteed in every environment
+    `npm test` runs in, and a guard that silently skips is not a guard. It
+    asserts `curl_error()` may only feed `error_log()`, and separately that no
+    proxy emits a `'detail'` field. Both watched failing against the pre-fix
+    file.
 27. **`WEB_PROXY_SHARED_SECRET` is absent from this checkout's `.env`**, while
     the PHP side's `api-proxy-secret.php` is present. If the *serving* machine
     is also missing it, the 2026-08-01 per-IP rate-limit fix is inert — the

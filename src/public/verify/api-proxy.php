@@ -122,14 +122,29 @@ if ($method !== 'GET' && $method !== 'HEAD') {
 
 $response = curl_exec($ch);
 if ($response === false) {
+    // Content-audit register #26. This echoed curl_error() straight to the
+    // client, which names the backend tunnel host every time the tunnel is
+    // down — i.e. it published the private origin precisely when the site was
+    // broken and people were most likely to be looking. Logged server-side
+    // instead, so nothing is lost for debugging and nothing is disclosed.
+    //
+    // The fix was written once before and deliberately reverted: no PHP parser
+    // existed in the dev environment, and this file gates EVERY API call on the
+    // site, so an unverified edit here takes the whole site down. php-cli was
+    // installed 2026-08-12 and this is `php -l` clean.
+    //
+    // The /geoagora/ copies already carried this change and their comment said
+    // it matched this file — it did not, until now. Keep the three in step.
+    error_log('[verify-proxy] request failed: ' . curl_error($ch) . ' target=' . $target);
+    curl_close($ch);
+
     http_response_code(502);
     header('Content-Type: application/json');
+    header('Cache-Control: no-store');
     echo json_encode([
         'ok' => false,
         'error' => 'proxy_request_failed',
-        'detail' => curl_error($ch),
     ]);
-    curl_close($ch);
     exit;
 }
 
