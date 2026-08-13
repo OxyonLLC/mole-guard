@@ -147,15 +147,29 @@ Two things only that test could tell us:
    asserts `walletUrls.length > 0` before checking anything else. A test that
    cannot fail is worse than no test, because it is counted as coverage.
 
-## 4. The other thing this did not do
+## 4. The other thing this did not do — DONE since, in two steps
 
-The verify flow reads the session **only** from the query string
-(`link.js` `hasUsableSession`, `getChallenge`, `verifyAndSync`), so `?session=`
-cannot simply be stripped from the URL after pickup — the page would stop
-working. Making the flow read from storage instead is the change that would
-remove this whole class of bug, and it touches
-`src/public/verify/link.js` (4 sites), `src/public/verify/profile.js` (3), and
-`src/public/assets/wallet-auth.js` (1). Worth doing; too broad to bundle here.
+As written, this said the verify flow read the session **only** from the query
+string (`link.js` `hasUsableSession`, `getChallenge`, `verifyAndSync`), so
+`?session=` could not be stripped after pickup without breaking the page, and
+that fixing it was worth doing but too broad to bundle here.
+
+Both halves have since landed:
+
+- **2026-08-10** — those three call sites now read through `readSessionToken()`
+  (URL first, then storage), and `scrubSessionFromUrl()` removes the token from
+  the address bar with `replaceState` once it is persisted. The credential-
+  bearing URL never becomes a history entry.
+- **2026-08-13** — the remaining half, which this section could not see at the
+  time: API calls themselves stopped carrying `?session=`. That was blocked on
+  `/verify/api-proxy.php`, which builds a fresh header list and drops everything
+  the browser sends (so a browser cannot spoof `X-WinLEW-Proxy-Secret`), and
+  which had no PHP parser available to check a change to. `php-cli` was
+  installed, the proxy now forwards exactly one validated browser header
+  (`X-WinLEW-Session`), and all 16 call sites dropped the query parameter.
+
+What remains is only the inbound Discord link — `/verify/?session=<token>` — and
+that is scrubbed on arrival. See `WINLEW_PUBLIC_CONTENT_AUDIT.md` #26 and #28.
 
 The hand-off is safe regardless, because `handoffUrlFor()` builds from
 `window.location.origin` and never reads the current URL. A test enforces that,

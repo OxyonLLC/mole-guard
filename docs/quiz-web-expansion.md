@@ -123,8 +123,9 @@ Existing (unchanged contract):
 - `GET /api/quiz/cycle`
 - `GET /api/quiz/leaderboard?scope=cycle|alltime&limit=` — the original,
   payout-linked leaderboard.
-- `GET /api/quiz/me?session=&app=` — now also returns a `platformStats` field
-  (additive; old clients that ignore unknown fields are unaffected).
+- `GET /api/quiz/me?app=` — now also returns a `platformStats` field
+  (the session moved to the `X-WinLEW-Session` header on 2026-08-13, register
+  #28; `?session=` is still accepted but no longer sent). Additive; old clients that ignore unknown fields are unaffected.
 - `POST /api/quiz/play/next` — body `{session}`.
 - `POST /api/quiz/play/answer` — body `{session, instanceId, choice}`.
 

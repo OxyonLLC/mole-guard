@@ -248,6 +248,22 @@ point CSRF is not the weakest link). Flagged as a pre-existing gap in §25.
 
 ## 17. API endpoints
 
+**Session transport changed 2026-08-13 (content-audit register #28).** These
+calls now carry the session in an **`X-WinLEW-Session` header**, attached
+centrally by `hubApiFetch` in `wallet-auth.js`; `?session=` was deleted from
+every call site because a query string lands in the shared host's access log,
+the backend's own logs, `Referer` headers and anything that copies a URL.
+
+The server still accepts the old forms — `sessionFromRequest()` reads header,
+then body, then query — and that is deliberate, not leftover: `hubApiFetch`
+retries once with `?session=` if a 401 suggests the header was dropped, which is
+what makes the hand-uploaded `api-proxy.php` safe to deploy in any order. POST
+bodies still carry `session` too, and that is fine: a request body reaches none
+of the places a URL does.
+
+The `?session=` shown below is therefore still *accepted*, but is no longer what
+the site sends.
+
 - `GET /api/faucet/status?session=` — sanitized status for the
   authenticated user (discord name, masked wallet, faucet config,
   eligibility, cooldown).

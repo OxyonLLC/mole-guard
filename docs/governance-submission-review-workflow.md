@@ -13,8 +13,16 @@ A submission can **never** reach a real, votable proposal by itself. `approved-f
 List everything waiting on review:
 
 ```
-GET /api/governance/submissions?session=<your session token>
+curl -H 'X-WinLEW-Session: <your session token>' \
+  'https://winlew.co/verify/api-proxy.php?path=/api/governance/submissions'
 ```
+
+Use the header, not `?session=<token>`. This is a maintainer pasting a live
+credential by hand, and a token in a URL goes into shell history, the browser's
+address bar and history, and the shared host's access log — the same class of
+leak register #28 removed from the site itself on 2026-08-13. The query form
+still works, so an old note or muscle memory will not break; it just leaves the
+token somewhere it does not need to be.
 
 Requires your Discord id to be in `MOD_IDS` (`.env`) — the same allowlist the faucet bot's moderator commands use.
 

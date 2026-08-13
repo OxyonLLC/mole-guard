@@ -543,12 +543,16 @@ function readAppKey() {
  * replaceState rather than pushState: the goal is that the credential-bearing
  * URL never becomes a history entry the user can navigate back to.
  *
- * NOTE this does not remove the token from API calls. Those still travel as
- * ?session= because /verify/api-proxy.php builds a fresh header list and drops
- * anything the browser sent — deliberately, so a browser cannot spoof
- * X-WinLEW-Proxy-Secret. Moving the transport to a header needs a change to
- * that PHP file, which cannot be syntax-checked in this environment. See
- * WINLEW_PUBLIC_CONTENT_AUDIT.md #26 and #28.
+ * This used to note that API calls still travelled as ?session=, because
+ * /verify/api-proxy.php built a fresh header list and dropped anything the
+ * browser sent — deliberately, so a browser cannot spoof X-WinLEW-Proxy-Secret
+ * — and that changing that file was blocked with no PHP parser available here.
+ *
+ * Both parts are resolved as of 2026-08-13. php-cli was installed, the proxy
+ * now forwards exactly one browser header (X-WinLEW-Session, validated), and
+ * every API call site dropped ?session= in favour of it. The session reaching
+ * this page in the URL, and being scrubbed here, is now the only place a token
+ * touches a URL at all. See WINLEW_PUBLIC_CONTENT_AUDIT.md #26 and #28.
  */
 function scrubSessionFromUrl() {
   try {
