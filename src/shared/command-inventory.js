@@ -253,18 +253,38 @@ export function buildNavigationMessage({ prefix = '!' } = {}) {
 // Base URL defaults to the canonical winlew.co (env WEBSITE_BASE_URL overrides).
 // Groups are hand-mirrored from src/public/assets/nav.js's NAV_GROUPS (a
 // browser file, not importable into these Node bot processes) so Discord and
-// the site teach the same mental model — if nav.js's groups/order change
-// again, update this function too.
+// the site teach the same mental model.
+//
+// This used to end with "if nav.js's groups/order change again, update this
+// function too." It changed on 2026-08-11 and this did not, so Discord handed
+// out a stale site map for two days. A comment asking the next person to
+// remember is not a mechanism — test/mole/botPagesMirrorsNav.test.mjs now
+// parses nav.js and fails on any divergence, in both directions.
 export function buildWebsiteLinks({ baseUrl = (process.env.WEBSITE_BASE_URL || 'https://winlew.co') } = {}) {
   const b = String(baseUrl).replace(/\/+$/, '');
   const u = (p) => `<${b}${p}>`;
   return [
     `🌐 **All $WinLEW website pages** — ${b}`,
     '',
-    '**🏠 Start Here**',
+    // Group order, titles and membership mirror nav.js's NAV_GROUPS. Realigned
+    // 2026-08-13: the nav was reordered and "START HERE" renamed to
+    // "LEARN & CONNECT" on 2026-08-11, and this list was not updated with it —
+    // exactly the drift the note above this function warned about. It now
+    // leads with Play & Participate for the same reason the nav does: almost
+    // everyone arriving already knows what WinLEW is and came to do something.
+    // Pinned by test/mole/botPagesMirrorsNav.test.mjs.
+    '**🎮 Play & Participate**',
+    `• Dashboard — ${u('/verify/profile.html')}`,
+    `• Verify wallet — ${u('/verify/')}`,
+    `• The Mole Hub (games) — ${u('/mole-hub/')}`,
+    `• Claimable Quiz — ${u('/quiz/')}`,
+    `• $WinLEW Faucet — ${u('/faucet/')}`,
+    `• $WinLEW Leaderboards (games, quiz, faucet, clout, governance) — ${u('/leaderboards/')}`,
+    '',
+    '**🧭 Learn & Connect**',
     `• Ecosystem Hub — ${u('/home/')}`,
-    `• Links — ${u('/links/')}`,
     `• About — ${u('/about/')}`,
+    `• Contact — ${u('/contact/')}`,
     `• Who We Are — ${u('/who-we-are/')}`,
     `• Discord Bots — ${u('/discord-bots/')}`,
     `• Proof of Value — ${u('/proof-of-value/')}`,
@@ -287,18 +307,16 @@ export function buildWebsiteLinks({ baseUrl = (process.env.WEBSITE_BASE_URL || '
     `• Community Events — ${u('/events/')}`,
     `• No Paid Promotion (we don't pay KOLs) — ${u('/no-thank-you/promotions/')}`,
     '',
-    '**🎮 Play & Participate**',
-    `• Dashboard — ${u('/verify/profile.html')}`,
-    `• Verify wallet — ${u('/verify/')}`,
-    `• The Mole Hub (games) — ${u('/mole-hub/')}`,
-    `• Claimable Quiz — ${u('/quiz/')}`,
-    `• $WinLEW Faucet — ${u('/faucet/')}`,
-    `• $WinLEW Leaderboards (games, quiz, faucet, clout, governance) — ${u('/leaderboards/')}`,
-    '',
     '**🏛️ Governance**',
     `• Governance — ${u('/governance/')}`,
     `• Submit a Proposal — ${u('/governance/submit/')}`,
     `• Sponsors & Partners — ${u('/partners/')}`,
+    '',
+    // nav.js also has a THIRD-PARTY LINKS group. It is deliberately not
+    // repeated here: this command answers "what pages does the site have", and
+    // !links already owns the external set. /links/ itself is a first-party
+    // page, so it appears — as the one route into that group.
+    `• All external links — ${u('/links/')}`,
     '',
     '**🚀 Beyond WinLEW**',
     `• In the XYO Ecosystem — ${u('/xyo/')}`,
