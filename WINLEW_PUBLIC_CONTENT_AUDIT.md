@@ -3051,12 +3051,20 @@ owner-stated.
     chooser and its destination. The size difference that suggested duplication
     is exactly what that split predicts. Nothing to consolidate; no owner
     decision needed.
-17. **`bot.js`'s `!links` prints `WinLEW.xyz` as "The OFFICIAL Website".** It
-    does redirect to `winlew.co`, so it works — but the site has otherwise moved
-    entirely off `.xyz` (the `/health/` audit confirmed zero subdomain URLs
-    remain in `src/public/`). The Discord bot is now the only place still
-    handing out `.xyz` addresses. Cosmetic, but it is the first URL many users
-    see.
+17. ~~**`bot.js`'s `!links` prints `WinLEW.xyz` as "The OFFICIAL Website".**~~
+    **RESOLVED 2026-08-12.** It redirected, so it worked — but the site had
+    moved off `.xyz` entirely and this was the last place handing out a `.xyz`
+    address for the website itself, on the first URL many users ever see. Now
+    `https://winlew.co`, and https rather than the http it was printing.
+
+    The three `.xyz` lines beside it were deliberately left alone:
+    `burn.`/`dev.`/`faucet.WinLEW.xyz` are vanity redirects to **X profiles**,
+    not to this site, and each already prints its real `x.com` destination next
+    to it. Fixing "all the .xyz links" would have broken three working
+    shortcuts to fix one wrong one.
+
+    Shipped alongside the DexScreener link change so both reach users on the
+    same faucet-bot restart rather than needing two.
 18. ~~**Merch v1 takes payment on a client-computed amount.**~~ **RESOLVED
     2026-08-10.** `createOrder` called `actions.order.create({ amount })` in the
     BROWSER with a total computed in the browser from a discount computed in the

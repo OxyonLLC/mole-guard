@@ -1681,7 +1681,17 @@ client.on('messageCreate', async (message) => {
 ` +
             `• Faucet X Account: 🤖<http://faucet.WinLEW.xyZ> • Direct: <https://x.com/WinLewToken>
 ` +
-            `• The OFFICIAL Website: 🌐<http://WinLEW.xyZ>
+            // Register #17: this printed http://WinLEW.xyZ. It redirects, so it
+            // worked — but the site moved off .xyz entirely (the /health/ audit
+            // confirmed zero subdomain URLs remain anywhere in src/public/), and
+            // this command was the last place handing out a .xyz address for the
+            // website itself. It is also the first URL many users ever see. Now
+            // the canonical origin, and https rather than http.
+            //
+            // The three .xyz lines above are deliberately NOT changed: those are
+            // vanity redirects to X profiles, not to this site, and each already
+            // prints its real x.com destination beside it.
+            `• The OFFICIAL Website: 🌐<https://winlew.co>
 ` +
             `
 ` +
