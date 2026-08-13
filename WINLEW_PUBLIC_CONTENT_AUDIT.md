@@ -2906,8 +2906,34 @@ owner-stated.
    "has a `robots` meta tag" instead of "the directive contains `noindex`"
    silently excludes `/merch/`, `/wallet/*` and `/no-thank-you/promotions/`,
    all of which carry an explicit `content="index, follow"`.
-7. **500-Follower Giveaway follower count** (`src/mole/eventsData.js`) is a
-   correctly-dated 2026-07-17 snapshot, now ~3 weeks stale. Owner-refreshable.
+7. 🟡 **HALF RESOLVED 2026-08-13. The holder count is now better than a
+   snapshot; the follower count is owner-only.** Both figures in
+   `src/mole/eventsData.js` were 2026-07-17 snapshots.
+
+   **Holder count — upgraded from unverified to on-chain.** It was the weaker of
+   the two: 65, owner-supplied, explicitly *never* cross-checked because Solscan
+   403s automated access. Now counted directly — `getProgramAccounts` over the
+   SPL Token program filtered to 165-byte accounts whose mint field (offset 0)
+   is the WinLEW mint: **226 token accounts, 151 empty, 75 holding a balance**,
+   resolving to **75 distinct owner wallets** (one account each). The balances
+   sum to exactly 950,000,000, matching `getTokenSupply`, which is the proof the
+   enumeration was complete rather than truncated. The 100-holder milestone
+   still has not triggered.
+
+   Recorded honestly on the page: those 75 include the liquidity pool, the burn
+   wallet and the locked reserves, which are addresses rather than people.
+
+   Operational note for the next refresh: this call is heavy enough that the
+   primary Alchemy endpoint refused it five times on compute-units before the
+   fallback answered. Retry with backoff; do not conclude it cannot be done.
+
+   **Follower count — refresh attempted and failed, do not repeat it.** The
+   2026-07-17 method (fetching the live profile page) no longer works: x.com and
+   twitter.com both return 200 with ~640 KB of JavaScript shell containing no
+   follower figure, and `syndication.twitter.com` rate-limits with 429. The
+   figure stays at 66/2026-07-17 and is now **owner-refreshable only**. The
+   failure is written into `eventsData.js` beside the entry so a future session
+   does not spend the same time rediscovering it.
 8. 🟡 **RESOLVED as far as it should be, 2026-08-10.** Owner chose 301 for the
    four permanent retirements only: `/treasury/` → `/transparency/` and the
    three hub aliases → `/mole-hub/`. The other four rules (`/verify`,

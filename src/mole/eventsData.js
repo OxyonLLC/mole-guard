@@ -131,6 +131,14 @@ export const EVENTS = [
     // the owner's own supplied figure exactly) — a stronger evidence tier
     // than most entries here, worth noting rather than flattening to the
     // same "owner-supplied" label used below for the holder-count entry.
+    //
+    // REFRESH ATTEMPTED AND FAILED 2026-08-13, recorded so the next
+    // session does not repeat it: x.com and twitter.com both answer 200
+    // with ~640 KB of JavaScript shell containing no follower figure, and
+    // syndication.twitter.com rate-limits (429). The 2026-07-17 method no
+    // longer works. This number is now owner-refreshable only — unlike the
+    // holder count below, which moved the other way and is counted
+    // on-chain.
     id: "leweveryonewin-500-follower-giveaway",
     title: "500-Follower Giveaway — 1,000,000 WinLEW",
     type: EVENT_TYPES.GIVEAWAY,
@@ -164,10 +172,22 @@ export const EVENTS = [
     // see the "X (Twitter) Faucet Reserve" component on /transparency/
     // (relabeled this session) — same account, two different roles
     // (giveaway host here, faucet reserve there), not duplicated data.
-    // Holder count is owner-supplied only: Solscan's holder-count page
-    // returned HTTP 403 to automated fetches this session and RugCheck's
-    // page didn't expose the figure either, so unlike the follower count
-    // above this was NOT independently cross-checked — stated plainly.
+    // Holder count was owner-supplied only until 2026-08-13 (Solscan's page
+    // 403s automated fetches and RugCheck doesn't expose the figure), and is
+    // now COUNTED ON-CHAIN instead of asked for. getProgramAccounts over the
+    // SPL Token program, filtered to 165-byte accounts whose mint field
+    // (offset 0) is the WinLEW mint, then counting those with a non-zero
+    // balance. 226 token accounts exist for the mint; 151 are empty, leaving
+    // 75. Those 75 resolve to 75 distinct owner wallets — one token account
+    // each, no wallet holding through several.
+    //
+    // The result carries its own integrity check: the balances sum to exactly
+    // 950,000,000, which equals getTokenSupply. A partial enumeration could not
+    // land on the supply exactly, so nothing was missed.
+    //
+    // Refresh with the same method rather than by asking, and expect it to need
+    // retries — getProgramAccounts is heavy enough that the primary RPC
+    // rejected it on compute-units five times before the fallback answered.
     id: "winlewtoken-holder-milestone-giveaways",
     title: "Holder-Milestone Giveaways — 100 Holders, Then 500 Holders",
     type: EVENT_TYPES.GIVEAWAY,
@@ -178,7 +198,7 @@ export const EVENTS = [
     host: "WinLEW",
     partnerId: null,
     description:
-      "Announced via the @WinLewToken X account: a #WinLewGiveaway is planned when the WinLEW token reaches 100 holders, with a further giveaway planned at 500 holders. As of this writing (2026-07-17), the token has 65 holders (owner-supplied — not independently re-verified this session; Solscan's holder-count page blocked automated access). Neither milestone has triggered yet.",
+      "Announced via the @WinLewToken X account: a #WinLewGiveaway is planned when the WinLEW token reaches 100 holders, with a further giveaway planned at 500 holders. Counted directly on-chain on 2026-08-13, the token has 75 holders — 75 wallets with a non-zero balance, out of 226 token accounts in total. That figure includes the liquidity pool, the burn wallet and the locked reserves, which are addresses rather than people. Neither milestone has triggered yet.",
     eligibility: "Not fully specified in the original announcement beyond following @WinLewToken and @LetEveryOneWin.",
     rewards: "Not specified in the original announcement — amount to be determined when each milestone is reached.",
     rules: "Two-stage: triggers first at 100 holders, then again at 500 holders — a holder-count milestone, not a scheduled date. No fixed start/end time exists to record.",
@@ -187,13 +207,13 @@ export const EVENTS = [
       { label: "Giveaway announcement (X, May 3, 2025)", url: "https://x.com/WinLewToken/status/1918847633944158308" },
     ],
     results: {
-      summary: "Not yet triggered — the token has not reached 100 holders (65 as of 2026-07-17, owner-supplied).",
+      summary: "Not yet triggered — the token has not reached 100 holders (75 on 2026-08-13, counted on-chain).",
       standingsUrl: null,
       winners: null,
       payoutStatus: "not-applicable",
     },
     quizTournament: null,
-    lastUpdatedIso: "2026-07-17",
+    lastUpdatedIso: "2026-08-13",
   },
   {
     id: "2brz-partnership-announcement-2025",
