@@ -33,7 +33,7 @@ them implies the next.
 | 5 | `GEOPROOF_RECEIPTS_ENABLED` | Issues replayable payout receipts |
 | 6 | `GEOPROOF_ANCHORING_ENABLED` | Publishes a commitment to the decision hash |
 | — | `QUIZ_FIRST_PAYOUT_CHECK_ENABLED` | Provenance check on a first payout |
-| — | `QUIZ_FIRST_PAYOUT_ENFORCEMENT_ENABLED` | Lets that check hold a payout |
+| — | `QUIZ_WATCHLIST_GATE_ENABLED` | Gates a *second* payout to someone flagged |
 
 Two secrets have no default and no fallback: `PARTICIPATION_HASH_SALT` and
 `PAYOUT_RECEIPT_SALT`. **Unset means the feature does nothing, never that it runs
@@ -176,10 +176,38 @@ Keyed on the **account, not the wallet**. Keying on the wallet would make every
 new wallet a clean slate, which is precisely the loophole. Runs once, then never
 again for that person.
 
+### The first payout is always paid
+
+**A flagged first payout still settles, in full, immediately.** There is no
+switch that changes that, and a test asserts no `firstPayoutEnforcementEnabled`
+ever comes back.
+
+The owner's correction on being shown the original design — *"so now new wallets
+need to wait 3 days? lets pay out the First one instant, and put them on a
+list"* — is right on both counts. Making a brand new participant wait days for
+money they earned, on circumstantial evidence, to catch a farmer who will simply
+wait too, costs every honest newcomer and stops nobody.
+
+So a flag puts them on the **watchlist**, which gates their **second** payout
+(`QUIZ_WATCHLIST_GATE_ENABLED`). One payout is a cheap price for real evidence,
+and the pattern this exists to catch — redeem, move, relink, redeem again — only
+becomes visible on the repeat anyway. An admin who clears the flag before then
+costs that person nothing at all.
+
+Even the second payout is not a dead end: anything the gate holds still
+auto-releases on the review SLA, and `!quizclear` frees it in the same write
+that clears the flag.
+
+| | First payout | Second, still flagged |
+|---|---|---|
+| Verdict `clear` | paid | paid |
+| Verdict `review` | **paid**, watchlisted | held, auto-releases at 72h |
+
 `src/mole/payoutProvenance.js` refuses three things on purpose:
 
-1. **It never rejects.** The worst verdict is `review` — held, points intact, a
-   human decides. A machine does not get the last word on whether someone is paid.
+1. **It never rejects.** The worst verdict is `review`, and on a first payout
+   that does not even delay the money. A machine does not get the last word on
+   whether someone is paid.
 2. **It fails open.** An unreachable chain, a truncated walk or any throw
    produces `clear` with the reason recorded. A first payout lands on someone
    with no history to argue with; "we could not check" must never read as "you
@@ -195,8 +223,27 @@ What actually earns a review: funded by **this same account's** earlier payout
 after funding (25, a pass-through shape). Being funded by a friend who plays here
 is weighted **zero** and recorded only so a reviewer sees the relationship.
 
+### Who can act, and how
+
+`QUIZ_REVIEWER_ROLE_IDS` defaults to the server's **Admin** role, so every admin
+can decide without any configuration — a review queue only one person can clear
+is the same hole as one nobody reads. `MOD_IDS` still works alongside it.
+
+```
+!quizwatch                     everyone flagged, oldest first
+!quizwatch <userId>            the evidence for one
+!quizclear <userId> <note>     clear them — a note is required
+```
+
+Every announcement about a flag **includes the exact command**, pings the
+reviewer role, and says plainly whether anything was actually withheld. A note is
+required on `!quizclear` for the same reason `!quizreject` requires a reason:
+it is a decision about somebody's money, and it should not be possible to make
+one without leaving a record of why. Cleared entries are kept, not deleted —
+the entry *is* the evidence that somebody looked.
+
 `!quizreview <id>` prints the funding wallets and every finding with its weight,
-so a mod can disagree with the scoring rather than rubber-stamp a verdict. The
+so a reviewer can disagree with the scoring rather than rubber-stamp a verdict. The
 channel announcement names the signals but **not** the wallets — a public post
 tying a Discord handle to specific addresses is a privacy problem regardless of
 what the person did. Users are told about the check on `/quiz/` before it can

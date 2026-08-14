@@ -274,12 +274,22 @@ Keyed on the **account**, not the wallet — keying on the wallet would make eve
 new wallet a clean slate, which is the loophole itself. Runs once per person.
 
 ```bash
-QUIZ_FIRST_PAYOUT_CHECK_ENABLED=true            # shadow: logs, holds nothing
-QUIZ_FIRST_PAYOUT_ENFORCEMENT_ENABLED=false     # LEAVE FALSE until reviewed
+QUIZ_FIRST_PAYOUT_CHECK_ENABLED=true   # logs and flags; withholds nothing
+QUIZ_WATCHLIST_GATE_ENABLED=false      # LEAVE FALSE until the owner reviews
+QUIZ_REVIEWER_ROLE_IDS=1350888808283115630   # already the default, set it anyway
 ```
 
-Same two-switch discipline as the risk engine. Turn the first on, read a cycle
-of output, then talk to the owner about the second.
+**A flagged first payout is still paid, in full, immediately.** There is no
+switch that changes that — the owner ruled it out: making a new participant wait
+days on circumstantial evidence, to catch a farmer who will just wait too, costs
+every honest newcomer and stops nobody. A flag adds them to a **watchlist** that
+gates their *second* payout, and that gate is what `QUIZ_WATCHLIST_GATE_ENABLED`
+controls. Even then the review SLA in §11 releases it, and `!quizclear` frees it
+instantly.
+
+`QUIZ_REVIEWER_ROLE_IDS` is the server Admin role, so **all admins** can act —
+not just people listed in `MOD_IDS`. Every alert pings that role and prints the
+exact command to run.
 
 In the logs:
 
@@ -303,8 +313,16 @@ In the logs:
 - **There is no verdict worse than `review`.** The check cannot reject anybody.
   A held payout keeps its points and waits for `!quizapprove` / `!quizreject`.
 
+New commands, open to anyone with the reviewer role:
+
+```
+!quizwatch                     everyone flagged on a first payout
+!quizwatch <userId>            the evidence for one
+!quizclear <userId> <note>     clear them; releases any held payout immediately
+```
+
 `!quizreview <id>` now prints the funding wallets and every finding with its
-weight, so a mod can disagree with the machine rather than rubber-stamp it. The
+weight, so a reviewer can disagree with the machine rather than rubber-stamp it. The
 channel announcement deliberately does **not** name the funding wallets — that
 would tie a Discord handle to specific addresses in public.
 

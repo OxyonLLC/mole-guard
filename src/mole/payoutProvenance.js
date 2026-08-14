@@ -47,12 +47,15 @@ export function firstPayoutCheckEnabled() {
   return String(process.env.QUIZ_FIRST_PAYOUT_CHECK_ENABLED || "").toLowerCase() === "true";
 }
 
-/** Whether a `review` verdict actually holds the payout, or only logs it.
- *  Separate switch, same discipline as the risk engine: turning the check on
- *  must not quietly start holding money. */
-export function firstPayoutEnforcementEnabled() {
-  return String(process.env.QUIZ_FIRST_PAYOUT_ENFORCEMENT_ENABLED || "").toLowerCase() === "true";
-}
+// There is deliberately no "first payout enforcement" switch. A `review` verdict
+// NEVER holds a first payout — it puts the participant on the watchlist, which
+// gates their SECOND one (QUIZ_WATCHLIST_GATE_ENABLED, read in the worker).
+//
+// The owner's reasoning, 2026-08-14: making a brand new participant wait days
+// for money they earned, on circumstantial evidence, to catch a farmer who will
+// just wait too, costs every honest newcomer and stops nobody. One payout is a
+// cheap price for real evidence — and the pattern this exists to catch only
+// becomes visible on the repeat anyway.
 
 /**
  * Is the next payout this user's first?

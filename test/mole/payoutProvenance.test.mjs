@@ -15,6 +15,7 @@ import {
   checkFirstPayoutProvenance, isFirstPayout, summarizeProvenance,
   VERDICTS, INFRASTRUCTURE_FANOUT,
 } from "../../src/mole/payoutProvenance.js";
+import * as provenance from "../../src/mole/payoutProvenance.js";
 
 const PAYEE = "E5fMM4dki9Xj1p5RoEH97jXTWWyYUT7FUavufUnTape3";
 const FUNDER = "9WzDXwBbmkg8ZTbNMqUxvQRAyrZzDsGYdLVL9zYtAWWM";
@@ -181,4 +182,11 @@ describe("what gets logged", () => {
     const line = summarizeProvenance(await run({ findLinkedProfileByWallet: () => ({ discordUserId: "x" }) }));
     assert.ok(!line.includes("signals="), "an ordinary relationship was logged as a signal");
   });
+});
+
+test("there is no switch that makes a first payout hold", () => {
+  // The owner's decision: pay the first one instantly, flag it, gate the
+  // second. If a `firstPayoutEnforcementEnabled` ever reappears here, someone
+  // has quietly reintroduced the three-day wait for new participants.
+  assert.equal(provenance.firstPayoutEnforcementEnabled, undefined);
 });

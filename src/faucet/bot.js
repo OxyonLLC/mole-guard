@@ -165,6 +165,34 @@ const BOT_KEYPAIR = loadKeypair(BOT_KEYPAIR_PATH);
 
 const MOD_ID_LIST = MOD_IDS ? MOD_IDS.split(',').map((id) => id.trim()) : [];
 
+// Roles that may decide a held payout or clear a watchlist entry. Defaults to
+// the server's Admin role so this works with no configuration — a review queue
+// whose commands only one person can run is the same hole as one nobody reads,
+// and the announcements pin that role by name.
+const REVIEWER_ROLE_IDS = (process.env.QUIZ_REVIEWER_ROLE_IDS || '1350888808283115630')
+  .split(',').map((v) => v.trim()).filter(Boolean);
+
+/** Named individuals keep working; anyone holding a reviewer role now works too.
+ *  Read-only inspection is intentionally open to reviewers as well as mods —
+ *  the failure this guards against is nobody looking, not too many people
+ *  looking. Approving, rejecting and clearing use the same gate: no separate,
+ *  weaker tier, because those are the actions that move money. */
+function canReviewPayouts(message) {
+  if (MOD_ID_LIST.includes(message.author.id)) return true;
+  try {
+    const roles = message.member?.roles?.cache;
+    return Boolean(roles && REVIEWER_ROLE_IDS.some((id) => roles.has(id)));
+  } catch {
+    // A DM, or a member object Discord did not attach. Fall back to the
+    // explicit list rather than guessing.
+    return false;
+  }
+}
+
+function reviewerDeniedMessage() {
+  return `❌ You are not authorized. This needs ${REVIEWER_ROLE_IDS.map((id) => `<@&${id}>`).join(' or ')} (or a listed mod).`;
+}
+
 const PREFIX = COMMAND_PREFIX || '!';
 const DRIP = Number(DRIP_AMOUNT) || 1000;
 if (isNaN(DRIP) || DRIP <= 0) {
@@ -1138,8 +1166,8 @@ client.on('messageCreate', async (message) => {
       // settlement queue. Rejecting is the only path that removes a payout and
       // it needs a human and a reason — never the automatic result of a score.
       case 'quizreview': {
-        if (!MOD_ID_LIST.includes(message.author.id)) {
-          await message.reply('❌ You are not authorized to use this command.');
+        if (!canReviewPayouts(message)) {
+          await message.reply(reviewerDeniedMessage());
           break;
         }
         const quizDb = await import('../quiz/db.js');
@@ -1204,9 +1232,71 @@ client.on('messageCreate', async (message) => {
         ].join('\n'));
         break;
       }
+      case 'quizwatch': {
+        if (!canReviewPayouts(message)) { await message.reply(reviewerDeniedMessage()); break; }
+        const quizDb = await import('../quiz/db.js');
+        const target = args[0];
+
+        if (!target) {
+          const list = quizDb.default.listWatchlist();
+          if (!list.length) { await message.reply('✅ Nobody is on the payout watchlist.'); break; }
+          const lines = list
+            .sort((a, b) => a.addedTs - b.addedTs)
+            .slice(0, 20)
+            .map((e) => {
+              const hours = Math.floor((Date.now() - Number(e.addedTs || 0)) / 3_600_000);
+              return `• <@${e.userId}> — flagged ${hours}h ago · ${(e.signals || []).join(', ') || 'review'}\n  \`${PREFIX}quizwatch ${e.userId}\` · \`${PREFIX}quizclear ${e.userId} <note>\``;
+            });
+          await replyInChunks(message, [
+            `👀 **${list.length} on the payout watchlist**`,
+            '',
+            ...lines,
+            '',
+            '_Each was **paid in full** on their first payout. Their next one is held until someone clears them._',
+            '_Clearing is the normal outcome — being funded by a friend who plays here is ordinary._',
+          ].join('\n'));
+          break;
+        }
+
+        const userId = target.replace(/[<@!>]/g, '');
+        const entry = quizDb.default.getWatchlistEntry(userId);
+        if (!entry) { await message.reply('That user is not on the watchlist.'); break; }
+        const hours = Math.floor((Date.now() - Number(entry.addedTs || 0)) / 3_600_000);
+        await replyInChunks(message, [
+          `👀 **Watchlist — <@${entry.userId}>**`,
+          `• Flagged: ${hours}h ago · reason \`${entry.reason}\``,
+          `• Signals: ${(entry.signals || []).join(', ') || 'none recorded'}`,
+          `• Wallet: \`${entry.wallet || 'unknown'}\``,
+          `• First payout: \`${entry.redemptionId || '?'}\` — **paid in full**`,
+          entry.clearedTs
+            ? `• ✅ Cleared ${new Date(entry.clearedTs).toISOString()} by <@${entry.clearedBy}>${entry.note ? ` — ${entry.note}` : ''}`
+            : `• ⏳ Not yet cleared — their next payout is held. \`${PREFIX}quizclear ${entry.userId} <note>\``,
+          ...formatProvenanceLines(entry.report),
+        ].join('\n'));
+        break;
+      }
+      case 'quizclear': {
+        if (!canReviewPayouts(message)) { await message.reply(reviewerDeniedMessage()); break; }
+        const note = args.slice(1).join(' ').trim();
+        if (!args[0] || !note) {
+          // A note is required for the same reason !quizreject needs a reason:
+          // this is a decision about somebody's money, and it should never be
+          // possible to make one without leaving a record of why.
+          await message.reply(`Usage: \`${PREFIX}quizclear <userId> <note>\` — a note is required.`);
+          break;
+        }
+        const quizDb = await import('../quiz/db.js');
+        const userId = args[0].replace(/[<@!>]/g, '');
+        const res = quizDb.default.clearWatchlist({ userId, byDiscordUserId: message.author.id, note });
+        const freed = (res.released || []).length;
+        await message.reply(res.ok
+          ? `✅ Cleared <@${userId}> — ${note}\n_Their payouts settle normally from now on.${freed ? ` ${freed} held payout${freed === 1 ? '' : 's'} released — paying on the next scan.` : ''}_`
+          : `❌ ${res.error}`);
+        break;
+      }
       case 'quizapprove': {
-        if (!MOD_ID_LIST.includes(message.author.id)) {
-          await message.reply('❌ You are not authorized to use this command.');
+        if (!canReviewPayouts(message)) {
+          await message.reply(reviewerDeniedMessage());
           break;
         }
         if (!args[0]) { await message.reply(`Usage: \`${PREFIX}quizapprove <id>\``); break; }
@@ -1218,8 +1308,8 @@ client.on('messageCreate', async (message) => {
         break;
       }
       case 'quizreject': {
-        if (!MOD_ID_LIST.includes(message.author.id)) {
-          await message.reply('❌ You are not authorized to use this command.');
+        if (!canReviewPayouts(message)) {
+          await message.reply(reviewerDeniedMessage());
           break;
         }
         const reason = args.slice(1).join(' ').trim();

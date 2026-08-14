@@ -226,24 +226,61 @@ function formatSettlementMessage(record, linked, amount, tx) {
 }
 
 
-/** Posted when a first payout is held. Says what is happening and that the
- *  points are safe — a first payout that just goes quiet reads as the system
- *  being broken, and the person it lands on has no history to reassure them.
- *  Names the SIGNALS, not the funding wallets: this goes to a channel, and a
- *  public post tying someone's Discord handle to specific addresses is a
- *  privacy problem regardless of what they did. `!quizreview <id>` has the
- *  addresses for whoever actually decides. */
-function formatFirstPayoutHeldMessage(record, linked, provenance) {
-  const signals = (provenance?.findings || []).filter((f) => f.weight > 0).map((f) => f.signal);
+/** The admin role that may clear a watchlist entry or decide a held payout.
+ *  Defaulted to the server's Admin role so this works without configuration —
+ *  a review queue whose commands nobody can run is the same hole as one nobody
+ *  reads. Overridable for other servers. */
+const REVIEWER_ROLE_IDS = (process.env.QUIZ_REVIEWER_ROLE_IDS || '1350888808283115630')
+  .split(',').map((v) => v.trim()).filter(Boolean);
+
+function reviewerMention() {
+  return REVIEWER_ROLE_IDS.map((id) => `<@&${id}>`).join(' ');
+}
+
+/** Posted after a first payout that was flagged. The money has ALREADY gone —
+ *  this asks an admin to look before the next one, and says so plainly, because
+ *  a message that reads like a refusal when nothing was refused just breeds
+ *  distrust of the alert. Names the signals, not the funding wallets: this goes
+ *  to a channel, and tying a Discord handle to specific addresses in public is a
+ *  privacy problem regardless of what the person did. */
+function formatWatchlistedMessage(record, linked, firstPayout) {
   return [
-    '🔎 **First payout — held for review**',
-    `• User: <@${record.userId}>`,
-    `• Points: **${Number(record.amount || 0)}** — still earned, nothing lost`,
+    '👀 **First payout sent — and flagged for a look**',
+    `• User: <@${record.userId}> · **paid in full**, nothing was withheld`,
     `• Record: \`${record.id}\``,
-    `• Why: first payout for this account, and the on-chain funding history flagged: ${signals.join(', ') || 'review'}`,
-    provenance?.degraded ? '• Note: the check was degraded — treat it as incomplete, not as evidence.' : null,
-    '• Next: `!quizreview ' + record.id + '` for the full picture, then `!quizapprove` or `!quizreject`.',
+    `• On-chain funding history flagged: ${(firstPayout.signals || []).join(', ') || 'review'}`,
+    firstPayout.provenance?.degraded ? '• Note: the check was incomplete — treat it as "not checked", not as a finding.' : null,
+    '',
+    `${reviewerMention()} — their **next** payout is held until someone clears this. To look and decide:`,
+    `\`\`\``,
+    `!quizwatch                     list everyone flagged`,
+    `!quizwatch ${record.userId}${' '.repeat(Math.max(1, 22 - String(record.userId).length))}the evidence for this one`,
+    `!quizclear ${record.userId} looks fine   clear them — a note is required`,
+    `\`\`\``,
+    '_Clearing costs them nothing and is the normal outcome. Being funded by a friend who plays here is ordinary._',
   ].filter(Boolean).join('\n');
+}
+
+/** Posted when a REPEAT payout is held because a first-payout flag was never
+ *  cleared. This one genuinely is withheld, so it leads with what that means for
+ *  the person and how to end it. */
+function formatWatchlistHeldMessage(record, linked) {
+  const entry = db.getWatchlistEntry(record.userId);
+  const waiting = entry?.addedTs ? Math.floor((Date.now() - entry.addedTs) / 3_600_000) : 0;
+  return [
+    '⏸️ **Payout held — flagged on their first payout, never cleared**',
+    `• User: <@${record.userId}> · Points: **${Number(record.amount || 0)}** — still earned, nothing lost`,
+    `• Record: \`${record.id}\``,
+    `• Flagged ${waiting}h ago for: ${(entry?.signals || []).join(', ') || 'review'}`,
+    `• Their first payout was **paid in full** at the time.`,
+    '',
+    `${reviewerMention()} — one command ends this:`,
+    `\`\`\``,
+    `!quizwatch ${record.userId}`,
+    `!quizclear ${record.userId} <note>`,
+    `\`\`\``,
+    '_If nobody acts, the review timer releases and pays it anyway. Nothing here can auto-reject._',
+  ].join('\n');
 }
 
 function formatMissingWalletMessage(record) {
@@ -352,18 +389,27 @@ async function assessRisk(record, walletAddress = null) {
 /**
  * The first-payout provenance check, wired.
  *
- * Same shape and same discipline as assessRisk(): a separate switch for running
- * it and for acting on it, and it FAILS OPEN — anything that throws here settles
- * the payout, because a person's first payout is the worst place in the system
- * for a false negative on our own infrastructure.
+ * THE FIRST PAYOUT IS NEVER HELD. The owner's call, 2026-08-14: "lets pay out
+ * the First one instant, and put them on a list." Making a brand new
+ * participant wait three days for money they earned, on circumstantial
+ * evidence, to catch a farmer who will simply wait three days, costs every
+ * honest newcomer and stops nobody.
+ *
+ * What a flag does instead is put them on the WATCHLIST, which gates their
+ * SECOND payout. One payout is the price of getting real evidence — and the
+ * pattern this exists to catch (redeem, move, relink, redeem again) only becomes
+ * visible on the repeat anyway. An admin who clears the flag before then costs
+ * that person nothing at all.
+ *
+ * Fails open like everything else on this path.
  */
-async function checkFirstPayout(record, walletAddress, assessment) {
+async function checkFirstPayout(record, walletAddress) {
   let mod;
   try {
     mod = await import('../mole/payoutProvenance.js');
   } catch (error) {
     console.warn('[payout][provenance] module unavailable:', error?.message || error);
-    return { hold: false, provenance: null };
+    return { provenance: null, watchlisted: false };
   }
 
   let provenance;
@@ -371,31 +417,64 @@ async function checkFirstPayout(record, walletAddress, assessment) {
     provenance = await mod.runFirstPayoutCheck({ userId: record.userId, wallet: walletAddress, db });
   } catch (error) {
     console.error('[payout][provenance] check failed, settling anyway:', error?.message || error);
-    return { hold: false, provenance: null };
+    return { provenance: null, watchlisted: false };
   }
   // null means the check is off, or this is not their first payout.
-  if (!provenance) return { hold: false, provenance: null };
-
-  const enforcing = mod.firstPayoutEnforcementEnabled();
-  const hold = enforcing && provenance.verdict === mod.VERDICTS.REVIEW;
+  if (!provenance) return { provenance: null, watchlisted: false };
 
   db.noteFirstPayoutCheck({ id: record.id, provenance });
+
+  const flagged = provenance.verdict === mod.VERDICTS.REVIEW;
   console.log(
     `[payout][provenance] ${record.id} first payout — ${mod.summarizeProvenance(provenance)}` +
-    `${enforcing ? (hold ? ' HELD' : ' settling') : ' SHADOW — settling regardless'}`,
+    `${flagged ? ' WATCHLISTED — paying this one anyway' : ''}`,
   );
+  if (!flagged) return { provenance, watchlisted: false };
 
-  if (!hold) return { hold: false, provenance };
+  const signals = (provenance.findings || []).filter((f) => f.weight > 0).map((f) => f.signal);
+  const added = db.addToWatchlist({
+    userId: record.userId,
+    reason: 'first_payout_review',
+    signals,
+    wallet: walletAddress,
+    redemptionId: record.id,
+    report: provenance,
+  });
+  return { provenance, watchlisted: true, alreadyListed: Boolean(added?.alreadyListed), signals };
+}
 
-  const reasons = (provenance.findings || []).filter((f) => f.weight > 0).map((f) => f.signal);
+/**
+ * The gate that actually bites: a repeat payout to somebody flagged on their
+ * first and never cleared.
+ *
+ * This is where withholding is defensible. They have been paid once, an admin
+ * was asked to look, and the review queue's timer still releases it if nobody
+ * does — so the worst case is a delay on a SECOND payout, never a first.
+ */
+function watchlistHold(record) {
+  if (!firstPayoutGateEnabled()) return false;
+  try {
+    if (!db.isWatchlisted(record.userId)) return false;
+  } catch (error) {
+    // Fails open: an unreadable watchlist is our problem, not theirs.
+    console.warn('[payout][watchlist] unreadable, settling:', error?.message || error);
+    return false;
+  }
+  const entry = db.getWatchlistEntry(record.userId);
   db.noteRiskAssessment({
     id: record.id,
-    risk: assessment?.risk || null,
+    risk: record.risk || null,
     decision: 'held',
-    heldReason: `first payout: ${reasons.join(', ') || 'review'}`,
+    heldReason: `watchlist: ${(entry?.signals || []).join(', ') || 'first payout flagged, not yet cleared'}`,
   });
-  console.warn(`[payout] ${record.id} first payout held for review — points remain earned`);
-  return { hold: true, provenance };
+  console.warn(`[payout] ${record.id} held — user is on the watchlist from their first payout and has not been cleared`);
+  return true;
+}
+
+function firstPayoutGateEnabled() {
+  return ['1', 'true', 'yes', 'on'].includes(
+    String(process.env.QUIZ_WATCHLIST_GATE_ENABLED || '').trim().toLowerCase(),
+  );
 }
 
 async function settleRecord(record) {
@@ -454,11 +533,15 @@ async function settleRecord(record) {
   // but the payout that opens an account gets checked against public chain
   // history. Keyed on the Discord user, because keying on the wallet would make
   // every new wallet a clean slate, which is the loophole itself.
-  const firstPayout = await checkFirstPayout(record, linked.address, assessment);
-  if (firstPayout.hold) {
-    await postDiscordAnnouncement(formatFirstPayoutHeldMessage(record, linked, firstPayout.provenance));
+  // Repeat payout to someone flagged on their first and never cleared. Checked
+  // BEFORE the first-payout check, since the two are mutually exclusive.
+  if (watchlistHold(record)) {
+    await postDiscordAnnouncement(formatWatchlistHeldMessage(record, linked));
     return;
   }
+
+  // First payout: check, record, flag — but never hold. See checkFirstPayout().
+  const firstPayout = await checkFirstPayout(record, linked.address);
 
   // An intent that survived reconciliation is unresolved — the chain could not
   // tell us whether the first transfer landed. Sending now is exactly the
@@ -508,6 +591,12 @@ async function settleRecord(record) {
   }
   console.log(`[payout] settled ${record.id} user=${record.userId} amount=${amount} tx=${tx}`);
   await postDiscordAnnouncement(formatSettlementMessage(record, linked, amount, tx));
+
+  // Announced AFTER the money went out, because this is not a refusal and must
+  // not read like one. It is a note asking an admin to look before the next one.
+  if (firstPayout.watchlisted && !firstPayout.alreadyListed) {
+    await postDiscordAnnouncement(formatWatchlistedMessage(record, linked, firstPayout));
+  }
 }
 
 async function scanOnce() {

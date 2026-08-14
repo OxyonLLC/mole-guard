@@ -821,3 +821,95 @@ describe('held records are genuinely parked', () => {
     assert.equal(db.autoReleaseHeldRedemption({ id }).ok, false);
   });
 });
+
+// ── Watchlist: pay the first, gate the second ────────────────────────────────
+//
+// The owner's correction, 2026-08-14, on being told a flagged first payout would
+// wait for review: "so now new wallets need to wait 3 days? lets pay out the
+// First one instant, and put them on a list."
+//
+// Right on both counts. Making a brand new participant wait days for money they
+// earned, on circumstantial evidence, to catch a farmer who will simply wait
+// too, costs every honest newcomer and stops nobody. One payout is a cheap
+// price for real evidence — and redeem/move/relink/repeat only becomes visible
+// on the repeat anyway.
+describe('the payout watchlist', () => {
+  const user = () => `__test_watch_${Date.now()}_${Math.random().toString(16).slice(2)}__`;
+
+  async function queued(u, points = 1500) {
+    db.addPoints(u, points);
+    const res = await db.redeemPoints(u, points);
+    assert.equal(res.ok, true, JSON.stringify(res));
+    return res.redemption.id;
+  }
+
+  test('flagging someone does not withhold anything by itself', async () => {
+    const u = user();
+    const id = await queued(u);
+    db.addToWatchlist({ userId: u, signals: ['funded_by_own_earlier_payout'], redemptionId: id });
+    assert.equal(db.isWatchlisted(u), true);
+    // The record is untouched — the first payout settles normally.
+    assert.ok(db.listAutoSettlementCandidates({ limit: 500 }).some((r) => r.id === id),
+      'being flagged held the first payout, which is the thing that was rejected');
+  });
+
+  test('re-flagging keeps the original evidence and does not restart anything', () => {
+    const u = user();
+    const first = db.addToWatchlist({ userId: u, signals: ['a'], wallet: 'W1' });
+    assert.equal(first.alreadyListed, false);
+    const again = db.addToWatchlist({ userId: u, signals: ['b'], wallet: 'W2' });
+    assert.equal(again.alreadyListed, true);
+    assert.deepEqual(again.entry.signals, ['a'], 'the evidence an admin was asked to look at was overwritten');
+    assert.equal(again.entry.addedTs, first.entry.addedTs);
+  });
+
+  test('clearing releases whatever the flag was holding, in the same write', async () => {
+    const u = user();
+    db.addToWatchlist({ userId: u, signals: ['funded_by_own_earlier_payout'] });
+    const second = await queued(u);
+    db.noteRiskAssessment({ id: second, decision: 'held', heldReason: 'watchlist: funded_by_own_earlier_payout', risk: null });
+    assert.equal(db.listAutoSettlementCandidates({ limit: 500 }).some((r) => r.id === second), false);
+
+    const res = db.clearWatchlist({ userId: u, byDiscordUserId: 'admin-1', note: 'looks fine' });
+    assert.equal(res.ok, true);
+    assert.deepEqual(res.released, [second]);
+    assert.ok(db.listAutoSettlementCandidates({ limit: 500 }).some((r) => r.id === second),
+      'the admin was told clearing ends the hold, and it did not');
+  });
+
+  test('clearing does not release a payout held for an unrelated reason', async () => {
+    const u = user();
+    db.addToWatchlist({ userId: u, signals: ['x'] });
+    const id = await queued(u);
+    db.noteRiskAssessment({ id, decision: 'held', heldReason: 'many_identities_one_device', risk: null });
+    const res = db.clearWatchlist({ userId: u, byDiscordUserId: 'admin-1', note: 'ok' });
+    assert.deepEqual(res.released, [],
+      'clearing a first-payout flag silently overrode a separate risk hold');
+  });
+
+  test('a cleared user is no longer gated, and the record of the look survives', () => {
+    const u = user();
+    db.addToWatchlist({ userId: u, signals: ['x'] });
+    db.clearWatchlist({ userId: u, byDiscordUserId: 'admin-1', note: 'friend funded them' });
+    assert.equal(db.isWatchlisted(u), false);
+    // Kept, not deleted: a cleared entry is the evidence that somebody looked.
+    const entry = db.getWatchlistEntry(u);
+    assert.equal(entry.clearedBy, 'admin-1');
+    assert.equal(entry.note, 'friend funded them');
+    assert.ok(!db.listWatchlist().some((e) => e.userId === u));
+    assert.ok(db.listWatchlist({ includeCleared: true }).some((e) => e.userId === u));
+  });
+
+  test('clearing twice is refused rather than silently re-stamped', () => {
+    const u = user();
+    db.addToWatchlist({ userId: u, signals: ['x'] });
+    db.clearWatchlist({ userId: u, byDiscordUserId: 'a', note: 'first' });
+    const second = db.clearWatchlist({ userId: u, byDiscordUserId: 'b', note: 'second' });
+    assert.equal(second.ok, false);
+    assert.equal(db.getWatchlistEntry(u).clearedBy, 'a', 'the record of who actually looked was overwritten');
+  });
+
+  test('clearing someone who was never flagged is an error, not a no-op', () => {
+    assert.equal(db.clearWatchlist({ userId: user(), byDiscordUserId: 'a', note: 'n' }).ok, false);
+  });
+});

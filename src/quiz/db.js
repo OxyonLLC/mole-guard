@@ -1204,6 +1204,98 @@ function setReviewDigestTs(ts = Date.now()) {
   });
 }
 
+// ── Watchlist ────────────────────────────────────────────────────────────────
+//
+// The owner's call, 2026-08-14: "lets pay out the First one instant, and put
+// them on a list."
+//
+// A first payout is never held. Making a brand new participant wait three days
+// for money they earned, on circumstantial evidence, to catch a farmer who will
+// simply wait three days, is a bad trade — it costs every honest newcomer and
+// stops nobody. So the first payout goes out, and what the chain said about
+// their wallet is written down here instead.
+//
+// The watchlist is what makes that safe: it gates the SECOND payout, not the
+// first. One payout is the price of getting real evidence; the pattern this
+// exists to catch only becomes visible on the repeat anyway.
+
+function watchlistDb(db) {
+  db.meta = db.meta || {};
+  db.meta.watchlist = db.meta.watchlist || {};
+  return db.meta.watchlist;
+}
+
+function addToWatchlist({ userId, reason = 'first_payout_review', signals = [], wallet = null, redemptionId = null, report = null }) {
+  return mutateDb((db) => {
+    const list = watchlistDb(db);
+    const key = String(userId);
+    // Re-flagging does not restart anything or overwrite the original evidence.
+    // The first entry is the one an admin was asked to look at.
+    if (list[key] && !list[key].clearedTs) return { ok: true, entry: list[key], alreadyListed: true };
+    list[key] = {
+      userId: key,
+      addedTs: Date.now(),
+      reason,
+      signals: [...signals],
+      wallet: wallet || null,
+      redemptionId: redemptionId || null,
+      report: report || null,
+      clearedTs: null,
+      clearedBy: null,
+      note: null,
+    };
+    return { ok: true, entry: list[key], alreadyListed: false };
+  });
+}
+
+/** Cleared BY A PERSON. There is no timer here on purpose: nobody is waiting on
+ *  a cleared flag, so nothing is being withheld while it sits. */
+function clearWatchlist({ userId, byDiscordUserId = null, note = '' }) {
+  return mutateDb((db) => {
+    const list = watchlistDb(db);
+    const entry = list[String(userId)];
+    if (!entry) return { ok: false, error: 'That user is not on the watchlist.' };
+    if (entry.clearedTs) return { ok: false, error: 'That user was already cleared.' };
+    entry.clearedTs = Date.now();
+    entry.clearedBy = byDiscordUserId;
+    entry.note = note || null;
+
+    // Release anything this flag is currently holding, in the same write.
+    // Clearing someone and then leaving their payout parked would be the same
+    // silent-withholding bug in a new place — and the admin was told this ends
+    // it, so it has to actually end it.
+    const released = [];
+    for (const rec of db.redemptions || []) {
+      if (String(rec.userId) !== String(userId)) continue;
+      if (rec.decision !== 'held') continue;
+      if (!String(rec.heldReason || '').startsWith('watchlist:')) continue;
+      rec.decision = 'approved';
+      rec.heldReason = null;
+      rec.reviewedBy = byDiscordUserId;
+      rec.reviewedTs = Date.now();
+      rec.nextAttemptTs = Date.now();
+      released.push(rec.id);
+    }
+    return { ok: true, entry, released };
+  });
+}
+
+/** Kept, not deleted — a cleared entry is the record that somebody looked. */
+function listWatchlist({ includeCleared = false } = {}) {
+  const list = readDb().meta?.watchlist || {};
+  return Object.values(list).filter((e) => includeCleared || !e.clearedTs);
+}
+
+function getWatchlistEntry(userId) {
+  return readDb().meta?.watchlist?.[String(userId)] || null;
+}
+
+/** Outstanding means flagged and not yet looked at by a human. */
+function isWatchlisted(userId) {
+  const entry = getWatchlistEntry(userId);
+  return Boolean(entry && !entry.clearedTs);
+}
+
 function notePayoutIntent({ id, signature, lastValidBlockHeight = null }) {
   return mutateDb((db) => {
     const rec = (db.redemptions || []).find(r => ['pending', 'failed'].includes(r.status || 'pending') && r.id === id);
@@ -1420,6 +1512,7 @@ module.exports = {
   listRecentPaidRedemptions, notePayoutReceipt, listRedemptionsWithReceipts,
   countPaidPayouts, listPaidWalletOwners, noteFirstPayoutCheck,
   autoReleaseHeldRedemption, noteHoldEscalation, getReviewDigestTs, setReviewDigestTs,
+  addToWatchlist, clearWatchlist, listWatchlist, getWatchlistEntry, isWatchlisted,
   getSettlementStats, getLeaderboardEligiblePoints, createLeaderboardPayouts,
   listLeaderboardPayouts, summarizeLeaderboardPayouts,
   getWebDailyCount, getWebAnsweredThisCycle, recordWebAnswer,
