@@ -197,6 +197,13 @@ test('getUserRank: rank agrees exactly with topUsers ordering for both test user
   assert.equal(db.getUserRank(RANK_LOW_USER).rank, expectedLowRank);
 });
 
+// These exercise the ON-DEMAND redemption path, which became system-only by
+// default on 2026-08-14 (see QUIZ_MANUAL_REDEEM_ENABLED). They still describe
+// real behaviour — the gates below are what runs whenever manual redeeming is
+// deliberately re-opened — so they declare the mode rather than being deleted.
+// Set here rather than globally so a test that forgets is a test that fails.
+process.env.QUIZ_MANUAL_REDEEM_ENABLED = 'true';
+
 // Web quiz-point redemption (redeemQuizPoints, src/quiz/redemption.js) — kept
 // in THIS file for the exact same reason getUserRank's tests are: one
 // shared before/after lifecycle against the real, non-configurable db.json,

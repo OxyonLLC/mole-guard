@@ -12,6 +12,16 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 
+// Strip comments before judging ORDER or PRESENCE of code. This file's subject
+// documents itself heavily — "db.redeemPoints()" and "balance > 0" both appear
+// in prose — and matching raw source judges the commentary instead of the code.
+// Four separate assertions in this session failed that way before this existed.
+function codeOnly(text) {
+  return String(text)
+    .replace(/\/\*[\s\S]*?\*\//g, ' ')
+    .replace(/(^|[^:])\/\/.*$/gm, '$1');
+}
+
 const SRC = fs.readFileSync(path.join(__dirname, '../../src/quiz/redemption.js'), 'utf8');
 const { REDEMPTION_REASONS } = require('../../src/quiz/redemption.js');
 
@@ -71,4 +81,67 @@ test('the holder check still fails CLOSED on an unreadable balance', () => {
   assert.ok(idx > 0, 'the holder-check failure code is never used');
   assert.ok(SRC.slice(idx - 700, idx).includes('catch'),
     'an unreadable balance is not caught — "could not verify" must never mean "eligible"');
+});
+
+// ── System-only redemption (owner decision, 2026-08-14) ──────────────────────
+//
+// The reasoning, in the owner's words: the amount held was never the issue —
+// a farmer sends the payout from wallet one to wallet two and keeps redeeming
+// while the first cools off, so any per-wallet limit is beaten by owning
+// another wallet. What cannot be faked is TIME. Take the timing out of the
+// user's hands and "claim ten times a day" stops existing.
+//
+// Also economics: three 1,500-point redemptions cost three transactions in gas;
+// the same points settled once at cycle close cost one.
+const { redeemQuizPoints, REDEMPTION_REASONS: R } = require('../../src/quiz/redemption.js');
+
+test('on-demand redeeming is off by default', async () => {
+  delete process.env.QUIZ_MANUAL_REDEEM_ENABLED;
+  const res = await redeemQuizPoints({ userId: 'test-user', amount: 1500, source: 'web' });
+  assert.equal(res.ok, false);
+  assert.equal(res.code, R.MANUAL_REDEEM_DISABLED);
+});
+
+test('the refusal says points are not lost', async () => {
+  delete process.env.QUIZ_MANUAL_REDEEM_ENABLED;
+  const res = await redeemQuizPoints({ userId: 'test-user', amount: 1500, source: 'web' });
+  // A user told "you cannot claim" without being told "and you keep the points"
+  // reasonably assumes the points are gone.
+  assert.match(res.error, /keep counting|automatically|cycle closes/i,
+    `refusal does not explain that points still accrue: ${res.error}`);
+});
+
+test('it refuses before touching the points ledger or the chain', async () => {
+  // The switch must sit above the balance read: a closed path should cost no
+  // RPC call, and must not mutate anything on its way to saying no.
+  const code = codeOnly(SRC);
+  const src = code.slice(code.indexOf('async function redeemQuizPoints'));
+  const switchAt = src.indexOf('MANUAL_REDEEM_DISABLED');
+  const balanceAt = src.indexOf('await getBalance');
+  const redeemAt = src.indexOf('db.redeemPoints');
+  assert.ok(switchAt > 0 && balanceAt > 0 && redeemAt > 0,
+    `a marker was not found in code: switch=${switchAt} balance=${balanceAt} ledger=${redeemAt}`);
+  assert.ok(switchAt > 0 && balanceAt > switchAt, 'the balance RPC runs before the switch');
+  assert.ok(redeemAt > switchAt, 'the points ledger is touched before the switch');
+});
+
+test('both surfaces go through the one service', () => {
+  // Discord's /redeem and the website both call redeemQuizPoints, so the switch
+  // closes both. If a surface ever calls db.redeemPoints directly it bypasses
+  // every gate in this file.
+  const web = fs.readFileSync(path.join(__dirname, '../../src/mole/web.js'), 'utf8');
+  const bot = fs.readFileSync(path.join(__dirname, '../../src/quiz/index.js'), 'utf8');
+  for (const [name, src] of [['web.js', web], ['quiz/index.js', bot]]) {
+    assert.ok(src.includes('redeemQuizPoints('), `${name} no longer calls the service`);
+    assert.ok(!/db\.redeemPoints\(/.test(codeOnly(src)),
+      `${name} calls db.redeemPoints directly, bypassing the gates`);
+  }
+});
+
+test('the system-driven payout paths are untouched', () => {
+  const db = fs.readFileSync(path.join(__dirname, '../../src/quiz/db.js'), 'utf8');
+  // Closing the manual path must not close cycle close or the leaderboard
+  // payout — those are how people actually get paid now.
+  assert.match(db, /kind: 'cycle_payout'/);
+  assert.match(db, /kind: 'leaderboard_payout'/);
 });

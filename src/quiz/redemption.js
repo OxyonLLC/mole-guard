@@ -22,6 +22,7 @@ const VALID_SOURCES = ['discord', 'web'];
 const REDEMPTION_REASONS = Object.freeze({
   NO_USER: 'no_user',
   INVALID_SOURCE: 'invalid_source',
+  MANUAL_REDEEM_DISABLED: 'manual_redeem_disabled',
   // Mirrors src/faucet/eligibility.js's ELIGIBILITY_REASONS so a client can
   // treat a quiz refusal and a faucet refusal the same way.
   WALLET_BANNED: 'wallet_banned',
@@ -67,6 +68,30 @@ function getMinHolderBalance() {
   return n;
 }
 
+// System-only redemption (owner decision, 2026-08-14).
+//
+// On-demand redeeming is the abuse surface, and the amount held was never the
+// real control. A farmer moves the payout from wallet one to wallet two and
+// keeps redeeming while the first cools off — so any per-wallet limit is
+// defeated by having another wallet. What they cannot fake is TIME. If the
+// system decides when payouts happen, "claim ten times a day" stops being a
+// thing that exists, and one more wallet buys nothing.
+//
+// It also fixes the economics: three 1,500-point redemptions cost three
+// transactions in gas. Settling the same points once at cycle close costs one.
+//
+// Points are NOT lost while this is on. They keep accruing and are paid by
+// cycle close (kind: 'cycle_payout') and the leaderboard payout — the two
+// system-driven paths that already existed. Only the user-initiated
+// 'user_redeem' path is closed.
+//
+// A flag rather than a deletion: the instant-payout option was a deliberate
+// product choice once (91-day cycles -> weekly + instant), and reversing a
+// decision should not need a code change.
+function manualRedeemEnabled() {
+  return String(process.env.QUIZ_MANUAL_REDEEM_ENABLED || '').toLowerCase() === 'true';
+}
+
 async function redeemQuizPoints({
   userId,
   amount,
@@ -89,6 +114,14 @@ async function redeemQuizPoints({
   // WinLEW), enforced identically on Discord and web. db.redeemPoints()
   // re-checks this as the backstop; this is the caller-facing rejection with
   // a structured code.
+  if (!manualRedeemEnabled()) {
+    return {
+      ok: false,
+      error: 'Quiz points are paid out automatically when the cycle closes — there is nothing to claim by hand. Your points keep counting until then.',
+      code: REDEMPTION_REASONS.MANUAL_REDEEM_DISABLED,
+    };
+  }
+
   const minPoints = db.getMinRedemptionPoints();
   if (amt < minPoints) {
     return {
