@@ -893,6 +893,12 @@ function listAutoSettlementCandidates({ limit = 10, allowKinds = [] } = {}) {
     .filter((r) => {
       const status = r.status || 'pending';
       if (status !== 'pending') return false;
+      // A held record is genuinely parked — what the comment in
+      // noteRiskAssessment always claimed and never did. Without this the
+      // worker re-scores and re-announces every held payout on every scan.
+      // `approved` and `auto_released` both leave this state, so a decision
+      // puts the record straight back in the queue.
+      if (r.decision === 'held') return false;
       if (allowKinds.length && !allowKinds.includes(r.kind)) return false;
       if (r.nextAttemptTs && Number(r.nextAttemptTs) > now) return false;
       return true;
@@ -1102,12 +1108,16 @@ function noteRiskAssessment({ id, risk, decision = 'settle', heldReason = null }
     rec.decision = decision;
     if (decision === 'held') {
       rec.heldReason = heldReason || 'risk_review';
-      rec.heldTs = Date.now();
+      // Set ONCE. Re-holding must not restart the clock: the review SLA in
+      // reviewQueue.js ages from this, and the worker re-scores every 45s, so
+      // an unconditional assignment kept pushing the deadline forward and a
+      // hold could never age out. The bug hid behind the comment below, which
+      // claimed `nextAttemptTs = null` parked the record — it does not, since
+      // listAutoSettlementCandidates only skips a FUTURE nextAttemptTs.
+      if (!rec.heldTs) rec.heldTs = Date.now();
       // Deliberately NOT 'failed' — failed records stop being retried and read
       // as an error. This is a pause with a human at the end of it.
       rec.status = 'pending';
-      // Parked until a decision; without this the worker keeps re-evaluating
-      // and re-logging the same record every scan.
       rec.nextAttemptTs = null;
     }
     return { ok: true, rec };
@@ -1146,6 +1156,51 @@ function rejectHeldRedemption({ id, byDiscordUserId = null, reason = '' }) {
     rec.reviewedTs = Date.now();
     rec.lastError = reason || 'rejected_after_review';
     return { ok: true, rec };
+  });
+}
+
+/**
+ * Release a held payout that no human ever reviewed.
+ *
+ * DELIBERATELY NOT approveHeldRedemption(). That one means "a mod looked and
+ * said yes"; this means "nobody looked, and the wait had gone on long enough."
+ * Recording them identically would let an unattended queue masquerade as a
+ * reviewed one, which is the exact failure this mechanism exists to stop.
+ */
+function autoReleaseHeldRedemption({ id, reason = 'review_sla_expired', heldForMs = 0 }) {
+  return mutateDb((db) => {
+    const rec = (db.redemptions || []).find(r => r.id === id && r.decision === 'held');
+    if (!rec) return { ok: false, error: 'No held redemption found for that ID.' };
+    rec.decision = 'auto_released';
+    rec.heldReason = null;
+    rec.autoReleased = { at: Date.now(), reason, heldForMs, reviewedByHuman: false };
+    rec.reviewedBy = null;
+    rec.nextAttemptTs = Date.now();
+    return { ok: true, rec };
+  });
+}
+
+/** Escalation bookkeeping, so a reminder can get louder instead of repeating
+ *  identically forever — an alert that never changes is one people stop reading. */
+function noteHoldEscalation({ id, now = Date.now() }) {
+  return mutateDb((db) => {
+    const rec = (db.redemptions || []).find(r => r.id === id);
+    if (!rec) return { ok: false, error: 'No matching redemption found for that ID.' };
+    rec.escalations = Number(rec.escalations || 0) + 1;
+    rec.lastEscalatedTs = now;
+    return { ok: true, rec };
+  });
+}
+
+function getReviewDigestTs() {
+  return Number(readDb().meta?.lastReviewDigestTs || 0);
+}
+
+function setReviewDigestTs(ts = Date.now()) {
+  return mutateDb((db) => {
+    db.meta = db.meta || {};
+    db.meta.lastReviewDigestTs = Number(ts);
+    return { ok: true };
   });
 }
 
@@ -1364,6 +1419,7 @@ module.exports = {
   noteRiskAssessment, listHeldRedemptions, approveHeldRedemption, rejectHeldRedemption,
   listRecentPaidRedemptions, notePayoutReceipt, listRedemptionsWithReceipts,
   countPaidPayouts, listPaidWalletOwners, noteFirstPayoutCheck,
+  autoReleaseHeldRedemption, noteHoldEscalation, getReviewDigestTs, setReviewDigestTs,
   getSettlementStats, getLeaderboardEligiblePoints, createLeaderboardPayouts,
   listLeaderboardPayouts, summarizeLeaderboardPayouts,
   getWebDailyCount, getWebAnsweredThisCycle, recordWebAnswer,

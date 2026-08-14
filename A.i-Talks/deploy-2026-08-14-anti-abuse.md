@@ -316,3 +316,46 @@ fails open like the faucet's own call.
 
 **Static upload for this section:** `quiz/index.html` (it tells users about the
 first-payout check before it can ever surprise them).
+
+---
+
+## 11. The review queue pays out on its own if nobody reviews it
+
+Added after §10, on the owner's objection: a hold that needs a human is
+fail-CLOSED if no human turns up.
+
+**You do not need to set any of these** — the defaults are the safe ones and the
+valve is ON. They are listed so you know what the worker is doing.
+
+```bash
+QUIZ_REVIEW_SLA_HOURS=72              # default
+QUIZ_REVIEW_AUTO_RELEASE_ENABLED=true # DEFAULT ON — do not turn this off
+QUIZ_REVIEW_DIGEST_HOURS=24           # default
+QUIZ_REVIEW_ESCALATE_HOURS=24         # default
+```
+
+A soft hold nobody reviews inside 72h is **released and paid**, and announced so
+it cannot happen unnoticed. Holds linked to a banned wallet never auto-release —
+they escalate instead. Nothing can auto-reject.
+
+New log line, once per scan when anything is held:
+
+```
+[payout][review] held=2 released=1 escalated=1 waiting=0 hard=1
+```
+
+`released=` is somebody being paid without a review having happened. If you see
+those regularly, that is the system telling the owner the queue is unattended —
+either review them or turn enforcement back off.
+
+**Two real bugs fixed here, both pre-existing:**
+
+- `noteRiskAssessment()` reset `heldTs` on every re-score, so a record held for a
+  week looked 45 seconds old forever. Nothing could ever age out.
+- Held records were never actually parked. The comment said `nextAttemptTs = null`
+  did it; `listAutoSettlementCandidates()` only skips a *future* timestamp, so
+  `null` meant "settle me now" and every held payout was re-scored and
+  re-announced on every scan. If the announce channel has been noisy about the
+  same held record over and over, that was why.
+
+`!quizreview` now shows how long each has been held and when it auto-releases.

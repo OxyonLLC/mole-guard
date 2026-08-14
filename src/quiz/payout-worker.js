@@ -14,6 +14,7 @@ const { getLinkedWallet } = require('./wallets');
 const { resolvePayoutConfig, payoutModeLabel } = require('./payout-config');
 const { initQuizStorage } = require('./storage');
 const { confirmSignatureByPolling } = require('../shared/solanaConfirm.cjs');
+const { sweepReviewQueue } = require('./reviewQueue');
 
 const config = resolvePayoutConfig();
 const WORKER_NAME = 'quiz-payout-worker';
@@ -521,6 +522,21 @@ async function scanOnce() {
   } catch (error) {
     console.error('[payout][reconcile] failed:', error?.message || error);
   }
+  // The review queue is swept BEFORE settling, so anything auto-released this
+  // pass is paid in the same run rather than waiting for the next one. A person
+  // whose payout was held for three days should not then wait another 45s
+  // because the sweep ran in the wrong order.
+  try {
+    const sweep = await sweepReviewQueue({ db, announce: postDiscordAnnouncement });
+    if (sweep.held) {
+      console.log(`[payout][review] held=${sweep.held} released=${sweep.released} escalated=${sweep.escalated} waiting=${sweep.waiting} hard=${sweep.hard}`);
+    }
+    for (const error of sweep.errors) console.error('[payout][review]', error);
+  } catch (error) {
+    // Must never stop payouts — but must never be silent either.
+    console.error('[payout][review] sweep failed:', error?.message || error);
+  }
+
   running = true;
   try {
     const candidates = db.listAutoSettlementCandidates({

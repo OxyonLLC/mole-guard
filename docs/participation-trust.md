@@ -202,6 +202,50 @@ tying a Discord handle to specific addresses is a privacy problem regardless of
 what the person did. Users are told about the check on `/quiz/` before it can
 ever surprise them.
 
+## A hold is a timer, not a state
+
+The owner's objection on being shown the review queue: *"i would hate not to see
+something and it never get reviewed and then..."*
+
+He was right, and it was a real hole. A payout held pending human review is only
+fail-open **if a human turns up**. If nobody reads the channel that week, the
+participant is never paid, never told why, and nothing anywhere says so. That is
+fail-*closed* wearing a fail-open costume, and it is worse than not holding at
+all — at least an outright refusal is visible.
+
+`src/quiz/reviewQueue.js` runs at the top of every payout scan:
+
+1. **Auto-release.** A soft hold nobody touched by its deadline
+   (`QUIZ_REVIEW_SLA_HOURS`, 72h) is released and paid — and **announced**, so
+   the operator has to see that a payout went out unreviewed. Recorded as
+   `auto_released`, never `approved`: an unattended queue must not be able to
+   masquerade as a reviewed one. **On by default.** Enforcement without this
+   valve is a money black hole.
+2. **Escalation.** A waiting hold is re-announced as it ages, and the reminder
+   *changes* each time — an alert that reads identically the tenth time is one
+   nobody reads the tenth time.
+3. **Digest.** Everything held, with ages and deadlines, on a schedule even when
+   nothing changed. Silence should mean "nothing is waiting", and that is only
+   true if a non-empty queue is never silent.
+
+**Nothing here can auto-reject.** The timer only ever runs in the participant's
+favour. The one thing that never auto-releases is a hold linked to a **banned**
+wallet — a human banned that on purpose, and a timer must not overrule them.
+Those escalate forever instead.
+
+### Two bugs this uncovered
+
+`noteRiskAssessment()` set `heldTs = Date.now()` unconditionally, and the worker
+re-scores pending records every 45 seconds. A record held for a week looked 45
+seconds old forever, so **no hold could ever age out** and the valve would never
+have fired for anybody. `heldTs` is now set once.
+
+That was hidden behind a comment claiming `nextAttemptTs = null` parked the
+record. It does not — `listAutoSettlementCandidates()` only skips a *future*
+`nextAttemptTs`, so `null` means "eligible right now". Held records were being
+re-scored and re-announced on every single scan. They are now genuinely parked
+on `decision === 'held'`, and `approved` / `auto_released` both leave that state.
+
 ## Honest limits
 
 Device hashes are **not identity**. A farmer with a second phone, or one who

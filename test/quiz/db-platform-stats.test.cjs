@@ -753,3 +753,71 @@ describe('payout receipts replay against the database', () => {
       'if this passes, the receipt is not actually committing to the decision');
   });
 });
+
+// ── A hold is a timer, and re-holding must not restart it ─────────────────────
+//
+// The payout worker re-scores pending records every scan. noteRiskAssessment()
+// set `heldTs = Date.now()` unconditionally, so a record held for a week looked
+// 45 seconds old forever and could never age past the review SLA — the
+// auto-release valve in reviewQueue.js would never fire for anybody.
+//
+// It was hidden by a comment claiming `nextAttemptTs = null` parked the record.
+// It does not: listAutoSettlementCandidates only skips a FUTURE nextAttemptTs,
+// so null means "eligible right now".
+describe('held records are genuinely parked', () => {
+  async function queued(points = 1500) {
+    const user = `__test_hold_${Date.now()}_${Math.random().toString(16).slice(2)}__`;
+    db.addPoints(user, points);
+    const res = await db.redeemPoints(user, points);
+    assert.equal(res.ok, true, JSON.stringify(res));
+    return { user, id: res.redemption.id };
+  }
+
+  const hold = (id, signals = ['shared_device']) => db.noteRiskAssessment({
+    id, decision: 'held', heldReason: 'test',
+    risk: { band: 'held', score: 80, signals, rulesVersion: 'participation-trust/1.0.0' },
+  });
+
+  test('re-holding does not restart the review clock', async () => {
+    const { id } = await queued();
+    const first = hold(id).rec.heldTs;
+    assert.ok(first > 0);
+    await new Promise((r) => setTimeout(r, 25));
+    assert.equal(hold(id).rec.heldTs, first,
+      're-scoring reset heldTs — a hold could never age out and would never auto-release');
+  });
+
+  test('a held record is not re-offered to the settlement worker', async () => {
+    const { id } = await queued();
+    hold(id);
+    const offered = db.listAutoSettlementCandidates({ limit: 500 }).some((r) => r.id === id);
+    assert.equal(offered, false,
+      'a held record was still being settled — the hold only ever existed in the log');
+  });
+
+  test('approving puts it straight back in the queue', async () => {
+    const { id } = await queued();
+    hold(id);
+    assert.equal(db.approveHeldRedemption({ id, byDiscordUserId: 'mod' }).ok, true);
+    assert.ok(db.listAutoSettlementCandidates({ limit: 500 }).some((r) => r.id === id),
+      'an approved payout never re-entered the queue');
+  });
+
+  test('auto-release puts it back too, and records that nobody looked', async () => {
+    const { id } = await queued();
+    hold(id);
+    const res = db.autoReleaseHeldRedemption({ id, reason: 'review_sla_expired', heldForMs: 99 });
+    assert.equal(res.ok, true);
+    // Distinct from `approved` on purpose: an unattended queue must not be able
+    // to masquerade as a reviewed one.
+    assert.equal(res.rec.decision, 'auto_released');
+    assert.equal(res.rec.autoReleased.reviewedByHuman, false);
+    assert.equal(res.rec.reviewedBy, null);
+    assert.ok(db.listAutoSettlementCandidates({ limit: 500 }).some((r) => r.id === id));
+  });
+
+  test('auto-release cannot touch a payout that was never held', async () => {
+    const { id } = await queued();
+    assert.equal(db.autoReleaseHeldRedemption({ id }).ok, false);
+  });
+});

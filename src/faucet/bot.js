@@ -1148,16 +1148,31 @@ client.on('messageCreate', async (message) => {
 
         const id = args[0];
         if (!id) {
+          // Deadlines, not just signals. A queue that shows what is waiting but
+          // not for how long is how something sits unreviewed for a fortnight.
+          const { classifyHold, resolveReviewConfig } = await import('../quiz/reviewQueue.js');
+          const reviewConfig = resolveReviewConfig();
+          const nowMs = Date.now();
           const lines = held.slice(0, 15).map((r) => {
             const band = r.risk?.band || '?';
             const score = r.risk?.score ?? '?';
-            return `• \`${r.id}\` — <@${r.userId}> · ${r.amount} pts · **${band}** (${score}) · ${(r.risk?.signals || []).join(', ')}`;
+            const verdict = classifyHold(r, { now: nowMs, config: reviewConfig });
+            const hours = Math.floor(verdict.ageMs / 3_600_000);
+            const when = verdict.hard
+              ? '**needs a decision — will not auto-release**'
+              : verdict.dueAt
+                ? `releases in ${Math.max(0, Math.floor((verdict.dueAt - nowMs) / 3_600_000))}h`
+                : 'no hold timestamp — please look';
+            return `• \`${r.id}\` — <@${r.userId}> · ${r.amount} pts · **${band}** (${score}) · held ${hours}h · ${when}\n  ${(r.risk?.signals || []).join(', ') || 'no signals recorded'}`;
           });
           await replyInChunks(message, [
             `🔍 **${held.length} quiz payout${held.length === 1 ? '' : 's'} held for review**`,
             '',
             ...lines,
             '',
+            reviewConfig.autoReleaseEnabled
+              ? `_Soft holds auto-release after ${reviewConfig.slaHours}h — nothing sits here forever unpaid._`
+              : '_⚠️ Auto-release is DISABLED — nothing here will ever pay itself out._',
             `Inspect one: \`${PREFIX}quizreview <id>\` · Approve: \`${PREFIX}quizapprove <id>\` · Reject: \`${PREFIX}quizreject <id> <reason>\``,
           ].join('\n'));
           break;
@@ -1174,6 +1189,15 @@ client.on('messageCreate', async (message) => {
           `• Signals: ${(rec.risk?.signals || []).join(', ') || 'none recorded'}`,
           `• Rules: \`${rec.risk?.rulesVersion || '?'}\``,
           `• Held: ${rec.heldTs ? new Date(rec.heldTs).toISOString() : '?'}`,
+          ...(await (async () => {
+            const { classifyHold, resolveReviewConfig } = await import('../quiz/reviewQueue.js');
+            const v = classifyHold(rec, { config: resolveReviewConfig() });
+            return [v.hard
+              ? '• Auto-release: **no** — linked to a banned wallet, so a timer must not overrule the human who banned it.'
+              : v.dueAt
+                ? `• Auto-releases: ${new Date(v.dueAt).toISOString()} if nobody decides`
+                : '• Auto-release: cannot age this one — no hold timestamp.'];
+          })()),
           ...formatProvenanceLines(rec.firstPayoutCheck),
           '',
           '_Signals are hashed correlations, not proof. A shared household device can produce them._',
