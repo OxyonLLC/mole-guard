@@ -93,6 +93,12 @@ const schema = z.object({
   GUILD_ROLE_SYNC_BOT_TOKEN: z.string().optional(),
   MOLE_GUILD_ROLE_SYNC_BOT_TOKEN: z.string().optional(),
   UTILITY_GUILD_ROLE_SYNC_BOT_TOKEN: z.string().optional(),
+  // Site activity log (2026-08-14). A webhook is preferred — no bot
+  // permissions, cannot read the channel. Falls back to the bot token +
+  // channel id when no webhook has been created. Unset = logging is inert,
+  // never an error.
+  SITE_LOG_WEBHOOK_URL: z.string().optional(),
+  SITE_LOG_CHANNEL_ID: z.string().optional(),
   MOLE_DISCORD_BOT_TOKEN: z.string().optional(),
   UTILITY_DISCORD_BOT_TOKEN: z.string().optional(),
   VERIFIED_WALLET_ROLE_ID: z.string().optional(),

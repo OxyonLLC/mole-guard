@@ -62,6 +62,7 @@ import {
 } from "./burnEvents.js";
 import { baseUnitsToDecimalString } from "../faucet/amount.js";
 import { buildCirculatingSupply } from "./circulatingSupply.js";
+import { logSiteEvent } from "./siteLog.js";
 import { loadBurnScanCheckpoint } from "./evidence/burnCheckpoint.js";
 import { loadFaucetDistributionCheckpoint } from "./evidence/faucetDistributionCheckpoint.js";
 import { reconcileBurnRecords } from "./evidence/burnScanner.js";
@@ -2387,12 +2388,27 @@ export async function startWeb() {
     }
   });
 
+  // Merch capture is the moment money actually moves; the order above only
+  // prices a basket. Both are logged, and the capture line carries the
+  // mismatch flag so a payment that does not match what we priced is visible
+  // in the channel rather than only in a maintainer-only API.
   app.post("/api/merch/capture", simpleRateLimit({ windowMs: 60_000, max: 12 }), async (req, res) => {
     if (!paypalConfig().configured) {
       return res.status(503).json({ ok: false, error: "checkout_not_configured" });
     }
     try {
-      return res.json(await captureMerchOrder({ paypalOrderId: req.body?.orderId }));
+      // The moment money actually moves; /api/merch/order above only prices a
+      // basket. The mismatch flag is included so a payment that differs from
+      // what we priced shows up in the channel, not only in a maintainer API.
+      const captured = await captureMerchOrder({ paypalOrderId: req.body?.orderId });
+      void logSiteEvent({
+        type: "merch_capture", icon: "🛒", title: "Merch order captured (payment taken)",
+        fields: {
+          Order: captured?.orderId || captured?.id,
+          Mismatch: captured?.mismatch ? "⚠️ **payment did not match the price we set**" : undefined,
+        },
+      });
+      return res.json(captured);
     } catch (error) {
       const message = error?.message || "merch_capture_failed";
       if (message === "amount_mismatch") {
@@ -2706,6 +2722,11 @@ export async function startWeb() {
       const hit = findLinkedProfileByWallet(wallet);
       const discordUserId = hit?.discordUserId || walletProfileId(wallet);
       const profileCreated = !hit && !getProfilePrefsByUser(discordUserId);
+      void logSiteEvent({
+        type: "wallet_login", icon: "🔑", title: profileCreated ? "New wallet signed in (first time)" : "Wallet signed in",
+        discordUserId, wallet,
+        fields: { Linked: hit ? "known Discord account" : "wallet-only profile" },
+      });
       if (profileCreated) saveProfilePrefs({ discordUserId, wallet });
       const verification = hit
         ? getWalletVerificationStatus(hit.record)
@@ -2781,6 +2802,9 @@ export async function startWeb() {
    * five-attempt cap is backed by a per-IP ceiling here to stop the same code
    * being hammered across many records.
    */
+  // Hand-off start/claim are logged because they move an authenticated session
+  // between devices. The hand-off ID and pairing code are NEVER logged — they
+  // are the credential; only the fact that one was created or redeemed is.
   app.post("/api/verify/handoff/start", simpleRateLimit({ windowMs: 60_000, max: 10 }), (req, res) => {
     try {
       return res.json(startWebHandoff({ session: sessionFromRequest(req), mode: req.body?.mode }));
@@ -2918,7 +2942,11 @@ try {
   const appKey = String(appParam || "mole");
   const pushed = await pushRoleConnection(appKey, s.discordUserId);
   if (!pushed.ok) return res.status(400).json({ error: pushed.error });
-
+  void logSiteEvent({
+    type: "roles_sync", icon: "🎭", title: "Discord roles re-synced from the website",
+    discordUserId: s.discordUserId,
+    fields: { App: appKey },
+  });
   return res.json({ ok: true, ...pushed });
 });
 
@@ -4660,6 +4688,11 @@ app.post("/api/profile/update", simpleRateLimit({ windowMs: 10_000, max: 30 }), 
         }));
         return res.status(400).json({ error: result.error, code: result.code });
       }
+      void logSiteEvent({
+        type: "quiz_redeem", icon: "🎟️", title: "Quiz redemption requested (website)",
+        discordUserId: s.discordUserId,
+        fields: { Points: req.body?.amount, Record: result?.id },
+      });
       return res.json(result);
     } catch (error) {
       return res.status(500).json({ error: error?.message || "quiz_redeem_failed" });
@@ -4891,6 +4924,15 @@ app.post("/api/profile/update", simpleRateLimit({ windowMs: 10_000, max: 30 }), 
       // Same proof fields the GET poll route returns. A claim that confirms
       // fast enough to already be 'confirmed' here would otherwise be the one
       // case where the site reported success without showing the transaction.
+      void logSiteEvent({
+        type: "faucet_claim", icon: "🚰", title: "Faucet claim (website)",
+        discordUserId: s.discordUserId,
+        fields: {
+          Amount: result?.claim?.amount != null ? `**${result.claim.amount}** WinLEW` : undefined,
+          Status: result?.claim?.status || "submitted",
+          Tx: result?.claim?.signature ? `<https://solscan.io/tx/${result.claim.signature}>` : undefined,
+        },
+      });
       return res.json({
         ok: true,
         claim: {
