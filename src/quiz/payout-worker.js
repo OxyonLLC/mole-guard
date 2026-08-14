@@ -63,7 +63,7 @@ function computeRetryMs(record, missingWallet = false) {
   return Math.max(base, scaled);
 }
 
-async function sendWinlew(walletAddress, amountWinlew) {
+async function sendWinlew(walletAddress, amountWinlew, onSubmitted) {
   const conn = getConnection();
   const payoutSigner = getSigner();
   const mint = new PublicKey(config.mint);
@@ -94,6 +94,14 @@ async function sendWinlew(walletAddress, amountWinlew) {
   tx.sign(payoutSigner);
 
   const signature = await conn.sendRawTransaction(tx.serialize());
+
+  // The signature exists now, and the money may already be gone. Hand it back
+  // BEFORE confirming so the caller can persist an intent — everything after
+  // this point can crash without losing the fact that a transfer was sent.
+  if (typeof onSubmitted === 'function') {
+    await onSubmitted({ signature, lastValidBlockHeight: latest.lastValidBlockHeight });
+  }
+
   const result = await confirmSignatureByPolling(conn, {
     signature,
     lastValidBlockHeight: latest.lastValidBlockHeight,
@@ -104,6 +112,78 @@ async function sendWinlew(walletAddress, amountWinlew) {
   }
 
   return signature;
+}
+
+/** What the chain says about a signature we know we sent.
+ *  'confirmed' | 'failed' | 'unknown' — never a guess. */
+async function inspectSignature(signature, lastValidBlockHeight) {
+  const conn = getConnection();
+  const statuses = await conn.getSignatureStatuses([signature], { searchTransactionHistory: true });
+  const status = statuses?.value?.[0] ?? null;
+  if (status?.err) return { state: 'failed', err: status.err };
+  if (status && (status.confirmationStatus === 'confirmed' || status.confirmationStatus === 'finalized')) {
+    return { state: 'confirmed' };
+  }
+  if (status && status.confirmations === null && status.slot != null) return { state: 'confirmed' };
+
+  // No status. Either it never landed, or it is too old to be in history. Only
+  // an expired blockhash makes "never landed" safe to conclude.
+  if (lastValidBlockHeight != null) {
+    const height = await conn.getBlockHeight('confirmed');
+    if (height > Number(lastValidBlockHeight)) return { state: 'failed', expired: true };
+  }
+  return { state: 'unknown' };
+}
+
+/**
+ * Resolve transfers that were sent but never recorded.
+ *
+ * Runs before every scan. A record carrying an intent is NEVER re-sent until
+ * the chain has been asked what happened to the first attempt — that is the
+ * whole point. 'unknown' leaves the intent in place and skips the record, which
+ * is deliberately the stuck state: waiting is recoverable, paying twice is not.
+ */
+async function reconcilePayoutIntents() {
+  const pending = db.listPayoutIntents();
+  if (!pending.length) return { checked: 0, settled: 0, cleared: 0, unresolved: 0 };
+
+  let settled = 0, cleared = 0, unresolved = 0;
+  for (const rec of pending) {
+    const { signature, lastValidBlockHeight } = rec.payoutIntent;
+    let verdict;
+    try {
+      verdict = await inspectSignature(signature, lastValidBlockHeight);
+    } catch (error) {
+      console.warn(`[payout][reconcile] ${rec.id} could not be checked: ${error?.message || error}`);
+      unresolved += 1;
+      continue;
+    }
+
+    if (verdict.state === 'confirmed') {
+      // It DID land. Record it rather than sending a second one.
+      const amount = Number(rec.winlewDue ?? db.estimateWinlewForPoints(rec.amount));
+      const result = db.markRedemptionPaidById({
+        id: rec.id,
+        winlewSent: amount,
+        tx: signature,
+        walletAddress: rec.payoutWallet || null,
+        walletSource: rec.payoutWalletSource || null,
+        settlementMode: 'auto_worker_reconciled',
+        settlementWorker: WORKER_NAME,
+      });
+      if (result.ok) {
+        settled += 1;
+        console.log(`[payout][reconcile] ${rec.id} was already paid on-chain — recorded, not re-sent. tx=${signature}`);
+      }
+    } else if (verdict.state === 'failed') {
+      db.clearPayoutIntent({ id: rec.id, reason: verdict.expired ? 'previous attempt expired unconfirmed' : 'previous attempt failed on-chain' });
+      cleared += 1;
+    } else {
+      unresolved += 1;
+      console.warn(`[payout][reconcile] ${rec.id} still unknown (${signature}) — holding, will not re-send`);
+    }
+  }
+  return { checked: pending.length, settled, cleared, unresolved };
 }
 
 
@@ -212,7 +292,20 @@ async function settleRecord(record) {
     return;
   }
 
-  const tx = await sendWinlew(linked.address, amount);
+  // An intent that survived reconciliation is unresolved — the chain could not
+  // tell us whether the first transfer landed. Sending now is exactly the
+  // double-payment this guards against.
+  if (record.payoutIntent?.signature) {
+    console.warn(`[payout] ${record.id} has an unresolved payout intent (${record.payoutIntent.signature}); skipping rather than re-sending`);
+    return;
+  }
+
+  const tx = await sendWinlew(linked.address, amount, ({ signature, lastValidBlockHeight }) => {
+    // Persisted BEFORE confirmation, so a crash between here and
+    // markRedemptionPaidById leaves evidence instead of a silent re-send.
+    db.notePayoutIntent({ id: record.id, signature, lastValidBlockHeight });
+  });
+
   const result = db.markRedemptionPaidById({
     id: record.id,
     winlewSent: amount,
@@ -227,12 +320,23 @@ async function settleRecord(record) {
     throw new Error(result.error || 'mark_paid_failed');
   }
 
+  db.clearPayoutIntent({ id: record.id });
   console.log(`[payout] settled ${record.id} user=${record.userId} amount=${amount} tx=${tx}`);
   await postDiscordAnnouncement(formatSettlementMessage(record, linked, amount, tx));
 }
 
 async function scanOnce() {
   if (running) return;
+  // Before anything is sent, resolve what was already sent. This is the first
+  // thing a restarted worker does.
+  try {
+    const rc = await reconcilePayoutIntents();
+    if (rc.checked) {
+      console.log(`[payout][reconcile] checked=${rc.checked} settled=${rc.settled} cleared=${rc.cleared} unresolved=${rc.unresolved}`);
+    }
+  } catch (error) {
+    console.error('[payout][reconcile] failed:', error?.message || error);
+  }
   running = true;
   try {
     const candidates = db.listAutoSettlementCandidates({

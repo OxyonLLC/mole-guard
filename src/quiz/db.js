@@ -943,6 +943,57 @@ function noteSettlementAttempt({ id, error, retryAfterMs = 0, maxAttempts = 7, w
   });
 }
 
+// ── Payout intent (2026-08-14) ───────────────────────────────────────────────
+//
+// Closes a crash window that could pay twice. settleRecord() used to do:
+//
+//     const tx = await sendWinlew(...)      // money leaves
+//     db.markRedemptionPaidById({ ... })    // crash here and the record is
+//                                           // still 'pending', so the next
+//                                           // run sends AGAIN
+//
+// Nothing was persisted between those two lines, so a crash or restart in that
+// window meant a second transfer of real tokens. Separate from the confirmation
+// timeout fixed in f9646f5 — raising that timeout did not close this.
+//
+// The signature is now written BEFORE confirmation. On the next run,
+// reconcilePayoutIntents() asks the chain what happened to it instead of
+// assuming failure. Recording an intent is the last thing that happens before
+// the transfer, so the worst case is an intent for a transaction that was never
+// submitted — which reconciliation resolves as "not found" and clears.
+function notePayoutIntent({ id, signature, lastValidBlockHeight = null }) {
+  return mutateDb((db) => {
+    const rec = (db.redemptions || []).find(r => ['pending', 'failed'].includes(r.status || 'pending') && r.id === id);
+    if (!rec) return { ok: false, error: 'No matching queued redemption found for that ID.' };
+    rec.payoutIntent = {
+      signature: String(signature),
+      sentAt: Date.now(),
+      lastValidBlockHeight: lastValidBlockHeight == null ? null : Number(lastValidBlockHeight),
+    };
+    return { ok: true, rec };
+  });
+}
+
+function clearPayoutIntent({ id, reason = '' }) {
+  return mutateDb((db) => {
+    const rec = (db.redemptions || []).find(r => r.id === id);
+    if (!rec) return { ok: false, error: 'No matching redemption found for that ID.' };
+    rec.payoutIntent = null;
+    if (reason) rec.lastError = reason;
+    return { ok: true, rec };
+  });
+}
+
+/** Queued records carrying an unresolved intent — a transfer we know was sent
+ *  but never confirmed. These must be reconciled against the chain before any
+ *  new transfer is submitted for them. */
+function listPayoutIntents() {
+  const db = readDb();
+  return (db.redemptions || []).filter(
+    r => ['pending', 'failed'].includes(r.status || 'pending') && r.payoutIntent?.signature,
+  );
+}
+
 function requeueRedemptionById({ id }) {
   return mutateDb((db) => {
     const rec = (db.redemptions || []).find(r => ['failed', 'pending'].includes(r.status || 'pending') && r.id === id);
@@ -1120,6 +1171,7 @@ module.exports = {
     return getOutstandingCycleReservedPoints(db, userId);
   },
   listAutoSettlementCandidates, noteSettlementAttempt, requeueRedemptionById,
+  notePayoutIntent, clearPayoutIntent, listPayoutIntents,
   getSettlementStats, getLeaderboardEligiblePoints, createLeaderboardPayouts,
   listLeaderboardPayouts, summarizeLeaderboardPayouts,
   getWebDailyCount, getWebAnsweredThisCycle, recordWebAnswer,

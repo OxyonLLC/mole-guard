@@ -598,3 +598,70 @@ describe('closeCycle — below-floor balances carry forward instead of settling 
     assert.equal(db.getUser(dustUser).unpaidPoints, floor - 700, 'carrying forward must never change the user\'s redeemable balance');
   });
 });
+
+// ── Payout intent — a crash between sending and recording must not pay twice ──
+//
+// settleRecord() in src/quiz/payout-worker.js used to do:
+//
+//     const tx = await sendWinlew(...)      // money leaves
+//     db.markRedemptionPaidById({ ... })    // crash here -> still 'pending'
+//                                           //            -> next run re-sends
+//
+// Nothing was persisted between those two lines, so a restart in that window
+// sent a second transfer of real tokens. Distinct from the confirmation timeout
+// fixed in f9646f5 — raising that timeout did not close this window.
+//
+// Lives in THIS file rather than its own, per the rule at the top: exactly one
+// test file owns src/quiz/data/db.json's lifecycle, or the files race.
+describe('payout intent — the crash window between send and record', () => {
+  async function queued(points = 1500) {
+    const user = `__test_intent_${Date.now()}_${Math.random().toString(16).slice(2)}__`;
+    db.addPoints(user, points);
+    const res = await db.redeemPoints(user, points);
+    assert.equal(res.ok, true, JSON.stringify(res));
+    return { user, id: res.redemption.id };
+  }
+
+  test('an intent survives to be seen by a restarted worker', async () => {
+    const { id } = await queued();
+    assert.equal(db.notePayoutIntent({ id, signature: 'SigA1111111111111111111111111111111111111111', lastValidBlockHeight: 987 }).ok, true);
+
+    // listPayoutIntents() reads from disk — this is exactly what a worker sees
+    // after a restart, and it is the difference between reconciling and
+    // re-sending.
+    const found = db.listPayoutIntents().find((r) => r.id === id);
+    assert.ok(found, 'a restarted worker could not tell a transfer had already been sent');
+    assert.equal(found.payoutIntent.signature, 'SigA1111111111111111111111111111111111111111');
+    assert.equal(found.payoutIntent.lastValidBlockHeight, 987);
+    assert.ok(found.payoutIntent.sentAt > 0);
+  });
+
+  test('a record can only be settled once, whatever the intent says', async () => {
+    const { id } = await queued();
+    db.notePayoutIntent({ id, signature: 'SigB2222222222222222222222222222222222222222' });
+
+    const first = db.markRedemptionPaidById({ id, winlewSent: 1500, tx: 'SigB2222222222222222222222222222222222222222', settlementMode: 'auto_worker_reconciled' });
+    assert.equal(first.ok, true);
+
+    // The status guard is the second line of defence: once paid the record is
+    // neither pending nor failed, so no later run can pay it again.
+    const second = db.markRedemptionPaidById({ id, winlewSent: 1500, tx: 'SigC3333333333333333333333333333333333333333' });
+    assert.equal(second.ok, false, 'a paid record was settled a second time');
+  });
+
+  test('clearing an intent frees the record for a genuine retry', async () => {
+    const { id } = await queued();
+    db.notePayoutIntent({ id, signature: 'SigD4444444444444444444444444444444444444444' });
+    db.clearPayoutIntent({ id, reason: 'previous attempt expired unconfirmed' });
+    assert.ok(!db.listPayoutIntents().some((r) => r.id === id),
+      'an expired attempt must not block its record forever');
+  });
+
+  test('a settled record stops appearing as outstanding work', async () => {
+    const { id } = await queued();
+    db.notePayoutIntent({ id, signature: 'SigE5555555555555555555555555555555555555555' });
+    db.markRedemptionPaidById({ id, winlewSent: 1500, tx: 'SigE5555555555555555555555555555555555555555' });
+    assert.ok(!db.listPayoutIntents().some((r) => r.id === id),
+      'a paid record is still being offered to the reconciler');
+  });
+});
