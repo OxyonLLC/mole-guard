@@ -133,6 +133,44 @@
     .kv:last-child{border-bottom:none}
     .sectionTitle{font-size:18px;font-weight:950;margin:0 0 12px;position:relative;padding-left:13px}
     .sectionTitle::before{content:"";position:absolute;left:0;top:3px;bottom:3px;width:4px;border-radius:4px;background:linear-gradient(180deg, var(--brand), var(--brand2))}
+    /* ── Dashboard chrome (2026-08-13) ───────────────────────────────────
+       At-a-glance strip, section nav and band headings. Same tokens as the
+       rest of the page — this is the existing dashboard reorganised, not a
+       new look. */
+    .dashStrip {
+      display: grid; grid-template-columns: repeat(5, 1fr); gap: 10px; margin-top: 16px;
+    }
+    @media (max-width: 900px) { .dashStrip { grid-template-columns: repeat(2, 1fr); } }
+    @media (max-width: 430px) { .dashStrip { grid-template-columns: 1fr; } }
+    .dashMetric {
+      background: linear-gradient(180deg, rgba(255,255,255,.05), rgba(255,255,255,.02));
+      border: 1px solid #4e3624; border-radius: 16px; padding: 14px; text-align: center;
+    }
+    .dashVal {
+      font-size: clamp(17px, 2vw, 22px); font-weight: 900; color: #e7c18f; line-height: 1.25;
+      /* Never split a figure across lines — a balance that reads as two numbers
+         is worse than one that is slightly smaller. */
+      white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+    }
+    .dashLbl { font-size: 11px; opacity: .82; margin-top: 4px; text-transform: uppercase; letter-spacing: .4px; }
+    .dashLink { display: inline-block; margin-top: 7px; font-size: 12px; font-weight: 800; }
+    .dashNav {
+      display: flex; gap: 8px; overflow-x: auto; -webkit-overflow-scrolling: touch;
+      padding: 12px 2px 4px; margin-bottom: 2px;
+    }
+    .dashNav a {
+      flex: 0 0 auto; padding: 8px 14px; border-radius: 999px; border: 1px solid #4e3624;
+      background: rgba(255,255,255,.05); font-size: 13px; font-weight: 800; white-space: nowrap;
+      min-height: 40px; display: inline-flex; align-items: center;
+    }
+    .dashNav a:hover { text-decoration: none; border-color: rgba(214,168,102,.5); background: rgba(214,168,102,.12); }
+    .dashBand {
+      margin: 26px 0 2px; font-size: 15px; letter-spacing: .5px; text-transform: uppercase;
+      opacity: .9; border-bottom: 1px solid #4e3624; padding-bottom: 8px;
+    }
+    :target { scroll-margin-top: 96px; }
+    html { scroll-behavior: smooth; }
+    @media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } }
     /* Collapsible sections (2026-07-20) — native <details>/<summary> so it
        works with zero extra JS for the toggle itself (keyboard/a11y come
        free too); a tiny script at the bottom just remembers open/closed
@@ -292,6 +330,49 @@
          unchanged from where these blocks used to live — profile.js's
          document.getElementById() lookups don't care about DOM position,
          so relocating them here is purely visual, not a data-layer change. -->
+    <!-- At a glance + quick nav (2026-08-13). Signed in, this page was 14 card
+         panels and 19 collapsible sections in one column, with the things people
+         actually open — faucet cooldown, quiz cycle, PoV, unpaid rewards — mixed
+         among housekeeping like Known wallets and Public profile links. Same
+         treatment /transparency/ got: answer the questions people come here for,
+         then let them navigate. Nothing is removed and no card moved out of its
+         section; the bands are headings and anchors over the existing order. -->
+    <section class="dashStrip" id="glance" aria-label="At a glance">
+      <div class="dashMetric">
+        <div class="dashVal" id="glBalance">—</div>
+        <div class="dashLbl">Your $WinLEW</div>
+      </div>
+      <div class="dashMetric">
+        <div class="dashVal" id="glFaucet">—</div>
+        <div class="dashLbl">Faucet</div>
+        <a class="dashLink" href="/faucet/">Claim →</a>
+      </div>
+      <div class="dashMetric">
+        <div class="dashVal" id="glQuiz">—</div>
+        <div class="dashLbl">Quiz cycle points</div>
+        <a class="dashLink" href="#earning">Details ↓</a>
+      </div>
+      <div class="dashMetric">
+        <div class="dashVal" id="glPov">—</div>
+        <div class="dashLbl">Proof of Value</div>
+        <a class="dashLink" href="#earning">Weighting ↓</a>
+      </div>
+      <div class="dashMetric">
+        <div class="dashVal" id="glRewards">—</div>
+        <div class="dashLbl">Unpaid game rewards</div>
+        <a class="dashLink" href="#rewards">History ↓</a>
+      </div>
+    </section>
+
+    <nav class="dashNav" aria-label="Dashboard sections">
+      <a href="#glance">At a glance</a>
+      <a href="#you">You &amp; wallets</a>
+      <a href="#earning">Earning</a>
+      <a href="#rewards">Rewards</a>
+      <a href="#settings">Settings</a>
+    </nav>
+
+    <h2 class="dashBand" id="you">👤 You &amp; wallets</h2>
     <section class="card panel" style="margin-top:16px;" id="profileZoneCard">
       <div class="dashboardBanner">
         <img src="/images/page-headers/profile.png" alt="Profile — manage your profile, settings, and preferences" loading="lazy" />
@@ -304,7 +385,7 @@
 
       <div class="subsection ownerOnly" id="profileSettingsSection" style="margin-top:18px;">
         <details class="collapsible" id="detailsProfileSettings" open>
-          <summary class="sectionTitle">Profile settings</summary>
+          <summary class="sectionTitle" id="settings">Profile settings</summary>
           <div class="field">
             <label for="editDisplayName">Display name</label>
             <input id="editDisplayName" type="text" placeholder="How your profile should appear" />
@@ -428,6 +509,7 @@
       </div>
     </div>
 
+    <h2 class="dashBand" id="earning">⚡ Earning</h2>
     <section class="grid3 ownerOnly" style="margin-top:16px;" id="ownerFaucetSection">
       <div class="card panel">
         <details class="collapsible" id="detailsFaucetStatus" open>
@@ -509,6 +591,7 @@
          activity last, i.e. lowest on the page as asked) reads as one
          coherent "here's everything, in every shape" block instead of
          Recent activity being paired with the unrelated Milestones card. -->
+    <h2 class="dashBand" id="rewards">🎮 Rewards</h2>
     <section class="grid3" style="margin-top:16px;">
       <div class="card panel">
         <details class="collapsible" id="detailsHistory" open>

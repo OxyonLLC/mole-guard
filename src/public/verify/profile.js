@@ -1009,6 +1009,28 @@ function applyProfilePayload(payload) {
     ? `Verified ${profile.lastVerified ? fmtIso(profile.lastVerified) : "recently"} • ${wallets.knownWallets?.length || 1} known wallet${(wallets.knownWallets?.length || 1) === 1 ? "" : "s"}`
     : "Wallet not linked yet.";
 
+  // ── At-a-glance strip ────────────────────────────────────────────────
+  // A second VIEW of numbers this function already has — never a second
+  // source. Each one is also shown in full inside its own card below, and if a
+  // value is genuinely unknown it stays "—" rather than being shown as zero,
+  // which on a balance or an unpaid total would read as a fact.
+  const glance = (id, value) => { const el = $(id); if (el) el.textContent = value; };
+  glance("glBalance", holdings.balance === null || holdings.balance === undefined
+    ? "—" : `${fmt(holdings.balance)}`);
+  glance("glFaucet", faucet?.cooldownStatusOk === false
+    ? "Unknown"
+    : (faucet?.cooldownReady ? "Ready now"
+      : (faucet?.readyInMs ? `${Math.ceil(Number(faucet.readyInMs) / 60000)} min` : "—")));
+  glance("glQuiz", fmt(quiz.currentCycle?.points || 0));
+  // proofOfValue is not one of the destructured locals above — read it off the
+  // payload directly. Written as `pov?.score` first, which is a ReferenceError
+  // rather than undefined and took the whole render down.
+  const povSummary = payload?.proofOfValue || {};
+  glance("glPov", povSummary.score === null || povSummary.score === undefined
+    ? "—" : `${fmt(povSummary.score)} / 100`);
+  glance("glRewards", games.summary?.pendingPayout === null || games.summary?.pendingPayout === undefined
+    ? "—" : fmt(games.summary.pendingPayout));
+
   $("claimCount").textContent = fmt(games.summary?.totalClaims || 0);
   $("totalPayout").textContent = fmt(games.summary?.totalPayout || 0);
   if ($("pendingPayout")) $("pendingPayout").textContent = fmt(games.summary?.pendingPayout || 0);
