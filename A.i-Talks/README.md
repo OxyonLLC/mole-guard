@@ -60,6 +60,10 @@ restored is a hope.
 This needs the physical plates and the devices, so it belongs to whoever is
 holding them — not to a remote machine. It was dated for **2026-08-15**.
 
+Runbook: **`docs/cunt/CUNT-RESTORE-DRILL.md`** — exact commands, both expected
+addresses, the derivation-path trap that makes a good plate look bad, and what
+to do if one genuinely fails.
+
 ---
 
 ## House rules for these notes
