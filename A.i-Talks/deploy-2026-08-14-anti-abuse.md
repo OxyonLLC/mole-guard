@@ -104,17 +104,21 @@ twice is not.**
 
 ```bash
 QUIZ_MANUAL_REDEEM_ENABLED=false     # or just leave unset — this is the default
-QUIZ_MIN_HOLDER_BALANCE=1500         # OWNER DECISION, see below
 ```
 
 On-demand redeeming is now off by default: points accrue and are paid at cycle
 close. That is what removes the farmer's control over *timing*, which was the
 real lever — any per-wallet limit is beaten by owning another wallet.
 
-`QUIZ_MIN_HOLDER_BALANCE` **inherits `FAUCET_MIN_HOLDER_BALANCE` (1 WinLEW) when
-unset — a fraction of a cent, which stops nothing.** The owner was asked to pick
-a number; 1500 (hold at least what you claim) is the suggested value. Confirm
-with them before setting it.
+### ⚠️ Correction — do NOT set `QUIZ_MIN_HOLDER_BALANCE`
+
+An earlier version of this note suggested `QUIZ_MIN_HOLDER_BALANCE=1500`. **The
+owner has since decided against it: "any holder should be able to get it."**
+Leave it unset — it inherits the faucet's 1 WinLEW and that is intended. A
+holder minimum taxes every honest small holder to inconvenience one farmer who
+can simply buy more.
+
+What replaced it is the first-payout provenance check in §10 below.
 
 ### Then, collection only — changes nothing for users
 
@@ -211,7 +215,8 @@ and will retry next scan.
 - Did all four processes restart cleanly?
 - Any `[payout][reconcile] settled=` lines? Those are real saves — say how many.
 - After one cycle: how many payouts scored above `normal`, and what bands?
-- `QUIZ_MIN_HOLDER_BALANCE` — set, and to what?
+- `QUIZ_MIN_HOLDER_BALANCE` — confirm it is **not** set (see the correction in §4)
+- Any `[payout][provenance]` lines, if you enabled §10?
 
 **No values from `.env` in your reply** — say `set` / `not set`.
 
@@ -255,3 +260,59 @@ at once, the salt changed — suspect that before suspecting the database.
 
 Full write-up, including the privacy table and the deliberate non-signals:
 `docs/participation-trust.md`.
+
+---
+
+## 10. First-payout provenance check (added after §9)
+
+The owner's replacement for a holder minimum. **Any holder can earn**; what gets
+checked is the first time money leaves the system *to a given Discord account*.
+It answers: who funded this wallet, do they play here, do they still hold
+anything, and does this look like the same person on a second wallet or a friend?
+
+Keyed on the **account**, not the wallet — keying on the wallet would make every
+new wallet a clean slate, which is the loophole itself. Runs once per person.
+
+```bash
+QUIZ_FIRST_PAYOUT_CHECK_ENABLED=true            # shadow: logs, holds nothing
+QUIZ_FIRST_PAYOUT_ENFORCEMENT_ENABLED=false     # LEAVE FALSE until reviewed
+```
+
+Same two-switch discipline as the risk engine. Turn the first on, read a cycle
+of output, then talk to the owner about the second.
+
+In the logs:
+
+```
+[payout][provenance] <id> first payout — verdict=clear score=0 funders=1 SHADOW — settling regardless
+```
+
+**Things that look wrong and are not:**
+
+- **A funder marked `exchange/router` produces no findings.** A wallet that has
+  funded several others is infrastructure — an exchange hot wallet, a Jupiter
+  router, a pump.fun curve. Being downstream of one is how people buy tokens.
+  Without this the check would flag nearly every user.
+- **"funded by a known participant" is weighted zero.** Someone buying their
+  mate a bag is ordinary. It is recorded so a reviewer sees the relationship,
+  not because it is evidence.
+- **A degraded check clears.** An RPC outage or a truncated walk settles the
+  payout and records the reason. "We could not check" must never become "you
+  look guilty" — especially on a first payout, which lands on someone with no
+  history to argue with.
+- **There is no verdict worse than `review`.** The check cannot reject anybody.
+  A held payout keeps its points and waits for `!quizapprove` / `!quizreject`.
+
+`!quizreview <id>` now prints the funding wallets and every finding with its
+weight, so a mod can disagree with the machine rather than rubber-stamp it. The
+channel announcement deliberately does **not** name the funding wallets — that
+would tie a Discord handle to specific addresses in public.
+
+Also fixed in the same pass: `assessRisk()` in the payout worker passed
+`clusterHit: false` unconditionally, so the funding-cluster walk — the one signal
+already proven against real abuse on this project, and one quiz *redemption* has
+always consulted — was dead weight on the *settlement* path. It is now wired, and
+fails open like the faucet's own call.
+
+**Static upload for this section:** `quiz/index.html` (it tells users about the
+first-payout check before it can ever surprise them).

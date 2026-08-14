@@ -32,6 +32,8 @@ them implies the next.
 | 4 | `QUIZ_RISK_ENFORCEMENT_ENABLED` | Holds top-band payouts for review |
 | 5 | `GEOPROOF_RECEIPTS_ENABLED` | Issues replayable payout receipts |
 | 6 | `GEOPROOF_ANCHORING_ENABLED` | Publishes a commitment to the decision hash |
+| — | `QUIZ_FIRST_PAYOUT_CHECK_ENABLED` | Provenance check on a first payout |
+| — | `QUIZ_FIRST_PAYOUT_ENFORCEMENT_ENABLED` | Lets that check hold a payout |
 
 Two secrets have no default and no fallback: `PARTICIPATION_HASH_SALT` and
 `PAYOUT_RECEIPT_SALT`. **Unset means the feature does nothing, never that it runs
@@ -157,6 +159,48 @@ widen it. Commitment → private evidence, never the reverse. A public chain is
 irreversible, and an IP address or a device hash put there stays there.
 
 ---
+
+## The first payout (2026-08-14)
+
+**There is no holder minimum, deliberately.** The owner considered
+`QUIZ_MIN_HOLDER_BALANCE=1500` and rejected it: any holder should be able to
+earn. A minimum taxes every honest small holder to inconvenience one farmer who
+can just buy more of the token.
+
+What replaced it is a check on the **first payout to a Discord account** — the
+moment money first leaves the system to a person. It asks the four questions the
+owner asked for: who funded this wallet, do they play here, do they still hold
+anything, and is this the same person on a second wallet or a friend?
+
+Keyed on the **account, not the wallet**. Keying on the wallet would make every
+new wallet a clean slate, which is precisely the loophole. Runs once, then never
+again for that person.
+
+`src/mole/payoutProvenance.js` refuses three things on purpose:
+
+1. **It never rejects.** The worst verdict is `review` — held, points intact, a
+   human decides. A machine does not get the last word on whether someone is paid.
+2. **It fails open.** An unreachable chain, a truncated walk or any throw
+   produces `clear` with the reason recorded. A first payout lands on someone
+   with no history to argue with; "we could not check" must never read as "you
+   look guilty".
+3. **It does not mistake infrastructure for a person.** A wallet that has funded
+   several others is an exchange, a router or a bonding curve. Being downstream
+   of one is how people buy tokens — `INFRASTRUCTURE_FANOUT` suppresses every
+   finding from such a funder. Without it the check flags nearly everybody.
+
+What actually earns a review: funded by **this same account's** earlier payout
+(weight 100 — the 2026-08-14 pattern exactly), funded by a **banned** wallet
+(100), funded by another participant's payout (60), and a funder that emptied out
+after funding (25, a pass-through shape). Being funded by a friend who plays here
+is weighted **zero** and recorded only so a reviewer sees the relationship.
+
+`!quizreview <id>` prints the funding wallets and every finding with its weight,
+so a mod can disagree with the scoring rather than rubber-stamp a verdict. The
+channel announcement names the signals but **not** the wallets — a public post
+tying a Discord handle to specific addresses is a privacy problem regardless of
+what the person did. Users are told about the check on `/quiz/` before it can
+ever surprise them.
 
 ## Honest limits
 

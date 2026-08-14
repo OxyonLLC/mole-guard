@@ -434,6 +434,49 @@ function pickPreferredWallet(candidates) {
   );
 }
 
+/** The first-payout provenance report, for `!quizreview <id>` — the "who what
+ *  when where and why" a mod needs before deciding. This is the ONE place the
+ *  funding wallets are shown: a mod deciding someone's payout needs the
+ *  addresses, whereas the channel announcement deliberately does not name them.
+ *
+ *  Everything here is context, not proof. Being funded by a friend who plays
+ *  here is ordinary; the report says so in its own weights, and those are shown
+ *  rather than collapsed into a verdict so a human can disagree with them. */
+function formatProvenanceLines(provenance) {
+  if (!provenance) return [];
+  const lines = [
+    '',
+    `**First-payout check** — verdict \`${provenance.verdict}\` (score ${provenance.score ?? 0}), run ${provenance.checkedAt || '?'}`,
+  ];
+
+  if (provenance.degraded) {
+    // Stated first and plainly. A degraded check is not weak evidence, it is
+    // absent evidence, and it must not be read as a soft accusation.
+    lines.push(`⚠️ _Incomplete — ${provenance.reason || 'the chain could not be fully read'}. Treat as "not checked", not as a finding._`);
+  }
+
+  const funders = provenance.funders || [];
+  if (!funders.length) {
+    lines.push('• No identifiable funding wallet. Common on older wallets — not a finding.');
+  }
+  for (const f of funders) {
+    const bits = [];
+    if (f.infrastructure) bits.push('exchange/router — funds many wallets, means nothing');
+    if (f.banned) bits.push('**BANNED**');
+    if (f.paidByUs) bits.push('we have paid this wallet');
+    if (f.participant) bits.push('plays here');
+    if (f.stillHolds === true) bits.push(`still holds ${f.balance}`);
+    if (f.stillHolds === false) bits.push('holds nothing now');
+    if (f.faucetClaims) bits.push(`${f.faucetClaims} faucet claims`);
+    lines.push(`• Funder \`${f.wallet}\`${bits.length ? ` — ${bits.join(' · ')}` : ' — nothing known'}`);
+  }
+
+  for (const finding of provenance.findings || []) {
+    lines.push(`  ${finding.weight > 0 ? '⚑' : '·'} ${finding.signal} (${finding.weight}) — ${finding.note}`);
+  }
+  return lines;
+}
+
 function getLinkedWallet(discordUserId, intent = 'faucet') {
   const userId = String(discordUserId);
   const links = getWalletLinks();
@@ -1131,6 +1174,7 @@ client.on('messageCreate', async (message) => {
           `• Signals: ${(rec.risk?.signals || []).join(', ') || 'none recorded'}`,
           `• Rules: \`${rec.risk?.rulesVersion || '?'}\``,
           `• Held: ${rec.heldTs ? new Date(rec.heldTs).toISOString() : '?'}`,
+          ...formatProvenanceLines(rec.firstPayoutCheck),
           '',
           '_Signals are hashed correlations, not proof. A shared household device can produce them._',
         ].join('\n'));

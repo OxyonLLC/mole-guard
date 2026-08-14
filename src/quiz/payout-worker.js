@@ -225,6 +225,26 @@ function formatSettlementMessage(record, linked, amount, tx) {
 }
 
 
+/** Posted when a first payout is held. Says what is happening and that the
+ *  points are safe — a first payout that just goes quiet reads as the system
+ *  being broken, and the person it lands on has no history to reassure them.
+ *  Names the SIGNALS, not the funding wallets: this goes to a channel, and a
+ *  public post tying someone's Discord handle to specific addresses is a
+ *  privacy problem regardless of what they did. `!quizreview <id>` has the
+ *  addresses for whoever actually decides. */
+function formatFirstPayoutHeldMessage(record, linked, provenance) {
+  const signals = (provenance?.findings || []).filter((f) => f.weight > 0).map((f) => f.signal);
+  return [
+    '🔎 **First payout — held for review**',
+    `• User: <@${record.userId}>`,
+    `• Points: **${Number(record.amount || 0)}** — still earned, nothing lost`,
+    `• Record: \`${record.id}\``,
+    `• Why: first payout for this account, and the on-chain funding history flagged: ${signals.join(', ') || 'review'}`,
+    provenance?.degraded ? '• Note: the check was degraded — treat it as incomplete, not as evidence.' : null,
+    '• Next: `!quizreview ' + record.id + '` for the full picture, then `!quizapprove` or `!quizreject`.',
+  ].filter(Boolean).join('\n');
+}
+
 function formatMissingWalletMessage(record) {
   const points = Number(record.amount || 0);
   const estimated = Number(record.winlewDue ?? db.estimateWinlewForPoints(points));
@@ -263,7 +283,22 @@ function isKindEnabled(kind) {
  * logged loudly and the payout proceeds, because the participant earned it and
  * our inability to judge that is our problem, not theirs.
  */
-async function assessRisk(record) {
+/** Does this wallet's funding graph reach a banned wallet? Fails OPEN — an RPC
+ *  outage returns false, matching the faucet's own behaviour on the same call.
+ *  "Could not check" must not become a signal. */
+async function fundingClusterHit(walletAddress) {
+  if (!walletAddress) return false;
+  try {
+    const { findBannedLink } = await import('../faucet/walletBans.js');
+    const link = await findBannedLink(walletAddress);
+    return Boolean(link?.banned);
+  } catch (error) {
+    console.warn('[payout][risk] cluster check unavailable:', error?.message || error);
+    return false;
+  }
+}
+
+async function assessRisk(record, walletAddress = null) {
   let trust;
   try {
     trust = await import('../mole/participationTrust.js');
@@ -284,7 +319,10 @@ async function assessRisk(record) {
       // is plumbed through. Passing [] makes that signal score zero rather than
       // score wrongly — an unavailable signal must never invent a verdict.
       walletChanges: [],
-      clusterHit: false,
+      // Was false regardless of what the chain said, which made the one signal
+      // already proven against real abuse here dead weight on the payout path.
+      // Quiz redemption has always consulted this; settlement never did.
+      clusterHit: await fundingClusterHit(walletAddress),
     });
 
     const enforcing = trust.riskEnforcementEnabled();
@@ -308,6 +346,55 @@ async function assessRisk(record) {
     console.error('[payout][risk] scoring failed, settling anyway:', error?.message || error);
     return { proceed: true };
   }
+}
+
+/**
+ * The first-payout provenance check, wired.
+ *
+ * Same shape and same discipline as assessRisk(): a separate switch for running
+ * it and for acting on it, and it FAILS OPEN — anything that throws here settles
+ * the payout, because a person's first payout is the worst place in the system
+ * for a false negative on our own infrastructure.
+ */
+async function checkFirstPayout(record, walletAddress, assessment) {
+  let mod;
+  try {
+    mod = await import('../mole/payoutProvenance.js');
+  } catch (error) {
+    console.warn('[payout][provenance] module unavailable:', error?.message || error);
+    return { hold: false, provenance: null };
+  }
+
+  let provenance;
+  try {
+    provenance = await mod.runFirstPayoutCheck({ userId: record.userId, wallet: walletAddress, db });
+  } catch (error) {
+    console.error('[payout][provenance] check failed, settling anyway:', error?.message || error);
+    return { hold: false, provenance: null };
+  }
+  // null means the check is off, or this is not their first payout.
+  if (!provenance) return { hold: false, provenance: null };
+
+  const enforcing = mod.firstPayoutEnforcementEnabled();
+  const hold = enforcing && provenance.verdict === mod.VERDICTS.REVIEW;
+
+  db.noteFirstPayoutCheck({ id: record.id, provenance });
+  console.log(
+    `[payout][provenance] ${record.id} first payout — ${mod.summarizeProvenance(provenance)}` +
+    `${enforcing ? (hold ? ' HELD' : ' settling') : ' SHADOW — settling regardless'}`,
+  );
+
+  if (!hold) return { hold: false, provenance };
+
+  const reasons = (provenance.findings || []).filter((f) => f.weight > 0).map((f) => f.signal);
+  db.noteRiskAssessment({
+    id: record.id,
+    risk: assessment?.risk || null,
+    decision: 'held',
+    heldReason: `first payout: ${reasons.join(', ') || 'review'}`,
+  });
+  console.warn(`[payout] ${record.id} first payout held for review — points remain earned`);
+  return { hold: true, provenance };
 }
 
 async function settleRecord(record) {
@@ -355,9 +442,20 @@ async function settleRecord(record) {
     return;
   }
 
-  const assessment = await assessRisk(record);
+  const assessment = await assessRisk(record, linked.address);
   if (!assessment.proceed) {
     console.warn(`[payout] ${record.id} held for review — points remain earned and the record stays queued`);
+    return;
+  }
+
+  // First payout for this PERSON: look at where the wallet came from, once.
+  // The owner's decision, 2026-08-14 — no holder minimum, any holder can earn,
+  // but the payout that opens an account gets checked against public chain
+  // history. Keyed on the Discord user, because keying on the wallet would make
+  // every new wallet a clean slate, which is the loophole itself.
+  const firstPayout = await checkFirstPayout(record, linked.address, assessment);
+  if (firstPayout.hold) {
+    await postDiscordAnnouncement(formatFirstPayoutHeldMessage(record, linked, firstPayout.provenance));
     return;
   }
 

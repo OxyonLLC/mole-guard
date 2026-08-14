@@ -1044,6 +1044,34 @@ function notePayoutReceipt({ id, receipt }) {
   });
 }
 
+/** How many payouts this user has already been paid. Zero means the next one is
+ *  their first, which is the one the provenance check exists for. Counts across
+ *  every kind — on-demand, cycle and leaderboard — because "first money out of
+ *  the system to this person" is the question, not "first of this type". */
+function countPaidPayouts(userId) {
+  const db = readDb();
+  const uid = String(userId);
+  return (db.redemptions || []).filter(r => String(r.userId) === uid && r.status === 'paid').length;
+}
+
+/** Every wallet this system has ever actually paid, with who it was paid to.
+ *  A funder that appears here is not a stranger — we funded them, and a first
+ *  payout being funded by an earlier payout is the exact shape of the abuse
+ *  seen on 2026-08-14. */
+function listPaidWalletOwners() {
+  const db = readDb();
+  const out = new Map();
+  for (const r of db.redemptions || []) {
+    if (r.status !== 'paid' || !r.payoutWallet) continue;
+    const key = String(r.payoutWallet);
+    const prev = out.get(key);
+    if (!prev || Number(r.paidTs || 0) > prev.paidTs) {
+      out.set(key, { wallet: key, userId: String(r.userId), paidTs: Number(r.paidTs || 0) });
+    }
+  }
+  return [...out.values()];
+}
+
 /** Every payout that carries a receipt, for `npm run receipts:verify`.
  *  Returns the WHOLE record, not a projection — replay has to recompute the
  *  decision from the same fields the worker saw, so a trimmed copy would make
@@ -1052,6 +1080,18 @@ function listRedemptionsWithReceipts({ since = 0 } = {}) {
   const db = readDb();
   return (db.redemptions || [])
     .filter(r => r.receipt?.decisionHash && Number(r.paidTs || 0) >= Number(since));
+}
+
+/** Record the first-payout provenance report on the redemption. Stored whatever
+ *  the verdict, including a clean one — the point of a one-time check is that it
+ *  is not repeated, and a clear result is only useful if it is written down. */
+function noteFirstPayoutCheck({ id, provenance }) {
+  return mutateDb((db) => {
+    const rec = (db.redemptions || []).find(r => r.id === id);
+    if (!rec) return { ok: false, error: 'No matching redemption found for that ID.' };
+    rec.firstPayoutCheck = provenance || null;
+    return { ok: true, rec };
+  });
 }
 
 function noteRiskAssessment({ id, risk, decision = 'settle', heldReason = null }) {
@@ -1323,6 +1363,7 @@ module.exports = {
   recordParticipation, listParticipation,
   noteRiskAssessment, listHeldRedemptions, approveHeldRedemption, rejectHeldRedemption,
   listRecentPaidRedemptions, notePayoutReceipt, listRedemptionsWithReceipts,
+  countPaidPayouts, listPaidWalletOwners, noteFirstPayoutCheck,
   getSettlementStats, getLeaderboardEligiblePoints, createLeaderboardPayouts,
   listLeaderboardPayouts, summarizeLeaderboardPayouts,
   getWebDailyCount, getWebAnsweredThisCycle, recordWebAnswer,
