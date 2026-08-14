@@ -4,6 +4,73 @@ Written 2026-08-07 on the laptop (i7-13620H, 16 cores). Pull this on the GPU box
 and continue from here. Everything below was measured on this machine, not
 estimated, unless it says "est.".
 
+---
+
+# ▶ Tonight's job (added 2026-08-13) — read this before the rest
+
+**You are the GPU box. Grind `Wen…CUNT`. That is the entire scope.**
+
+Everything below this section is still accurate and was measured, not estimated.
+This section exists because the situation around the grind changed after it was
+written, and two of those changes matter to you.
+
+## 1. The $CUNT sprint is HALTED — grinding is the exception, not an opening
+
+`docs/cunt/CUNT-MAINNET-GATE.md` records **final human approval: not given**.
+Do not create a mint, deploy anything, touch an authority, or mark a gate item
+done, whatever the other `docs/cunt/` files describe. They describe a plan that
+is deliberately stopped.
+
+Grinding is allowed because it writes a keypair to a local disk and touches no
+chain. If the grind succeeds, **bank the key and stop.** Report the public
+address here. Nothing else.
+
+## 2. The "same session" rule below cannot be followed, and that is a decision
+
+The security section further down says:
+
+> Grind → create the mint → in the same session. The gap IS the vulnerability.
+
+You cannot do that, because minting is gated and the owner said on 2026-08-08
+that $CUNT is **not going live for a few months**. So the key will sit unminted
+for an unknown period. Read the rule correctly rather than ignoring it:
+
+**The gap is only exploitable if the key is derivable or leaks.** Profanity was
+drained because it seeded from 32 bits of entropy — every address it produced
+was brute-forceable, gap or no gap. A key from a from-source grinder using the
+system CSPRNG is not guessable, and a months-long gap costs nothing on its own.
+
+What the gap does mean is that **the key is a live secret for that whole period**,
+not a scratch file:
+
+- build the grinder **from source** — never a prebuilt binary from a link
+- keep it on the **Linux filesystem**, `chmod 600`. `chmod` is a no-op under
+  `/mnt/c` (9p/DrvFs reports `555` for `400`) — a key stored there is readable
+- **never** commit it, paste it, or put it in `A.i-Talks/`
+- never fund it or reuse it — it signs one transaction in its life
+
+If you are not confident the grinder's entropy source is sound, say so and stop.
+A key nobody trusts is worse than no key: `WhPApnQQ…aNCUNT` is already banked and
+nothing is blocked without `Wen…CUNT`.
+
+## 3. Benchmark before committing to a long run
+
+The ~1.5–3 day GPU estimate below is derived from core count, **not measured**.
+Time a short throwaway pattern first and check the rate against it. The
+leading-character correction is easy to get wrong in exactly the way that made
+the first laptop benchmark 21× too optimistic — the arithmetic is in the
+"Expected times" section.
+
+## 4. What to report back
+
+Add a dated file to `A.i-Talks/` with: measured keys/sec, whether the grind was
+started, and — if it finished — the **public address only**, plus confirmation
+that the pubkey was derived **from the keypair file** rather than read off the
+filename, and that the address does not already exist on-chain. Both checks are
+described below and both were done for the two already banked.
+
+---
+
 ## Goal
 
 A Solana **token mint address** for the community meme token $CUNT.
