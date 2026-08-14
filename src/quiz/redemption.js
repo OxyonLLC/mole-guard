@@ -22,6 +22,10 @@ const VALID_SOURCES = ['discord', 'web'];
 const REDEMPTION_REASONS = Object.freeze({
   NO_USER: 'no_user',
   INVALID_SOURCE: 'invalid_source',
+  // Mirrors src/faucet/eligibility.js's ELIGIBILITY_REASONS so a client can
+  // treat a quiz refusal and a faucet refusal the same way.
+  WALLET_BANNED: 'wallet_banned',
+  LINKED_TO_BANNED: 'linked_to_banned',
   INVALID_AMOUNT: 'invalid_amount',
   BELOW_MINIMUM: 'below_minimum',
   INSUFFICIENT_POINTS: 'insufficient_points',
@@ -44,6 +48,23 @@ async function fetchSplBalance(address) {
   if (!mint) throw new Error('winlew_mint_not_configured');
   const { getSplBalance } = await import('../mole/solana.js');
   return getSplBalance(address, mint);
+}
+
+// Minimum WinLEW a wallet must hold to redeem. Separate from the faucet's
+// FAUCET_MIN_HOLDER_BALANCE because the stakes differ: a faucet drip is small
+// and frequent, a redemption pays out a points balance in one go.
+//
+// Defaults to the faucet's value so behaviour does not change silently on
+// deploy. That default is 1 WinLEW, which is a fraction of a cent and is NOT a
+// meaningful barrier — set QUIZ_MIN_HOLDER_BALANCE deliberately.
+function getMinHolderBalance() {
+  const raw = process.env.QUIZ_MIN_HOLDER_BALANCE ?? process.env.FAUCET_MIN_HOLDER_BALANCE ?? 1;
+  const n = Number(raw);
+  if (!Number.isFinite(n) || n < 0) {
+    console.warn(`[quiz-redeem] invalid QUIZ_MIN_HOLDER_BALANCE=${raw}, falling back to 1`);
+    return 1;
+  }
+  return n;
 }
 
 async function redeemQuizPoints({
@@ -88,9 +109,21 @@ async function redeemQuizPoints({
     return { ok: false, error: 'Not enough points.', code: REDEMPTION_REASONS.INSUFFICIENT_POINTS };
   }
 
-  // Holder-only gate (2026-07-26) — reverted after 2 days of web-open abuse.
-  // Mirrors src/faucet/eligibility.js's existing holder check exactly: a
-  // redeemer must already hold real WinLEW. Checked BEFORE db.redeemPoints()
+  // Holder gate (2026-07-26), REBUILT 2026-08-14 after real abuse.
+  //
+  // This comment used to claim it "mirrors src/faucet/eligibility.js's existing
+  // holder check exactly". It did not, and that false claim of parity is
+  // probably why nobody re-read it. The faucet refuses below a CONFIGURABLE
+  // minimum and also consults the ban list and the funding-cluster walk. This
+  // checked `balance > 0` and nothing else.
+  //
+  // What that allowed, observed on 2026-08-14: buy a fraction of a token, pass
+  // the gate, redeem 1,500, move the payout to another wallet, repeat. The
+  // anti-abuse system built for the faucet was never wired to this path — the
+  // whole src/quiz/ tree imported none of it.
+  //
+  // Now shares the faucet's gates. Order matters: cheap local checks first, RPC
+  // last, so a banned wallet costs no network call. Checked BEFORE db.redeemPoints()
   // ever mutates the points ledger, and BEFORE the payout worker would
   // otherwise pay Solana's rent to create a token account for a wallet that
   // turns out to be ineligible anyway (a fresh zero-balance wallet has no
@@ -116,13 +149,44 @@ async function redeemQuizPoints({
       code: REDEMPTION_REASONS.HOLDER_CHECK_UNAVAILABLE,
     };
   }
-  if (!(balance > 0)) {
+  const minHold = getMinHolderBalance();
+  if (!(balance >= minHold)) {
     return {
       ok: false,
-      error: `Redemption is holder-only: your linked wallet (${linked.address}) doesn't hold any WinLEW yet.`,
+      error: minHold <= 1
+        ? `Redemption is holder-only: your linked wallet (${linked.address}) doesn't hold any WinLEW yet.`
+        : `Redemption is holder-only: your linked wallet needs at least ${minHold.toLocaleString('en-US')} WinLEW (it holds ${balance.toLocaleString('en-US')}).`,
       code: REDEMPTION_REASONS.ZERO_BALANCE,
       wallet: linked.address,
+      minHolderBalance: minHold,
+      balance,
     };
+  }
+
+  // Ban list + 2-hop funding-cluster walk, the same checks the faucet runs.
+  // Dynamic import because src/quiz is CommonJS and src/faucet/walletBans.js is
+  // ESM. Fails OPEN on an unreachable chain, exactly as the faucet does: an RPC
+  // outage refusing every honest redeemer is worse than briefly missing a
+  // linked wallet. A DIRECT ban is local state, so it still refuses.
+  try {
+    const bans = await import('../faucet/walletBans.js');
+    const link = await bans.findBannedLink(linked.address, { maxDepth: 2 });
+    if (link.banned) {
+      return {
+        ok: false,
+        // One sentence for both cases, deliberately. Saying "you are linked to
+        // a banned wallet" — let alone naming it — teaches a prober exactly
+        // which address to stop funding from. Same rule the faucet's refusals
+        // already follow. The distinct CODE below is for our logs, not the user.
+        error: 'This wallet is not eligible for redemption.',
+        code: link.path && link.path.length <= 1
+          ? REDEMPTION_REASONS.WALLET_BANNED
+          : REDEMPTION_REASONS.LINKED_TO_BANNED,
+        wallet: linked.address,
+      };
+    }
+  } catch (error) {
+    console.warn('[quiz-redeem] ban check unavailable:', error?.message || error);
   }
 
   const result = await db.redeemPoints(uid, amt, source);
