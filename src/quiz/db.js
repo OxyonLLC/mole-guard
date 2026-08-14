@@ -1033,6 +1033,27 @@ function listRecentPaidRedemptions({ since = 0 } = {}) {
     .map(r => ({ userId: r.userId, wallet: r.payoutWallet || null, paidTs: Number(r.paidTs || 0) }));
 }
 
+/** Attach a payout receipt. Separate from markRedemptionPaidById so a receipt
+ *  failure can never roll back a settled payout — the money moved either way. */
+function notePayoutReceipt({ id, receipt }) {
+  return mutateDb((db) => {
+    const rec = (db.redemptions || []).find(r => r.id === id);
+    if (!rec) return { ok: false, error: 'No matching redemption found for that ID.' };
+    rec.receipt = receipt || null;
+    return { ok: true, rec };
+  });
+}
+
+/** Every payout that carries a receipt, for `npm run receipts:verify`.
+ *  Returns the WHOLE record, not a projection — replay has to recompute the
+ *  decision from the same fields the worker saw, so a trimmed copy would make
+ *  every receipt look tampered with. */
+function listRedemptionsWithReceipts({ since = 0 } = {}) {
+  const db = readDb();
+  return (db.redemptions || [])
+    .filter(r => r.receipt?.decisionHash && Number(r.paidTs || 0) >= Number(since));
+}
+
 function noteRiskAssessment({ id, risk, decision = 'settle', heldReason = null }) {
   return mutateDb((db) => {
     const rec = (db.redemptions || []).find(r => r.id === id);
@@ -1301,7 +1322,7 @@ module.exports = {
   notePayoutIntent, clearPayoutIntent, listPayoutIntents,
   recordParticipation, listParticipation,
   noteRiskAssessment, listHeldRedemptions, approveHeldRedemption, rejectHeldRedemption,
-  listRecentPaidRedemptions,
+  listRecentPaidRedemptions, notePayoutReceipt, listRedemptionsWithReceipts,
   getSettlementStats, getLeaderboardEligiblePoints, createLeaderboardPayouts,
   listLeaderboardPayouts, summarizeLeaderboardPayouts,
   getWebDailyCount, getWebAnsweredThisCycle, recordWebAnswer,

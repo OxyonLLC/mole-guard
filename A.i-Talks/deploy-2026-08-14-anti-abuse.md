@@ -215,8 +215,43 @@ and will retry next scan.
 
 **No values from `.env` in your reply** — say `set` / `not set`.
 
-## 9. Not built
+## 9. GeoProof receipts — built, off by default
 
-GeoProof receipts (Stages 5–6 of the plan) are **not implemented**. They are a
-separate local service on `@xyo-network` 7.x, kept outside this repo so a version
-conflict cannot touch the payout path. Nothing above depends on them.
+Stages 5 and 6 landed after the section above was written. **Nothing in sections
+1–8 depends on them, and they change nothing until you set a flag.** Do the
+shadow run first; this can wait until after you report back.
+
+`@xyo-network` was deliberately **not** added to this repo. The reference
+implementation needs 7.x and runs TypeScript directly in another workspace, so a
+version conflict or a broken install would sit in the payout path. WinLEW builds
+and hashes the receipt with `node:crypto` alone; the XYO half is a separate local
+service reached over HTTP, and if it is down payouts continue unattested.
+
+```bash
+GEOPROOF_RECEIPTS_ENABLED=true
+PAYOUT_RECEIPT_SALT=$(openssl rand -hex 32)   # SECRET. required. see below
+GEOPROOF_SERVICE_URL=                          # optional, none running yet
+GEOPROOF_ANCHORING_ENABLED=false               # leave false
+```
+
+**Do not lose or rotate `PAYOUT_RECEIPT_SALT` casually.** Every receipt's
+participant and wallet references are salted with it, so rotating it invalidates
+all earlier receipts by design — same retention mechanism as
+`PARTICIPATION_HASH_SALT`. Unset means no receipts at all rather than unsalted
+ones. Back it up wherever the other secrets live.
+
+A receipt is **evidence produced alongside a payout, never a gate on one**. It is
+issued after the payout is recorded, and a failure there is logged and swallowed.
+
+To check them:
+
+```bash
+npm run receipts:verify              # exit 1 if any record no longer matches
+npm run receipts:verify -- --json    # ids and hashes only, safe to paste here
+```
+
+A mismatch means a paid record changed after the fact. If *everything* mismatches
+at once, the salt changed — suspect that before suspecting the database.
+
+Full write-up, including the privacy table and the deliberate non-signals:
+`docs/participation-trust.md`.

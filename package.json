@@ -3,7 +3,7 @@
   "version": "3.3.6",
   "private": true,
   "type": "module",
-  "description": "The Mole Guard — Linked Roles + WinLEW mainnet verification + Watchdog heartbeat",
+  "description": "The Mole Guard \u2014 Linked Roles + WinLEW mainnet verification + Watchdog heartbeat",
   "scripts": {
     "start": "node src/index.js",
     "dev": "node --watch src/index.js",
@@ -33,6 +33,7 @@
     "burn:scan": "node src/scripts/burn-scan.js",
     "faucet:scan": "node src/scripts/faucet-distribution-scan.js",
     "faucet:reconcile": "node src/scripts/faucet-reconcile.js",
+    "receipts:verify": "node src/scripts/receipts-verify.js",
     "test": "node --test test/**/*.test.cjs test/**/*.test.mjs src/faucet/test/**/*.test.mjs",
     "mobile:publish": "node src/scripts/publish-mobile-beta.mjs",
     "site:check": "node src/scripts/site-check.mjs",

@@ -390,6 +390,23 @@ async function settleRecord(record) {
   }
 
   db.clearPayoutIntent({ id: record.id });
+
+  // Receipt AFTER the payout is recorded, never before, and never blocking it.
+  // A receipt is evidence produced alongside a payout, not a gate on one.
+  //
+  // BUILT FROM result.rec, THE PERSISTED RECORD — NOT from `record`. The
+  // in-memory copy was read before assessRisk() and markRedemptionPaidById()
+  // wrote to the database, so it is missing the risk verdict and carries no
+  // paidTs. A receipt built from it would hash a decision that never existed,
+  // and `npm run receipts:verify` — which replays against what is stored —
+  // would report every payout as tampered with.
+  try {
+    const receipts = await import('../mole/payoutReceipt.js');
+    const receipt = await receipts.issuePayoutReceipt(result.rec);
+    if (receipt) db.notePayoutReceipt({ id: record.id, receipt });
+  } catch (error) {
+    console.warn('[payout][receipt] not issued:', error?.message || error);
+  }
   console.log(`[payout] settled ${record.id} user=${record.userId} amount=${amount} tx=${tx}`);
   await postDiscordAnnouncement(formatSettlementMessage(record, linked, amount, tx));
 }

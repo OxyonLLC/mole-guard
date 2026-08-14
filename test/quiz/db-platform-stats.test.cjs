@@ -665,3 +665,91 @@ describe('payout intent — the crash window between send and record', () => {
       'a paid record is still being offered to the reconciler');
   });
 });
+
+// ── Payout receipts must replay against what is STORED ────────────────────────
+//
+// The whole value of a receipt is that someone can recompute it from the
+// database and get the same hash. That breaks the moment the receipt is built
+// from anything other than the persisted record.
+//
+// It was: settleRecord() built the receipt from its in-memory `record`, spread
+// with a fresh `paidTs: Date.now()`. That copy was read BEFORE assessRisk() and
+// markRedemptionPaidById() wrote to the database, so it carried no risk verdict
+// and a timestamp a few milliseconds off the stored one. Every receipt would
+// have failed `npm run receipts:verify` — reporting tampering on payouts that
+// were perfectly honest, which is worse than having no receipts at all.
+describe('payout receipts replay against the database', () => {
+  async function paid(points = 1500) {
+    const user = `__test_receipt_${Date.now()}_${Math.random().toString(16).slice(2)}__`;
+    db.addPoints(user, points);
+    const res = await db.redeemPoints(user, points);
+    assert.equal(res.ok, true, JSON.stringify(res));
+    return { user, id: res.redemption.id };
+  }
+
+  test('a receipt issued at settlement still verifies when replayed from disk', async () => {
+    process.env.PAYOUT_RECEIPT_SALT = 'db-roundtrip-salt';
+    process.env.GEOPROOF_RECEIPTS_ENABLED = 'true';
+    delete process.env.GEOPROOF_SERVICE_URL;
+    const receipts = await import('../../src/mole/payoutReceipt.js');
+
+    const { id } = await paid();
+
+    // The worker's real order: score first, then settle.
+    db.noteRiskAssessment({
+      id,
+      risk: { band: 'elevated', score: 32, signals: ['shared_device'], rulesVersion: 'participation-trust/1.0.0' },
+      decision: 'settle',
+    });
+    const result = db.markRedemptionPaidById({
+      id, winlewSent: 1500, tx: 'SigR1111111111111111111111111111111111111111',
+      walletAddress: 'E5fMM4dki9Xj1p5RoEH97jXTWWyYUT7FUavufUnTape3',
+      settlementMode: 'auto_worker',
+    });
+    assert.equal(result.ok, true);
+
+    // Built from the PERSISTED record, which is the fix.
+    const receipt = await receipts.issuePayoutReceipt(result.rec);
+    assert.ok(receipt, 'no receipt was issued');
+    db.notePayoutReceipt({ id, receipt });
+
+    // Now replay it the way `npm run receipts:verify` does: re-read from disk.
+    const stored = db.listRedemptionsWithReceipts().find((r) => r.id === id);
+    assert.ok(stored, 'a receipted payout is invisible to receipts:verify');
+    const replay = receipts.replayPayoutDecision(stored, stored.receipt);
+    assert.equal(replay.matches, true,
+      'a receipt issued at settlement does not verify against the stored record');
+    assert.equal(replay.decision.riskBand, 'elevated',
+      'the risk verdict recorded before settlement is missing from the receipt');
+  });
+
+  test('building from the pre-settlement record is what used to break it', async () => {
+    process.env.PAYOUT_RECEIPT_SALT = 'db-roundtrip-salt';
+    process.env.GEOPROOF_RECEIPTS_ENABLED = 'true';
+    const receipts = await import('../../src/mole/payoutReceipt.js');
+
+    const { id } = await paid();
+    db.noteRiskAssessment({
+      id,
+      risk: { band: 'suspicious', score: 55, signals: ['linked_to_banned_wallet'], rulesVersion: 'participation-trust/1.0.0' },
+      decision: 'settle',
+    });
+    const result = db.markRedemptionPaidById({
+      id, winlewSent: 1500, tx: 'SigR2222222222222222222222222222222222222222',
+      walletAddress: 'E5fMM4dki9Xj1p5RoEH97jXTWWyYUT7FUavufUnTape3',
+      settlementMode: 'auto_worker',
+    });
+
+    // The old code's input: the record as it looked before scoring and
+    // settlement, with a timestamp of its own.
+    const stale = { id, kind: 'on_demand', userId: result.rec.userId, amount: 1500,
+      winlewSent: 1500, payoutWallet: 'E5fMM4dki9Xj1p5RoEH97jXTWWyYUT7FUavufUnTape3',
+      paidTs: Date.now() };
+    const staleReceipt = await receipts.issuePayoutReceipt(stale);
+
+    const replay = receipts.replayPayoutDecision(result.rec, staleReceipt);
+    assert.equal(replay.matches, false,
+      'a receipt built before the risk verdict was recorded should not verify — ' +
+      'if this passes, the receipt is not actually committing to the decision');
+  });
+});
