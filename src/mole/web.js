@@ -63,6 +63,7 @@ import {
 import { baseUnitsToDecimalString } from "../faucet/amount.js";
 import { buildCirculatingSupply } from "./circulatingSupply.js";
 import { logSiteEvent } from "./siteLog.js";
+import { collectSignals } from "./deviceSignals.js";
 import { loadBurnScanCheckpoint } from "./evidence/burnCheckpoint.js";
 import { loadFaucetDistributionCheckpoint } from "./evidence/faucetDistributionCheckpoint.js";
 import { reconcileBurnRecords } from "./evidence/burnScanner.js";
@@ -4787,6 +4788,25 @@ app.post("/api/profile/update", simpleRateLimit({ windowMs: 10_000, max: 30 }), 
       const inst = quizInstances.get(String(req.body?.instanceId || ""));
       if (!inst || inst.userId !== userId) return res.status(404).json({ error: "instance_not_found" });
       if (inst.consumed) return res.status(400).json({ error: "already_answered" });
+
+      // Stage 2 participation signals — hashed on arrival, read by nothing yet.
+      // Wrapped so a signal problem can never fail an answer: the participant
+      // earned the point either way, and telemetry is not allowed to stand
+      // between them and it.
+      try {
+        const signals = collectSignals(req, req.body?.fingerprint);
+        if (signals) {
+          quizDb.recordParticipation({
+            userId,
+            cycleId: quizDb.getCurrentCycle?.()?.id || null,
+            deviceHash: signals.deviceHash,
+            netHash: signals.netHash,
+            answerMs: Number(req.body?.answerMs) || null,
+          });
+        }
+      } catch (error) {
+        console.warn("[participation] signal capture failed:", error?.message || error);
+      }
       inst.consumed = true; // one submit per instance — no brute force
       if (quizActiveByUser.get(userId) === inst.id) quizActiveByUser.delete(userId);
 

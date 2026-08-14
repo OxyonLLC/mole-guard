@@ -961,6 +961,65 @@ function noteSettlementAttempt({ id, error, retryAfterMs = 0, maxAttempts = 7, w
 // assuming failure. Recording an intent is the last thing that happens before
 // the transfer, so the worst case is an intent for a transaction that was never
 // submitted — which reconciliation resolves as "not found" and clears.
+// ── Participation signals (Stage 2, 2026-08-14) ──────────────────────────────
+//
+// Append-only, hashed, and read by NOTHING yet. The risk engine that consumes
+// these lands in Stage 3 behind its own flag; collecting first means that when
+// enforcement is finally considered there is real history to tune it against
+// instead of guesses.
+//
+// Only hashes are stored — see src/mole/deviceSignals.js. No raw IP, no raw
+// fingerprint value, no GPS.
+const PARTICIPATION_RETENTION_MS = 90 * 24 * 60 * 60 * 1000;
+const PARTICIPATION_MAX_ROWS = 50_000;
+
+function recordParticipation({ userId, cycleId = null, deviceHash = null, netHash = null, answerMs = null }) {
+  if (!deviceHash && !netHash) return { ok: true, skipped: true };
+  return mutateDb((db) => {
+    db.participation = db.participation || [];
+    db.participation.push({
+      userId: String(userId),
+      cycleId: cycleId ? String(cycleId) : null,
+      deviceHash,
+      netHash,
+      // Bucketed, not exact. How fast someone answers is a useful automation
+      // signal; millisecond precision is a behavioural fingerprint we do not
+      // need and should not keep.
+      answerBucket: answerMs == null ? null : bucketAnswerMs(Number(answerMs)),
+      ts: Date.now(),
+    });
+
+    // Pruned on write rather than by a cron: this file is already rewritten on
+    // every mutation, so there is no cheaper moment, and it cannot silently
+    // stop running.
+    const cutoff = Date.now() - PARTICIPATION_RETENTION_MS;
+    db.participation = db.participation.filter((row) => Number(row.ts || 0) >= cutoff);
+    if (db.participation.length > PARTICIPATION_MAX_ROWS) {
+      db.participation = db.participation.slice(-PARTICIPATION_MAX_ROWS);
+    }
+    return { ok: true };
+  });
+}
+
+/** Coarse buckets — enough to spot "answered in 300ms every time", not enough
+ *  to profile a person's reaction time. */
+function bucketAnswerMs(ms) {
+  if (!Number.isFinite(ms) || ms < 0) return null;
+  if (ms < 1000) return 'under_1s';
+  if (ms < 3000) return '1_3s';
+  if (ms < 10000) return '3_10s';
+  if (ms < 30000) return '10_30s';
+  return 'over_30s';
+}
+
+function listParticipation({ userId = null, since = null } = {}) {
+  const db = readDb();
+  const cutoff = since ? Number(since) : 0;
+  return (db.participation || []).filter(
+    (row) => (!userId || row.userId === String(userId)) && Number(row.ts || 0) >= cutoff,
+  );
+}
+
 function notePayoutIntent({ id, signature, lastValidBlockHeight = null }) {
   return mutateDb((db) => {
     const rec = (db.redemptions || []).find(r => ['pending', 'failed'].includes(r.status || 'pending') && r.id === id);
@@ -1172,6 +1231,7 @@ module.exports = {
   },
   listAutoSettlementCandidates, noteSettlementAttempt, requeueRedemptionById,
   notePayoutIntent, clearPayoutIntent, listPayoutIntents,
+  recordParticipation, listParticipation,
   getSettlementStats, getLeaderboardEligiblePoints, createLeaderboardPayouts,
   listLeaderboardPayouts, summarizeLeaderboardPayouts,
   getWebDailyCount, getWebAnsweredThisCycle, recordWebAnswer,

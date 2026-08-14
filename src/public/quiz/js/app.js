@@ -10,6 +10,35 @@
 // localStorage session key.
 const { getAuth, hubApiFetch, setConnectedUi, walletLogin: sharedWalletLogin, getCachedWallet } = window.WinLEWAuth;
 
+
+// Participation fingerprint (Stage 2, 2026-08-14).
+//
+// Sent with each answer and hashed SERVER-SIDE immediately — the raw values
+// below are never stored, and no location permission is requested. It exists so
+// "one device, many wallets" can be counted; a new wallet used to reset every
+// limit we had.
+//
+// Deliberately only fields the browser already exposes to any page. No canvas
+// or audio fingerprinting: those are more identifying than we need and would be
+// harder to justify to the person being measured.
+function participationFingerprint() {
+  try {
+    return {
+      userAgent: navigator.userAgent || '',
+      platform: navigator.platform || '',
+      language: navigator.language || '',
+      timezone: Intl.DateTimeFormat().resolvedOptions().timeZone || '',
+      screen: `${screen.width}x${screen.height}x${screen.colorDepth}`,
+      memory: navigator.deviceMemory || '',
+      cores: navigator.hardwareConcurrency || '',
+    };
+  } catch {
+    // Any failure just means no signal for this answer. It must never stop
+    // someone answering.
+    return null;
+  }
+}
+
 const fmtInt = (n) => Number(n || 0).toLocaleString('en-US');
 const fmtLew = (n) => Number(n || 0).toLocaleString('en-US', { maximumFractionDigits: 2 });
 const myRanks = { cycle: null, alltime: null };
@@ -236,7 +265,7 @@ function walletLogin(triggerBtn) {
 }
 
 // ── Web-play (per-user on-demand quiz) ───────────────────────────────────────
-const play = { instanceId: null, expiresAt: 0, timer: null, capPerDay: 20, currentLevel: null, currentSponsor: null };
+const play = { instanceId: null, expiresAt: 0, timer: null, capPerDay: 20, currentLevel: null, currentSponsor: null, askedAt: 0 };
 // sponsor-xyo/sponsor-winlew added 2026-07-18 alongside the sponsor tile
 // split — their own data-tier-stat elements exist in index.html now, so
 // renderTierGrid() (below) picks them up automatically via this map's keys.
@@ -322,6 +351,9 @@ async function startQuestion(level, sponsor) {
       return;
     }
     play.instanceId = data.instanceId;
+    // When the question reached the player — the other half of answerMs, which
+    // the server buckets rather than storing precisely.
+    play.askedAt = Date.now();
     play.expiresAt = data.expiresAt;
     play.currentLevel = data.level || requestedLevel;
     play.currentSponsor = data.sponsorKey || requestedSponsor || null;
@@ -355,7 +387,11 @@ async function submitAnswer(choice) {
   try {
     const res = await hubApiFetch('/api/quiz/play/answer', {
       method: 'POST', headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ session: getAuth().session, instanceId, choice }),
+      body: JSON.stringify({
+        session: getAuth().session, instanceId, choice,
+        fingerprint: participationFingerprint(),
+        answerMs: play.askedAt ? Date.now() - play.askedAt : null,
+      }),
     });
     data = await res.json();
   } catch (e) { console.warn('[quiz] answer failed:', e); }
