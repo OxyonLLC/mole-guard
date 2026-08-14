@@ -2,12 +2,18 @@ require('dotenv').config({ path: require('path').join(__dirname, '.env') });
 
 const fs = require('fs');
 const path = require('path');
-const { Connection, PublicKey, Keypair } = require('@solana/web3.js');
-const { getMint, getOrCreateAssociatedTokenAccount, transfer } = require('@solana/spl-token');
+const { Connection, PublicKey, Keypair, Transaction } = require('@solana/web3.js');
+const {
+  getMint,
+  getAssociatedTokenAddress,
+  createAssociatedTokenAccountInstruction,
+  createTransferInstruction,
+} = require('@solana/spl-token');
 const db = require('./db');
 const { getLinkedWallet } = require('./wallets');
 const { resolvePayoutConfig, payoutModeLabel } = require('./payout-config');
 const { initQuizStorage } = require('./storage');
+const { confirmSignatureByPolling } = require('../shared/solanaConfirm.cjs');
 
 const config = resolvePayoutConfig();
 const WORKER_NAME = 'quiz-payout-worker';
@@ -65,28 +71,37 @@ async function sendWinlew(walletAddress, amountWinlew) {
   const decimals = await getDecimals();
   const rawAmount = BigInt(Math.round(Number(amountWinlew) * (10 ** decimals)));
 
-  const fromAta = await getOrCreateAssociatedTokenAccount(
-    conn,
-    payoutSigner,
-    mint,
-    payoutSigner.publicKey,
-  );
+  const fromAta = await getAssociatedTokenAddress(mint, payoutSigner.publicKey);
+  if (!(await conn.getAccountInfo(fromAta, 'confirmed'))) {
+    throw new Error(`source_ata_missing:${fromAta.toBase58()}`);
+  }
 
-  const toAta = await getOrCreateAssociatedTokenAccount(
-    conn,
-    payoutSigner,
-    mint,
-    recipient,
-  );
-
-  const signature = await transfer(
-    conn,
-    payoutSigner,
-    fromAta.address,
-    toAta.address,
+  const toAta = await getAssociatedTokenAddress(mint, recipient);
+  const tx = new Transaction();
+  if (!(await conn.getAccountInfo(toAta, 'confirmed'))) {
+    tx.add(createAssociatedTokenAccountInstruction(payoutSigner.publicKey, toAta, recipient, mint));
+  }
+  tx.add(createTransferInstruction(
+    fromAta,
+    toAta,
     payoutSigner.publicKey,
     rawAmount,
-  );
+  ));
+
+  const latest = await conn.getLatestBlockhash('confirmed');
+  tx.recentBlockhash = latest.blockhash;
+  tx.feePayer = payoutSigner.publicKey;
+  tx.sign(payoutSigner);
+
+  const signature = await conn.sendRawTransaction(tx.serialize());
+  const result = await confirmSignatureByPolling(conn, {
+    signature,
+    lastValidBlockHeight: latest.lastValidBlockHeight,
+    commitment: 'confirmed',
+  });
+  if (result?.value?.err) {
+    throw new Error(`payout confirmed with on-chain error: ${JSON.stringify(result.value.err)}`);
+  }
 
   return signature;
 }

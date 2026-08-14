@@ -2748,6 +2748,12 @@ export async function startWeb() {
       const { handoffId, session, wallet } = req.body || {};
       return res.json(depositNativeHandoff({ handoffId, session, wallet }));
     } catch (error) {
+      console.warn("[native-handoff] deposit rejected", JSON.stringify({
+        error: error?.message || "handoff_deposit_failed",
+        handoffId: String(req.body?.handoffId || "").slice(0, 12),
+        hasSession: !!req.body?.session,
+        wallet: String(req.body?.wallet || "").trim() || null,
+      }));
       return res.status(400).json({ error: error?.message || "handoff_deposit_failed" });
     }
   });
@@ -4645,7 +4651,15 @@ app.post("/api/profile/update", simpleRateLimit({ windowMs: 10_000, max: 30 }), 
       // frontend distinguish "you need to buy WinLEW" from every other
       // rejection reason, instead of string-matching the human-readable
       // `error` text.
-      if (!result.ok) return res.status(400).json({ error: result.error, code: result.code });
+      if (!result.ok) {
+        console.warn("[quiz-web] redeem rejected", JSON.stringify({
+          userId: s.discordUserId,
+          amount: req.body?.amount ?? null,
+          code: result.code || null,
+          error: result.error || "quiz_redeem_rejected",
+        }));
+        return res.status(400).json({ error: result.error, code: result.code });
+      }
       return res.json(result);
     } catch (error) {
       return res.status(500).json({ error: error?.message || "quiz_redeem_failed" });

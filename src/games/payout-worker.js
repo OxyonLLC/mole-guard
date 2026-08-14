@@ -21,12 +21,11 @@ import {
   Keypair,
   PublicKey,
   Transaction,
-  sendAndConfirmTransaction,
 } from "@solana/web3.js";
 import {
   getMint,
   getAssociatedTokenAddress,
-  getOrCreateAssociatedTokenAccount,
+  createAssociatedTokenAccountInstruction,
   createTransferInstruction,
 } from "@solana/spl-token";
 
@@ -35,6 +34,9 @@ import { getLinkedWalletRecord } from "../mole/walletLink.js";
 import { refreshManagedFile } from "../mole/storage.js";
 import { initMoleStorage } from "../mole/storage.js";
 import { buildPayoutPlan, chunkBundles } from "./payoutPlanner.js";
+import solanaConfirmPkg from "../shared/solanaConfirm.cjs";
+
+const { confirmSignatureByPolling } = solanaConfirmPkg;
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -130,21 +132,41 @@ async function sendBundle(entries, decimals, batchId) {
   const signer = getSigner();
   const mint = new PublicKey(config.mint);
   const sourceAta = await getAssociatedTokenAddress(mint, signer.publicKey);
+  if (!(await conn.getAccountInfo(sourceAta, "confirmed"))) {
+    throw new Error(`source_ata_missing:${sourceAta.toBase58()}`);
+  }
 
   const tx = new Transaction();
   for (const e of entries) {
-    // Ensure the recipient ATA exists (idempotent; only sends if missing).
-    const destAcc = await getOrCreateAssociatedTokenAccount(conn, signer, mint, new PublicKey(e.wallet));
+    const wallet = new PublicKey(e.wallet);
+    const destAta = await getAssociatedTokenAddress(mint, wallet);
+    if (!(await conn.getAccountInfo(destAta, "confirmed"))) {
+      tx.add(createAssociatedTokenAccountInstruction(signer.publicKey, destAta, wallet, mint));
+    }
     tx.add(
       createTransferInstruction(
         sourceAta,
-        destAcc.address,
+        destAta,
         signer.publicKey,
         toBaseUnits(e.amount, decimals),
       ),
     );
   }
-  const sig = await sendAndConfirmTransaction(conn, tx, [signer], { commitment: "confirmed" });
+
+  const latest = await conn.getLatestBlockhash("confirmed");
+  tx.recentBlockhash = latest.blockhash;
+  tx.feePayer = signer.publicKey;
+  tx.sign(signer);
+
+  const sig = await conn.sendRawTransaction(tx.serialize());
+  const result = await confirmSignatureByPolling(conn, {
+    signature: sig,
+    lastValidBlockHeight: latest.lastValidBlockHeight,
+    commitment: "confirmed",
+  });
+  if (result?.value?.err) {
+    throw new Error(`bundle confirmed with on-chain error: ${JSON.stringify(result.value.err)}`);
+  }
   return sig;
 }
 

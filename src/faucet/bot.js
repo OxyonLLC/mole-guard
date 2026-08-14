@@ -22,7 +22,7 @@ import { fetchPumpFunPrice, POOL_ID as PUMPFUN_POOL_ID } from './pumpfun.js';
 import { fetchRaydiumPrice, POOL_ID as RAYDIUM_POOL_ID } from './raydium.js';
 import { fetchSolScanPrice, POOL_ID as SOLSCAN_POOL_ID } from './solscan.js';
 import { fetchBestPrice } from './priceTracker.js';
-import { Connection, PublicKey, Keypair } from '@solana/web3.js';
+import { Connection, PublicKey, Keypair, Transaction } from '@solana/web3.js';
 import { buildHelpOverview, buildCommandsCatalog, buildModHelp, buildNavigationMessage, buildWebsiteLinks } from '../shared/command-inventory.js';
 import { initFaucetStorage, loadManagedJson, writeManagedJson } from './storage.js';
 import { claimFaucet } from './service.js';
@@ -32,6 +32,9 @@ import { banWallet, unbanWallet, listBans, describeCluster } from './walletBans.
 import { findCoTimingPairs, formatGap } from './coTiming.js';
 import { assertSingleInstance } from '../shared/singleInstance.js';
 import { getFaucetConfig } from './config.js';
+import solanaConfirmPkg from '../shared/solanaConfirm.cjs';
+
+const { confirmSignatureByPolling } = solanaConfirmPkg;
 
 process.on('unhandledRejection', (err) => {
   console.error('Unhandled promise rejection:', err);
@@ -1129,26 +1132,34 @@ client.on('messageCreate', async (message) => {
         }
         lastUsed.set(cooldownKey, now + COOLDOWN_MS);
         try {
-          const fromAta = await splTokenPkg.getOrCreateAssociatedTokenAccount(
-            connection,
-            BOT_KEYPAIR,
-            TOKEN_MINT,
-            BOT_KEYPAIR.publicKey,
-          );
-          const toAta = await splTokenPkg.getOrCreateAssociatedTokenAccount(
-            connection,
-            BOT_KEYPAIR,
-            TOKEN_MINT,
-            recipient,
-          );
-          const sig = await splTokenPkg.transfer(
-            connection,
-            BOT_KEYPAIR,
-            fromAta.address,
-            toAta.address,
+          const fromAta = await splTokenPkg.getAssociatedTokenAddress(TOKEN_MINT, BOT_KEYPAIR.publicKey);
+          if (!(await connection.getAccountInfo(fromAta, 'confirmed'))) {
+            throw new Error(`source_ata_missing:${fromAta.toBase58()}`);
+          }
+          const toAta = await splTokenPkg.getAssociatedTokenAddress(TOKEN_MINT, recipient);
+          const tx = new Transaction();
+          if (!(await connection.getAccountInfo(toAta, 'confirmed'))) {
+            tx.add(splTokenPkg.createAssociatedTokenAccountInstruction(BOT_KEYPAIR.publicKey, toAta, recipient, TOKEN_MINT));
+          }
+          tx.add(splTokenPkg.createTransferInstruction(
+            fromAta,
+            toAta,
             BOT_KEYPAIR.publicKey,
             DRIP_AMOUNT * 1e6,
-          );
+          ));
+          const latest = await connection.getLatestBlockhash('confirmed');
+          tx.recentBlockhash = latest.blockhash;
+          tx.feePayer = BOT_KEYPAIR.publicKey;
+          tx.sign(BOT_KEYPAIR);
+          const sig = await connection.sendRawTransaction(tx.serialize());
+          const result = await confirmSignatureByPolling(connection, {
+            signature: sig,
+            lastValidBlockHeight: latest.lastValidBlockHeight,
+            commitment: 'confirmed',
+          });
+          if (result?.value?.err) {
+            throw new Error(`transaction confirmed with on-chain error: ${JSON.stringify(result.value.err)}`);
+          }
           await message.reply(
             `✅ Sent ${DRIP_AMOUNT} ${EFFECTIVE_TOKEN_SYMBOL}! Tx: <https://solscan.io/tx/${sig}>\n_If you don't see the transaction on Solscan right away, please wait a minute and check again!_`,
           );
