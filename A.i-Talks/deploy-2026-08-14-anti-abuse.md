@@ -1,0 +1,222 @@
+# Deploy — 2026-08-14 · anti-abuse, payout safety, site logging
+
+**For the assistant on the serving PC.** All committed and pushed to `main`
+(`47d9093..b5a2408`). Read this before restarting anything.
+
+**What happened.** On 2026-08-14 a participant bought a fraction of a token,
+redeemed 1,500 WinLEW three times in four hours, moved each payout to another
+wallet, and repeated. Two separate problems were found and fixed. One of them
+could have paid people twice.
+
+Four jobs. Order matters for the third.
+
+1. Pull, then **upload 5 static files**
+2. **Restart the backend and all three workers** — most of this is server-side
+3. **Set env vars in the order below** — not all at once
+4. Report back what the shadow run shows
+
+---
+
+## ⚠️ Before you pull
+
+Same rule as always: `src/faucet/airdrops.json` and `registrations.json` are
+written at runtime by `!register` **and** tracked in git.
+
+**This range does not touch them** — verified, the only `src/faucet/` change in
+`47d9093..b5a2408` is `bot.js`. A plain `git pull` is safe. `git reset --hard`,
+`git checkout .` and `git stash` still discard runtime writes regardless of what
+changed upstream.
+
+---
+
+## 1. Static upload (5 files)
+
+```
+quiz/js/app.js            transparency/index.html
+verify/profile.html       transparency/js/app.js
+verify/profile.js
+```
+
+`quiz/js/app.js` is the only one that matters for anti-abuse — it sends the
+device fingerprint. The others are the Transparency dashboard rework and the
+profile fixes.
+
+## 2. Restart everything server-side
+
+Twelve server files changed. Nothing below reaches production until the process
+that loads it restarts.
+
+| Restart | Why |
+|---|---|
+| Node backend | quiz redemption gates, site logging, signal capture |
+| **quiz payout worker** | the double-pay fix — most important |
+| **games payout worker** | same confirmation module |
+| faucet bot | `!quizreview` / `!quizapprove` / `!quizreject` |
+
+---
+
+## 3. A correction to `3ef3ff8`, and why it mattered
+
+Your commit "Avoid websocket-based Solana confirmations" was **right in
+substance** — websocket confirmations do fail on some RPC providers and polling
+is the correct answer. One number in it was not safe.
+
+`confirmSignatureByPolling` had a **30-second** wall-clock timeout. A Solana
+blockhash lives ~60–90 seconds, so that fired at roughly the *halfway point of
+every blockhash*, while the transaction was still perfectly landable. Both payout
+workers retry on a throw — `src/games/payout-worker.js` says so in a comment:
+*"Leave these rows unpaid — they retry on the next nightly run."*
+
+So a transaction confirming a few seconds after the timeout, followed by a retry,
+**sent the tokens twice**. Not an edge case: the normal outcome of a congested
+minute. That risk did not exist before, because `spl-token`'s `transfer()` gave
+up on blockhash expiry, and expiry means the transaction can never land — so
+retrying was safe.
+
+Fixed in `f9646f5`: timeout raised to **120s**, so blockhash expiry is the
+terminating condition again and the timeout is only a backstop against a wedged
+RPC. A timeout now throws `SignatureUnconfirmedError` carrying the signature and
+saying "may yet land — do not re-send". A test fails if the timeout is ever set
+to 90s or below.
+
+**A second, deeper hole was found in the same area** (`86b5563`), unrelated to
+your change and present long before it:
+
+```js
+const tx = await sendWinlew(...)      // money leaves
+db.markRedemptionPaidById({ ... })    // crash here -> still 'pending' -> re-sends
+```
+
+Nothing was persisted between those two lines. A crash or restart in that window
+meant a second transfer. The signature is now written as a `payoutIntent`
+*before* confirmation, and `reconcilePayoutIntents()` runs at the top of every
+scan — a restarted worker asks the chain what happened before sending anything.
+`unknown` leaves the record stuck on purpose: **waiting is recoverable, paying
+twice is not.**
+
+**This is why the worker restart matters more than the upload.**
+
+---
+
+## 4. Env vars — set these in stages, not all at once
+
+### Now, safe immediately
+
+```bash
+QUIZ_MANUAL_REDEEM_ENABLED=false     # or just leave unset — this is the default
+QUIZ_MIN_HOLDER_BALANCE=1500         # OWNER DECISION, see below
+```
+
+On-demand redeeming is now off by default: points accrue and are paid at cycle
+close. That is what removes the farmer's control over *timing*, which was the
+real lever — any per-wallet limit is beaten by owning another wallet.
+
+`QUIZ_MIN_HOLDER_BALANCE` **inherits `FAUCET_MIN_HOLDER_BALANCE` (1 WinLEW) when
+unset — a fraction of a cent, which stops nothing.** The owner was asked to pick
+a number; 1500 (hold at least what you claim) is the suggested value. Confirm
+with them before setting it.
+
+### Then, collection only — changes nothing for users
+
+```bash
+PARTICIPATION_SIGNALS_ENABLED=true
+PARTICIPATION_HASH_SALT=$(openssl rand -hex 32)
+```
+
+**Both are required.** An unset salt means *no* hashing rather than weak hashing —
+a /24 is trivially reversed unsalted, so the correct failure is to collect
+nothing. Treat the salt as a secret; rotating it deliberately breaks correlation
+with older records, which is the retention mechanism alongside a 90-day prune.
+
+### Then, shadow mode — scores, holds nothing
+
+```bash
+QUIZ_RISK_ENGINE_ENABLED=true
+```
+
+### NOT YET
+
+```bash
+QUIZ_RISK_ENFORCEMENT_ENABLED=false   # leave false until the owner reviews shadow output
+```
+
+### Optional, separate feature
+
+```bash
+SITE_LOG_WEBHOOK_URL=      # create a webhook in 1350969543480180817
+```
+
+Posts website activity — faucet claims, redemptions, wallet sign-ins, merch
+captures, role syncs — to Discord. The owner's reasoning: Discord has eyes on it,
+the website has nobody watching. Unset means inert, never an error. Note that
+channel is already `WATCHDOG_ALERT_CHANNEL_ID`.
+
+---
+
+## 5. What to look for after the shadow run
+
+In the worker logs:
+
+```
+[payout][risk] <id> band=elevated score=32 signals=shared_device SHADOW — settling regardless
+```
+
+`SHADOW — settling regardless` means the engine scored it and **paid it anyway**.
+That is correct in shadow mode. Collect a full cycle of these before anyone
+considers enforcement.
+
+Also watch for:
+
+```
+[payout][reconcile] checked=N settled=N cleared=N unresolved=N
+```
+
+`settled` here means a transfer had already landed and was recorded instead of
+being sent again — **each one is a double-payment that did not happen.**
+`unresolved` means the chain could not say; those records are held deliberately
+and will retry next scan.
+
+---
+
+## 6. Things that look wrong and are not
+
+- **A household scores `shared_network_only`.** Same network is worth **2 points**
+  out of 100 and can never move a band on its own. Families, flatmates and CGNAT
+  carriers share a /24. Do not "strengthen" this.
+- **`no_signal` scores clean.** Discord-only players and people who block
+  everything produce no signals. This must never become "you didn't let us
+  fingerprint you, so you're a suspect."
+- **A held payout stays `pending`, not `failed`.** Held is a pause; points stay
+  earned. `failed` would stop retries and read as an error.
+- **The wallet-swap signal always scores 0.** Its input lives in Mole Guard's
+  store, not the quiz DB, so it is passed `[]` on purpose — an unavailable signal
+  must not invent a verdict. Not a bug; not yet plumbed.
+- **Quiz redemption refuses with "not eligible" for both a direct ban and a
+  linked one.** Identical wording is deliberate: distinguishing them tells a
+  prober which wallet to stop funding from.
+
+## 7. Commands the owner now has
+
+```
+!quizreview             list payouts held for review
+!quizreview <id>        the evidence behind one
+!quizapprove <id>       back into the settlement queue
+!quizreject <id> <why>  the only action that removes a payout — reason required
+!faucetcluster <wallet> funding cluster (now also blocks quiz redemption)
+!faucetban <wallet> --review
+```
+
+## 8. Report back here
+
+- Did all four processes restart cleanly?
+- Any `[payout][reconcile] settled=` lines? Those are real saves — say how many.
+- After one cycle: how many payouts scored above `normal`, and what bands?
+- `QUIZ_MIN_HOLDER_BALANCE` — set, and to what?
+
+**No values from `.env` in your reply** — say `set` / `not set`.
+
+## 9. Not built
+
+GeoProof receipts (Stages 5–6 of the plan) are **not implemented**. They are a
+separate local service on `@xyo-network` 7.x, kept outside this repo so a version
+conflict cannot touch the payout path. Nothing above depends on them.

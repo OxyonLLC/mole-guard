@@ -10,7 +10,8 @@ machines end up doing the same irreversible thing twice.
 
 | You are | Your file | Job |
 |---|---|---|
-| **Serving PC** — runs the Node backend, the bots, the ngrok tunnel | `deploy-2026-08-13.md` | Pull, upload static files, restart backend + faucet bot, check one `.env` key |
+| **Serving PC** — runs the Node backend, the bots, the ngrok tunnel | **`deploy-2026-08-14-anti-abuse.md`** | **Latest.** Anti-abuse + payout-safety deploy: 5 static files, restart backend + 3 workers, staged env vars |
+| **Serving PC**, previous deploy | `deploy-2026-08-13.md` | Transparency/roadmap/session work — do this first if not already done |
 | **Serving PC**, `.env` questions specifically | `proxy-secret-2026-08-12.md` | `WEB_PROXY_SHARED_SECRET` — check, and set if missing |
 | **Any machine**, comparing env files | `env-template.env` | Every documented key, blank. Names only, never values |
 | **GPU box (3rd PC)** — CUDA card, grinding vanity addresses | `vanity-grind-handoff.md` | Grind `Wen…CUNT`. **Grinding only** — see the halt below |
@@ -38,6 +39,13 @@ keypair on a local disk and touches no chain. That is the whole of tonight's job
 on the GPU box.
 
 ---
+
+## ⚠️ If you restart a payout worker, read `deploy-2026-08-14-anti-abuse.md` §3
+
+Two separate double-payment bugs were found and fixed on 2026-08-14 — one of
+them introduced by a 30-second confirmation timeout, the other a crash window
+that had been there far longer. Both live in the payout workers. Restarting
+those processes is the point of that deploy, not the static upload.
 
 ## Two things currently in flight
 
