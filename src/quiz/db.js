@@ -1020,6 +1020,74 @@ function listParticipation({ userId = null, since = null } = {}) {
   );
 }
 
+// ── Risk decisions on payouts (Stage 3/4, 2026-08-14) ────────────────────────
+//
+// A held payout is NOT a rejected one. Points stay earned, the record stays
+// queued, and a human decides. The owner's rule: valid points are never
+// silently confiscated.
+/** Paid redemptions across all users, for the wallet-swap-after-payout signal. */
+function listRecentPaidRedemptions({ since = 0 } = {}) {
+  const db = readDb();
+  return (db.redemptions || [])
+    .filter(r => r.status === 'paid' && Number(r.paidTs || 0) >= Number(since))
+    .map(r => ({ userId: r.userId, wallet: r.payoutWallet || null, paidTs: Number(r.paidTs || 0) }));
+}
+
+function noteRiskAssessment({ id, risk, decision = 'settle', heldReason = null }) {
+  return mutateDb((db) => {
+    const rec = (db.redemptions || []).find(r => r.id === id);
+    if (!rec) return { ok: false, error: 'No matching redemption found for that ID.' };
+    rec.risk = risk || null;
+    rec.decision = decision;
+    if (decision === 'held') {
+      rec.heldReason = heldReason || 'risk_review';
+      rec.heldTs = Date.now();
+      // Deliberately NOT 'failed' — failed records stop being retried and read
+      // as an error. This is a pause with a human at the end of it.
+      rec.status = 'pending';
+      // Parked until a decision; without this the worker keeps re-evaluating
+      // and re-logging the same record every scan.
+      rec.nextAttemptTs = null;
+    }
+    return { ok: true, rec };
+  });
+}
+
+function listHeldRedemptions() {
+  const db = readDb();
+  return (db.redemptions || []).filter(r => r.decision === 'held' && (r.status || 'pending') === 'pending');
+}
+
+/** Approve a held payout — it re-enters the normal settlement queue. */
+function approveHeldRedemption({ id, byDiscordUserId = null }) {
+  return mutateDb((db) => {
+    const rec = (db.redemptions || []).find(r => r.id === id && r.decision === 'held');
+    if (!rec) return { ok: false, error: 'No held redemption found for that ID.' };
+    rec.decision = 'approved';
+    rec.heldReason = null;
+    rec.reviewedBy = byDiscordUserId;
+    rec.reviewedTs = Date.now();
+    rec.nextAttemptTs = Date.now();
+    return { ok: true, rec };
+  });
+}
+
+/** Reject a held payout. The ONLY path that removes a payout, and it requires a
+ *  human and a reason — never the automatic outcome of a score. */
+function rejectHeldRedemption({ id, byDiscordUserId = null, reason = '' }) {
+  return mutateDb((db) => {
+    const rec = (db.redemptions || []).find(r => r.id === id && r.decision === 'held');
+    if (!rec) return { ok: false, error: 'No held redemption found for that ID.' };
+    rec.decision = 'rejected';
+    rec.status = 'rejected';
+    rec.rejectedTs = Date.now();
+    rec.reviewedBy = byDiscordUserId;
+    rec.reviewedTs = Date.now();
+    rec.lastError = reason || 'rejected_after_review';
+    return { ok: true, rec };
+  });
+}
+
 function notePayoutIntent({ id, signature, lastValidBlockHeight = null }) {
   return mutateDb((db) => {
     const rec = (db.redemptions || []).find(r => ['pending', 'failed'].includes(r.status || 'pending') && r.id === id);
@@ -1232,6 +1300,8 @@ module.exports = {
   listAutoSettlementCandidates, noteSettlementAttempt, requeueRedemptionById,
   notePayoutIntent, clearPayoutIntent, listPayoutIntents,
   recordParticipation, listParticipation,
+  noteRiskAssessment, listHeldRedemptions, approveHeldRedemption, rejectHeldRedemption,
+  listRecentPaidRedemptions,
   getSettlementStats, getLeaderboardEligiblePoints, createLeaderboardPayouts,
   listLeaderboardPayouts, summarizeLeaderboardPayouts,
   getWebDailyCount, getWebAnsweredThisCycle, recordWebAnswer,

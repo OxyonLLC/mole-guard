@@ -1089,6 +1089,84 @@ client.on('messageCreate', async (message) => {
         }
         break;
       }
+      // ── Held quiz payouts (Stage 4) ──────────────────────────────────
+      // A held payout is a PAUSE, not a rejection. The points stay earned and
+      // the record stays queued; approving puts it straight back in the
+      // settlement queue. Rejecting is the only path that removes a payout and
+      // it needs a human and a reason — never the automatic result of a score.
+      case 'quizreview': {
+        if (!MOD_ID_LIST.includes(message.author.id)) {
+          await message.reply('❌ You are not authorized to use this command.');
+          break;
+        }
+        const quizDb = await import('../quiz/db.js');
+        const held = quizDb.default.listHeldRedemptions();
+        if (!held.length) { await message.reply('✅ No quiz payouts are held for review.'); break; }
+
+        const id = args[0];
+        if (!id) {
+          const lines = held.slice(0, 15).map((r) => {
+            const band = r.risk?.band || '?';
+            const score = r.risk?.score ?? '?';
+            return `• \`${r.id}\` — <@${r.userId}> · ${r.amount} pts · **${band}** (${score}) · ${(r.risk?.signals || []).join(', ')}`;
+          });
+          await replyInChunks(message, [
+            `🔍 **${held.length} quiz payout${held.length === 1 ? '' : 's'} held for review**`,
+            '',
+            ...lines,
+            '',
+            `Inspect one: \`${PREFIX}quizreview <id>\` · Approve: \`${PREFIX}quizapprove <id>\` · Reject: \`${PREFIX}quizreject <id> <reason>\``,
+          ].join('\n'));
+          break;
+        }
+
+        const rec = held.find((r) => r.id === id);
+        if (!rec) { await message.reply('No held payout with that ID.'); break; }
+        await message.reply([
+          `🔍 **Held payout \`${rec.id}\`**`,
+          `• User: <@${rec.userId}>`,
+          `• Points: **${rec.amount}** · Kind: ${rec.kind}`,
+          `• Wallet: \`${rec.payoutWallet || 'not linked'}\``,
+          `• Band: **${rec.risk?.band || '?'}** (score ${rec.risk?.score ?? '?'})`,
+          `• Signals: ${(rec.risk?.signals || []).join(', ') || 'none recorded'}`,
+          `• Rules: \`${rec.risk?.rulesVersion || '?'}\``,
+          `• Held: ${rec.heldTs ? new Date(rec.heldTs).toISOString() : '?'}`,
+          '',
+          '_Signals are hashed correlations, not proof. A shared household device can produce them._',
+        ].join('\n'));
+        break;
+      }
+      case 'quizapprove': {
+        if (!MOD_ID_LIST.includes(message.author.id)) {
+          await message.reply('❌ You are not authorized to use this command.');
+          break;
+        }
+        if (!args[0]) { await message.reply(`Usage: \`${PREFIX}quizapprove <id>\``); break; }
+        const quizDb = await import('../quiz/db.js');
+        const res = quizDb.default.approveHeldRedemption({ id: args[0], byDiscordUserId: message.author.id });
+        await message.reply(res.ok
+          ? `✅ Approved \`${args[0]}\` — back in the settlement queue, it will pay on the next run.`
+          : `❌ ${res.error}`);
+        break;
+      }
+      case 'quizreject': {
+        if (!MOD_ID_LIST.includes(message.author.id)) {
+          await message.reply('❌ You are not authorized to use this command.');
+          break;
+        }
+        const reason = args.slice(1).join(' ').trim();
+        if (!args[0] || !reason) {
+          // A reason is required, not optional: this is the one action that
+          // removes someone's earned payout, and it should never be possible
+          // to do it without saying why.
+          await message.reply(`Usage: \`${PREFIX}quizreject <id> <reason>\` — a reason is required.`);
+          break;
+        }
+        const quizDb = await import('../quiz/db.js');
+        const res = quizDb.default.rejectHeldRedemption({ id: args[0], byDiscordUserId: message.author.id, reason });
+        await message.reply(res.ok ? `🚫 Rejected \`${args[0]}\` — ${reason}` : `❌ ${res.error}`);
+        break;
+      }
       case 'faucetbans': {
         if (!MOD_ID_LIST.includes(message.author.id)) {
           await message.reply('❌ You are not authorized to use this command.');

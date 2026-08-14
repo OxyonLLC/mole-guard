@@ -89,6 +89,9 @@ const PREFIX_GROUPS = [
       { primary: 'faucetban', usage: 'faucetban <wallet> [--review] [reason]', description: 'Ban a wallet from the faucet; wallets it funded are refused too. --review records without refusing.', audience: 'admin' },
       { primary: 'faucetunban', usage: 'faucetunban <wallet>', description: 'Lift a faucet ban.', audience: 'admin' },
       { primary: 'faucetbans', usage: 'faucetbans', description: 'List recorded faucet bans.', audience: 'admin' },
+      { primary: 'quizreview', usage: 'quizreview [id]', description: 'List quiz payouts held for risk review, or inspect one.', audience: 'admin' },
+      { primary: 'quizapprove', usage: 'quizapprove <id>', description: 'Approve a held quiz payout back into the settlement queue.', audience: 'admin' },
+      { primary: 'quizreject', usage: 'quizreject <id> <reason>', description: 'Reject a held quiz payout — a reason is required.', audience: 'admin' },
     ],
   },
 ];

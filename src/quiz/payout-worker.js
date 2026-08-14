@@ -247,6 +247,69 @@ function isKindEnabled(kind) {
   return false;
 }
 
+/**
+ * Score a payout before sending it.
+ *
+ * Three distinct states, and the difference matters:
+ *   engine off        -> nothing is computed, nothing is stored
+ *   shadow (default)  -> scored and RECORDED, but every payout still settles
+ *   enforcement       -> a `held` band parks the record for human review
+ *
+ * Shadow exists so thresholds can be argued about against real cycles before
+ * anything is withheld from a real person. Enforcement is a separate flag on
+ * purpose: turning scoring on must not quietly start holding money.
+ *
+ * FAILS OPEN. A scoring bug must never freeze payouts — an exception here is
+ * logged loudly and the payout proceeds, because the participant earned it and
+ * our inability to judge that is our problem, not theirs.
+ */
+async function assessRisk(record) {
+  let trust;
+  try {
+    trust = await import('../mole/participationTrust.js');
+  } catch (error) {
+    console.warn('[payout][risk] engine unavailable:', error?.message || error);
+    return { proceed: true };
+  }
+  if (!trust.riskEngineEnabled()) return { proceed: true };
+
+  try {
+    const since = Date.now() - 90 * 24 * 60 * 60 * 1000;
+    const risk = trust.evaluateParticipation({
+      userId: record.userId,
+      participation: db.listParticipation({ since }),
+      recentPayouts: db.listRecentPaidRedemptions ? db.listRecentPaidRedemptions({ since }) : [],
+      // NOT YET SOURCED. Wallet-link history lives in Mole Guard's store, not
+      // the quiz DB, so the wallet-swap-after-payout signal is inert until it
+      // is plumbed through. Passing [] makes that signal score zero rather than
+      // score wrongly — an unavailable signal must never invent a verdict.
+      walletChanges: [],
+      clusterHit: false,
+    });
+
+    const enforcing = trust.riskEnforcementEnabled();
+    const hold = enforcing && risk.band === trust.BANDS.HELD;
+
+    db.noteRiskAssessment({
+      id: record.id,
+      risk,
+      decision: hold ? 'held' : 'settle',
+      heldReason: hold ? risk.signals.join(', ') : null,
+    });
+
+    if (risk.band !== trust.BANDS.NORMAL) {
+      console.log(
+        `[payout][risk] ${record.id} band=${risk.band} score=${risk.score} ` +
+        `signals=${risk.signals.join(',')} ${enforcing ? (hold ? 'HELD' : 'settling') : 'SHADOW — settling regardless'}`,
+      );
+    }
+    return { proceed: !hold, risk };
+  } catch (error) {
+    console.error('[payout][risk] scoring failed, settling anyway:', error?.message || error);
+    return { proceed: true };
+  }
+}
+
 async function settleRecord(record) {
   const linked = getLinkedWallet(record.userId);
   if (!linked || !linked.address) {
@@ -289,6 +352,12 @@ async function settleRecord(record) {
       walletAddress: linked.address,
       walletSource: linked.source,
     });
+    return;
+  }
+
+  const assessment = await assessRisk(record);
+  if (!assessment.proceed) {
+    console.warn(`[payout] ${record.id} held for review — points remain earned and the record stays queued`);
     return;
   }
 
