@@ -92,6 +92,61 @@
     #circulatingSupplyBox td code { white-space: nowrap; }
     /* ...except the address in the first column, which is long and SHOULD wrap. */
     #circulatingSupplyBox td:first-child code { white-space: normal; word-break: break-all; }
+    /* ── Transparency dashboard chrome (2026-08-13) ──────────────────────
+       Quick nav, overview metrics and the collapsible evidence pattern. Built
+       from the existing tokens (#e7c18f, #4e3624, the .box gradient) rather
+       than a new palette — this should read as the same page, reorganised. */
+    .tcNav {
+      display: flex; gap: 8px; overflow-x: auto; -webkit-overflow-scrolling: touch;
+      padding: 10px 4px; margin: 4px 0 6px; scrollbar-width: thin;
+    }
+    .tcNav a {
+      flex: 0 0 auto; padding: 8px 14px; border-radius: 999px;
+      border: 1px solid #4e3624; background: rgba(255,255,255,.05);
+      font-size: 13px; font-weight: 800; color: #f6efe8; white-space: nowrap;
+      /* 44px tap target on mobile — this row is the primary way to move around
+         the page now, so it must not be fiddly on a phone. */
+      min-height: 40px; display: inline-flex; align-items: center;
+    }
+    .tcNav a:hover { text-decoration: none; border-color: rgba(214,168,102,.5); background: rgba(214,168,102,.12); }
+
+    /* Anchors must not land under the site nav. Without this the heading you
+       jumped to sits behind the header and the section looks like it starts
+       mid-sentence. */
+    :target { scroll-margin-top: 96px; }
+    html { scroll-behavior: smooth; }
+    @media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } }
+
+    .tcMetrics { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; margin-top: 14px; }
+    @media (max-width: 900px) { .tcMetrics { grid-template-columns: repeat(2, 1fr); } }
+    @media (max-width: 430px) { .tcMetrics { grid-template-columns: 1fr; } }
+    .tcMetric {
+      background: linear-gradient(180deg, rgba(255,255,255,.05), rgba(255,255,255,.02));
+      border: 1px solid #4e3624; border-radius: 16px; padding: 16px; text-align: center;
+    }
+    .tcMetricLead { border-color: rgba(214,168,102,.45); background: linear-gradient(180deg, rgba(214,168,102,.14), rgba(214,168,102,.04)); }
+    .tcMetricVal {
+      font-size: clamp(18px, 2.2vw, 24px); font-weight: 900; color: #e7c18f; line-height: 1.25;
+      /* Never break a figure across lines — "811,724,836." over "43" reads as a
+         different number on a page whose job is being checkable. Tiles show
+         whole tokens; full precision is in the evidence section. */
+      white-space: nowrap;
+    }
+    .tcMetricLbl { font-size: 11.5px; opacity: .82; margin-top: 4px; text-transform: uppercase; letter-spacing: .4px; }
+    .tcMetricLink { display: inline-block; margin-top: 8px; font-size: 12px; font-weight: 800; }
+
+    .tcDetails { margin-top: 14px; border: 1px solid #4e3624; border-radius: 14px; background: rgba(255,255,255,.03); }
+    .tcDetails > summary {
+      cursor: pointer; padding: 14px 16px; list-style: none; display: flex;
+      align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap;
+      font-weight: 850; color: #e7c18f; min-height: 44px;
+    }
+    .tcDetails > summary::-webkit-details-marker { display: none; }
+    .tcDetails > summary::after { content: "▾ show"; font-size: 12px; opacity: .8; font-weight: 800; }
+    .tcDetails[open] > summary::after { content: "▴ hide"; }
+    .tcDetails > summary:hover { background: rgba(214,168,102,.08); border-radius: 13px; }
+    .tcDetails > *:not(summary) { padding: 0 16px 16px; }
+    .tcSummaryHint { font-size: 12px; opacity: .8; font-weight: 700; }
     .tableWrap { overflow-x: auto; -webkit-overflow-scrolling: touch; margin-top: 12px; }
     .tableWrap table { width: 100%; border-collapse: collapse; font-size: 13px; }
     .tableWrap th, .tableWrap td { text-align: left; padding: 10px; border-bottom: 1px solid #4e3624; vertical-align: top; }
@@ -167,7 +222,54 @@
   </div>
 </header>
 
-<div class="box wlGlow wlIn">
+<!-- Quick navigation. Added 2026-08-13: the page had grown to ~17,900px on
+     desktop and ~31,900px on mobile, with Tokenomics starting at 29,547px —
+     i.e. 92% of the way down. Nothing was wrong with the content; there was
+     simply no way to reach it except scrolling past every record. -->
+<nav class="tcNav wlIn" aria-label="Transparency sections">
+  <a href="#overview">Overview</a>
+  <a href="#token">Token</a>
+  <a href="#markets">Markets</a>
+  <a href="#wallets">Wallets &amp; Locks</a>
+  <a href="#community-liquidity">Liquidity</a>
+  <a href="#farm-records">Farms</a>
+  <a href="#tokenomics">Tokenomics</a>
+  <a href="#supply-calculation">Evidence</a>
+</nav>
+
+<!-- Live overview. Four numbers, read live, that answer "what is the state of
+     this token" before any evidence is shown. The calculation behind the
+     circulating figure lives at #supply-calculation, deliberately far below —
+     summary first, receipts on request. -->
+<div class="box wlGlow wlIn" id="overview">
+  <div class="wlEyebrow">Live overview</div>
+  <h2>📊 At a glance</h2>
+  <p class="muted">Read from Solana on page load. Nothing here is a stored figure.</p>
+  <div class="tcMetrics">
+    <div class="tcMetric">
+      <div class="tcMetricVal" id="ovTotal">—</div>
+      <div class="tcMetricLbl">Total supply</div>
+    </div>
+    <div class="tcMetric tcMetricLead">
+      <div class="tcMetricVal" id="ovCirculating">—</div>
+      <div class="tcMetricLbl">Circulating supply</div>
+      <a class="tcMetricLink" href="#supply-calculation">See how this is calculated ↓</a>
+    </div>
+    <div class="tcMetric">
+      <div class="tcMetricVal" id="ovLocked">—</div>
+      <div class="tcMetricLbl">Locked / vested</div>
+      <a class="tcMetricLink" href="#supply-calculation">What is locked ↓</a>
+    </div>
+    <div class="tcMetric">
+      <div class="tcMetricVal" id="ovBurned">—</div>
+      <div class="tcMetricLbl">Burned (confirmed)</div>
+      <a class="tcMetricLink" href="/burn/">Burn Center →</a>
+    </div>
+  </div>
+  <p class="muted" id="ovNote" style="margin-top:12px;font-size:13px;"></p>
+</div>
+
+<div class="box wlGlow wlIn" id="token">
   <div class="wlEyebrow">Official token identity</div>
   <h2>🪙 Official Token Identity</h2>
   <p class="muted">The WinLEW mint remains the permanent token identity before and after graduation. Holder verification, faucet payouts, quiz rewards, contribution detection, Proof of Value calculations, and all supply accounting still key to this mint.</p>
@@ -193,81 +295,6 @@
   </div>
 </div>
 
-<!-- Circulating supply. Placed directly under the mint card because that card
-     is where total supply is read, and this is the arithmetic performed on it.
-     Everything inside renders from /api/transparency/status's circulatingSupply
-     block, which is computed from the SAME live component reads as the cards
-     further down — so a number here cannot disagree with the card it cites.
-     Nothing is typed in. If any source is unreadable the section says so and
-     shows no figure at all, rather than publishing a total that is too high by
-     the size of whatever failed to load. -->
-<div class="box wlGlow wlIn" id="circulatingSupplyBox">
-  <div class="wlEyebrow">Supply accounting</div>
-  <h2>🧮 Circulating Supply</h2>
-  <p class="muted">Total supply minus the tokens that are demonstrably locked in third-party escrow or vesting contracts. Every figure below is read live from Solana and every line is independently checkable — the addresses are printed so the arithmetic can be reproduced without trusting this page.</p>
-
-  <div id="csLoading" class="muted">Loading live supply data…</div>
-
-  <div id="csData" class="hidden">
-    <div class="compStats">
-      <div class="statBox"><div class="statVal" id="csTotal">—</div><div class="statLbl">Total supply</div></div>
-      <div class="statBox"><div class="statVal" id="csNonCirc">—</div><div class="statLbl">Locked / vested (excluded)</div></div>
-      <div class="statBox"><div class="statVal" id="csCirculating">—</div><div class="statLbl">Circulating supply</div></div>
-      <div class="statBox"><div class="statVal" id="csPct">—</div><div class="statLbl">Circulating %</div></div>
-    </div>
-
-    <div class="status-note" id="csFormula">
-      <strong>The calculation.</strong>
-      <div class="tableWrap" style="margin-top:10px;">
-        <table>
-          <tbody>
-            <tr><td>Current total supply</td><td style="text-align:right;"><code id="csFormulaTotal">—</code></td></tr>
-            <tr><td>Less: qualifying locked / vested supply</td><td style="text-align:right;"><code id="csFormulaLocked">—</code></td></tr>
-            <tr><td><strong>Reported circulating supply</strong></td><td style="text-align:right;"><strong><code id="csFormulaCirc">—</code></strong></td></tr>
-            <tr><td class="muted">Circulating % / non-circulating %</td><td style="text-align:right;" class="muted"><code id="csFormulaPct">—</code></td></tr>
-          </tbody>
-        </table>
-      </div>
-      <p class="muted" style="margin:10px 0 0;">There is no third line. Only escrowed and vesting balances are deducted — see below for what is deliberately left in.</p>
-    </div>
-
-    <h3 style="margin-top:22px;">🔒 What is excluded, and why</h3>
-    <p class="muted">Each of these is held by a third-party program — Jupiter Lock or Streamflow — under a release schedule, not in a wallet the project can spend from today. The amount shown is the escrow's live on-chain balance.</p>
-    <div class="tableWrap">
-      <table>
-        <thead>
-          <tr><th>Lock</th><th>$WinLEW</th><th>Provider</th><th>Type &amp; schedule</th><th>Claimable today</th><th>Verify</th></tr>
-        </thead>
-        <tbody id="csExcludedBody"></tbody>
-      </table>
-    </div>
-
-    <h3 style="margin-top:22px;">✅ What is <em>not</em> excluded, and why</h3>
-    <p class="muted">A project can shrink its reported circulating supply by calling any wallet a reserve. These balances are all project-accessible or freely tradeable, so they stay counted as circulating.</p>
-    <div class="tableWrap">
-      <table>
-        <thead>
-          <tr><th>Balance</th><th>$WinLEW</th><th>Why it stays in circulating supply</th><th>Verify</th></tr>
-        </thead>
-        <tbody id="csNotExcludedBody"></tbody>
-      </table>
-    </div>
-
-    <div class="status-note" style="margin-top:18px;">
-      <strong>Staged for burn is not burned.</strong> The burn wallet's balance is counted as circulating on this page. Those tokens still exist and the mint still counts them; they leave supply only when a Solana burn instruction destroys them. Verified burns that have actually executed are on the <a href="/burn/">Burn Center</a>.
-    </div>
-
-    <p class="muted" id="csComputedAt" style="margin-top:14px;"></p>
-  </div>
-
-  <div id="csUnavailable" class="hidden">
-    <p class="compError">⚠️ <strong>Circulating supply cannot be calculated right now.</strong></p>
-    <p class="muted">One or more of the on-chain sources this calculation depends on could not be read. No figure is shown, deliberately: a missing lock would not make the number slightly wrong, it would make it too high by the whole size of that lock, and it would look completely normal. Details:</p>
-    <ul class="muted" id="csProblems"></ul>
-    <p class="muted">Every underlying balance remains independently checkable on Solscan using the addresses in the components below.</p>
-  </div>
-</div>
-
 <div class="box wlIn">
   <div class="wlEyebrow">Graduation</div>
   <h2>🎓 Graduation Milestone</h2>
@@ -282,7 +309,7 @@
   <p class="muted">Search for <code>$WinLEW</code>, <code>WinLEW</code>, or verify with the official mint. Availability varies by platform.</p>
 </div>
 
-<div class="box wlIn">
+<div class="box wlIn" id="markets">
   <div class="wlEyebrow">Markets</div>
   <h2>📈 Active Markets</h2>
   <!-- "Active" was doing a lot of unquantified work here. The page's own
@@ -385,7 +412,7 @@
   </div>
 </div>
 <div id="faucetDistributionBox" style="display:none;">
-  <div class="box">
+  <div id="wallets" class="box">
     <div class="statGrid">
       <div class="statBox"><div class="statVal" id="fdTotal">—</div><div class="statLbl">$WinLEW distributed, all time</div></div>
       <div class="statBox"><div class="statVal" id="fdCount">—</div><div class="statLbl">Payout transactions</div></div>
@@ -419,30 +446,44 @@
     <div class="statBox"><div class="statVal" id="lpStatWinlew">—</div><div class="statLbl">Total $WinLEW ever deposited</div></div>
     <div class="statBox"><div class="statVal" id="lpStatSol">—</div><div class="statLbl">Total SOL ever deposited</div></div>
   </div>
-  <div class="providerGrid" id="communityLiquidityProviders"></div>
-  <div class="tableWrap">
-    <table>
-      <thead>
-        <tr><th>Date</th><th>Provider</th><th>Wallet</th><th>Type</th><th>$WinLEW</th><th>Evidence</th></tr>
-      </thead>
-      <tbody id="communityLiquidityBody">
-        <tr><td colspan="6" class="muted">Loading…</td></tr>
-      </tbody>
-    </table>
-  </div>
+  <!-- Collapsed by default 2026-08-13. This section was 4,002px on desktop and
+       8,393px on mobile — 26% of the whole page — and sat between the wallet
+       cards and Farm Records, which is why farms and tokenomics were never
+       reached. NOTHING is removed: every provider and every transaction is
+       still here, one tap away, and a withdrawn provider still shows as
+       withdrawn. <details> is used rather than a JS accordion because it is
+       keyboard-accessible, works with no script, and is findable by the
+       browser's own in-page search when open. -->
+  <details class="tcDetails">
+    <summary>
+      <span class="tcSummaryLabel">View all liquidity providers &amp; transactions</span>
+      <span class="tcSummaryHint" id="lpRecordCount"></span>
+    </summary>
+    <div class="providerGrid" id="communityLiquidityProviders"></div>
+    <div class="tableWrap">
+      <table>
+        <thead>
+          <tr><th>Date</th><th>Provider</th><th>Wallet</th><th>Type</th><th>$WinLEW</th><th>Evidence</th></tr>
+        </thead>
+        <tbody id="communityLiquidityBody">
+          <tr><td colspan="6" class="muted">Loading…</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </details>
   <div class="status-note" style="margin-top:16px;">
     <strong>Added liquidity and don't see it here?</strong> Message a mod in <a href="/community/">Discord</a> with your transaction signature — every entry above is added by hand after independent on-chain verification, the same standard as the rest of this page.
   </div>
 </div>
 
-<div class="box wlIn" id="liquidity-farms">
+<div class="box wlIn" id="farm-records">
   <div class="wlEyebrow">Community</div>
   <h2>🌾 Liquidity Farm Rounds</h2>
   <p class="muted">Two Raydium staking farms let WinLEW/SOL LP token holders earn extra rewards on top of ordinary trading fees. Both farm accounts are still live on-chain — neither has been closed — so either can be refunded and reopened by the project at any time. Staking requires holding LP tokens from the pool above first.</p>
   <div class="componentGrid" id="farmProgramsGrid"></div>
 </div>
 
-<div class="box wlIn">
+<div class="box wlIn" id="tokenomics">
   <div class="wlEyebrow">Reference</div>
   <h2>📈 Tokenomics</h2>
   <!-- This paragraph said "22M+ was placed in a Streamflow vesting contract",
@@ -456,6 +497,77 @@
        afford, even in a paragraph explicitly labelled as historical context. -->
   <p class="muted">The tokenomics figures communicated at launch represent the original allocation and are preserved here as historical documentation, not edited retroactively. Since then, allocations have moved as described above: a 50M lock, a 15M team lock, a 25M faucet-runway lock and a 19.19M Developer Reserve self-lock (added Aug 11 2026 — 3-year cliff, then 2M/year through 2033) were placed via Jupiter Lock, and <strong>two separate</strong> Streamflow vesting contracts hold a further 22M+ and 7M+ — with dedicated reserve wallets funding the faucet (both Discord and website) and ongoing development. Cross-reference any historical figure against the live components above — that's the actual current state, not the original plan.</p>
 </div>
+
+<!-- ══ EVIDENCE ══ Moved here 2026-08-13 from directly under the mint card.
+     The summary belongs at the top; the methodology, the six escrow records and
+     the "what is NOT excluded" table belong where someone who wants to check
+     the arithmetic can find them — and where they do not stand between a casual
+     visitor and Farm Records. The anchor is stable and linkable: a CoinMarketCap
+     or CoinGecko reviewer can be sent straight to
+     https://winlew.co/transparency/#supply-calculation
+     Nothing was removed in the move. -->
+<div class="box wlGlow wlIn" id="supply-calculation">
+  <div class="wlEyebrow">Our evidence</div>
+  <h2>🧮 Circulating Supply — Calculation &amp; Evidence</h2>
+  <p class="muted">Everything behind the circulating-supply figure at the top of this page: the formula, every balance deducted and why, every balance deliberately <em>not</em> deducted, and a Solscan link for each so the arithmetic can be reproduced without trusting us.</p>
+  <p class="muted"><a href="#overview">↑ Back to overview</a></p>
+<div id="csLoading" class="muted">Loading live supply data…</div>
+
+  <div id="csData" class="hidden">
+    <div class="status-note" id="csFormula">
+      <strong>The calculation.</strong>
+      <div class="tableWrap" style="margin-top:10px;">
+        <table>
+          <tbody>
+            <tr><td>Current total supply</td><td style="text-align:right;"><code id="csFormulaTotal">—</code></td></tr>
+            <tr><td>Less: qualifying locked / vested supply</td><td style="text-align:right;"><code id="csFormulaLocked">—</code></td></tr>
+            <tr><td><strong>Reported circulating supply</strong></td><td style="text-align:right;"><strong><code id="csFormulaCirc">—</code></strong></td></tr>
+            <tr><td class="muted">Circulating % / non-circulating %</td><td style="text-align:right;" class="muted"><code id="csFormulaPct">—</code></td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p class="muted" style="margin:10px 0 0;">There is no third line. Only escrowed and vesting balances are deducted — see below for what is deliberately left in.</p>
+    </div>
+
+    <h3 style="margin-top:22px;">🔒 What is excluded, and why</h3>
+    <p class="muted">Each of these is held by a third-party program — Jupiter Lock or Streamflow — under a release schedule, not in a wallet the project can spend from today. The amount shown is the escrow's live on-chain balance.</p>
+    <div class="tableWrap">
+      <table>
+        <thead>
+          <tr><th>Lock</th><th>$WinLEW</th><th>Provider</th><th>Type &amp; schedule</th><th>Claimable today</th><th>Verify</th></tr>
+        </thead>
+        <tbody id="csExcludedBody"></tbody>
+      </table>
+    </div>
+
+    <h3 style="margin-top:22px;">✅ What is <em>not</em> excluded, and why</h3>
+    <p class="muted">A project can shrink its reported circulating supply by calling any wallet a reserve. These balances are all project-accessible or freely tradeable, so they stay counted as circulating.</p>
+    <div class="tableWrap">
+      <table>
+        <thead>
+          <tr><th>Balance</th><th>$WinLEW</th><th>Why it stays in circulating supply</th><th>Verify</th></tr>
+        </thead>
+        <tbody id="csNotExcludedBody"></tbody>
+      </table>
+    </div>
+
+    <div class="status-note" style="margin-top:18px;">
+      <strong>Staged for burn is not burned.</strong> The burn wallet's balance is counted as circulating on this page. Those tokens still exist and the mint still counts them; they leave supply only when a Solana burn instruction destroys them. Verified burns that have actually executed are on the <a href="/burn/">Burn Center</a>.
+    </div>
+
+    <p class="muted" id="csComputedAt" style="margin-top:14px;"></p>
+  </div>
+
+  <div id="csUnavailable" class="hidden">
+    <p class="compError">⚠️ <strong>Circulating supply cannot be calculated right now.</strong></p>
+    <p class="muted">One or more of the on-chain sources this calculation depends on could not be read. No figure is shown, deliberately: a missing lock would not make the number slightly wrong, it would make it too high by the whole size of that lock, and it would look completely normal. Details:</p>
+    <ul class="muted" id="csProblems"></ul>
+    <p class="muted">Every underlying balance remains independently checkable on Solscan using the addresses in the components below.</p>
+  </div>
+
+</div>
+
+
 
 <footer>
   <a href="/">← Back to WinLEW</a> · <a href="/whitepaper/">Whitepaper</a> · <a href="/community/">Discord</a>

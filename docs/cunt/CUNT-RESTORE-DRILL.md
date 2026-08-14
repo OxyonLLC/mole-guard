@@ -81,13 +81,24 @@ terminal scrollback afterwards.
 
 ---
 
+## Get the expected addresses
+
+Do not work from an address written down somewhere. Print them from the manifest,
+which is the only place they live:
+
+```bash
+node -e "for (const s of require('./cunt-project.json').multisig.signers) \
+  console.log(s.id, s.address, s.derivation_path, s.keypair_uri)"
+```
+
+That is deliberate rather than fussy. A signer address can change — the failure
+branch at the bottom of this file describes exactly when — and an address copied
+into a runbook would keep showing the old one long after the manifest moved on.
+A test (`test/cunt/multisigVerify.test.mjs`) enforces that these addresses appear
+in the manifest and nowhere else, which is why this file prints them instead of
+repeating them.
+
 ## Signer A — `ledger-1`, plate at `home`
-
-Expected address:
-
-```
-C9FQVuWxxpiiecCkeC58n2cE9dX33rgoh6HQcFbk171x
-```
 
 Type the 24 words **from the plate** when prompted:
 
@@ -95,7 +106,7 @@ Type the 24 words **from the plate** when prompted:
 solana-keygen pubkey "prompt://?key=0"
 ```
 
-It must print exactly the address above.
+It must print exactly the address the manifest lists for `A`.
 
 > **Use `?key=0`, not `?key=0/0`.** A and B were generated on Ledger and their
 > recorded `derivation_path` is `m/44'/501'/0'` — the Ledger Live path. C is the
@@ -121,17 +132,11 @@ It must print exactly the address above.
 
 ## Signer B — `ledger-2`, plate at `daughters-house`
 
-Expected address:
-
-```
-2uyi68Buh5oGH6gquoMbS7h3WGQQRUE4YL8qfTgoB2G5
-```
-
 ```bash
 solana-keygen pubkey "prompt://?key=0"
 ```
 
-Same path, same trap, same rule.
+Must match the manifest's address for `B`. Same path, same trap, same rule.
 
 ---
 

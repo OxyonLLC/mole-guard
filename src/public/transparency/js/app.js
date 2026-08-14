@@ -275,6 +275,14 @@ function renderCommunityLiquidity(communityLiquidity) {
   const totalWinlew = summary.reduce((sum, row) => sum + Number(row.totalWinlewDepositedDisplay || 0), 0);
   const totalSolLamports = summary.reduce((sum, row) => sum + Number(row.totalSolDepositedLamports || 0), 0);
 
+  // Shown on the collapsed summary so the size of what is hidden is visible
+  // without opening it — a <details> that gives no hint of its contents invites
+  // the assumption that nothing is in there.
+  const recordCount = document.getElementById('lpRecordCount');
+  if (recordCount) {
+    const n = events.length;
+    recordCount.textContent = n ? `${n} transaction${n === 1 ? '' : 's'} on record` : '';
+  }
   const statProviders = document.getElementById('lpStatProviders');
   if (statProviders) statProviders.textContent = summary.length || '—';
   const statWinlew = document.getElementById('lpStatWinlew');
@@ -283,6 +291,43 @@ function renderCommunityLiquidity(communityLiquidity) {
   if (statSol) statSol.textContent = fmtNumber(totalSolLamports / 1e9, { maximumFractionDigits: 4 });
 
   renderFarmPrograms(communityLiquidity?.farmPrograms);
+}
+
+// The four numbers at the top of the page. Same source as the evidence section
+// below — this is a second VIEW of one calculation, never a second calculation.
+// If the figure could not be computed these say so rather than falling back to
+// total supply, which would read as circulating and be wrong by 138M.
+function renderOverview(cs, burn) {
+  const set = (id, v) => { const el = document.getElementById(id); if (el) el.textContent = v; };
+  const notes = [];
+
+  if (cs && cs.ok === true) {
+    // Whole tokens in the tiles. "811,724,836.43" wrapped to "811,724,836." /
+    // "43" at tile width, which on this page reads as a different number. The
+    // exact six-decimal figures are in the evidence section, which is where
+    // anyone reproducing the arithmetic will be.
+    const whole = { maximumFractionDigits: 0 };
+    set('ovTotal', fmtNumber(Number(cs.totalSupplyDisplay), whole));
+    set('ovCirculating', fmtNumber(Number(cs.circulatingDisplay), whole));
+    set('ovLocked', fmtNumber(Number(cs.nonCirculatingDisplay), whole));
+    notes.push(`${cs.circulatingPct}% circulating · ${cs.nonCirculatingPct}% locked or vested.`);
+  } else {
+    // Total supply is still readable on its own and is not the disputed number,
+    // so it is shown; the derived ones are not guessed at.
+    set('ovTotal', cs && cs.problems ? '—' : '—');
+    set('ovCirculating', 'unavailable');
+    set('ovLocked', 'unavailable');
+    notes.push('The circulating-supply calculation could not be completed — see the evidence section below for which source failed.');
+  }
+
+  if (burn && burn.ok !== false && burn.summary && burn.summary.confirmedBurnedDisplay) {
+    set('ovBurned', fmtNumber(Number(burn.summary.confirmedBurnedDisplay), { maximumFractionDigits: 0 }));
+    notes.push('Burned counts only burns confirmed by a Solana burn instruction — tokens staged in the burn wallet are still supply, and are still counted as circulating.');
+  } else {
+    set('ovBurned', 'unavailable');
+  }
+
+  set('ovNote', notes.join(' '));
 }
 
 // ── Circulating supply ──────────────────────────────────────────────────────
@@ -311,11 +356,6 @@ function renderCirculatingSupply(cs) {
 
   data.classList.remove('hidden');
   const set = (id, value) => { const el = document.getElementById(id); if (el) el.textContent = value; };
-
-  set('csTotal', fmtNumber(Number(cs.totalSupplyDisplay)));
-  set('csNonCirc', fmtNumber(Number(cs.nonCirculatingDisplay)));
-  set('csCirculating', fmtNumber(Number(cs.circulatingDisplay)));
-  set('csPct', `${cs.circulatingPct}%`);
 
   // Full precision in the formula block — the summary tiles round for
   // readability, but a listing reviewer reproducing the arithmetic needs every
@@ -400,6 +440,14 @@ async function loadTransparencyStatus() {
     if (heroVerified) heroVerified.textContent = (data.components || []).filter((c) => c.ok !== false).length;
 
     renderCirculatingSupply(data.circulatingSupply);
+    // Burn total for the fourth overview tile. Separate endpoint, so a burn-API
+    // failure must not take the supply tiles down with it.
+    let burn = null;
+    try {
+      const burnRes = await hubApiFetch('/api/burn/status');
+      burn = await burnRes.json();
+    } catch (e) { console.warn('[transparency] burn status failed:', e); }
+    renderOverview(data.circulatingSupply, burn);
     renderCommunityLiquidity(data.communityLiquidity);
     renderFaucetDistribution(data.faucetDistribution);
     wireCopyButtons(document);

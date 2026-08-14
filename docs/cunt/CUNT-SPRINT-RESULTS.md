@@ -29,7 +29,7 @@ plan five separate times. Those are §16a.
 
 ## 1. Executive summary
 
-The sprint delivered 16 documents, 7 off-chain modules and 185 tests, and
+The sprint delivered 17 documents, 7 off-chain modules and 185 tests, and
 stopped at the approval gate as §61 Phase I requires.
 
 Its most valuable output was not a document. It was **findings that contradict
@@ -92,7 +92,7 @@ Everything below was checked, not assumed:
 
 ## 5. What was created
 
-**16 documents** — master audit, tokenomics, authority matrix, weekly protocol,
+**17 documents** — master audit, tokenomics, authority matrix, weekly protocol,
 proof of tuesday, simulators, security model, dependency review, vanity grinder
 audit, vanity service threat model, liquidity policy, testnet plan, mainnet gate,
 brand identity, multisig design, key ceremony.
