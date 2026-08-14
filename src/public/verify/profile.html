@@ -456,8 +456,14 @@
           <div id="quizOverview" class="stack"><div class="muted">Loading quiz stats…</div></div>
         </details>
       </div>
-      <div class="card panel">
-        <details class="collapsible ownerOnly" id="detailsQuizRecent" open>
+      <!-- ownerOnly belongs on the PANEL, not the <details>. applyPublicViewState
+           hides every .ownerOnly element; with the class on the inner <details>
+           the summary and content vanished while the .card.panel wrapper stayed,
+           leaving a 50px empty rounded box on the page in public view. Every
+           other owner-gated card on this page puts the class on the panel —
+           this one was the outlier. Pinned by profileOwnerOnlyCards.test.mjs. -->
+      <div class="card panel ownerOnly">
+        <details class="collapsible" id="detailsQuizRecent" open>
           <summary class="sectionTitle">Recent quiz payout / redeem history</summary>
           <div id="quizRecent" class="list"><div class="muted">Loading quiz history…</div></div>
         </details>
