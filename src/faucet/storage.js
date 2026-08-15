@@ -15,6 +15,7 @@ const MANAGED_FILES = {
   'wallet_links.json': {
     collection: () => String(process.env.FAUCET_WALLET_LINKS_COLLECTION || 'faucet_wallet_links').trim(),
     fallback: () => ({ version: 1, links: {} }),
+    records: (value) => value?.links,
   },
   'registrations.json': {
     collection: () => String(process.env.FAUCET_REGISTRATIONS_COLLECTION || 'faucet_registrations').trim(),
@@ -33,6 +34,7 @@ const MANAGED_FILES = {
   'wallet_bans.json': {
     collection: () => String(process.env.FAUCET_WALLET_BANS_COLLECTION || 'faucet_wallet_bans').trim(),
     fallback: () => ({ version: 1, bans: {} }),
+    records: (value) => value?.bans,
   },
   'airdrops.json': {
     collection: () => String(process.env.FAUCET_AIRDROPS_COLLECTION || 'faucet_airdrops').trim(),
@@ -95,6 +97,27 @@ function isMeaningful(value) {
   return true;
 }
 
+/**
+ * Does this payload hold any actual RECORDS?
+ *
+ * isMeaningful() alone counts keys on the top-level object, which is wrong for
+ * the wrapper-shaped files: `{ version: 1, bans: {} }` has a key, so an empty
+ * ban list looked "meaningful" and bootstrapFile() pushed it over a populated
+ * remote. Found 2026-08-15 with the live ban list already emptied — a boot on a
+ * machine whose local wallet_bans.json had never been written wiped every ban
+ * in Mongo, which is exactly the "losing it silently un-bans everyone" this
+ * file's own comment warns about.
+ *
+ * `records` says where the real content lives; files that are bare maps or
+ * arrays need no accessor and fall through to isMeaningful().
+ */
+function hasRecords(name, value) {
+  if (value == null) return false;
+  const spec = MANAGED_FILES[name];
+  const container = spec?.records ? spec.records(value) : value;
+  return isMeaningful(container);
+}
+
 async function getCollection(name) {
   const spec = MANAGED_FILES[name];
   if (!spec || !isMongoEnabled()) return null;
@@ -116,10 +139,13 @@ async function bootstrapFile(name) {
     const existing = await collection.findOne({ _id: DOC_ID }).catch(() => null);
     const remoteValue = existing?.payload;
 
-    if (!isMeaningful(localValue) && isMeaningful(remoteValue)) {
+    const localHas = hasRecords(name, localValue);
+    const remoteHas = hasRecords(name, remoteValue);
+
+    if (!localHas && remoteHas) {
       active = remoteValue;
       writeJsonFile(name, active);
-    } else if (isMeaningful(localValue) && !isMeaningful(remoteValue)) {
+    } else if (localHas && !remoteHas) {
       await collection.updateOne(
         { _id: DOC_ID },
         {
@@ -136,7 +162,7 @@ async function bootstrapFile(name) {
       ).catch((error) => {
         console.warn(`[faucet-storage] bootstrap write failed for ${name}:`, error?.message || error);
       });
-    } else if (isMeaningful(localValue) && isMeaningful(remoteValue)) {
+    } else if (localHas && remoteHas) {
       await collection.updateOne(
         { _id: DOC_ID },
         {
