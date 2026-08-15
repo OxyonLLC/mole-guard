@@ -63,6 +63,12 @@ import {
 import { baseUnitsToDecimalString } from "../faucet/amount.js";
 import { buildCirculatingSupply } from "./circulatingSupply.js";
 import { logSiteEvent, SOURCES as SITE_LOG_SOURCES, isDiscordId } from "./siteLog.js";
+
+// Refusals that are the system working as designed, not something to look into.
+// Kept as a named set rather than an inline `!== "cooldown"` so the next person
+// deciding whether a reason is noise has somewhere obvious to add it — and so
+// the omission is a deliberate list rather than a forgotten condition.
+const ROUTINE_REFUSALS = new Set(["cooldown"]);
 import { collectSignals } from "./deviceSignals.js";
 import { loadBurnScanCheckpoint } from "./evidence/burnCheckpoint.js";
 import { loadFaucetDistributionCheckpoint } from "./evidence/faucetDistributionCheckpoint.js";
@@ -4980,7 +4986,17 @@ app.post("/api/profile/update", simpleRateLimit({ windowMs: 10_000, max: 30 }), 
         // Only logging claims that worked made it a highlight reel — when
         // somebody says "it will not let me claim", the line explaining why was
         // the one line never written down.
-        void logSiteEvent({
+        //
+        // ROUTINE refusals are excluded. `cooldown` fires every time anyone
+        // taps claim a second time — it is the system working, and at real
+        // volume it would bury the refusals that mean something. A debug log
+        // that scrolls is a debug log nobody reads.
+        //
+        // Everything else stays: a ban, a holder minimum, a verification
+        // demand or an unreachable treasury are all "why did this not work"
+        // questions somebody will ask, and `reconciling` in particular carries
+        // a signature for a transfer that DID reach the chain.
+        if (!ROUTINE_REFUSALS.has(String(result.reason || ""))) void logSiteEvent({
           type: "faucet_claim", source: SITE_LOG_SOURCES.FAUCET, outcome: "refused",
           title: "Faucet claim refused (website)",
           discordUserId: s.discordUserId,

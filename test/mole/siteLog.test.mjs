@@ -173,6 +173,25 @@ describe("Jim's feedback: sources, refusals, and honest identity", () => {
     assert.match(sent.map((x) => x.body.content).join('\n'), /refused!/, "the refusal was throttled away behind the successes");
   });
 
+  test("routine cooldown refusals are dropped, interesting ones are kept", () => {
+    // Owner's call once the volume was visible: cooldown fires every time
+    // anyone taps claim twice — the system working, not a fault. At real volume
+    // it buries the refusals that mean something.
+    const web = fs.readFileSync(new URL("../../src/mole/web.js", import.meta.url), "utf8");
+    const set = web.match(/const ROUTINE_REFUSALS = new Set\(\[([^\]]*)\]\)/);
+    assert.ok(set, "ROUTINE_REFUSALS missing — cooldown noise is back in the channel");
+    assert.match(set[1], /"cooldown"/);
+
+    // The guard must be a filter on the routine set, not a blanket disable.
+    assert.match(web, /if \(!ROUTINE_REFUSALS\.has\(String\(result\.reason \|\| ""\)\)\) void logSiteEvent\(/);
+
+    // These are the ones somebody will actually ask about. If any of them ends
+    // up in the routine set, the log has stopped answering "why did this fail".
+    for (const reason of ["wallet_banned", "linked_to_banned", "below_holder_minimum", "verification_required", "reconciling"]) {
+      assert.ok(!set[1].includes(`"${reason}"`), `${reason} was silenced — that is a refusal worth seeing`);
+    }
+  });
+
   test("a refusal's title says refused, not requested", () => {
     // The icon said one thing and the words another — a skimmer reads the
     // words. Same defect as User/Linked disagreeing.
