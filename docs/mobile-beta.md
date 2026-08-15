@@ -336,3 +336,107 @@ Nothing was published to either store. `npx cap add`/`sync`/`build` never touch 
 ## Beta feedback process
 
 Feedback on this beta should go through the same channels as the rest of the platform — the WinLEW Discord (linked from every page's footer) or the project's existing GitHub issue process. No separate feedback mechanism was built for the mobile app specifically.
+
+
+---
+
+# Notifications (0.2.0, 2026-08-14)
+
+Asked for by the owner after Jim — contributor #2, and the only person outside
+the team running the APK — suggested it. The brief: tell people when a faucet
+claim or a quiz payout is ready, nudge at 48 hours of silence, then weekly.
+
+## Local, not push
+
+Every one of those is **predictable on the device**. A faucet cooldown ends at a
+known time, a quiz cycle closes at a known time, and "48 hours since you last
+opened this" is a clock. So `@capacitor/local-notifications` does all of it and
+there is **no Firebase project, no push token, no delivery service, and nothing
+about a device stored on a server**.
+
+Push (FCM) would only be needed for something we cannot predict — a held payout
+being approved, say. Nothing on the list is that, so it was not built. If it ever
+is, it is additive and the scheduling logic here does not change.
+
+## The constraint that shapes the design
+
+**A local notification can only be scheduled while the app is open.** Nothing can
+be armed, cancelled or corrected once it closes. Two consequences:
+
+- Every app open (including returning from background, via `appStateChange`)
+  cancels our whole set and lays it down again from current facts. That is the
+  only chance to correct anything.
+- The weekly reminders are a **bounded series of four**, not a repeat. An endless
+  chain cannot be scheduled, and the next open would silence it anyway. Someone
+  who has ignored a month of reminders has answered the question.
+
+## What is scheduled
+
+| ID | When | Condition |
+|---|---|---|
+| 1 | faucet `nextClaimAt` | signed in, wallet linked, status readable |
+| 2 | 6h before the quiz cycle closes | a future cycle end is known |
+| 10 | now + 48h | always |
+| 11–14 | weekly after that, ×4 | always |
+
+Fixed IDs, so rescheduling **replaces** rather than stacks — that is what stops
+someone who opens the app ten times getting ten reminders.
+
+## Deliberate restraint
+
+A notification system that fires slightly too little costs a missed claim; one
+that fires too much gets the app uninstalled. On Android a permission denial is
+close to permanent, so most of the logic is about **not** buzzing someone:
+
+- **Opt-in, and the prompt is fired by a button** — never on first paint. A
+  dialog thrown at someone who has just opened an app is how you earn a denial.
+- **A denial is never re-prompted.** `ensurePermission()` returns false and stops.
+- **Quiet hours 22:00–08:00.** Anything landing in the dead zone moves to the
+  morning, never earlier — moving a claim alert earlier would fire it before the
+  claim exists.
+- **A deadline warning that quiet hours would push past its deadline is dropped.**
+  A cycle closing at 07:00 would otherwise be announced as "closes soon" at 08:00,
+  an hour after it paid out. Nothing beats wrong.
+- **An unreadable faucet status schedules nothing.** `cooldownStatusOk: false`
+  means the faucet's own lookup failed; guessing sends someone to a refusal.
+- **Signed-out visitors get no claim alerts** — that would be telling them about
+  somebody else's claim.
+- **Opting out cancels what is already pending**, not just future ones.
+
+## What it looks like when it cannot work
+
+`getPlugin()` returns null in any browser and in **app 0.1.0, which shipped
+without the plugin**. The card is then hidden entirely — a dead toggle is worse
+than no toggle — and `applySchedule()` is a quiet no-op. No errors, no console
+noise. The app is a website first.
+
+**This is why 0.1.0 can never show a notification, and why 0.2.0 exists.**
+
+## Two runtime traps avoided
+
+- **No `allowWhileIdle`.** It maps to `setExactAndAllowWhileIdle`, which needs
+  `SCHEDULE_EXACT_ALARM` on Android 12+ — a permission we do not declare and
+  should not want. These are reminders; arriving a few minutes late out of Doze
+  costs nothing, and an exact-alarm prompt is both alarming and a Play policy
+  question.
+- **No `smallIcon`.** Naming a drawable that does not exist in `res/` yields a
+  blank or failed notification. Capacitor falls back to the app icon, which is
+  correct until somebody draws a proper status icon.
+
+`POST_NOTIFICATIONS` comes from the plugin's own manifest and merges in; the app
+manifest still declares only `INTERNET`.
+
+## Testing
+
+`test/app/notify.test.mjs` — 23 cases, mostly asserting restraint. `notify.js` is
+an ES module so Node imports it directly; the plugin is injected as a fake, so
+none of it needs a device.
+
+## Distribution
+
+0.2.0 is signed with **the same key as 0.1.0** (verified: certificate SHA-256
+`93b567cc…f877a6`), so it upgrades in place — no uninstall, nothing lost.
+
+The update banner that tells 0.1.0 users about it already existed and needed no
+change. That ordering matters: without it, a build carrying notifications would
+have had no way to reach the people running the build that cannot notify.

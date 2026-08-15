@@ -75,6 +75,22 @@
       </div>
     </section>
 
+    <!-- Notifications. Hidden entirely unless the native shell can actually
+         deliver one — in a browser, or in app 0.1.0 which shipped without the
+         plugin, there is nothing here to offer and a dead toggle is worse than
+         no toggle. Opt-IN: the permission prompt is fired by this button, never
+         on first paint, because a dialog thrown at someone who has just opened
+         an app is how you earn a denial, and on Android a denial is close to
+         permanent. -->
+    <section id="notifyCard" class="hidden">
+      <div class="card">
+        <b>Get told when there's something to claim</b>
+        <p style="margin:6px 0 12px" id="notifyWhat">A reminder when your faucet claim is ready and before a quiz cycle closes. Nothing else.</p>
+        <button class="primary" id="btnNotify" type="button">🔔 Turn on notifications</button>
+        <p class="tiny" style="margin-top:10px" id="notifyNote">Scheduled on your phone — nothing about you is sent anywhere for this.</p>
+      </div>
+    </section>
+
     <!-- Boot: shown until we know which of the three states applies, so the
          user never sees a wrong screen flash before the right one. -->
     <section id="boot">
@@ -377,6 +393,102 @@
 
     boot();
     checkForUpdate();
+  })();
+  </script>
+
+  <script type="module">
+  /**
+   * Notification wiring. Kept apart from the main script because notify.js is
+   * an ES module, and deliberately AFTER boot() — nothing here may delay the
+   * app rendering. Everything in this block is best-effort.
+   */
+  import {
+    getPlugin, applySchedule, disableNotifications, hasOptedOut, setOptedOut,
+  } from './notify.js';
+
+  (async () => {
+    const card = document.getElementById('notifyCard');
+    const btn = document.getElementById('btnNotify');
+    const note = document.getElementById('notifyNote');
+    if (!card || !btn) return;
+
+    // No plugin means a browser or app 0.1.0. Offering a switch that cannot do
+    // anything is worse than offering nothing, so the card stays hidden.
+    if (!getPlugin()) return;
+    card.classList.remove('hidden');
+
+    /** Current facts, best-effort. A failed fetch just means less is scheduled;
+     *  it must never stop the reminders that need no server at all. */
+    async function readState() {
+      const state = { now: Date.now(), signedIn: false, faucet: null, quiz: null };
+      const base = document.documentElement.getAttribute('data-api-base') || '';
+      await Promise.all([
+        fetch(base + '?path=/api/profile/me', { credentials: 'include' })
+          .then((r) => (r.ok ? r.json() : null))
+          .then((d) => { if (d && d.ok !== false) { state.signedIn = true; state.faucet = d.faucet || null; } })
+          .catch(() => {}),
+        fetch(base + '?path=/api/quiz/cycle')
+          .then((r) => (r.ok ? r.json() : null))
+          .then((d) => { if (d && d.cycle) state.quiz = { endMs: Number(d.cycle.endMs) || 0 }; })
+          .catch(() => {}),
+      ]);
+      return state;
+    }
+
+    function paintOn(count) {
+      btn.textContent = '🔕 Turn off notifications';
+      note.textContent = count
+        ? count + ' reminders set on this phone. Nothing about you was sent anywhere.'
+        : 'On. Reminders are set on this phone.';
+    }
+    function paintOff(why) {
+      btn.textContent = '🔔 Turn on notifications';
+      note.textContent = why === 'no_permission'
+        ? 'Android is blocking notifications for WinLEW. Turn them on in Settings → Apps → WinLEW → Notifications.'
+        : 'Scheduled on your phone — nothing about you is sent anywhere for this.';
+    }
+
+    let on = !hasOptedOut();
+
+    // Re-arm on every open. This is the only chance to correct anything: once
+    // the app closes, a scheduled notification cannot be changed or cancelled.
+    async function rearm() {
+      const res = await applySchedule(await readState());
+      if (res.scheduled) paintOn(res.scheduled);
+      else if (res.reason === 'opted_out') paintOff();
+      else paintOff(res.reason);
+      return res;
+    }
+
+    btn.addEventListener('click', async () => {
+      btn.disabled = true;
+      try {
+        if (on) {
+          await disableNotifications();
+          on = false;
+          paintOff();
+        } else {
+          setOptedOut(false);
+          on = true;
+          const res = await rearm();
+          // A denial is not a state to leave the switch claiming "on" in.
+          if (res.reason === 'no_permission') on = false;
+        }
+      } finally {
+        btn.disabled = false;
+      }
+    });
+
+    if (on) await rearm();
+    else paintOff();
+
+    // Coming back from the background is an "open" too, and it is the common
+    // case on mobile — without this, someone who never fully quits the app
+    // would drift and start getting their own idle reminders.
+    const App = window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.App;
+    if (App && typeof App.addListener === 'function') {
+      App.addListener('appStateChange', (s) => { if (s && s.isActive && on) rearm(); });
+    }
   })();
   </script>
 </body>

@@ -1,8 +1,8 @@
 {
   "name": "winlew-mobile-beta",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "private": true,
-  "description": "Capacitor native wrapper for the existing WinLEW web platform (winlew.co). No separate business logic — see docs/mobile-beta.md.",
+  "description": "Capacitor native wrapper for the existing WinLEW web platform (winlew.co). No separate business logic \u2014 see docs/mobile-beta.md.",
   "scripts": {
     "sync": "cap sync",
     "sync:android": "cap sync android",
@@ -17,6 +17,7 @@
     "@capacitor/browser": "^6.0.3",
     "@capacitor/core": "^6.2.0",
     "@capacitor/ios": "^6.2.0",
+    "@capacitor/local-notifications": "^6.1.3",
     "@capacitor/splash-screen": "^6.0.3",
     "@capacitor/status-bar": "^6.0.2"
   },
