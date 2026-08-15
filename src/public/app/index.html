@@ -500,7 +500,28 @@
 
     // Re-arm on every open. This is the only chance to correct anything: once
     // the app closes, a scheduled notification cannot be changed or cancelled.
-    async function rearm() {
+    //
+    // THROTTLED, and it was not at first. readState() costs TWO API calls, both
+    // of which cross the PHP proxy on shared hosting, and appStateChange fires
+    // in bursts when Android shuffles activities — the same hazard the claim
+    // refresh in this file already guards against, missed here. On a host where
+    // each proxied call can occupy a worker, unthrottled bursts are a way to
+    // flood your own site.
+    let lastRearm = 0;
+    let rearming = false;
+    async function rearm({ force = false } = {}) {
+      if (rearming) return { scheduled: 0, reason: 'in_flight' };
+      if (!force && Date.now() - lastRearm < 30000) return { scheduled: 0, reason: 'throttled' };
+      rearming = true;
+      lastRearm = Date.now();
+      try {
+        return await rearmNow();
+      } finally {
+        rearming = false;
+      }
+    }
+
+    async function rearmNow() {
       const res = await applySchedule(await readState());
       if (res.scheduled) paintOn(res.scheduled);
       else if (res.reason === 'opted_out') paintOff();
@@ -518,7 +539,7 @@
         } else {
           setOptedOut(false);
           on = true;
-          const res = await rearm();
+          const res = await rearm({ force: true });
           // A denial is not a state to leave the switch claiming "on" in.
           if (res.reason === 'no_permission') on = false;
         }
@@ -527,7 +548,7 @@
       }
     });
 
-    if (on) await rearm();
+    if (on) await rearm({ force: true });
     else paintOff();
 
     // Coming back from the background is an "open" too, and it is the common
