@@ -2214,17 +2214,13 @@ export async function startWeb() {
     const session = createSession(me.id, cfg.DISCORD_ACTIVITY_SESSION_TTL_SEC);
     const next = buildUiUrl(cfg.VERIFY_UI_URL || `${cfg.SITE_BASE_URL}/verify/`, { session, app: appKey });
 
+    // This callback used to render a standalone transitional page on the
+    // backend origin before sending the user to /verify/. That page is what
+    // the user actually sees immediately after approving Discord, so if its
+    // styling or copy drifts it feels like the flow is landing on an old site.
+    // A direct redirect keeps the whole visible experience on winlew.co.
     res.setHeader("Cache-Control", "no-store");
-    res.send(
-      brandedBotRedirectPage({
-        title: "WinLEW • Connected",
-        heading: `${oauth.label} connected ✅`,
-        body: "Next: link your wallet with a one-time signature. Then roles will auto-sync.",
-        nextUrl: next,
-        delayMs: 1200,
-        ctaLabel: "Continue to wallet linking",
-      })
-    );
+    return res.redirect(302, next);
   } catch (e) {
     console.error(e);
     res
