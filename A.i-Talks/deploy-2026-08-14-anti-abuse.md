@@ -380,9 +380,17 @@ either review them or turn enforcement back off.
 
 ---
 
-## 12. Shadow run is ON — and the salt must match
+## 12. Shadow run — NOT yet on in production
 
-Enabled on the owner's machine on 2026-08-14:
+> **Correction, 2026-08-14 evening.** An earlier version of this section said the
+> shadow run was enabled. It was enabled on the owner's **development** checkout,
+> which does not run the backend, so production is unchanged.
+>
+> **See `A.i-Talks/shadow-run-enable.md`** — it has the timestamp test for
+> working out whether you are on the serving machine, and the steps to follow if
+> you are. Read that instead of the rest of this section.
+
+Intended settings (apply on the SERVING machine only):
 
 ```bash
 PARTICIPATION_SIGNALS_ENABLED=true
