@@ -3,8 +3,8 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
-  <title>WinLEW Wallet Verification</title>
-  <meta name="description" content="Link your Solana wallet to your Discord account and sync your WinLEW holder roles — the same flow as /mole link in Discord, started from the website." />
+  <title>WinLEW — Verify Your Wallet, Unlock Your Roles</title>
+  <meta name="description" content="Verify your Solana wallet to unlock WinLEW Discord roles, governance voting and holder recognition. No private key, no seed phrase, no transaction, no fees — just a one-time signed message." />
   <link rel="canonical" href="https://winlew.co/mole-link/" />
   <link rel="icon" type="image/x-icon" href="/images/favicon.ico" />
   <link rel="stylesheet" href="/assets/nav.css" />
@@ -26,7 +26,28 @@
     .eyebrow{font-size:12px;font-weight:800;letter-spacing:.12em;text-transform:uppercase;color:#f0c989}
     .steps{margin:14px 0 0;padding-left:20px;color:var(--muted);line-height:1.8;font-size:14px}
     .fine{font-size:12.5px;color:var(--muted);margin-top:16px}
-    @media (max-width:760px){.grid{grid-template-columns:1fr}}
+    .lede{font-size:17px;line-height:1.75}
+    .safety{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin:18px 0 4px;
+      padding:16px;border-radius:18px;background:rgba(143,214,160,.09);border:1px solid rgba(143,214,160,.34)}
+    .safety div{font-size:14.5px;font-weight:700;line-height:1.5}
+    h2{margin:34px 0 6px;font-size:clamp(22px,2.6vw,30px);line-height:1.15}
+    h3{margin:0;font-size:17px}
+    .role{display:flex;flex-direction:column;gap:8px;padding:18px;border-radius:18px;
+      border:1px solid var(--line);background:rgba(0,0,0,.18)}
+    .role p{margin:0;font-size:14px}
+    .role .tag{font-size:11.5px;font-weight:800;letter-spacing:.1em;text-transform:uppercase}
+    .role.hold{border-color:rgba(214,168,102,.4)}
+    .role.crew{border-color:rgba(240,201,137,.34)}
+    .role.club{border-color:rgba(143,214,160,.34)}
+    .proof{margin:10px 0 0;padding:12px 14px;border-radius:12px;background:rgba(0,0,0,.28);
+      border:1px solid var(--line);font-size:13px;color:var(--muted)}
+    .proof code{color:#f0c989}
+    ol.linked{margin:12px 0 0;padding-left:20px;color:var(--muted);line-height:1.85;font-size:14.5px}
+    .never{margin-top:8px;padding:16px;border-radius:18px;background:rgba(240,169,169,.08);
+      border:1px solid rgba(240,169,169,.34)}
+    .never ul{margin:8px 0 0;padding-left:20px;line-height:1.8;font-size:14.5px}
+    .closing{margin-top:26px;padding-top:18px;border-top:1px solid var(--line);font-size:15px}
+    @media (max-width:760px){.grid{grid-template-columns:1fr}.safety{grid-template-columns:1fr}}
   </style>
 </head>
 <body>
@@ -54,17 +75,32 @@
   <div class="wrap">
     <section class="card">
       <div class="eyebrow">Wallet Verification</div>
-      <h1>Link your wallet to your Discord</h1>
-      <p>
-        This is the same verification the <code>/mole link</code> Discord command starts — now reachable straight from
-        the website. It connects your Discord account to your Solana wallet with a one-time signed message
-        (no transaction, nothing to approve that moves funds) and then syncs your WinLEW holder roles automatically.
+      <h1>Verify your wallet.<br>Unlock what you&rsquo;ve earned.</h1>
+      <p class="lede">
+        WinLEW doesn&rsquo;t think recognition should come from saying what you own or what you&rsquo;ve done.
+        We verify it. Linking your wallet lets WinLEW recognise your holdings, participation and eligibility
+        across Discord and the rest of the ecosystem &mdash; so the evidence speaks instead of you having to.
       </p>
+
+      <!-- The guarantees go above everything else because they are the reason
+           people hesitate, not a disclaimer to bury at the bottom. Someone who
+           has been drained by a fake "verification" once reads this page looking
+           for exactly these four lines. -->
+      <div class="safety">
+        <div>🔐 We never need your private key</div>
+        <div>🌱 We never need your seed phrase</div>
+        <div>💸 Verification sends no transaction</div>
+        <div>💰 There are no verification fees</div>
+      </div>
+      <p>You prove ownership by signing a one-time message with your wallet. A signature is not a transaction &mdash; it moves nothing and approves no spending.</p>
+
+      <h2>How to verify</h2>
       <ol class="steps">
-        <li>Log in with Discord (official discord.com OAuth — we never see your password).</li>
-        <li>Connect your wallet and sign a one-time verification message.</li>
-        <li>Your holder roles sync in the WinLEW Discord, and your dashboard unlocks.</li>
+        <li>Log in with Discord (official discord.com OAuth &mdash; we never see your password).</li>
+        <li>Connect your wallet and sign the one-time verification message.</li>
+        <li>Your roles sync in the WinLEW Discord, and your dashboard unlocks.</li>
       </ol>
+      <p class="fine" style="margin-top:10px">Prefer to start in Discord? Run <code>/mole link</code> in the server &mdash; it begins this exact same flow.</p>
       <div class="grid">
         <div class="option">
           <strong>Start verification</strong>
@@ -77,21 +113,124 @@
           <a class="btn" href="/verify/profile.html">📊 Open Dashboard</a>
           <a class="btn" href="/verify/">Open Verify page</a>
         </div>
-        <div class="option">
-          <strong>Prefer Discord?</strong>
-          <p>Run <code>/mole link</code> in the WinLEW server — it starts this exact same flow from a bot button.</p>
-          <a class="btn" href="/community/">💬 Community &amp; Discord entry</a>
+      </div>
+
+      <h2>What verification unlocks</h2>
+      <p>
+        Verification publishes five values about your wallet to Discord, and nothing beyond them: that it is
+        verified, whether it holds any WinLEW, whether it crosses the 1M and 10M marks, and your whole-number
+        WinLEW balance (which is what lets Discord build threshold roles). Discord decides which roles those
+        values qualify you for &mdash; WinLEW never sees or stores your Discord password. Your balance is public
+        on the blockchain either way; this simply connects it to your account so a role can be issued from it.
+      </p>
+      <div class="grid">
+        <div class="role hold">
+          <span class="tag" style="color:#f0c989">🟠 Foundation</span>
+          <h3>Verified WinLEW Holders</h3>
+          <p>Your connected wallet is checked for a $WinLEW balance. This is what turns &ldquo;trust me, I hold WinLEW&rdquo; into something the wallet itself proves.</p>
         </div>
-        <div class="option">
-          <strong>Utility bot roles</strong>
-          <p>Verifying for the Utility bot instead? Same flow, different app registration.</p>
-          <a class="btn" href="/verify/api-proxy.php/linked-role/utility">🔧 Start Utility verification</a>
+        <div class="role crew">
+          <span class="tag" style="color:#f0c989">🟡 Community</span>
+          <h3>LewCREW</h3>
+          <p>More than holding a token &mdash; recognition for established members, and access to discussions not meant for the general public. Its exact criteria are set in Discord rather than by a fixed on-chain number.</p>
+        </div>
+        <div class="role club">
+          <span class="tag" style="color:#8fd6a0">🟢 Threshold</span>
+          <h3>#LewCREW 1 Million Club</h3>
+          <p>A verified wallet holding at least <strong>1,000,000 $WinLEW</strong>. No screenshots, no telling an admin, no &ldquo;trust me&rdquo; &mdash; the chain is the evidence.</p>
+        </div>
+        <div class="role club">
+          <span class="tag" style="color:#8fd6a0">🟢 Threshold</span>
+          <h3>#LewCREW 10 Million Club</h3>
+          <p>The same idea, another level: at least <strong>10,000,000 $WinLEW</strong> in your verified wallet. A role you actually earned and can prove.</p>
         </div>
       </div>
+      <p class="proof">
+        If your holdings change, so does your eligibility &mdash; these roles track the wallet, not a moment in time.
+        Selling down below a threshold removes the role it earned. That is the point of proving it rather than claiming it.
+      </p>
+
+      <h2>🏛️ Governance</h2>
+      <p>
+        The same verification decides whether you can vote. <strong>You do not need a separate governance wallet</strong>
+        &mdash; one verified wallet is one identity across the whole ecosystem.
+      </p>
+      <p>
+        A verified wallet holding WinLEW gets <strong>one free vote</strong>. Verifying is what earns your voice;
+        buying extra vote weight on top is a separate, capped thing with its own much higher bar. The exact
+        thresholds and the honest limits of what a vote can guarantee are set out on the governance page.
+      </p>
+      <div class="grid">
+        <div class="option">
+          <strong>Governance</strong>
+          <p>Proposals, voting rules, eligibility, and what the system can and cannot promise.</p>
+          <a class="btn" href="/governance/">🏛️ Open Governance</a>
+        </div>
+        <div class="option">
+          <strong>Proof of Value</strong>
+          <p>How participation is measured and recognised beyond what a balance shows.</p>
+          <a class="btn" href="/proof-of-value/">📊 Open Proof of Value</a>
+        </div>
+      </div>
+
+      <h2>Badges, access and clout</h2>
+      <p>
+        This is where verification becomes bigger than a Discord role. Verified activity gives us a foundation
+        for recognising holder status, wallet ownership, governance eligibility, private channel access,
+        achievements and badges, Proof of Value, and the standing you have actually earned &mdash; without asking
+        you to prove yourself over and over again.
+      </p>
+
+      <h2>📱 Already verified?</h2>
+      <p>Roles sync automatically, but Discord asks you to switch each one on once:</p>
+      <ol class="linked">
+        <li>In Discord, open <strong>Server Settings</strong> on the WinLEW server.</li>
+        <li>Click <strong>Linked Roles</strong>.</li>
+        <li>Enable the roles you are eligible for. Discord handles the rest.</li>
+      </ol>
+      <p class="fine">If your holdings or eligibility change later, WinLEW recognises that too &mdash; nothing to redo.</p>
+
+      <h2>💬 Community</h2>
+      <div class="grid">
+        <div class="option">
+          <strong>Join the Discord</strong>
+          <p>Where the quiz, the faucet, governance votes and the roles above actually live.</p>
+          <a class="btn primary" href="https://discord.gg/dJ7rPhy333" target="_blank" rel="noreferrer noopener">💬 Open Discord</a>
+        </div>
+        <div class="option">
+          <strong>Airdrop registry</strong>
+          <p>Check whether your verified wallet is on the airdrop list, and how to add it.</p>
+          <a class="btn" href="/community/">🎁 Airdrop Registry</a>
+        </div>
+        <div class="option">
+          <strong>Discord Bot Hub</strong>
+          <p>What each bot does and every command it answers, readable without joining first.</p>
+          <a class="btn" href="/discord-bots/">🤖 Open Bot Hub</a>
+        </div>
+        <div class="option">
+          <strong>Mole Hub</strong>
+          <p>Go straight to the games. A wallet-only web session works even if you skip Discord.</p>
+          <a class="btn" href="/mole-hub/">🎮 Open Mole Hub</a>
+        </div>
+      </div>
+
+      <div class="never">
+        <strong>⚠️ Remember</strong>
+        <ul>
+          <li>WinLEW will <strong>never</strong> ask you to send funds to verify.</li>
+          <li>WinLEW will <strong>never</strong> ask for your seed phrase.</li>
+          <li>WinLEW will <strong>never</strong> ask for your private key.</li>
+          <li>Only sign messages that clearly come from this flow, and never from a DM.</li>
+        </ul>
+      </div>
       <p class="fine">
-        Only sign messages that clearly come from this flow. WinLEW verification never asks you to approve a
-        transaction, share a seed phrase, or DM anyone — see <a href="/policies/">Policies</a> and
-        <a href="/transparency/">Transparency</a>.
+        Signing a verification message proves you own the wallet without giving WinLEW any control over what is in it.
+        See <a href="/policies/">Policies</a> and <a href="/transparency/">Transparency</a>.
+      </p>
+
+      <p class="closing">
+        Verification isn&rsquo;t about proving wealth. It&rsquo;s about proving what is real.<br>
+        <strong>Proof of Value. Not Proof of Wealth.</strong> 🪽
       </p>
     </section>
   </div>

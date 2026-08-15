@@ -336,6 +336,21 @@
       icon: { type: 'glyph', value: '🏆', alt: 'WinLEW leaderboards icon' },
     },
     {
+      // Its own identity, NOT folded into the /verify/ + /mole-link/ entry
+      // below. That one is "verify / link / trust" — a journey you are partway
+      // through. The registry is a thing you check, and a page with no exact
+      // PAGE_CONFIGS entry silently inherits the storefront's identity, which
+      // has caught us twice.
+      match: ['/community/'],
+      nav: NAV_SETS.verify,
+      active: 'home',
+      metric: 'wallet',
+      subtitle: 'REGISTER • VERIFY • RECEIVE',
+      accentRgb: '143,214,160',
+      accentText: '#8fd6a0',
+      icon: { type: 'glyph', value: '🎁', alt: 'WinLEW airdrop registry icon' },
+    },
+    {
       // /mole-link/ is the launcher that starts this same flow (Discord OAuth
       // for the Mole or Utility app); /verify/ is where the wallet signature
       // actually happens. Same identity, so the two read as one journey.
@@ -757,6 +772,7 @@
         { label: 'Proof of Value', path: '/proof-of-value/' },
         { label: 'Terms / Policies', path: '/policies/' },
         { label: 'Link Wallet + Roles', path: '/mole-link/' },
+        { label: 'Airdrop Registry', path: '/community/' },
       ],
     },
     {
