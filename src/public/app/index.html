@@ -192,9 +192,13 @@
       A.walletLogin({ triggerBtn: e.currentTarget, onSuccess: () => window.location.reload() });
     });
 
-    async function loadFaucet(session) {
+    async function loadFaucet(session, { preserveNote = false } = {}) {
       const btn = $('btnClaim');
       const note = $('claimNote');
+      // preserveNote keeps a just-issued transaction link on screen while the
+      // button flips to the countdown. Without it, refreshing after a claim
+      // throws away the one thing the user might want to tap.
+      const setNote = (text) => { if (!preserveNote) note.textContent = text; };
       try {
         const res = await A.hubApiFetch('/api/faucet/status');
         const data = await A.readHubApiJson(res, 'status_failed');
@@ -225,21 +229,21 @@
           btn.textContent = mins >= 60
             ? '💧 Next drip in ~' + Math.round(mins / 60) + 'h'
             : '💧 Next drip in ~' + Math.max(1, mins) + 'm';
-          note.textContent = 'Already claimed in this window.';
+          setNote('Already claimed in this window.');
           return;
         }
 
         if (el.eligible === false) {
           btn.disabled = true;
           btn.textContent = '💧 Not available';
-          note.textContent = el.reason ? 'Faucet says: ' + String(el.reason).replace(/_/g, ' ') : 'Not eligible right now.';
+          setNote(el.reason ? 'Faucet says: ' + String(el.reason).replace(/_/g, ' ') : 'Not eligible right now.');
           return;
         }
 
         btn.disabled = false;
-        note.textContent = 'Ready when you are.';
+        setNote('Ready when you are.');
       } catch (err) {
-        note.textContent = "Couldn't reach the faucet just now.";
+        setNote("Couldn't reach the faucet just now.");
       }
     }
 
@@ -260,11 +264,16 @@
           btn.textContent = '✅ Sent';
           note.innerHTML = '<a class="link" target="_blank" rel="noreferrer" href="https://solscan.io/tx/' +
             encodeURIComponent(data.claim.signature) + '">View transaction ↗</a>';
+          // Flip the button to the real countdown, keeping the transaction
+          // link on screen. Otherwise the card reads "Sent" until the app is
+          // force-closed, and the next tap claims into a refusal.
+          setTimeout(() => refreshFaucet({ force: true, preserveNote: true }), 2500);
           return;
         }
         if (data && data.pending) {
           btn.textContent = '⏳ On its way';
           note.textContent = 'Queued — it lands shortly.';
+          setTimeout(() => refreshFaucet({ force: true, preserveNote: true }), 4000);
           return;
         }
         if (data && data.reason === 'verification_required') { show('needVerify'); return; }
@@ -367,6 +376,45 @@
       // Fills #navWalletAmount, the id refreshWalletBalance() defaults to.
       if (typeof A.refreshWalletBalance === 'function') A.refreshWalletBalance();
     }
+
+    /**
+     * Re-read the faucet state.
+     *
+     * THE BUG THIS FIXES: loadFaucet() was called once, from boot(), and never
+     * again. An Android WebView is not reloaded when the app is foregrounded —
+     * only a cold start reloads the page — so the claim card kept showing
+     * whatever it fetched at first launch. Reported 2026-08-15 by a user who
+     * claimed in Discord and watched the app go on saying "Ready when you are"
+     * for hours. It failed the other way too: after claiming IN the app, the
+     * card stayed on "Sent" and the next tap just failed.
+     *
+     * Throttled, because appStateChange can fire in bursts when Android
+     * shuffles activities, and this must never turn into a request storm on a
+     * phone the user is not even looking at.
+     */
+    let lastFaucetLoad = 0;
+    let faucetLoading = false;
+    async function refreshFaucet({ force = false, preserveNote = false } = {}) {
+      const { session } = A.getAuth();
+      if (!session || faucetLoading) return;
+      if (!force && Date.now() - lastFaucetLoad < 5000) return;
+      faucetLoading = true;
+      lastFaucetLoad = Date.now();
+      try { await loadFaucet(session, { preserveNote }); }
+      finally { faucetLoading = false; }
+    }
+
+    // Native shell: the app being brought back to the front.
+    const CapApp = window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.App;
+    if (CapApp && typeof CapApp.addListener === 'function') {
+      CapApp.addListener('appStateChange', (st) => { if (st && st.isActive) refreshFaucet(); });
+    }
+    // Plain browser, and a second net for WebViews that report visibility but
+    // not app state. Both paths are throttled through the same guard, so a
+    // shell firing both does one request, not two.
+    document.addEventListener('visibilitychange', () => {
+      if (document.visibilityState === 'visible') refreshFaucet();
+    });
 
     $('btnCopyCa').addEventListener('click', async () => {
       const btn = $('btnCopyCa');
