@@ -18,7 +18,7 @@ const RECORD = {
   kind: "cycle_payout",
   cycleId: "C3",
   userId: "94943b30aef10c3ee81387feceda439e",
-  payoutWallet: "E5fMM4dki9Xj1p5RoEH97jXTWWyYUT7FUavufUnTape3",
+  payoutWallet: "7sf9u22pUvCaVN1ntxZCJCgMDN8ede9PUQzkbuVxApBp",
   amount: 1500,
   winlewSent: 1500,
   decision: "settle",

@@ -703,7 +703,7 @@ describe('payout receipts replay against the database', () => {
     });
     const result = db.markRedemptionPaidById({
       id, winlewSent: 1500, tx: 'SigR1111111111111111111111111111111111111111',
-      walletAddress: 'E5fMM4dki9Xj1p5RoEH97jXTWWyYUT7FUavufUnTape3',
+      walletAddress: '7sf9u22pUvCaVN1ntxZCJCgMDN8ede9PUQzkbuVxApBp',
       settlementMode: 'auto_worker',
     });
     assert.equal(result.ok, true);
@@ -736,14 +736,14 @@ describe('payout receipts replay against the database', () => {
     });
     const result = db.markRedemptionPaidById({
       id, winlewSent: 1500, tx: 'SigR2222222222222222222222222222222222222222',
-      walletAddress: 'E5fMM4dki9Xj1p5RoEH97jXTWWyYUT7FUavufUnTape3',
+      walletAddress: '7sf9u22pUvCaVN1ntxZCJCgMDN8ede9PUQzkbuVxApBp',
       settlementMode: 'auto_worker',
     });
 
     // The old code's input: the record as it looked before scoring and
     // settlement, with a timestamp of its own.
     const stale = { id, kind: 'on_demand', userId: result.rec.userId, amount: 1500,
-      winlewSent: 1500, payoutWallet: 'E5fMM4dki9Xj1p5RoEH97jXTWWyYUT7FUavufUnTape3',
+      winlewSent: 1500, payoutWallet: '7sf9u22pUvCaVN1ntxZCJCgMDN8ede9PUQzkbuVxApBp',
       paidTs: Date.now() };
     const staleReceipt = await receipts.issuePayoutReceipt(stale);
 

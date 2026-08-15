@@ -17,7 +17,10 @@ import {
 } from "../../src/mole/payoutProvenance.js";
 import * as provenance from "../../src/mole/payoutProvenance.js";
 
-const PAYEE = "E5fMM4dki9Xj1p5RoEH97jXTWWyYUT7FUavufUnTape3";
+// Synthetic keypairs, generated once. These were real farmer wallets copied out
+// of a Discord log, which is a bad habit: it puts a real person's address in the
+// repo forever and makes a fixture look meaningful when it is not.
+const PAYEE = "7sf9u22pUvCaVN1ntxZCJCgMDN8ede9PUQzkbuVxApBp";
 const FUNDER = "9WzDXwBbmkg8ZTbNMqUxvQRAyrZzDsGYdLVL9zYtAWWM";
 const EXCHANGE = "5tzFkiKscXHK5ZXCGbXZxdw7gTjjD1mBwuoFbhUvuAi9";
 
