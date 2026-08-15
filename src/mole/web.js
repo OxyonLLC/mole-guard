@@ -62,7 +62,7 @@ import {
 } from "./burnEvents.js";
 import { baseUnitsToDecimalString } from "../faucet/amount.js";
 import { buildCirculatingSupply } from "./circulatingSupply.js";
-import { logSiteEvent } from "./siteLog.js";
+import { logSiteEvent, SOURCES as SITE_LOG_SOURCES, isDiscordId } from "./siteLog.js";
 import { collectSignals } from "./deviceSignals.js";
 import { loadBurnScanCheckpoint } from "./evidence/burnCheckpoint.js";
 import { loadFaucetDistributionCheckpoint } from "./evidence/faucetDistributionCheckpoint.js";
@@ -2403,7 +2403,8 @@ export async function startWeb() {
       // what we priced shows up in the channel, not only in a maintainer API.
       const captured = await captureMerchOrder({ paypalOrderId: req.body?.orderId });
       void logSiteEvent({
-        type: "merch_capture", icon: "🛒", title: "Merch order captured (payment taken)",
+        type: "merch_capture", icon: "🛒", source: SITE_LOG_SOURCES.MERCH,
+        title: "Merch order captured (payment taken)",
         fields: {
           Order: captured?.orderId || captured?.id,
           Mismatch: captured?.mismatch ? "⚠️ **payment did not match the price we set**" : undefined,
@@ -2724,9 +2725,16 @@ export async function startWeb() {
       const discordUserId = hit?.discordUserId || walletProfileId(wallet);
       const profileCreated = !hit && !getProfilePrefsByUser(discordUserId);
       void logSiteEvent({
-        type: "wallet_login", icon: "🔑", title: profileCreated ? "New wallet signed in (first time)" : "Wallet signed in",
+        type: "wallet_login", icon: "🔑", source: SITE_LOG_SOURCES.WALLET,
+        title: profileCreated ? "New wallet signed in (first time)" : "Wallet signed in",
         discordUserId, wallet,
-        fields: { Linked: hit ? "known Discord account" : "wallet-only profile" },
+        fields: {
+          // Derived from isDiscordId, not from `hit`. Reading `hit` alone
+          // printed "Linked: known Discord account" beside "User: —" whenever
+          // the linked profile was itself wallet-only — the log contradicting
+          // itself in two adjacent lines.
+          Linked: isDiscordId(discordUserId) ? "known Discord account" : "wallet-only profile",
+        },
       });
       if (profileCreated) saveProfilePrefs({ discordUserId, wallet });
       const verification = hit
@@ -2944,7 +2952,8 @@ try {
   const pushed = await pushRoleConnection(appKey, s.discordUserId);
   if (!pushed.ok) return res.status(400).json({ error: pushed.error });
   void logSiteEvent({
-    type: "roles_sync", icon: "🎭", title: "Discord roles re-synced from the website",
+    type: "roles_sync", icon: "🎭", source: SITE_LOG_SOURCES.ROLES,
+    title: "Discord roles re-synced from the website",
     discordUserId: s.discordUserId,
     fields: { App: appKey },
   });
@@ -3300,6 +3309,28 @@ app.post("/api/profile/update", simpleRateLimit({ windowMs: 10_000, max: 30 }), 
 
       console.log("[rewards] reconcile", JSON.stringify({ userId, guestId, movedRows: moved.moved, guestServerTotal, localTotal, migrationCredit }));
       const total = Number((await getRewardSummary(userId)).totalPayout || 0);
+
+      // GAMES had no site logging at all, which left the one money-adjacent
+      // path on the hub — moving guest winnings into an account, plus a capped
+      // one-time credit — invisible in the channel. This route has already had
+      // one security fix (2026-07-19, a per-guest roundKey that could be minted
+      // repeatedly); an unlogged path is exactly where the next one hides.
+      //
+      // Only logged when something actually moved. A no-op reconcile fires on
+      // ordinary sign-ins and would drown the channel in nothing.
+      if (moved.moved > 0 || migrationCredit > 0) {
+        void logSiteEvent({
+          type: "rewards_reconcile", icon: "🎮", source: SITE_LOG_SOURCES.GAMES,
+          title: "Guest winnings merged into an account",
+          discordUserId: userId,
+          fields: {
+            "Rows moved": moved.moved || undefined,
+            "Migration credit": migrationCredit ? `**${migrationCredit}** WinLEW` : undefined,
+            Guest: `\`${guest.slice(0, 8)}…\``,
+            "Lifetime total": total,
+          },
+        });
+      }
       return res.json({ ok: true, movedRows: moved.moved, migrationCredit, total });
     } catch (error) {
       return res.status(500).json({ error: error?.message || "reconcile_failed" });
@@ -4690,9 +4721,17 @@ app.post("/api/profile/update", simpleRateLimit({ windowMs: 10_000, max: 30 }), 
         return res.status(400).json({ error: result.error, code: result.code });
       }
       void logSiteEvent({
-        type: "quiz_redeem", icon: "🎟️", title: "Quiz redemption requested (website)",
+        type: "quiz_redeem", icon: "🎟️", source: SITE_LOG_SOURCES.QUIZ,
+        title: "Quiz redemption requested (website)",
         discordUserId: s.discordUserId,
-        fields: { Points: req.body?.amount, Record: result?.id },
+        outcome: result?.ok === false ? "refused" : undefined,
+        fields: {
+          Points: req.body?.amount,
+          Record: result?.id,
+          // The refusal code is the single most useful field for tracing "it
+          // would not let me redeem" back to a rule.
+          Refused: result?.ok === false ? `\`${result.code || "unknown"}\`` : undefined,
+        },
       });
       return res.json(result);
     } catch (error) {
@@ -4931,6 +4970,23 @@ app.post("/api/profile/update", simpleRateLimit({ windowMs: 10_000, max: 30 }), 
         // Pass it through: the explorer is the authority and the user should
         // never have to take our word for a transaction they can go look at.
         const signature = result.signature || result.claim?.signature || null;
+
+        // Log the REFUSAL, not just the success. Jim, 2026-08-15, on what this
+        // channel should be: "something that can be used as true debug logs".
+        // Only logging claims that worked made it a highlight reel — when
+        // somebody says "it will not let me claim", the line explaining why was
+        // the one line never written down.
+        void logSiteEvent({
+          type: "faucet_claim", source: SITE_LOG_SOURCES.FAUCET, outcome: "refused",
+          title: "Faucet claim refused (website)",
+          discordUserId: s.discordUserId,
+          fields: {
+            Reason: `\`${result.reason || "unknown"}\``,
+            "Next eligible": result.nextEligibleAt ? `<t:${Math.floor(Number(result.nextEligibleAt) / 1000)}:R>` : undefined,
+            "Last claim via": result.lastClaimSource || undefined,
+            Tx: signature ? `<https://solscan.io/tx/${signature}>` : undefined,
+          },
+        });
         return res.status(status).json({
           ok: false,
           reason: result.reason,
@@ -4945,9 +5001,11 @@ app.post("/api/profile/update", simpleRateLimit({ windowMs: 10_000, max: 30 }), 
       // fast enough to already be 'confirmed' here would otherwise be the one
       // case where the site reported success without showing the transaction.
       void logSiteEvent({
-        type: "faucet_claim", icon: "🚰", title: "Faucet claim (website)",
+        type: "faucet_claim", icon: "🚰", source: SITE_LOG_SOURCES.FAUCET,
+        title: "Faucet claim (website)",
         discordUserId: s.discordUserId,
         fields: {
+          Claim: result?.claim?.id ? `\`${result.claim.id}\`` : undefined,
           Amount: result?.claim?.amount != null ? `**${result.claim.amount}** WinLEW` : undefined,
           Status: result?.claim?.status || "submitted",
           Tx: result?.claim?.signature ? `<https://solscan.io/tx/${result.claim.signature}>` : undefined,

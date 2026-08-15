@@ -43,10 +43,49 @@ function maskWallet(value) {
   return s.length > 12 ? `${s.slice(0, 4)}…${s.slice(-4)}` : s;
 }
 
-/** A Discord mention when we have an id, never a raw id in prose. */
+/** Is this a real Discord snowflake, or one of our synthetic wallet-profile
+ *  ids (`wallet:…`)? Exported because callers must describe the account the
+ *  same way this renders it — see the `Linked:` contradiction below. */
+export function isDiscordId(value) {
+  return /^\d{5,25}$/.test(String(value || "").trim());
+}
+
+/** A Discord mention when we have a real id, never a raw id in prose.
+ *
+ *  Wallet-only sessions carry a synthetic `wallet:<addr>` id, which is not
+ *  mentionable. Rendering that as "—" beside a field saying "known Discord
+ *  account" is how the log ended up contradicting itself (reported with a
+ *  screenshot, 2026-08-15). Callers now derive that field from isDiscordId()
+ *  so the two cannot disagree. */
 function mention(discordUserId) {
   const id = String(discordUserId || "").trim();
-  return /^\d{5,25}$/.test(id) ? `<@${id}>` : "—";
+  return isDiscordId(id) ? `<@${id}>` : "wallet-only session";
+}
+
+/**
+ * Which part of the site an event came from.
+ *
+ * Added on Jim's feedback, 2026-08-15: the channel was a flat stream where a
+ * faucet claim, a quiz redemption and a game payout all read alike, so you
+ * could not scan for the one you cared about. A tag is scannable in a way an
+ * emoji alone is not — you can Ctrl-F `[FAUCET]`, and you cannot Ctrl-F 🚰
+ * reliably on every keyboard.
+ */
+export const SOURCES = Object.freeze({
+  FAUCET: "FAUCET",
+  QUIZ: "QUIZ",
+  GAMES: "GAMES",
+  WALLET: "WALLET",
+  MERCH: "MERCH",
+  ROLES: "ROLES",
+  SYSTEM: "SYSTEM",
+});
+
+/** Short, non-secret handle for one event, so a report of "it broke at about
+ *  half nine" can be tied to a specific line. Not an id anything looks up —
+ *  purely a label to quote back. */
+function traceId() {
+  return Math.random().toString(36).slice(2, 8);
 }
 
 function truncate(text) {
@@ -107,8 +146,11 @@ async function deliver(content) {
  * @param {string} [event.discordUserId]
  * @param {string} [event.wallet] masked before sending
  */
-export function logSiteEvent({ type, icon = "•", title, fields = {}, discordUserId, wallet } = {}) {
-  const key = String(type || "unknown");
+export function logSiteEvent({ type, icon = "•", title, fields = {}, discordUserId, wallet, source, outcome, trace } = {}) {
+  // Throttle per type AND outcome: a burst of successful claims must never
+  // suppress the one refusal in the middle of it, which is the event anybody
+  // looking at this channel actually needs to see.
+  const key = `${String(type || "unknown")}:${outcome || "ok"}`;
   const now = Date.now();
   const last = _lastSent.get(key) || 0;
 
@@ -121,13 +163,23 @@ export function logSiteEvent({ type, icon = "•", title, fields = {}, discordUs
   const held = _suppressed.get(key) || 0;
   _suppressed.delete(key);
 
-  const lines = [`${icon} **${title}**`];
+  // Outcome first in the icon slot. Jim's point, 2026-08-15: these should read
+  // as "true debug logs" — and a log that only ever shows successes cannot be
+  // debugged with, because the thing you are chasing is the refusal.
+  const mark = outcome === "fail" ? "❌" : outcome === "refused" ? "⛔" : icon;
+  const tag = source ? ` \`[${source}]\`` : "";
+  const id = trace || traceId();
+
+  const lines = [`${mark}${tag} **${title}**`];
   if (discordUserId) lines.push(`• User: ${mention(discordUserId)}`);
   if (wallet) lines.push(`• Wallet: \`${maskWallet(wallet)}\``);
   for (const [label, value] of Object.entries(fields)) {
     if (value === undefined || value === null || value === "") continue;
     lines.push(`• ${label}: ${value}`);
   }
+  // Last line, dim, so it never competes with the content but is always there
+  // to quote in a bug report.
+  lines.push(`• _trace \`${id}\`_`);
   if (held > 0) lines.push(`• _${held} similar event${held === 1 ? "" : "s"} in the last few seconds not shown_`);
 
   const content = lines.join("\n");

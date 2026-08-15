@@ -7,7 +7,7 @@
 import test, { describe, beforeEach } from "node:test";
 import assert from "node:assert/strict";
 
-import { logSiteEvent, _resetSiteLogThrottle, DEFAULT_SITE_LOG_CHANNEL_ID } from "../../src/mole/siteLog.js";
+import { logSiteEvent, _resetSiteLogThrottle, DEFAULT_SITE_LOG_CHANNEL_ID, SOURCES, isDiscordId } from "../../src/mole/siteLog.js";
 
 const SESSION = "V1StGXR8_Z5jdHi6B-myT";
 const WALLET = "D6d5byBxBcddovgQ2UPUMpPDpJukjyC7C4Hcg3v4FRkZ";
@@ -111,4 +111,69 @@ describe("throttling", () => {
 
 test("the nominated channel is recorded in code, not only in a chat message", () => {
   assert.equal(DEFAULT_SITE_LOG_CHANNEL_ID, "1350969543480180817");
+});
+
+// ── Source tags, refusals and the contradiction Jim spotted ──────────────────
+//
+// Feedback 2026-08-15. Two asks: tell the sources apart, and make these usable
+// as "true debug logs" — his words, and the correction to his own earlier
+// suggestion of showing claim totals. Totals are a dashboard; a debug log is
+// the line that explains why something did not happen.
+describe("Jim's feedback: sources, refusals, and honest identity", () => {
+
+  test("a wallet-only session is never rendered as an empty user", async () => {
+    // Screenshotted: "User: —" printed directly above "Linked: known Discord
+    // account". A log that contradicts itself in two adjacent lines is worse
+    // than one that says less.
+    await logSiteEvent({
+      type: "wallet_login", source: SOURCES.WALLET, title: "Wallet signed in",
+      discordUserId: "wallet:9fbAbc123", wallet: "E5fMM4dki9Xj1p5RoEH97jXTWWyYUT7FUavufUnTape3",
+    });
+    const body = sent.map((x) => x.body.content).join('\n');
+    assert.ok(!/User: —/.test(body), "a synthetic wallet id rendered as an empty user");
+    assert.match(body, /wallet-only session/);
+    assert.ok(!/<@wallet:/.test(body), "a non-snowflake was rendered as a mention");
+  });
+
+  test("isDiscordId separates real accounts from wallet profiles", () => {
+    assert.equal(isDiscordId("478228146139693085"), true);
+    assert.equal(isDiscordId("wallet:9fbAbc"), false);
+    assert.equal(isDiscordId("guest:abc"), false);
+    assert.equal(isDiscordId(""), false);
+    assert.equal(isDiscordId(null), false);
+  });
+
+  test("each source is tagged so the channel can be scanned", async () => {
+    for (const source of [SOURCES.FAUCET, SOURCES.QUIZ, SOURCES.GAMES]) {
+      _resetSiteLogThrottle();
+      sent.length = 0;
+      await logSiteEvent({ type: `t_${source}`, source, title: "x" });
+      assert.match(sent.map((x) => x.body.content).join(''), new RegExp(`\\[${source}\\]`), `${source} events carry no tag`);
+    }
+  });
+
+  test("a refusal is marked, not dressed up as a success", async () => {
+    await logSiteEvent({
+      type: "faucet_claim", source: SOURCES.FAUCET, outcome: "refused",
+      title: "Faucet claim refused (website)", fields: { Reason: "`cooldown`" },
+    });
+    const body = sent.map((x) => x.body.content).join('');
+    assert.match(body, /⛔/);
+    assert.match(body, /cooldown/);
+  });
+
+  test("a burst of successes cannot suppress the refusal among them", async () => {
+    // The throttle keys on type AND outcome. Keyed on type alone, a stream of
+    // working claims would swallow the one that failed — the only line anybody
+    // reading this channel actually needs.
+    await logSiteEvent({ type: "faucet_claim", source: SOURCES.FAUCET, title: "ok 1" });
+      await logSiteEvent({ type: "faucet_claim", source: SOURCES.FAUCET, title: "ok 2" });
+      await logSiteEvent({ type: "faucet_claim", source: SOURCES.FAUCET, outcome: "refused", title: "refused!" });
+    assert.match(sent.map((x) => x.body.content).join('\n'), /refused!/, "the refusal was throttled away behind the successes");
+  });
+
+  test("every event carries a trace handle to quote in a bug report", async () => {
+    await logSiteEvent({ type: "x", source: SOURCES.QUIZ, title: "y" });
+    assert.match(sent.map((x) => x.body.content).join(''), /trace `[a-z0-9]{4,8}`/);
+  });
 });
