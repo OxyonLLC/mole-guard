@@ -100,3 +100,9 @@ src/public/.tmp-shots/
 src/public/.tmp-audit/
 
 src/faucet/user_bans.json
+
+# Downloaded tooling. The ngrok binary was committed on 2026-08-15 and is 31.4 MB
+# — larger than every other object in this repo's history combined-ish, and every
+# clone pays for it forever. Nothing references it from the repo; the launcher in
+# tools/launchers/ does not. Binaries belong on the machine, not in the history.
+.tools/
