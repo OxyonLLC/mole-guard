@@ -139,6 +139,118 @@ if ($sessionHeader !== '' && preg_match('/^[\x21-\x7e]{16,512}$/', $sessionHeade
     $headers[] = 'X-WinLEW-Session: ' . $sessionHeader;
 }
 
+// ── Circuit breaker ──────────────────────────────────────────────────────────
+//
+// Why this exists, 2026-08-15: winlew.co went down while the backend behind the
+// tunnel was healthy. On shared hosting the account gets a small number of
+// concurrent worker processes, and EVERY api call parks one here until curl
+// returns. When the tunnel stops answering, each request holds a worker for the
+// full timeout; enough of them and the account has no workers left, at which
+// point the host stops serving the whole site — static files and FTP included.
+// The owner watched exactly that: stop the bot, the website dies with it.
+//
+// A breaker converts "the backend is down, so the site is down" into "the
+// backend is down, so the API returns errors for 30 seconds". Once a few
+// requests in a row have failed, the rest are refused in MICROSECONDS without
+// opening a socket, so workers stay free for the pages that need no backend.
+//
+// THE BREAKER MUST NEVER BE ABLE TO BREAK THE SITE. Every failure path here —
+// unwritable directory, malformed state, missing file, a lock we cannot take —
+// falls through to "closed", i.e. the request proceeds exactly as it did
+// before. A breaker that fails open costs one slow request; a breaker that
+// fails closed takes the API offline for a reason nobody can see.
+define('WINLEW_BREAKER_THRESHOLD', 3);        // consecutive failures before opening
+define('WINLEW_BREAKER_COOLDOWN_SEC', 30);    // how long it stays open
+
+function winlew_breaker_path() {
+    $dir = sys_get_temp_dir();
+    if (!is_string($dir) || $dir === '' || !is_dir($dir) || !is_writable($dir)) {
+        return null;
+    }
+    return $dir . DIRECTORY_SEPARATOR . 'winlew-proxy-breaker.json';
+}
+
+function winlew_breaker_read() {
+    $path = winlew_breaker_path();
+    if ($path === null || !is_file($path)) {
+        return ['failures' => 0, 'openedAt' => 0];
+    }
+    $raw = @file_get_contents($path);
+    if ($raw === false || $raw === '') {
+        return ['failures' => 0, 'openedAt' => 0];
+    }
+    $data = json_decode($raw, true);
+    if (!is_array($data)) {
+        return ['failures' => 0, 'openedAt' => 0];
+    }
+    return [
+        'failures' => isset($data['failures']) ? (int) $data['failures'] : 0,
+        'openedAt' => isset($data['openedAt']) ? (int) $data['openedAt'] : 0,
+    ];
+}
+
+// Best effort by design. A missed write costs one extra attempt through a dead
+// backend; blocking on a lock would cost the worker this whole thing exists to
+// protect, so LOCK_NB and move on.
+function winlew_breaker_write($state) {
+    $path = winlew_breaker_path();
+    if ($path === null) {
+        return;
+    }
+    $fh = @fopen($path, 'c+');
+    if ($fh === false) {
+        return;
+    }
+    if (@flock($fh, LOCK_EX | LOCK_NB)) {
+        @ftruncate($fh, 0);
+        @rewind($fh);
+        @fwrite($fh, json_encode($state));
+        @fflush($fh);
+        @flock($fh, LOCK_UN);
+    }
+    @fclose($fh);
+}
+
+/** Open == refuse immediately. Once the cooldown passes the breaker is
+ *  half-open: the next request is allowed through to test the backend, and its
+ *  result either closes the breaker or re-opens it. */
+function winlew_breaker_is_open($now) {
+    $state = winlew_breaker_read();
+    if ($state['openedAt'] <= 0) {
+        return false;
+    }
+    return ($now - $state['openedAt']) < WINLEW_BREAKER_COOLDOWN_SEC;
+}
+
+function winlew_breaker_record_failure($now) {
+    $state = winlew_breaker_read();
+    $failures = $state['failures'] + 1;
+    $openedAt = $failures >= WINLEW_BREAKER_THRESHOLD ? $now : $state['openedAt'];
+    winlew_breaker_write(['failures' => $failures, 'openedAt' => (int) $openedAt]);
+}
+
+function winlew_breaker_record_success() {
+    $state = winlew_breaker_read();
+    // Only write when something actually changes. A healthy site would
+    // otherwise do a file write on every single API call.
+    if ($state['failures'] !== 0 || $state['openedAt'] !== 0) {
+        winlew_breaker_write(['failures' => 0, 'openedAt' => 0]);
+    }
+}
+
+if (winlew_breaker_is_open(time())) {
+    // No socket, no worker held. This is the entire point.
+    http_response_code(503);
+    header('Content-Type: application/json');
+    header('Cache-Control: no-store');
+    header('Retry-After: ' . WINLEW_BREAKER_COOLDOWN_SEC);
+    echo json_encode([
+        'ok' => false,
+        'error' => 'backend_unavailable',
+    ]);
+    exit;
+}
+
 $ch = curl_init($target);
 curl_setopt($ch, CURLOPT_RETURNTRANSFER, true);
 curl_setopt($ch, CURLOPT_CUSTOMREQUEST, $method);
@@ -185,6 +297,7 @@ if ($response === false) {
     // it matched this file — it did not, until now. Keep the three in step.
     error_log('[verify-proxy] request failed: ' . curl_error($ch) . ' target=' . $target);
     curl_close($ch);
+    winlew_breaker_record_failure(time());
 
     http_response_code(502);
     header('Content-Type: application/json');
@@ -201,6 +314,15 @@ $statusCode = curl_getinfo($ch, CURLINFO_RESPONSE_CODE);
 $rawHeaders = substr($response, 0, $headerSize);
 $responseBody = substr($response, $headerSize);
 curl_close($ch);
+
+// A 4xx is the application answering and must NOT trip the breaker — only
+// the tunnel or the origin being unreachable does. ngrok replies 502 when
+// nothing is listening behind it, which is precisely the outage case.
+if ($statusCode === 502 || $statusCode === 503 || $statusCode === 504) {
+    winlew_breaker_record_failure(time());
+} else {
+    winlew_breaker_record_success();
+}
 
 // Pass real redirects through to the browser (the /linked-role OAuth start
 // answers with a 302 to discord.com/oauth2/authorize) instead of wrapping

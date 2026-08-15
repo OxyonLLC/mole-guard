@@ -34,7 +34,10 @@ const NEVER_RETRY = new Set(['sendTransaction', 'requestAirdrop']);
 const DEFAULTS = Object.freeze({
   maxAttempts: 4,
   baseDelayMs: 300,
-  maxDelayMs: 8000,
+  maxDelayMs: 2000,
+  // Ceiling on the TOTAL time one call may spend asleep. Without this, honouring
+  // a server's Retry-After is an open invitation to hold a request for minutes.
+  maxTotalDelayMs: 4000,
 });
 
 function sleep(ms) {
@@ -107,6 +110,7 @@ function createRpcFetch(opts = {}) {
   return async function rpcFetch(input, init) {
     const retryable = isRetryableRequest(init);
     let lastResponse = null;
+    let sleptMs = 0;
 
     for (let attempt = 0; attempt < cfg.maxAttempts; attempt += 1) {
       const res = await impl(input, init);
@@ -115,11 +119,26 @@ function createRpcFetch(opts = {}) {
       }
       lastResponse = res;
 
+      // CAPPED, and this cap is not cosmetic. Retry-After is whatever the
+      // provider feels like sending — Alchemy has returned 60 — and obeying it
+      // literally meant one RPC call could sleep for minutes. Every one of
+      // these calls happens inside an HTTP request that is itself holding a PHP
+      // worker on shared hosting, so an unbounded sleep here took the whole
+      // website down on 2026-08-15, static files and FTP with it.
+      //
+      // Waiting the full advised time is the polite thing for a batch job and
+      // the wrong thing for a request someone is waiting on. Give up instead:
+      // the caller sees a failure it can handle, and the worker is freed.
       const advised = retryAfterMs(res.headers);
-      const delayMs = advised != null ? advised : backoffMs(attempt, cfg, random);
+      const raw = advised != null ? advised : backoffMs(attempt, cfg, random);
+      const remainingBudget = Math.max(0, cfg.maxTotalDelayMs - sleptMs);
+      const delayMs = Math.min(raw, cfg.maxDelayMs, remainingBudget);
+      // Budget exhausted — stop rather than sleep zero and hammer immediately.
+      if (remainingBudget <= 0) return res;
+      sleptMs += delayMs;
       if (cfg.onRetry) {
         const methods = methodsOf(init && init.body) || [];
-        cfg.onRetry({ attempt, delayMs, status: res.status, method: methods[0] || 'unknown', advised: advised != null });
+        cfg.onRetry({ attempt, delayMs, status: res.status, method: methods[0] || 'unknown', advised: advised != null, cappedFrom: raw !== delayMs ? raw : null });
       }
       await sleep(delayMs);
     }

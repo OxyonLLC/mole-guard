@@ -111,6 +111,47 @@ describe("backing off without synchronising", () => {
     assert.equal(retryAfterMs(res(429).headers), null);
   });
 
+  test("a huge Retry-After is CAPPED, not obeyed", async () => {
+    // The regression that took winlew.co down on 2026-08-15. Retry-After is
+    // whatever the provider sends; Alchemy has returned 60. Obeying it meant one
+    // RPC call could sleep for minutes — inside an HTTP request that was holding
+    // a PHP worker on shared hosting, until no workers were left and the whole
+    // site stopped serving, static files and FTP included.
+    const waits = [];
+    const f = createRpcFetch({
+      fetchImpl: async () => res(429, { "retry-after": "60" }),
+      onRetry: (r) => waits.push(r.delayMs),
+    });
+    await f("u", { body: body("getBalance") });
+    assert.ok(waits.length > 0, "it stopped retrying entirely");
+    for (const w of waits) {
+      assert.ok(w <= DEFAULTS.maxDelayMs, `slept ${w}ms for one attempt, cap is ${DEFAULTS.maxDelayMs}ms`);
+    }
+    const total = waits.reduce((a, b) => a + b, 0);
+    assert.ok(total <= DEFAULTS.maxTotalDelayMs,
+      `total sleep ${total}ms exceeds the ${DEFAULTS.maxTotalDelayMs}ms budget for one call`);
+  });
+
+  test("the total sleep budget is enforced across attempts", async () => {
+    const waits = [];
+    const f = createRpcFetch({
+      fetchImpl: async () => res(429, { "retry-after": "3" }),
+      maxAttempts: 8, maxTotalDelayMs: 2500, maxDelayMs: 2000,
+      onRetry: (r) => waits.push(r.delayMs),
+    });
+    await f("u", { body: body("getBalance") });
+    assert.ok(waits.reduce((a, b) => a + b, 0) <= 2500, "budget exceeded");
+  });
+
+  test("a request waiting on a person must not sleep for minutes", () => {
+    // A guard on the defaults themselves. These are used by request paths that
+    // hold a shared-hosting worker, so the ceiling is a product decision, not a
+    // tuning knob to raise casually.
+    assert.ok(DEFAULTS.maxTotalDelayMs <= 10000,
+      `maxTotalDelayMs is ${DEFAULTS.maxTotalDelayMs}ms — too long to hold a web worker`);
+    assert.ok(DEFAULTS.maxDelayMs <= DEFAULTS.maxTotalDelayMs);
+  });
+
   test("a server-advised delay wins over our guess", async () => {
     const seen = [];
     const f = createRpcFetch({
