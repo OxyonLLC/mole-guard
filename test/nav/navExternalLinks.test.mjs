@@ -118,8 +118,29 @@ test("the primary nav pill leads to the hub, not back to the landing page", () =
     "A primary nav pill labelled 'Home' points at '/'. The logo already goes there; " +
       "this slot should lead to /home/."
   );
-  const hubs = (body.match(/label: 'Hub', path: '\/home\/' \}/g) || []).length;
-  assert.ok(hubs >= 20, `only ${hubs} nav sets point 'Hub' at /home/ — expected every set to.`);
+  // Resolve the constant before matching. The 26 literal '/home/' paths became
+  // `path: HUB_PATH` on 2026-08-15 so the hub has one definition; a parser that
+  // only knows the literal then reported ZERO hub pills against code that had
+  // more of them than before. Same trap as navRouteCoverage's ABOUT_PATH — a
+  // guard has to read the code the way the code is written.
+  const hubPath = navSource.match(/const HUB_PATH = '([^']+)'/);
+  assert.ok(hubPath, "HUB_PATH constant not found — nav.js changed shape");
+  assert.equal(hubPath[1], "/home/", "HUB_PATH no longer points at the hub");
+
+  const hubs = (body.match(/label: 'Hub', path: (?:HUB_PATH|'\/home\/')\s*\}/g) || []).length;
+  assert.ok(hubs >= 20, `only ${hubs} nav sets point 'Hub' at the hub — expected every set to.`);
+
+  // Quiz, Faucet and Mole Hub lost their Hub pill to a nav trim and had no way
+  // back to /home/ except the logo — the pages people spend the most time on.
+  // Restored 2026-08-15 on the owner's report that "/home/ has once again been
+  // hidden". Named explicitly because a trim is exactly how they vanish.
+  const setsStart = navSource.indexOf("const NAV_SETS = {");
+  for (const name of ["quiz", "faucet", "moleHub"]) {
+    const at = navSource.indexOf(`\n    ${name}: [`, setsStart);
+    assert.notEqual(at, -1, `NAV_SETS.${name} not found`);
+    const set = navSource.slice(at, navSource.indexOf("],", at));
+    assert.match(set, /id: 'home'/, `NAV_SETS.${name} has no way back to the hub`);
+  }
 });
 
 // The standalone DexScreener chart link must point at the RAYDIUM pool.
