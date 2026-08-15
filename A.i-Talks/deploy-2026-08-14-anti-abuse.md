@@ -377,3 +377,56 @@ either review them or turn enforcement back off.
   same held record over and over, that was why.
 
 `!quizreview` now shows how long each has been held and when it auto-releases.
+
+---
+
+## 12. Shadow run is ON — and the salt must match
+
+Enabled on the owner's machine on 2026-08-14:
+
+```bash
+PARTICIPATION_SIGNALS_ENABLED=true
+PARTICIPATION_HASH_SALT=<64 hex chars — SECRET, see below>
+QUIZ_RISK_ENGINE_ENABLED=true
+QUIZ_RISK_ENFORCEMENT_ENABLED=false     # still false. Nothing withholds money.
+```
+
+### ⚠️ The salt is not in this file, and must not be put in it
+
+`PARTICIPATION_HASH_SALT` is a secret and this document is in git. **Ask the
+owner for the value.** Do not paste it into any tracked file, any commit
+message, or any Discord channel — `npm run scan:secrets` runs over 767 tracked
+files and this would be a real finding, not a false one.
+
+**It must be byte-identical everywhere.** Every process that hashes or reads a
+hash — the web process and the payout worker, on every machine — has to share
+it. Two machines with different salts see unrelated device hashes, correlate
+nothing, and the risk engine quietly scores everyone clean. That failure is
+silent: no error, no log line, just an engine that never finds anything. If
+shadow output is suspiciously empty after a full cycle, check this first.
+
+Rotating it deliberately breaks correlation with all older records. That is the
+retention mechanism, not an accident — but do it on purpose, not by accident.
+
+### Both processes need restarting
+
+| Restart | Why |
+|---|---|
+| Node backend / web | `collectSignals()` runs on the answer route |
+| quiz payout worker | the risk engine runs at settlement |
+
+Collection happens on one and scoring on the other. Restarting only the worker
+gives you an engine with nothing to score.
+
+### What you should start seeing
+
+```
+[payout][risk] <id> band=elevated score=32 signals=shared_device SHADOW — settling regardless
+```
+
+`SHADOW — settling regardless` means it scored and **paid anyway**. Correct.
+Only lines above `normal` are printed, so a quiet log means everyone scored
+clean — plausible on a small user base, but see the salt warning above.
+
+Collect a full cycle before anyone discusses `QUIZ_RISK_ENFORCEMENT_ENABLED`.
+Report back: how many payouts scored above `normal`, and in what bands.
