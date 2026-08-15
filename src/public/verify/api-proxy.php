@@ -320,6 +320,27 @@ curl_close($ch);
 // nothing is listening behind it, which is precisely the outage case.
 if ($statusCode === 502 || $statusCode === 503 || $statusCode === 504) {
     winlew_breaker_record_failure(time());
+
+    // Never relay a gateway error body. When the bot is not listening, ngrok
+    // answers with its OWN branded HTML page — ERR_NGROK_8012, naming
+    // localhost:8787 and the tunnel host — and this file used to echo it
+    // straight to the browser under a JSON content type. Observed live on
+    // 2026-08-15; it is what the owner saw when the site "took me to ngrok".
+    //
+    // Two problems in one: it publishes the private origin exactly when the
+    // site is broken and people are looking (the same rule as register #26,
+    // which covered the curl-failure branch but not a successful response
+    // carrying someone else's error page), and it hands a client expecting
+    // JSON a page of HTML.
+    http_response_code(503);
+    header('Content-Type: application/json');
+    header('Cache-Control: no-store');
+    header('Retry-After: ' . WINLEW_BREAKER_COOLDOWN_SEC);
+    echo json_encode([
+        'ok' => false,
+        'error' => 'backend_unavailable',
+    ]);
+    exit;
 } else {
     winlew_breaker_record_success();
 }

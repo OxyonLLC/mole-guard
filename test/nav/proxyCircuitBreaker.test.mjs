@@ -72,6 +72,20 @@ describe("what trips it, and what must not", () => {
     assert.match(block, /winlew_breaker_record_success/);
   });
 
+  test("a gateway error body is never relayed to the browser", () => {
+    // Observed live 2026-08-15: with the bot not listening, ngrok answered with
+    // its own branded HTML — ERR_NGROK_8012, naming localhost:8787 and the
+    // tunnel host — and this file echoed it straight through under a JSON
+    // content type. Register #26 covered the curl-failure branch but not a
+    // successful response carrying somebody else's error page.
+    const i = src.indexOf("$statusCode === 502");
+    const block = src.slice(i, src.indexOf("} else {", i));
+    assert.ok(!/echo \$responseBody/.test(block), "a gateway error body is relayed to the client");
+    assert.match(block, /backend_unavailable/);
+    assert.match(block, /\bexit;/);
+    assert.ok(!/\$target/.test(block), "the gateway response references the backend URL");
+  });
+
   test("a success resets the count", () => {
     assert.match(src, /function winlew_breaker_record_success/);
     assert.match(src, /if \(\$state\['failures'\] !== 0 \|\| \$state\['openedAt'\] !== 0\)/);
