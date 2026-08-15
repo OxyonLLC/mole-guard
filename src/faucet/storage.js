@@ -36,6 +36,15 @@ const MANAGED_FILES = {
     fallback: () => ({ version: 1, bans: {} }),
     records: (value) => value?.bans,
   },
+  // Discord account bans — { version, bans: { [userId]: { reason, bannedBy,
+  // reviewOnly, bannedAt } } }. Same source-of-truth status as wallet_bans.json,
+  // and the same `records` accessor so an empty list cannot overwrite a
+  // populated one on boot. See src/faucet/userBans.js.
+  'user_bans.json': {
+    collection: () => String(process.env.FAUCET_USER_BANS_COLLECTION || 'faucet_user_bans').trim(),
+    fallback: () => ({ version: 1, bans: {} }),
+    records: (value) => value?.bans,
+  },
   'airdrops.json': {
     collection: () => String(process.env.FAUCET_AIRDROPS_COLLECTION || 'faucet_airdrops').trim(),
     fallback: () => ({}),

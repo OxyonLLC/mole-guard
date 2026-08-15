@@ -105,12 +105,14 @@ describe('command inventory mirrors the real bot dispatch', () => {
 });
 
 describe('help surfaces stay sendable and current', () => {
-  // buildCommandsCatalog is deliberately excluded — bot.js sends it through
-  // replyInChunks(), so it is allowed to exceed the single-message limit.
+  // buildCommandsCatalog and buildModHelp are deliberately excluded — bot.js
+  // sends both through replyInChunks(), so they may exceed the single-message
+  // limit. modhelp moved into this group on 2026-08-15: four new admin commands
+  // took it to 2067 chars, and the honest fix for a list that only grows is to
+  // chunk it rather than to keep shortening the descriptions.
   for (const [name, build] of [
     ['!help', buildHelpOverview],
     ['!navigation', buildNavigationMessage],
-    ['!modhelp', buildModHelp],
   ]) {
     test(`${name} fits in one Discord message`, () => {
       const out = build({ prefix: '!', tokenSymbol: 'WinLEW', dripAmount: 1500 });
@@ -120,6 +122,24 @@ describe('help surfaces stay sendable and current', () => {
       );
     });
   }
+
+  test('!modhelp is chunked, and every chunk is sendable', () => {
+    // It is allowed to be long, but replyInChunks splits on newlines — so a
+    // single LINE over the limit would still throw. That is the real constraint
+    // once a message is chunked.
+    const out = buildModHelp({ prefix: '!' });
+    const longest = out.split('\n').reduce((m, l) => Math.max(m, l.length), 0);
+    assert.ok(longest <= DISCORD_MESSAGE_LIMIT,
+      `!modhelp has a ${longest}-char line — replyInChunks splits on newlines, so this one would still throw`);
+  });
+
+  test('bot.js actually sends !modhelp through replyInChunks', () => {
+    // The length limit was lifted on the promise that it is chunked. If that
+    // send path regresses to message.reply(), the limit has to come back.
+    const bot = fs.readFileSync(new URL('../../src/faucet/bot.js', import.meta.url), 'utf8');
+    const modhelp = bot.slice(bot.indexOf("case 'modhelp'"), bot.indexOf("case 'reverse'"));
+    assert.match(modhelp, /replyInChunks\(message, buildModHelp/);
+  });
 
   test('governance commands are discoverable from !help, !navigation, and !commands', () => {
     // Discord is the primary governance surface — a member who can't find

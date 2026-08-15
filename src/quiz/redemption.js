@@ -196,6 +196,26 @@ async function redeemQuizPoints({
     };
   }
 
+  // Account ban, checked first and separately from the wallet checks below.
+  // A banned account with a brand new wallet passes every wallet-based test
+  // there is, which is the whole reason the account list exists.
+  try {
+    const userBans = await import('../faucet/userBans.js');
+    const accountBan = await userBans.checkUserBan(uid);
+    if (accountBan.banned) {
+      return {
+        ok: false,
+        // Same sentence as the wallet refusal below, on purpose: which
+        // identity burned is not something a prober should learn from us.
+        error: 'This wallet is not eligible for redemption.',
+        code: REDEMPTION_REASONS.WALLET_BANNED,
+        wallet: linked.address,
+      };
+    }
+  } catch (error) {
+    console.warn('[quiz-redeem] account ban check unavailable:', error?.message || error);
+  }
+
   // Ban list + 2-hop funding-cluster walk, the same checks the faucet runs.
   // Dynamic import because src/quiz is CommonJS and src/faucet/walletBans.js is
   // ESM. Fails OPEN on an unreachable chain, exactly as the faucet does: an RPC

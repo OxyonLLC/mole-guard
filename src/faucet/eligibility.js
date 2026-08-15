@@ -8,6 +8,7 @@ import { getSplBalance } from '../mole/solana.js';
 import { getFaucetConfig } from './config.js';
 import { getStatusForUser, getStatusForWallet, countClaimsForGate } from './claimStore.js';
 import { findBannedLink } from './walletBans.js';
+import { checkUserBan } from './userBans.js';
 import { findLinkedProfileByWallet, getWalletVerificationStatus } from '../mole/walletLink.js';
 import { refreshManagedFile } from '../mole/storage.js';
 
@@ -129,6 +130,29 @@ export async function checkEligibility({ discordUserId, wallet }) {
     if (balance < cfg.minHolderBalance) {
       return { eligible: false, reason: ELIGIBILITY_REASONS.BELOW_HOLDER_MINIMUM, wallet: { ...resolved, address: normalizedAddress }, balance, config: cfg, cooldown: null };
     }
+  }
+
+  // Account ban. Checked BEFORE the wallet ban and before any RPC: it is a
+  // local exact-match lookup, so refusing here costs nothing, and a banned
+  // account making a fresh wallet every day is exactly the case a wallet ban
+  // cannot reach.
+  //
+  // Reported as WALLET_BANNED, not a distinct reason. The wording a claimer
+  // sees must not tell them WHICH of their identities burned — otherwise a
+  // prober learns whether to make a new wallet or a new account. Same
+  // reasoning as the quiz path's identical refusal for a direct and a linked
+  // ban. `userBan` is carried in the payload for admin surfaces only.
+  const accountBan = await checkUserBan(discordUserId);
+  if (accountBan.banned) {
+    return {
+      eligible: false,
+      reason: ELIGIBILITY_REASONS.WALLET_BANNED,
+      wallet: { ...resolved, address: normalizedAddress },
+      balance,
+      config: cfg,
+      cooldown: null,
+      userBan: accountBan.ban,
+    };
   }
 
   // Ban check, after the holder gate (no point spending RPC on a wallet that

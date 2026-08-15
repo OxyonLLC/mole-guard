@@ -29,6 +29,7 @@ import { claimFaucet } from './service.js';
 import { getStatusForUser, getStatusForWallet, migrateLegacyV2IfNeeded, listClaimsSince } from './claimStore.js';
 import { formatAmountWithCommas as fmtAmt } from './amount.js';
 import { banWallet, unbanWallet, listBans, describeCluster } from './walletBans.js';
+import { banUser, unbanUser, listUserBans, getUserBan, normalizeUserId } from './userBans.js';
 import { findCoTimingPairs, formatGap } from './coTiming.js';
 import { assertSingleInstance } from '../shared/singleInstance.js';
 import { getFaucetConfig } from './config.js';
@@ -620,6 +621,46 @@ function appendUniqueRegistration(filePath, walletAddress) {
   }
 }
 
+/**
+ * The inverse of appendUniqueRegistration.
+ *
+ * Written 2026-08-15: there was no way to take a wallet OFF the airdrop
+ * registry, so a wallet banned from the faucet stayed queued for an airdrop
+ * indefinitely. Handles both shapes the registration files have historically
+ * had — a plain array, and the older keyed object.
+ */
+function removeFromRegistration(filePath, walletAddress) {
+  const data = loadJson(filePath, []);
+  if (Array.isArray(data)) {
+    const next = data.filter((w) => String(w).trim() !== walletAddress);
+    if (next.length === data.length) return { removed: false, remaining: data.length };
+    writeJson(filePath, next);
+    return { removed: true, remaining: next.length };
+  }
+  if (data && typeof data === 'object') {
+    const keys = Object.keys(data).filter((k) => String(data[k]).trim() === walletAddress);
+    if (!keys.length) return { removed: false, remaining: Object.keys(data).length };
+    for (const k of keys) delete data[k];
+    writeJson(filePath, data);
+    return { removed: true, remaining: Object.keys(data).length };
+  }
+  return { removed: false, remaining: 0 };
+}
+
+/** Both lists, since !register writes both. Reports which it actually changed
+ *  rather than claiming success — they can drift, and saying "removed" about a
+ *  file that never had it would hide that. */
+function removeRegistration(walletAddress) {
+  const removedFrom = [];
+  let remaining = 0;
+  for (const [label, file] of [['registrations', REGISTRATIONS_FILE], ['airdrops', AIRDROPS_FILE]]) {
+    const r = removeFromRegistration(file, walletAddress);
+    if (r.removed) removedFrom.push(label);
+    remaining = Math.max(remaining, r.remaining);
+  }
+  return { removedFrom, remaining };
+}
+
 function formatRemaining(ms) {
   if (ms <= 0) return 'now';
   const hours = Math.floor(ms / 3600000);
@@ -794,7 +835,10 @@ client.on('messageCreate', async (message) => {
           await message.reply('❌ This command is restricted.');
           break;
         }
-        await message.reply(buildModHelp({ prefix: PREFIX }));
+        // Chunked, like !commands. The mod command list only grows — four
+        // additions on 2026-08-15 pushed this past Discord's 2000-char limit,
+        // where message.reply() throws and the mod gets nothing at all.
+        await replyInChunks(message, buildModHelp({ prefix: PREFIX }));
         break;
       }
       case 'reverse': {
@@ -1144,6 +1188,89 @@ client.on('messageCreate', async (message) => {
           );
         } catch (err) {
           await message.reply(`❌ Ban failed: ${err?.message || err}`);
+        }
+        break;
+      }
+      case 'faucetbanuser': {
+        if (!MOD_ID_LIST.includes(message.author.id)) {
+          await message.reply('❌ You are not authorized to use this command.');
+          break;
+        }
+        if (!args[0]) {
+          await message.reply(
+            `Usage: \`${PREFIX}faucetbanuser <discord-id-or-@mention> [reason]\`\n` +
+            `Tip: \`--review\` records a suspicion without refusing anyone yet.\n` +
+            '_Bans the ACCOUNT, so a fresh wallet does not reset it. Wallet bans are `!faucetban`._');
+          break;
+        }
+        try {
+          const reviewOnly = args.includes('--review');
+          const reason = args.slice(1).filter((a) => a !== '--review').join(' ');
+          const ban = banUser(args[0], { reason, bannedBy: message.author.tag || message.author.id, reviewOnly });
+          await message.reply(
+            `${reviewOnly ? '⚠️ Recorded (review-only, claims still allowed)' : '🚫 Account banned'}: <@${ban.userId}> (\`${ban.userId}\`)` +
+            `${ban.reason ? `\nReason: ${ban.reason}` : ''}\n` +
+            `_Blocks faucet claims and quiz redemption for this account on any wallet. It does NOT remove them from the server — use Discord's own ban for that._`);
+        } catch (err) {
+          await message.reply(`❌ ${String(err?.message || err).startsWith('not_a_discord_user_id') ? 'That is not a Discord user ID. Right-click the user → Copy User ID (Developer Mode), or @mention them.' : `Ban failed: ${err?.message || err}`}`);
+        }
+        break;
+      }
+      case 'faucetunbanuser': {
+        if (!MOD_ID_LIST.includes(message.author.id)) {
+          await message.reply('❌ You are not authorized to use this command.');
+          break;
+        }
+        if (!args[0]) { await message.reply(`Usage: \`${PREFIX}faucetunbanuser <discord-id-or-@mention>\``); break; }
+        try {
+          const removed = unbanUser(args[0]);
+          await message.reply(removed
+            ? `✅ Account unbanned: <@${removed.userId}>`
+            : 'That account was not on the ban list.');
+        } catch (err) {
+          await message.reply(`❌ ${err?.message || err}`);
+        }
+        break;
+      }
+      case 'faucetbanusers': {
+        if (!MOD_ID_LIST.includes(message.author.id)) {
+          await message.reply('❌ You are not authorized to use this command.');
+          break;
+        }
+        const bans = listUserBans();
+        if (!bans.length) { await message.reply('✅ No accounts are banned.'); break; }
+        await replyInChunks(message, [
+          `🚫 **${bans.length} account ban${bans.length === 1 ? '' : 's'}**`,
+          '',
+          ...bans.slice(0, 25).map((b) => {
+            const when = b.bannedAt ? new Date(b.bannedAt).toISOString().slice(0, 10) : '?';
+            return `• <@${b.userId}> \`${b.userId}\` — ${when}${b.reviewOnly ? ' · **review-only, not enforced**' : ''}` +
+                   `${b.reason ? `\n  ${b.reason}` : ''}`;
+          }),
+          '',
+          `_Review-only entries refuse nobody. Re-run \`${PREFIX}faucetbanuser <id> <reason>\` without \`--review\` to enforce._`,
+        ].join('\n'));
+        break;
+      }
+      case 'unregister': {
+        if (!MOD_ID_LIST.includes(message.author.id)) {
+          await message.reply('❌ You are not authorized to use this command.');
+          break;
+        }
+        if (!args[0]) {
+          await message.reply(
+            `Usage: \`${PREFIX}unregister <wallet>\`\n` +
+            '_Removes a wallet from the airdrop registry. A faucet ban does NOT do this on its own — a banned wallet stays queued for an airdrop until it is removed here._');
+          break;
+        }
+        try {
+          const address = new PublicKey(String(args[0]).trim()).toBase58();
+          const removed = removeRegistration(address);
+          await message.reply(removed.removedFrom.length
+            ? `✅ Removed \`${address}\` from ${removed.removedFrom.join(' and ')}.\n_${removed.remaining} wallet${removed.remaining === 1 ? '' : 's'} still registered._`
+            : `That wallet was not on the airdrop registry.`);
+        } catch (err) {
+          await message.reply(`❌ ${err?.message?.includes('base58') || err?.message?.includes('Invalid') ? 'That is not a valid Solana address.' : `Unregister failed: ${err?.message || err}`}`);
         }
         break;
       }

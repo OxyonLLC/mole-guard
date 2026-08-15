@@ -98,3 +98,5 @@ src/public/jdid93hf8dh/*.apk
 src/public/log/
 src/public/.tmp-shots/
 src/public/.tmp-audit/
+
+src/faucet/user_bans.json
