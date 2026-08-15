@@ -64,12 +64,16 @@ describe("what trips it, and what must not", () => {
     // would take the API down.
     const idx = src.indexOf("$statusCode === 502");
     assert.ok(idx > 0, "gateway-status handling missing");
-    const block = src.slice(idx, idx + 400);
-    assert.match(block, /502/);
-    assert.match(block, /503/);
-    assert.match(block, /504/);
-    assert.ok(!/40\d/.test(block), "a 4xx must not trip the breaker");
-    assert.match(block, /winlew_breaker_record_success/);
+    // The whole if/else, not a fixed slice — the branch grew when gateway
+    // bodies stopped being relayed, and a fixed length silently cut the else
+    // arm off, which is how this guard broke without the rule changing.
+    const end = src.indexOf("winlew_breaker_record_success", idx);
+    assert.ok(end > idx, "the success arm no longer follows the gateway check");
+    const condition = src.slice(idx, src.indexOf("{", idx));
+    assert.match(condition, /502/);
+    assert.match(condition, /503/);
+    assert.match(condition, /504/);
+    assert.ok(!/40\d/.test(condition), "a 4xx must not trip the breaker");
   });
 
   test("a gateway error body is never relayed to the browser", () => {
