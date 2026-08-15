@@ -6,6 +6,7 @@
 // credential is worse than no log.
 import test, { describe, beforeEach } from "node:test";
 import assert from "node:assert/strict";
+import fs from "node:fs";
 
 import { logSiteEvent, _resetSiteLogThrottle, DEFAULT_SITE_LOG_CHANNEL_ID, SOURCES, isDiscordId } from "../../src/mole/siteLog.js";
 
@@ -170,6 +171,18 @@ describe("Jim's feedback: sources, refusals, and honest identity", () => {
       await logSiteEvent({ type: "faucet_claim", source: SOURCES.FAUCET, title: "ok 2" });
       await logSiteEvent({ type: "faucet_claim", source: SOURCES.FAUCET, outcome: "refused", title: "refused!" });
     assert.match(sent.map((x) => x.body.content).join('\n'), /refused!/, "the refusal was throttled away behind the successes");
+  });
+
+  test("a refusal's title says refused, not requested", () => {
+    // The icon said one thing and the words another — a skimmer reads the
+    // words. Same defect as User/Linked disagreeing.
+    const web = fs.readFileSync(new URL("../../src/mole/web.js", import.meta.url), "utf8");
+    for (const pair of [
+      [/Quiz redemption refused \(website\)/, "quiz refusal title"],
+      [/Faucet claim refused \(website\)/, "faucet refusal title"],
+    ]) {
+      assert.match(web, pair[0], `${pair[1]} missing — a refusal is titled as a success`);
+    }
   });
 
   test("every event carries a trace handle to quote in a bug report", async () => {

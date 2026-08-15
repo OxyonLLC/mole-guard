@@ -4722,7 +4722,11 @@ app.post("/api/profile/update", simpleRateLimit({ windowMs: 10_000, max: 30 }), 
       }
       void logSiteEvent({
         type: "quiz_redeem", icon: "🎟️", source: SITE_LOG_SOURCES.QUIZ,
-        title: "Quiz redemption requested (website)",
+        // The title has to agree with the outcome. A refusal headed
+        // "redemption requested" reads as a success to anyone skimming, which
+        // is the same defect as the User/Linked contradiction: the log saying
+        // one thing in the icon and another in the words.
+        title: result?.ok === false ? "Quiz redemption refused (website)" : "Quiz redemption requested (website)",
         discordUserId: s.discordUserId,
         outcome: result?.ok === false ? "refused" : undefined,
         fields: {
