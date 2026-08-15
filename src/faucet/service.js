@@ -15,6 +15,8 @@
 // branch is never reached when source === 'web'.
 
 import { Connection } from '@solana/web3.js';
+import { createRequire } from 'node:module';
+const { rpcConnectionOptions } = createRequire(import.meta.url)('../shared/solanaRpcFetch.cjs');
 import { checkEligibility, normalizeWalletAddress, resolveCanonicalFaucetWallet } from './eligibility.js';
 import {
   reserveClaim,
@@ -30,7 +32,7 @@ import { parseDecimalAmountToBaseUnits } from './amount.js';
 
 let cachedReadConnection = null;
 function getReadConnection(rpcUrl) {
-  if (!cachedReadConnection) cachedReadConnection = new Connection(rpcUrl, 'confirmed');
+  if (!cachedReadConnection) cachedReadConnection = new Connection(rpcUrl, rpcConnectionOptions('confirmed'));
   return cachedReadConnection;
 }
 

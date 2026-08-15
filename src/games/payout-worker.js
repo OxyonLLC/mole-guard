@@ -22,6 +22,8 @@ import {
   PublicKey,
   Transaction,
 } from "@solana/web3.js";
+import { createRequire } from 'node:module';
+const { rpcConnectionOptions } = createRequire(import.meta.url)('../shared/solanaRpcFetch.cjs');
 import {
   getMint,
   getAssociatedTokenAddress,
@@ -90,7 +92,7 @@ let _signer = null;
 let _decimals = null;
 
 function getConnection() {
-  if (!_conn) _conn = new Connection(config.rpcUrl, "confirmed");
+  if (!_conn) _conn = new Connection(config.rpcUrl, rpcConnectionOptions('confirmed'));
   return _conn;
 }
 function getSigner() {

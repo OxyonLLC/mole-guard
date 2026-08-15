@@ -67,7 +67,36 @@ export function buildRpcChain() {
   add(primary, RPC_LABELS.PRIMARY);
   add(process.env.SOLANA_RPC_FALLBACK, RPC_LABELS.FALLBACK);
   add(PUBLIC_RPC_URL, RPC_LABELS.PUBLIC);
+  warnIfNoRealFallback(chain);
   return chain;
+}
+
+let warnedAboutFallback = false;
+
+/**
+ * Say so when "failover" is really one provider plus the public endpoint.
+ *
+ * Found 2026-08-15 while chasing Alchemy 429s: SOLANA_RPC_FALLBACK was set to
+ * https://api.mainnet-beta.solana.com, which is byte-identical to the hardcoded
+ * last resort — so the de-duplication above silently collapsed a three-tier
+ * chain into two, and the only backup was the public endpoint. The public
+ * endpoint rate limits harder than the paid one it is meant to rescue, so
+ * failing over to it during a 429 storm mostly converts one kind of failure
+ * into another.
+ *
+ * Configuration that looks like redundancy but is not is worse than no
+ * redundancy, because nobody goes looking for it. Warned once per process.
+ */
+function warnIfNoRealFallback(chain) {
+  if (warnedAboutFallback) return;
+  const privateEndpoints = chain.filter((e) => e.url !== PUBLIC_RPC_URL);
+  if (privateEndpoints.length >= 2) return;
+  warnedAboutFallback = true;
+  console.warn(
+    '[rpc] only one non-public endpoint is configured — SOLANA_RPC_FALLBACK is unset or duplicates ' +
+    'the public endpoint, so a rate-limited primary falls back to api.mainnet-beta.solana.com, ' +
+    'which rate limits harder. Point SOLANA_RPC_FALLBACK at a second provider for real failover.',
+  );
 }
 
 function sleep(ms) {

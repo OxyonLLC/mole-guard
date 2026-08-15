@@ -28,6 +28,8 @@
  */
 
 import { Connection, PublicKey } from '@solana/web3.js';
+import { createRequire } from 'node:module';
+const { rpcConnectionOptions } = createRequire(import.meta.url)('../shared/solanaRpcFetch.cjs');
 import { getFaucetConfig } from './config.js';
 import { loadManagedJson, writeManagedJson } from './storage.js';
 
@@ -56,7 +58,7 @@ const TRUNCATED_RESCAN_MS = 24 * 60 * 60 * 1000;
 
 let cachedConnection = null;
 function getConnection() {
-  if (!cachedConnection) cachedConnection = new Connection(getFaucetConfig().rpcUrl, 'confirmed');
+  if (!cachedConnection) cachedConnection = new Connection(getFaucetConfig().rpcUrl, rpcConnectionOptions('confirmed'));
   return cachedConnection;
 }
 

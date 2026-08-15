@@ -5,13 +5,15 @@
 // from web.js), not just a policy.
 
 import { Connection, PublicKey } from '@solana/web3.js';
+import { createRequire } from 'node:module';
+const { rpcConnectionOptions } = createRequire(import.meta.url)('../shared/solanaRpcFetch.cjs');
 import { dripTokens } from './faucet.js';
 import { loadTreasuryKeypair } from './keypair.js';
 import { getFaucetConfig } from './config.js';
 
 let cachedConnection = null;
 function getConnection(rpcUrl) {
-  if (!cachedConnection) cachedConnection = new Connection(rpcUrl, 'confirmed');
+  if (!cachedConnection) cachedConnection = new Connection(rpcUrl, rpcConnectionOptions('confirmed'));
   return cachedConnection;
 }
 

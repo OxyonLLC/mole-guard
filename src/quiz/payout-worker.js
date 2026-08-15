@@ -3,6 +3,7 @@ require('dotenv').config({ path: require('path').join(__dirname, '.env') });
 const fs = require('fs');
 const path = require('path');
 const { Connection, PublicKey, Keypair, Transaction } = require('@solana/web3.js');
+const { rpcConnectionOptions } = require('../shared/solanaRpcFetch.cjs');
 const {
   getMint,
   getAssociatedTokenAddress,
@@ -37,7 +38,7 @@ function resolveRuntimePath(targetPath) {
 function getConnection() {
   if (connection) return connection;
   const rpcUrl = config.rpcUrl || 'https://solana-rpc.publicnode.com';
-  connection = new Connection(rpcUrl, 'confirmed');
+  connection = new Connection(rpcUrl, rpcConnectionOptions('confirmed'));
   return connection;
 }
 
