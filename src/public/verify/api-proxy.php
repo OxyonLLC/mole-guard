@@ -145,6 +145,24 @@ curl_setopt($ch, CURLOPT_CUSTOMREQUEST, $method);
 curl_setopt($ch, CURLOPT_HTTPHEADER, $headers);
 curl_setopt($ch, CURLOPT_HEADER, true);
 curl_setopt($ch, CURLOPT_FOLLOWLOCATION, false);
+// Bound how long a PHP worker can be held hostage by a slow backend.
+//
+// 2026-08-15: the site returned 502 for everything, static files included,
+// while the ngrok backend itself answered in 0.34s when queried directly. The
+// shape of that failure is worker-pool exhaustion at the host, and this proxy
+// is the one place that can cause it: shared hosting allows a small number of
+// concurrent PHP processes, and every API request parks one here until curl
+// gives up.
+//
+// CONNECTTIMEOUT is the important half and was missing entirely. With no
+// connect timeout, a backend that is DOWN — not slow, down — held a worker for
+// the full 25s per request. Five seconds is generous for a TCP+TLS handshake to
+// a tunnel that normally answers in under half of one.
+//
+// The overall timeout stays longer than a read needs because the claim path is
+// genuinely slow: the funding-cluster walk alone budgets 8s before any transfer
+// is attempted. Cutting this to a few seconds would refuse legitimate claims.
+curl_setopt($ch, CURLOPT_CONNECTTIMEOUT, 5);
 curl_setopt($ch, CURLOPT_TIMEOUT, 25);
 if ($method !== 'GET' && $method !== 'HEAD') {
     curl_setopt($ch, CURLOPT_POSTFIELDS, $body);
