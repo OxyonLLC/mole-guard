@@ -46,6 +46,9 @@
     .never{margin-top:8px;padding:16px;border-radius:18px;background:rgba(240,169,169,.08);
       border:1px solid rgba(240,169,169,.34)}
     .never ul{margin:8px 0 0;padding-left:20px;line-height:1.8;font-size:14.5px}
+    .infographic{margin:16px 0 0;padding:0;overflow-x:auto;border-radius:18px;border:1px solid var(--line);background:rgba(0,0,0,.24)}
+    .infographic img{display:block;width:100%;min-width:680px;height:auto}
+    .infographic figcaption{padding:10px 14px;font-size:13px;color:var(--muted);border-top:1px solid var(--line)}
     .closing{margin-top:26px;padding-top:18px;border-top:1px solid var(--line);font-size:15px}
     @media (max-width:760px){.grid{grid-template-columns:1fr}.safety{grid-template-columns:1fr}}
   </style>
@@ -189,6 +192,17 @@
         <li>Enable the roles you are eligible for. Discord handles the rest.</li>
       </ol>
       <p class="fine">If your holdings or eligibility change later, WinLEW recognises that too &mdash; nothing to redo.</p>
+
+      <!-- The same two steps as the list above, drawn. The list stays: this is a
+           1983px-wide text-heavy image, so it is unreadable on a phone without
+           panning and invisible to a screen reader. It restates the steps, it
+           does not carry them. Lazy-loaded because it is ~1.6MB and sits well
+           below the fold. -->
+      <figure class="infographic">
+        <img src="/images/Verify+roles-x.png" loading="lazy" decoding="async" width="1983" height="793"
+             alt="Two steps: open Server Settings and click Linked Roles, then enable your eligible roles in the Linked Roles window." />
+        <figcaption>One identity. One verified connection. Multiple benefits.</figcaption>
+      </figure>
 
       <h2>💬 Community</h2>
       <div class="grid">
