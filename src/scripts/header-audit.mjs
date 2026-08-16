@@ -45,6 +45,7 @@ const DEFAULT_ROUTES = [
   '/about/',
   '/',
   '/bounties/',
+  '/news/',
   '/ecosystem/geoagora/',
   '/ecosystem/geohackers/',
   '/ecosystem/geojustice/',

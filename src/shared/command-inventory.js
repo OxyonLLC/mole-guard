@@ -295,6 +295,7 @@ export function buildWebsiteLinks({ baseUrl = (process.env.WEBSITE_BASE_URL || '
     '',
     '**🧭 Learn & Connect**',
     `• Ecosystem Hub — ${u('/home/')}`,
+    `• News — ${u('/news/')}`,
     `• About — ${u('/about/')}`,
     `• Contact — ${u('/contact/')}`,
     `• Who We Are — ${u('/who-we-are/')}`,

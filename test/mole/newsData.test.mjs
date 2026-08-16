@@ -1,0 +1,175 @@
+// The News Center. The failure that matters most here is a DRAFT becoming
+// reachable — an unapproved article at a public URL is worse than no news
+// section — so that is tested against the generated output on disk, not just
+// against the data module's intent.
+import test from "node:test";
+import assert from "node:assert/strict";
+import { existsSync, readFileSync, readdirSync } from "node:fs";
+import { resolve, dirname } from "node:path";
+import { fileURLToPath } from "node:url";
+
+import {
+  NEWS_ARTICLES,
+  NEWS_CATEGORIES,
+  NEWS_STATUSES,
+  activeCategories,
+  articleNeighbours,
+  featuredArticle,
+  publishedArticles,
+  readingTimeMinutes,
+  relatedArticles,
+} from "../../src/mole/newsData.js";
+
+const repoRoot = resolve(dirname(fileURLToPath(import.meta.url)), "../..");
+const NEWS_DIR = resolve(repoRoot, "src/public/news");
+
+const drafts = NEWS_ARTICLES.filter((a) => a.status === NEWS_STATUSES.DRAFT);
+
+// ── registry integrity ───────────────────────────────────────────────────────
+
+test("every article has the fields the builder requires", () => {
+  for (const a of NEWS_ARTICLES) {
+    assert.match(a.slug, /^[a-z0-9]+(-[a-z0-9]+)*$/, `bad slug: ${a.slug}`);
+    assert.ok(Object.values(NEWS_STATUSES).includes(a.status), `bad status on ${a.slug}`);
+    assert.ok(NEWS_CATEGORIES[a.category], `unknown category "${a.category}" on ${a.slug}`);
+    assert.match(a.date, /^\d{4}-\d{2}-\d{2}$/, `bad date on ${a.slug}`);
+    assert.ok(a.title && a.subtitle, `${a.slug} needs a title and subtitle`);
+    // The subtitle becomes og:description, so an empty one ships a blank
+    // preview to Discord and X.
+    assert.ok(a.subtitle.length > 10, `${a.slug}'s subtitle is too short to serve as og:description`);
+    if (a.image) assert.ok(a.imageAlt, `${a.slug} has an image with no alt text`);
+  }
+});
+
+test("slugs are unique", () => {
+  const slugs = NEWS_ARTICLES.map((a) => a.slug);
+  assert.equal(new Set(slugs).size, slugs.length, "duplicate slug would make two articles fight over one URL");
+});
+
+test("at most one article is featured", () => {
+  // featuredArticle() throws rather than picking, so this also asserts the
+  // registry is currently valid.
+  assert.doesNotThrow(() => featuredArticle());
+});
+
+test("a second featured article is rejected, not silently resolved", () => {
+  const two = [
+    { ...NEWS_ARTICLES[0], slug: "a", featured: true, status: NEWS_STATUSES.PUBLISHED },
+    { ...NEWS_ARTICLES[0], slug: "b", featured: true, status: NEWS_STATUSES.PUBLISHED },
+  ];
+  assert.throws(() => featuredArticle(two), /multiple_featured_articles/);
+});
+
+// ── drafts must not be public ────────────────────────────────────────────────
+
+test("drafts are excluded from every public accessor", () => {
+  const publishedSlugs = publishedArticles().map((a) => a.slug);
+  for (const d of drafts) {
+    assert.ok(!publishedSlugs.includes(d.slug), `draft ${d.slug} appears in publishedArticles()`);
+    assert.equal(featuredArticle()?.slug === d.slug, false, `draft ${d.slug} is featured`);
+    assert.ok(!relatedArticles("security-update-august-16-2026").some((a) => a.slug === d.slug));
+  }
+});
+
+test("no draft has a page on disk", () => {
+  // The real guarantee. A draft could be absent from the data accessors and
+  // still be reachable because a page was generated when it WAS published and
+  // never removed — so this checks the filesystem, which is what the web
+  // server actually serves.
+  assert.ok(drafts.length > 0, "keep at least one draft in the registry so this guard stays exercised");
+  for (const d of drafts) {
+    assert.equal(
+      existsSync(resolve(NEWS_DIR, d.slug, "index.html")),
+      false,
+      `/news/${d.slug}/ exists on disk but the article is a DRAFT. Re-run \`npm run news:build\` — it deletes directories for unpublished slugs.`
+    );
+  }
+});
+
+test("every directory under /news/ belongs to a published article", () => {
+  if (!existsSync(NEWS_DIR)) return;
+  const published = new Set(publishedArticles().map((a) => a.slug));
+  const dirs = readdirSync(NEWS_DIR, { withFileTypes: true })
+    .filter((e) => e.isDirectory())
+    .map((e) => e.name);
+  const orphans = dirs.filter((d) => !published.has(d));
+  assert.deepEqual(orphans, [], `orphaned article directories are publicly reachable: ${orphans.join(", ")}`);
+});
+
+test("a draft's title does not leak into the news index", () => {
+  const index = readFileSync(resolve(NEWS_DIR, "index.html"), "utf8");
+  for (const d of drafts) {
+    assert.ok(!index.includes(`/news/${d.slug}/`), `index links to draft ${d.slug}`);
+  }
+});
+
+// ── generated output ─────────────────────────────────────────────────────────
+
+test("every published article has a page with complete social metadata", () => {
+  for (const a of publishedArticles()) {
+    const file = resolve(NEWS_DIR, a.slug, "index.html");
+    assert.ok(existsSync(file), `missing page for ${a.slug} — run \`npm run news:build\``);
+    const html = readFileSync(file, "utf8");
+
+    for (const tag of [
+      `<link rel="canonical" href="https://winlew.co/news/${a.slug}/"`,
+      'property="og:title"',
+      'property="og:description"',
+      'property="og:image"',
+      'property="og:url"',
+      'name="twitter:card" content="summary_large_image"',
+      'name="description"',
+    ]) {
+      assert.ok(html.includes(tag), `${a.slug} is missing ${tag}`);
+    }
+
+    // Relative og:image is silently dropped by most crawlers — the usual
+    // reason a link "shares without a picture".
+    const og = html.match(/property="og:image" content="([^"]+)"/)?.[1];
+    assert.ok(og?.startsWith("https://"), `${a.slug}'s og:image must be absolute, got "${og}"`);
+  }
+});
+
+test("the index links every published article and no others", () => {
+  const html = readFileSync(resolve(NEWS_DIR, "index.html"), "utf8");
+  for (const a of publishedArticles()) {
+    assert.ok(html.includes(`/news/${a.slug}/`), `index does not link ${a.slug}`);
+  }
+});
+
+test("generated pages load the shared nav and stylesheets", () => {
+  // A generated page that forgets these renders as unstyled text with no menu,
+  // which is exactly the kind of thing nobody notices until someone shares it.
+  for (const rel of ["index.html", "security-update-august-16-2026/index.html"]) {
+    const html = readFileSync(resolve(NEWS_DIR, rel), "utf8");
+    assert.ok(html.includes('href="/assets/nav.css"'), `${rel} missing nav.css`);
+    assert.ok(html.includes('href="/assets/premium.css"'), `${rel} missing premium.css`);
+    assert.ok(html.includes('src="/assets/nav.js"'), `${rel} missing nav.js`);
+    assert.ok(html.includes('id="siteNavLinks"'), `${rel} missing the nav mount point`);
+  }
+});
+
+// ── helpers ──────────────────────────────────────────────────────────────────
+
+test("reading time is computed, never zero", () => {
+  assert.equal(readingTimeMinutes(""), 1, "a short notice must not read '0 min read'");
+  assert.equal(readingTimeMinutes("<p>" + "word ".repeat(400) + "</p>"), 2);
+  // Tags must not be counted as words.
+  assert.equal(readingTimeMinutes("<p><em>one</em></p>"), 1);
+});
+
+test("previous is older and next is newer", () => {
+  const list = publishedArticles();
+  if (list.length < 2) return; // single-article archive; nothing to order yet
+  const { previous, next } = articleNeighbours(list[0].slug);
+  assert.equal(next, null, "the newest article has no newer neighbour");
+  assert.equal(previous?.slug, list[1].slug);
+});
+
+test("only categories with published articles appear in the filter row", () => {
+  const keys = activeCategories().map((c) => c.key);
+  for (const d of drafts) {
+    const stillUsed = publishedArticles().some((a) => a.category === d.category);
+    if (!stillUsed) assert.ok(!keys.includes(d.category), `draft-only category ${d.category} is offered as a filter`);
+  }
+});

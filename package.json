@@ -33,6 +33,7 @@
     "burn:scan": "node src/scripts/burn-scan.js",
     "faucet:scan": "node src/scripts/faucet-distribution-scan.js",
     "faucet:reconcile": "node src/scripts/faucet-reconcile.js",
+    "news:build": "node src/scripts/build-news.mjs",
     "ip:denylist": "node src/scripts/ip-denylist.js",
     "receipts:verify": "node src/scripts/receipts-verify.js",
     "hodl:preview": "node src/scripts/hodl-preview.js",

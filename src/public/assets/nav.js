@@ -198,6 +198,13 @@
       { id: 'faucet', label: 'Faucet', path: '/faucet/' },
       { id: 'about', label: 'About', path: ABOUT_PATH },
     ],
+    news: [
+      { id: 'home', label: 'Hub', path: HUB_PATH },
+      { id: 'news', label: 'News', path: '/news/' },
+      { id: 'transparency', label: 'Transparency', path: '/transparency/' },
+      { id: 'burn', label: 'Burn', path: '/burn/' },
+      { id: 'about', label: 'About', path: ABOUT_PATH },
+    ],
     whoWeAre: [
       { id: 'home', label: 'Hub', path: HUB_PATH },
       { id: 'who-we-are', label: 'Who We Are', path: '/who-we-are/' },
@@ -543,6 +550,19 @@
       icon: { type: 'image', src: '/images/page-icons/discord-bots.png', alt: 'WinLEW Discord bots icon' },
     },
     {
+      // News: exact for the index, matchPrefix for every generated article at
+      // /news/<slug>/. See getPageConfig() below for why the prefix exists.
+      match: ['/news/'],
+      matchPrefix: ['/news/'],
+      nav: NAV_SETS.news,
+      active: 'news',
+      metric: 'wallet',
+      subtitle: 'NEWS • RECORD • RECEIPTS',
+      accentRgb: '214,168,102',
+      accentText: '#f0c989',
+      icon: { type: 'glyph', value: '📰', alt: 'WinLEW news icon' },
+    },
+    {
       // Matching is exact (`config.match.includes(here)`), not by prefix, so
       // every page under /policies/ has to be listed or it silently falls back
       // to PAGE_CONFIGS[0] and shows the wrong nav.
@@ -780,6 +800,7 @@
         // 'All external links' — the same page, in the group people will look
         // in for it. Listing it twice in one menu is duplication, not
         // discoverability.
+        { label: 'News', path: '/news/' },
         { label: 'About', path: ABOUT_PATH },
         // Contact above Who We Are (owner request 2026-08-11): someone looking
         // for a way to reach the project is trying to DO something; someone
@@ -1026,7 +1047,18 @@
   }
 
   function getPageConfig(here) {
-    return PAGE_CONFIGS.find((config) => config.match.includes(here)) || PAGE_CONFIGS[0];
+    const exact = PAGE_CONFIGS.find((config) => config.match.includes(here));
+    if (exact) return exact;
+    // Prefix fallback, added 2026-08-16 for /news/. Exact matching is right for
+    // a fixed page list, but News generates a new URL per article — without
+    // this, every future article silently renders PAGE_CONFIGS[0] (the
+    // storefront identity), which is the failure this file already warns about
+    // twice. Exact still wins; matchPrefix is consulted only when nothing
+    // matched, so no existing page's behaviour changes.
+    const prefixed = PAGE_CONFIGS.find(
+      (config) => Array.isArray(config.matchPrefix) && config.matchPrefix.some((p) => here.startsWith(p))
+    );
+    return prefixed || PAGE_CONFIGS[0];
   }
 
   function applyAccent(nav, config) {
