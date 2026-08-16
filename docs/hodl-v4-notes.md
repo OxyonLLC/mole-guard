@@ -377,3 +377,66 @@ At the +100 ceiling a daily claimer earns 1,600 instead of 1,500 — **+6.7%**.
 With roughly seven daily claimers all at maximum that is ~+4,900/week on top of
 ~34,500, so about **+14%** at full adoption. Modest, and the cap is what keeps it
 that way.
+
+---
+
+## 2026-08-16 — the three unexercised checks were run against mainnet
+
+All three pass. Method: a throwaway epoch `E0-verify` (10 WinLEW pool, 1 week,
+back-dated to Tue 2026-08-11) with `minHold` set to 50,000,000 so exactly one
+verified identity qualified. Cost 20 WinLEW across two epochs. Both are closed;
+their snapshots stay on record, which is the intended behaviour.
+
+| Check | Result |
+|---|---|
+| 1. One participant, `--apply`, exactly one transfer on-chain | **PASS** — one transfer instruction, 10.000000, one signature touching the recipient ATA |
+| 2. SIGKILL between submit and confirm, then restart | **PASS** — *"chunk 0: already landed — recorded, not resent"*, 0 chunks sent |
+| 3. Re-run a completed batch | **PASS** — every chunk skipped |
+
+Final on-chain state: **six payout runs, two sends, two transfers.** Not three.
+
+### Check 3 found a real bug, and it was not the one being tested
+
+Run 1 sent, confirmed, and recorded chunk 0 as paid. Run 2 opened with
+`status: pending` and an unresolved chunk. The local file said `paid/confirmed`;
+Mongo said `pending/submitted`.
+
+`writeJson()` writes local disk synchronously and queues the Mongo push on a
+background chain. Nothing exported could await that chain, and
+`refreshHodlStore()` reads Mongo. So **any CLI that writes a managed file and
+then calls `process.exit()` loses the write**, and the next run pulls the
+pre-write state back over the correct local file.
+
+That instance was recoverable only because reconcile asks the chain before
+sending anything — the step exists for precisely this. The unrecoverable variant
+is a SIGKILL between submit and confirm: the next run sees no signature and
+sends a **second transaction**. An exit handler cannot help there, which is why
+the fix makes the persist durable *at the point of submission*, not at exit.
+
+Fixed in `e5e7038`: `flushManagedWrites()` in both storage layers, awaited inside
+`hodl:pay`'s `save()` and on both exit paths, and in `hodl:epoch`.
+
+### Still open: the same hazard elsewhere
+
+This was found in the HODL path, but the storage layer is shared. **Any
+short-lived script that writes a managed file and exits has the same hole.**
+Only `hodl-pay.js` and `hodl-epoch.js` were audited and fixed. Worth sweeping:
+`faucet-reconcile.js`, `clean-airdrop-list.js`, `quiz-cadence.js`, and the
+SIGTERM path of the long-lived workers — a restart during a queued persist drops
+it exactly the same way.
+
+### `--start=YYYY-MM-DD` added to hodl:epoch
+
+`nextPayoutDay()` only looks forward, so every epoch necessarily began on a
+future Tuesday and none could be exercised on the day it was created. The flag
+**refuses a start that is not on the payout weekday**: week boundaries are
+counted from the start (`weekIndexFor`) while the payout day is checked against
+the calendar (`isPayoutDay`), so an off-weekday start puts a payout in a
+different week than the one it settles, permanently. It is also the mechanism
+the "align epoch 1 to a calendar quarter" decision will need.
+
+### What this does NOT prove
+
+The batch ran with **one** chunk. Multi-chunk partial failure, the three-failure
+stop, and resuming a half-paid batch are unit-tested but still unexercised on
+chain. The first real epoch will be the first multi-participant run.
