@@ -31,6 +31,15 @@ export function rowKey(row) {
  */
 export function buildPayoutPlan(rows = [], resolveWallet = () => null, opts = {}) {
   const minPayout = Number.isFinite(Number(opts.minPayout)) ? Number(opts.minPayout) : 100;
+  // Sync predicate: ({ discordUserId, wallet }) => reason | null.
+  //
+  // The DEFAULT BLOCKS EVERYTHING. A caller that forgets to pass this gets a
+  // run that pays nobody and is instantly obvious, rather than one that quietly
+  // pays banned wallets — which is the exact failure this parameter was added
+  // for, and defaulting to `() => null` would have preserved it verbatim.
+  const isBlocked = typeof opts.isBlocked === "function"
+    ? opts.isBlocked
+    : () => "blocklist_unavailable";
   // Defense-in-depth ceiling (2026-07-19 audit): the worker signs real
   // transactions, so a single user's nightly total exceeding this is HELD for
   // human review rather than auto-paid — even a bug or forged claim upstream
@@ -58,6 +67,23 @@ export function buildPayoutPlan(rows = [], resolveWallet = () => null, opts = {}
     const wallet = resolveWallet(u.discordUserId);
     if (!wallet) {
       skipped.push({ ...base, reason: "no_wallet" }); // rows stay unpaid; retry once linked
+      continue;
+    }
+    // Blocklist (2026-08-16). Until this existed, a wallet banned from the
+    // faucet for sybil abuse was still paid its game winnings on the nightly
+    // run — this planner refused a user for exactly two reasons, neither of
+    // them a ban. See src/services/payoutGate.js.
+    //
+    // HELD, not skipped: a skip carries forward and silently retries every
+    // night forever, which is how a banned user's balance would keep queueing
+    // itself for payment. A hold keeps the funds on the bot and puts the row
+    // in front of a human, which is the point.
+    //
+    // Checked BEFORE the min-payout test on purpose: a banned user under the
+    // floor would otherwise be filed as "below_min" and never appear as a ban.
+    const blockReason = isBlocked({ discordUserId: u.discordUserId, wallet });
+    if (blockReason) {
+      held.push({ ...base, wallet, reason: blockReason });
       continue;
     }
     if (amount < minPayout) {

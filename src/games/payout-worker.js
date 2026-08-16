@@ -36,6 +36,7 @@ import { getLinkedWalletRecord } from "../mole/walletLink.js";
 import { refreshManagedFile } from "../mole/storage.js";
 import { initMoleStorage } from "../mole/storage.js";
 import { buildPayoutPlan, chunkBundles } from "./payoutPlanner.js";
+import { loadPayoutBlocklist, checkAgainstBlocklist, describePayoutBlock } from "../services/payoutGate.js";
 import solanaConfirmPkg from "../shared/solanaConfirm.cjs";
 
 const { confirmSignatureByPolling } = solanaConfirmPkg;
@@ -216,9 +217,21 @@ export async function runPayoutBatch() {
   });
   const batchId = `gp-${new Date().toISOString().slice(0, 19).replace(/[:T]/g, "")}`;
   const rows = await listUnpaidClaims();
+
+  // Snapshot the ban lists once for the whole batch. If they cannot be read
+  // this returns { ok: false } and every row is HELD — deliberately, see the
+  // fail-closed note in payoutGate.js. An unreadable list must never be
+  // mistaken for an empty one; the live ban list was silently emptied once
+  // already (2026-08-15) and nothing downstream noticed.
+  const blocklist = loadPayoutBlocklist();
+  if (!blocklist.ok) {
+    console.error(`[game-payout] ban list unreadable (${blocklist.error}) — holding the entire batch rather than paying unchecked`);
+  }
+
   const plan = buildPayoutPlan(rows, resolveWallet, {
     minPayout: config.minPayout,
     maxPayoutPerUser: config.maxPayoutPerUser,
+    isBlocked: (who) => checkAgainstBlocklist(who, blocklist),
   });
 
   console.log(
@@ -236,7 +249,10 @@ export async function runPayoutBatch() {
   // line — since the only way to exceed the ceiling is many days of accrual or
   // an upstream anomaly. Fire it in both dry-run and live.
   for (const h of plan.held) {
-    console.warn(`[game-payout]   ⛔ HELD ${h.discordUserId} ${h.amount} WinLEW (${h.claimCount} claims) — over ${h.maxPayoutPerUser}/user cap, needs review`);
+    const why = h.reason === "over_max"
+      ? `over ${h.maxPayoutPerUser}/user cap, needs review`
+      : describePayoutBlock(h.reason);
+    console.warn(`[game-payout]   ⛔ HELD ${h.discordUserId} ${h.amount} WinLEW (${h.claimCount} claims) — ${why}`);
   }
   if (plan.held.length) {
     await postLog(

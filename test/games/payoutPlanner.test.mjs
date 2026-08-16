@@ -7,6 +7,10 @@ import assert from "node:assert/strict";
 import { buildPayoutPlan } from "../../src/games/payoutPlanner.js";
 
 const wallet = () => "FakeWa11etAddressForTestingOnly1111111111";
+// buildPayoutPlan's isBlocked default REFUSES everything (see the comment on
+// the parameter). These ceiling tests are about the cap, not the blocklist, so
+// they opt in explicitly rather than relying on a default that must stay unsafe.
+const allow = () => null;
 function row(discordUserId, roundKey, payout) {
   return { discordUserId, app: "mole", game: "diglew", roundKey, payout };
 }
@@ -16,7 +20,7 @@ describe("buildPayoutPlan: per-user payout ceiling", () => {
     const plan = buildPayoutPlan(
       [row("cheater", "r1", 50000)],
       wallet,
-      { minPayout: 100, maxPayoutPerUser: 25000 },
+      { minPayout: 100, maxPayoutPerUser: 25000, isBlocked: allow },
     );
     assert.equal(plan.userCount, 0, "over-cap user must NOT be in the payable entries");
     assert.equal(plan.entries.length, 0);
@@ -30,7 +34,7 @@ describe("buildPayoutPlan: per-user payout ceiling", () => {
     const plan = buildPayoutPlan(
       [row("honest", "r1", 6169.03)],
       wallet,
-      { minPayout: 100, maxPayoutPerUser: 25000 },
+      { minPayout: 100, maxPayoutPerUser: 25000, isBlocked: allow },
     );
     assert.equal(plan.userCount, 1);
     assert.equal(plan.held.length, 0);
@@ -39,7 +43,7 @@ describe("buildPayoutPlan: per-user payout ceiling", () => {
 
   test("the ceiling sums a user's claims — many small claims that total over the cap are held", () => {
     const rows = Array.from({ length: 10 }, (_, i) => row("farmer", `r${i}`, 3000)); // 30000 total
-    const plan = buildPayoutPlan(rows, wallet, { minPayout: 100, maxPayoutPerUser: 25000 });
+    const plan = buildPayoutPlan(rows, wallet, { minPayout: 100, maxPayoutPerUser: 25000, isBlocked: allow });
     assert.equal(plan.userCount, 0);
     const held = plan.held.find((h) => h.discordUserId === "farmer");
     assert.ok(held);
@@ -51,14 +55,14 @@ describe("buildPayoutPlan: per-user payout ceiling", () => {
     const plan = buildPayoutPlan(
       [row("whale", "r1", 999999)],
       wallet,
-      { minPayout: 100, maxPayoutPerUser: 0 },
+      { minPayout: 100, maxPayoutPerUser: 0, isBlocked: allow },
     );
     assert.equal(plan.userCount, 1);
     assert.equal(plan.held.length, 0);
   });
 
   test("held is always an array even when unused, so callers can iterate safely", () => {
-    const plan = buildPayoutPlan([row("u", "r1", 500)], wallet, { minPayout: 100 });
+    const plan = buildPayoutPlan([row("u", "r1", 500)], wallet, { minPayout: 100, isBlocked: allow });
     assert.ok(Array.isArray(plan.held));
     assert.equal(plan.held.length, 0);
   });

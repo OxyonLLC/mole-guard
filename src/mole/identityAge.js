@@ -38,6 +38,7 @@
  */
 
 import { getConfig } from "./config.js";
+import { withAppeal } from "../services/appealContact.js";
 
 /** Discord's epoch (2015-01-01T00:00:00Z) in ms. Snowflake timestamps are
  *  offsets from this, not from the Unix epoch. */
@@ -187,9 +188,16 @@ export function evaluateIdentityAge({ discordUserId, guildFacts = null, now = Da
 }
 
 /** User-facing explanation. Deliberately says what is required and when they
- *  will qualify — a bare "denied" reads as a bug and generates support load. */
+ *  will qualify — a bare "denied" reads as a bug and generates support load —
+ *  and always carries the appeal route, because this gate refuses real people
+ *  too (someone who genuinely joined Discord last week is indistinguishable
+ *  here from someone who made an account to farm the faucet). */
 export function explainIdentityRefusal(result) {
   if (!result || result.ok) return null;
+  return withAppeal(identityRefusalReason(result));
+}
+
+function identityRefusalReason(result) {
   switch (result.reason) {
     case IDENTITY_REASONS.ACCOUNT_TOO_NEW:
       return `Your Discord account is ${result.actual} day(s) old. Verification needs an account at least ${result.required} days old — this keeps automated wallet farms out. You'll qualify in ${Math.max(1, result.required - result.actual)} day(s).`;

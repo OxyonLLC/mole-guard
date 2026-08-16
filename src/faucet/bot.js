@@ -13,6 +13,7 @@ import { Client, GatewayIntentBits, Partials, WebhookClient, ActionRowBuilder, B
 import { buildBuyWinlewButtonsRow, BUY_WINLEW_NOTE, WHY_HOLDER_ONLY } from './buyWinlewLinks.js';
 import { TwitterApi } from 'twitter-api-v2';
 import { isTwitterAvailable, noteTwitterFailure, noteTwitterSuccess } from '../services/twitterHealth.js';
+import { appealLineMarkdown } from '../services/appealContact.js';
 import * as splTokenPkg from '@solana/spl-token';
 import { resolve } from '@bonfida/spl-name-service';
 import { resolveSolanaName as sharedResolveSolanaName } from '../shared/solanaNames.js';
@@ -983,7 +984,7 @@ client.on('messageCreate', async (message) => {
             case 'wallet_banned':
             case 'linked_to_banned':
               await message.reply(
-                '🚫 This wallet is not eligible for the faucet. If you believe that is a mistake, open a ticket and a mod will review it.',
+                `🚫 This wallet is not eligible for the faucet. ${appealLineMarkdown()}`,
               );
               break;
             case 'cooldown': {

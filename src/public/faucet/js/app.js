@@ -124,8 +124,11 @@ const REASON_COPY = {
       : 'The faucet asks you to verify your wallet once';
     return `🔐 <span class="warn">Verification needed to keep claiming.</span> ${lead} — a signature that proves ownership. No tokens move. <a href="/verify/">Verify here ↗</a><br><span class="muted">Your cooldown is unaffected; claim again as soon as you are verified.</span>`;
   },
-  wallet_banned: () => '🚫 This wallet is not eligible for the faucet. If you believe that is a mistake, open a ticket on Discord and a mod will review it.',
-  linked_to_banned: () => '🚫 This wallet is not eligible for the faucet. If you believe that is a mistake, open a ticket on Discord and a mod will review it.',
+  // Appeal route kept in sync with src/services/appealContact.js by
+  // test/services/appealContact.test.mjs — a browser bundle cannot import it,
+  // so the address is duplicated here on purpose and guarded by that test.
+  wallet_banned: () => '🚫 This wallet is not eligible for the faucet. If you believe this is a mistake: email support@winlew.co, use https://winlew.co/contact/, or open a ticket on Discord. Include your wallet address.',
+  linked_to_banned: () => '🚫 This wallet is not eligible for the faucet. If you believe this is a mistake: email support@winlew.co, use https://winlew.co/contact/, or open a ticket on Discord. Include your wallet address.',
   // Claim-time only. The faucet pays the wallet registered to your account and
   // nothing else, so an account with no registered wallet cannot be paid.
   wallet_not_registered: () => 'ℹ️ The faucet only pays a wallet you have registered. Register one on Discord with <code>!register &lt;wallet-or-domain&gt;</code>, then reconnect here.',
