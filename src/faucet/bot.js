@@ -63,6 +63,7 @@ const {
   PRICE_WEBHOOK_URL,
   GENERAL_WEBHOOK_URL,
   SOCIAL_POSTS_CHANNEL_ID,
+  SOCIAL_POSTS_WEBHOOK_URL,
   ANNOUNCEMENT_WEBHOOK_URL,
   WINLEW_MINT,
   TOKEN_SYMBOL,
@@ -119,6 +120,7 @@ const optionalChecks = [
   ['PRICE_WEBHOOK_URL', PRICE_WEBHOOK_URL],
   ['GENERAL_WEBHOOK_URL', GENERAL_WEBHOOK_URL],
   ['SOCIAL_POSTS_CHANNEL_ID', SOCIAL_POSTS_CHANNEL_ID],
+  ['SOCIAL_POSTS_WEBHOOK_URL', SOCIAL_POSTS_WEBHOOK_URL],
   ['ANNOUNCEMENT_WEBHOOK_URL', ANNOUNCEMENT_WEBHOOK_URL],
   ['VOICE_CHANNEL_ID', VOICE_CHANNEL_ID],
   ['PRICE_CHANNEL_ID', PRICE_CHANNEL_ID],
@@ -353,11 +355,25 @@ async function postSocialUpdate(content) {
       console.error(`[SOCIAL] could not post to channel ${channelId}: ${e?.message || e} — falling back.`);
     }
   }
+  // A webhook that already points at the social channel. This exists because
+  // repointing GENERAL_WEBHOOK_URL at 🗣️-social-posts would also drag the
+  // tweet-watcher's OUTAGE alerts in there — and "the watcher stopped" is an
+  // operational message for maintainers, not a social post. Two destinations,
+  // two variables.
+  const socialHook = String(SOCIAL_POSTS_WEBHOOK_URL || '').trim();
+  if (socialHook) {
+    try {
+      await new WebhookClient({ url: socialHook }).send({ content, allowedMentions: { parse: [] } });
+      return true;
+    } catch (e) {
+      console.error(`[SOCIAL] social webhook failed: ${e?.message || e} — falling back.`);
+    }
+  }
   if (generalWebhook) {
     await generalWebhook.send({ content, allowedMentions: { parse: [] } });
     return true;
   }
-  console.error('[SOCIAL] nowhere to post: set SOCIAL_POSTS_CHANNEL_ID or GENERAL_WEBHOOK_URL.');
+  console.error('[SOCIAL] nowhere to post: set SOCIAL_POSTS_CHANNEL_ID, SOCIAL_POSTS_WEBHOOK_URL or GENERAL_WEBHOOK_URL.');
   return false;
 }
 const announcementWebhook = ANNOUNCEMENT_WEBHOOK_URL
@@ -1190,6 +1206,122 @@ client.on('messageCreate', async (message) => {
       // The faucet's own counter answers "how many drips", which understated a
       // heavy account by roughly ten times — most of its payouts came from quiz
       // and games on the same shared reserve wallet.
+      // HODL Rewards had a page, a payout worker and a news article before it
+      // had a single Discord command, and nothing in !help mentioned it
+      // (2026-08-16, owner spotted it).
+      //
+      //   !hodl           explain the system            PUBLIC
+      //   !hodl me        what YOU have earned          PUBLIC, self only
+      //   !hodl preview   the planned next payout       MOD ONLY, READ-ONLY
+      //
+      // THERE IS DELIBERATELY NO `!hodl pay`. Paying is the one thing that
+      // stays on the CLI, behind `npm run hodl:pay -- --apply`, and the reasons
+      // are written into that script rather than invented here: dry run is the
+      // default because it moves real tokens, it requires a reconcile pass
+      // first, and its own header records that this repo "has twice paid people
+      // twice". A chat command is one typo, one stale scrollback, or one
+      // compromised moderator account away from doing it a third time — and
+      // unlike every other command here, that mistake cannot be undone.
+      case 'hodl': {
+        const sub = String(args[0] || '').trim().toLowerCase();
+        try {
+          const { LIMITS, DEFAULT_EPOCH_PARAMS } = await import('../mole/hodlEpochs.js');
+          const hodl = await import('../mole/hodlStore.js');
+          await hodl.refreshHodlStore().catch(() => {});
+          const n = (v) => Number(v || 0).toLocaleString('en-US', { maximumFractionDigits: 2 });
+          const DAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+          const epoch = hodl.getActiveEpoch();
+
+          // ── !hodl me ───────────────────────────────────────────────────────
+          // Self only. Reading someone else's payout history is not a thing a
+          // public command should offer, and `!rewards <@user>` already exists
+          // for moderators who need it.
+          if (sub === 'me' || sub === 'mine') {
+            const mine = [];
+            for (const e of hodl.listEpochs()) {
+              for (const snap of hodl.listSnapshots(e.id)) {
+                if (snap.status !== 'paid' && snap.status !== 'partial') continue;
+                for (const a of snap.allocations || []) {
+                  if (String(a.discordUserId) === String(message.author.id) && Number(a.amount) > 0) {
+                    mine.push({ week: snap.weekIndex, amount: Number(a.amount), epochId: e.id });
+                  }
+                }
+              }
+            }
+            if (!mine.length) {
+              await message.reply(
+                '💎 **HODL Rewards — you**\n' +
+                'No HODL payouts recorded for your account yet.\n' +
+                `To qualify: hold at least **${n(epoch?.minHold ?? DEFAULT_EPOCH_PARAMS.minHold)} WinLEW**, be verified, and have a payout wallet linked.\n` +
+                'Details: <https://winlew.co/hodl/>'
+              );
+              break;
+            }
+            const total = mine.reduce((sum, x) => sum + x.amount, 0);
+            const recent = mine.slice(-5).reverse().map((x) => `• week ${x.week}: **${n(x.amount)}** WinLEW`);
+            await message.reply(
+              '💎 **HODL Rewards — you**\n' +
+              `**${n(total)} WinLEW** across **${mine.length}** payout(s)\n\n` +
+              recent.join('\n') +
+              (mine.length > 5 ? `\n_…and ${mine.length - 5} earlier._` : '') +
+              '\n\nFull history: <https://winlew.co/hodl/>'
+            );
+            break;
+          }
+
+          // ── !hodl preview ──────────────────────────────────────────────────
+          if (sub === 'preview' || sub === 'next') {
+            if (!MOD_ID_LIST.includes(message.author.id)) {
+              await message.reply('❌ `!hodl preview` is moderator-only. Try `!hodl` or `!hodl me`.');
+              break;
+            }
+            if (!epoch) { await message.reply('⏸️ No active epoch — nothing is planned.'); break; }
+            const snaps = hodl.listSnapshots(epoch.id).sort((a, b) => b.weekIndex - a.weekIndex);
+            const latest = snaps[0];
+            if (!latest) { await message.reply(`📋 Epoch \`${epoch.id}\` is active but no week has been snapshotted yet.`); break; }
+            const alloc = (latest.allocations || []).filter((a) => Number(a.amount) > 0);
+            await message.reply(
+              '📋 **HODL — latest planned week** _(read-only)_\n' +
+              `Epoch \`${epoch.id}\`, week **${latest.weekIndex}** — status **${latest.status}**\n` +
+              `**${alloc.length}** qualifying participant(s), **${n(latest.totalAllocated || 0)}** WinLEW allocated\n\n` +
+              '_This command cannot pay anything. Run `npm run hodl:pay` on the host for a dry run, ' +
+              'and `-- --apply` only after reconciling._'
+            );
+            break;
+          }
+
+          // ── !hodl ──────────────────────────────────────────────────────────
+          const lines = ['💎 **HODL Rewards** — <https://winlew.co/hodl/>', ''];
+          if (!epoch) {
+            lines.push('⏸️ **No active epoch right now.** Nothing is being paid until governance activates the next one.');
+          } else {
+            const day = Number(epoch.payoutDay ?? DEFAULT_EPOCH_PARAMS.payoutDay);
+            const paid = hodl.listSnapshots(epoch.id).filter((sn) => sn.status === 'paid' || sn.status === 'partial');
+            const distributed = paid.reduce((sum, sn) => sum + Number(sn.totalAllocated || 0), 0);
+            lines.push(
+              `**Pool:** ${n(epoch.weeklyPool)} WinLEW per week, paid on **${DAYS[day] || 'schedule'}s**`,
+              `**To qualify:** hold at least **${n(epoch.minHold)} WinLEW**, verified, with a payout wallet linked`,
+              `**Paid so far this epoch:** ${n(distributed)} WinLEW across ${paid.length} week(s)`,
+            );
+          }
+          lines.push(
+            '',
+            '**Limits governance cannot raise:**',
+            `• max **${n(LIMITS.MAX_WEEKLY_POOL)}** per week`,
+            `• max **${n(LIMITS.MAX_PER_PARTICIPANT_WEEK)}** to any one person per week`,
+            `• max **${LIMITS.MAX_POV_BONUS_MULTIPLIER}x** Proof of Value bonus (it redistributes the pool, never enlarges it)`,
+            '',
+            '`!hodl me` — what you have earned',
+            '',
+            '_Not an investment product. The pool is a fixed number of tokens, not a fixed value._',
+          );
+          await message.reply(lines.join('\n'));
+        } catch (e) {
+          await message.reply('⚠️ Could not read HODL status right now. <https://winlew.co/hodl/> has the details.');
+          console.warn('[hodl] command failed:', e?.message || e);
+        }
+        break;
+      }
       case 'rewards': {
         if (!MOD_ID_LIST.includes(message.author.id)) {
           await message.reply('❌ You are not authorized to use this command.');

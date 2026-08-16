@@ -43,6 +43,20 @@ const MAX_BYTES = 2 * 1024 * 1024;
 /** Each finding reports WHERE and WHAT KIND. Never the matched text. */
 const RULES = [
   {
+    // Added 2026-08-16 after a live webhook URL was pasted into a chat and the
+    // scanner would not have caught it in a file. A Discord webhook URL IS a
+    // credential: possession alone lets anyone post as that webhook, in that
+    // channel, with no further authentication and no rate limit worth the name.
+    //
+    // The token segment is 60+ chars, which is what separates a real one from
+    // the obvious placeholders the test suite uses
+    // (`/webhooks/1/test`, `/webhooks/123456789/fake-token-for-tests`).
+    name: "discord-webhook-url",
+    severity: "CRITICAL",
+    hint: "a Discord webhook URL — possession is enough to post as it; rotate rather than delete",
+    pattern: /https:\/\/(?:canary\.|ptb\.)?discord(?:app)?\.com\/api\/(?:v\d+\/)?webhooks\/\d{17,20}\/[\w-]{60,}/g,
+  },
+  {
     name: "solana-keypair-array",
     severity: "CRITICAL",
     hint: "a 64-element byte array — the exact shape of a Solana secret key",

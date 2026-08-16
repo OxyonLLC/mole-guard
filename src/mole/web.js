@@ -3488,14 +3488,28 @@ app.post("/api/profile/update", simpleRateLimit({ windowMs: 10_000, max: 30 }), 
   app.get("/api/hodl/status", simpleRateLimit({ windowMs: 10_000, max: 60 }), async (_req, res) => {
     try {
       const hodl = await import("./hodlStore.js");
-      const { weekIndexFor, isPayoutDay } = await import("./hodlEpochs.js");
+      const { weekIndexFor, isPayoutDay, LIMITS, DEFAULT_EPOCH_PARAMS } = await import("./hodlEpochs.js");
+      const DAY_NAMES = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
+
+      // The bounds governance CANNOT raise. Published because they are the most
+      // load-bearing fact about the program — "a vote decides the pool" reads
+      // very differently once you can see the ceiling that vote is trapped
+      // under. Static, safe to serve with or without an active epoch.
+      const limits = {
+        maxWeeklyPool: LIMITS.MAX_WEEKLY_POOL,
+        maxPerParticipantWeek: LIMITS.MAX_PER_PARTICIPANT_WEEK,
+        maxPovBonusMultiplier: LIMITS.MAX_POV_BONUS_MULTIPLIER,
+        minEpochWeeks: LIMITS.MIN_EPOCH_WEEKS,
+        maxEpochWeeks: LIMITS.MAX_EPOCH_WEEKS,
+      };
+      const povBonusTiers = DEFAULT_EPOCH_PARAMS.povBonusTiers.map((t) => ({ ...t }));
       await hodl.refreshHodlStore().catch(() => {});
 
       const epoch = hodl.getActiveEpoch();
       if (!epoch) {
         // Not an error. No epoch has been activated yet, and the page says so
         // rather than rendering zeros that look like a broken program.
-        return res.json({ ok: true, active: false, epoch: null, weeks: [] });
+        return res.json({ ok: true, active: false, epoch: null, weeks: [], limits, povBonusTiers });
       }
 
       const now = Date.now();
@@ -3516,7 +3530,20 @@ app.post("/api/profile/update", simpleRateLimit({ windowMs: 10_000, max: 30 }), 
           currentWeek: weekIndexFor(epoch, now),
           totalWeeks: Math.round((epoch.endMs - epoch.startMs) / (7 * 24 * 60 * 60 * 1000)),
           isPayoutDayToday: isPayoutDay(epoch, new Date()),
+          payoutDay: Number(epoch.payoutDay ?? DEFAULT_EPOCH_PARAMS.payoutDay),
+          payoutDayName: DAY_NAMES[Number(epoch.payoutDay ?? DEFAULT_EPOCH_PARAMS.payoutDay)] || null,
+          nextPayoutAt: (() => {
+            // Next occurrence of the payout weekday, or null once the epoch ends.
+            const day = Number(epoch.payoutDay ?? DEFAULT_EPOCH_PARAMS.payoutDay);
+            const d = new Date(now);
+            d.setUTCHours(0, 0, 0, 0);
+            const delta = (day - d.getUTCDay() + 7) % 7 || 7;
+            d.setUTCDate(d.getUTCDate() + delta);
+            return d.getTime() <= epoch.endMs ? d.toISOString() : null;
+          })(),
         },
+        limits,
+        povBonusTiers,
         lastDistribution: last && {
           weekIndex: last.weekIndex,
           paidAt: last.updatedAtIso || last.savedAtIso || null,
@@ -3536,6 +3563,14 @@ app.post("/api/profile/update", simpleRateLimit({ windowMs: 10_000, max: 30 }), 
         totals: {
           distributed: paid.reduce((sum, s) => sum + Number(s.totalAllocated || 0), 0),
           weeksPaid: paid.length,
+          // Across EVERY epoch, not just the active one. Without this the
+          // headline resets to zero the moment a new epoch starts, which reads
+          // as "nothing has ever been paid".
+          lifetimeDistributed: hodl
+            .listEpochs()
+            .flatMap((e) => hodl.listSnapshots(e.id))
+            .filter((sn) => sn.status === "paid" || sn.status === "partial")
+            .reduce((sum, sn) => sum + Number(sn.totalAllocated || 0), 0),
         },
       });
     } catch (error) {

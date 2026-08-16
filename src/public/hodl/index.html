@@ -99,6 +99,35 @@
         </p>
       </div>
 
+      <!-- The bounds a governance vote CANNOT raise. This is the most
+           load-bearing fact about the program and the page did not show it:
+           "governance sets the pool" reads very differently once the ceiling
+           that vote is trapped under is visible. Values come from
+           /api/hodl/status, which reads LIMITS in hodlEpochs.js — never
+           hardcode them here or the page will quietly drift from the code. -->
+      <div class="card" id="limitsBlock" hidden>
+        <h2>Limits governance cannot raise</h2>
+        <p class="fine">
+          Governance chooses each epoch's parameters, but only within these. They are not
+          themselves votable, and an epoch that breaches one cannot be activated at all.
+        </p>
+        <ul class="fine" id="limitsList"></ul>
+        <p class="fine">
+          The per-person weekly cap matters for a reason that is easy to miss: without it, a
+          single qualifying wallet in a quiet week would take the entire pool.
+        </p>
+      </div>
+
+      <div class="card" id="povBlock" hidden>
+        <h2>Proof of Value bonus</h2>
+        <p class="fine">
+          A higher <a href="/proof-of-value/">Proof of Value</a> score increases your share of the
+          pool. It <strong>redistributes</strong> what is already there — it never enlarges the pool,
+          so a bonus for one participant is a smaller share for the others.
+        </p>
+        <ul class="fine" id="povTiers"></ul>
+      </div>
+
       <h2>How to qualify</h2>
       <ul class="rules">
         <li>A <strong>verified wallet</strong>, linked to your Discord account and not expired.</li>
@@ -187,6 +216,24 @@
 
           // No epoch is a real state, not a failure. Rendering zeros would make
           // a program that has not started look like one that is broken.
+          // Limits and bonus tiers are static program facts. They render
+          // whether or not an epoch is active — someone reading the page
+          // between epochs still needs to know what the rules are.
+          if (d.limits) {
+            document.getElementById('limitsList').innerHTML =
+              '<li>Maximum <strong>' + fmt(d.limits.maxWeeklyPool) + '</strong> WinLEW per week</li>' +
+              '<li>Maximum <strong>' + fmt(d.limits.maxPerParticipantWeek) + '</strong> to any one person in a week</li>' +
+              '<li>Maximum <strong>' + d.limits.maxPovBonusMultiplier + 'x</strong> Proof of Value bonus</li>' +
+              '<li>Epochs between <strong>' + d.limits.minEpochWeeks + '</strong> and <strong>' + d.limits.maxEpochWeeks + '</strong> weeks</li>';
+            document.getElementById('limitsBlock').hidden = false;
+          }
+          if (d.povBonusTiers && d.povBonusTiers.length) {
+            document.getElementById('povTiers').innerHTML = d.povBonusTiers.map(function (t) {
+              return '<li>Proof of Value <strong>' + t.minScore + '+</strong> → <strong>' + t.multiplier + 'x</strong></li>';
+            }).join('');
+            document.getElementById('povBlock').hidden = false;
+          }
+
           if (!d.active || !d.epoch) {
             document.getElementById('noEpoch').classList.remove('hidden');
             return;
@@ -198,6 +245,15 @@
           document.getElementById('ruleMinHold').textContent = fmt(e.minHold) + ' WinLEW';
           document.getElementById('epochDates').textContent =
             'Epoch ' + e.id + ' · ' + new Date(e.startAt).toDateString() + ' → ' + new Date(e.endAt).toDateString();
+
+          // Payout day and the next date — the page previously showed neither,
+          // so "when does this pay?" had no answer on the page that exists to
+          // answer it.
+          if (e.payoutDayName) {
+            var dates = document.getElementById('epochDates');
+            dates.textContent += ' · pays ' + e.payoutDayName + 's';
+            if (e.nextPayoutAt) dates.textContent += ' · next ' + new Date(e.nextPayoutAt).toDateString();
+          }
 
           var weeks = d.weeks || [];
           var latest = weeks[weeks.length - 1];

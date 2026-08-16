@@ -31,6 +31,7 @@ const PREFIX_GROUPS = [
   {
     title: 'Faucet & Token',
     entries: [
+      { primary: 'hodl', usage: 'hodl [me]', description: 'HODL Rewards — weekly pool, how to qualify, and the limits governance cannot raise. `hodl me` shows what you have earned.', audience: 'everyone' },
       // Usage shows the ZERO-ARGUMENT form on purpose. Once a wallet is
       // linked (`/mole link`) or registered (`!register`), `!drip` alone pays
       // it — the explicit `<wallet-or-domain>` form is the fallback for
@@ -79,6 +80,9 @@ const PREFIX_GROUPS = [
   {
     title: 'Moderator & Admin',
     entries: [
+      // Read-only on purpose. Paying stays on the CLI behind
+      // `npm run hodl:pay -- --apply` — see the note on the command itself.
+      { primary: 'hodl', usage: 'hodl preview', description: 'The latest planned HODL week — participants and total. READ-ONLY: paying stays on the CLI behind `npm run hodl:pay -- --apply`.', audience: 'admin' },
       { primary: 'modhelp', usage: 'modhelp', description: 'Show the moderator command list.', audience: 'admin' },
       { primary: 'send', usage: 'send <wallet-or-domain>', description: 'Manual send helper.', audience: 'admin' },
       { primary: 'debugprice', usage: 'debugprice', description: 'Show raw diagnostics for all price sources.', audience: 'admin' },
@@ -182,6 +186,7 @@ export function buildHelpOverview({ prefix = '!', tokenSymbol = 'WinLEW', dripAm
     '',
     '**Explore**',
     `🏛️ Governance → ${'`/mole proposals`'} • ${'`/mole vote`'} • ${'`/mole myvote`'} • ${'`/mole votes`'} • ${'`/mole propose`'} — verified holders get 1 free vote per proposal; every submission is maintainer-reviewed before it can go live.`,
+    `💎 HODL Rewards → ${'`!hodl`'} • ${'`!hodl me`'} — weekly pool for holding ${'$WinLEW'}.`,
     `🧠 Quiz / earn → ${'`/startquiz [level]`'} • ${'`/sponsorquiz sponsor:<xyo|winlew>`'} • ${'`/mypoints`'} • ${'`/cycleinfo`'} • ${'`/quizhelp`'} • <https://winlew.co/quiz/>`,
     `🎮 Gaming Hub → ${'`/game hub`'} • <https://winlew.co/mole-hub/>`,
     `📊 Market & data → ${fmtPrefix(prefix, 'price')} • ${fmtPrefix(prefix, 'data')} • ${fmtPrefix(prefix, 'ddata')} • ${fmtPrefix(prefix, 'gdata')} • ${fmtPrefix(prefix, 'pdata')} • ${fmtPrefix(prefix, 'rdata')} • ${fmtPrefix(prefix, 'sdata')}`,
