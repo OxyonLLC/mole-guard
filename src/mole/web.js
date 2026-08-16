@@ -3289,6 +3289,70 @@ app.post("/api/profile/update", simpleRateLimit({ windowMs: 10_000, max: 30 }), 
     }
   });
 
+  // ── HODL Rewards (v4) ────────────────────────────────────────────────────
+  // Public and deliberately aggregate. Counts, pools and totals, plus the
+  // transaction signatures — which are already public on-chain and are the
+  // whole audit trail. No Discord ids, no participant wallets: who holds what
+  // is exactly the correlation data every other surface here keeps private,
+  // and a weekly list of paid addresses would rebuild it in one page.
+  app.get("/api/hodl/status", simpleRateLimit({ windowMs: 10_000, max: 60 }), async (_req, res) => {
+    try {
+      const hodl = await import("./hodlStore.js");
+      const { weekIndexFor, isPayoutDay } = await import("./hodlEpochs.js");
+      await hodl.refreshHodlStore().catch(() => {});
+
+      const epoch = hodl.getActiveEpoch();
+      if (!epoch) {
+        // Not an error. No epoch has been activated yet, and the page says so
+        // rather than rendering zeros that look like a broken program.
+        return res.json({ ok: true, active: false, epoch: null, weeks: [] });
+      }
+
+      const now = Date.now();
+      const snapshots = hodl.listSnapshots(epoch.id).sort((a, b) => a.weekIndex - b.weekIndex);
+      const paid = snapshots.filter((s) => s.status === "paid" || s.status === "partial");
+      const last = paid[paid.length - 1] || null;
+
+      return res.json({
+        ok: true,
+        active: true,
+        epoch: {
+          id: epoch.id,
+          startAt: new Date(epoch.startMs).toISOString(),
+          endAt: new Date(epoch.endMs).toISOString(),
+          status: epoch.status,
+          weeklyPool: Number(epoch.weeklyPool),
+          minHold: Number(epoch.minHold),
+          currentWeek: weekIndexFor(epoch, now),
+          totalWeeks: Math.round((epoch.endMs - epoch.startMs) / (7 * 24 * 60 * 60 * 1000)),
+          isPayoutDayToday: isPayoutDay(epoch, new Date()),
+        },
+        lastDistribution: last && {
+          weekIndex: last.weekIndex,
+          paidAt: last.updatedAtIso || last.savedAtIso || null,
+          participants: Number(last.qualifiedCount || 0),
+          total: Number(last.totalAllocated || 0),
+          signatures: (last.batch?.chunks || [])
+            .filter((c) => c.status === "confirmed" && c.signature)
+            .map((c) => c.signature),
+        },
+        weeks: snapshots.map((s) => ({
+          weekIndex: s.weekIndex,
+          status: s.status,
+          participants: Number(s.qualifiedCount || 0),
+          pool: Number(s.weeklyPool || 0),
+          total: Number(s.totalAllocated || 0),
+        })),
+        totals: {
+          distributed: paid.reduce((sum, s) => sum + Number(s.totalAllocated || 0), 0),
+          weeksPaid: paid.length,
+        },
+      });
+    } catch (error) {
+      return res.status(500).json({ ok: false, error: error?.message || "hodl_status_failed" });
+    }
+  });
+
   app.get("/api/quiz/leaderboard", simpleRateLimit({ windowMs: 10_000, max: 60 }), (req, res) => {
     try {
       const scope = String(req.query.scope || "cycle") === "alltime" ? "alltime" : "cycle";

@@ -6,7 +6,7 @@ assumed, or noticed-but-not-fixed lands here rather than in someone's memory.
 
 Stage status: **A done** (epoch engine) · **B done** (preview, gap 1 closed) ·
 **C done** — the send exists, dry-run by default, and the version is now
-**4.0.0**. D–G pending.
+**4.0.0**. **D done** (`/hodl/` page). E–G pending.
 
 ---
 
@@ -106,7 +106,7 @@ because an admin reading a snapshot months later has only the reason string.
 |---|---|---|
 | C1 | ~~epoch storage + batch planner~~ **done** | stable transfer ids, resumable chunks, immutable paid records |
 | C2 | ~~the send + v4.0.0~~ **done** | `npm run hodl:pay` (dry run) / `-- --apply`; reconcile runs before any send |
-| D | `/hodl/` page + Mole Link entry | nav needs FOUR edits (NAV_GROUPS, exact PAGE_CONFIGS, header-audit, `!pages`) |
+| D | ~~`/hodl/` page + Mole Link entry~~ **done** | nav needs **FIVE** edits, not four — see below |
 | E | PoV signal + quiz to a 3-month epoch | fold into the existing `verification` weight; do NOT add a fifth weight |
 | F | Governance chooses epoch 2 within `LIMITS` | |
 | G | Faucet + games streaks | **must also update `/proof-of-value/`**, which currently states the faucet is flat for everyone |
@@ -206,3 +206,34 @@ counts.
 - ATA creation is inside the transfer transaction, so a recipient with no token
   account costs one extra instruction, not an extra transaction. Fine at chunk
   size 1; revisit when packing.
+
+
+---
+
+## Stage D — and a correction to the nav rule
+
+Adding a nav route needs **FIVE** edits, not the four recorded earlier. The
+fifth was caught by `indexingHygiene.test.mjs`, not by me:
+
+1. `NAV_GROUPS` in `src/public/assets/nav.js`
+2. an **exact** `PAGE_CONFIGS` entry (never extend another page's `match`)
+3. `src/scripts/header-audit.mjs` path list
+4. the `!pages` catalog in `src/shared/command-inventory.js`
+5. **`npm run sitemap:build`** — `sitemap.xml` is generated output that happens
+   to be committed, so it goes stale silently and a test fails rather than the
+   page being quietly missing from search
+
+`GET /api/hodl/status` is public and deliberately aggregate: counts, pools,
+totals and transaction signatures — which are already public on-chain and are
+the audit trail. **No Discord ids and no participant wallets.** A weekly list of
+paid addresses would rebuild exactly the correlation data every other surface
+here keeps private.
+
+The page handles "no epoch yet" as a real state rather than rendering zeros,
+because a program that has not started should not look like one that is broken.
+That is what it shows today, since no epoch has been activated.
+
+Copy discipline on the page: no staking, yield, APY, interest or return
+language anywhere; "not staking" is said explicitly and early; the estimated
+share is labelled as an estimate with the reason it can move; and it states
+plainly that holding more does not pay more.

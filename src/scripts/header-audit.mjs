@@ -57,6 +57,7 @@ const DEFAULT_ROUTES = [
   '/merch/',
   '/mole-link/',
   '/community/',
+  '/hodl/',
   '/no-thank-you/promotions/',
   '/proof-of-value/',
   '/burn/',

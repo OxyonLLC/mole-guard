@@ -341,6 +341,19 @@
       icon: { type: 'glyph', value: '🏆', alt: 'WinLEW leaderboards icon' },
     },
     {
+      // HODL Rewards. Its own exact entry — a nav route with no PAGE_CONFIGS
+      // match silently inherits the storefront's identity, which has caught us
+      // twice now.
+      match: ['/hodl/'],
+      nav: NAV_SETS.verify,
+      active: 'home',
+      metric: 'wallet',
+      subtitle: 'HODL • QUALIFY • TUESDAY',
+      accentRgb: '214,168,102',
+      accentText: '#f0c989',
+      icon: { type: 'glyph', value: '🗓️', alt: 'WinLEW HODL Rewards icon' },
+    },
+    {
       // Its own identity, NOT folded into the /verify/ + /mole-link/ entry
       // below. That one is "verify / link / trust" — a journey you are partway
       // through. The registry is a thing you check, and a page with no exact
@@ -778,6 +791,7 @@
         { label: 'Terms / Policies', path: '/policies/' },
         { label: 'Link Wallet + Roles', path: '/mole-link/' },
         { label: 'Airdrop Registry', path: '/community/' },
+        { label: 'HODL Rewards', path: '/hodl/' },
       ],
     },
     {

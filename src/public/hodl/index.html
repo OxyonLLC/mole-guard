@@ -1,0 +1,230 @@
+<!doctype html>
+<html lang="en" data-api-base="/verify/api-proxy.php">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
+  <link rel="canonical" href="https://winlew.co/hodl/" />
+  <title>WinLEW HODL Rewards</title>
+  <meta name="description" content="HODL Rewards recognise consistency: a fixed weekly community allocation shared among verified WinLEW participants, distributed every Tuesday. Not staking, no yield, no lock-up." />
+  <link rel="icon" type="image/x-icon" href="/images/favicon.ico" />
+  <link rel="stylesheet" href="/assets/nav.css" />
+  <style>
+    :root{--bg:#140d09;--line:rgba(255,255,255,.12);--text:#f7efe6;--muted:rgba(247,239,230,.82);--brand:#d6a866;--ok:#8fd6a0}
+    *{box-sizing:border-box}
+    body{margin:0;font-family:ui-sans-serif,system-ui,-apple-system,Segoe UI,sans-serif;color:var(--text);background:radial-gradient(1100px 680px at 10% 0%, rgba(214,168,102,.12), transparent 55%),linear-gradient(180deg,#110906 0%,#1e120b 100%)}
+    a{color:#f0c989;text-decoration-color:rgba(240,201,137,.45)}
+    a:hover{color:#ffe0ad}
+    .wrap{max-width:960px;margin:0 auto;padding:24px}
+    .card{background:linear-gradient(180deg,rgba(255,255,255,.06),rgba(255,255,255,.03));border:1px solid var(--line);border-radius:24px;padding:24px;box-shadow:0 28px 80px rgba(0,0,0,.38)}
+    h1{margin:0 0 10px;font-size:clamp(34px,4vw,54px);line-height:1.02}
+    h2{margin:32px 0 8px;font-size:clamp(21px,2.4vw,28px)}
+    p{color:var(--muted);line-height:1.7}
+    .eyebrow{font-size:12px;font-weight:800;letter-spacing:.12em;text-transform:uppercase;color:#f0c989}
+    .tuesday{display:inline-block;margin:4px 0 0;padding:6px 14px;border-radius:999px;font-weight:900;letter-spacing:.08em;
+      background:linear-gradient(90deg,rgba(214,168,102,.3),rgba(214,168,102,.16));border:1px solid rgba(214,168,102,.5)}
+    .stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:14px;margin:18px 0 0}
+    .stat{padding:16px;border-radius:18px;border:1px solid var(--line);background:rgba(0,0,0,.2)}
+    .stat b{display:block;font-size:24px;line-height:1.1}
+    .stat span{font-size:12.5px;color:var(--muted);text-transform:uppercase;letter-spacing:.06em}
+    .est{font-size:11.5px;color:var(--brand);font-weight:800;letter-spacing:.05em}
+    .grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;margin-top:18px}
+    .option{display:flex;flex-direction:column;gap:10px;padding:18px;border:1px solid var(--line);border-radius:18px;background:rgba(0,0,0,.18)}
+    .option p{margin:0;font-size:14px}
+    .btn{display:inline-flex;align-items:center;justify-content:center;padding:12px 16px;border-radius:14px;text-decoration:none;font-weight:800;border:1px solid var(--line);color:var(--text);background:rgba(255,255,255,.06)}
+    .btn.primary{background:linear-gradient(90deg,rgba(214,168,102,.32),rgba(214,168,102,.2));border-color:rgba(214,168,102,.45)}
+    ul.rules{margin:10px 0 0;padding-left:20px;line-height:1.9;color:var(--muted)}
+    .notice{margin-top:16px;padding:16px;border-radius:18px;background:rgba(143,214,160,.08);border:1px solid rgba(143,214,160,.34);font-size:14.5px}
+    table{width:100%;border-collapse:collapse;margin-top:12px;font-size:14px}
+    th,td{text-align:left;padding:9px 10px;border-bottom:1px solid var(--line)}
+    th{font-size:11.5px;text-transform:uppercase;letter-spacing:.06em;color:var(--muted)}
+    .tblWrap{overflow-x:auto;border:1px solid var(--line);border-radius:16px;margin-top:12px}
+    .fine{font-size:12.5px;color:var(--muted);margin-top:16px}
+    .hidden{display:none}
+    @media (max-width:760px){.grid{grid-template-columns:1fr}}
+  </style>
+</head>
+<body>
+  <div class="nav">
+    <div class="navInner">
+      <a class="navBrand" href="/">WinLEW</a>
+      <div class="navLinks" id="siteNavLinks"></div>
+      <div class="navRight">
+        <a class="pill navProfile" href="/verify/profile.html">📊 Dashboard</a>
+        <div class="navBalanceChip" aria-label="Your WinLEW balance"><span class="navBalanceIcon">◎</span><span id="navWalletAmount">—</span><span class="navBalanceTicker">LEW</span></div>
+        <button id="navWalletConnect" class="pill" type="button" title="Connect your wallet">Connect wallet</button>
+        <button class="navToggle" type="button" aria-expanded="false" aria-controls="siteNavLinks" aria-label="Toggle navigation">☰</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="wrap">
+    <section class="card">
+      <div class="eyebrow">HODL Rewards</div>
+      <h1>Consistency, recognised.</h1>
+      <p>
+        The faucet rewards showing up. The quiz rewards knowing things. Games reward playing.
+        HODL Rewards recognise the one thing none of those measure: <strong>staying</strong>.
+      </p>
+      <p>
+        A fixed community allocation is shared among verified participants, every week. Not the biggest
+        wallet — <em>every</em> qualifying participant, in equal measure.
+      </p>
+      <div class="tuesday">🗓️ Distributed every Tuesday</div>
+
+      <!-- Said plainly and early. This is not a financial product, and the
+           language must not let anyone believe it is. -->
+      <div class="notice">
+        <strong>This is not staking.</strong> You deposit nothing. Nothing is locked, nothing is at risk,
+        and there is no yield, no APY and no interest. Your tokens stay in your wallet, under your control,
+        the entire time. WinLEW simply recognises who is still here and shares a community allocation.
+      </div>
+
+      <h2>This epoch</h2>
+      <div id="noEpoch" class="notice hidden" style="background:rgba(214,168,102,.09);border-color:rgba(214,168,102,.34)">
+        <strong>No epoch is running yet.</strong> HODL Rewards are built and being prepared; the first
+        epoch has not been activated. Verify your wallet now and you will qualify from week one.
+      </div>
+      <div id="epochBlock" class="hidden">
+        <div class="stats">
+          <div class="stat"><b id="statPool">—</b><span>weekly pool</span></div>
+          <div class="stat"><b id="statParticipants">—</b><span>qualified now</span></div>
+          <div class="stat"><b id="statShare">—</b><span>estimated share <span class="est">EST</span></span></div>
+          <div class="stat"><b id="statWeek">—</b><span>week of epoch</span></div>
+        </div>
+        <p class="fine" id="epochDates">—</p>
+        <p class="fine">
+          <strong>The share is an estimate, not a promise.</strong> It is the pool divided by everyone who
+          qualifies <em>right now</em>. Eligibility is fixed by a snapshot taken on the day, so if more
+          people qualify before then, the share is smaller — and if fewer do, larger.
+        </p>
+      </div>
+
+      <h2>How to qualify</h2>
+      <ul class="rules">
+        <li>A <strong>verified wallet</strong>, linked to your Discord account and not expired.</li>
+        <li>Holding at least the epoch's minimum — <strong id="ruleMinHold">a small amount</strong> — when the snapshot is taken.</li>
+        <li>Not banned, and not linked to a banned wallet.</li>
+      </ul>
+      <p class="fine">
+        Qualification is per <strong>account</strong>, not per wallet. One person with five wallets is one
+        participant with one share — the allocation is fixed, so extra wallets would only take from
+        everyone else.
+      </p>
+
+      <h2>Holding more does not pay more</h2>
+      <p>
+        Your balance decides <em>whether</em> you qualify. It never decides <em>how much</em> you receive.
+        Someone holding the minimum and someone holding ten million receive the same base share, and there
+        is a test in the codebase that fails if that ever stops being true.
+      </p>
+      <p>
+        What can vary it slightly is <a href="/proof-of-value/">Proof of Value</a> — participating across
+        the quiz, the faucet, games and governance. Even then the bonus is small and capped, and it
+        redistributes <em>within</em> the weekly allocation rather than adding to it.
+      </p>
+
+      <h2>Reward history</h2>
+      <div id="historyEmpty" class="fine">No distributions yet.</div>
+      <div class="tblWrap hidden" id="historyWrap">
+        <table>
+          <thead><tr><th>Week</th><th>Participants</th><th>Distributed</th><th>Status</th></tr></thead>
+          <tbody id="historyRows"></tbody>
+        </table>
+      </div>
+      <p class="fine" id="lastDist"></p>
+
+      <h2>Decided every three months</h2>
+      <p>
+        Each epoch runs about three months, and its terms — the weekly allocation, the minimum holding, the
+        Proof of Value bonus — are fixed for its duration and published here. Near the end of an epoch the
+        community votes on the next one. Past epochs are never rewritten; what a week paid stays on record.
+      </p>
+      <p class="fine">
+        Governance chooses within hard limits set in code. No vote can authorise an unlimited payout,
+        and no single participant can take more than a capped share of any week.
+      </p>
+
+      <div class="grid">
+        <div class="option">
+          <strong>Not verified yet?</strong>
+          <p>One signed message. No transaction, no fees, no seed phrase. You qualify from the next snapshot.</p>
+          <a class="btn primary" href="/mole-link/">🔗 Verify your wallet</a>
+        </div>
+        <div class="option">
+          <strong>Governance</strong>
+          <p>How epoch terms are chosen, and what a vote can and cannot do.</p>
+          <a class="btn" href="/governance/">🏛️ Open Governance</a>
+        </div>
+      </div>
+
+      <p class="fine">
+        HODL Rewards are funded from a community allocation and are not guaranteed income. An epoch can be
+        paused or ended, and the terms change between epochs by design. See
+        <a href="/transparency/">Transparency</a> and <a href="/policies/">Policies</a>.
+      </p>
+    </section>
+  </div>
+
+  <script src="/assets/wallet-auth.js"></script>
+  <script>
+    (function () {
+      var A = window.WinLEWAuth;
+      if (A) {
+        document.getElementById('navWalletConnect')?.addEventListener('click', function (e) {
+          A.walletLogin({ triggerBtn: e.currentTarget, onSuccess: function () { window.location.reload(); } });
+        });
+        if (A.getAuth().session) A.setConnectedUi(A.getCachedWallet() || 'connected');
+        A.refreshWalletBalance();
+      }
+
+      var fmt = function (n) { return Number(n || 0).toLocaleString('en-US'); };
+      var base = document.documentElement.getAttribute('data-api-base') || '';
+
+      fetch(base + '?path=/api/hodl/status')
+        .then(function (r) { return r.ok ? r.json() : null; })
+        .then(function (d) {
+          if (!d || !d.ok) return;
+
+          // No epoch is a real state, not a failure. Rendering zeros would make
+          // a program that has not started look like one that is broken.
+          if (!d.active || !d.epoch) {
+            document.getElementById('noEpoch').classList.remove('hidden');
+            return;
+          }
+          var e = d.epoch;
+          document.getElementById('epochBlock').classList.remove('hidden');
+          document.getElementById('statPool').textContent = fmt(e.weeklyPool);
+          document.getElementById('statWeek').textContent = (e.currentWeek || '—') + ' / ' + (e.totalWeeks || '—');
+          document.getElementById('ruleMinHold').textContent = fmt(e.minHold) + ' WinLEW';
+          document.getElementById('epochDates').textContent =
+            'Epoch ' + e.id + ' · ' + new Date(e.startAt).toDateString() + ' → ' + new Date(e.endAt).toDateString();
+
+          var weeks = d.weeks || [];
+          var latest = weeks[weeks.length - 1];
+          var participants = latest ? latest.participants : null;
+          document.getElementById('statParticipants').textContent = participants == null ? '—' : fmt(participants);
+          document.getElementById('statShare').textContent =
+            participants ? '~' + fmt(Math.floor(e.weeklyPool / participants)) : '—';
+
+          if (weeks.length) {
+            document.getElementById('historyEmpty').classList.add('hidden');
+            document.getElementById('historyWrap').classList.remove('hidden');
+            document.getElementById('historyRows').innerHTML = weeks.map(function (w) {
+              return '<tr><td>' + w.weekIndex + '</td><td>' + fmt(w.participants) +
+                     '</td><td>' + fmt(w.total) + ' LEW</td><td>' + w.status + '</td></tr>';
+            }).join('');
+          }
+
+          var last = d.lastDistribution;
+          if (last) {
+            document.getElementById('lastDist').textContent =
+              'Last distribution: week ' + last.weekIndex + ' — ' + fmt(last.total) +
+              ' WinLEW to ' + fmt(last.participants) + ' participants.';
+          }
+        })
+        .catch(function () { /* the page is readable without live figures */ });
+    })();
+  </script>
+  <script defer src="/assets/nav.js"></script>
+</body>
+</html>

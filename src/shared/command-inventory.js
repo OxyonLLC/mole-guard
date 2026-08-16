@@ -300,6 +300,7 @@ export function buildWebsiteLinks({ baseUrl = (process.env.WEBSITE_BASE_URL || '
     `• Terms / Policies — ${u('/policies/')}`,
     `• Link Wallet + Roles — ${u('/mole-link/')}`,
     `• Airdrop Registry — ${u('/community/')}`,
+    `• HODL Rewards — ${u('/hodl/')}`,
     '',
     '**🔍 Trust & Transparency**',
     `• Contribute — ${u('/contribute/')}`,
