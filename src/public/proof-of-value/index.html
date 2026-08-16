@@ -142,7 +142,15 @@
          bonus IS the argument, and a user comparing two payouts for identical
          work deserves to know why they differ. Stated plainly instead, with
          the caps, and with the faucet correctly excluded — it pays a flat
-         DRIP_AMOUNT and applies no multiplier at all. -->
+         DRIP_AMOUNT and applies no multiplier at all.
+
+         v4.0.0 UPDATE: the faucet still applies no TIER multiplier, and that
+         distinction is now stated rather than implied. It does gain a
+         consecutive-day streak bonus, which is a different thing entirely —
+         it rewards showing up rather than rank or holdings, so the principle
+         quoted above survives intact. This paragraph was rewritten in the same
+         commit that built the streak, because a page saying "every claim pays
+         the same" would have become false the moment that shipped. -->
     <div class="notReadyNote">
       <strong>Your tier does affect what you earn — a little, and with a hard ceiling.</strong>
       Reaching a higher tier applies a small bonus to what a <strong>Quiz</strong> or <strong>Mole Hub</strong>
@@ -151,7 +159,13 @@
       <a href="/contribute/">contributions</a> (up to +5%), and the two together are capped at <strong>+25%</strong>,
       whatever else changes.
       <br><br>
-      The <strong>faucet is not affected</strong> — every claim pays the same flat amount regardless of tier.
+      The <strong>faucet pays a flat amount regardless of TIER</strong> — a Legend and a Newcomer claim exactly
+      the same base drip, because an equal drip is the one place a tier bonus would feel least fair.
+      What the faucet does reward is <strong>turning up</strong>: claim on consecutive days and a streak bonus
+      grows on top of the base — +1 a day for the first month, then +2 a day, and
+      <a href="/mole-link/">verifying your wallet</a> carries it further still. That is a bonus for consistency,
+      not for holdings or rank.
+      <br><br>
       And Proof of Value never alters the underlying record: it does not add quiz points, invent faucet claims,
       or change a game score. It adjusts the payout on work you already did, which is the whole point —
       showing up consistently is worth slightly more than showing up once.

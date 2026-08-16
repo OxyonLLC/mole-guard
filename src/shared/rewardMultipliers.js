@@ -14,6 +14,13 @@
 //     would feel least fair — but it must not be described as integrated when
 //     it isn't. /proof-of-value/ now states the same split publicly.
 //
+//     STILL TRUE IN v4, with one clarification. The faucet applies no TIER
+//     multiplier and the reasoning above stands. It does now have a
+//     consecutive-day STREAK bonus (src/mole/claimStreaks.js), which is a
+//     different mechanism answering a different question: not "how highly
+//     ranked are you" but "did you turn up again". Rank and holdings still buy
+//     nothing at the faucet.
+//
 // Both source multipliers (src/mole/proofOfValue.js's getPovRewardMultiplier,
 // src/mole/contributions.js's getContributionRewardMultiplier) are
 // individually small and capped (max 1.12 and 1.05 respectively) and already

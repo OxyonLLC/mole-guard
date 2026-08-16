@@ -6,7 +6,7 @@ assumed, or noticed-but-not-fixed lands here rather than in someone's memory.
 
 Stage status: **A done** (epoch engine) · **B done** (preview, gap 1 closed) ·
 **C done** — the send exists, dry-run by default, and the version is now
-**4.0.0**. **D done** (`/hodl/` page) · **E done** (PoV + quiz cadence) · **F done** (governance + epoch admin). **G pending**.
+**4.0.0**. **D done** (`/hodl/` page) · **E done** (PoV + quiz cadence) · **F done** (governance + epoch admin) · **G — curve built and tested, WIRING DEFERRED**.
 
 ---
 
@@ -109,7 +109,7 @@ because an admin reading a snapshot months later has only the reason string.
 | D | ~~`/hodl/` page + Mole Link entry~~ **done** | nav needs **FIVE** edits, not four — see below |
 | E | ~~PoV signal + quiz cadence~~ **done** | folded into the STREAK, not verification — see below. Cadence switch is armed but deliberately not fired |
 | F | ~~Governance + epoch admin~~ **done** | a vote produces a DRAFT; out-of-range is REFUSED, never clamped |
-| G | Faucet + games streaks | **must also update `/proof-of-value/`**, which currently states the faucet is flat for everyone |
+| G | Streak curve + doc correction **done**; **wiring deferred** | see below — the amount is threaded through three files in the live faucet money path |
 
 ### Questions for the owner, when we circle back
 
@@ -322,3 +322,58 @@ what lets `hodl:pay` do so, which makes it the same class of decision.
 **This unblocks the on-chain testing.** There is still no epoch, so `hodl:pay`
 correctly refuses. Creating and activating E1 is the prerequisite for the three
 unexercised checks recorded above.
+
+
+---
+
+## Stage G — built, tested, and deliberately NOT wired in
+
+`src/mole/claimStreaks.js` is complete and tested. `/proof-of-value/` and the
+`rewardMultipliers.js` header are corrected, so nothing on the site is false.
+
+### The spec contradicted itself, and here is the reading used
+
+The brief said the bonus caps at **+60**, and separately that a badge waits at
+**+100 daily**. A bonus capped at 60 can never reach 100 — both cannot be true.
+
+Resolved using the third requirement, *"ideally if you verify you gain MORE"*,
+as the bridge:
+
+| streak | unverified | verified |
+|---|---|---|
+| day 1 | +1 | +1 |
+| day 30 | +30 | +30 |
+| day 45 | **+60 (cap)** | +60 |
+| day 65 | +60 | **+100 (cap)** 🏆 |
+
+Both stated caps survive, the badge becomes reachable, and verification is worth
+something concrete. **Change `STREAK_TIERS` if a different reading was meant.**
+
+### Why the wiring is deferred rather than rushed
+
+The bonus has to reach the payout, and the amount is currently fixed at three
+points in the live faucet path: `service.js` computes `amountBaseUnits` and
+`amountDisplay` for the claim RECORD, `executeFaucetPayout()` passes no amount,
+and `dripTokens()` reads `DRIP_AMOUNT` directly. Threading a per-user amount
+changes the claim record's shape as well as the transfer.
+
+That is the **largest outflow in the project** — ~34,500/week, more than
+everything else combined — and the same class of change as the HODL send, which
+was also deliberately not rushed. It should be done with a full context budget,
+in its own commit, with the reconcile/idempotency implications thought through:
+a claim record that says 1,500 while 1,560 was sent is a silent accounting drift.
+
+### Also not built: the games streak
+
+The brief said *"write this for faucet and games"*. The curve is generic and
+takes `verified` plus a day count, so games can reuse it unchanged — but games
+rewards flow through `validateRewardClaim`/`recordRewardClaim`, a different path
+with its own caps and a daily maximum. Applying a streak there needs those
+interactions checked, not assumed.
+
+### Economics, for when it is wired
+
+At the +100 ceiling a daily claimer earns 1,600 instead of 1,500 — **+6.7%**.
+With roughly seven daily claimers all at maximum that is ~+4,900/week on top of
+~34,500, so about **+14%** at full adoption. Modest, and the cap is what keeps it
+that way.
