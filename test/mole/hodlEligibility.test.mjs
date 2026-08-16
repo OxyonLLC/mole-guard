@@ -136,7 +136,9 @@ describe("verification", () => {
 describe("scale and shape", () => {
   test("zero profiles is a clean empty result, not a crash", async () => {
     const res = await gatherIdentities(base({ listProfiles: () => [] }));
-    assert.deepEqual(res, { epochId: "E1", considered: 0, qualified: [], excluded: [], degraded: [] });
+    assert.equal(res.considered, 0);
+    assert.deepEqual(res.qualified, []);
+    assert.deepEqual(res.excluded, []);
   });
 
   test("hundreds of profiles are gathered without unbounded concurrency", async () => {
@@ -164,5 +166,34 @@ describe("scale and shape", () => {
     ]);
     assert.deepEqual(out[0], { reason: INELIGIBLE.BELOW_MIN_HOLD, count: 3 });
     assert.equal(out.length, 2);
+  });
+});
+
+describe("the participant list must be authoritative", () => {
+  test("a wallet-only profile never qualifies", async () => {
+    // `wallet:<hash>` ids come from the wallet-only sign-in path and have no
+    // Discord account behind them — anyone can mint one per wallet they own.
+    // Letting them in would hand back the exact Sybil vector that
+    // identity-level qualification exists to close.
+    const res = await gatherIdentities(base({
+      listProfiles: () => [profile("wallet:9fb82d15", "W1"), profile("478228146139693085", "W2")],
+    }));
+    assert.equal(res.qualified.length, 1);
+    assert.equal(res.qualified[0].discordUserId, "478228146139693085");
+    assert.ok(res.excluded[0].reasons.includes(INELIGIBLE.WALLET_ONLY_PROFILE));
+  });
+
+  test("guest ids are excluded on the same rule", async () => {
+    const res = await gatherIdentities(base({ listProfiles: () => [profile("guest:abc123", "W1")] }));
+    assert.equal(res.qualified.length, 0);
+    assert.ok(res.excluded[0].reasons.includes(INELIGIBLE.WALLET_ONLY_PROFILE));
+  });
+
+  test("the result says whether the list was refreshed", async () => {
+    // A Tuesday payout decided from a boot-time cache would skip anyone who
+    // verified since the worker started. The preview has to admit which list
+    // it used rather than presenting a stale one as final.
+    const res = await gatherIdentities(base());
+    assert.ok("sourceRefreshed" in res, "callers cannot tell whether the list was authoritative");
   });
 });

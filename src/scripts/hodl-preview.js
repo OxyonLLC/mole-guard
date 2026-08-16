@@ -142,7 +142,7 @@ async function main() {
   console.log(`  weekly pool      ${n(snapshot.weeklyPool)} WinLEW`);
   console.log(`  min hold         ${n(epoch.minHold)} WinLEW`);
   console.log("");
-  console.log(`  considered       ${result.considered} linked profiles`);
+  console.log(`  considered       ${result.considered} linked profiles${result.sourceRefreshed ? "" : "  ⚠️ NOT REFRESHED"}`);
   console.log(`  QUALIFIED        ${snapshot.qualifiedCount}`);
   console.log(`  base share       ${n(snapshot.baseShare)} WinLEW each (before PoV)`);
   console.log("");
@@ -187,6 +187,9 @@ async function main() {
   }
   if (reserve != null && snapshot.totalAllocated > reserve) problems.push("the reserve cannot cover this batch");
   if (reserve == null) problems.push("the reserve balance is UNKNOWN — the coverage check did not run");
+  // A payout decided from a boot-time cache silently skips anyone who verified
+  // since the process started. Better to refuse the batch than to short someone.
+  if (!result.sourceRefreshed) problems.push("the participant list was NOT refreshed from the authoritative store");
   if (snapshot.allocations.some((a) => !a.payoutWallet)) problems.push("an allocation has no payout wallet");
 
   if (problems.length) {

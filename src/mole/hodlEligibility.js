@@ -14,7 +14,12 @@
 // either overpays a stranger or silently drops someone who qualified.
 
 import { listLinkedProfiles, getWalletVerificationStatus } from "./walletLink.js";
+import { refreshManagedFile } from "./storage.js";
 import { qualifies, DEFAULT_EPOCH_PARAMS } from "./hodlEpochs.js";
+
+/** The managed file holding linked profiles. Pulled from Mongo before a
+ *  snapshot, because the local copy is a cache written at boot. */
+const LINKS_FILE = "linked_wallets.json";
 
 /** How many balance lookups to have in flight at once. Small on purpose: the
  *  RPC is rate limited, the funding-cluster walks already compete for it, and a
@@ -57,6 +62,26 @@ export async function gatherIdentities({
   listProfiles = listLinkedProfiles,
   nowSec = Math.floor(Date.now() / 1000),
 } = {}) {
+  // Pull the authoritative copy first. readJson() serves a cache populated at
+  // boot, so a long-running worker would decide a Tuesday payout from whatever
+  // the population looked like when the process started — and a participant who
+  // verified on Monday would be silently skipped.
+  //
+  // Measured 2026-08-16: the local mirror held 7 profiles while Mongo held 9.
+  // Failure to refresh is recorded, never fatal: an out-of-date list still pays
+  // real people, but the preview has to admit which list it used.
+  let refreshed = true;
+  try {
+    refreshed = await refreshManagedFile(LINKS_FILE);
+  } catch (error) {
+    refreshed = false;
+  }
+
+  // `degraded` is strictly about PER-PARTICIPANT read failures. Whether the
+  // list itself was refreshed is a different kind of fact and travels
+  // separately as sourceRefreshed — mixing them made "2 profiles could not be
+  // read" and "the whole list might be stale" indistinguishable in the preview,
+  // and they call for different responses.
   const profiles = listProfiles();
   const degraded = [];
 
@@ -115,6 +140,7 @@ export async function gatherIdentities({
 
   return {
     epochId: epoch?.id || null,
+    sourceRefreshed: refreshed,
     considered: rows.length,
     qualified: qualified.map((r) => ({
       discordUserId: r.identity.discordUserId,

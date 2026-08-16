@@ -69,6 +69,7 @@ export const EPOCH_STATUS = Object.freeze({
 });
 
 export const INELIGIBLE = Object.freeze({
+  WALLET_ONLY_PROFILE: "wallet_only_profile",
   NOT_VERIFIED: "not_verified",
   VERIFICATION_EXPIRED: "verification_expired",
   NO_PAYOUT_WALLET: "no_payout_wallet",
@@ -149,6 +150,17 @@ export function qualifies(identity = {}, epoch = {}, { nowSec = Math.floor(Date.
 
   if (identity.banned) reasons.push(INELIGIBLE.BANNED);
 
+  // A wallet-only profile (`wallet:<hash>` id) has NO Discord account behind
+  // it — anyone can mint one by signing a message with any wallet they own.
+  // Letting those qualify would hand back exactly the Sybil vector that
+  // identity-level qualification exists to close: one person, unlimited
+  // participants, unlimited shares of a fixed pool.
+  //
+  // Excluded EXPLICITLY. Today the local mirror happens not to contain them, so
+  // they are already absent from the count — but "correct by accident" stops
+  // being correct the moment that mirror syncs, and this decides who gets paid.
+  if (isWalletOnlyIdentity(identity.discordUserId)) reasons.push(INELIGIBLE.WALLET_ONLY_PROFILE);
+
   // "Never verified" and "verification lapsed" are different situations with
   // different remedies — one person needs to verify, the other needs to
   // re-verify — so they are reported separately. getWalletVerificationStatus()
@@ -188,6 +200,12 @@ export function qualifies(identity = {}, epoch = {}, { nowSec = Math.floor(Date.
   // Wealth — if a future change makes the share depend on this number, that is
   // the moment the program becomes the thing it was built not to be.
   return { qualified: reasons.length === 0, reasons };
+}
+
+/** Synthetic ids minted by the wallet-only sign-in path, e.g.
+ *  `wallet:9fb82d15…`. A real participant is a Discord snowflake. */
+export function isWalletOnlyIdentity(discordUserId) {
+  return /^(wallet|guest):/i.test(String(discordUserId || ""));
 }
 
 /** The PoV multiplier for a score, from the epoch's own tiers. Bounded twice:

@@ -4,24 +4,31 @@ Kept deliberately as we go, at the owner's request: *"ensure we keep notes so we
 can also add things where they may have been skipped."* Anything deferred,
 assumed, or noticed-but-not-fixed lands here rather than in someone's memory.
 
-Stage status: **A done** (epoch engine) · **B done** (preview) · C–G pending.
+Stage status: **A done** (epoch engine) · **B done** (preview, gap 1 closed) · C–G pending.
 
 ---
 
 ## Gaps found, not yet closed
 
-### 1. The verified-wallet count differs by source — 7 vs 9
+### 1. ~~The verified-wallet count differs by source — 7 vs 9~~ CLOSED 2026-08-16
 
-`listLinkedProfiles()` reads the local managed-JSON mirror and returns **7**
-profiles. A direct Mongo read of `mole_linked_wallets` during the Stage A audit
-counted **9** records with a wallet.
+It was two separate things wearing one symptom.
 
-The Tuesday snapshot decides who gets paid, so it must read the authoritative
-store, not a mirror that can lag. Before Stage C: either confirm the mirror is
-refreshed at boot (`refreshManagedJson`) and make the snapshot force a refresh
-first, or have the snapshot read Mongo directly.
+**The mirror was stale.** `readJson()` serves a cache populated at boot, so a
+long-running worker would decide a Tuesday payout from whatever the population
+looked like when it started — a participant who verified on Monday would simply
+be missing. `gatherIdentities()` now calls `refreshManagedFile()` first, and the
+preview reports **9 considered** where it reported 7. Failing to refresh is a
+BLOCKING problem in the preview, not a footnote: paying from a boot-time cache
+silently shorts whoever joined since.
 
-**Until this is resolved, the preview may be understating the participant list.**
+**The other two were never eligible anyway.** Both are `wallet:<hash>` ids from
+the wallet-only sign-in path, with no Discord account behind them. Anyone can
+mint one per wallet they own, so admitting them would hand back the exact Sybil
+vector that identity-level qualification exists to close. They are now excluded
+by an explicit rule (`WALLET_ONLY_PROFILE`) rather than by the accident of the
+mirror not containing them — "correct by accident" stops being correct the
+moment the mirror syncs, which is precisely what the first fix made it do.
 
 ### 2. Balance lookups will not scale as-is
 
