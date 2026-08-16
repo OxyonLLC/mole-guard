@@ -162,16 +162,28 @@ describe("session header, and its deploy-safety fallback", { skip: !chromiumAvai
     );
   });
 
-  test("an expired session retries but never latches", async () => {
+  test("an expired session retries once, then stops carrying the dead token", async () => {
     const seen = await driveSequential("expired", 3);
-    // Every call must still begin with a clean, header-only attempt. If a failed
-    // retry latched, calls 2 and 3 would skip it and the token would be in URLs
-    // for the rest of the page over an ordinary expiry.
+    // Call 1: clean header attempt 401s, retried with ?session= which ALSO
+    // 401s. Two refusals mean the token is dead rather than the header being
+    // stripped, so hubApiFetch clears it (2026-08-15 — paired 401s on
+    // /api/wallet/balance were repeating on every page load from every stale
+    // client, and on shared hosting those wasted proxied requests are the
+    // scarce resource).
+    //
+    // Calls 2 and 3 therefore carry no session at all: one attempt each, no
+    // retry, no token in a URL. This test previously expected six requests,
+    // alternating clean/query forever. Its actual rule — an expired session
+    // must never push later requests onto URL tokens — is now satisfied more
+    // strongly, because there is no token left to put anywhere.
     assert.deepEqual(
       seen.map((r) => r.hasQuery),
-      [false, true, false, true, false, true],
-      "a failed retry latched the fallback on — an expired session must not " +
-        "push later requests back onto URL tokens",
+      [false, true, false, false],
+      "an expired session should retry exactly once, then stop sending the token",
+    );
+    assert.ok(
+      seen.slice(2).every((r) => !r.hasQuery),
+      "a token appeared in a URL after the session was known to be dead",
     );
   });
 });
