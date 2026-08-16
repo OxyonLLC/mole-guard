@@ -455,6 +455,11 @@
   } from './notify.js';
 
   (async () => {
+    // Declared here on purpose: the `A` in the main script lives inside its own
+    // IIFE and is NOT in scope in a module block. Referencing it across the two
+    // would throw a ReferenceError on every app open and schedule nothing at
+    // all — worse than the bug this fetch change is fixing.
+    const A = window.WinLEWAuth;
     const card = document.getElementById('notifyCard');
     const btn = document.getElementById('btnNotify');
     const note = document.getElementById('notifyNote');
@@ -466,16 +471,35 @@
     card.classList.remove('hidden');
 
     /** Current facts, best-effort. A failed fetch just means less is scheduled;
-     *  it must never stop the reminders that need no server at all. */
+     *  it must never stop the reminders that need no server at all.
+     *
+     *  MUST go through hubApiFetch. The session travels in the
+     *  `x-winlew-session` HEADER, not a cookie — so a raw fetch with
+     *  `credentials: 'include'` sends nothing, /api/profile/me answers 401, and
+     *  `signedIn` stays false forever. computeSchedule() then skips the faucet
+     *  reminder, which is the one people actually want.
+     *
+     *  That is exactly what happened: Jim reported his 24h drip notification
+     *  never fired, and it could not have fired for anybody. hubApiFetch also
+     *  handles the 401-retry-with-query fallback for WebViews that drop custom
+     *  headers, which a raw fetch does not. */
     async function readState() {
       const state = { now: Date.now(), signedIn: false, faucet: null, quiz: null };
       const base = document.documentElement.getAttribute('data-api-base') || '';
+      const api = (path) => (A && typeof A.hubApiFetch === 'function')
+        ? A.hubApiFetch(path)
+        : fetch(base + '?path=' + encodeURIComponent(path));
+
       await Promise.all([
-        fetch(base + '?path=/api/profile/me', { credentials: 'include' })
+        api('/api/profile/me')
           .then((r) => (r.ok ? r.json() : null))
-          .then((d) => { if (d && d.ok !== false) { state.signedIn = true; state.faucet = d.faucet || null; } })
+          .then((d) => {
+            if (!d || d.error) return;
+            state.signedIn = true;
+            state.faucet = d.faucet || null;
+          })
           .catch(() => {}),
-        fetch(base + '?path=/api/quiz/cycle')
+        api('/api/quiz/cycle')
           .then((r) => (r.ok ? r.json() : null))
           .then((d) => { if (d && d.cycle) state.quiz = { endMs: Number(d.cycle.endMs) || 0 }; })
           .catch(() => {}),

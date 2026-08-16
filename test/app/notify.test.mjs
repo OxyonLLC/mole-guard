@@ -6,6 +6,7 @@
 // of these assert that we DON'T buzz somebody's phone.
 import test, { describe } from "node:test";
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 
 import {
   computeSchedule, avoidQuietHours, ownedIds, getPlugin, applySchedule,
@@ -232,4 +233,32 @@ describe("consent", () => {
     assert.equal(new Set(ids).size * 2, ids.length, "a second open produced a different set");
     assert.ok(calls.cancelled.length >= ownedIds().length * 2);
   });
+});
+
+// ── The bug Jim reported: the faucet reminder never fired ────────────────────
+//
+// He was right, and it could not have fired for anybody. readState() in
+// /app/index.html fetched /api/profile/me with a raw `fetch(..., {credentials:
+// 'include'})`. The session travels in the `x-winlew-session` HEADER, not a
+// cookie, so the call was unauthenticated, the endpoint answered 401,
+// `signedIn` stayed false, and computeSchedule() skipped the faucet reminder —
+// the one people actually want — while still scheduling the idle nudges, which
+// need no server and therefore looked like the feature was working.
+//
+// Pinned in the page source because the fault was in how the call was made, not
+// in the scheduling logic, which was correct all along.
+test("the app fetches the profile through the authenticated helper", () => {
+  const html = readFileSync(new URL("../../src/public/app/index.html", import.meta.url), "utf8");
+  const mod = html.slice(html.indexOf('<script type="module">'), html.lastIndexOf("</script>"));
+
+  assert.match(mod, /const A = window\.WinLEWAuth/,
+    "the module block must declare its own A — the main script's lives in an IIFE and is out of scope here");
+  assert.match(mod, /A\.hubApiFetch\(path\)/,
+    "the profile fetch must go through hubApiFetch, which attaches x-winlew-session");
+
+  const readState = mod.slice(mod.indexOf("async function readState"), mod.indexOf("function paintOn"));
+  assert.ok(!/credentials:\s*'include'/.test(readState),
+    "a cookie-credentialed fetch cannot authenticate here; the session is a header");
+  assert.ok(!/fetch\(base \+ '\?path=\/api\/profile/.test(readState),
+    "the profile call bypasses hubApiFetch again");
 });
