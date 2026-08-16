@@ -173,3 +173,39 @@ test("only categories with published articles appear in the filter row", () => {
     if (!stillUsed) assert.ok(!keys.includes(d.category), `draft-only category ${d.category} is offered as a filter`);
   }
 });
+
+// ── articles that quote live constants ───────────────────────────────────────
+
+test("the HODL article's numbers match hodlEpochs.js", async () => {
+  // This article states the weekly pool, holding minimum and every hard limit
+  // as figures. Those live in code and can change; a news article that quietly
+  // disagrees with the system it describes is worse than one that never
+  // mentioned numbers. Same failure mode lockListCoverage.test.mjs exists for.
+  const { DEFAULT_EPOCH_PARAMS, LIMITS } = await import("../../src/mole/hodlEpochs.js");
+  const article = NEWS_ARTICLES.find((a) => a.slug === "hodl-rewards-opens");
+  assert.ok(article, "hodl-rewards-opens article is missing");
+
+  const body = article.body;
+  const withCommas = (n) => Number(n).toLocaleString("en-US");
+
+  const mustAppear = [
+    [withCommas(DEFAULT_EPOCH_PARAMS.weeklyPool), "starting weekly pool"],
+    [withCommas(DEFAULT_EPOCH_PARAMS.minHold), "minimum hold"],
+    [withCommas(LIMITS.MAX_WEEKLY_POOL), "max weekly pool"],
+    [withCommas(LIMITS.MAX_PER_PARTICIPANT_WEEK), "max per participant per week"],
+    [String(LIMITS.MAX_POV_BONUS_MULTIPLIER), "max PoV bonus multiplier"],
+    [String(LIMITS.MAX_EPOCH_WEEKS), "max epoch weeks"],
+  ];
+  for (const [value, what] of mustAppear) {
+    assert.ok(
+      body.includes(value),
+      `the HODL article no longer states the ${what} (${value}). Update the article to match ` +
+        `src/mole/hodlEpochs.js, or remove the figure — do not let them disagree.`
+    );
+  }
+
+  // Tuesday is payoutDay 2 in JS getDay terms; if that default changes, the
+  // prose is wrong in a way no reader could detect.
+  assert.equal(DEFAULT_EPOCH_PARAMS.payoutDay, 2, "article says Tuesdays");
+  assert.match(body, /Tuesday/i);
+});

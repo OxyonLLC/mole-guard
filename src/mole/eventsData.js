@@ -169,6 +169,53 @@ export const EVENTS = [
     lastUpdatedIso: "2026-08-16",
   },
   {
+    // Added 2026-08-16. The launch date is EVIDENCED, not assumed: pump.fun's
+    // own coin page for DnrcdQVH…pump reads "Created Dec 7, 2024, 1:55 PM"
+    // (owner-supplied screenshot, 2026-08-16), which also matches the site's
+    // existing claim in /who-we-are/ that the token "has been live on Solana
+    // mainnet since December 2024". Two independent sources agreeing on the
+    // month, one of them giving the day.
+    //
+    // Deriving it from chain was attempted first and abandoned as impractical:
+    // getSignaturesForAddress on the mint returned >7,000 signatures across 7
+    // pages and only reached 2026-07-22, so walking back to Dec 2024 would take
+    // on the order of a hundred more calls.
+    //
+    // Dec 7 2026 is therefore exactly two years on. The airdrop itself has no
+    // published mechanics yet, so this record says so rather than inventing
+    // eligibility rules — see `rules` below.
+    id: "two-year-anniversary-airdrop-2026",
+    title: "Two-Year Anniversary Airdrop",
+    type: EVENT_TYPES.GIVEAWAY,
+    status: EVENT_STATUSES.UPCOMING,
+    startIso: "2026-12-07T00:00:00Z",
+    endIso: null,
+    timezone: "UTC",
+    host: "WinLEW",
+    partnerId: null,
+    description:
+      "An airdrop marking two years since $WinLEW was created on Solana. The token's pump.fun page records its creation as December 7, 2024, so December 7, 2026 is the second anniversary. Announced ahead of time so the date is on the record before the event rather than after it.",
+    eligibility:
+      "Not yet published. No snapshot has been taken and no eligibility rule has been set, so no wallet qualifies or fails to qualify today.",
+    rewards:
+      "Not yet published. No amount has been committed and none should be inferred from earlier giveaways.",
+    rules:
+      "Mechanics to be announced. This record exists to fix the DATE publicly in advance; it deliberately carries no amount, no snapshot and no eligibility criteria, because none have been decided. Nothing here is a promise of tokens.",
+    participationUrl: null,
+    evidence: [
+      { label: "Token creation date — pump.fun coin page (Created Dec 7, 2024)", url: "https://pump.fun/coin/DnrcdQVH7fdbmm4EyD7LjT9mNNozF5HuWMeKcpvjpump" },
+      { label: "$WinLEW mint on Solscan", url: "https://solscan.io/token/DnrcdQVH7fdbmm4EyD7LjT9mNNozF5HuWMeKcpvjpump" },
+    ],
+    results: {
+      summary: "Scheduled for December 7, 2026. Mechanics not yet published.",
+      standingsUrl: null,
+      winners: null,
+      payoutStatus: "not-applicable",
+    },
+    quizTournament: null,
+    lastUpdatedIso: "2026-08-16",
+  },
+  {
     // Added 2026-07-17. Milestone-conditional, not date-scheduled — no
     // startIso, so classifyEventBucket() correctly buckets this as
     // "upcoming" ("announced but no date set yet") rather than forcing a
@@ -204,7 +251,8 @@ export const EVENTS = [
       { label: "Giveaway announcement (X, March 29, 2025)", url: "https://x.com/LetEveryOneWin/status/1906124922298196250" },
     ],
     results: {
-      summary: "Not yet triggered — the account has not reached 500 followers (66 as of 2026-07-17).",
+      summary:
+        "Not triggered. The account has not reached 500 followers (66 as of 2026-07-17), and as of 2026-08-16 the project does not expect to reach that milestone before the dated Two-Year Anniversary Airdrop on December 7, 2026 (see two-year-anniversary-airdrop-2026). Kept on the record because it was publicly announced and was never withdrawn — if 500 followers is reached first, it still stands. It is listed here so two giveaways are not mistaken for two separate promises of tokens.",
       standingsUrl: null,
       winners: null,
       payoutStatus: "not-applicable",
@@ -266,7 +314,11 @@ export const EVENTS = [
     title: "2BRZ / 2 Brotherz Community Partnership Announcement",
     type: EVENT_TYPES.PARTNERSHIP_EVENT,
     status: EVENT_STATUSES.COMPLETED,
-    startIso: "2025-04-01T00:00:00Z",
+    // CORRECTED 2026-08-16, from 2025-04-01T00:00:00Z. Derived from the X post
+    // id this record already cites (see partnersData.js id: 2brz for the full
+    // note). Stored as the real posting instant rather than a midnight
+    // placeholder, so the value carries its own precision.
+    startIso: "2025-04-03T02:18:46.624Z",
     endIso: null,
     timezone: "UTC",
     host: "WinLEW",
@@ -278,7 +330,7 @@ export const EVENTS = [
     rules: "N/A",
     participationUrl: null,
     evidence: [
-      { label: "Partnership announcement (X, April 2025)", url: "https://x.com/LewSales/status/1907618750523736507" },
+      { label: "Partnership announcement (X, April 2, 2025 — post id 1907618750523736507 decodes to 2025-04-03T02:18:46Z UTC, i.e. 8:18 PM Mountain on April 2)", url: "https://x.com/LewSales/status/1907618750523736507" },
     ],
     results: {
       summary: "Announcement published; see the linked partner record (src/mole/partnersData.js, id: 2brz) for current status.",

@@ -251,6 +251,163 @@ export const NEWS_ARTICLES = Object.freeze([
     ],
   },
 
+  {
+    // DRAFT. Historical record, written from the owner-supplied material plus
+    // the two records the repo already holds (partnersData.js id: 2brz and
+    // eventsData.js id: 2brz-partnership-announcement-2025).
+    //
+    // The date here is 2025-04-02 and that is a CORRECTION, not a transcription:
+    // both existing records said April 1 while citing an X post whose id decodes
+    // to 2025-04-03T02:18:46.624Z — 8:18 PM Mountain on April 2. Both were fixed
+    // in the same change, and test/shared/snowflake.test.mjs now re-derives the
+    // date from the evidence URL so it cannot drift back.
+    //
+    // Status is deliberately not overstated: partnersData records this partner
+    // as STATUS_UNCONFIRMED / "Historical Community Partner". The article says
+    // the same rather than implying an ongoing relationship.
+    slug: "2brz-partnership",
+    status: NEWS_STATUSES.DRAFT,
+    featured: false,
+    category: "ecosystem",
+    title: "WinLEW x 2BRZ",
+    subtitle:
+      "April 2025: a community collaboration between WinLEW and 2 Brotherz — and what the record actually shows.",
+    date: "2025-04-02",
+    body: `
+<p>On the evening of <strong>April 2, 2025</strong>, WinLEW publicly announced a collaboration with <strong>2BRZ (2 Brotherz)</strong>.</p>
+
+<h2>What was announced</h2>
+<p>The framing at the time was complementary strengths: 2 Brotherz brought bold community energy and creativity, WinLEW brought a utility-first, transparency-focused approach. The collaboration centred on shared goals, community and execution — the idea that projects can build alongside each other rather than only compete for the same attention.</p>
+
+<h2>What the record shows now</h2>
+<p>WinLEW's own partner register lists 2BRZ as a <strong>Historical Community Partner</strong> with an <em>unconfirmed</em> current status. That is deliberate and it is not a slight: it means the announcement is documented and the collaboration happened, but nothing in the record establishes an ongoing formal relationship today. Rather than quietly drop the entry or imply more than can be shown, it stays listed with its status stated plainly.</p>
+
+<h2>A note on the date</h2>
+<p>This article is dated April 2, 2025, which corrects WinLEW's own earlier records. Both the partner entry and the event entry previously read April 1. X post IDs encode the moment they were created, and the announcement's ID decodes to <code>2025-04-03T02:18:46Z</code> — which is 8:18 PM on April 2 in the project's own timezone.</p>
+<p>The proof was inside the link those records already stored. It is corrected in both places, and a test now re-derives the date from that link so it cannot slip back.</p>
+`,
+    sources: [
+      { label: "Original announcement on X (April 2, 2025)", url: "https://x.com/LewSales/status/1907618750523736507" },
+      { label: "2BRZ token on Pump.fun", url: "https://pump.fun/coin/3oB7hyAZXqrzzbSebt3XykCrXqAX6Vv57Qdin3bVpump" },
+      { label: "2brz.com", url: "http://2brz.com" },
+      { label: "WinLEW partner register", url: "/partners/" },
+    ],
+    related: [
+      { label: "Sponsors & Partners", path: "/partners/" },
+      { label: "Community Events", path: "/events/" },
+    ],
+  },
+
+  {
+    // DRAFT — the Dec 7 tease. The anniversary claim is EVIDENCED: pump.fun's
+    // coin page reads "Created Dec 7, 2024, 1:55 PM" (owner screenshot,
+    // 2026-08-16), corroborated by /who-we-are/'s existing "live on Solana
+    // mainnet since December 2024".
+    //
+    // Carries NO mechanics on purpose. No amount, no snapshot, no eligibility —
+    // none have been decided, and an airdrop article that implies otherwise is
+    // a promise of tokens. See eventsData.js id: two-year-anniversary-airdrop-2026.
+    slug: "two-year-anniversary-airdrop",
+    status: NEWS_STATUSES.DRAFT,
+    featured: false,
+    category: "milestones",
+    title: "Two Years. December 7.",
+    subtitle:
+      "$WinLEW was created on December 7, 2024. On December 7, 2026, there will be an airdrop.",
+    date: "2026-08-16",
+    body: `
+<p>$WinLEW was created on Solana on <strong>December 7, 2024</strong>. Its pump.fun page still says so, and anyone can check it.</p>
+
+<p>On <strong>December 7, 2026</strong> — two years to the day — there will be an anniversary airdrop.</p>
+
+<h2>What is being announced</h2>
+<p>The date. That is genuinely all, and saying so now is the point: the date goes on the public record months ahead of the event rather than appearing afterwards.</p>
+
+<h2>What is not being announced</h2>
+<p>No amount. No snapshot. No eligibility rules. None of those have been decided, so none of them are being hinted at.</p>
+<p>This matters more than it might seem. An airdrop post that implies a size, or suggests holding a particular amount will qualify you, is a promise of tokens — and once made, people act on it. Nothing here should be read as one. When the mechanics are set, they will be published here and recorded on <a href="/events/">Community Events</a>, with the same detail every other WinLEW event carries.</p>
+
+<h2>Why the date is checkable</h2>
+<p>WinLEW's whole position is that claims should be verifiable, and "it's our anniversary" is a claim like any other. The creation date comes from the token's own pump.fun page, and it matches what <a href="/who-we-are/">Who We Are</a> has said all along — that the token has been live on Solana mainnet since December 2024.</p>
+
+<p>Two years of building. See you on the 7th.</p>
+`,
+    sources: [
+      { label: "Token creation date — pump.fun coin page", url: "https://pump.fun/coin/DnrcdQVH7fdbmm4EyD7LjT9mNNozF5HuWMeKcpvjpump" },
+      { label: "$WinLEW mint on Solscan", url: "https://solscan.io/token/DnrcdQVH7fdbmm4EyD7LjT9mNNozF5HuWMeKcpvjpump" },
+      { label: "Community Events — the scheduled record", url: "/events/" },
+    ],
+    related: [
+      { label: "Community Events", path: "/events/" },
+      { label: "Who We Are", path: "/who-we-are/" },
+      { label: "Transparency Center", path: "/transparency/" },
+    ],
+  },
+
+  {
+    // DRAFT — HODL Rewards launch. Every number below is read out of
+    // src/mole/hodlEpochs.js (DEFAULT_EPOCH_PARAMS and LIMITS), not from
+    // memory or a changelog summary. If those constants change, this article
+    // is wrong and must be updated with them.
+    //
+    //   weeklyPool 10_000 · minHold 1_000 · payoutDay 2 (Tuesday)
+    //   povBonusTiers 1.0 / 1.05 @40 / 1.1 @70 / 1.15 @90
+    //   LIMITS: MAX_WEEKLY_POOL 25_000 · MAX_PER_PARTICIPANT_WEEK 2_500
+    //           MAX_POV_BONUS_MULTIPLIER 1.15 · epoch 1-15 weeks
+    slug: "hodl-rewards-opens",
+    status: NEWS_STATUSES.DRAFT,
+    featured: false,
+    category: "development",
+    title: "HODL Rewards Is Open.",
+    subtitle:
+      "A weekly payout for holding and taking part — with hard limits a governance vote cannot raise.",
+    date: "2026-08-16",
+    body: `
+<p><a href="/hodl/">HODL Rewards</a> is live. It pays weekly, on Tuesdays, to people who hold $WinLEW and stay verified.</p>
+
+<h2>How it works</h2>
+<ul>
+  <li><strong>10,000 $WinLEW per week</strong> is the starting pool.</li>
+  <li><strong>1,000 $WinLEW</strong> is the holding requirement — deliberately low. It exists to mean "a holder", not to sort people by wealth.</li>
+  <li>Payouts run on <strong>Tuesdays</strong>, once per week.</li>
+  <li>Your <a href="/proof-of-value/">Proof of Value</a> score can increase your share, up to <strong>1.15x</strong> at a score of 90. The bonus redistributes within the pool — it never enlarges it.</li>
+</ul>
+
+<p>You must be verified, hold the minimum, and have a payout wallet linked. Wallet-only profiles do not qualify, and neither do banned accounts.</p>
+
+<h2>The part worth reading twice</h2>
+<p>Governance sets the parameters for each new epoch — the weekly pool, the length, the bonus tiers. But it can only choose <em>within</em> hard bounds, and <strong>those bounds are not themselves votable</strong>:</p>
+<ul>
+  <li>Maximum <strong>25,000</strong> $WinLEW per week</li>
+  <li>Maximum <strong>2,500</strong> to any one participant in a week</li>
+  <li>Maximum <strong>1.15x</strong> Proof of Value bonus</li>
+  <li>Epochs between <strong>1 and 15 weeks</strong></li>
+</ul>
+
+<p>The reasoning is blunt: a governance vote must never be able to authorise an unbounded payout — not by mistake, not by a decimal in the wrong place, and not by everyone getting exactly what they voted for. Every epoch is validated against those limits before it can go active, and one that fails validation cannot be activated at all.</p>
+
+<p>The per-participant cap matters for a reason that is easy to miss. Without it, a single qualifying wallet in a quiet week would take the entire pool.</p>
+
+<h2>Why it pays for consistency, not size</h2>
+<p>The holding requirement is 1,000 — low enough that it is a participation floor rather than a wealth filter. What actually moves your share is showing up: staying verified, and building a Proof of Value record over time. That is the same principle the rest of the project runs on, applied to holding.</p>
+
+<p>It is not an investment product, it does not promise a return, and the pool is a fixed number of tokens rather than a fixed value.</p>
+
+<p>Details and your own status are on the <a href="/hodl/">HODL Rewards page</a>.</p>
+`,
+    sources: [
+      { label: "HODL Rewards", url: "/hodl/" },
+      { label: "Proof of Value — how the score is built", url: "/proof-of-value/" },
+      { label: "Governance — where epoch parameters are set", url: "/governance/" },
+      { label: "Transparency Center", url: "/transparency/" },
+    ],
+    related: [
+      { label: "HODL Rewards", path: "/hodl/" },
+      { label: "Proof of Value", path: "/proof-of-value/" },
+      { label: "Governance", path: "/governance/" },
+    ],
+  },
+
   // ── Draft ────────────────────────────────────────────────────────────────
   // Present on purpose: it exercises the draft path (never written to disk,
   // never listed, no URL) and gives the v4 announcement somewhere to be

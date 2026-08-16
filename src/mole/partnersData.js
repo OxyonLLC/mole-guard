@@ -37,12 +37,19 @@ export const PARTNERS = [
     type: PARTNER_TYPES.COMMUNITY_PARTNER,
     status: PARTNER_STATUSES.STATUS_UNCONFIRMED,
     statusLabel: "Historical Community Partner",
-    dateAnnouncedIso: "2025-04-01",
+    // CORRECTED 2026-08-16, from 2025-04-01. X snowflakes encode their own
+    // timestamp: post id 1907618750523736507 decodes to 2025-04-03T02:18:46Z,
+    // which is 8:18 PM on April 2 in the project's own timezone. The old date
+    // was a day early in UTC and two days early locally, and the evidence
+    // needed to catch it was inside the URL this record already stored. The
+    // label below now carries the decoded timestamp so it cannot rot silently
+    // back into a vague "April 2025" again. See src/shared/snowflake.js.
+    dateAnnouncedIso: "2025-04-02",
     endDateIso: null,
     summary:
       "A community collaboration between WinLEW and 2BRZ (2 Brotherz), announced publicly on X in April 2025. Public language at the time described shared goals, mutual support, and community alignment between the two projects — promotional framing, not a documented formal legal or financial arrangement.",
     publicEvidence: [
-      { label: "Partnership announcement (X, April 2025)", url: "https://x.com/LewSales/status/1907618750523736507" },
+      { label: "Partnership announcement (X, April 2, 2025 — post id 1907618750523736507 decodes to 2025-04-03T02:18:46Z UTC, i.e. 8:18 PM Mountain on April 2)", url: "https://x.com/LewSales/status/1907618750523736507" },
       { label: "2BRZ token on Pump.fun", url: "https://pump.fun/coin/3oB7hyAZXqrzzbSebt3XykCrXqAX6Vv57Qdin3bVpump" },
     ],
     officialLinks: [

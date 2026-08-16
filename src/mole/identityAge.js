@@ -39,10 +39,18 @@
 
 import { getConfig } from "./config.js";
 import { withAppeal } from "../services/appealContact.js";
+import { discordCreatedAtMs } from "../shared/snowflake.js";
 
-/** Discord's epoch (2015-01-01T00:00:00Z) in ms. Snowflake timestamps are
- *  offsets from this, not from the Unix epoch. */
-export const DISCORD_EPOCH_MS = 1420070400000;
+// Snowflake decoding moved to src/shared/snowflake.js (2026-08-16) when a date
+// audit needed the X/Twitter half too. Re-exported here so this module's own
+// API is unchanged and existing callers/tests keep working; the trap comment
+// (JavaScript's `>>` coerces to int32) lives with the implementation.
+export { DISCORD_EPOCH_MS } from "../shared/snowflake.js";
+
+/** Creation time encoded in a Discord snowflake, or null if it is not one. */
+export function accountCreatedAtMs(discordUserId) {
+  return discordCreatedAtMs(discordUserId);
+}
 
 export const IDENTITY_REASONS = Object.freeze({
   ACCOUNT_TOO_NEW: "account_too_new",
@@ -52,32 +60,6 @@ export const IDENTITY_REASONS = Object.freeze({
 });
 
 const DAY_MS = 86400000;
-
-/**
- * Creation time encoded in a Discord snowflake, or null if the value is not a
- * snowflake at all (e.g. our own `wallet:<sha256>` provisional ids).
- *
- * BigInt, not `Number(id) >> 22`. JavaScript's `>>` coerces its operand to
- * INT32 first, so a 19-digit snowflake wraps and the expression returns a
- * timestamp of roughly "Discord's epoch plus a few hundred ms" — a value that
- * is garbage but still looks like a plausible date, which is the dangerous
- * kind of wrong. It would make every account appear ~11 years old and pass any
- * threshold.
- *
- * (Float division by 2^22 would in fact be correct here — the precision Number
- * loses on a 64-bit snowflake is in bits below 22, which the shift discards
- * anyway. BigInt is used because it is exact by construction rather than by a
- * coincidence that needs explaining.)
- */
-export function accountCreatedAtMs(discordUserId) {
-  const raw = String(discordUserId || "").trim();
-  if (!/^\d{17,20}$/.test(raw)) return null;
-  try {
-    return Number((BigInt(raw) >> 22n) + BigInt(DISCORD_EPOCH_MS));
-  } catch {
-    return null;
-  }
-}
 
 /** Whole days between two ms timestamps, floored, never negative. */
 export function ageInDays(fromMs, nowMs = Date.now()) {
