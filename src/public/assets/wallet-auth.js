@@ -127,6 +127,9 @@
    * the token back into URLs for the rest of the page over nothing.
    */
   let sessionQueryFallback = false;
+  // Say it once. A stale session can fan out across several calls on one page
+  // load, and four identical console lines reads like four separate faults.
+  let warnedSessionCleared = false;
 
   function withSessionQuery(path, session) {
     const raw = String(path || '');
@@ -162,6 +165,27 @@
 
     const retry = await fetch(hubApiUrl(withSessionQuery(path, session)), opts);
     if (retry.ok) sessionQueryFallback = true;
+
+    // BOTH attempts refused: the header was sent, then the query fallback was
+    // sent, and the server rejected each. That is not a WebView stripping a
+    // header — it is a token the server no longer knows, so keeping it only
+    // guarantees the same two requests on every page load, for as long as the
+    // browser keeps that localStorage entry.
+    //
+    // Seen in the logs on 2026-08-15 as a pair of 401s on /api/wallet/balance,
+    // one per attempt, repeating. Harmless-looking, but on shared hosting the
+    // scarce resource is proxied requests, and these are guaranteed-useless
+    // ones from every stale client at once.
+    //
+    // Only on a definitive 401. A network failure or a 5xx leaves the session
+    // alone, because "we could not ask" must never mean "you are signed out".
+    if (retry.status === 401) {
+      clearSession();
+      if (!warnedSessionCleared) {
+        warnedSessionCleared = true;
+        console.info('[winlew] session expired — cleared. Sign in again to restore your wallet chip.');
+      }
+    }
     return retry;
   }
 
