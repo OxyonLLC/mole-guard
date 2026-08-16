@@ -1654,10 +1654,13 @@ consolidate; item 16 closed.
 
 > **Not a finding, recorded so it is not re-diagnosed.** The OAuth `redirect_uri`
 > resolves to the raw **ngrok** hostname rather than `winlew.co`. This is
-> deliberate and already handled: `web.js:911` documents that Discord's
-> registered redirect points at the backend origin, and
-> `brandedBotRedirectPage()` makes every link on the post-OAuth page absolute to
-> `winlew.co` precisely so nobody is stranded on the tunnel host. The residual
+> deliberate and already handled. It was handled by `brandedBotRedirectPage()`,
+> which made every link on the post-OAuth page absolute to `winlew.co` so nobody
+> was stranded on the tunnel host; **since 2026-08-15 the callback is a straight
+> `302` to `/verify/` and renders no page at all**, which removes the problem
+> rather than papering over it. That function has been deleted; the constraint it
+> encoded now lives as a comment where it applies, because anything rendered from
+> a callback on this origin must still use absolute URLs. The residual
 > consequence is structural, not a bug: while the tunnel is down, verification
 > is down with it — as it was earlier the same day (see the infrastructure note
 > under #20).

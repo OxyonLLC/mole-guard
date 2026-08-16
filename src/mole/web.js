@@ -939,123 +939,17 @@ function htmlPage(title, body) {
 </style></head><body><div class="card">${body}</div></body></html>`;
 }
 
-function brandedBotRedirectPage({ title, heading, body, nextUrl, delayMs = 1200, ctaLabel = "Continue to wallet linking" }) {
-  // Every link and image on this page must be ABSOLUTE to the public site
-  // (2026-07-31). Discord's registered redirect_uri points at the backend
-  // origin (the ngrok host), so this page renders THERE — a relative "/"
-  // or "/images/..." resolves against the ngrok domain, which left anyone
-  // finishing OAuth stranded on the raw backend host with a nav row that
-  // kept them there. Now every way off this page returns to winlew.co.
-  const site = String(getConfig().SITE_BASE_URL || "").replace(/\/+$/, "");
-  const u = (path) => `${site}${path}`;
-  const safeDelay = Math.max(0, Math.floor(Number(delayMs || 0)));
-  const refreshSeconds = safeDelay > 0 ? Math.max(1, Math.ceil(safeDelay / 1000)) : 0;
-  const refreshMeta = nextUrl && refreshSeconds
-    ? `<meta http-equiv="refresh" content="${refreshSeconds};url=${String(nextUrl).replace(/"/g, "&quot;")}">`
-    : "";
-
-  return `<!doctype html>
-<html lang="en">
-<head>
-<meta charset="utf-8"/>
-<meta name="viewport" content="width=device-width, initial-scale=1"/>
-<title>${title}</title>
-<link rel="icon" type="image/x-icon" href="${u('/images/favicon.ico')}" />
-${refreshMeta}
-<style>
-  :root{
-    --bg:#130b08;
-    --bg2:#20120c;
-    --panel:#1b120e;
-    --line:#4e3624;
-    --text:#f6efe8;
-    --muted:rgba(246,239,232,.82);
-    --brand:#e7c18f;
-    --brand2:#d6a866;
-    --ok:#6fe7a8;
-  }
-  *{box-sizing:border-box}
-  body{
-    margin:0;
-    font-family:system-ui,-apple-system,Segoe UI,Roboto,Arial,sans-serif;
-    color:var(--text);
-    background:
-      radial-gradient(circle at top, rgba(78,54,36,.45), transparent 35%),
-      radial-gradient(circle at 80% 15%, rgba(214,168,102,.10), transparent 20%),
-      radial-gradient(circle at 20% 20%, rgba(231,193,143,.08), transparent 18%),
-      linear-gradient(180deg, var(--bg2), var(--bg) 70%);
-    min-height:100vh;
-    padding:32px 18px;
-  }
-  .wrap{max-width:1000px;margin:0 auto}
-  .topbar{
-    display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;
-    margin-bottom:18px;
-  }
-  .brand{display:flex;align-items:center;gap:10px;text-decoration:none;color:var(--text);font-weight:900}
-  .chip{display:inline-block;padding:6px 12px;border-radius:999px;background:#33241b;border:1px solid var(--line);font-size:12px;color:var(--muted)}
-  .navrow{display:flex;gap:10px;flex-wrap:wrap}
-  .navrow a,.btn{display:inline-flex;align-items:center;gap:8px;padding:10px 14px;border-radius:14px;background:rgba(255,255,255,.06);border:1px solid var(--line);font-weight:850;text-decoration:none;color:var(--text)}
-  .navrow a:hover,.btn:hover{filter:brightness(1.08)}
-  .btn.primary{background:linear-gradient(90deg, rgba(214,168,102,.20), rgba(125,88,55,.22))}
-  .banner{
-    width:100%;max-width:560px;border-radius:16px;border:1px solid var(--line);display:block;margin:0 auto 18px;
-  }
-  .card{
-    max-width:900px;margin:0 auto;background:var(--panel);border:1px solid var(--line);border-radius:20px;padding:24px;
-    box-shadow:0 24px 80px rgba(0,0,0,.36);
-  }
-  .eyebrow{display:inline-block;padding:6px 12px;border-radius:999px;background:#2e1f16;border:1px solid var(--line);font-size:12px;color:var(--muted);margin-bottom:12px}
-  h1{margin:0 0 8px;font-size:clamp(28px,4vw,42px);line-height:1.08;color:var(--ok)}
-  p{margin:0 0 12px;line-height:1.6;color:var(--muted)}
-  .status{margin:14px 0 18px;padding:14px 16px;border-radius:14px;background:#211711;border:1px solid var(--line)}
-  .ctaRow{display:flex;gap:10px;flex-wrap:wrap;margin-top:16px}
-  .fine{font-size:13px;color:var(--muted);margin-top:14px}
-  .avatarRow{display:flex;gap:12px;justify-content:center;flex-wrap:wrap;margin:14px 0 0}
-  .avatarRow img{width:64px;height:64px;border-radius:16px;border:1px solid var(--line);object-fit:cover;background:#130b08}
-  @media (max-width:720px){body{padding:20px 14px}.card{padding:18px}.topbar{justify-content:center}}
-</style>
-</head>
-<body>
-  <div class="wrap">
-    <div class="topbar">
-      <a class="brand" href="${u('/discord-bots/')}">
-        <span class="chip">Discord Bots • Secure Flow</span>
-        <span>The Mole Guard</span>
-      </a>
-      <div class="navrow">
-        <a href="${u('/')}">Home</a>
-        <a href="${u('/mole-link/')}">Link Wallet</a>
-        <a href="${u('/discord-bots/')}">Discord Bots</a>
-        <a href="${u('/policies/')}">Terms / Policies</a>
-      </div>
-    </div>
-    <img class="banner" src="${u('/images/600x200-WinLewBanner.jpg')}" alt="WinLEW banner" />
-    <div class="card">
-      <div class="eyebrow">Wallet Verification • Linked Roles</div>
-      <h1>${heading}</h1>
-      <div class="status">
-        <p>${body}</p>
-        ${nextUrl ? `<p class="fine">Redirecting shortly to secure wallet linking. If nothing happens, use the button below.</p>` : ``}
-      </div>
-      <div class="ctaRow">
-        ${nextUrl ? `<a class="btn primary" href="${nextUrl}">${ctaLabel}</a>` : ``}
-        <a class="btn" href="${u('/discord-bots/')}">Open bot services</a>
-      </div>
-      <div class="avatarRow">
-        <img src="${u('/images/The_Mole_Gaurd.png')}" alt="The Mole Guard" />
-        <img src="${u('/images/WinLEW-Utility-Bot.png')}" alt="WinLEW Utility Bot" />
-        <img src="${u('/images/WinLEW-Watch%20Dog.png')}" alt="WinLEW Watch Dog" />
-      </div>
-      <p class="fine">
-        Signing is a one-time message — it never moves funds and never asks for a seed phrase.
-        See <a href="${u('/policies/')}" style="color:var(--brand2)">Terms &amp; Policies</a>.
-      </p>
-    </div>
-  </div>
-</body>
-</html>`;
-}
+// NOTE FOR ANYTHING RENDERED ON THIS ORIGIN. Discord's registered redirect_uri
+// points at the BACKEND origin (the ngrok host), not winlew.co, so any HTML
+// this process sends back from an OAuth callback is served from the tunnel
+// domain. A relative "/" or "/images/…" therefore resolves against ngrok and
+// strands the visitor on the raw backend host (found 2026-07-31).
+//
+// brandedBotRedirectPage() used to solve that by making every link absolute.
+// It was deleted on 2026-08-15 once the callback became a straight 302 — there
+// is no page to fix if no page renders. htmlPage() below is still reachable
+// from the OAuth error branch and the 404/500 handlers; it carries no links,
+// which is the only reason it is safe. Add one and this bites again.
 
 function roleBool(v) {
   return v ? "1" : "0";
