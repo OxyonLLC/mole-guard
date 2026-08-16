@@ -11,6 +11,7 @@ import { createProxyMiddleware } from "http-proxy-middleware";
 
 import { getConfig } from "./config.js";
 import { addIpBan, checkIpBan } from "../shared/ipDenylist.js";
+import { recordBotHeartbeat, botHealthPayload, isKnownService } from "./botHealth.js";
 import { createSession, getSession, revokeSession } from "./sessions.js";
 import { startNativeHandoff, depositNativeHandoff, claimNativeHandoff } from "./nativeHandoff.js";
 import { startWebHandoff, claimWebHandoff, peekWebHandoff } from "./webHandoff.js";
@@ -4407,6 +4408,49 @@ app.post("/api/profile/update", simpleRateLimit({ windowMs: 10_000, max: 30 }), 
       });
     } catch (error) {
       return res.status(500).json({ ok: false, error: error?.message || "discord_bots_status_failed" });
+    }
+  });
+
+  // ── Bot liveness (the red/green light) ──────────────────────────────────
+  // Public read. Coarse on purpose: a service id, a state, and how long ago it
+  // last checked in. No hostnames, no ports, no versions of anything but the
+  // bot itself — this is rendered on a public page.
+  app.get("/api/bot/health", simpleRateLimit({ windowMs: 10_000, max: 60 }), (_req, res) => {
+    try {
+      return res.json({ ok: true, ...botHealthPayload() });
+    } catch (error) {
+      return res.status(500).json({ ok: false, error: error?.message || "bot_health_failed" });
+    }
+  });
+
+  // Write path — bots POST here. Shared-secret authenticated, because an open
+  // endpoint would let anyone paint the light green during a real outage,
+  // which is strictly worse than having no light at all.
+  //
+  // Falls back to WATCHDOG_HEARTBEAT_TOKEN so an existing deployment does not
+  // need a second secret; set BOT_HEARTBEAT_TOKEN to separate them.
+  app.post("/api/bot/heartbeat", simpleRateLimit({ windowMs: 10_000, max: 60 }), (req, res) => {
+    const expected = String(process.env.BOT_HEARTBEAT_TOKEN || cfg.WATCHDOG_HEARTBEAT_TOKEN || "").trim();
+    if (!expected) return res.status(503).json({ ok: false, error: "heartbeat_not_configured" });
+
+    const provided = String(req.headers.authorization || "").replace(/^Bearer\s+/i, "").trim();
+    // Length-independent compare is overkill for a liveness ping, but the
+    // token is shared with the watchdog, so treat it like the credential it is.
+    const ok = provided.length === expected.length &&
+      crypto.timingSafeEqual(Buffer.from(provided), Buffer.from(expected));
+    if (!ok) return res.status(401).json({ ok: false, error: "unauthorized" });
+
+    const service = String(req.body?.service || "").trim();
+    if (!isKnownService(service)) {
+      // Explicit rather than silently creating a service: a typo in a bot's
+      // config should surface as a rejected heartbeat, not a second light.
+      return res.status(400).json({ ok: false, error: `unknown_service:${service.slice(0, 40)}` });
+    }
+    try {
+      const record = recordBotHeartbeat({ service, kind: req.body?.kind, version: req.body?.version });
+      return res.json({ ok: true, service: record.service, lastSeenAtSec: record.lastSeenAtSec });
+    } catch (error) {
+      return res.status(400).json({ ok: false, error: error?.message || "heartbeat_failed" });
     }
   });
 

@@ -89,3 +89,46 @@ function wireNavWalletConnect() {
   refreshWalletBalance();
 }
 document.addEventListener('DOMContentLoaded', wireNavWalletConnect);
+
+/**
+ * Bot liveness lights.
+ *
+ * Three states, and grey is deliberately not a dimmer red:
+ *   green  a heartbeat arrived recently
+ *   red    one arrived before, but not lately — it WAS up and stopped
+ *   grey   nothing has ever been heard, i.e. the heartbeat is not wired up
+ *
+ * If the fetch itself fails, every light goes GREY, never green and never red.
+ * A failed request tells us nothing about the bots, and claiming either
+ * direction from it would be a lie in the one place people come to check.
+ */
+async function loadBotLights() {
+  const rows = document.getElementById('botLightRows');
+  if (!rows) return;
+
+  const render = (services, note) => {
+    rows.innerHTML = services.map((s) => {
+      const cls = s.state === 'up' ? 'up' : s.state === 'down' ? 'down' : '';
+      const when = s.state === 'up'
+        ? `Online — checked in ${s.ageSec}s ago`
+        : s.state === 'down'
+          ? `Not responding — last seen ${Math.round(s.ageSec / 60)} min ago`
+          : 'No check-in received yet';
+      return `<div class="botRow">
+          <span class="botLight ${cls}" role="img" aria-label="${s.state}"></span>
+          <span><span class="botName">${s.label}</span><br /><span class="botWhen">${when}</span></span>
+        </div>`;
+    }).join('') + (note ? `<p class="muted" style="font-size:12px;margin-top:10px;">${note}</p>` : '');
+  };
+
+  try {
+    const res = await hubApiFetch('/api/bot/health');
+    const data = await res.json();
+    if (!data?.ok || !Array.isArray(data.services)) throw new Error(data?.error || 'bad_payload');
+    render(data.services);
+  } catch (err) {
+    console.warn('[health] bot lights unavailable', err);
+    rows.innerHTML = '<div class="muted">Bot status unavailable — this says nothing about whether the bots are running.</div>';
+  }
+}
+document.addEventListener('DOMContentLoaded', loadBotLights);
