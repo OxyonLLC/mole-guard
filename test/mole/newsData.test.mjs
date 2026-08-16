@@ -209,3 +209,50 @@ test("the HODL article's numbers match hodlEpochs.js", async () => {
   assert.equal(DEFAULT_EPOCH_PARAMS.payoutDay, 2, "article says Tuesdays");
   assert.match(body, /Tuesday/i);
 });
+
+// ── proof URLs must be real ──────────────────────────────────────────────────
+
+test("every Solscan transaction linked from a news article exists in the burn ledger", async () => {
+  // An earlier draft of the burn-history article carried an INVENTED signature
+  // — a fabricated proof URL on pages whose entire purpose is proof. It was
+  // caught before publish, but only by chance. This makes it structural.
+  //
+  // §12 of the build brief: "Do not invent proof URLs."
+  const { BURN_EVENTS } = await import("../../src/mole/burnEvents.js");
+  const known = new Set(BURN_EVENTS.map((e) => e.signature).filter(Boolean));
+
+  const offenders = [];
+  for (const article of NEWS_ARTICLES) {
+    const haystack = `${article.body || ""} ${(article.sources || []).map((s) => s.url).join(" ")}`;
+    for (const [, sig] of haystack.matchAll(/solscan\.io\/tx\/([1-9A-HJ-NP-Za-km-z]{60,90})/g)) {
+      if (!known.has(sig)) offenders.push(`${article.slug}: ${sig}`);
+    }
+  }
+  assert.deepEqual(
+    offenders,
+    [],
+    "These transaction signatures are linked as proof but appear in no record. Either the " +
+      "signature was mistyped/invented, or the event belongs in burnEvents.js. Never retype a " +
+      "signature — copy it from the record:\n  " + offenders.join("\n  ")
+  );
+});
+
+test("figures quoted in the burn article match the ledger", async () => {
+  const { BURN_EVENTS, summarizeBurnEvents } = await import("../../src/mole/burnEvents.js");
+  const article = NEWS_ARTICLES.find((a) => a.slug === "burn-history");
+  assert.ok(article, "burn-history article is missing");
+
+  // The confirmed total. Quoting the three SPL-instruction burns as the total
+  // (26,785,536.931164) would contradict /burn/, which publishes this figure.
+  const confirmed = Number(summarizeBurnEvents().confirmedBurnedBaseUnits) / 1e6;
+  assert.ok(
+    article.body.includes(confirmed.toLocaleString("en-US", { maximumFractionDigits: 6 })),
+    `the article must quote the confirmed total (${confirmed}) that /burn/ publishes, not a subset`
+  );
+
+  // And each individual destruction it lists.
+  for (const e of BURN_EVENTS.filter((x) => x.eventType === "spl-token-burn-instruction")) {
+    const amount = (Number(e.amountBaseUnits) / 1e6).toLocaleString("en-US", { maximumFractionDigits: 6 });
+    assert.ok(article.body.includes(amount), `the article no longer matches the ledger for ${e.dateIso}: ${amount}`);
+  }
+});

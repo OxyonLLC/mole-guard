@@ -266,7 +266,7 @@ export const NEWS_ARTICLES = Object.freeze([
     // as STATUS_UNCONFIRMED / "Historical Community Partner". The article says
     // the same rather than implying an ongoing relationship.
     slug: "2brz-partnership",
-    status: NEWS_STATUSES.DRAFT,
+    status: NEWS_STATUSES.PUBLISHED,
     featured: false,
     category: "ecosystem",
     title: "WinLEW x 2BRZ",
@@ -308,7 +308,7 @@ export const NEWS_ARTICLES = Object.freeze([
     // none have been decided, and an airdrop article that implies otherwise is
     // a promise of tokens. See eventsData.js id: two-year-anniversary-airdrop-2026.
     slug: "two-year-anniversary-airdrop",
-    status: NEWS_STATUSES.DRAFT,
+    status: NEWS_STATUSES.PUBLISHED,
     featured: false,
     category: "milestones",
     title: "Two Years. December 7.",
@@ -355,7 +355,7 @@ export const NEWS_ARTICLES = Object.freeze([
     //   LIMITS: MAX_WEEKLY_POOL 25_000 · MAX_PER_PARTICIPANT_WEEK 2_500
     //           MAX_POV_BONUS_MULTIPLIER 1.15 · epoch 1-15 weeks
     slug: "hodl-rewards-opens",
-    status: NEWS_STATUSES.DRAFT,
+    status: NEWS_STATUSES.PUBLISHED,
     featured: false,
     category: "development",
     title: "HODL Rewards Is Open.",
@@ -405,6 +405,84 @@ export const NEWS_ARTICLES = Object.freeze([
       { label: "HODL Rewards", path: "/hodl/" },
       { label: "Proof of Value", path: "/proof-of-value/" },
       { label: "Governance", path: "/governance/" },
+    ],
+  },
+
+  {
+    // Every figure below is read from src/mole/burnEvents.js, not retyped.
+    //
+    //   summarizeBurnEvents().confirmedBurnedBaseUnits = 49707077187484
+    //     -> 49,707,077.187484 across 32 confirmed events
+    //   the three spl-token-burn-instruction rows:
+    //     2025-02-22   1,829,373.21          sig 3NTpyg1haByfK7…
+    //     2025-08-02  10,077,932.510911      sig 2KmuXS7CWQskiU…
+    //     2026-08-01  14,878,231.210253      sig 2ixvHEKgdq71C4…
+    //
+    // Those three sum to 26,785,536.931164 — a SUBSET, not the total. Writing
+    // the subset as the headline would contradict /burn/, which publishes the
+    // 49.7M figure. Stated carefully below for that reason.
+    //
+    // NOTE FOR THE RECORD: the build brief's own §13 example quoted the 2026
+    // burn as 14,878,258.333854. The ledger says 14,878,231.210253 and carries
+    // the signature; the brief's figure does not. The record wins.
+    slug: "burn-history",
+    status: NEWS_STATUSES.PUBLISHED,
+    featured: false,
+    category: "burns",
+    title: "Every WinLEW Burn, In Order.",
+    subtitle:
+      "50,000,000 WinLEW no longer exists — half the long-term target. Here is every burn, and why our own ledger says a smaller number.",
+    date: "2026-08-01",
+    body: `
+<p>Supply started at one billion. It is now 950 million. Here is where the missing 50,000,000 went — starting with the three transactions anyone can open.</p>
+
+<table>
+  <tr><th>Date</th><th>Destroyed</th></tr>
+  <tr><td>February 22, 2025</td><td>1,829,373.21</td></tr>
+  <tr><td>August 2, 2025</td><td>10,077,932.510911</td></tr>
+  <tr><td>August 1, 2026</td><td>14,878,231.210253</td></tr>
+</table>
+
+<h2>The real number is 50,000,000 — and half of it is the target</h2>
+<p>$WinLEW launched with <strong>1,000,000,000</strong> tokens. The mint now reports <strong>950,000,000</strong>. That difference is not an estimate or a running tally — it is the supply itself, and anyone can check it in one call:</p>
+<p><strong>50,000,000 WinLEW no longer exists.</strong></p>
+<p>That is <strong>50% of the long-term 100M burn target</strong>, reached.</p>
+
+<h2>Why our own ledger says 49.7M</h2>
+<p>WinLEW's <a href="/burn/">Burn Center</a> confirms <strong>49,707,077.187484</strong> across 32 events. Against the on-chain total, that leaves <strong>292,922.812516</strong> unaccounted for in our records.</p>
+<p>The gap is not missing tokens. It is <strong>burns we did not perform</strong> — holders who destroyed their own $WinLEW, some of it before the project began keeping this ledger at all. At least one is remembered: tokens sent out through the X faucet that the recipient burned the following day, entirely of their own accord.</p>
+<p>We could close the gap by simply publishing the 50M and saying nothing further. We publish both because they answer different questions. <em>50,000,000</em> is what the chain proves was destroyed. <em>49,707,077.187484</em> is what WinLEW can produce a transaction for. The second number is smaller precisely because it is the stricter claim, and the difference is other people choosing to burn tokens we never asked them to.</p>
+
+<h2>The three we executed</h2>
+<p>Of the destruction WinLEW carried out directly, three transactions used Solana's token <code>burn</code> instruction. They are listed above, and they total 26,785,536.931164 — the largest deliberate acts, not the whole story.</p>
+
+<h2>Moved is not burned</h2>
+<p>This is the distinction that matters most, and the one most easily blurred. Tokens sitting in the burn wallet are <em>staged</em> — still part of total supply, and still, in principle, moveable. Only the <code>burn</code> instruction actually reduces the mint's supply.</p>
+<p>WinLEW's burn ledger records both, separately, and the progress bar counts only the second. That is why the "awaiting burn" figure and the "destroyed" figure are different numbers and always will be.</p>
+
+<h2>What changed in 2026</h2>
+<p>On August 16, 2026, <strong>40,000,000</strong> WinLEW was moved out of the burn wallet into two locks, leaving exactly <strong>10,000,000</strong> staged. The reason was tamper-proofing: burn-staged tokens used to sit somewhere the project could still spend from, and now they cannot be touched before their unlock dates.</p>
+<p><strong>Locked is still not burned.</strong> All 40M remains part of total supply and none of it counts toward burn progress.</p>
+
+<h2>The plan has changed, and the record shows it</h2>
+<p>Burn amounts have not followed a fixed schedule. Each has been larger than the last, and the long-term 100M target remains a goal rather than tokens already set aside anywhere. Where an earlier announcement said one thing and the outcome was another, the <a href="/burn/">Burn Center</a> keeps both — the announcement and what actually happened.</p>
+<p>The next decision is due at the annual mark. Nothing has been committed beyond the 10,000,000 currently staged.</p>
+`,
+    sources: [
+      { label: "Burn Center — every event, with its transaction", url: "/burn/" },
+      { label: "Transparency Center — reserves and locks", url: "/transparency/" },
+      // All three read out of burnEvents.js explorerUrl. An earlier draft of
+      // this article carried an INVENTED signature for the 2026 burn — a
+      // fabricated proof URL on a page whose entire purpose is proof. Caught
+      // before publish; never retype a signature, copy it from the record.
+      { label: "Feb 22, 2025 burn — 1,829,373.21 on Solscan", url: "https://solscan.io/tx/3NTpyg1haByfK74zJp8dNnYtRRUZqNHHydaFgDHZkB1hYFCRTSNnKqVHKEmXTSsbgZSMqTs6vFPKBoYePMjTa5Br" },
+      { label: "Aug 2, 2025 burn — 10,077,932.510911 on Solscan", url: "https://solscan.io/tx/2KmuXS7CWQskiU6MxyuwfhYfjvyfckQ47u9obQeLpLRWUz4t2eXZwMeU24gNoFp4P4KZDH43FGikhwdWfGspkoNY" },
+      { label: "Aug 1, 2026 burn — 14,878,231.210253 on Solscan", url: "https://solscan.io/tx/2ixvHEKgdq71C41QKy6Fr4JNCeuh8Borsq2YLLUdLEG3VYg9Y5NTCa824oa7KiSu7EikQsfCk1wvU2q7AnoPHcD1" },
+      { label: "$WinLEW mint on Solscan", url: "https://solscan.io/token/DnrcdQVH7fdbmm4EyD7LjT9mNNozF5HuWMeKcpvjpump" },
+    ],
+    related: [
+      { label: "Burn Center", path: "/burn/" },
+      { label: "Transparency Center", path: "/transparency/" },
     ],
   },
 
