@@ -4,7 +4,9 @@ Kept deliberately as we go, at the owner's request: *"ensure we keep notes so we
 can also add things where they may have been skipped."* Anything deferred,
 assumed, or noticed-but-not-fixed lands here rather than in someone's memory.
 
-Stage status: **A done** (epoch engine) · **B done** (preview, gap 1 closed) · C–G pending.
+Stage status: **A done** (epoch engine) · **B done** (preview, gap 1 closed) ·
+**C part 1 done** (epoch persistence + batch planner — nothing signs or sends
+yet) · C part 2 (the send) and D–G pending.
 
 ---
 
@@ -102,7 +104,8 @@ because an admin reading a snapshot months later has only the reason string.
 
 | Stage | Work | Notes |
 |---|---|---|
-| C | Tuesday batch worker, epoch storage, **v4.0.0 version bump** | reuse the payout-intent + reconcile pattern; must not pay twice on restart |
+| C1 | ~~epoch storage + batch planner~~ **done** | stable transfer ids, resumable chunks, immutable paid records |
+| C2 | the actual send + **v4.0.0 version bump** | reuse payout-intent + reconcile; a submitted chunk must be resolved against the CHAIN, never retried blindly |
 | D | `/hodl/` page + Mole Link entry | nav needs FOUR edits (NAV_GROUPS, exact PAGE_CONFIGS, header-audit, `!pages`) |
 | E | PoV signal + quiz to a 3-month epoch | fold into the existing `verification` weight; do NOT add a fifth weight |
 | F | Governance chooses epoch 2 within `LIMITS` | |
@@ -122,3 +125,32 @@ because an admin reading a snapshot months later has only the reason string.
 5. **The quiz is currently on a 7-day cycle.** Moving it to 3 months (spec §9) is
    a visible change for players mid-season. Cut over at the next cycle close, or
    let the current one finish first?
+
+
+---
+
+## Stage C part 1 — what exists now, and what the send must respect
+
+`src/mole/hodlBatch.js` (pure) and `src/mole/hodlStore.js` (persistence) are in.
+The send is deliberately not, so these could be tested to destruction first.
+
+**The contract the sender must honour:**
+
+- `nextPendingChunk()` NEVER returns a SUBMITTED chunk. Submitted means a
+  signature exists and the transaction may still land. It must be resolved
+  against the chain by a reconcile pass — `unresolvedChunks()` lists them —
+  and never simply retried.
+- `markSubmitted()` is called BEFORE confirmation, so a crash in that gap
+  leaves evidence instead of a silent re-send.
+- `markFailed()` returns a chunk to pending and clears its signature. Only call
+  it once the chain has confirmed the transaction did NOT land.
+- `paidTransferIds()` is the guard: check it before sending anything.
+- `batchProgress().paidAmount` counts CONFIRMED chunks only. Submitted money has
+  not been proven to move.
+
+**Chunk size is 8.** A Solana transaction has a hard 1232-byte limit, and a
+chunk that is one instruction too greedy fails for every recipient in it.
+
+**Still open for C2:** whether a chunk should create missing ATAs (an extra
+instruction per recipient, which changes how many fit) — needs checking against
+what the faucet's payoutExecutor already does.

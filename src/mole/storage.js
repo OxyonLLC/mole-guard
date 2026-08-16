@@ -10,6 +10,22 @@ const MANAGED_JSON = {
     collection: () => String(process.env.MOLE_LINKED_WALLETS_COLLECTION || 'mole_linked_wallets').trim(),
     fallback: () => ({}),
   },
+  // HODL Rewards (v4). Both are bare maps on purpose — every managed file here
+  // uses that shape, and isMeaningful() counts top-level keys, so a wrapper like
+  // { version, epochs: {} } would look like content while holding none. That is
+  // exactly the bug that emptied the faucet ban list on 2026-08-15.
+  //
+  // hodl_epochs.json    { [epochId]: epoch }
+  // hodl_snapshots.json { "<epochId>:<week>": snapshot }  — one per Tuesday,
+  //                     append-only, never rewritten once paid.
+  'hodl_epochs.json': {
+    collection: () => String(process.env.MOLE_HODL_EPOCHS_COLLECTION || 'mole_hodl_epochs').trim(),
+    fallback: () => ({}),
+  },
+  'hodl_snapshots.json': {
+    collection: () => String(process.env.MOLE_HODL_SNAPSHOTS_COLLECTION || 'mole_hodl_snapshots').trim(),
+    fallback: () => ({}),
+  },
   'oauth_tokens.json': {
     collection: () => String(process.env.MOLE_OAUTH_TOKENS_COLLECTION || 'mole_oauth_tokens').trim(),
     fallback: () => ({}),
