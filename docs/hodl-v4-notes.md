@@ -6,7 +6,7 @@ assumed, or noticed-but-not-fixed lands here rather than in someone's memory.
 
 Stage status: **A done** (epoch engine) · **B done** (preview, gap 1 closed) ·
 **C done** — the send exists, dry-run by default, and the version is now
-**4.0.0**. **D done** (`/hodl/` page). E–G pending.
+**4.0.0**. **D done** (`/hodl/` page) · **E done** (PoV + quiz cadence mechanism). F–G pending.
 
 ---
 
@@ -107,7 +107,7 @@ because an admin reading a snapshot months later has only the reason string.
 | C1 | ~~epoch storage + batch planner~~ **done** | stable transfer ids, resumable chunks, immutable paid records |
 | C2 | ~~the send + v4.0.0~~ **done** | `npm run hodl:pay` (dry run) / `-- --apply`; reconcile runs before any send |
 | D | ~~`/hodl/` page + Mole Link entry~~ **done** | nav needs **FIVE** edits, not four — see below |
-| E | PoV signal + quiz to a 3-month epoch | fold into the existing `verification` weight; do NOT add a fifth weight |
+| E | ~~PoV signal + quiz cadence~~ **done** | folded into the STREAK, not verification — see below. Cadence switch is armed but deliberately not fired |
 | F | Governance chooses epoch 2 within `LIMITS` | |
 | G | Faucet + games streaks | **must also update `/proof-of-value/`**, which currently states the faucet is flat for everyone |
 
@@ -122,9 +122,11 @@ because an admin reading a snapshot months later has only the reason string.
    share tidy boundaries?
 4. What happens to a participant who qualifies for weeks 1–5, lapses, then
    re-verifies at week 9? Consecutive-week credit resets, or resumes?
-5. **The quiz is currently on a 7-day cycle.** Moving it to 3 months (spec §9) is
-   a visible change for players mid-season. Cut over at the next cycle close, or
-   let the current one finish first?
+5. ~~**The quiz cadence cutover.**~~ ANSWERED by the code: `switchCycleCadence()`
+   CLOSES the current cycle, and closing settles payouts. So it must run just
+   AFTER a cycle ends naturally, never during one. `npm run quiz:cadence`
+   refuses `--apply` while a cycle is live. **W3 ends 2026-08-16 ~21:58 UTC —
+   run it any time after that.**
 
 
 ---
@@ -237,3 +239,43 @@ Copy discipline on the page: no staking, yield, APY, interest or return
 language anywhere; "not staking" is said explicitly and early; the estimated
 share is labelled as an estimate with the reason it can move; and it states
 plainly that holding more does not pay more.
+
+
+---
+
+## Stage E — and where the plan was wrong about PoV
+
+The plan said fold HODL consistency into the existing `verification` weight.
+**That would have done nothing.** `verificationSubScore()` already returns 100
+for a verified wallet, and every HODL participant is verified by definition —
+there is no headroom in that bucket at all.
+
+A fifth `POV_WEIGHTS` entry was the other option and is worse: it dilutes quiz,
+faucet, games and verification from 0.25 to 0.20 each, silently changing
+everyone's existing score to make room for a new program.
+
+It belongs in the **streak multiplier**, and the code said so before I did:
+
+> *"currentStreak is only tracked by the quiz system today — no other system
+> records a consecutive-participation streak yet. Using it as the sole source
+> is a deliberate v1 scope choice, not an oversight."*
+
+HODL consecutive qualified weeks is the second such signal. It now shares the
+**same capped +10%** as the quiz streak rather than adding a second bonus, so
+the ceiling does not move and nobody's score inflates because v4 shipped. A week
+is worth 20 answers' credit — weeks are scarce where answers are plentiful — so
+a full quarter of unbroken qualification reaches the same cap a committed quiz
+player does.
+
+Tests enforce the two things that matter: a non-participant's score is
+**unchanged**, and balance is not an input (a 1,000-holder and a 50,000,000-holder
+with the same weeks score identically).
+
+### The quiz cadence is armed, not fired
+
+`npm run quiz:cadence` (dry run) · `-- --apply` after a cycle closes.
+
+It refuses `--apply` while a cycle is live, because `switchCycleCadence()` closes
+the current cycle and closing SETTLES PAYOUTS. Running it mid-cycle truncates
+everyone's window and settles their points early. New prefix `E`, since `C`
+(quarterly) and `W` (weekly) are both used and the function rejects a reused one.

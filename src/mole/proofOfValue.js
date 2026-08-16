@@ -140,14 +140,40 @@ export function verificationSubScore(status) {
   return 0;
 }
 
-// currentStreak is only tracked by the quiz system today (see
-// src/quiz/platform-stats.js) — no other system records a consecutive-
-// participation streak yet. Using it as the sole source for the overall
-// multiplier is a deliberate v1 scope choice, not an oversight: it's the
-// only genuine streak signal that exists anywhere in the platform.
-export function computeStreakMultiplier(quizCurrentStreak) {
-  const streak = Math.max(0, Number(quizCurrentStreak) || 0);
-  const bonus = Math.min(STREAK_MAX_BONUS, streak * STREAK_PER_POINT);
+// v4: a SECOND genuine streak signal now exists. The note below used to say the
+// quiz was the only system recording consecutive participation — HODL Rewards
+// records consecutive qualified weeks, which is the same idea measured weekly
+// rather than per answer.
+//
+// It is folded in HERE rather than as a fifth POV_WEIGHTS entry, and the choice
+// matters. A fifth weight would silently dilute quiz, faucet, games and
+// verification from 0.25 to 0.20 each — changing everyone's existing score to
+// make room for a new program. And it could not go in the `verification` bucket
+// either, which was the original plan: verificationSubScore() already returns
+// 100 for a verified wallet, and every HODL participant is verified by
+// definition, so there is no headroom there at all.
+//
+// A streak multiplier is where it actually belongs. It shares the SAME capped
+// +10% as the quiz streak rather than adding a second bonus on top, so the
+// ceiling on the whole score does not move and nobody's number inflates because
+// a new program shipped.
+//
+// WEEKS QUALIFIED, NEVER BALANCE. A wallet holding ten million and a wallet
+// holding the minimum earn this at exactly the same rate. Proof of Value, not
+// Proof of Wealth — the same rule the payout split obeys.
+const HODL_WEEK_CREDIT = 20;
+
+export function computeStreakMultiplier(quizCurrentStreak, hodlConsecutiveWeeks = 0) {
+  const quizStreak = Math.max(0, Number(quizCurrentStreak) || 0);
+  const hodlWeeks = Math.max(0, Number(hodlConsecutiveWeeks) || 0);
+
+  // Weeks are scarce where answers are plentiful: a quiz streak accrues several
+  // times a day, a HODL week once every seven. Each week is therefore worth 20
+  // answers' worth of credit, so a full quarter of unbroken qualification
+  // reaches the same cap a committed quiz player does — and neither can exceed
+  // it, because they share one.
+  const credit = quizStreak + hodlWeeks * HODL_WEEK_CREDIT;
+  const bonus = Math.min(STREAK_MAX_BONUS, credit * STREAK_PER_POINT);
   return 1 + bonus;
 }
 
@@ -156,7 +182,7 @@ export function computeStreakMultiplier(quizCurrentStreak) {
  * full score breakdown. No I/O in here, so it's directly unit-testable
  * without touching quiz/faucet/games/verification storage.
  */
-export function combineProofOfValue({ quiz, faucet, games, verification }) {
+export function combineProofOfValue({ quiz, faucet, games, verification, hodl }) {
   const quizSubScore = povScale(quiz?.lifetimePoints, CAPS.quizLifetimePoints);
   const faucetSubScore = povScale(faucet?.confirmedClaims, CAPS.faucetConfirmedClaims);
   const gamesSubScore = povScale(games?.totalClaims, CAPS.gameClaims);
@@ -168,7 +194,7 @@ export function combineProofOfValue({ quiz, faucet, games, verification }) {
     gamesSubScore * POV_WEIGHTS.games +
     verificationSub * POV_WEIGHTS.verification;
 
-  const streakMultiplier = computeStreakMultiplier(quiz?.currentStreak);
+  const streakMultiplier = computeStreakMultiplier(quiz?.currentStreak, hodl?.consecutiveWeeks);
   const score = Math.round(Math.min(100, baseScore * streakMultiplier));
 
   return {
@@ -176,13 +202,19 @@ export function combineProofOfValue({ quiz, faucet, games, verification }) {
     tier: tierForScore(score),
     baseScore: Number(baseScore.toFixed(2)),
     streakMultiplier: Number(streakMultiplier.toFixed(3)),
-    streakSource: "quiz_current_streak",
+    streakSource: hodl?.consecutiveWeeks > 0 ? "quiz_streak+hodl_weeks" : "quiz_current_streak",
     weights: POV_WEIGHTS,
     breakdown: {
       quiz: { subScore: Number(quizSubScore.toFixed(2)), ...quiz },
       faucet: { subScore: Number(faucetSubScore.toFixed(2)), ...faucet },
       games: { subScore: Number(gamesSubScore.toFixed(2)), ...games },
       verification: { subScore: verificationSub, ...verification },
+      // Reported for transparency, with no sub-score of its own — HODL moves
+      // the streak multiplier, not one of the four weighted buckets.
+      hodl: {
+        consecutiveWeeks: Number(hodl?.consecutiveWeeks || 0),
+        qualifiedWeeks: Number(hodl?.qualifiedWeeks || 0),
+      },
     },
   };
 }

@@ -304,3 +304,82 @@ describe('proofOfValue: the public page cannot drift from the engine', () => {
     }
   });
 });
+
+// ── HODL consistency as a streak signal (v4) ─────────────────────────────────
+//
+// The spec asked that qualifying for HODL feed Proof of Value, with an explicit
+// warning: DO NOT make wallet balance the score. These tests exist to enforce
+// that, and to enforce that adding a new program did not quietly change what
+// everyone else's score already was.
+describe("HODL Rewards feed the streak, not a new weight", () => {
+  const base = () => ({
+    quiz: { lifetimePoints: 500, currentStreak: 0 },
+    faucet: { confirmedClaims: 10 },
+    games: { totalClaims: 5 },
+    verification: { verified: true },
+  });
+
+  test("the four existing weights are untouched", () => {
+    // A fifth weight would have diluted quiz/faucet/games/verification from
+    // 0.25 to 0.20 each — changing everyone's existing score to make room for a
+    // new program.
+    const out = combineProofOfValue(base());
+    assert.deepEqual(out.weights, { quiz: 0.25, faucet: 0.25, games: 0.25, verification: 0.25 });
+  });
+
+  test("a user with no HODL history scores exactly what they always did", () => {
+    const before = combineProofOfValue(base());
+    const withEmpty = combineProofOfValue({ ...base(), hodl: { consecutiveWeeks: 0, qualifiedWeeks: 0 } });
+    assert.equal(before.score, withEmpty.score, "shipping HODL changed a non-participant's score");
+    assert.equal(before.streakMultiplier, 1);
+  });
+
+  test("consecutive qualified weeks raise the multiplier", () => {
+    const none = combineProofOfValue({ ...base(), hodl: { consecutiveWeeks: 0 } });
+    const some = combineProofOfValue({ ...base(), hodl: { consecutiveWeeks: 4 } });
+    assert.ok(some.streakMultiplier > none.streakMultiplier);
+  });
+
+  test("BALANCE IS NOT AN INPUT — only weeks are", () => {
+    // The spec's explicit warning. If a balance ever reaches this function,
+    // Proof of Value has become Proof of Wealth.
+    const poor = combineProofOfValue({ ...base(), hodl: { consecutiveWeeks: 6, balance: 1_000 } });
+    const rich = combineProofOfValue({ ...base(), hodl: { consecutiveWeeks: 6, balance: 50_000_000 } });
+    assert.equal(poor.score, rich.score, "a bigger balance produced a bigger Proof of Value score");
+  });
+
+  test("quiz and HODL share ONE cap and cannot stack past it", () => {
+    // Two streak signals must not become two bonuses. The ceiling on the whole
+    // score does not move because a new program exists.
+    const quizMax = combineProofOfValue({ ...base(), quiz: { lifetimePoints: 500, currentStreak: 100 } });
+    const both = combineProofOfValue({
+      ...base(), quiz: { lifetimePoints: 500, currentStreak: 100 }, hodl: { consecutiveWeeks: 52 },
+    });
+    assert.equal(both.streakMultiplier, quizMax.streakMultiplier, "the two streaks stacked");
+    assert.ok(both.streakMultiplier <= 1.1, `multiplier ${both.streakMultiplier} exceeded the +10% cap`);
+  });
+
+  test("a full quarter of qualification reaches the cap, and no further", () => {
+    const quarter = combineProofOfValue({ ...base(), hodl: { consecutiveWeeks: 13 } });
+    const forever = combineProofOfValue({ ...base(), hodl: { consecutiveWeeks: 500 } });
+    assert.equal(quarter.streakMultiplier, 1.1);
+    assert.equal(forever.streakMultiplier, 1.1, "unbounded weeks produced an unbounded bonus");
+  });
+
+  test("the score is still capped at 100 overall", () => {
+    const out = combineProofOfValue({
+      quiz: { lifetimePoints: 1e9, currentStreak: 1e6 },
+      faucet: { confirmedClaims: 1e6 }, games: { totalClaims: 1e6 },
+      verification: { verified: true }, hodl: { consecutiveWeeks: 1e6 },
+    });
+    assert.ok(out.score <= 100);
+  });
+
+  test("HODL is reported in the breakdown without a weighted sub-score", () => {
+    const out = combineProofOfValue({ ...base(), hodl: { consecutiveWeeks: 3, qualifiedWeeks: 5 } });
+    assert.equal(out.breakdown.hodl.consecutiveWeeks, 3);
+    assert.equal(out.breakdown.hodl.qualifiedWeeks, 5);
+    assert.ok(!("subScore" in out.breakdown.hodl), "HODL must not become a weighted bucket");
+    assert.match(out.streakSource, /hodl/);
+  });
+});
