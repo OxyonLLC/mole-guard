@@ -70,15 +70,32 @@
     @media (max-width: 900px) { .directionGrid { grid-template-columns: repeat(2, minmax(0,1fr)); } }
     @media (max-width: 600px) { .directionGrid { grid-template-columns: 1fr; } }
     .directionCard {
-      display: flex; flex-direction: column; gap: 8px;
+      display: flex; flex-direction: column; gap: 10px;
       padding: 18px; border-radius: 18px;
       border: 1px solid rgba(255,255,255,.10);
       background: rgba(255,255,255,.04);
       text-decoration: none; color: inherit;
     }
-    .directionCard:hover { background: rgba(255,255,255,.07); text-decoration: none; }
+    .directionCard:hover { background: rgba(255,255,255,.07); text-decoration: none; border-color: rgba(214,168,102,.38); }
     .directionCard h3 { font-size: 17px; margin: 0; }
     .directionCard p { margin: 0; color: rgba(246,239,232,.78); font-size: 14px; }
+    .directionCard .head { display: flex; align-items: center; gap: 12px; }
+
+    /* Each card carries the SAME concept art nav.js already shows for that
+       destination, so the tile a visitor clicks here matches the icon they
+       then see in the header. Eight of the nine have art; /who-we-are/ has
+       only a glyph in nav.js (no icon was ever drawn for it), so .art is
+       sized and framed to hold either an <img> or a character without the
+       row jumping. Do not substitute another page's art to fill that gap —
+       partners.png is the Partners icon and would misname the destination. */
+    .directionCard .art {
+      flex: none; width: 54px; height: 54px; border-radius: 14px;
+      display: grid; place-items: center; overflow: hidden;
+      background: rgba(214,168,102,.10);
+      border: 1px solid rgba(214,168,102,.22);
+      font-size: 25px; line-height: 1;
+    }
+    .directionCard .art img { width: 100%; height: 100%; object-fit: cover; display: block; }
 
     .trustStrip { display: flex; flex-wrap: wrap; gap: 10px; }
     .trustStrip a.wlChip:hover { background: rgba(214,168,102,.16); text-decoration: none; }
@@ -95,10 +112,40 @@
     }
     .buyRowLabel { font-size: 11px; text-transform: uppercase; letter-spacing: .06em; color: rgba(246,239,232,.72); margin: 16px 0 8px; }
 
-    /* Live snapshot stats */
-    .statSnapshot { display: grid; grid-template-columns: repeat(auto-fit, minmax(110px, 1fr)); gap: 16px 14px; margin-top: 8px; }
-    .statSnapshot .n { font-size: 21px; font-weight: 950; color: #f6efe8; line-height: 1.1; }
-    .statSnapshot .l { font-size: 11px; text-transform: uppercase; letter-spacing: .05em; color: rgba(246,239,232,.72); margin-top: 4px; }
+    /* Live snapshot stats. Promoted out of the buy box (2026-08-16) to sit
+       directly under the hero: these six are the only genuinely live figures
+       above the fold, and inside the buy card they read as fine print about a
+       purchase rather than as evidence the ecosystem is actually running. */
+    .landStats {
+      display: grid; grid-template-columns: repeat(auto-fit, minmax(126px, 1fr));
+      gap: 18px 14px; margin: 0 0 10px; padding: 20px 22px;
+      border-radius: 20px; border: 1px solid #4e3624;
+      background: linear-gradient(180deg, rgba(214,168,102,.08), rgba(19,12,9,.55));
+    }
+    .landStats .n {
+      font-size: clamp(21px, 3vw, 29px); font-weight: 950; color: #f6efe8;
+      line-height: 1.05; font-variant-numeric: tabular-nums;
+    }
+    .landStats .l { font-size: 11px; text-transform: uppercase; letter-spacing: .05em; color: rgba(246,239,232,.72); margin-top: 5px; }
+    /* Each value arrives from its own fetch, so fade them in individually as
+       they resolve — the row settles instead of snapping. wlFadeUp and the
+       reduced-motion guard both come from premium.css (.wlIn uses the same
+       pair); this deliberately does NOT use .wlIn itself, which would replay
+       the animation on a repaint. */
+    @media (prefers-reduced-motion: no-preference) {
+      .landStats .n.isLive { animation: wlFadeUp .45s ease both; }
+    }
+    .statsNote { font-size: 12px; margin: 0 0 26px; opacity: .78; }
+
+    /* The one paragraph that explains the project was the lowest-contrast
+       text on the page (.muted at 85%). It leads now. */
+    .lead { font-size: 17px; color: #f6efe8; margin: 0 0 14px; }
+    /* 290px floor keeps this at three columns on the 1120px shell — at four,
+       every entry wrapped onto a second line and the list read as a block of
+       text again, which is the thing it exists to stop being. */
+    .surfaceList { list-style: none; margin: 0 0 14px; padding: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(290px, 1fr)); gap: 9px 20px; }
+    .surfaceList li { color: rgba(246,239,232,.86); font-size: 14px; }
+    .surfaceList b { color: #e7c18f; font-weight: 800; }
 
     footer { margin-top: 40px; font-size: 12px; opacity: 0.75; text-align: center; }
   </style>
@@ -141,6 +188,17 @@
     <img src="/images/Landing-Page.png" alt="A WinLEW mole character welcoming visitors into the ecosystem, with Quiz, Faucet, Arcade, Governance, and Transparency areas visible behind them" loading="eager" width="1254" height="1254" />
   </section>
 
+  <!-- LIVE SNAPSHOT -->
+  <section class="landStats" aria-label="Live WinLEW figures">
+    <div><div class="n" id="statPrice">—</div><div class="l">Price</div></div>
+    <div><div class="n" id="statMcap">—</div><div class="l">Market Cap</div></div>
+    <div><div class="n" id="statVol">—</div><div class="l">24h Volume</div></div>
+    <div><div class="n" id="statLiq">—</div><div class="l">Liquidity</div></div>
+    <div><div class="n" id="statBurn">—</div><div class="l">Burn Progress</div></div>
+    <div><div class="n" id="statSupply">—</div><div class="l">Circulating Supply</div></div>
+  </section>
+  <p class="muted statsNote">Live figures sourced from DexScreener/GeckoTerminal (whichever responds) plus this site's own <a href="/burn/">Burn</a>/<a href="/transparency/">Transparency</a> data — refresh the page for the latest. Not financial advice.</p>
+
   <!-- CONTRACT ADDRESS & BUY -->
   <div class="box wlGlow wlIn" id="buy">
     <h2>Official Contract Address &amp; How to Buy</h2>
@@ -173,62 +231,78 @@
       <a class="wlChip" href="https://dex.coinmarketcap.com/token/solana/DnrcdQVH7fdbmm4EyD7LjT9mNNozF5HuWMeKcpvjpump/" target="_blank" rel="noreferrer noopener">📊 CoinMarketCap</a>
     </div>
 
-    <div class="statSnapshot">
-      <div><div class="n" id="statPrice">—</div><div class="l">Price</div></div>
-      <div><div class="n" id="statMcap">—</div><div class="l">Market Cap</div></div>
-      <div><div class="n" id="statVol">—</div><div class="l">24h Volume</div></div>
-      <div><div class="n" id="statLiq">—</div><div class="l">Liquidity</div></div>
-      <div><div class="n" id="statBurn">—</div><div class="l">Burn Progress</div></div>
-      <div><div class="n" id="statSupply">—</div><div class="l">Circulating Supply</div></div>
-    </div>
-    <p class="muted" style="font-size:12px;margin-top:10px;">Live figures sourced from DexScreener/GeckoTerminal (whichever responds) plus this site's own <a href="/burn/">Burn</a>/<a href="/transparency/">Transparency</a> data — refresh the page for the latest. Not financial advice.</p>
   </div>
 
   <!-- PLAIN-LANGUAGE EXPLANATION -->
   <div class="box wlGlow wlIn">
     <h2>What is WinLEW?</h2>
-    <p class="muted">WinLEW is a token AND a participation platform built around one idea: showing up and contributing should count for something visible. That takes the shape of a quiz that pays out in WinLEW, a faucet with daily claims, a small arcade of browser games, a wallet-verification flow that unlocks the rest, on-chain transparency records anyone can check, and a governance system the community actually votes in.</p>
+    <p class="lead">WinLEW is a token <em>and</em> a participation platform, built around one idea: showing up and contributing should count for something visible.</p>
+    <!-- Same six surfaces the original run-on sentence listed, unchanged in
+         substance — only broken out so they can be scanned. Do not let this
+         list grow past what actually exists; it reads as a feature promise. -->
+    <ul class="surfaceList">
+      <li><b>Quiz</b> — pays out in WinLEW each cycle</li>
+      <li><b>Faucet</b> — daily claims</li>
+      <li><b>Arcade</b> — a small set of browser games</li>
+      <li><b>Wallet verification</b> — unlocks the rest</li>
+      <li><b>Transparency records</b> — checkable on-chain</li>
+      <li><b>Governance</b> — the community actually votes</li>
+    </ul>
     <p class="muted">We exist because participation should be provable, not just claimed — that's why almost everything on this site links to something you can independently verify on-chain rather than take our word for.</p>
+    <!-- Counts come from /api/modules/status (the same registry /modules/ and
+         /roadmap/ render) rather than being typed in here. A hardcoded count
+         is the RELEASE_VERSION bug again: correct on the day it ships, wrong
+         and unnoticed a month later. The row stays hidden if the fetch fails
+         — no number beats a stale one. -->
+    <p class="muted" id="moduleCountLine" hidden>
+      <b id="statModulesLive">—</b> of <b id="statModulesTotal">—</b> registered modules are live today — <a href="/modules/">see the registry</a> or the <a href="/roadmap/">roadmap</a>.
+    </p>
     <p class="muted"><strong>Proof of Value</strong> is the score that ties it together — a running record of real participation (quiz answers, faucet claims, games played, wallet verified), not wallet size. It is not an investment metric and does not imply future value.</p>
   </div>
 
   <!-- PICK A DIRECTION -->
   <h2 style="margin-top:36px;">Pick a direction</h2>
   <div class="directionGrid">
-    <a class="directionCard" href="/faucet/">
-      <h3>💧 Earn &amp; participate</h3>
+    <a class="directionCard wlLift" href="/faucet/">
+      <div class="head"><span class="art"><img src="/images/page-icons/faucet.png" alt="" loading="lazy" width="54" height="54" /></span><h3>Earn &amp; participate</h3></div>
       <p>Claim the daily faucet and see what else is active right now.</p>
     </a>
-    <a class="directionCard" href="/quiz/">
-      <h3>🧠 Learn &amp; test knowledge</h3>
+    <a class="directionCard wlLift" href="/quiz/">
+      <div class="head"><span class="art"><img src="/images/page-icons/quiz.png" alt="" loading="lazy" width="54" height="54" /></span><h3>Learn &amp; test knowledge</h3></div>
       <p>Answer quiz questions in Discord or here — points pay out in WinLEW each cycle.</p>
     </a>
-    <a class="directionCard" href="/mole-hub/">
-      <h3>🕹️ Play</h3>
+    <a class="directionCard wlLift" href="/mole-hub/">
+      <div class="head"><span class="art"><img src="/images/page-icons/mole-hub.png" alt="" loading="lazy" width="54" height="54" /></span><h3>Play</h3></div>
       <p>Five browser games in the Mole Hub arcade — no download, no wallet required to try them.</p>
     </a>
-    <a class="directionCard" href="/verify/">
-      <h3>🪪 Verify your wallet</h3>
+    <a class="directionCard wlLift" href="/verify/">
+      <div class="head"><span class="art"><img src="/images/page-icons/verify.png" alt="" loading="lazy" width="54" height="54" /></span><h3>Verify your wallet</h3></div>
       <p>Link your wallet to Discord to unlock roles and the rest of the ecosystem.</p>
     </a>
-    <a class="directionCard" href="/verify/profile.html">
-      <h3>📊 Track your progress</h3>
+    <a class="directionCard wlLift" href="/verify/profile.html">
+      <div class="head"><span class="art"><img src="/images/page-icons/dashboard.png" alt="" loading="lazy" width="54" height="54" /></span><h3>Track your progress</h3></div>
       <p>Your dashboard — Proof of Value, holdings, milestones, and activity in one place.</p>
     </a>
-    <a class="directionCard" href="/transparency/">
-      <h3>🔎 Verify &amp; inspect proof</h3>
+    <a class="directionCard wlLift" href="/transparency/">
+      <div class="head"><span class="art"><img src="/images/page-icons/transparency.png" alt="" loading="lazy" width="54" height="54" /></span><h3>Verify &amp; inspect proof</h3></div>
       <p>Every reserve wallet, lock, and burn — read live from Solana, not self-reported.</p>
     </a>
-    <a class="directionCard" href="/governance/">
-      <h3>🗳️ Join governance</h3>
+    <a class="directionCard wlLift" href="/governance/">
+      <div class="head"><span class="art"><img src="/images/page-icons/governance.png" alt="" loading="lazy" width="54" height="54" /></span><h3>Join governance</h3></div>
       <p>Vote on proposals, or submit your own idea for the ecosystem.</p>
     </a>
-    <a class="directionCard" href="/who-we-are/">
-      <h3>📖 Who we are</h3>
+    <a class="directionCard wlLift" href="/who-we-are/">
+      <!-- Glyph, not art: no who-we-are icon was ever drawn. See the .art
+           comment above. Deliberately NOT nav.js's 🧑‍🤝‍🧑 for this page — that
+           is a three-codepoint ZWJ sequence, and any platform missing the
+           composed form falls back to tofu, which at this tile size is a
+           56px empty box. This single-codepoint glyph is the one the card
+           already used and renders everywhere. -->
+      <div class="head"><span class="art" aria-hidden="true">📖</span><h3>Who we are</h3></div>
       <p>A real project, run in the open — the people and the history behind it.</p>
     </a>
-    <a class="directionCard" href="/winlew-forge/">
-      <h3>🛠️ Build &amp; explore</h3>
+    <a class="directionCard wlLift" href="/winlew-forge/">
+      <div class="head"><span class="art"><img src="/images/page-icons/winlew-forge.png" alt="" loading="lazy" width="54" height="54" /></span><h3>Build &amp; explore</h3></div>
       <p>Modules, the roadmap, and the tools behind WinLEW — for the curious and the builders.</p>
     </a>
   </div>
@@ -283,7 +357,13 @@
   });
 
   (async function loadLiveStats() {
-    const set = (id, text) => { const el = document.getElementById(id); if (el && text != null) el.textContent = text; };
+    // isLive drives the per-value fade (see .landStats .n.isLive). It is added
+    // only when a real value lands, so a stat whose fetch failed keeps its "—"
+    // and stays visually inert rather than animating in as if it had data.
+    const set = (id, text) => {
+      const el = document.getElementById(id);
+      if (el && text != null) { el.textContent = text; el.classList.add('isLive'); }
+    };
     const fmtUsd = (n) => Number.isFinite(n) ? `$${n.toLocaleString('en-US', { maximumFractionDigits: n < 1 ? 6 : 2 })}` : null;
     const fmtCompact = (n) => Number.isFinite(n) ? Number(n).toLocaleString('en-US', { maximumFractionDigits: 0 }) : null;
 
@@ -364,6 +444,36 @@
       }
     } catch (err) {
       console.warn('[landing] transparency status fetch failed', err);
+    }
+
+    // Module counts, from the same registry /modules/ and /roadmap/ render.
+    //
+    // Derived from data.modules with the SAME visibility filter modules/js/app.js
+    // applies (publicVisibility !== false, status !== 'internal'), NOT from the
+    // payload's countsByStatus. countsByStatus tallies the whole registry, so
+    // using it would print a denominator larger than the list a visitor sees
+    // after clicking through — the two pages would contradict each other on a
+    // number, by construction. If app.js's filter ever changes, change it here
+    // too; they are one claim rendered twice.
+    //
+    // Only LIVE counts as live: beta, partial and planned are deliberately not
+    // rolled in to make the figure look bigger. The line stays hidden unless
+    // both figures resolve — no number beats a wrong one.
+    try {
+      const res = await fetch(api('/api/modules/status'));
+      const data = await res.json();
+      const all = data?.ok && Array.isArray(data.modules) ? data.modules : null;
+      if (all) {
+        const visible = all.filter((m) => m.publicVisibility !== false && m.status !== 'internal');
+        const live = visible.filter((m) => m.status === 'live').length;
+        if (live > 0 && visible.length > 0) {
+          document.getElementById('statModulesLive').textContent = String(live);
+          document.getElementById('statModulesTotal').textContent = String(visible.length);
+          document.getElementById('moduleCountLine').hidden = false;
+        }
+      }
+    } catch (err) {
+      console.warn('[landing] modules status fetch failed', err);
     }
   })();
 </script>
