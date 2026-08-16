@@ -224,9 +224,32 @@ function writeManagedQuizJson(name, value) {
   if (spec) queuePersist(name, payload);
 }
 
+/**
+ * Await every queued Mongo persist. Call this before process.exit().
+ *
+ * writeManagedQuizJson() writes local disk synchronously and pushes to Mongo on
+ * a background chain. Exiting straight after a write kills that chain, so the
+ * write reaches local disk and never reaches Mongo.
+ *
+ * This layer is less exposed than the faucet and mole ones — readManagedQuizJson
+ * reads LOCAL, and bootstrapFile() lets a meaningful local value win — so a
+ * dropped persist does not corrupt the running machine. What it does is leave
+ * Mongo silently behind, and Mongo is the copy that becomes truth if the local
+ * db.json is ever lost or another machine boots with an empty one. A quiz
+ * cycle-close settles payouts; that is not a write to lose from the backup.
+ *
+ * Found 2026-08-16 while sweeping for the hodl:pay variant of this bug, where
+ * the same pattern was actively destructive because that layer refreshes FROM
+ * Mongo on every run.
+ */
+async function flushManagedQuizWrites() {
+  await Promise.allSettled([...persistChains.values()]);
+}
+
 module.exports = {
   ensureQuizDataDir,
   initQuizStorage,
   readManagedQuizJson,
   writeManagedQuizJson,
+  flushManagedQuizWrites,
 };

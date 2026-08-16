@@ -24,7 +24,7 @@ import { fetchSolScanPrice, POOL_ID as SOLSCAN_POOL_ID } from './solscan.js';
 import { fetchBestPrice } from './priceTracker.js';
 import { Connection, PublicKey, Keypair, Transaction } from '@solana/web3.js';
 import { buildHelpOverview, buildCommandsCatalog, buildModHelp, buildNavigationMessage, buildWebsiteLinks } from '../shared/command-inventory.js';
-import { initFaucetStorage, loadManagedJson, writeManagedJson } from './storage.js';
+import { initFaucetStorage, loadManagedJson, writeManagedJson, flushManagedWrites } from './storage.js';
 import { claimFaucet } from './service.js';
 import { getStatusForUser, getStatusForWallet, migrateLegacyV2IfNeeded, listClaimsSince } from './claimStore.js';
 import { formatAmountWithCommas as fmtAmt } from './amount.js';
@@ -225,6 +225,13 @@ async function shutdown(signal) {
   shuttingDown = true;
   console.log(`${signal} received — closing Discord session before exit.`);
   await client.destroy().catch(() => {});
+  // A managed write reaches local disk synchronously but pushes to Mongo on a
+  // background chain, and refreshManagedJson() writes Mongo's payload back OVER
+  // the local file within 30s of the next boot. So a claim recorded moments
+  // before a `pm2 restart` can be erased by its own restart, and the cooldown
+  // goes with it. client.destroy() usually gives the chain enough time; usually
+  // is not a guarantee, and a slow Mongo widens the window.
+  await flushManagedWrites().catch(() => {});
   process.exit(0);
 }
 process.on('SIGTERM', () => shutdown('SIGTERM'));

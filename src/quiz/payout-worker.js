@@ -13,7 +13,7 @@ const {
 const db = require('./db');
 const { getLinkedWallet } = require('./wallets');
 const { resolvePayoutConfig, payoutModeLabel } = require('./payout-config');
-const { initQuizStorage } = require('./storage');
+const { initQuizStorage, flushManagedQuizWrites } = require('./storage');
 const { confirmSignatureByPolling } = require('../shared/solanaConfirm.cjs');
 const { sweepReviewQueue } = require('./reviewQueue');
 
@@ -682,14 +682,23 @@ function start() {
   }, Math.max(5_000, config.scanMs));
 }
 
-process.on('SIGINT', () => {
+// pm2 restarts this worker routinely. A payout intent is written the moment a
+// signature exists and before it is confirmed — the whole idempotency scheme
+// rests on that record surviving. It reaches local disk synchronously, but the
+// Mongo push is queued, and exiting on the signal drops it. Local disk still
+// carries it here (this layer reads local), so the running machine stays
+// correct; what suffers is the backup, which is the copy that becomes truth
+// after a disk loss or on a machine that boots empty.
+let stopping = false;
+async function shutdown() {
+  if (stopping) return;
+  stopping = true;
   if (timer) clearInterval(timer);
+  await flushManagedQuizWrites().catch(() => {});
   process.exit(0);
-});
-process.on('SIGTERM', () => {
-  if (timer) clearInterval(timer);
-  process.exit(0);
-});
+}
+process.on('SIGINT', shutdown);
+process.on('SIGTERM', shutdown);
 
 initQuizStorage()
   .catch((error) => {

@@ -31,6 +31,7 @@ process.chdir(path.join(ROOT, "src"));
 
 const require_ = createRequire(import.meta.url);
 const db = require_("../quiz/db.js");
+const { flushManagedQuizWrites } = require_("../quiz/storage.js");
 
 const args = process.argv.slice(2);
 const apply = args.includes("--apply");
@@ -98,10 +99,16 @@ function main() {
   console.log(`  ✅ switched. New cycle ${next.id}, ${LENGTH_DAYS} days, ending ${new Date(next.endMs).toISOString().slice(0, 10)}.`);
 }
 
+// switchCycleCadence() closes a cycle, and closing settles payouts. Exiting
+// without flushing would leave that write on local disk only, so Mongo — the
+// copy that becomes truth if the local db is ever lost — would still describe
+// the old cycle as open.
 try {
   main();
+  await flushManagedQuizWrites();
   process.exit(process.exitCode || 0);
 } catch (error) {
   console.error("quiz:cadence failed:", error?.message || error);
+  await flushManagedQuizWrites().catch(() => {});
   process.exit(2);
 }
