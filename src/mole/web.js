@@ -36,7 +36,8 @@ import {
   verifyProfileEditGrant,
 } from "./walletLink.js";
 import { getSplBalance, computeLewcrewFlags, getOwnerTokenSnapshot, getTokenAccountSnapshot, getProgramAccountSnapshot, getMintSnapshot, resolveWalletSnsName } from "./solana.js";
-import { syncGuildRolesForUser } from "./guildRoles.js";
+import { syncGuildRolesForUser, fetchGuildMemberFacts } from "./guildRoles.js";
+import { evaluateIdentityAge, explainIdentityRefusal, identityGateConfig } from "./identityAge.js";
 import { recordRewardClaim, listRewardClaims, getRewardSummary, getRecentClaimStats, reassignClaims, getGameLeaderboard, getGamePopularity } from "./rewardHistory.js";
 import {
   CONTRIBUTION_CAUSES,
@@ -1031,6 +1032,54 @@ function simpleRateLimit({ windowMs = 15_000, max = 30 } = {}) {
     }
 
     next();
+  };
+}
+
+/**
+ * Per-client budget for CREATING NEW wallet profiles, separate from the
+ * sign-in rate limit above.
+ *
+ * The two need different budgets because they are different acts. Signing in
+ * repeatedly is normal — a real person refreshes, reconnects, switches tabs —
+ * so /api/hub/wallet-login stays generous at 20 per 15s. Creating a profile
+ * that has never existed before is not normal in volume: on 2026-08-16 one
+ * operator created TEN first-time profiles inside a single minute and never
+ * came close to the sign-in limit, because 10 requests in 60s is nowhere near
+ * 20 requests in 15s. A limit that generous cannot see a burst that obvious.
+ *
+ * Keyed on the same resolveClientKey() the rate limiter uses, so it inherits
+ * the trust-proxy handling rather than reading a spoofable header.
+ *
+ * NOT a substitute for the identity gate — an attacker with 19 IPs walks
+ * straight through this. It exists to make the cheap, single-host version of
+ * the attack visible and slow, and to put a flag in the log at the moment it
+ * happens rather than hours later in a Discord scrollback.
+ */
+const NEW_PROFILE_WINDOW_MS = Math.max(60_000, Number(process.env.NEW_PROFILE_WINDOW_MS) || 10 * 60_000);
+const NEW_PROFILE_MAX_PER_CLIENT = Math.max(1, Number(process.env.NEW_PROFILE_MAX_PER_CLIENT) || 5);
+const newProfileHits = new Map();
+
+function noteNewProfileCreation(req) {
+  const key = resolveClientKey({ reqIp: req.ip, headers: req.headers, secret: WEB_PROXY_SHARED_SECRET });
+  const now = Date.now();
+
+  if (newProfileHits.size > 10_000) {
+    for (const [k, v] of newProfileHits) if (now > v.reset) newProfileHits.delete(k);
+  }
+
+  const entry = newProfileHits.get(key) || { count: 0, reset: now + NEW_PROFILE_WINDOW_MS };
+  if (now > entry.reset) {
+    entry.count = 0;
+    entry.reset = now + NEW_PROFILE_WINDOW_MS;
+  }
+  entry.count += 1;
+  newProfileHits.set(key, entry);
+
+  return {
+    count: entry.count,
+    over: entry.count > NEW_PROFILE_MAX_PER_CLIENT,
+    max: NEW_PROFILE_MAX_PER_CLIENT,
+    windowMs: NEW_PROFILE_WINDOW_MS,
   };
 }
 
@@ -2620,6 +2669,28 @@ export async function startWeb() {
       const hit = findLinkedProfileByWallet(wallet);
       const discordUserId = hit?.discordUserId || walletProfileId(wallet);
       const profileCreated = !hit && !getProfilePrefsByUser(discordUserId);
+
+      // Burst guard — only counts FIRST-TIME profiles, so a returning user
+      // signing in twenty times never touches it. Checked before the log call
+      // below so a refused burst does not also spam the Discord channel with
+      // "New wallet signed in" lines, which is how the 2026-08-16 run buried
+      // its own signal in noise.
+      if (profileCreated) {
+        const burst = noteNewProfileCreation(req);
+        if (burst.over) {
+          void logSiteEvent({
+            type: "new_profile_burst", icon: "🚨", source: SITE_LOG_SOURCES.WALLET,
+            title: "New-wallet burst refused",
+            discordUserId, wallet,
+            fields: {
+              Created: `${burst.count} in ${Math.round(burst.windowMs / 60000)} min`,
+              Limit: String(burst.max),
+            },
+          });
+          return res.status(429).json({ error: "new_profile_rate_limited" });
+        }
+      }
+
       void logSiteEvent({
         type: "wallet_login", icon: "🔑", source: SITE_LOG_SOURCES.WALLET,
         title: profileCreated ? "New wallet signed in (first time)" : "Wallet signed in",
@@ -2749,8 +2820,43 @@ export async function startWeb() {
     try {
       const provisionalId = walletProfileId(wallet);
       const provisionalPrefs = getProfilePrefsByUser(provisionalId);
-      const linked = completeLink({ discordUserId: s.discordUserId, wallet, signature, message });
       const appKey = String(req.body?.app || req.body?.appKey || req.query?.app || "mole");
+
+      // Identity-age gate (2026-08-16). Runs BEFORE completeLink() — refusing
+      // after the link is written would leave a verified record behind and make
+      // the refusal cosmetic. See src/mole/identityAge.js for why account age
+      // rather than account existence is the thing being measured.
+      //
+      // The guild half is fetched only when the gate needs it, so a deployment
+      // with the gate switched off makes no extra Discord call per verification.
+      const gate = identityGateConfig();
+      if (gate.enabled) {
+        const needsGuildFacts = gate.minGuildDays > 0 || gate.requireScreening;
+        const guildFacts = needsGuildFacts
+          ? await fetchGuildMemberFacts({ appKey, discordUserId: s.discordUserId }).catch(() => null)
+          : null;
+        const identity = evaluateIdentityAge({ discordUserId: s.discordUserId, guildFacts, gate });
+        if (!identity.ok) {
+          void logSiteEvent({
+            type: "identity_gate_refused", icon: "🛑", source: SITE_LOG_SOURCES.WALLET,
+            title: "Verification refused — identity too new",
+            discordUserId: s.discordUserId, wallet,
+            fields: {
+              Reason: identity.reason,
+              Required: `${identity.required ?? "—"} day(s)`,
+              Actual: `${identity.actual ?? "—"} day(s)`,
+            },
+          });
+          return res.status(403).json({
+            error: identity.reason,
+            message: explainIdentityRefusal(identity),
+            required: identity.required,
+            actual: identity.actual,
+          });
+        }
+      }
+
+      const linked = completeLink({ discordUserId: s.discordUserId, wallet, signature, message });
 
       if (provisionalId !== String(s.discordUserId)) {
         await reassignClaims(provisionalId, s.discordUserId).catch((error) => {

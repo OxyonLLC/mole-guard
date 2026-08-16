@@ -201,6 +201,57 @@ export async function runGuildRoleDiagnostics() {
   return { ok: true, results };
 }
 
+/**
+ * Guild-membership facts for the identity-age gate (src/mole/identityAge.js):
+ * how long they have been in the server, and whether they have finished
+ * Discord's membership screening.
+ *
+ * Returns `null` for every reason that is OUR fault rather than the user's —
+ * no bot token, no guild id, Discord unreachable, 429, 5xx. The gate treats a
+ * null as "this check could not run" and lets the user through on the account-age
+ * signal alone, which is the same fail-open stance walletBans.js takes for its
+ * RPC-dependent cluster walk. Never return `{ inGuild: false }` for a lookup
+ * failure: that is indistinguishable from a real refusal and would lock out
+ * every honest member the moment the bot token expired.
+ *
+ * A genuine 404 IS a real answer — Discord is telling us they are not a member.
+ */
+export async function fetchGuildMemberFacts({ appKey = 'mole', discordUserId } = {}) {
+  const cfg = getConfig();
+  const userId = String(discordUserId || '').trim();
+  if (!userId) return null;
+
+  const guildId = String(cfg.DISCORD_GUILD_ID || '').trim();
+  if (!guildId) return null;
+
+  const resolved = resolveGuildSyncBot(appKey, cfg);
+  if (!resolved.token) return null;
+
+  let member;
+  try {
+    member = await apiGet(`${API_BASE}/guilds/${guildId}/members/${userId}`, resolved.token);
+  } catch (err) {
+    console.warn('[identity-gate] guild member lookup threw:', err?.message || err);
+    return null;
+  }
+
+  if (member.status === 404) return { inGuild: false, joinedAtMs: null, pending: false };
+  if (!member.ok || !member.body || typeof member.body !== 'object') {
+    console.warn(`[identity-gate] guild member lookup failed status=${member.status} — failing open`);
+    return null;
+  }
+
+  const joinedAt = Date.parse(member.body.joined_at || '');
+  return {
+    inGuild: true,
+    joinedAtMs: Number.isFinite(joinedAt) ? joinedAt : null,
+    // `pending` is true while a member has not accepted the rules screen.
+    // Absent on guilds without membership screening enabled — absent means
+    // "no screening to fail", not "pending".
+    pending: member.body.pending === true,
+  };
+}
+
 export async function syncGuildRolesForUser({ appKey = 'mole', discordUserId, wallet, balance, flags, source = 'verification' }) {
   const cfg = getConfig();
   const enabled = parseEnabled(cfg.GUILD_ROLE_SYNC_ENABLED, true);
