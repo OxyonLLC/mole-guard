@@ -440,3 +440,28 @@ the "align epoch 1 to a calendar quarter" decision will need.
 The batch ran with **one** chunk. Multi-chunk partial failure, the three-failure
 stop, and resuming a half-paid batch are unit-tested but still unexercised on
 chain. The first real epoch will be the first multi-participant run.
+
+### The sweep — `ebad5f9`
+
+The note above said the same hazard probably existed elsewhere. It did, in three
+more places than expected, and the shared-storage guess was right.
+
+**There are three layers with this pattern, not two.** `src/quiz/storage.js` has
+its own `persistChains` map and had no flush at all.
+
+Fixed: `src/quiz/storage.js` (the missing flush), `quiz-cadence.js`,
+`src/faucet/bot.js`, `src/quiz/payout-worker.js`, and `src/index.js` — which had
+**no shutdown handler whatsoever**, so SIGTERM killed the web and bot instantly
+and dropped queued writes for sessions, governance votes, wallet links and merch
+orders.
+
+The faucet bot was the worst of them, and it is not a HODL problem at all: a
+claim written moments before a `pm2 restart` could lose its Mongo push, and
+`refreshManagedJson()` writes Mongo back over the local file within 30s of the
+next boot. The claim vanishes and the cooldown goes with it, so the same user
+can claim again. That is the repo's oldest bug shape, reached by a new route.
+
+Checked and deliberately left alone: `clean-airdrop-list.js` (raw file writes,
+bypasses the managed layer by design) and `faucet-reconcile.js` (writes through
+`claimStore.js`, plain `fs.writeFileSync`, no Mongo mirror). Both are pinned by
+tests so a future change to either trips the guard instead of going silent.

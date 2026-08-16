@@ -56,22 +56,48 @@ Fixed by `flushManagedWrites()` in `src/mole/storage.js` and
 durable *before* the confirm poll) and on both exit paths of `hodl:pay` and
 `hodl:epoch`.
 
-### What I did NOT audit, and you should
+### The sweep is done — `ebad5f9`. Nothing here is left for you.
 
-The storage layer is shared, so the same hole may exist in any script that
-writes and exits. I only fixed the two HODL scripts. Worth checking:
+An earlier draft of this letter asked you to sweep the rest of the codebase. I
+then did it myself, so **ignore that request**; it is recorded here only so you
+do not redo it.
 
-```
-src/scripts/faucet-reconcile.js
-src/scripts/clean-airdrop-list.js
-src/scripts/quiz-cadence.js
-```
+There are **three** storage layers with this pattern, not two.
+`src/quiz/storage.js` has its own `persistChains` map and had no flush at all.
 
-and the **SIGTERM path of the long-lived workers** — a restart while a persist
-is queued drops it in exactly the same way. This matters most on your machine,
-because you are the one that restarts workers.
+Fixed:
 
-**If you find one, fix it and say so.** Do not assume I already did.
+| Where | Why it mattered |
+|---|---|
+| `src/quiz/storage.js` | the missing third flush |
+| `src/scripts/quiz-cadence.js` | closing a cycle settles payouts, and it exited without flushing |
+| `src/faucet/bot.js` | see below — the worst one |
+| `src/quiz/payout-worker.js` | SIGINT/SIGTERM cleared the timer and exited |
+| `src/index.js` | had **no shutdown handler at all** |
+
+**The faucet bot is the one that affects you directly.** `shutdown()` closed the
+Discord session and exited. A claim written moments before a `pm2 restart` could
+lose its Mongo push — and `refreshManagedJson()` writes Mongo's payload back
+*over* the local file within 30s of the next boot. The claim disappears, and the
+cooldown with it, so the same user can claim again. `client.destroy()` usually
+left the chain enough time. Usually is not a guarantee, and you restart these a
+lot.
+
+`src/index.js` had no handler whatsoever, so SIGTERM killed the web and bot
+instantly, dropping queued writes for sessions, governance votes, wallet links
+and merch orders.
+
+Checked and deliberately **not** changed, so you do not "fix" them later:
+
+- `clean-airdrop-list.js` writes raw files, bypassing the managed layer, and
+  already tells the operator to restart the faucet so `bootstrapFile()` pushes
+  the result. Nothing is queued.
+- `faucet-reconcile.js` writes through `claimStore.js` — plain `fs.writeFileSync`,
+  no Mongo mirror.
+- `hodl-preview`, `receipts-verify`, `doctor`, `dev-backup` are read-only.
+
+Both of those are pinned by tests, so if `claimStore` ever gains a Mongo mirror
+the suite will say so rather than leaving it silent.
 
 ## 3. New: `hodl:epoch --start=YYYY-MM-DD`
 
@@ -98,10 +124,25 @@ one it settles, permanently.
   §7 of the earlier letter — separate HODL reserve, and whether epoch 1 aligns to
   a calendar quarter — and the second one is now actionable because of §3 above.
 
-## 5. Report back
+## 5. One thing to watch after you restart
 
-- Did you find the persist bug in any of the scripts in §2, and did you fix it?
+`src/index.js` and `src/faucet/bot.js` now do work on SIGTERM before exiting.
+That is a change to the shutdown path of the two processes you restart most, so
+the first `pm2 restart` after this pull is the one to watch.
+
+Expect a new line on the way down:
+
+```
+SIGTERM received — flushing pending writes before exit.
+```
+
+If a process instead hangs on stop, the flush is waiting on Mongo — that is the
+thing to report, and `pm2 stop` will still force it after its kill timeout.
+
+## 6. Report back
+
 - Did `quiz:cadence` accept `--apply`, and what is the new cycle id?
 - Seven files uploaded, four processes restarted?
+- Did the restarts print the flush line, and did any process hang on stop?
 
 **No values from `.env` in your reply** — `set` / `not set` only.
