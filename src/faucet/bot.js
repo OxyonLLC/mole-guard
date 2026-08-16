@@ -14,6 +14,7 @@ import { buildBuyWinlewButtonsRow, BUY_WINLEW_NOTE, WHY_HOLDER_ONLY } from './bu
 import { TwitterApi } from 'twitter-api-v2';
 import { isTwitterAvailable, noteTwitterFailure, noteTwitterSuccess } from '../services/twitterHealth.js';
 import { appealLineMarkdown } from '../services/appealContact.js';
+import { addIpBan, listIpBans, normalizeIpBanTarget, parseIpBanTtl, refreshIpDenylist, removeIpBan } from '../shared/ipDenylist.js';
 import * as splTokenPkg from '@solana/spl-token';
 import { resolve } from '@bonfida/spl-name-service';
 import { resolveSolanaName as sharedResolveSolanaName } from '../shared/solanaNames.js';
@@ -1175,6 +1176,87 @@ client.on('messageCreate', async (message) => {
         } catch (err) {
           await message.reply(`❌ Reward lookup failed: ${err?.message || err}`);
         }
+        break;
+      }
+      case 'ipban': {
+        if (!MOD_ID_LIST.includes(message.author.id)) {
+          await message.reply('❌ You are not authorized to use this command.');
+          break;
+        }
+        if (!args[0]) {
+          await message.reply(
+            `Usage: \`${PREFIX}ipban <ip> [--ttl 24h] [reason]\`\n` +
+            '_Exact IPs only. This blocks Mole Guard web requests before wallet login, faucet claim, quiz, or profile routes._',
+          );
+          break;
+        }
+        try {
+          await refreshIpDenylist({ maxAgeMs: 0 }).catch(() => {});
+          const parsed = parseIpBanArgs(args);
+          const ip = normalizeIpBanTarget(parsed.ip);
+          const ban = addIpBan(ip, {
+            reason: parsed.reason,
+            ttlMs: parsed.ttlMs,
+            bannedBy: message.author.tag || message.author.id,
+          });
+          await message.reply(
+            `🚫 IP blocked: \`${ban.ip}\`\n` +
+            `Expires: ${formatIpBanExpiry(ban.expiresAt)}\n` +
+            `${ban.reason ? `Reason: ${ban.reason}\n` : ''}` +
+            '_This uses the same client-IP identity as the web rate limiter. If `WEB_PROXY_SHARED_SECRET` is unset, proxied visitors can collapse into one shared bucket._',
+          );
+        } catch (err) {
+          const msg = String(err?.message || err);
+          await message.reply(
+            msg.startsWith('not_an_ip_address')
+              ? '❌ That is not a valid IP literal. Use an exact IPv4/IPv6 address.'
+              : msg.startsWith('invalid_ttl')
+                ? '❌ TTL must look like `15m`, `2h`, `3d`, or `1w`.'
+                : `❌ IP ban failed: ${msg}`,
+          );
+        }
+        break;
+      }
+      case 'ipunban': {
+        if (!MOD_ID_LIST.includes(message.author.id)) {
+          await message.reply('❌ You are not authorized to use this command.');
+          break;
+        }
+        if (!args[0]) {
+          await message.reply(`Usage: \`${PREFIX}ipunban <ip>\``);
+          break;
+        }
+        try {
+          await refreshIpDenylist({ maxAgeMs: 0 }).catch(() => {});
+          const ip = normalizeIpBanTarget(args[0]);
+          await message.reply(removeIpBan(ip) ? `✅ IP unbanned: \`${ip}\`` : `ℹ️ \`${ip}\` was not on the IP denylist.`);
+        } catch (err) {
+          const msg = String(err?.message || err);
+          await message.reply(msg.startsWith('not_an_ip_address')
+            ? '❌ That is not a valid IP literal.'
+            : `❌ IP unban failed: ${msg}`);
+        }
+        break;
+      }
+      case 'ipbans': {
+        if (!MOD_ID_LIST.includes(message.author.id)) {
+          await message.reply('❌ You are not authorized to use this command.');
+          break;
+        }
+        await refreshIpDenylist({ maxAgeMs: 0 }).catch(() => {});
+        const bans = listIpBans();
+        if (!bans.length) {
+          await message.reply('✅ No IP bans recorded.');
+          break;
+        }
+        await replyInChunks(
+          message,
+          `🚫 **${bans.length} IP ban${bans.length === 1 ? '' : 's'}**\n\n` +
+            bans.slice(0, 25).map((b) =>
+              `• \`${b.ip}\` — expires ${formatIpBanExpiry(b.expiresAt)} — by ${b.bannedBy || 'unknown'}` +
+              `${b.reason ? `\n  ${b.reason}` : ''}`,
+            ).join('\n'),
+        );
         break;
       }
       case 'faucetban': {

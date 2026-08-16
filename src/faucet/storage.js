@@ -45,6 +45,11 @@ const MANAGED_FILES = {
     fallback: () => ({ version: 1, bans: {} }),
     records: (value) => value?.bans,
   },
+  'ip_bans.json': {
+    collection: () => String(process.env.FAUCET_IP_BANS_COLLECTION || 'faucet_ip_bans').trim(),
+    fallback: () => ({ version: 1, bans: {} }),
+    records: (value) => value?.bans,
+  },
   'airdrops.json': {
     collection: () => String(process.env.FAUCET_AIRDROPS_COLLECTION || 'faucet_airdrops').trim(),
     fallback: () => ({}),

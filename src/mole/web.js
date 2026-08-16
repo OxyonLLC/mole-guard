@@ -10,6 +10,7 @@ import crypto from "crypto";
 import { createProxyMiddleware } from "http-proxy-middleware";
 
 import { getConfig } from "./config.js";
+import { addIpBan, checkIpBan } from "../shared/ipDenylist.js";
 import { createSession, getSession, revokeSession } from "./sessions.js";
 import { startNativeHandoff, depositNativeHandoff, claimNativeHandoff } from "./nativeHandoff.js";
 import { startWebHandoff, claimWebHandoff, peekWebHandoff } from "./webHandoff.js";
@@ -1036,51 +1037,53 @@ function simpleRateLimit({ windowMs = 15_000, max = 30 } = {}) {
 }
 
 /**
- * Per-client budget for CREATING NEW wallet profiles, separate from the
- * sign-in rate limit above.
+ * Wallet-only sign-in burst detection, and the IP denylist it feeds.
  *
- * The two need different budgets because they are different acts. Signing in
- * repeatedly is normal — a real person refreshes, reconnects, switches tabs —
- * so /api/hub/wallet-login stays generous at 20 per 15s. Creating a profile
- * that has never existed before is not normal in volume: on 2026-08-16 one
- * operator created TEN first-time profiles inside a single minute and never
- * came close to the sign-in limit, because 10 requests in 60s is nowhere near
- * 20 requests in 15s. A limit that generous cannot see a burst that obvious.
+ * Ported from the serving machine's branch (2026-08-16), where it was written
+ * against the live attack while it was happening. It REPLACED an earlier guard
+ * on this machine that counted only first-time profile creations and answered
+ * 429. This version is strictly better on both axes:
  *
- * Keyed on the same resolveClientKey() the rate limiter uses, so it inherits
- * the trust-proxy handling rather than reading a spoofable header.
+ *   * it counts DISTINCT WALLETS as well as total events, so the 01:19 pattern
+ *     (one wallet signing in ten times) and the 01:35 pattern (ten different
+ *     wallets in a minute) both trip it, and
+ *   * it auto-bans the client IP for 24h instead of refusing one request, so
+ *     the next 18 sign-ins never reach the handler at all.
  *
- * NOT a substitute for the identity gate — an attacker with 19 IPs walks
- * straight through this. It exists to make the cheap, single-host version of
- * the attack visible and slow, and to put a flag in the log at the moment it
- * happens rather than hours later in a Discord scrollback.
+ * The TTL matters: a permanent auto-ban from a heuristic would eventually
+ * catch a shared NAT or a café, and nobody would ever go back and clear it.
  */
-const NEW_PROFILE_WINDOW_MS = Math.max(60_000, Number(process.env.NEW_PROFILE_WINDOW_MS) || 10 * 60_000);
-const NEW_PROFILE_MAX_PER_CLIENT = Math.max(1, Number(process.env.NEW_PROFILE_MAX_PER_CLIENT) || 5);
-const newProfileHits = new Map();
+const BLOCKED_IP_LOG_THROTTLE_MS = 30_000;
+const blockedIpLogTimes = new Map();
+const WALLET_ONLY_BURST_WINDOW_MS = 10 * 60_000;
+const WALLET_ONLY_BURST_MAX_EVENTS = 12;
+const WALLET_ONLY_BURST_MAX_DISTINCT_WALLETS = 6;
+const WALLET_ONLY_AUTO_BAN_TTL_MS = 24 * 60 * 60 * 1000;
+const walletOnlyBurstTracker = new Map();
 
-function noteNewProfileCreation(req) {
-  const key = resolveClientKey({ reqIp: req.ip, headers: req.headers, secret: WEB_PROXY_SHARED_SECRET });
+/** Throttled so a banned client hammering one path cannot flood the log. */
+function logBlockedIp(clientKey, path) {
   const now = Date.now();
+  const key = `${clientKey}:${path}`;
+  const last = blockedIpLogTimes.get(key) || 0;
+  if (now - last < BLOCKED_IP_LOG_THROTTLE_MS) return;
+  blockedIpLogTimes.set(key, now);
+  console.warn(`[security] blocked denied IP ${clientKey} on ${path}`);
+}
 
-  if (newProfileHits.size > 10_000) {
-    for (const [k, v] of newProfileHits) if (now > v.reset) newProfileHits.delete(k);
-  }
+function recordWalletOnlyLogin(clientKey, wallet) {
+  const now = Date.now();
+  const cutoff = now - WALLET_ONLY_BURST_WINDOW_MS;
+  const existing = walletOnlyBurstTracker.get(clientKey) || [];
+  const next = existing.filter((entry) => entry.at >= cutoff);
+  next.push({ wallet, at: now });
+  walletOnlyBurstTracker.set(clientKey, next);
 
-  const entry = newProfileHits.get(key) || { count: 0, reset: now + NEW_PROFILE_WINDOW_MS };
-  if (now > entry.reset) {
-    entry.count = 0;
-    entry.reset = now + NEW_PROFILE_WINDOW_MS;
-  }
-  entry.count += 1;
-  newProfileHits.set(key, entry);
+  const distinctWallets = new Set(next.map((entry) => entry.wallet)).size;
+  const totalEvents = next.length;
+  const triggered = totalEvents >= WALLET_ONLY_BURST_MAX_EVENTS || distinctWallets >= WALLET_ONLY_BURST_MAX_DISTINCT_WALLETS;
 
-  return {
-    count: entry.count,
-    over: entry.count > NEW_PROFILE_MAX_PER_CLIENT,
-    max: NEW_PROFILE_MAX_PER_CLIENT,
-    windowMs: NEW_PROFILE_WINDOW_MS,
-  };
+  return { totalEvents, distinctWallets, triggered };
 }
 
 async function pushRoleConnection(appKey, discordUserId) {
@@ -1860,6 +1863,40 @@ export async function startWeb() {
   next();
   
 });
+  // IP denylist. Sits ahead of helmet and every route so a banned client is
+  // refused before it can touch a handler, a rate-limit bucket, or the RPC.
+  //
+  // Fails OPEN on a lookup error: this is a heuristic ban list, and taking the
+  // whole site down because a JSON read hiccuped would be a far worse outcome
+  // than briefly missing one blocked IP. That is the opposite of the PAYOUT
+  // gate's stance (payoutGate.js fails closed) and the difference is money:
+  // letting a banned IP browse costs nothing, paying a banned wallet is
+  // irreversible.
+  app.use((req, res, next) => {
+    const clientKey = resolveClientKey({
+      reqIp: req.ip,
+      headers: req.headers,
+      secret: WEB_PROXY_SHARED_SECRET,
+    });
+
+    checkIpBan(clientKey)
+      .then(({ blocked, ban }) => {
+        if (!blocked) {
+          next();
+          return;
+        }
+        logBlockedIp(clientKey, req.path);
+        res.status(403).json({
+          error: "ip_blocked",
+          until: ban?.expiresAt || null,
+        });
+      })
+      .catch((error) => {
+        console.warn("[security] IP denylist check failed:", error?.message || error);
+        next();
+      });
+  });
+
   /** Helmet, with a Discord-embeddable variant for the Activity document only. */
   const defaultSecurityHeaders = helmet(buildHelmetOptions(cfg));
   const activitySecurityHeaders = helmet(buildHelmetOptions(cfg, { activityEmbed: true }));
@@ -2670,24 +2707,40 @@ export async function startWeb() {
       const discordUserId = hit?.discordUserId || walletProfileId(wallet);
       const profileCreated = !hit && !getProfilePrefsByUser(discordUserId);
 
-      // Burst guard — only counts FIRST-TIME profiles, so a returning user
-      // signing in twenty times never touches it. Checked before the log call
-      // below so a refused burst does not also spam the Discord channel with
-      // "New wallet signed in" lines, which is how the 2026-08-16 run buried
-      // its own signal in noise.
-      if (profileCreated) {
-        const burst = noteNewProfileCreation(req);
-        if (burst.over) {
+      // Wallet-only sign-in burst -> automatic 24h IP ban. Checked before the
+      // log call below, so a tripped burst does not also spam the Discord
+      // channel with "New wallet signed in" lines — which is exactly how the
+      // 2026-08-16 run buried its own signal in noise.
+      //
+      // Gated on !isDiscordId: a verified member reconnecting repeatedly is
+      // normal and must never trip this. Only anonymous wallet identities count.
+      if (!isDiscordId(discordUserId)) {
+        const clientKey = resolveClientKey({
+          reqIp: req.ip,
+          headers: req.headers,
+          secret: WEB_PROXY_SHARED_SECRET,
+        });
+        const burst = recordWalletOnlyLogin(clientKey, wallet);
+        if (burst.triggered) {
+          const reason =
+            `auto wallet-only burst: ${burst.totalEvents} sign-ins / ${burst.distinctWallets} wallets ` +
+            `in ${Math.round(WALLET_ONLY_BURST_WINDOW_MS / 60_000)}m`;
+          const ban = addIpBan(clientKey, {
+            reason,
+            bannedBy: 'mole-web:auto',
+            ttlMs: WALLET_ONLY_AUTO_BAN_TTL_MS,
+          });
+          console.warn(`[security] auto-banned ${clientKey}: ${reason}`);
           void logSiteEvent({
-            type: "new_profile_burst", icon: "🚨", source: SITE_LOG_SOURCES.WALLET,
-            title: "New-wallet burst refused",
+            type: "wallet_only_burst", icon: "🚨", source: SITE_LOG_SOURCES.WALLET,
+            title: "Wallet-only burst — IP auto-banned 24h",
             discordUserId, wallet,
             fields: {
-              Created: `${burst.count} in ${Math.round(burst.windowMs / 60000)} min`,
-              Limit: String(burst.max),
+              Burst: `${burst.totalEvents} sign-ins / ${burst.distinctWallets} wallets`,
+              Until: ban?.expiresAt ? new Date(ban.expiresAt).toISOString() : "—",
             },
           });
-          return res.status(429).json({ error: "new_profile_rate_limited" });
+          return res.status(403).json({ error: 'ip_blocked', until: ban?.expiresAt || null });
         }
       }
 
