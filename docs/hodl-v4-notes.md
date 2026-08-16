@@ -6,7 +6,7 @@ assumed, or noticed-but-not-fixed lands here rather than in someone's memory.
 
 Stage status: **A done** (epoch engine) · **B done** (preview, gap 1 closed) ·
 **C done** — the send exists, dry-run by default, and the version is now
-**4.0.0**. **D done** (`/hodl/` page) · **E done** (PoV + quiz cadence mechanism). F–G pending.
+**4.0.0**. **D done** (`/hodl/` page) · **E done** (PoV + quiz cadence) · **F done** (governance + epoch admin). **G pending**.
 
 ---
 
@@ -108,18 +108,19 @@ because an admin reading a snapshot months later has only the reason string.
 | C2 | ~~the send + v4.0.0~~ **done** | `npm run hodl:pay` (dry run) / `-- --apply`; reconcile runs before any send |
 | D | ~~`/hodl/` page + Mole Link entry~~ **done** | nav needs **FIVE** edits, not four — see below |
 | E | ~~PoV signal + quiz cadence~~ **done** | folded into the STREAK, not verification — see below. Cadence switch is armed but deliberately not fired |
-| F | Governance chooses epoch 2 within `LIMITS` | |
+| F | ~~Governance + epoch admin~~ **done** | a vote produces a DRAFT; out-of-range is REFUSED, never clamped |
 | G | Faucet + games streaks | **must also update `/proof-of-value/`**, which currently states the faucet is flat for everyone |
 
 ### Questions for the owner, when we circle back
 
 1. Should HODL draw from a **separate reserve** (gap 4), or keep sharing the
-   faucet's? Separate makes epoch accounting honest.
+   faucet's? Separate makes epoch accounting honest. **Still open.**
 2. `minHold` is 1,000. Deliberately low — confirm that is the intent, since it
    means almost any holder qualifies.
-3. Epoch 1 currently starts on the next Tuesday from whenever it is activated.
-   Should it instead align to a calendar quarter so epochs and quiz seasons
-   share tidy boundaries?
+3. Epoch 1 starts on the next payout weekday from whenever it is created
+   (`hodl:epoch --create` shows the dates before committing to them). Should it
+   instead align to a calendar quarter so epochs and quiz seasons share tidy
+   boundaries? **Still open — decide before creating E1.**
 4. What happens to a participant who qualifies for weeks 1–5, lapses, then
    re-verifies at week 9? Consecutive-week credit resets, or resumes?
 5. ~~**The quiz cadence cutover.**~~ ANSWERED by the code: `switchCycleCadence()`
@@ -279,3 +280,45 @@ It refuses `--apply` while a cycle is live, because `switchCycleCadence()` close
 the current cycle and closing SETTLES PAYOUTS. Running it mid-cycle truncates
 everyone's window and settles their points early. New prefix `E`, since `C`
 (quarterly) and `W` (weekly) are both used and the function rejects a reused one.
+
+
+---
+
+## Stage F — governance, and the three things stopping a vote overspending
+
+`src/mole/hodlGovernance.js` turns a passed proposal into a **draft** epoch.
+Spec §8's rule is absolute — a vote must never authorise an unlimited payout —
+so three separate mechanisms enforce it, because one is not enough for something
+whose whole job is letting other people change how much money leaves:
+
+1. **An allowlist.** Only `weeklyPool`, `minHold` and `povBonusTiers` are
+   votable. Everything else in a proposal is ignored *and reported*, so a field
+   nobody anticipated cannot become a setting nobody reviewed. A proposal
+   setting `status: "active"` does not activate itself.
+2. **Hard limits, and REFUSAL rather than clamping.** If the community votes
+   50,000 and the ceiling is 25,000, quietly writing 25,000 pays out something
+   nobody voted for while looking like the vote was honoured. It refuses, which
+   forces someone to say out loud that the vote exceeded policy.
+3. **Draft, never active.** A passed vote produces an epoch a human still has to
+   activate, and `validateEpoch()` runs again at that moment.
+
+The epoch records `decidedBy` — proposal id, title, mode — so the page can say
+why the numbers are the numbers, and a reader can find the vote rather than take
+it on trust.
+
+### Epoch admin: `npm run hodl:epoch`
+
+```
+npm run hodl:epoch                                    list
+npm run hodl:epoch -- --create --id=E1 --apply        create a draft
+npm run hodl:epoch -- --activate=E1 --apply           make it live
+npm run hodl:epoch -- --from-proposal=<id> --id=E2    draft from a vote
+npm run hodl:epoch -- --close=E1 --apply              close it
+```
+
+Dry run by default. An epoch does not itself move tokens, but activating one is
+what lets `hodl:pay` do so, which makes it the same class of decision.
+
+**This unblocks the on-chain testing.** There is still no epoch, so `hodl:pay`
+correctly refuses. Creating and activating E1 is the prerequisite for the three
+unexercised checks recorded above.
