@@ -173,6 +173,84 @@ export const NEWS_ARTICLES = Object.freeze([
     ],
   },
 
+  {
+    // DRAFT — the owner's mock-up, corrected. Not published until approved.
+    //
+    // THE ONE THING THAT HAD TO CHANGE: the mock-up said "THE SNAPSHOT HAS
+    // ALREADY BEEN TAKEN." It has not (owner confirmed 2026-08-16). That
+    // sentence is load-bearing — the entire fairness argument rests on it —
+    // and publishing it on a site built around checkable claims would put a
+    // false statement in the worst possible place. Rewritten to describe what
+    // WILL happen, with a slot/timestamp to fill in once it does.
+    //
+    // Arithmetic verified rather than copied: 300,000/week over 90 days is
+    // 12.857 weeks = 3,857,143, so "~3.86M" is right; 3M + 2M + 1M = 6M is
+    // right. Both kept.
+    //
+    // DATES are placeholders. A campaign with no end date cannot be run
+    // fairly and cannot be audited afterwards.
+    slug: "liquidity-and-hodl-campaign",
+    status: NEWS_STATUSES.DRAFT,
+    featured: false,
+    category: "announcements",
+    title: "Fine. Let's Make This More Interesting.",
+    subtitle:
+      "1,000,000 $WinLEW to one random participant — and you do not have to provide liquidity to qualify.",
+    date: "2026-08-16",
+    body: `
+<p>The last $WinLEW liquidity push didn't exactly move mountains.</p>
+
+<p>After thinking about it — that's fair. Not everyone holds enough SOL and $WinLEW to comfortably provide liquidity. Not everyone understands LPs yet. And nobody should lock up capital or take on liquidity-pool risk just to support a project.</p>
+
+<p>So the challenge is changing.</p>
+
+<h2>1,000,000 $WinLEW goes to one random participant</h2>
+<p>And you do <strong>not</strong> have to provide liquidity to qualify.</p>
+
+<h2>How you enter</h2>
+<p>During the campaign window, two things count:</p>
+<ul>
+  <li><strong>Buy and hold $WinLEW</strong>, or</li>
+  <li><strong>Add liquidity</strong> to the $WinLEW / SOL Raydium pool.</li>
+</ul>
+<p>Do either and your wallet joins the eligible pool. Entry is not weighted by size — a small participant and a large one hold the same single entry.</p>
+
+<h2>The snapshot</h2>
+<p>A holder snapshot marks the campaign's starting point, so nobody has to prove anything afterwards with screenshots. It is taken from the chain, and both the slot number and the timestamp are published here once it exists.</p>
+<p><strong>Status: not yet taken.</strong> It will be taken at the campaign start time above, <em>after</em> the Burn Wallet finished locking its tokens on August 16, 2026. That lock is not liquidity and does not count as campaign participation.</p>
+<p>Once the snapshot is taken, this section is updated with its exact slot so anyone can reproduce the starting balances themselves. Until then, treat the campaign as not yet started.</p>
+
+<h2>If participation grows</h2>
+<p>At least one participant receives 1,000,000 $WinLEW. That part is committed.</p>
+<p>Beyond that, the prize pool <em>may</em> grow to three winners — 3,000,000 / 2,000,000 / 1,000,000, 6,000,000 total. To be clear about what that is: it is discretionary, decided by the project, and not a promise. Only the single 1,000,000 prize is committed.</p>
+<p>The original liquidity challenge also still stands. With enough real liquidity participation, the proposed 90-day Raydium farm goes ahead: 300,000 $WinLEW per week for 90 days, about 3,857,143 $WinLEW in farm rewards.</p>
+
+<h2>Risks, plainly</h2>
+<ul>
+  <li>Nothing here is presented as guaranteed profit, and buying a token is not an investment recommendation.</li>
+  <li>Providing liquidity carries additional risk, including <strong>impermanent loss</strong> — you can withdraw less value than you deposited even if the price rises.</li>
+  <li>The prize is a fixed number of $WinLEW, not a fixed value. $WinLEW's price can fall.</li>
+  <li>Participate within your means, and do your own research.</li>
+</ul>
+
+<h2>Proof of Value, not Proof of Wealth</h2>
+<p>That line is the whole point, so it is worth being straight about the tension in it: both entry routes above currently involve spending money, which is closer to Proof of Wealth than the phrase suggests. If a free participation route is added to this campaign, it will be listed here.</p>
+
+<p>Let everyone win.</p>
+`,
+    sources: [
+      { label: "Raydium $WinLEW / SOL pool — add liquidity", url: "https://raydium.io/liquidity/increase/?mode=add&pool_id=5nTz6Cq7U54TArLEFMgFUatcZXh5NG9BVrecqMrJ92Lx" },
+      { label: "$WinLEW contract on Solscan", url: "https://solscan.io/token/DnrcdQVH7fdbmm4EyD7LjT9mNNozF5HuWMeKcpvjpump" },
+      { label: "Transparency Center — reserves, locks and burns", url: "/transparency/" },
+      { label: "Community Events — campaign record", url: "/events/" },
+    ],
+    related: [
+      { label: "Community Events", path: "/events/" },
+      { label: "Transparency Center", path: "/transparency/" },
+      { label: "Proof of Value", path: "/proof-of-value/" },
+    ],
+  },
+
   // ── Draft ────────────────────────────────────────────────────────────────
   // Present on purpose: it exercises the draft path (never written to disk,
   // never listed, no URL) and gives the v4 announcement somewhere to be

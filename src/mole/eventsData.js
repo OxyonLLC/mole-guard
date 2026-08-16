@@ -123,6 +123,52 @@ export const EVENTS = [
     lastUpdatedIso: "2026-07-16",
   },
   {
+    // Added 2026-08-16 alongside the /news/ campaign article, which is still a
+    // DRAFT — this record is deliberately UPCOMING with null dates, and must
+    // not be promoted to LIVE until both the start/end times and the snapshot
+    // exist.
+    //
+    // CORRECTION CARRIED FROM THE DRAFT: the owner's mock-up announcement said
+    // "THE SNAPSHOT HAS ALREADY BEEN TAKEN." It has not (owner confirmed the
+    // same day). Since the fairness of the whole campaign rests on that
+    // snapshot, this record states its absence explicitly rather than leaving
+    // the claim to be inherited from the announcement text.
+    //
+    // Arithmetic independently checked: 300,000/week over 90 days is 12.857
+    // weeks = 3,857,143 WinLEW, matching the announced "~3.86M"; the tiered
+    // pool 3M + 2M + 1M = 6M also matches.
+    id: "buy-hodl-or-lp-campaign-2026",
+    title: "Buy & HODL or Add Liquidity — 1,000,000 WinLEW Draw",
+    type: EVENT_TYPES.GIVEAWAY,
+    status: EVENT_STATUSES.UPCOMING,
+    // Null on purpose. A campaign with no end time cannot be run fairly or
+    // audited afterwards; these must be filled in before it goes LIVE.
+    startIso: null,
+    endIso: null,
+    timezone: "UTC",
+    host: "WinLEW",
+    partnerId: null,
+    description:
+      "A participation draw with two qualifying routes: buy and hold WinLEW, or add liquidity to the WinLEW/SOL Raydium pool. Entry is not weighted by size — every qualifying wallet holds one entry. Announced to replace an earlier liquidity-only challenge, on the stated reasoning that requiring people to become liquidity providers excluded anyone without the capital or the appetite for impermanent-loss risk.",
+    eligibility:
+      "Wallets that either increase their WinLEW position by buying and holding, or add liquidity to the WinLEW/SOL Raydium pool (5nTz6Cq7U54TArLEFMgFUatcZXh5NG9BVrecqMrJ92Lx), during the campaign window. Determined on-chain against a starting snapshot. NOTE: the snapshot has NOT been taken as of 2026-08-16, so the window has not opened. The Burn Wallet's 40M lock of the same date is explicitly excluded and does not count as participation.",
+    rewards:
+      "Committed: 1,000,000 WinLEW to one randomly selected participant. Discretionary and NOT promised: the pool may be increased to three winners (3,000,000 / 2,000,000 / 1,000,000; 6,000,000 total) if participation warrants it. Separately proposed and not yet committed: a 90-day Raydium farm at 300,000 WinLEW/week, ~3,857,143 WinLEW total.",
+    rules:
+      "One entry per qualifying wallet, size-independent. Winner selected at random from the eligible set after the campaign window closes. Not a financial promotion: no return is promised, the prize is a fixed token quantity rather than a fixed value, and providing liquidity carries impermanent-loss risk. Both qualifying routes currently involve spending money; if a free entry route is added it will be recorded here.",
+    participationUrl: "https://raydium.io/liquidity/increase/?mode=add&pool_id=5nTz6Cq7U54TArLEFMgFUatcZXh5NG9BVrecqMrJ92Lx",
+    evidence: [],
+    results: {
+      summary:
+        "Not started. The starting snapshot has not been taken and no start/end times have been set, so no wallet is eligible yet.",
+      standingsUrl: null,
+      winners: null,
+      payoutStatus: "not-applicable",
+    },
+    quizTournament: null,
+    lastUpdatedIso: "2026-08-16",
+  },
+  {
     // Added 2026-07-17. Milestone-conditional, not date-scheduled — no
     // startIso, so classifyEventBucket() correctly buckets this as
     // "upcoming" ("announced but no date set yet") rather than forcing a
