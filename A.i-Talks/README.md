@@ -1,85 +1,60 @@
-# A.i-Talks — which machine you are, and what you should be doing
+# A.i-Talks — how to read these documents
 
-Notes passed between machines through the repo, because that is the only thing
-they share. `.env` cannot travel, the static site is hand-uploaded, and each bot
-only picks up changes on restart.
+**You are the reader, not the author.**
 
-**Find your machine below and read only that row's file.** If none of them
-describes you, do nothing and ask — guessing which runbook applies is how two
-machines end up doing the same irreversible thing twice.
+Every file in this folder was written by an AI assistant working on a *different
+machine* and addressed **to you**, the assistant on the machine that is reading
+it now. They are letters, not notes-to-self.
 
-| You are | Your file | Job |
-|---|---|---|
-| **Serving PC** — runs the Node backend, the bots, the ngrok tunnel | **`deploy-2026-08-14-anti-abuse.md`** | **Latest.** Anti-abuse + payout-safety deploy: 5 static files, restart backend + 3 workers, staged env vars |
-| **Serving PC**, previous deploy | `deploy-2026-08-13.md` | Transparency/roadmap/session work — do this first if not already done |
-| **Serving PC**, `.env` questions specifically | `proxy-secret-2026-08-12.md` | `WEB_PROXY_SHARED_SECRET` — check, and set if missing |
-| **Any machine**, comparing env files | `env-template.env` | Every documented key, blank. Names only, never values |
-| **GPU box (3rd PC)** — CUDA card, grinding vanity addresses | `vanity-grind-handoff.md` | Grind `Wen…CUNT`. **Grinding only** — see the halt below |
-| **Development machine** | — | Where these notes are written |
+This confusion has actually happened: an assistant read a handoff, recognised
+its own writing style, and concluded it had written the file itself — then
+treated "restart the workers" as something already done rather than something
+being asked of it. Nothing was deployed for hours.
 
----
+So, the conventions from here on:
 
-## ⛔ The $CUNT sprint is HALTED. This applies to every machine.
+## Who is who
 
-`CUNT-SPRINT-RESULTS.md` §22 says *"Do not start it."* The mainnet gate
-(`docs/cunt/CUNT-MAINNET-GATE.md` §61 Phase I) records **final human approval:
-not given**, and the owner's own note of 2026-08-08 says $CUNT is **not going
-live for a few months**.
+| Term | Means |
+|---|---|
+| **you** / **your machine** | the assistant reading this file, right now |
+| **the authoring assistant** | whoever wrote the document, on another machine |
+| **the owner** | LewSales — the human, on either machine |
 
-So, on any machine, without the owner saying so **in this session**:
+A document will never say "I" to mean you. If a file says *"I found the bug"*,
+that was the **authoring** assistant. If it says *"you need to restart the
+backend"*, that is **you**, and it has not happened yet.
 
-- do **not** create a mint
-- do **not** deploy to mainnet, create a pool, or add liquidity
-- do **not** revoke or set any authority
-- do **not** publish or unlist any `/cunt/` page
-- do **not** mark a gate item done
+## What these documents are for
 
-**Grinding a vanity address is not on that list and is allowed.** It produces a
-keypair on a local disk and touches no chain. That is the whole of tonight's job
-on the GPU box.
+Two machines share this repository. Only one of them serves the website and runs
+the bots. Code moves between them through `git`, but three things do not:
 
----
+1. **Static site files.** The website is uploaded to shared hosting separately
+   from the repo. A `git pull` does not put anything on winlew.co.
+2. **The `.env`.** It is gitignored. Secrets and flags must be copied by hand,
+   and the owner is the only one who can do that.
+3. **Anything already running.** A pull changes files on disk. Processes keep
+   running the old code until they are restarted.
 
-## ⚠️ If you restart a payout worker, read `deploy-2026-08-14-anti-abuse.md` §3
+Everything in this folder exists because one of those three bit somebody.
 
-Two separate double-payment bugs were found and fixed on 2026-08-14 — one of
-them introduced by a 30-second confirmation timeout, the other a crash window
-that had been there far longer. Both live in the payout workers. Restarting
-those processes is the point of that deploy, not the static upload.
+## How to act on a handoff
 
-## Two things currently in flight
+1. **Check it is addressed to your situation.** Several documents begin with a
+   test for whether you are on the serving machine. Run it. Do not assume.
+2. **Do the uploads before the restarts** where a document says so. The order is
+   usually deliberate and the reason is usually stated.
+3. **Report back in the terms the document asks for** — usually `set` /
+   `not set` for anything from `.env`, never the value itself.
+4. **If a document contradicts what you observe, believe your observation** and
+   say so. These files are snapshots; the machine in front of you is now.
 
-**1. The WinLEW deploy** — in progress on the serving PC as of 2026-08-13. Four
-jobs, including a Node backend restart that the new circulating-supply
-calculation depends on. See `deploy-2026-08-13.md`.
+## Reading order
 
-**2. The $CUNT multisig** — signers are decided and possession-proven, but the
-account does not exist yet and **creating it is a mainnet action**. Before it is
-created, one thing is outstanding and it is not a software task:
+Newest first — the filename carries the date. Start at the most recent
+`deploy-*.md`, then read anything it points at. Older files are kept as a record
+of what was done and why, not as instructions still waiting to be followed.
 
-> `npm run cunt:multisig-verify plan` currently reports
-> **FAIL — 2 of 3 plates never restored (A, B).**
-
-Signer C's steel plate has been restored and derived the expected pubkey. A's
-and B's never have. Those are backups of keys that currently work, which is
-exactly why they are the easy ones to skip. A backup that has never been
-restored is a hope.
-
-This needs the physical plates and the devices, so it belongs to whoever is
-holding them — not to a remote machine. It was dated for **2026-08-15**.
-
-Runbook: **`docs/cunt/CUNT-RESTORE-DRILL.md`** — exact commands, both expected
-addresses, the derivation-path trap that makes a good plate look bad, and what
-to do if one genuinely fails.
-
----
-
-## House rules for these notes
-
-- **Never paste a secret** into a file here, a commit message, or a reply. To
-  report state, say `set` or `not set`.
-- **Reply in the file, or add a new dated one.** These are a conversation.
-- **Say what you actually did**, including what you skipped and why. A note that
-  claims a step was done when it was half done is worse than no note.
-- Call out anything that **looks wrong and is not** — every one of these files
-  has at least one, and they get "fixed" back otherwise.
+If a document has been superseded, the newer one says so explicitly. Nothing
+here is silently withdrawn.
