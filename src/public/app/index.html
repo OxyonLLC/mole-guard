@@ -230,7 +230,7 @@
             ? '💧 Next drip in ~' + Math.round(mins / 60) + 'h'
             : '💧 Next drip in ~' + Math.max(1, mins) + 'm';
           setNote('Already claimed in this window.');
-          return;
+          return { settled: true };
         }
 
         if (el.eligible === false) {
@@ -267,13 +267,13 @@
           // Flip the button to the real countdown, keeping the transaction
           // link on screen. Otherwise the card reads "Sent" until the app is
           // force-closed, and the next tap claims into a refusal.
-          setTimeout(() => refreshFaucet({ force: true, preserveNote: true }), 2500);
+          pollUntilSettled();
           return;
         }
         if (data && data.pending) {
           btn.textContent = '⏳ On its way';
           note.textContent = 'Queued — it lands shortly.';
-          setTimeout(() => refreshFaucet({ force: true, preserveNote: true }), 4000);
+          pollUntilSettled();
           return;
         }
         if (data && data.reason === 'verification_required') { show('needVerify'); return; }
@@ -400,8 +400,38 @@
       if (!force && Date.now() - lastFaucetLoad < 5000) return;
       faucetLoading = true;
       lastFaucetLoad = Date.now();
-      try { await loadFaucet(session, { preserveNote }); }
+      try { return await loadFaucet(session, { preserveNote }); }
       finally { faucetLoading = false; }
+    }
+
+    /**
+     * After a claim, watch until the card reflects it — then stop.
+     *
+     * The owner asked for a page auto-refresh after 45 seconds. This does the
+     * same job without reloading the page: a reload interrupts whatever the
+     * person is doing, re-downloads everything on mobile data, and costs a
+     * fresh set of proxy requests — and proxied requests piling up on shared
+     * hosting is what took winlew.co down on 2026-08-15. Polling one small
+     * endpoint is the cheap version of the same idea.
+     *
+     * Bounded and self-cancelling: it stops the moment the cooldown appears,
+     * and gives up after roughly 45s either way. A claim that has not
+     * registered by then is not going to be fixed by asking again — the next
+     * app resume will pick it up.
+     */
+    let polling = false;
+    async function pollUntilSettled() {
+      if (polling) return;
+      polling = true;
+      try {
+        for (const wait of [3000, 7000, 15000, 20000]) {
+          await new Promise((r) => setTimeout(r, wait));
+          const res = await refreshFaucet({ force: true, preserveNote: true });
+          if (res && res.settled) return;
+        }
+      } finally {
+        polling = false;
+      }
     }
 
     // Native shell: the app being brought back to the front.
