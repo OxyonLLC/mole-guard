@@ -62,6 +62,7 @@ const {
   VOICE_WEBHOOK_URL,
   PRICE_WEBHOOK_URL,
   GENERAL_WEBHOOK_URL,
+  SOCIAL_POSTS_CHANNEL_ID,
   ANNOUNCEMENT_WEBHOOK_URL,
   WINLEW_MINT,
   TOKEN_SYMBOL,
@@ -117,6 +118,7 @@ const optionalChecks = [
   ['VOICE_WEBHOOK_URL', VOICE_WEBHOOK_URL],
   ['PRICE_WEBHOOK_URL', PRICE_WEBHOOK_URL],
   ['GENERAL_WEBHOOK_URL', GENERAL_WEBHOOK_URL],
+  ['SOCIAL_POSTS_CHANNEL_ID', SOCIAL_POSTS_CHANNEL_ID],
   ['ANNOUNCEMENT_WEBHOOK_URL', ANNOUNCEMENT_WEBHOOK_URL],
   ['VOICE_CHANNEL_ID', VOICE_CHANNEL_ID],
   ['PRICE_CHANNEL_ID', PRICE_CHANNEL_ID],
@@ -322,6 +324,42 @@ async function replyInChunks(message, content, maxLength = 1900) {
 const voiceWebhook = VOICE_WEBHOOK_URL ? new WebhookClient({ url: VOICE_WEBHOOK_URL }) : null;
 const priceWebhook = PRICE_WEBHOOK_URL ? new WebhookClient({ url: PRICE_WEBHOOK_URL }) : null;
 const generalWebhook = GENERAL_WEBHOOK_URL ? new WebhookClient({ url: GENERAL_WEBHOOK_URL }) : null;
+
+/**
+ * Where social posts (currently X/Twitter) are announced.
+ *
+ * Set SOCIAL_POSTS_CHANNEL_ID to a channel id and they go there instead of
+ * general chat — that is the whole reason this exists, so announcements stop
+ * being buried in conversation. Falls back to the general webhook when unset,
+ * so an existing deployment keeps working unchanged.
+ *
+ * Returns TRUE only when the message actually went somewhere. The caller must
+ * check it: see the note at the call site about tweets being marked as seen
+ * whether or not they were ever delivered.
+ */
+async function postSocialUpdate(content) {
+  const channelId = String(SOCIAL_POSTS_CHANNEL_ID || '').trim();
+  if (channelId) {
+    try {
+      const channel = await client.channels.fetch(channelId);
+      if (channel?.isTextBased?.()) {
+        await channel.send({ content, allowedMentions: { parse: [] } });
+        return true;
+      }
+      console.error(`[SOCIAL] ${channelId} is not a text channel — falling back to the general webhook.`);
+    } catch (e) {
+      // A wrong id, a missing permission, or a deleted channel. Say so loudly
+      // and fall back rather than dropping the post.
+      console.error(`[SOCIAL] could not post to channel ${channelId}: ${e?.message || e} — falling back.`);
+    }
+  }
+  if (generalWebhook) {
+    await generalWebhook.send({ content, allowedMentions: { parse: [] } });
+    return true;
+  }
+  console.error('[SOCIAL] nowhere to post: set SOCIAL_POSTS_CHANNEL_ID or GENERAL_WEBHOOK_URL.');
+  return false;
+}
 const announcementWebhook = ANNOUNCEMENT_WEBHOOK_URL
   ? new WebhookClient({ url: ANNOUNCEMENT_WEBHOOK_URL })
   : null;
@@ -2304,15 +2342,32 @@ function loadLastTweetId() {
             return;
           }
 
+          // Delivery is tracked, because lastTweetId used to advance whether or
+          // not anything was actually posted. With no webhook configured the
+          // old loop `continue`d past every tweet and then marked them all as
+          // seen — announcements silently lost, permanently, with the watcher
+          // reporting nothing wrong. Same failure family as the 402.
+          let delivered = 0;
+          let failed = false;
           for (const tweet of newTweets.reverse()) {
             const url = `https://x.com/${TWITTER_USERNAME}/status/${tweet.id}`;
-            if (!generalWebhook) continue;
-            await generalWebhook.send({
-              content: `🆕 New Tweet from @${TWITTER_USERNAME}:\n${tweet.text}\n${url}`,
+            const ok = await postSocialUpdate(
+              `🆕 New Tweet from @${TWITTER_USERNAME}:\n${tweet.text}\n${url}`
+            ).catch((e) => {
+              console.error('[SOCIAL] post failed:', e?.message || e);
+              return false;
             });
+            if (ok) delivered += 1;
+            else { failed = true; break; }
           }
-          lastTweetId = tweets[0].id;
-          writeJson('lastTweet.json', { lastTweetId });
+          if (failed) {
+            // Do NOT advance the marker. The undelivered tweets stay pending
+            // and are retried on the next tick once the channel is fixed.
+            console.error(`[TWITTER] delivered ${delivered}/${newTweets.length} — leaving lastTweetId at ${lastTweetId} so the rest retry.`);
+          } else {
+            lastTweetId = tweets[0].id;
+            writeJson('lastTweet.json', { lastTweetId });
+          }
         }
       } catch (e) {
         // Was `console.error` alone. That is how a 402 ran for weeks with the
