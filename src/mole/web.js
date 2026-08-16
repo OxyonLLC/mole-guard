@@ -3794,6 +3794,51 @@ app.post("/api/profile/update", simpleRateLimit({ windowMs: 10_000, max: 30 }), 
       heldBy: [{ label: "Streamflow vesting escrow (program-owned)", url: "https://app.streamflow.finance/" }],
     },
     {
+      // BURN LOCK, part 1 of 2. Added 2026-08-16, the day it was created.
+      //
+      // 40,000,000 left the burn wallet EX5nxVKg…aZ74 in two transactions at
+      // 05:25 UTC and went into two Jupiter Lock escrows, 20M each. The burn
+      // wallet now holds exactly 10,000,000 — verified with
+      // getTokenAccountsByOwner, not taken on trust. The point of the move was
+      // tamper-proofing: tokens staged for burn used to sit in a wallet the
+      // project could still spend from, and now they cannot be touched before
+      // their unlock date.
+      //
+      // Schedule read off the escrow itself (Jupiter Lock program
+      // LocpQgucEQHbqNABEYvBvwoxCPsSbG91A1QaQhQQqjn), and validated by
+      // reconstruction — cliffAmount 0 + perPeriod 20,000,000 x 1 period =
+      // exactly the 20,000,000 transferred:
+      //   cliff 2027-08-01T05:13:04Z releases 0, then the full 20M the same
+      //   instant. A single unlock, not a vest.
+      //
+      // Note it lands on the SAME DAY as the planned 10M burn. Aug 1 2027 is
+      // therefore one date with two separate events, and no page should
+      // conflate them: 10M is destroyed, 20M merely becomes movable again.
+      id: "lock20mBurn2027",
+      label: "20M Burn Lock (2027)",
+      icon: "🔒",
+      purpose: "Burn-staged supply locked via Jupiter Lock so it cannot be spent before its date. Unlocks in full on Aug 1 2027 — the same day as the scheduled 10M burn, but a separate event: this 20M becomes movable, it is not destroyed.",
+      kind: "owner",
+      address: "6drzVwvru3DEbJ2a1jgfCecV2Mk5vNg8PiKAw8uy76Xw",
+      heldBy: [{ label: "Jupiter Lock escrow (program-owned)", url: "https://lock.jup.ag/" }],
+    },
+    {
+      // BURN LOCK, part 2 of 2. Same 2026-08-16 move, the other 20M.
+      //
+      // Reconstruction: cliffAmount 0 + perPeriod 6,666,666.666666 x 3 annual
+      // periods = 19,999,999.999998. The 0.000002 shortfall is integer
+      // division inside the lock, not a missing token — the escrow holds a
+      // verified 20,000,000. Stated here rather than rounded away, because a
+      // number that does not add up should be explained, not hidden.
+      id: "lock20mBurn2031",
+      label: "20M Burn Lock (2029-31)",
+      icon: "🔒",
+      purpose: "The second half of the burn-staged lock. Releases in three equal annual instalments of ~6,666,666.67 starting Aug 1 2029, finishing Aug 1 2031. Locked, not destroyed.",
+      kind: "owner",
+      address: "CQYV3c6tVUznL62WSGpaiUVf7pKemTs4ayoyk4miZVwx",
+      heldBy: [{ label: "Jupiter Lock escrow (program-owned)", url: "https://lock.jup.ag/" }],
+    },
+    {
       id: "burn",
       label: "Burn Wallet",
       icon: "🔥",

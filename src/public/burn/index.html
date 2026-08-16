@@ -157,7 +157,23 @@
   <p>WinLEW's original tokenomics set aside a <strong>10% burn allocation</strong> — supply intentionally earmarked for permanent removal over time, separate from circulating supply, liquidity, and reserves. The project's long-term goal is to permanently burn <strong>100,000,000 WinLEW</strong>. <strong>August 1</strong> has been used publicly as an annual project benchmark for talking about burn progress — it is not a guaranteed scheduled transaction with a committed amount; see the timeline below for exactly what has and hasn't happened on a specific date.</p>
   <p class="muted">This page is deliberately neutral about what burning does <em>not</em> guarantee: a token burn changes supply, not price. It does not promise price appreciation, does not guarantee increased market capitalization, and is not an investment return. Treat every figure below as a tokenomics/supply fact, not a financial projection.</p>
   <div class="status-note">
-    <strong>Target vs. reserve vs. completed burn — three different things:</strong> the <strong>100M target</strong> is a long-term goal, not tokens already set aside anywhere. A <strong>reserve or staged amount</strong> (shown below as "Awaiting burn") is WinLEW sitting in the burn wallet that has <em>not yet</em> been destroyed — it is still part of total supply and, in principle, still moveable. A <strong>completed/confirmed burn</strong> uses Solana's actual token <code>burn</code> instruction, which permanently and irreversibly reduces the mint's total supply — verified below by reading each transaction's own instruction data, not by trusting that "sent to the burn wallet" means "destroyed."
+    <strong>Target vs. reserve vs. completed burn — three different things:</strong> the <strong>100M target</strong> is a long-term goal, not tokens already set aside anywhere. A <strong>reserve or staged amount</strong> (shown below as "Awaiting burn") is WinLEW sitting in the burn wallet that has <em>not yet</em> been destroyed — it is still part of total supply. It <em>used</em> to be freely moveable, which is exactly what the Aug 16 2026 lock addressed &mdash; see the note below. A <strong>completed/confirmed burn</strong> uses Solana's actual token <code>burn</code> instruction, which permanently and irreversibly reduces the mint's total supply — verified below by reading each transaction's own instruction data, not by trusting that "sent to the burn wallet" means "destroyed."
+  </div>
+  <div class="status-note">
+    <strong>The burn reserve is now locked, not just staged (Aug 16 2026):</strong>
+    40,000,000 WinLEW was moved out of the burn wallet into two Jupiter Lock escrows
+    of 20M each, leaving exactly <strong>10,000,000</strong> in the wallet itself.
+    The reason is tamper-proofing: burn-staged tokens previously sat somewhere the
+    project could still spend from, and now they cannot be touched before their
+    unlock dates. <strong>Locked is not burned</strong> &mdash; all 40M is still part
+    of total supply and none of it counts toward burn progress. One 20M tranche
+    unlocks Aug 1 2027; the other releases in three annual instalments from Aug 1
+    2029 to Aug 1 2031. Both escrow addresses are listed on the
+    <a href="/transparency/">Transparency Center</a>.
+    <br /><br />
+    The <strong>10M</strong> left in the wallet is what is scheduled to be destroyed
+    on <strong>Aug 1 2027</strong>. That is the same date one lock opens, and they are
+    two separate events: the 10M is burned, the 20M merely becomes movable again.
   </div>
   <div class="status-note">
     <strong>Reading the events table:</strong> it now lists the burn wallet's <em>complete</em> history back to February 2025, so most staged rows are marked <strong>"Staged — since consumed"</strong>. That means those tokens arrived in the burn wallet but no longer sit there — they were destroyed by a later burn, or moved out when the wallet had to be emptied. Only rows marked <strong>"Awaiting burn"</strong> are tokens actually there right now, and they add up to the wallet's live balance shown above. <strong>Buying is not burning either:</strong> rows typed <code>buy-and-burn-market-buy</code> are open-market purchases into the burn wallet — they count only once a real <code>burn</code> transaction destroys them.
