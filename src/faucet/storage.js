@@ -292,3 +292,22 @@ export function writeManagedJson(name, value) {
   writeJsonFile(name, next);
   queuePersist(name);
 }
+
+/**
+ * Await every queued Mongo persist. Call this before process.exit().
+ *
+ * writeManagedJson() writes local disk synchronously but pushes to Mongo on a
+ * background chain. A long-lived worker never notices the difference. A CLI
+ * that exits straight after a write kills that chain mid-flight — and because
+ * refreshManagedFile() treats Mongo as authoritative, the NEXT run pulls the
+ * stale pre-write state back over the correct local file.
+ *
+ * Found 2026-08-16 on the first live `hodl:pay`. The transfer landed and the
+ * local file recorded it confirmed; the following run re-read "submitted,
+ * pending" from Mongo and had to re-derive the outcome from the chain. It was
+ * recoverable only because reconcile asks the chain before sending. A file with
+ * no such backstop would simply have lost the write.
+ */
+export async function flushManagedWrites() {
+  await Promise.allSettled([...persistChains.values()]);
+}

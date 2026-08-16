@@ -43,6 +43,7 @@ const {
   markFailed, batchProgress, paidTransferIds,
 } = await import("../mole/hodlBatch.js");
 const hodl = await import("../mole/hodlStore.js");
+const { flushManagedWrites } = await import("../mole/storage.js");
 const { gatherIdentities } = await import("../mole/hodlEligibility.js");
 const { getSplBalance } = await import("../mole/solana.js");
 const { isDirectlyBanned } = await import("../faucet/walletBans.js");
@@ -196,7 +197,23 @@ async function main() {
   }
 
   let batch = snapshot.batch || planBatch(snapshot);
-  const save = async (b) => hodl.updateSnapshotBatch(epoch.id, weekIndex, b, snapshot.status);
+
+  // Every save is flushed to the AUTHORITATIVE store before it returns.
+  //
+  // updateSnapshotBatch() writes local disk synchronously and queues the Mongo
+  // push in the background. That is not good enough here. The next run begins
+  // with refreshHodlStore(), which reads Mongo — so a signature that reached
+  // only local disk is invisible to it, the chunk still looks pending, and it
+  // sends a SECOND transaction. A SIGKILL between submit and confirm is exactly
+  // when that happens, and no exit handler can rescue it.
+  //
+  // "Persisted before confirmation" has to mean persisted where the next run
+  // will actually look.
+  const save = async (b) => {
+    const res = hodl.updateSnapshotBatch(epoch.id, weekIndex, b, snapshot.status);
+    await flushManagedWrites();
+    return res;
+  };
 
   batch = await reconcile(batch, save);
 
@@ -270,9 +287,15 @@ async function main() {
   if (!final.complete) console.log("Batch INCOMPLETE — re-run to continue; already-paid chunks are skipped.");
 }
 
+// flushManagedWrites() before ANY exit, including the failure path — a run that
+// crashed after submitting is exactly the run whose signature must survive.
 main()
-  .then(() => process.exit(process.exitCode || 0))
-  .catch((error) => {
+  .then(async () => {
+    await flushManagedWrites();
+    process.exit(process.exitCode || 0);
+  })
+  .catch(async (error) => {
     console.error("hodl:pay failed:", error?.message || error);
+    await flushManagedWrites().catch(() => {});
     process.exit(2);
   });

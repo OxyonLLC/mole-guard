@@ -3,6 +3,7 @@
 //
 //   npm run hodl:epoch                          list every epoch
 //   npm run hodl:epoch -- --create --id=E1      create a DRAFT (dry run without --apply)
+//   npm run hodl:epoch -- --create --id=E1 --start=2026-09-29   choose the start date
 //   npm run hodl:epoch -- --activate=E1 --apply make a draft live
 //   npm run hodl:epoch -- --close=E1 --apply    close an epoch
 //   npm run hodl:epoch -- --from-proposal=<id> --id=E2   draft from a passed vote
@@ -25,6 +26,7 @@ dotenv.config({ path: path.join(ROOT, ".env") });
 process.chdir(path.join(ROOT, "src"));
 
 const hodl = await import("../mole/hodlStore.js");
+const { flushManagedWrites } = await import("../mole/storage.js");
 const { DEFAULT_EPOCH_PARAMS, LIMITS, EPOCH_STATUS } = await import("../mole/hodlEpochs.js");
 const { epochFromProposal, describeEpochChange } = await import("../mole/hodlGovernance.js");
 const { PROPOSALS } = await import("../mole/governanceData.js");
@@ -66,11 +68,38 @@ function list() {
   console.log("");
 }
 
+/**
+ * Resolve --start=YYYY-MM-DD, falling back to the next payout weekday.
+ *
+ * The start date MUST land on the payout weekday. Week boundaries are counted
+ * from the start (`weekIndexFor`), while the payout day is checked against the
+ * calendar (`isPayoutDay`) — so a start that is off-weekday silently puts a
+ * payout in a different week than the one it settles, and the two disagree
+ * forever after. Refusing is the only safe answer.
+ */
+function resolveStart(payoutDay) {
+  const raw = flag("start");
+  if (!raw) return nextPayoutDay(payoutDay);
+
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(raw);
+  if (!m) { console.error(`--start must be YYYY-MM-DD, got "${raw}"`); process.exit(2); }
+  const d = new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3]));
+  d.setHours(0, 0, 0, 0);
+  if (Number.isNaN(d.getTime())) { console.error(`--start is not a real date: "${raw}"`); process.exit(2); }
+
+  if (d.getDay() !== payoutDay) {
+    const names = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
+    console.error(`--start ${raw} is a ${names[d.getDay()]}; an epoch must start on its payout day (${names[payoutDay]}).`);
+    process.exit(2);
+  }
+  return d;
+}
+
 function create() {
   const id = flag("id");
   if (!id) { console.error("--id is required"); process.exit(2); }
 
-  const start = nextPayoutDay(DEFAULT_EPOCH_PARAMS.payoutDay);
+  const start = resolveStart(DEFAULT_EPOCH_PARAMS.payoutDay);
   const weeks = Number(flag("weeks") || 13);
   const epoch = {
     id,
@@ -111,7 +140,7 @@ function fromProposal() {
   for (const line of describeEpochChange(proposal, hodl.getActiveEpoch())) console.log(`    ${line}`);
   console.log("");
 
-  const start = nextPayoutDay(DEFAULT_EPOCH_PARAMS.payoutDay);
+  const start = resolveStart(DEFAULT_EPOCH_PARAMS.payoutDay);
   const weeks = Number(flag("weeks") || 13);
   const res = epochFromProposal(proposal, { id, startMs: start.getTime(), endMs: start.getTime() + weeks * WEEK });
 
@@ -160,6 +189,12 @@ async function main() {
   list();
 }
 
+// Creating or activating an epoch is a managed-file write; without the flush it
+// reaches local disk and not Mongo, and the next refresh silently undoes it.
 main()
-  .then(() => process.exit(process.exitCode || 0))
-  .catch((error) => { console.error("hodl:epoch failed:", error?.message || error); process.exit(2); });
+  .then(async () => { await flushManagedWrites(); process.exit(process.exitCode || 0); })
+  .catch(async (error) => {
+    console.error("hodl:epoch failed:", error?.message || error);
+    await flushManagedWrites().catch(() => {});
+    process.exit(2);
+  });

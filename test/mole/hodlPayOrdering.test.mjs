@@ -100,3 +100,53 @@ describe("the guard on top of the guard", () => {
     assert.match(loop, /markConfirmed/);
   });
 });
+
+// ---------------------------------------------------------------------------
+// Durability of the persist. Found 2026-08-16 during the first live hodl:pay.
+//
+// writeJson() writes local disk synchronously and pushes to Mongo on a
+// background chain. refreshHodlStore() at the top of the next run reads MONGO.
+// So "persisted before confirmation" was only half true: the signature reached
+// local disk, and the next run — looking at Mongo — could not see it.
+//
+// Observed for real. The first run confirmed and recorded chunk 0 as paid; the
+// second run re-read "submitted, pending" from Mongo. That one was recoverable
+// because reconcile asks the chain. The unrecoverable version is a SIGKILL
+// between submit and confirm, where the next run sees no signature at all and
+// sends a second transaction.
+describe("a write reaches the store the NEXT run will read", () => {
+  test("save() awaits the flush, so it is durable before the confirm poll", () => {
+    const save = src.slice(src.indexOf("const save = async (b) => {"), src.indexOf("batch = await reconcile"));
+    assert.match(save, /updateSnapshotBatch/);
+    assert.match(save, /await flushManagedWrites\(\)/,
+      "save() no longer flushes — a SIGKILL before the confirm would hide the signature from the next run");
+    // Order matters: flushing before the write would flush nothing.
+    assert.ok(
+      save.indexOf("updateSnapshotBatch") < save.indexOf("await flushManagedWrites"),
+      "the flush runs before the write it is meant to flush",
+    );
+  });
+
+  test("both exit paths flush, including the failure path", () => {
+    // A run that crashed after submitting is precisely the run whose signature
+    // must survive, so the catch branch cannot skip the flush.
+    const tail = src.slice(src.indexOf("main()\n"));
+    assert.match(tail, /\.then\(async \(\) => \{\s*await flushManagedWrites\(\)/);
+    const katch = tail.slice(tail.indexOf(".catch("));
+    assert.match(katch, /await flushManagedWrites\(\)/, "the failure path exits without flushing");
+  });
+});
+
+describe("flushManagedWrites is real, in both storage layers", () => {
+  test("mole/storage.js exports it and awaits the queued persists", async () => {
+    const mod = readFileSync(new URL("../../src/mole/storage.js", import.meta.url), "utf8");
+    assert.match(mod, /export async function flushManagedWrites/);
+    assert.match(mod, /persistChains\.values\(\)/);
+  });
+
+  test("faucet/storage.js exports it too", async () => {
+    const mod = readFileSync(new URL("../../src/faucet/storage.js", import.meta.url), "utf8");
+    assert.match(mod, /export async function flushManagedWrites/);
+    assert.match(mod, /persistChains\.values\(\)/);
+  });
+});
