@@ -5,8 +5,8 @@ can also add things where they may have been skipped."* Anything deferred,
 assumed, or noticed-but-not-fixed lands here rather than in someone's memory.
 
 Stage status: **A done** (epoch engine) · **B done** (preview, gap 1 closed) ·
-**C part 1 done** (epoch persistence + batch planner — nothing signs or sends
-yet) · C part 2 (the send) and D–G pending.
+**C done** — the send exists, dry-run by default, and the version is now
+**4.0.0**. D–G pending.
 
 ---
 
@@ -105,7 +105,7 @@ because an admin reading a snapshot months later has only the reason string.
 | Stage | Work | Notes |
 |---|---|---|
 | C1 | ~~epoch storage + batch planner~~ **done** | stable transfer ids, resumable chunks, immutable paid records |
-| C2 | the actual send + **v4.0.0 version bump** | reuse payout-intent + reconcile; a submitted chunk must be resolved against the CHAIN, never retried blindly |
+| C2 | ~~the send + v4.0.0~~ **done** | `npm run hodl:pay` (dry run) / `-- --apply`; reconcile runs before any send |
 | D | `/hodl/` page + Mole Link entry | nav needs FOUR edits (NAV_GROUPS, exact PAGE_CONFIGS, header-audit, `!pages`) |
 | E | PoV signal + quiz to a 3-month epoch | fold into the existing `verification` weight; do NOT add a fifth weight |
 | F | Governance chooses epoch 2 within `LIMITS` | |
@@ -154,3 +154,55 @@ chunk that is one instruction too greedy fails for every recipient in it.
 **Still open for C2:** whether a chunk should create missing ATAs (an extra
 instruction per recipient, which changes how many fit) — needs checking against
 what the faucet's payoutExecutor already does.
+
+
+---
+
+## Stage C part 2 — the send
+
+`npm run hodl:pay` (dry run) · `-- --apply` to execute · `-- --force` to bypass
+the payout-day check for testing.
+
+**Chunk size is 1, and that is deliberate.** A chunk stores exactly one
+`signature`; a signature identifies exactly one transaction. Eight transfers
+that become eight transactions would make that field a lie, and a restarted
+worker could not tell which of the eight had gone out. Multi-recipient packing
+is possible — the quiz worker already puts an ATA-creation instruction and a
+transfer in one transaction — but it needs a size check against Solana's
+1232-byte limit and a decision about one failing recipient taking down everyone
+packed with them. At today's participation it would save six transactions a
+week. Not worth being the first thing to move real tokens.
+
+**Order of operations, which is the whole safety property:**
+
+1. refresh the store — never decide from a boot-time cache
+2. **reconcile every submitted-but-unconfirmed chunk against the chain**
+3. only then send what is still pending
+
+An UNKNOWN signature status is left stuck on purpose: not retried, not failed.
+Waiting is recoverable; paying twice is not.
+
+`test/mole/hodlPayOrdering.test.mjs` pins that ordering against the source,
+because it cannot be unit tested without moving real tokens. Confirmed to fail
+when reconcile is removed.
+
+### What has NOT been exercised yet
+
+The send path has never run against a chain. Before the first real Tuesday:
+
+- run `--apply` against **one** qualified participant and confirm on-chain that
+  exactly one transfer exists;
+- kill the process between `markSubmitted` and confirmation, restart, and verify
+  it reconciles rather than re-sends;
+- re-run a completed batch and verify every chunk is skipped.
+
+Until those three are done, treat Stage C as untested in the only way that
+counts.
+
+### Still open
+
+- **No epoch exists yet.** `hodl:pay` correctly refuses until one is created and
+  activated. That is Stage F's admin tooling, or a one-off script.
+- ATA creation is inside the transfer transaction, so a recipient with no token
+  account costs one extra instruction, not an extra transaction. Fine at chunk
+  size 1; revisit when packing.

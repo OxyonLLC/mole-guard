@@ -15,11 +15,28 @@
 // and recording. Both were found and fixed in the quiz payout worker. The same
 // discipline applies here from the start rather than after the fact.
 
-/** Transfers per transaction. Conservative: a Solana transaction has a hard
- *  1232-byte limit, and a batch that fails because it was one instruction too
- *  greedy fails for EVERY recipient in it. Smaller chunks mean a bad chunk
- *  strands fewer people. */
-export const DEFAULT_CHUNK_SIZE = 8;
+/**
+ * Transfers per transaction — ONE, for now, and the reason is structural rather
+ * than cautious.
+ *
+ * A chunk stores exactly one `signature`, because that is what makes resumption
+ * exact: a signature identifies a transaction, and a transaction either landed
+ * or did not. Put eight transfers in a chunk that becomes eight transactions
+ * and the field is a lie — a restarted worker cannot tell which of the eight
+ * went out.
+ *
+ * Multi-recipient transactions are entirely possible (the quiz worker already
+ * puts an ATA-creation instruction and a transfer in one transaction, so a
+ * chunk of several recipients is a packing problem, not a design problem) and
+ * the chunking machinery here is built for it. But it needs a per-recipient
+ * instruction count, a size check against Solana's hard 1232-byte limit, and a
+ * decision about what happens when ONE recipient in a packed transaction fails
+ * — which fails the whole transaction, for everyone in it.
+ *
+ * At today's participation that optimisation would save six transactions a
+ * week. It is not worth being the first thing that moves real tokens.
+ */
+export const DEFAULT_CHUNK_SIZE = 1;
 
 export const CHUNK_STATUS = Object.freeze({
   PENDING: "pending",

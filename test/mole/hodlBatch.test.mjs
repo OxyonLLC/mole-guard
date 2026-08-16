@@ -55,10 +55,14 @@ describe("chunking", () => {
     assert.equal(batch.transferCount, 20);
   });
 
-  test("the default chunk size leaves room in a transaction", () => {
-    // A chunk that is one instruction too greedy fails for EVERY recipient in
-    // it, so this errs small.
-    assert.ok(DEFAULT_CHUNK_SIZE >= 4 && DEFAULT_CHUNK_SIZE <= 12);
+  test("a chunk is exactly one transaction, so it can hold one signature", () => {
+    // The resumption model rests on this. A chunk stores ONE signature; a
+    // signature identifies ONE transaction. Eight transfers that become eight
+    // transactions would make that field a lie, and a restarted worker could
+    // not tell which of the eight had gone out.
+    assert.equal(DEFAULT_CHUNK_SIZE, 1,
+      "raising this requires real multi-recipient transactions AND a decision " +
+      "about one failing recipient taking down everyone packed with them");
   });
 
   test("zero allocations is a valid plan, not an error", () => {

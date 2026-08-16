@@ -1,6 +1,6 @@
 {
   "name": "the-mole-guard",
-  "version": "3.3.6",
+  "version": "4.0.0",
   "private": true,
   "type": "module",
   "description": "The Mole Guard \u2014 Linked Roles + WinLEW mainnet verification + Watchdog heartbeat",
@@ -35,6 +35,7 @@
     "faucet:reconcile": "node src/scripts/faucet-reconcile.js",
     "receipts:verify": "node src/scripts/receipts-verify.js",
     "hodl:preview": "node src/scripts/hodl-preview.js",
+    "hodl:pay": "node src/scripts/hodl-pay.js",
     "test": "node --test test/**/*.test.cjs test/**/*.test.mjs src/faucet/test/**/*.test.mjs",
     "mobile:publish": "node src/scripts/publish-mobile-beta.mjs",
     "site:check": "node src/scripts/site-check.mjs",
