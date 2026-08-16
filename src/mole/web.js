@@ -10,8 +10,9 @@ import crypto from "crypto";
 import { createProxyMiddleware } from "http-proxy-middleware";
 
 import { getConfig } from "./config.js";
-import { addIpBan, checkIpBan } from "../shared/ipDenylist.js";
+import { checkIpBan, recordIpOffence } from "../shared/ipDenylist.js";
 import { recordBotHeartbeat, botHealthPayload, isKnownService } from "./botHealth.js";
+import { withAppeal } from "../services/appealContact.js";
 import { createSession, getSession, revokeSession } from "./sessions.js";
 import { startNativeHandoff, depositNativeHandoff, claimNativeHandoff } from "./nativeHandoff.js";
 import { startWebHandoff, claimWebHandoff, peekWebHandoff } from "./webHandoff.js";
@@ -1056,10 +1057,23 @@ function simpleRateLimit({ windowMs = 15_000, max = 30 } = {}) {
  */
 const BLOCKED_IP_LOG_THROTTLE_MS = 30_000;
 const blockedIpLogTimes = new Map();
-const WALLET_ONLY_BURST_WINDOW_MS = 10 * 60_000;
-const WALLET_ONLY_BURST_MAX_EVENTS = 12;
-const WALLET_ONLY_BURST_MAX_DISTINCT_WALLETS = 6;
-const WALLET_ONLY_AUTO_BAN_TTL_MS = 24 * 60 * 60 * 1000;
+// Env-tunable, because the right threshold is a judgement call that may need
+// changing without a deploy — and because it is now paired with a six-month
+// ban, so the cost of tightening it too far is real.
+const WALLET_ONLY_BURST_WINDOW_MS = Math.max(60_000, Number(process.env.WALLET_BURST_WINDOW_MS) || 10 * 60_000);
+const WALLET_ONLY_BURST_MAX_EVENTS = Math.max(2, Number(process.env.WALLET_BURST_MAX_EVENTS) || 12);
+// Lowered 6 -> 3 on 2026-08-16, at the owner's call, after the guard's first
+// real catch fired at exactly 6 distinct wallets — i.e. it worked, but only
+// after twice as much had already happened as needed to be sure.
+//
+// Read this together with the escalation: three anonymous wallets from one
+// address now costs six months. Three people in a house, or a phone and a
+// laptop behind one NAT, produce the same shape as one person scripting. That
+// is why every refusal carries the appeal route, and why this is an env var.
+const WALLET_ONLY_BURST_MAX_DISTINCT_WALLETS = Math.max(2, Number(process.env.WALLET_BURST_MAX_WALLETS) || 3);
+// Ban DURATION is no longer decided here. It comes from the escalation policy
+// in src/shared/ipDenylist.js (6 months first offence, permanent on the
+// second), so a second call site cannot hand a repeat offender 24 hours.
 const walletOnlyBurstTracker = new Map();
 
 /** Throttled so a banned client hammering one path cannot flood the log. */
@@ -2726,22 +2740,38 @@ export async function startWeb() {
           const reason =
             `auto wallet-only burst: ${burst.totalEvents} sign-ins / ${burst.distinctWallets} wallets ` +
             `in ${Math.round(WALLET_ONLY_BURST_WINDOW_MS / 60_000)}m`;
-          const ban = addIpBan(clientKey, {
+          // Duration comes from the escalation policy, not from this call
+          // site: 6 months for a first offence, permanent for a second. See
+          // recordIpOffence() — strikes are kept outside the ban record so a
+          // lapsed ban does not reset someone to "first offence".
+          const { strikeCount, permanent, ban } = recordIpOffence(clientKey, {
             reason,
             bannedBy: 'mole-web:auto',
-            ttlMs: WALLET_ONLY_AUTO_BAN_TTL_MS,
           });
-          console.warn(`[security] auto-banned ${clientKey}: ${reason}`);
+          console.warn(`[security] auto-banned ${clientKey} (offence ${strikeCount}${permanent ? ', PERMANENT' : ''}): ${reason}`);
           void logSiteEvent({
             type: "wallet_only_burst", icon: "🚨", source: SITE_LOG_SOURCES.WALLET,
-            title: "Wallet-only burst — IP auto-banned 24h",
+            title: permanent ? "Wallet-only burst — IP banned PERMANENTLY (repeat)" : "Wallet-only burst — IP banned 6 months",
             discordUserId, wallet,
             fields: {
               Burst: `${burst.totalEvents} sign-ins / ${burst.distinctWallets} wallets`,
-              Until: ban?.expiresAt ? new Date(ban.expiresAt).toISOString() : "—",
+              Offence: permanent ? `#${strikeCount} — PERMANENT` : `#${strikeCount} — 6 months`,
+              Until: ban?.expiresAt ? new Date(ban.expiresAt).toISOString() : "permanent",
             },
           });
-          return res.status(403).json({ error: 'ip_blocked', until: ban?.expiresAt || null });
+          return res.status(403).json({
+            error: 'ip_blocked',
+            until: ban?.expiresAt || null,
+            permanent,
+            // A ban with no way back turns a false positive into a permanent
+            // silent exclusion. Heuristics catch real people — a phone and a
+            // laptop on one NAT look exactly like one person scripting wallets.
+            message: withAppeal(
+              permanent
+                ? 'Access from this network has been blocked permanently after a repeat automated-signup pattern.'
+                : 'Access from this network has been blocked for 6 months after an automated-signup pattern was detected.'
+            ),
+          });
         }
       }
 

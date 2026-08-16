@@ -47,8 +47,12 @@ const MANAGED_FILES = {
   },
   'ip_bans.json': {
     collection: () => String(process.env.FAUCET_IP_BANS_COLLECTION || 'faucet_ip_bans').trim(),
-    fallback: () => ({ version: 1, bans: {} }),
-    records: (value) => value?.bans,
+    fallback: () => ({ version: 1, bans: {}, strikes: {} }),
+    // Counts strikes as well as bans. Strikes outlive their ban by design (a
+    // 6-month ban expires, the offence history must not), so a file holding
+    // only strikes is NOT empty — and treating it as empty would let a remote
+    // copy overwrite the offence history, resetting repeat offenders to zero.
+    records: (value) => ({ ...(value?.bans || {}), ...(value?.strikes || {}) }),
   },
   'airdrops.json': {
     collection: () => String(process.env.FAUCET_AIRDROPS_COLLECTION || 'faucet_airdrops').trim(),
