@@ -12,6 +12,7 @@ import cron from 'node-cron';
 import { Client, GatewayIntentBits, Partials, WebhookClient, ActionRowBuilder, ButtonBuilder, ButtonStyle } from 'discord.js';
 import { buildBuyWinlewButtonsRow, BUY_WINLEW_NOTE, WHY_HOLDER_ONLY } from './buyWinlewLinks.js';
 import { TwitterApi } from 'twitter-api-v2';
+import { isTwitterAvailable, noteTwitterFailure, noteTwitterSuccess } from '../services/twitterHealth.js';
 import * as splTokenPkg from '@solana/spl-token';
 import { resolve } from '@bonfida/spl-name-service';
 import { resolveSolanaName as sharedResolveSolanaName } from '../shared/solanaNames.js';
@@ -2196,6 +2197,10 @@ function loadLastTweetId() {
     console.log('[TWITTER INIT] twitterUserId:', twitterUserId, 'lastTweetId:', lastTweetId);
 
     cron.schedule('0 * * * *', async () => {
+      // Parked by a fatal error (billing, credentials, permissions). Skip the
+      // request entirely rather than spend a call proving the same thing again
+      // — when the failure IS the quota, retrying is actively counterproductive.
+      if (!isTwitterAvailable()) return;
       try {
         console.log(`[TWITTER] Checking for new tweets from userId=${twitterUserId}, since lastTweetId=${lastTweetId}`);
         if (!twitterUserId) throw new Error('twitterUserId not set!');
@@ -2203,6 +2208,7 @@ function loadLastTweetId() {
           since_id: lastTweetId,
           'tweet.fields': ['created_at', 'text'],
         });
+        noteTwitterSuccess();
         const tweets = timeline.data?.data;
 
         if (Array.isArray(tweets) && tweets.length > 0) {
@@ -2226,7 +2232,16 @@ function loadLastTweetId() {
           writeJson('lastTweet.json', { lastTweetId });
         }
       } catch (e) {
-        console.error('Twitter poll error:', e);
+        // Was `console.error` alone. That is how a 402 ran for weeks with the
+        // watcher silently announcing nothing: the only record was a log line
+        // nobody reads. Fatal states now reach Discord once per outage.
+        const failure = noteTwitterFailure(e);
+        if (failure.fatal && failure.firstOccurrence && generalWebhook) {
+          await generalWebhook
+            .send({ content: `⚠️ **Tweet watcher stopped** — ${failure.summary}\n_Polling is parked and will retry automatically; no restart needed._` })
+            .catch((err) => console.error('[TWITTER] could not announce the outage:', err?.message || err));
+        }
+        if (!failure.fatal) console.error('Twitter poll error:', e);
       }
     });
   } else {
