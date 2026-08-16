@@ -1,0 +1,140 @@
+// HODL Rewards — gathering who actually qualifies this week.
+//
+// hodlEpochs.js decides eligibility from facts. This module is where the facts
+// come from: linked profiles, verification status, bans, balances and Proof of
+// Value. It is the only part of HODL that touches the world, kept apart from the
+// arithmetic so the arithmetic stays testable without a chain or a database.
+//
+// FAIL LOUD, NOT OPEN. A faucet claim that cannot be evaluated should usually
+// proceed — refusing an honest claimer over our own outage is the worse error.
+// A batch payout is the opposite: if the balance of one participant cannot be
+// read, the correct move is to mark that participant unresolved and say so in
+// the preview, not to guess. Nobody is waiting at a keyboard for a Tuesday
+// batch, so there is no cost to waiting for a clean read, and a wrong read
+// either overpays a stranger or silently drops someone who qualified.
+
+import { listLinkedProfiles, getWalletVerificationStatus } from "./walletLink.js";
+import { qualifies, DEFAULT_EPOCH_PARAMS } from "./hodlEpochs.js";
+
+/** How many balance lookups to have in flight at once. Small on purpose: the
+ *  RPC is rate limited, the funding-cluster walks already compete for it, and a
+ *  weekly job has no reason to be in a hurry. */
+const BALANCE_CONCURRENCY = 4;
+
+async function mapLimited(items, limit, fn) {
+  const out = new Array(items.length);
+  let cursor = 0;
+  const workers = Array.from({ length: Math.min(limit, items.length) }, async () => {
+    while (cursor < items.length) {
+      const index = cursor++;
+      out[index] = await fn(items[index], index);
+    }
+  });
+  await Promise.all(workers);
+  return out;
+}
+
+/**
+ * Everyone who could conceivably qualify, with the facts needed to decide.
+ *
+ * Dependencies are injected so this can be exercised without a chain, a Mongo
+ * connection or a Discord bot — the preview CLI wires the real ones.
+ *
+ * @param {object} deps
+ * @param {object} deps.epoch
+ * @param {function} deps.getBalance        async (wallet) => number | null
+ * @param {function} [deps.isWalletBanned]  async (wallet) => boolean
+ * @param {function} [deps.isAccountBanned] async (discordUserId) => boolean
+ * @param {function} [deps.getPovScore]     async (discordUserId) => number
+ * @param {function} [deps.listProfiles]
+ */
+export async function gatherIdentities({
+  epoch = DEFAULT_EPOCH_PARAMS,
+  getBalance,
+  isWalletBanned = async () => false,
+  isAccountBanned = async () => false,
+  getPovScore = async () => 0,
+  listProfiles = listLinkedProfiles,
+  nowSec = Math.floor(Date.now() / 1000),
+} = {}) {
+  const profiles = listProfiles();
+  const degraded = [];
+
+  const rows = await mapLimited(profiles, BALANCE_CONCURRENCY, async ({ discordUserId, record }) => {
+    const status = getWalletVerificationStatus(record, nowSec);
+    const payoutWallet = status.wallet || null;
+
+    // ONE payout wallet per identity, and it is the verified one. A person with
+    // several wallets is still one participant — that is the whole point of
+    // qualifying identities rather than addresses (spec §12).
+    let balance = null;
+    let banned = false;
+
+    if (payoutWallet) {
+      try {
+        const [b, wBan, aBan] = await Promise.all([
+          getBalance(payoutWallet),
+          isWalletBanned(payoutWallet),
+          isAccountBanned(discordUserId),
+        ]);
+        balance = b;
+        banned = Boolean(wBan || aBan);
+      } catch (error) {
+        // Recorded, never swallowed. An unread balance becomes BALANCE_UNKNOWN
+        // in qualifies(), which disqualifies — but the preview has to show that
+        // it happened, or a silently shrinking payout list looks like people
+        // simply stopped qualifying.
+        degraded.push({ discordUserId, reason: error?.message || "lookup_failed" });
+        balance = null;
+      }
+    }
+
+    let povScore = 0;
+    try {
+      povScore = Number(await getPovScore(discordUserId)) || 0;
+    } catch {
+      // A PoV failure costs a bonus, never eligibility. Scoring zero is the
+      // safe direction: the participant still gets the base share.
+      povScore = 0;
+    }
+
+    const identity = {
+      discordUserId,
+      payoutWallet,
+      verified: Boolean(status.verified),
+      verificationExpiresAtSec: Number(status.expires_at || 0),
+      balance,
+      banned,
+      povScore,
+    };
+    return { identity, verdict: qualifies(identity, epoch, { nowSec }) };
+  });
+
+  const qualified = rows.filter((r) => r.verdict.qualified);
+  const excluded = rows.filter((r) => !r.verdict.qualified);
+
+  return {
+    epochId: epoch?.id || null,
+    considered: rows.length,
+    qualified: qualified.map((r) => ({
+      discordUserId: r.identity.discordUserId,
+      payoutWallet: r.identity.payoutWallet,
+      povScore: r.identity.povScore,
+      balance: r.identity.balance,
+    })),
+    excluded: excluded.map((r) => ({
+      discordUserId: r.identity.discordUserId,
+      reasons: r.verdict.reasons,
+    })),
+    degraded,
+  };
+}
+
+/** Reasons grouped with counts, for the preview's summary line. */
+export function summariseExclusions(excluded = []) {
+  const counts = new Map();
+  for (const row of excluded) {
+    for (const reason of row.reasons || []) counts.set(reason, (counts.get(reason) || 0) + 1);
+  }
+  return [...counts.entries()].sort((a, b) => b[1] - a[1]).map(([reason, count]) => ({ reason, count }));
+}

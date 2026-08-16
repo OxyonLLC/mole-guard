@@ -163,7 +163,10 @@ describe("who qualifies", () => {
 
   test("unverified, expired, banned and walletless do not", () => {
     const cases = [
-      [{ verified: false }, INELIGIBLE.NOT_VERIFIED],
+      [{ verified: false, verificationExpiresAtSec: 0 }, INELIGIBLE.NOT_VERIFIED],
+      // verified:false WITH a past expiry means it lapsed, not that it never
+      // happened — a different problem with a different fix.
+      [{ verified: false, verificationExpiresAtSec: NOW_SEC - 1 }, INELIGIBLE.VERIFICATION_EXPIRED],
       [{ verificationExpiresAtSec: NOW_SEC - 1 }, INELIGIBLE.VERIFICATION_EXPIRED],
       [{ banned: true }, INELIGIBLE.BANNED],
       [{ payoutWallet: null }, INELIGIBLE.NO_PAYOUT_WALLET],

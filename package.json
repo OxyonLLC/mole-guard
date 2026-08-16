@@ -34,6 +34,7 @@
     "faucet:scan": "node src/scripts/faucet-distribution-scan.js",
     "faucet:reconcile": "node src/scripts/faucet-reconcile.js",
     "receipts:verify": "node src/scripts/receipts-verify.js",
+    "hodl:preview": "node src/scripts/hodl-preview.js",
     "test": "node --test test/**/*.test.cjs test/**/*.test.mjs src/faucet/test/**/*.test.mjs",
     "mobile:publish": "node src/scripts/publish-mobile-beta.mjs",
     "site:check": "node src/scripts/site-check.mjs",

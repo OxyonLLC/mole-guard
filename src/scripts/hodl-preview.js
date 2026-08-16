@@ -1,0 +1,212 @@
+#!/usr/bin/env node
+// Preview a Tuesday HODL distribution — `npm run hodl:preview`.
+//
+//   npm run hodl:preview                 the coming Tuesday, against live data
+//   npm run hodl:preview -- --json       machine-readable, ids and amounts only
+//   npm run hodl:preview -- --verbose    per-participant lines
+//
+// READ-ONLY BY CONSTRUCTION, not by a flag. There is no --apply here and there
+// never will be: this script imports nothing that can sign or send a
+// transaction, so the worst a bug in it can do is print the wrong number. Stage
+// C's payout worker is a separate file for exactly that reason — the thing that
+// checks the arithmetic should not be the thing that can move tokens.
+//
+// This is the last human checkpoint before money moves. It prints what spec §19
+// asks for: qualified users, weekly allocation, base distribution, PoV bonuses,
+// total proposed, and what remains in the reserve afterwards.
+
+import path from "path";
+import { fileURLToPath } from "url";
+import dotenv from "dotenv";
+
+const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "..");
+dotenv.config({ path: path.join(ROOT, ".env") });
+process.chdir(path.join(ROOT, "src"));
+
+const { DEFAULT_EPOCH_PARAMS, LIMITS, buildWeeklySnapshot, validateEpoch, isPayoutDay } =
+  await import("../mole/hodlEpochs.js");
+const { gatherIdentities, summariseExclusions } = await import("../mole/hodlEligibility.js");
+const { getSplBalance } = await import("../mole/solana.js");
+const { isDirectlyBanned } = await import("../faucet/walletBans.js");
+const { isUserBanned } = await import("../faucet/userBans.js");
+const { getProofOfValueScore } = await import("../mole/proofOfValue.js");
+
+const args = process.argv.slice(2);
+const asJson = args.includes("--json");
+const verbose = args.includes("--verbose") || args.includes("-v");
+
+const n = (v) => Number(v || 0).toLocaleString("en-US");
+
+/** The next occurrence of the epoch's payout day, today included. */
+function nextPayoutDate(epoch, from = new Date()) {
+  const d = new Date(from);
+  for (let i = 0; i < 8; i += 1) {
+    if (isPayoutDay(epoch, d)) return d;
+    d.setDate(d.getDate() + 1);
+  }
+  return from;
+}
+
+async function main() {
+  const mint = process.env.WINLEW_MINT;
+  if (!mint) {
+    console.error("WINLEW_MINT is not set — cannot read balances, so eligibility cannot be judged.");
+    process.exit(2);
+  }
+
+  // Epoch 1 runs from the coming payout day for 13 weeks. Once epochs are
+  // stored (Stage C) this reads the active one instead of deriving it.
+  const start = nextPayoutDate(DEFAULT_EPOCH_PARAMS);
+  start.setHours(0, 0, 0, 0);
+  const epoch = {
+    id: process.env.HODL_EPOCH_ID || "E1",
+    startMs: start.getTime(),
+    endMs: start.getTime() + 13 * 7 * 24 * 60 * 60 * 1000,
+    ...DEFAULT_EPOCH_PARAMS,
+    weeklyPool: Number(process.env.HODL_WEEKLY_POOL || DEFAULT_EPOCH_PARAMS.weeklyPool),
+  };
+
+  const valid = validateEpoch(epoch);
+  if (!valid.ok) {
+    console.error("This epoch cannot be activated:");
+    for (const e of valid.errors) console.error("  -", e);
+    process.exit(2);
+  }
+
+  const result = await gatherIdentities({
+    epoch,
+    getBalance: async (wallet) => {
+      const res = await getSplBalance(wallet, mint);
+      const ui = Number(res?.uiAmount ?? res);
+      // null, not 0. An unreadable balance must not look like an empty wallet —
+      // hodlEpochs.qualifies() reports those differently on purpose.
+      return Number.isFinite(ui) ? ui : null;
+    },
+    isWalletBanned: async (wallet) => isDirectlyBanned(wallet),
+    isAccountBanned: async (userId) => isUserBanned(userId),
+    getPovScore: async (userId) => (await getProofOfValueScore(userId))?.score ?? 0,
+  });
+
+  const snapshot = buildWeeklySnapshot({ epoch, participants: result.qualified });
+
+  // What is left to pay from. Read, never spent, by this script.
+  //
+  // Derived from the treasury KEYPAIR when no pubkey is configured, because
+  // "reserve after: unknown" silently disables the single most important check
+  // below — whether the reserve can actually cover the batch. A safety check
+  // that quietly does not run is worse than one that is absent, since the
+  // output still reads as if everything passed.
+  //
+  // Only the PUBLIC key is taken from the keypair. Nothing here signs anything.
+  let reserve = null;
+  let reserveWallet = process.env.HODL_RESERVE_PUBKEY || process.env.FAUCET_TREASURY_PUBKEY || null;
+  if (!reserveWallet) {
+    try {
+      const { loadTreasuryKeypair } = await import("../faucet/keypair.js");
+      const { getFaucetConfig } = await import("../faucet/config.js");
+      reserveWallet = loadTreasuryKeypair(getFaucetConfig().botKeypairPath).publicKey.toBase58();
+    } catch (error) {
+      console.warn(`  (could not resolve the reserve wallet: ${error?.message || error})`);
+    }
+  }
+  if (reserveWallet) {
+    try {
+      const res = await getSplBalance(reserveWallet, mint);
+      reserve = Number(res?.uiAmount ?? res);
+    } catch { reserve = null; }
+  }
+
+  if (asJson) {
+    // Discord ids are omitted. This output is meant to be pasteable.
+    console.log(JSON.stringify({
+      epochId: epoch.id,
+      payoutDate: nextPayoutDate(epoch).toISOString().slice(0, 10),
+      weeklyPool: snapshot.weeklyPool,
+      qualifiedCount: snapshot.qualifiedCount,
+      baseShare: snapshot.baseShare,
+      totalAllocated: snapshot.totalAllocated,
+      undistributed: snapshot.undistributed,
+      reserve,
+      exclusions: summariseExclusions(result.excluded),
+      degraded: result.degraded.length,
+    }, null, 2));
+    return;
+  }
+
+  const when = nextPayoutDate(epoch);
+  console.log("");
+  console.log("HODL Rewards — Tuesday preview          DRY RUN, nothing moves");
+  console.log("──────────────────────────────────────────────────────────────");
+  console.log(`  epoch            ${epoch.id}   week 1 of 13`);
+  console.log(`  payout date      ${when.toDateString()}`);
+  console.log(`  weekly pool      ${n(snapshot.weeklyPool)} WinLEW`);
+  console.log(`  min hold         ${n(epoch.minHold)} WinLEW`);
+  console.log("");
+  console.log(`  considered       ${result.considered} linked profiles`);
+  console.log(`  QUALIFIED        ${snapshot.qualifiedCount}`);
+  console.log(`  base share       ${n(snapshot.baseShare)} WinLEW each (before PoV)`);
+  console.log("");
+
+  const bonusTotal = snapshot.allocations.reduce(
+    (sum, a) => sum + Math.max(0, a.amount - snapshot.baseShare), 0);
+  console.log(`  total proposed   ${n(snapshot.totalAllocated)} WinLEW`);
+  console.log(`  of which PoV     ${n(bonusTotal)} redistributed within the pool`);
+  console.log(`  undistributed    ${n(snapshot.undistributed)} (stays in reserve)`);
+  console.log(`  reserve after    ${reserve == null ? "unknown" : n(reserve - snapshot.totalAllocated)} WinLEW`);
+  console.log("");
+
+  if (result.excluded.length) {
+    console.log("  not qualifying:");
+    for (const { reason, count } of summariseExclusions(result.excluded)) {
+      console.log(`    ${String(count).padStart(3)}  ${reason}`);
+    }
+    console.log("");
+  }
+
+  if (result.degraded.length) {
+    console.log(`  ⚠️  ${result.degraded.length} profile(s) could not be read — treat this preview as incomplete:`);
+    for (const d of result.degraded.slice(0, 5)) console.log(`      ${d.reason}`);
+    console.log("");
+  }
+
+  if (verbose) {
+    console.log("  per participant:");
+    for (const a of snapshot.allocations) {
+      console.log(`    ${String(a.payoutWallet).slice(0, 8)}…  ${String(n(a.amount)).padStart(7)}  x${a.multiplier}  pov=${a.povScore ?? "—"}`);
+    }
+    console.log("");
+  }
+
+  // Sanity checks a human would otherwise have to do by eye. These are the
+  // invariants Stage C's payout worker will also enforce, stated here so a
+  // violation is visible BEFORE anything is built on top of the numbers.
+  const problems = [];
+  if (snapshot.totalAllocated > snapshot.weeklyPool) problems.push("total exceeds the weekly pool");
+  if (snapshot.allocations.some((a) => a.amount > LIMITS.MAX_PER_PARTICIPANT_WEEK)) {
+    problems.push("a participant exceeds the per-week cap");
+  }
+  if (reserve != null && snapshot.totalAllocated > reserve) problems.push("the reserve cannot cover this batch");
+  if (reserve == null) problems.push("the reserve balance is UNKNOWN — the coverage check did not run");
+  if (snapshot.allocations.some((a) => !a.payoutWallet)) problems.push("an allocation has no payout wallet");
+
+  if (problems.length) {
+    console.log("  ❌ NOT SAFE TO PAY:");
+    for (const p of problems) console.log(`      ${p}`);
+    process.exitCode = 1;
+  } else {
+    console.log("  ✅ checks pass — safe to pay once Stage C exists.");
+  }
+  console.log("");
+}
+
+main()
+  .then(() => {
+    // Explicit exit. Mongo and the RPC client keep handles open, so without
+    // this a read-only script that has finished its work sits there forever
+    // looking like it hung.
+    process.exit(process.exitCode || 0);
+  })
+  .catch((error) => {
+    console.error("hodl:preview failed:", error?.message || error);
+    process.exit(2);
+  });

@@ -148,8 +148,18 @@ export function qualifies(identity = {}, epoch = {}, { nowSec = Math.floor(Date.
   const reasons = [];
 
   if (identity.banned) reasons.push(INELIGIBLE.BANNED);
-  if (!identity.verified) reasons.push(INELIGIBLE.NOT_VERIFIED);
-  else if (Number(identity.verificationExpiresAtSec || 0) <= nowSec) {
+
+  // "Never verified" and "verification lapsed" are different situations with
+  // different remedies — one person needs to verify, the other needs to
+  // re-verify — so they are reported separately. getWalletVerificationStatus()
+  // returns verified:false for BOTH, which is why the expiry is inspected
+  // rather than trusted to the boolean: an expiry in the past is proof there
+  // WAS a verification, and that is the honest thing to tell an admin reading
+  // a snapshot months later.
+  const expiresAt = Number(identity.verificationExpiresAtSec || 0);
+  if (!identity.verified) {
+    reasons.push(expiresAt > 0 ? INELIGIBLE.VERIFICATION_EXPIRED : INELIGIBLE.NOT_VERIFIED);
+  } else if (expiresAt <= nowSec) {
     reasons.push(INELIGIBLE.VERIFICATION_EXPIRED);
   }
   if (!identity.payoutWallet) reasons.push(INELIGIBLE.NO_PAYOUT_WALLET);

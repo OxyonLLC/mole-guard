@@ -409,6 +409,25 @@ export function getLinkedWalletRecord(discordUserId) {
   return normalizeLinkedWalletRecord(d[String(discordUserId)]) || null;
 }
 
+/**
+ * Every linked profile, for jobs that need the whole population rather than one
+ * user — the HODL weekly snapshot is the first.
+ *
+ * Returns normalised records so callers never poke at the raw store's shape,
+ * which has three historical layouts (top-level `wallet`, `wallets.verified`,
+ * and `wallet_history`) that findLinkedProfileByWallet already knows about.
+ */
+export function listLinkedProfiles() {
+  const d = linksDb();
+  const out = [];
+  for (const [discordUserId, raw] of Object.entries(d)) {
+    const record = normalizeLinkedWalletRecord(raw);
+    if (!record) continue;
+    out.push({ discordUserId: String(discordUserId), record });
+  }
+  return out;
+}
+
 export function findLinkedProfileByWallet(inputWallet) {
   const wallet = String(inputWallet || "").trim();
   if (!wallet) return null;

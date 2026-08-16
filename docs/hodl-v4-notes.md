@@ -1,0 +1,117 @@
+# v4.0.0 HODL Rewards — running notes, gaps and open questions
+
+Kept deliberately as we go, at the owner's request: *"ensure we keep notes so we
+can also add things where they may have been skipped."* Anything deferred,
+assumed, or noticed-but-not-fixed lands here rather than in someone's memory.
+
+Stage status: **A done** (epoch engine) · **B done** (preview) · C–G pending.
+
+---
+
+## Gaps found, not yet closed
+
+### 1. The verified-wallet count differs by source — 7 vs 9
+
+`listLinkedProfiles()` reads the local managed-JSON mirror and returns **7**
+profiles. A direct Mongo read of `mole_linked_wallets` during the Stage A audit
+counted **9** records with a wallet.
+
+The Tuesday snapshot decides who gets paid, so it must read the authoritative
+store, not a mirror that can lag. Before Stage C: either confirm the mirror is
+refreshed at boot (`refreshManagedJson`) and make the snapshot force a refresh
+first, or have the snapshot read Mongo directly.
+
+**Until this is resolved, the preview may be understating the participant list.**
+
+### 2. Balance lookups will not scale as-is
+
+`gatherIdentities()` reads one balance per identity at concurrency 4. Fine for 7.
+At 900 participants that is 900 sequential-ish RPC reads against an endpoint
+that is already rate limited, inside a job with a deadline. Options when it
+matters: `getMultipleAccounts` batching, or a snapshot built incrementally
+during the week rather than all at once on Tuesday morning.
+
+### 3. Reserve wallet is derived, not configured
+
+The preview resolves the reserve by loading the treasury keypair and taking its
+public key, because no `HODL_RESERVE_PUBKEY` / `FAUCET_TREASURY_PUBKEY` is set.
+That works and reads only the public half — but a payout worker should not need
+a keypair present merely to answer "can we afford this". Set
+`HODL_RESERVE_PUBKEY` explicitly before Stage C.
+
+### 4. HODL will share the faucet's reserve unless told otherwise
+
+`FcEtZqVo…` currently funds faucet **and** quiz **and** games. Adding HODL makes
+four programs drawing on one wallet with no per-program accounting. A separate
+HODL reserve, or at minimum a tracked allocation, would make "what did HODL
+cost this epoch" answerable without reconstructing it from transactions.
+
+---
+
+## Decisions taken, with the reasoning
+
+- **Weekly pool 10,000.** The spec's 100,000 example assumed ~100 wallets; there
+  are 9. At 100k that pays more than a daily faucet claimer earns. See the plan.
+- **Qualification per identity, not per wallet** (spec §12). Equal shares plus
+  wallet-level qualification means three wallets is three shares.
+- **Per-participant weekly cap 2,500.** Without it, one qualifier in a quiet
+  week takes the entire pool.
+- **The pool is a ceiling.** PoV bonuses redistribute within it; they never
+  enlarge it.
+- **Balance is a threshold, never a multiplier.** Tested explicitly.
+- **`minHold` 1,000** — low on purpose. It means "a holder", not "wealthy".
+
+---
+
+## Deliberate behaviours that look like bugs
+
+- **With very few qualifiers the per-head cap flattens the PoV bonus.** At two
+  participants both hit the 2,500 cap and the tier cannot separate them.
+  Protecting the pool outranks rewarding participation. Pinned by a test.
+- **`undistributed` is usually non-zero.** Rounding down to whole tokens and the
+  per-head cap both leave a remainder. It stays in the reserve rather than being
+  forced onto someone.
+- **An unreadable balance disqualifies.** The faucet fails open; a batch payout
+  fails closed. Nobody is waiting at a keyboard on Tuesday, so waiting for a
+  clean read costs nothing and guessing costs real tokens.
+
+---
+
+## Two reporting bugs found by writing the tests
+
+Both were "the code disqualified correctly but lied about why", which matters
+because an admin reading a snapshot months later has only the reason string.
+
+1. **`Number(null)` is 0**, so a balance we failed to read looked like a real
+   balance of zero and reported `below_min_hold` instead of `balance_unknown`.
+2. **`verified: false` covers both "never verified" and "lapsed"**, so an expired
+   verification reported `not_verified`. Different situations, different fixes —
+   one person verifies, the other re-verifies. Now separated by inspecting the
+   expiry.
+
+---
+
+## Still to build
+
+| Stage | Work | Notes |
+|---|---|---|
+| C | Tuesday batch worker, epoch storage, **v4.0.0 version bump** | reuse the payout-intent + reconcile pattern; must not pay twice on restart |
+| D | `/hodl/` page + Mole Link entry | nav needs FOUR edits (NAV_GROUPS, exact PAGE_CONFIGS, header-audit, `!pages`) |
+| E | PoV signal + quiz to a 3-month epoch | fold into the existing `verification` weight; do NOT add a fifth weight |
+| F | Governance chooses epoch 2 within `LIMITS` | |
+| G | Faucet + games streaks | **must also update `/proof-of-value/`**, which currently states the faucet is flat for everyone |
+
+### Questions for the owner, when we circle back
+
+1. Should HODL draw from a **separate reserve** (gap 4), or keep sharing the
+   faucet's? Separate makes epoch accounting honest.
+2. `minHold` is 1,000. Deliberately low — confirm that is the intent, since it
+   means almost any holder qualifies.
+3. Epoch 1 currently starts on the next Tuesday from whenever it is activated.
+   Should it instead align to a calendar quarter so epochs and quiz seasons
+   share tidy boundaries?
+4. What happens to a participant who qualifies for weeks 1–5, lapses, then
+   re-verifies at week 9? Consecutive-week credit resets, or resumes?
+5. **The quiz is currently on a 7-day cycle.** Moving it to 3 months (spec §9) is
+   a visible change for players mid-season. Cut over at the next cycle close, or
+   let the current one finish first?

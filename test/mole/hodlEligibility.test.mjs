@@ -1,0 +1,168 @@
+// HODL Rewards — turning the world into facts the epoch engine can judge.
+//
+// hodlEpochs.js is pure and exhaustively tested. This layer is where reality
+// gets in: stale mirrors, unreachable RPCs, banned wallets, missing scores. The
+// interesting cases are all failures, because a batch payout that quietly
+// shrinks looks identical to one where people simply stopped qualifying.
+import test, { describe } from "node:test";
+import assert from "node:assert/strict";
+
+import { gatherIdentities, summariseExclusions } from "../../src/mole/hodlEligibility.js";
+import { DEFAULT_EPOCH_PARAMS, INELIGIBLE } from "../../src/mole/hodlEpochs.js";
+
+const NOW_SEC = Math.floor(Date.UTC(2026, 8, 1) / 1000);
+const EPOCH = { id: "E1", ...DEFAULT_EPOCH_PARAMS };
+
+/** A linked-profile record in the shape walletLink normalises to. */
+function profile(id, wallet, { expiresIn = 86400 } = {}) {
+  return {
+    discordUserId: id,
+    record: {
+      wallet,
+      verified_at: NOW_SEC - 100,
+      verification_expires_at: NOW_SEC + expiresIn,
+      wallets: { verified: { address: wallet, linked_at: NOW_SEC - 100 } },
+    },
+  };
+}
+
+const base = (over = {}) => ({
+  epoch: EPOCH,
+  nowSec: NOW_SEC,
+  listProfiles: () => [profile("u1", "W1"), profile("u2", "W2")],
+  getBalance: async () => 5000,
+  getPovScore: async () => 50,
+  ...over,
+});
+
+describe("the ordinary case", () => {
+  test("verified holders in good standing qualify", async () => {
+    const res = await gatherIdentities(base());
+    assert.equal(res.considered, 2);
+    assert.equal(res.qualified.length, 2);
+    assert.equal(res.excluded.length, 0);
+    assert.equal(res.degraded.length, 0);
+    assert.deepEqual(res.qualified.map((q) => q.payoutWallet).sort(), ["W1", "W2"]);
+  });
+
+  test("one identity yields exactly one payout wallet", async () => {
+    // The whole point of qualifying identities rather than addresses: a person
+    // with several wallets is still one participant with one share.
+    const res = await gatherIdentities(base({
+      listProfiles: () => [{
+        discordUserId: "u1",
+        record: {
+          wallet: "PRIMARY",
+          verified_at: NOW_SEC - 100,
+          verification_expires_at: NOW_SEC + 86400,
+          wallets: { verified: { address: "PRIMARY" } },
+          wallet_history: ["OLD1", "OLD2", "OLD3"],
+        },
+      }],
+    }));
+    assert.equal(res.qualified.length, 1, "wallet history created extra participants");
+    assert.equal(res.qualified[0].payoutWallet, "PRIMARY");
+  });
+});
+
+describe("failures must be visible, never silent", () => {
+  test("an unreadable balance excludes AND is reported as degraded", async () => {
+    // A shrinking payout list with no explanation is indistinguishable from
+    // people genuinely dropping out. The preview has to be able to say so.
+    const res = await gatherIdentities(base({
+      getBalance: async (w) => { if (w === "W2") throw new Error("RPC 429"); return 5000; },
+    }));
+    assert.equal(res.qualified.length, 1);
+    assert.equal(res.degraded.length, 1);
+    assert.equal(res.degraded[0].discordUserId, "u2");
+    assert.match(res.degraded[0].reason, /429/);
+    assert.ok(res.excluded[0].reasons.includes(INELIGIBLE.BALANCE_UNKNOWN));
+  });
+
+  test("a null balance is unknown, not zero", async () => {
+    const res = await gatherIdentities(base({ getBalance: async () => null }));
+    assert.equal(res.qualified.length, 0);
+    for (const row of res.excluded) {
+      assert.ok(row.reasons.includes(INELIGIBLE.BALANCE_UNKNOWN),
+        `expected balance_unknown, got ${row.reasons}`);
+    }
+  });
+
+  test("a PoV failure costs the bonus, never eligibility", async () => {
+    // Scoring zero is the safe direction — the participant still gets the base
+    // share. Dropping them because a score lookup failed would be punishing
+    // someone for our outage.
+    const res = await gatherIdentities(base({
+      getPovScore: async () => { throw new Error("pov store down"); },
+    }));
+    assert.equal(res.qualified.length, 2);
+    assert.deepEqual(res.qualified.map((q) => q.povScore), [0, 0]);
+  });
+});
+
+describe("bans are honoured from both lists", () => {
+  test("a banned wallet is excluded", async () => {
+    const res = await gatherIdentities(base({ isWalletBanned: async (w) => w === "W1" }));
+    assert.equal(res.qualified.length, 1);
+    assert.ok(res.excluded[0].reasons.includes(INELIGIBLE.BANNED));
+  });
+
+  test("a banned ACCOUNT is excluded even with a clean wallet", async () => {
+    // The fresh-wallet path a wallet ban cannot reach.
+    const res = await gatherIdentities(base({ isAccountBanned: async (u) => u === "u2" }));
+    assert.equal(res.qualified.length, 1);
+    assert.equal(res.qualified[0].discordUserId, "u1");
+  });
+});
+
+describe("verification", () => {
+  test("an expired verification does not qualify", async () => {
+    const res = await gatherIdentities(base({
+      listProfiles: () => [profile("u1", "W1", { expiresIn: -1 })],
+    }));
+    assert.equal(res.qualified.length, 0);
+    assert.ok(res.excluded[0].reasons.includes(INELIGIBLE.VERIFICATION_EXPIRED));
+  });
+
+  test("a profile with no wallet is excluded, not crashed on", async () => {
+    const res = await gatherIdentities(base({
+      listProfiles: () => [{ discordUserId: "u1", record: { verified_at: NOW_SEC } }],
+    }));
+    assert.equal(res.qualified.length, 0);
+    assert.ok(res.excluded[0].reasons.includes(INELIGIBLE.NO_PAYOUT_WALLET));
+  });
+});
+
+describe("scale and shape", () => {
+  test("zero profiles is a clean empty result, not a crash", async () => {
+    const res = await gatherIdentities(base({ listProfiles: () => [] }));
+    assert.deepEqual(res, { epochId: "E1", considered: 0, qualified: [], excluded: [], degraded: [] });
+  });
+
+  test("hundreds of profiles are gathered without unbounded concurrency", async () => {
+    // The RPC is rate limited and the funding-cluster walks already compete for
+    // it. A weekly job has no reason to open 500 sockets at once.
+    let inFlight = 0, peak = 0;
+    const res = await gatherIdentities(base({
+      listProfiles: () => Array.from({ length: 300 }, (_, i) => profile(`u${i}`, `W${i}`)),
+      getBalance: async () => {
+        inFlight += 1; peak = Math.max(peak, inFlight);
+        await new Promise((r) => setTimeout(r, 1));
+        inFlight -= 1;
+        return 5000;
+      },
+    }));
+    assert.equal(res.qualified.length, 300);
+    assert.ok(peak <= 8, `peak concurrency was ${peak} — balance lookups are unthrottled`);
+  });
+
+  test("exclusion reasons are summarised with counts", () => {
+    const out = summariseExclusions([
+      { reasons: [INELIGIBLE.BELOW_MIN_HOLD] },
+      { reasons: [INELIGIBLE.BELOW_MIN_HOLD] },
+      { reasons: [INELIGIBLE.NOT_VERIFIED, INELIGIBLE.BELOW_MIN_HOLD] },
+    ]);
+    assert.deepEqual(out[0], { reason: INELIGIBLE.BELOW_MIN_HOLD, count: 3 });
+    assert.equal(out.length, 2);
+  });
+});
