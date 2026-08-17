@@ -150,8 +150,16 @@ export const EVENTS = [
     partnerId: null,
     description:
       "A participation draw with two qualifying routes: buy and hold WinLEW, or add liquidity to the WinLEW/SOL Raydium pool. Entry is not weighted by size — every qualifying wallet holds one entry. Announced to replace an earlier liquidity-only challenge, on the stated reasoning that requiring people to become liquidity providers excluded anyone without the capital or the appetite for impermanent-loss risk.",
+    // The pool address deliberately does NOT appear in this prose. Two reasons:
+    // the "Participate" button on the card already links straight to the pool,
+    // so the 44 characters onboard nobody; and because these fields are escaped
+    // free text, an unbreakable token rendered 451px wide inside a 326px card
+    // on a phone and was CLIPPED, not wrapped (reported 2026-08-16). The CSS on
+    // /events/ now wraps long tokens too, but the better fix is not to make
+    // someone read an address they can click instead. participationUrl below is
+    // the canonical place for it.
     eligibility:
-      "Wallets that either increase their WinLEW position by buying and holding, or add liquidity to the WinLEW/SOL Raydium pool (5nTz6Cq7U54TArLEFMgFUatcZXh5NG9BVrecqMrJ92Lx), during the campaign window. Determined on-chain against a starting snapshot. NOTE: the snapshot has NOT been taken as of 2026-08-16, so the window has not opened. The Burn Wallet's 40M lock of the same date is explicitly excluded and does not count as participation.",
+      "Wallets that either increase their WinLEW position by buying and holding, or add liquidity to the WinLEW/SOL Raydium pool, during the campaign window. Determined on-chain against a starting snapshot. NOTE: the snapshot has NOT been taken as of 2026-08-16, so the window has not opened. The Burn Wallet's 40M lock of the same date is explicitly excluded and does not count as participation.",
     rewards:
       "Committed: 1,000,000 WinLEW to one randomly selected participant. Discretionary and NOT promised: the pool may be increased to three winners (3,000,000 / 2,000,000 / 1,000,000; 6,000,000 total) if participation warrants it. Separately proposed and not yet committed: a 90-day Raydium farm at 300,000 WinLEW/week, ~3,857,143 WinLEW total.",
     rules:

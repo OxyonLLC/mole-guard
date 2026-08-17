@@ -34,6 +34,15 @@
        account area grew wide enough to actually need that bled space and
        the clip became visibly wrong instead of an invisible no-op. */
     html { overflow-x: hidden; }
+    /* Event prose is escaped free text from eventsData.js, so a contract
+       address, a signature or a long URL cannot be broken by the browser's
+       normal rules — it renders wider than its card and, because html has
+       overflow-x:hidden, gets CLIPPED rather than producing a scrollbar. That
+       is why it looked fine in an overflow check and broken on a phone
+       (reported 2026-08-16: 451px of text in a 326px box).
+       `anywhere` breaks the token; it does not affect ordinary words. */
+    .card p, .card li, .card td { overflow-wrap: anywhere; }
+
     .wlPageShell { max-width: 1000px; margin: 0 auto; padding: 32px; }
     h1, h2, h3 { color: #e7c18f; margin-bottom: 8px; }
     h1 { font-size: clamp(30px, 5vw, 44px); margin-top: 0; }
