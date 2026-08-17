@@ -35,7 +35,12 @@ dotenv.config({ path: path.join(ROOT, ".env") });
 
 const WINLEW_MINT = "DnrcdQVH7fdbmm4EyD7LjT9mNNozF5HuWMeKcpvjpump";
 const TOKEN_PROGRAM_ID = new PublicKey("TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA");
-const OUT_DIR = path.join(ROOT, "data", "snapshots");
+// Deliberately NOT under data/ or any directory named snapshots/ — .gitignore
+// excludes both, and a snapshot that lives on one laptop is not evidence of
+// anything. These are write-once records that must survive this machine, so
+// they go somewhere tracked. data/ additionally carries the managed-file pull
+// hazard (see A.i-Talks), which is not a thing to park permanent records in.
+const OUT_DIR = path.join(ROOT, "docs", "holder-snapshots");
 
 // getProgramAccounts over a whole mint is heavy — far heavier than the 6s the
 // site's own RPC helper allows for interactive reads. This is a deliberate,
