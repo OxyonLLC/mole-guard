@@ -224,14 +224,14 @@
         const nextIso = el.nextEligibleAt;
         const nextAt = nextIso ? Date.parse(nextIso) : 0;
         if (nextAt && nextAt > Date.now()) {
-          const mins = Math.round((nextAt - Date.now()) / 60000);
-          btn.disabled = true;
-          btn.textContent = mins >= 60
-            ? '💧 Next drip in ~' + Math.round(mins / 60) + 'h'
-            : '💧 Next drip in ~' + Math.max(1, mins) + 'm';
+          // Hand the ABSOLUTE time to the ticker rather than writing a computed
+          // string. See startCooldownTicker() for why that distinction is the
+          // whole bug.
+          startCooldownTicker(nextAt);
           setNote('Already claimed in this window.');
           return { settled: true };
         }
+        stopCooldownTicker();
 
         if (el.eligible === false) {
           btn.disabled = true;
@@ -392,6 +392,66 @@
      * shuffles activities, and this must never turn into a request storm on a
      * phone the user is not even looking at.
      */
+    /**
+     * Keep the cooldown label honest while the app sits in the background.
+     *
+     * THE BUG (reported 2026-08-16). The countdown used to be computed once, at
+     * fetch time, and written straight into the button's text. Nothing ever
+     * re-derived it. So the app would show "Next drip in ~2h", get backgrounded,
+     * and two hours later the LOCAL NOTIFICATION would correctly fire saying the
+     * claim was ready — while the app it opened still said ~2h with the button
+     * disabled. The notification and the screen disagreed, and the screen was
+     * wrong.
+     *
+     * There was already an appStateChange listener that refetches on resume, and
+     * it was not enough: the OEM battery management that causes this in the first
+     * place is exactly what stops that event arriving reliably. A fix that
+     * depends on the resume event is a fix that fails in the case it is for.
+     *
+     * So the label is now DERIVED from an absolute timestamp against
+     * Date.now(), on a local tick. That works with no network, no resume event
+     * and a suspended WebView, because wall-clock time keeps passing regardless.
+     * Same principle as computing reading time instead of typing it: store the
+     * source of truth, render the display from it.
+     *
+     * When the countdown reaches zero the button is NOT simply enabled — the
+     * server is asked. Local time says "the wait is over"; only the faucet can
+     * say "and you may claim".
+     */
+    let cooldownAt = 0;
+    let cooldownTimer = null;
+
+    function renderCooldown() {
+      const btn = $('btnClaim');
+      if (!btn || !cooldownAt) return;
+      const left = cooldownAt - Date.now();
+      if (left <= 0) {
+        stopCooldownTicker();
+        btn.textContent = '💧 Checking…';
+        refreshFaucet({ force: true });
+        return;
+      }
+      const mins = Math.round(left / 60000);
+      btn.disabled = true;
+      btn.textContent = mins >= 60
+        ? '💧 Next drip in ~' + Math.round(mins / 60) + 'h'
+        : '💧 Next drip in ~' + Math.max(1, mins) + 'm';
+    }
+
+    function startCooldownTicker(at) {
+      cooldownAt = Number(at) || 0;
+      renderCooldown();
+      if (cooldownTimer) return;
+      // 30s is fine: the label is in minutes and hours. A tighter tick would
+      // wake the device for nothing.
+      cooldownTimer = setInterval(renderCooldown, 30000);
+    }
+
+    function stopCooldownTicker() {
+      if (cooldownTimer) { clearInterval(cooldownTimer); cooldownTimer = null; }
+      cooldownAt = 0;
+    }
+
     let lastFaucetLoad = 0;
     let faucetLoading = false;
     async function refreshFaucet({ force = false, preserveNote = false } = {}) {
@@ -437,13 +497,17 @@
     // Native shell: the app being brought back to the front.
     const CapApp = window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.App;
     if (CapApp && typeof CapApp.addListener === 'function') {
-      CapApp.addListener('appStateChange', (st) => { if (st && st.isActive) refreshFaucet(); });
+      CapApp.addListener('appStateChange', (st) => {
+        // renderCooldown() first: it is synchronous and needs no network, so
+        // the label is already correct before the refetch even starts.
+        if (st && st.isActive) { renderCooldown(); refreshFaucet(); }
+      });
     }
     // Plain browser, and a second net for WebViews that report visibility but
     // not app state. Both paths are throttled through the same guard, so a
     // shell firing both does one request, not two.
     document.addEventListener('visibilitychange', () => {
-      if (document.visibilityState === 'visible') refreshFaucet();
+      if (document.visibilityState === 'visible') { renderCooldown(); refreshFaucet(); }
     });
 
     $('btnCopyCa').addEventListener('click', async () => {

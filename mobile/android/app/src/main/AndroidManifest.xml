@@ -59,24 +59,24 @@
     <uses-permission android:name="android.permission.INTERNET" />
 
     <!--
-      REQUIRED for notifications on Android 13 (API 33) and above, where
-      POST_NOTIFICATIONS became a runtime permission. targetSdkVersion is 35.
+      DECLARED REDUNDANTLY, ON PURPOSE — and the reason it was first added was
+      WRONG, so the correction is recorded here rather than quietly dropped.
 
-      Without this line the failure is SILENT and looks like a code bug:
-      LocalNotifications.requestPermissions() returns denied immediately —
-      the OS never shows a prompt, because an undeclared permission cannot be
-      granted — and schedule() resolves normally while nothing ever appears.
-      src/public/app/notify.js then correctly reports "no_permission", and the
-      app tells the user "Android is blocking notifications for WinLEW", which
-      is true but reads as the user's fault rather than a missing manifest entry.
+      It was added on 2026-08-16 believing notifications were failing because
+      POST_NOTIFICATIONS was missing. It was not missing: @capacitor/local-
+      notifications declares it in its OWN AndroidManifest.xml (along with
+      RECEIVE_BOOT_COMPLETED and WAKE_LOCK) and Android's manifest merger folds
+      that into the app at build time. Notifications had the permission all
+      along.
 
-      Reported 2026-08-16: notifications not working in the APK.
+      The real cause was OEM battery management killing the app so the scheduled
+      AlarmManager alarm never ran. A tester confirmed it by allowing Auto Start
+      and Background running in App Info, after which notifications fired
+      normally. No manifest entry can fix that — the user has to grant it.
 
-      NOT added, deliberately: SCHEDULE_EXACT_ALARM / USE_EXACT_ALARM. notify.js
-      avoids `allowWhileIdle` precisely so exact alarms are never used, and both
-      of those permissions carry Play Store policy restrictions. If a future
-      change needs exact timing, that trade-off gets made on purpose, not by
-      quietly adding a permission here.
+      Kept because an explicit declaration documents a requirement the app
+      genuinely depends on, and stops it silently disappearing if the plugin is
+      ever swapped. It changes nothing at runtime.
     -->
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
 </manifest>
