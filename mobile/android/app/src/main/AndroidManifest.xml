@@ -57,4 +57,26 @@
     <!-- Permissions -->
 
     <uses-permission android:name="android.permission.INTERNET" />
+
+    <!--
+      REQUIRED for notifications on Android 13 (API 33) and above, where
+      POST_NOTIFICATIONS became a runtime permission. targetSdkVersion is 35.
+
+      Without this line the failure is SILENT and looks like a code bug:
+      LocalNotifications.requestPermissions() returns denied immediately —
+      the OS never shows a prompt, because an undeclared permission cannot be
+      granted — and schedule() resolves normally while nothing ever appears.
+      src/public/app/notify.js then correctly reports "no_permission", and the
+      app tells the user "Android is blocking notifications for WinLEW", which
+      is true but reads as the user's fault rather than a missing manifest entry.
+
+      Reported 2026-08-16: notifications not working in the APK.
+
+      NOT added, deliberately: SCHEDULE_EXACT_ALARM / USE_EXACT_ALARM. notify.js
+      avoids `allowWhileIdle` precisely so exact alarms are never used, and both
+      of those permissions carry Play Store policy restrictions. If a future
+      change needs exact timing, that trade-off gets made on purpose, not by
+      quietly adding a permission here.
+    -->
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
 </manifest>
