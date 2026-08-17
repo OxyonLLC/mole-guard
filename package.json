@@ -3,7 +3,7 @@
   "version": "4.0.0",
   "private": true,
   "type": "module",
-  "description": "The Mole Guard \u2014 Linked Roles + WinLEW mainnet verification + Watchdog heartbeat",
+  "description": "The Mole Guard — Linked Roles + WinLEW mainnet verification + Watchdog heartbeat",
   "scripts": {
     "start": "node src/index.js",
     "dev": "node --watch src/index.js",
@@ -57,7 +57,8 @@
     "verify:imports": "node src/scripts/verify-imports.js",
     "vanity": "node src/scripts/vanity.js",
     "cunt:multisig-verify": "node src/scripts/cunt-multisig-verify.js",
-    "cunt:sign-page": "node src/scripts/cunt-sign-page.js"
+    "cunt:sign-page": "node src/scripts/cunt-sign-page.js",
+    "snapshot:holders": "node src/scripts/holder-snapshot.js"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^0.92.0",
