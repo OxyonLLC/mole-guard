@@ -71,7 +71,7 @@
         <b>Update available</b>
         <p style="margin:6px 0 12px" id="updateWhat">A newer WinLEW build is ready.</p>
         <a class="primary" id="btnUpdate" href="#">⬇ Download update</a>
-        <p class="tiny" style="margin-top:10px">Tap the downloaded file to install over this one — your sign-in is kept.</p>
+        <p class="tiny" style="margin-top:10px">Opens your browser to download. Tap the downloaded file to install over this one — your sign-in is kept.</p>
       </div>
     </section>
 
@@ -317,7 +317,35 @@
 
         $('updateWhat').textContent =
           'Version ' + latest.version + ' is available — you have ' + (info.version || running) + '.';
-        $('btnUpdate').setAttribute('href', latest.url);
+        // The href alone does nothing inside the native shell, and this was
+        // shipped broken from 2026-08-02 until it was observed on a real device
+        // on 2026-08-17: the banner appeared correctly and tapping the button
+        // did literally nothing, with no error.
+        //
+        // The cause is that this URL is same-origin, so Capacitor's
+        // shouldOverrideUrlLoading leaves it to the WebView instead of handing
+        // it to Android — and an Android WebView silently discards a download
+        // when no DownloadListener is registered. Neither MainActivity nor
+        // Capacitor's own bridge registers one (the server sends the APK as
+        // application/vnd.android.package-archive with nosniff, so the WebView
+        // can only ever treat it as a download).
+        //
+        // A Custom Tab is Chrome, which has a download manager, so handing the
+        // URL to Browser.open() is what actually starts the download. Fixed
+        // HERE rather than natively on purpose: this page is served from
+        // winlew.co, so the fix reaches every APK already installed. A
+        // DownloadListener in MainActivity would only ever help builds made
+        // after it — and the installs that need the fix are exactly the ones
+        // that could never receive it, since the broken button is the only way
+        // the app offers an update.
+        const apkUrl = new URL(latest.url, location.origin).href;
+        $('btnUpdate').setAttribute('href', apkUrl);
+        $('btnUpdate').onclick = (e) => {
+          const Browser = window.Capacitor.Plugins && window.Capacitor.Plugins.Browser;
+          if (!Browser) return; // no plugin — leave the plain link, which works in a browser tab
+          e.preventDefault();
+          Browser.open({ url: apkUrl }).catch(() => { window.open(apkUrl, '_blank'); });
+        };
         $('updateBar').classList.remove('hidden');
       } catch {
         // An update check is never worth interrupting the app for.
