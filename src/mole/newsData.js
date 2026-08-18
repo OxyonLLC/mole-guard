@@ -562,6 +562,83 @@ export const NEWS_ARTICLES = Object.freeze([
     date: "2026-08-16",
     body: "<p>Draft. Not published.</p>",
   },
+  {
+    // EVERY FIGURE HERE WAS READ OFF MAINNET on 2026-08-18, not taken from the
+    // announcement: the counterfeit mint's own account state, its full 449-
+    // signature history, and its current token accounts. The six-hour gap is
+    // derived from two independent sources — the mint's first signature
+    // (2025-03-26T16:16:36Z) and the X post id 1905021219067285813, which
+    // decodes to 2025-03-26T22:17:06.865Z. Neither number came from memory.
+    //
+    // CAUSATION IS ATTRIBUTED, NOT ASSERTED. That the counterfeit stalled the
+    // project's growth is the owner's own reading of what happened. The chain
+    // proves the fake existed and when; it cannot prove what it cost. The
+    // article says which is which.
+    slug: "the-fake-winlew",
+    status: NEWS_STATUSES.PUBLISHED,
+    featured: false,
+    category: "security",
+    image: "/images/news/generated/the-fake-winlew.png",
+    imageAlt:
+      "Generated cover for the counterfeit-token warning: the category label and headline set on the WinLEW dark gradient.",
+    title: "Someone Minted A Fake $WinLEW. We Had Six Hours.",
+    subtitle:
+      "March 26, 2025: a counterfeit $WinLEW appeared. The warning went out six hours later — and it changed how this project proves who it is.",
+    date: "2025-03-26",
+    body: `
+<p>On <strong>March 26, 2025</strong>, someone created a counterfeit $WinLEW token.</p>
+
+<p>Not a similar name. Not a parody. A deliberate impersonation, minted to be mistaken for this project's token by anyone who searched the name and did not check the address.</p>
+
+<h2>Six hours</h2>
+<p>Two timestamps tell that part of the story, and both can be checked without trusting us:</p>
+<ul>
+  <li>The counterfeit mint's <strong>first transaction</strong> on Solana: <code>2025-03-26T16:16:36Z</code>.</li>
+  <li>The <strong>warning post</strong> on X: post id <code>1905021219067285813</code>, which decodes to <code>2025-03-26T22:17:06Z</code>.</li>
+</ul>
+<p>Six hours and one minute. X post ids encode the instant they were created, so that second figure is not a claim about when we noticed — it is arithmetic on the post itself.</p>
+
+<h2>What the fake actually was</h2>
+<p>The counterfeit is <code>GzMm4iuxoCU3NUAyvr1kxTbQY7U8SzEBP4F5vEQAvPoB</code>. The real $WinLEW is, and has always been, <code>DnrcdQVH7fdbmm4EyD7LjT9mNNozF5HuWMeKcpvjpump</code>.</p>
+<p>Read off the chain today:</p>
+<ul>
+  <li>Total supply <strong>2,818,962.425</strong> — it did not even imitate the real token's supply.</li>
+  <li>Mint authority revoked, no freeze authority — dressed to pass a quick safety check.</li>
+  <li><strong>449 transactions in its entire life</strong>, the last on 2025-12-20. It has been inert since.</li>
+  <li><strong>13 token accounts ever existed. 8 wallets still hold a balance.</strong></li>
+</ul>
+<p>That last line is the part worth sitting with. Eight wallets are still holding a counterfeit token that will never be worth anything, and some of those people probably still believe they own $WinLEW.</p>
+
+<h2>What it changed</h2>
+<p>The response was not to post louder. It was to make the real token <em>checkable in the places people actually look</em> — registered and verified across the platforms a buyer checks before buying, so that "which one is real" stops being a judgement call and becomes a lookup.</p>
+<p>That is the reason this site is built the way it is. The burn ledger, the transparency centre, the snapshot tooling, the refusal to publish a number that cannot be traced to a transaction — all of it descends from a day when the difference between the real thing and a fake one was a string of characters most people would never compare.</p>
+
+<h2>What it cost</h2>
+<p>Here the honest answer is that the chain cannot settle it, so this is the project's own reading rather than a proven fact: the counterfeit landed at the worst possible moment, during the push that the March and April 2025 giveaways were built around, and the momentum did not recover.</p>
+<p>Several giveaways from that period were tied to milestones — a follower count, a holder count — and those milestones were never reached. Which means the giveaways never triggered.</p>
+<p><strong>Nothing is owed.</strong> A giveaway conditioned on a milestone that did not happen is not a debt, and pretending otherwise would be its own kind of dishonesty. Those records stay published exactly as they were written, with their conditions and their status intact, because deleting an unfulfilled promise is worse than leaving it standing unmet.</p>
+<p>The December 7, 2026 airdrop exists to close that chapter deliberately rather than let it hang — not to settle a debt, because there is not one, but because a project that keeps a list of things that never happened should eventually do something instead.</p>
+
+<h2>The line that stuck</h2>
+<blockquote><p>"Scammers don't just go after any crypto. They target the ones where they see the potential of $. This tells me #WinLEW is in the correct path to a successful future."</p></blockquote>
+<p>— Jim (@jim_xyo), the same day.</p>
+<p>That is a generous way to read being counterfeited, and it is not the whole truth — being targeted is not an achievement, and it cost this project more than it gave. But there is something in it. Nobody bothers to forge a thing that nobody wants.</p>
+
+<h2>If you take one thing from this</h2>
+<p><strong>Check the contract address. Every time.</strong> Not the name, not the logo, not the ticker, not who posted the link — all four of those were copied. The address is the only part that cannot be.</p>
+<p>The real one is <code>DnrcdQVH7fdbmm4EyD7LjT9mNNozF5HuWMeKcpvjpump</code>. Verify it on RugCheck, on Solscan, on any explorer you like. Do not take our word for it — that is the entire point.</p>
+`,
+    sources: [
+      { label: "The original warning on X (March 26, 2025)", url: "https://x.com/LewSales/status/1905021219067285813" },
+      { label: "The counterfeit mint on RugCheck", url: "https://rugcheck.xyz/tokens/GzMm4iuxoCU3NUAyvr1kxTbQY7U8SzEBP4F5vEQAvPoB" },
+      { label: "The real $WinLEW on RugCheck", url: "https://rugcheck.xyz/tokens/DnrcdQVH7fdbmm4EyD7LjT9mNNozF5HuWMeKcpvjpump" },
+    ],
+    related: [
+      { label: "Transparency Center", path: "/transparency/" },
+      { label: "Burn Center", path: "/burn/" },
+      { label: "Community Events", path: "/events/" },
+    ],
+  },
 ]);
 
 /** Published only, newest first. The one accessor every consumer should use. */
