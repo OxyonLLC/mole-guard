@@ -109,8 +109,17 @@
     transparency: [
       { id: 'home', label: 'Hub', path: HUB_PATH },
       { id: 'transparency', label: 'Transparency', path: '/transparency/' },
+      { id: 'giveaways', label: 'Giveaways', path: '/giveaways/' },
       { id: 'burn', label: 'Burn', path: '/burn/' },
       { id: 'governance', label: 'Governance', path: '/governance/' },
+      { id: 'about', label: 'About', path: ABOUT_PATH },
+    ],
+    giveaways: [
+      { id: 'home', label: 'Hub', path: HUB_PATH },
+      { id: 'giveaways', label: 'Giveaways', path: '/giveaways/' },
+      { id: 'transparency', label: 'Transparency', path: '/transparency/' },
+      { id: 'burn', label: 'Burn', path: '/burn/' },
+      { id: 'events', label: 'Events', path: '/events/' },
       { id: 'about', label: 'About', path: ABOUT_PATH },
     ],
     events: [
@@ -346,6 +355,19 @@
       accentRgb: '201,105,255',
       accentText: '#e2a2ff',
       icon: { type: 'glyph', value: '🏆', alt: 'WinLEW leaderboards icon' },
+    },
+    {
+      // Giveaway Records. Its own exact entry for the same reason /hodl/ and
+      // /community/ have theirs — a nav route with no PAGE_CONFIGS match
+      // silently inherits the storefront's identity, which has caught us twice.
+      match: ['/giveaways/'],
+      nav: NAV_SETS.giveaways,
+      active: 'giveaways',
+      metric: 'wallet',
+      subtitle: 'PROMISED • PAID • PROVEN',
+      accentRgb: '143,214,160',
+      accentText: '#8fd6a0',
+      icon: { type: 'glyph', value: '🎟️', alt: 'WinLEW giveaway records icon' },
     },
     {
       // HODL Rewards. Its own exact entry — a nav route with no PAGE_CONFIGS
@@ -823,6 +845,7 @@
         { label: 'Burn Center', path: '/burn/' },
         { label: 'Health / Status', path: '/health/' },
         { label: 'Transparency Center', path: '/transparency/' },
+        { label: 'Giveaway Records', path: '/giveaways/' },
       ],
     },
     {

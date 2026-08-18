@@ -317,6 +317,7 @@ export function buildWebsiteLinks({ baseUrl = (process.env.WEBSITE_BASE_URL || '
     `• Burn Center — ${u('/burn/')}`,
     `• Health / Status — ${u('/health/')}`,
     `• Transparency Center — ${u('/transparency/')}`,
+    `• Giveaway Records — ${u('/giveaways/')}`,
     '',
     '**🛠️ Explore & Build**',
     `• Merch (coming soon) — ${u('/merch/')}`,

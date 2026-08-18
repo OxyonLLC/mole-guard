@@ -59,7 +59,8 @@
     "cunt:multisig-verify": "node src/scripts/cunt-multisig-verify.js",
     "cunt:sign-page": "node src/scripts/cunt-sign-page.js",
     "snapshot:holders": "node src/scripts/holder-snapshot.js",
-    "news:covers": "node src/scripts/build-news-covers.mjs"
+    "news:covers": "node src/scripts/build-news-covers.mjs",
+    "giveaways:build": "node src/scripts/build-giveaways.mjs"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^0.92.0",

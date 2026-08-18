@@ -79,6 +79,7 @@ const DEFAULT_ROUTES = [
   '/quiz/',
   '/roadmap/',
   '/transparency/',
+  '/giveaways/',
   '/verify/',
   '/verify/profile.html',
   '/who-we-are/',
