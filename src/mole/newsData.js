@@ -563,6 +563,60 @@ export const NEWS_ARTICLES = Object.freeze([
     body: "<p>Draft. Not published.</p>",
   },
   {
+    // The listing was VERIFIED, not taken on trust. solpitch.com is a hash-route
+    // SPA, so its raw HTML contains no project content at all and an HTTP 200
+    // proves nothing — the same trap documented in docs/community-liquidity.md
+    // §4.1 for Raydium's farm URLs. Checked instead with a real headless browser
+    // render on 2026-08-18, which returned the live listing: "Lets EveryOne Win
+    // $WinLEW", category Memecoin, a Featured badge, and a vote count of 6.
+    //
+    // THE VOTE COUNT IS DELIBERATELY DATED in the body. It is a live number that
+    // will be wrong tomorrow, and an undated live number is a claim that rots.
+    slug: "solpitch-listing",
+    status: NEWS_STATUSES.PUBLISHED,
+    featured: false,
+    category: "ecosystem",
+    image: "/images/news/generated/solpitch-listing.png",
+    imageAlt:
+      "Generated cover for the SolPitch listing announcement: the category label and headline set on the WinLEW dark gradient.",
+    title: "We Built It First. Now We're Showing People.",
+    subtitle:
+      "$WinLEW is listed on SolPitch — a directory where the community votes. A listing is exposure, not a seal of approval, and the difference matters.",
+    date: "2026-08-17",
+    body: `
+<p>$WinLEW is now listed on <strong>SolPitch</strong>, a Solana project directory where visitors discover projects and vote on them.</p>
+
+<p>Verified rather than announced: the listing was checked on <strong>August 18, 2026</strong> with a real browser, because SolPitch is a single-page app whose raw HTML contains no project content — an HTTP 200 on that URL would prove nothing at all. The render returned the live page: <em>Lets EveryOne Win $WinLEW</em>, tagged <em>Memecoin</em>, carrying a <em>Featured</em> badge, with <strong>6 votes</strong> at the moment it was checked.</p>
+
+<p>That number is dated on purpose. It is a live counter and it will be wrong by the time you read this — which is exactly why it carries a timestamp instead of being quoted as a fact about the present.</p>
+
+<h2>What a listing is, and what it is not</h2>
+<p>Being listed somewhere is <strong>visibility</strong>. It is not verification, it is not an endorsement, and it is not a judgement by anyone that this project is good. A directory listing means a form was filled in and accepted.</p>
+<p>This is worth saying plainly because plenty of projects present a listing as though it were a credential. It is not one, and a site that argues for checkable claims should be the first to say so about its own good news.</p>
+<p>What it <em>does</em> do is put the work in front of people who have never seen it. That is the entire point.</p>
+
+<h2>Why this is late, and deliberately so</h2>
+<p>The order matters here. This project spent a long time building before asking for attention — a faucet, games, quizzes, Proof of Value, wallet verification, governance, burns, liquidity, security work, Discord bots, a transparency centre.</p>
+<p>None of that is a claim you have to take on faith. Every one of those has a page on this site with the receipts attached: the <a href="/burn/">burn ledger</a> with a transaction for every burn, the <a href="/transparency/">transparency centre</a> with the wallets named, the <a href="/giveaways/">giveaway records</a> showing 12,228,500 $WinLEW given away across 30 transfers — including the eighteen we cannot explain, listed anyway.</p>
+<p>A landing page was not called an ecosystem. The thing was built, and it is checkable, and that is why showing it to people now is not the same as asking them to believe a pitch.</p>
+
+<h2>You can actually participate in this one</h2>
+<p>SolPitch is voted on by whoever turns up. So this one is genuinely open: <a href="https://solpitch.com/#/project/lets-everyone-win-winlew-7a7219" rel="noopener noreferrer" target="_blank">find the listing</a>, read it, and vote if you think it deserves it.</p>
+<p>Read it first. If a directory listing convinces you of anything on its own, the problem is the directory.</p>
+
+<p><strong>Proof of Value — not Proof of Wealth.</strong></p>
+`,
+    sources: [
+      { label: "The announcement on X (August 17, 2026)", url: "https://x.com/LewSales/status/2089392824743768515" },
+      { label: "The $WinLEW listing on SolPitch", url: "https://solpitch.com/#/project/lets-everyone-win-winlew-7a7219" },
+    ],
+    related: [
+      { label: "Giveaway Records", path: "/giveaways/" },
+      { label: "Transparency Center", path: "/transparency/" },
+      { label: "Burn Center", path: "/burn/" },
+    ],
+  },
+  {
     // EVERY FIGURE HERE WAS READ OFF MAINNET on 2026-08-18, not taken from the
     // announcement: the counterfeit mint's own account state, its full 449-
     // signature history, and its current token accounts. The six-hour gap is
