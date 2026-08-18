@@ -123,16 +123,22 @@ export const EVENTS = [
     lastUpdatedIso: "2026-07-16",
   },
   {
-    // Added 2026-08-16 alongside the /news/ campaign article, which is still a
-    // DRAFT — this record is deliberately UPCOMING with null dates, and must
-    // not be promoted to LIVE until both the start/end times and the snapshot
-    // exist.
+    // LIVE from 2026-08-18T02:31Z. The snapshot the fairness argument rests on
+    // now exists, so the condition this record was held back for is met.
     //
-    // CORRECTION CARRIED FROM THE DRAFT: the owner's mock-up announcement said
-    // "THE SNAPSHOT HAS ALREADY BEEN TAKEN." It has not (owner confirmed the
-    // same day). Since the fairness of the whole campaign rests on that
-    // snapshot, this record states its absence explicitly rather than leaving
-    // the claim to be inherited from the announcement text.
+    // HISTORY, kept rather than tidied away: the owner's mock-up announcement
+    // said "THE SNAPSHOT HAS ALREADY BEEN TAKEN" on 2026-08-16 when it had not.
+    // That line was cut, this record stated the absence explicitly, and the
+    // snapshot was taken on 2026-08-18 before anything was published. The
+    // sequence matters more than the outcome: the claim came second.
+    //
+    // THE BASELINE IS A PAIR, taken 12 seconds apart so both routes share one
+    // start:
+    //   WinLEW  slot 439971290  sha256 22391a97c1093b48ebee2533a32b88f41b02a375cce0608d18e324bf80e4f59b
+    //   pool LP slot 439971320  sha256 aaba0d8f45400ba164292ad358f64b8793523b50911870a9e5e59f975c0b6c0a
+    // Both under docs/holder-snapshots/, both reproducible with
+    // `npm run snapshot:holders`. Two earlier snapshots exist and are kept as
+    // records; they are NOT the baseline, and used a looser exclusion rule.
     //
     // Arithmetic independently checked: 300,000/week over 90 days is 12.857
     // weeks = 3,857,143 WinLEW, matching the announced "~3.86M"; the tiered
@@ -140,11 +146,9 @@ export const EVENTS = [
     id: "buy-hodl-or-lp-campaign-2026",
     title: "Buy & HODL or Add Liquidity — 1,000,000 WinLEW Draw",
     type: EVENT_TYPES.GIVEAWAY,
-    status: EVENT_STATUSES.UPCOMING,
-    // Null on purpose. A campaign with no end time cannot be run fairly or
-    // audited afterwards; these must be filled in before it goes LIVE.
-    startIso: null,
-    endIso: null,
+    status: EVENT_STATUSES.LIVE,
+    startIso: "2026-08-18T02:31:22Z",
+    endIso: "2026-10-01T00:00:00Z",
     timezone: "UTC",
     host: "WinLEW",
     partnerId: null,
@@ -159,22 +163,22 @@ export const EVENTS = [
     // someone read an address they can click instead. participationUrl below is
     // the canonical place for it.
     eligibility:
-      "Wallets that either increase their WinLEW position by buying and holding, or add liquidity to the WinLEW/SOL Raydium pool, during the campaign window. Determined on-chain against a starting snapshot. NOTE: the snapshot has NOT been taken as of 2026-08-16, so the window has not opened. The Burn Wallet's 40M lock of the same date is explicitly excluded and does not count as participation.",
+      "Verified WinLEW accounts (a wallet linked to a verified identity) that, measured across all of their linked wallets, either INCREASE their WinLEW position by at least 1,500 WinLEW, or increase their WinLEW/SOL Raydium pool LP holding, between the opening and closing snapshots. Qualification is per verified ACCOUNT, not per wallet: holding many wallets does not multiply entries. Determined on-chain by comparing two snapshots — nobody submits anything, and nothing is claimed. Excluded: project-owned addresses (reserves, burn wallet, pools, locks) and any off-curve program address, none of which can win. The Burn Wallet's 40M lock of 2026-08-16 does not count as participation.",
     rewards:
       "Committed: 1,000,000 WinLEW to one randomly selected participant. Discretionary and NOT promised: the pool may be increased to three winners (3,000,000 / 2,000,000 / 1,000,000; 6,000,000 total) if participation warrants it. Separately proposed and not yet committed: a 90-day Raydium farm at 300,000 WinLEW/week, ~3,857,143 WinLEW total.",
     rules:
-      "One entry per qualifying wallet, size-independent. Winner selected at random from the eligible set after the campaign window closes. Not a financial promotion: no return is promised, the prize is a fixed token quantity rather than a fixed value, and providing liquidity carries impermanent-loss risk. Both qualifying routes currently involve spending money; if a free entry route is added it will be recorded here.",
+      "TWO ENTRIES MAXIMUM PER ACCOUNT. Increasing your position earns one entry; adding liquidity earns one entry; nobody can hold more than two however many times they buy, deposit, or split across wallets. Each is a yes/no test, not a count — buying ten times is the same one entry as buying once, and so is depositing ten times. You must STILL HOLD the increase at the closing snapshot: buy then sell, or deposit then withdraw, and that entry is not earned. Adding liquidity spends the WinLEW an increase would otherwise be measured in, so providing liquidity counts as BOTH entries — you cannot lose your position entry by using it to provide liquidity. Size-independent and time-independent: a larger position earns no more entries than a smaller one, and joining on day one earns no more than joining on the last day. Winner drawn at random from the eligible set after the closing snapshot, by a published method fixed in advance. Not a financial promotion: no return is promised, the prize is a fixed token quantity rather than a fixed value, and providing liquidity carries impermanent-loss risk.",
     participationUrl: "https://raydium.io/liquidity/increase/?mode=add&pool_id=5nTz6Cq7U54TArLEFMgFUatcZXh5NG9BVrecqMrJ92Lx",
     evidence: [],
     results: {
       summary:
-        "Not started. The starting snapshot has not been taken and no start/end times have been set, so no wallet is eligible yet.",
+        "Running. Opening snapshots taken 2026-08-18T02:31Z — WinLEW at slot 439971290, pool LP at slot 439971320, both published under docs/holder-snapshots/ and reproducible with `npm run snapshot:holders`. The closing snapshot is due 2026-10-01T00:00Z, BEFORE Raydium Farm Round 2 reopens the same day: staking LP tokens moves them out of your wallet, so the close is deliberately sequenced ahead of it. No winner has been drawn.",
       standingsUrl: null,
       winners: null,
       payoutStatus: "not-applicable",
     },
     quizTournament: null,
-    lastUpdatedIso: "2026-08-16",
+    lastUpdatedIso: "2026-08-18",
   },
   {
     // Added 2026-08-16. The launch date is EVIDENCED, not assumed: pump.fun's

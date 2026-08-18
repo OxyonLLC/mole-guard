@@ -200,8 +200,19 @@ async function main() {
     const owner = info.owner;
     const program = ownerProgram.get(owner) || SYSTEM_PROGRAM_ID;
     const named = PROJECT_ADDRESSES.get(owner) || PROJECT_ADDRESSES.get(entry.pubkey.toBase58()) || null;
-    const programLabel =
+    let programLabel =
       program === SYSTEM_PROGRAM_ID ? null : KNOWN_PROGRAMS.get(program) || `program-controlled (${program})`;
+    // "System-owned means a person" is NOT sufficient, and assuming it let the
+    // Raydium CPMM pool's own authority into the participant set on 2026-08-18.
+    // A program-derived address with no data is ALSO owned by the System
+    // Program, so the owner check alone cannot see it. What separates them is
+    // the curve: a real wallet's address is a valid ed25519 point because a
+    // private key produced it, while a PDA is off-curve by construction —
+    // that is the whole reason PDAs exist. No key can ever sign for an
+    // off-curve address, so it cannot be a participant.
+    if (!programLabel && !PublicKey.isOnCurve(new PublicKey(owner))) {
+      programLabel = "off-curve PDA (no key can sign for it)";
+    }
     return {
       tokenAccount: entry.pubkey.toBase58(),
       owner,
