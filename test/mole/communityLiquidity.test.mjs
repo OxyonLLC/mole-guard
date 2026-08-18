@@ -137,7 +137,7 @@ describe('communityLiquidity: summarizeCommunityLiquidity', () => {
     assert.equal(summary.length, 11);
     // 58 until 2026-08-10, when re-walking the LP mint found two founder
     // deposits (2026-08-08 and 2026-08-10) that were not in the ledger.
-    assert.equal(COMMUNITY_LIQUIDITY_EVENTS.length, 60);
+    assert.equal(COMMUNITY_LIQUIDITY_EVENTS.length, 61);
 
     let totalDeposited = 0n;
     let totalWithdrawn = 0n;
@@ -145,7 +145,7 @@ describe('communityLiquidity: summarizeCommunityLiquidity', () => {
       totalDeposited += BigInt(row.totalWinlewDepositedBaseUnits);
       totalWithdrawn += BigInt(row.totalWinlewWithdrawnBaseUnits);
     }
-    assert.equal(totalDeposited.toString(), '123881073317525');
+    assert.equal(totalDeposited.toString(), '133631351215113');
     assert.equal(totalWithdrawn.toString(), '57102537754173');
 
     const activeCount = summary.filter((s) => s.status === LIQUIDITY_PROVIDER_STATUSES.ACTIVE).length;
@@ -170,7 +170,7 @@ describe('communityLiquidity: summarizeCommunityLiquidity', () => {
     const founder = summarizeCommunityLiquidity().find(
       (s) => s.wallet === 'D6d5byBxBcddovgQ2UPUMpPDpJukjyC7C4Hcg3v4FRkZ'
     );
-    assert.equal(founder.netLpTokenAmount.toString(), '285924362877');
+    assert.equal(founder.netLpTokenAmount.toString(), '400227974978');
     assert.equal(founder.status, LIQUIDITY_PROVIDER_STATUSES.ACTIVE);
   });
 

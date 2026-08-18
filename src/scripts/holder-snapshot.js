@@ -34,6 +34,11 @@ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", ".
 dotenv.config({ path: path.join(ROOT, ".env") });
 
 const WINLEW_MINT = "DnrcdQVH7fdbmm4EyD7LjT9mNNozF5HuWMeKcpvjpump";
+// The WinLEW/SOL Raydium pool's LP mint. Snapshotting THIS is how the campaign's
+// liquidity route is measured: holding more LP at the close than at the open is
+// exactly "added liquidity and kept it there", with no transaction walking.
+const POOL_LP_MINT = "8y5pTux9v3tPYrZXoq6muPo7gaUmfD8bzSBVYJ1uEnm4";
+const MINTS = new Map([["winlew", WINLEW_MINT], ["lp", POOL_LP_MINT]]);
 const TOKEN_PROGRAM_ID = new PublicKey("TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA");
 // Deliberately NOT under data/ or any directory named snapshots/ — .gitignore
 // excludes both, and a snapshot that lives on one laptop is not evidence of
@@ -86,8 +91,14 @@ const KNOWN_PROGRAMS = new Map([
 ]);
 
 function parseArgs(argv) {
-  const flags = new Set(argv.slice(2).filter((a) => a.startsWith("--")));
-  return { write: flags.has("--write"), json: flags.has("--json") };
+  const args = argv.slice(2);
+  const flags = new Set(args.filter((a) => a.startsWith("--")));
+  const which = String(args.find((a) => !a.startsWith("--")) || "winlew").toLowerCase();
+  const mint = MINTS.get(which);
+  if (!mint) {
+    throw new Error(`Unknown target "${which}". Use one of: ${[...MINTS.keys()].join(", ")}`);
+  }
+  return { write: flags.has("--write"), json: flags.has("--json"), which, mint };
 }
 
 function rpcEndpoints() {
@@ -144,8 +155,8 @@ function formatAmount(raw, decimals) {
 }
 
 async function main() {
-  const { write, json } = parseArgs(process.argv);
-  const mint = new PublicKey(WINLEW_MINT);
+  const { write, json, which, mint: mintAddress } = parseArgs(process.argv);
+  const mint = new PublicKey(mintAddress);
 
   // The slot is read FIRST and recorded, so the published "as of" figure can
   // only ever be at or before the data — never a slot invented afterwards.
@@ -160,7 +171,7 @@ async function main() {
   // the same query behind the 2026-08-13 count of 75 holders / 226 accounts.
   const accounts = await withRpcFailover("getParsedProgramAccounts", (conn) =>
     conn.getParsedProgramAccounts(TOKEN_PROGRAM_ID, {
-      filters: [{ dataSize: 165 }, { memcmp: { offset: 0, bytes: WINLEW_MINT } }],
+      filters: [{ dataSize: 165 }, { memcmp: { offset: 0, bytes: mintAddress } }],
     }));
 
   // WHO OWNS EACH OWNER. A named exclusion list only catches addresses someone
@@ -221,7 +232,8 @@ async function main() {
   const artifact = {
     kind: "winlew-holder-snapshot",
     version: 1,
-    mint: WINLEW_MINT,
+    target: which,
+    mint: mintAddress,
     slot,
     takenAtIso,
     decimals,
@@ -247,7 +259,7 @@ async function main() {
   if (json) {
     console.log(JSON.stringify({ ...artifact, accounts: undefined, sha256 }, null, 2));
   } else {
-    console.log(`\nWinLEW holder snapshot — slot ${slot}  ${takenAtIso}`);
+    console.log(`\n${which} snapshot — slot ${slot}  ${takenAtIso}`);
     console.log(`  supply            ${formatAmount(supplyRaw, decimals)}`);
     console.log(`  sum of balances   ${formatAmount(sumRaw, decimals)}`);
     console.log(`  complete          ${complete ? "YES — sum matches supply exactly" : "NO"}`);
@@ -292,7 +304,7 @@ async function main() {
   }
 
   fs.mkdirSync(OUT_DIR, { recursive: true });
-  const file = path.join(OUT_DIR, `holders-slot-${slot}.json`);
+  const file = path.join(OUT_DIR, `${which}-slot-${slot}.json`);
   if (fs.existsSync(file)) {
     console.error(`\nREFUSING TO OVERWRITE ${path.relative(ROOT, file)} — a snapshot is not something to retake.`);
     process.exit(1);

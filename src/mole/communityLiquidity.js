@@ -80,8 +80,15 @@ export const FARM_PROGRAMS = Object.freeze({
     address: "3ew3rB5UTgDNxuLNGm1Bvb4krBscBMzJjptvYbA8R8d7",
     windowLabel: "Jun 16, 2025 – Jul 2026 (residual activity)",
     status: "reopening",
-    plannedReopenWindowLabel: "Sept 1 – Dec 31, 2026 (planned)",
-    description: "The project's second WinLEW/SOL LP staking farm. Mostly drained but still holds a small residual balance (~$17 as of 2026-07-25) — planned to reopen Sept 1, 2026 and run through Dec 31, 2026 / Jan 1, 2027.",
+    // Moved from Sept 1 to Oct 1 on 2026-08-18, deliberately: the community
+    // campaign runs Aug 17 – Oct 1, and the farm opening mid-campaign would
+    // have broken the campaign's own liquidity test. Staking LP tokens moves
+    // them out of the provider's wallet into the farm, so a participant who
+    // staked before the closing snapshot would have read as holding NO LP —
+    // and lost the entry their deposit had earned. Opening the day the
+    // campaign closes removes the collision instead of working around it.
+    plannedReopenWindowLabel: "Oct 1 – Dec 31, 2026 (planned)",
+    description: "The project's second WinLEW/SOL LP staking farm. Mostly drained but still holds a small residual balance (~$17 as of 2026-07-25) — planned to reopen Oct 1, 2026 and run through Dec 31, 2026 / Jan 1, 2027.",
     depositUrl: "https://raydium.io/liquidity/increase/?mode=add&pool_id=5nTz6Cq7U54TArLEFMgFUatcZXh5NG9BVrecqMrJ92Lx",
     stakeUrl: null,
   },
@@ -1100,6 +1107,33 @@ export const COMMUNITY_LIQUIDITY_EVENTS = [
     evidenceSource: "Solana mainnet (Alchemy RPC), getTransaction jsonParsed -- Raydium CPMM 'Deposit' instruction (LP-mint mintTo), token-balance delta on the depositor's own wallet, independently verified 2026-08-10",
     verifiedAtIso: "2026-08-10T00:00:00.000Z",
     explorerUrl: "https://solscan.io/tx/5yFUvCuNRGaYD4kwKQS8S49ViGETusRSWBvfKzHEDrTCUkY22CsCnRaVUJMNrGPRtmSeK8Y1vM8TbQ1TeWaPE3ut",
+  },
+  {
+    // The founder's own deposit opening the Aug 17 – Oct 1 community campaign,
+    // made deliberately as a starting position rather than as an entry: the
+    // Developer Reserve is an excluded project address and cannot win the draw.
+    // It lands INSIDE the campaign's LP baseline snapshot (slot 439968986,
+    // taken 37 minutes later), so it is start-of-window state, not participation.
+    //
+    // solAmountLamports is the signer's lamport delta net of the 20,000-lamport
+    // fee. If any part of that delta was account rent rather than deposited SOL,
+    // this figure is high by that rent — the WinLEW and LP amounts are read
+    // directly from token-balance deltas and carry no such caveat.
+    id: "lp-2026-08-18-d6d5by-deposit-19",
+    discordHandle: null,
+    role: "founder",
+    wallet: "D6d5byBxBcddovgQ2UPUMpPDpJukjyC7C4Hcg3v4FRkZ",
+    type: LIQUIDITY_EVENT_TYPES.DEPOSIT,
+    dateIso: "2026-08-18T01:38:03Z",
+    winlewAmountBaseUnits: "9750277897588",
+    solAmountLamports: "1353687328",
+    lpTokenAmount: "114303612101",
+    signature: "36TMoVQqEjvj4RGX7dGmMzrn6WLVd7tKc5adhhaSo5GvZNemHwCT88PNRkwB2kw6WiWGFDfpJHgeDratyeCzbGXa",
+    poolAddress: TRACKED_POOL_ADDRESS,
+    evidenceSource:
+      "Solana mainnet (Alchemy RPC), getTransaction jsonParsed -- LP-mint mintTo, token-balance delta on the depositor's own wallet, independently verified 2026-08-18",
+    verifiedAtIso: "2026-08-18T00:00:00.000Z",
+    explorerUrl: "https://solscan.io/tx/36TMoVQqEjvj4RGX7dGmMzrn6WLVd7tKc5adhhaSo5GvZNemHwCT88PNRkwB2kw6WiWGFDfpJHgeDratyeCzbGXa",
   },
 ];
 

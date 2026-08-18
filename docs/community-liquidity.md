@@ -36,7 +36,7 @@ Both are Raydium Farm-program accounts (`FarmqiPv5eAj3j1GMdMCMUGXqPUvmquZtMy86QH
 | | Address | Window | Status |
 |---|---|---|---|
 | Farm Round 1 | `5DAWnkAg2FE8Ws9ZbRdSXunc1SupJeaxBid1hX5qXjG9` | Mar 10 – Jul 25, 2025 | Closed / drained — $0 TVL |
-| Farm Round 2 | `3ew3rB5UTgDNxuLNGm1Bvb4krBscBMzJjptvYbA8R8d7` | Jun 16, 2025 – Jul 2026 (residual activity) | Reopening — ~$17 residual TVL as of 2026-07-25; owner-confirmed planned reopen **Sept 1, 2026 → Dec 31, 2026 / Jan 1, 2027** |
+| Farm Round 2 | `3ew3rB5UTgDNxuLNGm1Bvb4krBscBMzJjptvYbA8R8d7` | Jun 16, 2025 – Jul 2026 (residual activity) | Reopening — ~$17 residual TVL as of 2026-07-25; owner-confirmed planned reopen **Oct 1, 2026 → Dec 31, 2026 / Jan 1, 2027** (moved from Sept 1 on 2026-08-18 so the farm opens as the community campaign closes — see the comment in `FARM_PROGRAMS`) |
 
 Both are documented on `/transparency/` under a new "🌾 Liquidity Farm Rounds" section, separate from the main component grid — matches the user's ask to surface these as reopenable, not archived.
 
