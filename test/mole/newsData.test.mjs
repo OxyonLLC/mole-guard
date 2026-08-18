@@ -218,8 +218,27 @@ test("every Solscan transaction linked from a news article exists in the burn le
   // caught before publish, but only by chance. This makes it structural.
   //
   // §12 of the build brief: "Do not invent proof URLs."
+  //
+  // WIDENED 2026-08-18: the rule is "a signature cited as proof must trace to a
+  // record in this repo", but the check only knew about burns, so the verified
+  // 2BRZ giveaway payout read as invented. The fix is to teach it the other
+  // ledgers rather than to weaken it — a signature still has to live somewhere
+  // before an article may cite it.
   const { BURN_EVENTS } = await import("../../src/mole/burnEvents.js");
-  const known = new Set(BURN_EVENTS.map((e) => e.signature).filter(Boolean));
+  const { COMMUNITY_LIQUIDITY_EVENTS } = await import("../../src/mole/communityLiquidity.js");
+  const { EVENTS } = await import("../../src/mole/eventsData.js");
+
+  const known = new Set(
+    [...BURN_EVENTS, ...COMMUNITY_LIQUIDITY_EVENTS].map((e) => e.signature).filter(Boolean),
+  );
+  // Event records carry their proof as evidence URLs rather than a signature
+  // field, so pull the signatures back out of those links.
+  for (const event of EVENTS) {
+    for (const item of event.evidence || []) {
+      const found = String(item.url || "").match(/solscan\.io\/tx\/([1-9A-HJ-NP-Za-km-z]{60,90})/);
+      if (found) known.add(found[1]);
+    }
+  }
 
   const offenders = [];
   for (const article of NEWS_ARTICLES) {

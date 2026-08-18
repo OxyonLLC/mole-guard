@@ -269,6 +269,9 @@ export const NEWS_ARTICLES = Object.freeze([
     status: NEWS_STATUSES.PUBLISHED,
     featured: false,
     category: "ecosystem",
+    image: "/images/2brz-partnership.jpg",
+    imageAlt:
+      "The original 2BRZ x WinLEW announcement graphic: 'PartnerShips Matter' above the $2BRZ and $WINLEW token logos either side of a handshake, with a rocket between them.",
     title: "WinLEW x 2BRZ",
     subtitle:
       "April 2025: a community collaboration between WinLEW and 2 Brotherz — and what the record actually shows.",
@@ -282,12 +285,25 @@ export const NEWS_ARTICLES = Object.freeze([
 <h2>What the record shows now</h2>
 <p>WinLEW's own partner register lists 2BRZ as a <strong>Historical Community Partner</strong> with an <em>unconfirmed</em> current status. That is deliberate and it is not a slight: it means the announcement is documented and the collaboration happened, but nothing in the record establishes an ongoing formal relationship today. Rather than quietly drop the entry or imply more than can be shown, it stays listed with its status stated plainly.</p>
 
+<h2>The 500,000 $WinLEW giveaway</h2>
+<p>The partnership was not only an announcement. Alongside it, the @WinLewToken account ran a giveaway for <strong>500,000 WinLEW</strong> — one winner, drawn from people who showed support for <em>both</em> communities, with the draw set for April 10, 2025.</p>
+<p>It was paid. That is checkable rather than asserted:</p>
+<ul>
+  <li><strong>Exactly 500,000.000000 WinLEW</strong> left the project's X Faucet Reserve (<code>GFxz42bi…C7EhAp</code>) and arrived in the winner's wallet in a single transfer.</li>
+  <li>Signature <code>57yz552Q…FDjr4Y</code>, at <code>2025-04-11T02:38:33Z</code> — which is the evening of April 10 in the project's own timezone, matching the "Paid ..!!" post to the day.</li>
+</ul>
+<p>The winner, <strong>@_zrago</strong>, published their own wallet address when they entered, which is the only reason it can be named here — the record is theirs, not something disclosed on their behalf.</p>
+<p>Two things stand out reading the chain back today. The winner was not only entering: in the days either side of the draw they bought roughly <strong>1.5 million WinLEW</strong> on the open market with their own money. And they are still here — that wallet held <strong>1,595,146.428 WinLEW</strong> at the campaign snapshot on August 18, 2026, sixteen months later.</p>
+<p>A giveaway that pays, to someone who then stays, is a better argument for the thing than the announcement was.</p>
+
 <h2>A note on the date</h2>
 <p>This article is dated April 2, 2025, which corrects WinLEW's own earlier records. Both the partner entry and the event entry previously read April 1. X post IDs encode the moment they were created, and the announcement's ID decodes to <code>2025-04-03T02:18:46Z</code> — which is 8:18 PM on April 2 in the project's own timezone.</p>
 <p>The proof was inside the link those records already stored. It is corrected in both places, and a test now re-derives the date from that link so it cannot slip back.</p>
 `,
     sources: [
       { label: "Original announcement on X (April 2, 2025)", url: "https://x.com/LewSales/status/1907618750523736507" },
+      { label: "The 500,000 WinLEW giveaway announcement on X", url: "https://x.com/WinLewToken/status/1907256355477500314" },
+      { label: "Payout transaction on Solscan (exactly 500,000 WinLEW)", url: "https://solscan.io/tx/57yz552QCvVDNqfg5d5YXqgeqMF8TCLEb39toEmgRN7SDYHUM3PLXPLCT9A4tQzxezSjzAkc5je88oQ2CYFDjr4Y" },
       { label: "2BRZ token on Pump.fun", url: "https://pump.fun/coin/3oB7hyAZXqrzzbSebt3XykCrXqAX6Vv57Qdin3bVpump" },
       { label: "2brz.com", url: "http://2brz.com" },
       { label: "WinLEW partner register", url: "/partners/" },

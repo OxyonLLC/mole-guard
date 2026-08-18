@@ -343,12 +343,22 @@ export const EVENTS = [
     participationUrl: null,
     evidence: [
       { label: "Partnership announcement (X, April 2, 2025 — post id 1907618750523736507 decodes to 2025-04-03T02:18:46Z UTC, i.e. 8:18 PM Mountain on April 2)", url: "https://x.com/LewSales/status/1907618750523736507" },
+      { label: "The 500,000 WinLEW giveaway announcement (@WinLewToken, draw set for April 10, 2025)", url: "https://x.com/WinLewToken/status/1907256355477500314" },
+      // VERIFIED ON-CHAIN 2026-08-18, not transcribed: exactly 500,000.000000
+      // WinLEW left the X Faucet Reserve (GFxz42bi…C7EhAp) for the winner's
+      // wallet in one transfer, at 2025-04-11T02:38:33Z — the evening of April
+      // 10 Mountain, matching the "Paid ..!!" post to the day. Read from
+      // getTransaction token-balance deltas.
+      { label: "Payout transaction — exactly 500,000 WinLEW from the X Faucet Reserve (2025-04-11T02:38:33Z)", url: "https://solscan.io/tx/57yz552QCvVDNqfg5d5YXqgeqMF8TCLEb39toEmgRN7SDYHUM3PLXPLCT9A4tQzxezSjzAkc5je88oQ2CYFDjr4Y" },
     ],
     results: {
-      summary: "Announcement published; see the linked partner record (src/mole/partnersData.js, id: 2brz) for current status.",
+      summary:
+        "Announcement published, and the accompanying 500,000 WinLEW giveaway was drawn and PAID — verified on-chain, not asserted. See the linked partner record (src/mole/partnersData.js, id: 2brz) for current partnership status.",
       standingsUrl: null,
-      winners: null,
-      payoutStatus: "not-applicable",
+      // Named only because the winner published their own wallet address when
+      // they entered. Nothing here was disclosed on anyone's behalf.
+      winners: "@_zrago — 500,000 WinLEW, paid 2025-04-11T02:38:33Z",
+      payoutStatus: "paid",
     },
     quizTournament: null,
     lastUpdatedIso: "2026-07-16",
