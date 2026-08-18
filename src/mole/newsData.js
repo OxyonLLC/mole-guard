@@ -193,6 +193,9 @@ export const NEWS_ARTICLES = Object.freeze([
     status: NEWS_STATUSES.DRAFT,
     featured: false,
     category: "announcements",
+    image: "/images/news/generated/liquidity-and-hodl-campaign.png",
+    imageAlt:
+      "Generated cover for the campaign announcement: the category label and headline set on the WinLEW dark gradient.",
     title: "Fine. Let's Make This More Interesting.",
     subtitle:
       "1,000,000 $WinLEW to one random participant — and you do not have to provide liquidity to qualify.",
@@ -327,6 +330,9 @@ export const NEWS_ARTICLES = Object.freeze([
     status: NEWS_STATUSES.PUBLISHED,
     featured: false,
     category: "milestones",
+    image: "/images/news/generated/two-year-anniversary-airdrop.png",
+    imageAlt:
+      "Generated cover for the two-year anniversary airdrop: the category label and headline set on the WinLEW dark gradient.",
     title: "Two Years. December 7.",
     subtitle:
       "$WinLEW was created on December 7, 2024. On December 7, 2026, there will be an airdrop.",
@@ -374,6 +380,9 @@ export const NEWS_ARTICLES = Object.freeze([
     status: NEWS_STATUSES.PUBLISHED,
     featured: false,
     category: "development",
+    image: "/images/news/generated/hodl-rewards-opens.png",
+    imageAlt:
+      "Generated cover for the HODL Rewards launch: the category label and headline set on the WinLEW dark gradient.",
     title: "HODL Rewards Is Open.",
     subtitle:
       "A weekly payout for holding and taking part — with hard limits a governance vote cannot raise.",
@@ -445,6 +454,9 @@ export const NEWS_ARTICLES = Object.freeze([
     status: NEWS_STATUSES.PUBLISHED,
     featured: false,
     category: "burns",
+    image: "/images/news/generated/burn-history.png",
+    imageAlt:
+      "Generated cover for the full burn history: the category label and headline set on the WinLEW dark gradient.",
     title: "Every WinLEW Burn, In Order.",
     subtitle:
       "50,000,000 WinLEW no longer exists — half the long-term target. Here is every burn, and why our own ledger says a smaller number.",
@@ -513,6 +525,9 @@ export const NEWS_ARTICLES = Object.freeze([
     status: NEWS_STATUSES.DRAFT,
     featured: false,
     category: "development",
+    image: "/images/news/generated/winlew-v4.png",
+    imageAlt:
+      "Generated cover for the v4 release: the category label and headline set on the WinLEW dark gradient.",
     title: "WinLEW v4.0.0",
     subtitle: "Placeholder — not yet approved for publication.",
     date: "2026-08-16",
