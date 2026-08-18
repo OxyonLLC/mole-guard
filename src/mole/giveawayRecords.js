@@ -255,6 +255,21 @@ export const GIVEAWAY_PAYOUTS = Object.freeze([
     role: null,
   },
   {
+    // THE LARGEST UNMATCHED PAYOUT, investigated 2026-08-18 rather than left
+    // as a question mark. What the chain settles:
+    //
+    //  - It was a GIFT, not a sale. The reserve itself signed, and the only
+    //    SOL that moved was the reserve PAYING 0.00204 to create the
+    //    recipient's token account. Nothing came back. Checked precisely
+    //    because an OTC sale recorded as a giveaway would inflate this ledger.
+    //  - The recipient is a real wallet (on-curve), not a program.
+    //  - They then bought ~5,725,235 more WinLEW on the open market from the
+    //    Pump.fun bonding curve across three purchases through 2025.
+    //  - On 2026-01-18 they moved exactly 12,000,000 out in one transfer and
+    //    closed the account on 2026-04-26.
+    //
+    // What the chain CANNOT settle is why it was sent. No announcement from
+    // that date accounts for 3,500,000, so it stays unmatched.
     dateIso: "2025-04-01T20:15:30.000Z",
     amountBaseUnits: "3500000000000",
     recipientWallet: "AqwHdem1xsrLQ6vHvaz6VHvucakDVQw9sHZprPPZQemX",
@@ -381,6 +396,10 @@ export const GIVEAWAY_PAYOUTS = Object.freeze([
     role: null,
   },
   {
+    // 1,500 is the platform's own minimum payout unit, and this is one of
+    // three transfers of 1,000-1,500 from this wallet. Almost certainly faucet
+    // activity rather than a prize — but "almost certainly" is not evidence,
+    // so it is counted and shown like every other transfer.
     dateIso: "2025-08-15T15:25:20.000Z",
     amountBaseUnits: "1500000000",
     recipientWallet: "2yupCJfQKvDzUKoD2nXC5nYGGWG8aibjL5jpQZteJqSA",
@@ -408,6 +427,11 @@ export const GIVEAWAY_PAYOUTS = Object.freeze([
     role: null,
   },
   {
+    // One of a PAIR of 1,000,000 transfers 44 seconds apart, both to wallets
+    // that are liquidity providers in communityLiquidity.js and both still
+    // large holders. They land two days after the 50,000,000 holder transfer
+    // to the burn wallet of 2026-07-25. Suggestive of thanks to liquidity
+    // providers; no announcement says so, so it stays unmatched.
     dateIso: "2026-07-27T00:20:42.000Z",
     amountBaseUnits: "1000000000000",
     recipientWallet: "9JGvjo1bu4WAiuSCB2neW6aKniqFECGuJ3DLvSawB39k",
