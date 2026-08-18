@@ -211,17 +211,40 @@ export const NEWS_ARTICLES = Object.freeze([
 <p>And you do <strong>not</strong> have to provide liquidity to qualify.</p>
 
 <h2>How you enter</h2>
-<p>During the campaign window, two things count:</p>
+<p>During the campaign window, two things count — and you can hold <strong>two entries at most</strong>:</p>
 <ul>
-  <li><strong>Buy and hold $WinLEW</strong>, or</li>
-  <li><strong>Add liquidity</strong> to the $WinLEW / SOL Raydium pool.</li>
+  <li><strong>Increase your $WinLEW position</strong> by at least 1,500 = <strong>1 entry</strong></li>
+  <li><strong>Add liquidity</strong> to the $WinLEW / SOL Raydium pool = <strong>1 entry</strong></li>
 </ul>
-<p>Do either and your wallet joins the eligible pool. Entry is not weighted by size — a small participant and a large one hold the same single entry.</p>
+<p>Adding liquidity <em>spends</em> the $WinLEW an increase would otherwise be measured in, so <strong>providing liquidity counts as both</strong>. You cannot lose an entry by supporting the pool. That rule is written here rather than applied quietly, because a rule that only helps people is still a rule they are owed.</p>
+<p>It says "increase your position" rather than "buy" for a reason worth admitting: comparing two snapshots shows that your balance went up, not <em>why</em>. A purchase, a faucet claim and a gift from a friend all look identical. So the campaign measures what it can actually see, and says so.</p>
+<p>Each entry is a yes/no test, never a count:</p>
+<ul>
+  <li>Buying ten times is the same one entry as buying once.</li>
+  <li>Ten liquidity deposits are the same one entry as one.</li>
+  <li>Twenty wallets are <strong>not</strong> twenty entries — qualification is per verified account.</li>
+</ul>
+<p>Entry is not weighted by size and not weighted by time. A large participant and a small one hold the same entries, and so do someone who joined in the first hour and someone who joined in the last.</p>
+
+<h2>Two things that will disqualify an entry</h2>
+<p>You have to <strong>still hold it at the closing snapshot</strong>:</p>
+<ul>
+  <li>Buy, then sell before the close — no position entry.</li>
+  <li>Add liquidity, then withdraw it before the close — no liquidity entry.</li>
+</ul>
+<p>And one requirement worth putting above the fold rather than in the small print: <strong>your wallet has to be verified at winlew.co</strong>. Qualification is per account, and per account means nothing unless wallets can be tied to one. That is what stops a single person entering twenty times — which is to say, it is what makes everyone else's odds real.</p>
 
 <h2>The snapshot</h2>
 <p>A holder snapshot marks the campaign's starting point, so nobody has to prove anything afterwards with screenshots. It is taken from the chain, and both the slot number and the timestamp are published here once it exists.</p>
-<p><strong>Status: not yet taken.</strong> It will be taken at the campaign start time above, <em>after</em> the Burn Wallet finished locking its tokens on August 16, 2026. That lock is not liquidity and does not count as campaign participation.</p>
-<p>Once the snapshot is taken, this section is updated with its exact slot so anyone can reproduce the starting balances themselves. Until then, treat the campaign as not yet started.</p>
+<p><strong>Status: taken.</strong> Two of them, twelve seconds apart, so both entry routes start at the same instant:</p>
+<ul>
+  <li>$WinLEW holders — <strong>slot 439971290</strong>, SHA-256 <code>22391a97&hellip;4f59b</code></li>
+  <li>Pool LP holders — <strong>slot 439971320</strong>, SHA-256 <code>aaba0d8f&hellip;b6c0a</code></li>
+  <li>Both at <strong>2026-08-18 02:31 UTC</strong></li>
+</ul>
+<p>Here is the part that matters more than the slot numbers. Every balance in that snapshot sums to <strong>exactly 950,000,000 $WinLEW</strong> — the token's entire supply. That is not a formatting detail, it is the proof of completeness: if even one holder had been missed, the total would not add up. Nobody can be skipped without the arithmetic saying so.</p>
+<p>Anyone can reproduce it. The tool reads the same public chain you can read, and sorts its output canonically so two people running it independently get byte-identical files. Compare your hash to ours.</p>
+<p>Project wallets, reserves, pools, locked accounts and program-owned addresses are all excluded and cannot win. The Burn Wallet's 40M lock of August 16 is not liquidity and does not count as participation.</p>
 
 <h2>If participation grows</h2>
 <p>At least one participant receives 1,000,000 $WinLEW. That part is committed.</p>
@@ -235,6 +258,12 @@ export const NEWS_ARTICLES = Object.freeze([
   <li>The prize is a fixed number of $WinLEW, not a fixed value. $WinLEW's price can fall.</li>
   <li>Participate within your means, and do your own research.</li>
 </ul>
+
+<h2>I went first</h2>
+<p>Thirty-seven minutes before the opening snapshot, the Developer Reserve added liquidity to the pool: <strong>9,750,277.897588 $WinLEW and 1.353687328 SOL</strong>, for 114.303612101 LP tokens (<code>36TMoVQq&hellip;zbGXa</code>).</p>
+<p>It buys nothing. That deposit landed <em>inside</em> the baseline, so it counts as a starting position rather than participation, and the Developer Reserve is an excluded address that cannot win the draw in any case. It is there because asking people to put liquidity into a pool you have not put liquidity into is a poor way to ask.</p>
+<p>One small thing happened while recording it that says more about this site than the deposit does. From memory, the deposit was "about 9,999,000 $WinLEW and 1.2 SOL." The chain says 9,750,277.897588 and 1.353687328 — high on the token, low on the SOL, wrong in both directions by a little.</p>
+<p>Nobody was being careless. That is simply what remembering a number is worth against reading one, and it is the entire reason this campaign is settled by two snapshots and a checksum instead of by anybody's recollection — including ours.</p>
 
 <h2>Proof of Value, not Proof of Wealth</h2>
 <p>That line is the whole point, so it is worth being straight about the tension in it: both entry routes above currently involve spending money, which is closer to Proof of Wealth than the phrase suggests. If a free participation route is added to this campaign, it will be listed here.</p>

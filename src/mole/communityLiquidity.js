@@ -1115,10 +1115,16 @@ export const COMMUNITY_LIQUIDITY_EVENTS = [
     // It lands INSIDE the campaign's LP baseline snapshot (slot 439968986,
     // taken 37 minutes later), so it is start-of-window state, not participation.
     //
-    // solAmountLamports is the signer's lamport delta net of the 20,000-lamport
-    // fee. If any part of that delta was account rent rather than deposited SOL,
-    // this figure is high by that rent — the WinLEW and LP amounts are read
-    // directly from token-balance deltas and carry no such caveat.
+    // Every figure here is a token-balance delta, including the SOL: the
+    // deposit wraps it, so the pool vault's own WSOL delta is +1.353687328,
+    // which matches the signer's lamport delta net of the 20,000-lamport fee
+    // exactly. An earlier note here hedged that the SOL figure might include
+    // account rent; reading the WSOL side settled it and the hedge is gone.
+    //
+    // Recorded because the owner recalled this deposit as "9,999,000 ish and
+    // 1.2 SOL" (2026-08-18). It was 9,750,277.897588 and 1.353687328 — high on
+    // the token, low on the SOL. Not a criticism, a reason: this is precisely
+    // why /transparency/ reads the chain instead of asking anyone to remember.
     id: "lp-2026-08-18-d6d5by-deposit-19",
     discordHandle: null,
     role: "founder",
