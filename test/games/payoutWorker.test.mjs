@@ -88,3 +88,65 @@ describe("runPayoutBatch — storage bootstrap regression (fixed 2026-07-18)", (
     assert.equal(skip.reason, "below_min");
   });
 });
+
+// ── The held-payout alert must say WHY (2026-08-20) ────────────────────────
+//
+// Live batch gp-2026-08-20232052 announced a BANNED wallet to Discord as
+// "1417.92 WinLEW (15 claims), over the undefined/user cap" and then advised
+// raising GAME_PAYOUT_MAX_PER_USER or paying it manually. Both halves were
+// wrong: the cap was not what held it, and following that advice would have
+// paid a wallet on the sybil ban list.
+//
+// The "undefined" was the tell. payoutPlanner pushes a blocklist hold as
+// { ...base, wallet, reason } with NO maxPayoutPerUser, while a cap hold
+// carries it — and the message interpolated that field regardless of reason.
+describe('buildHeldAlert: a blocked payout must never read as a cap problem', () => {
+  const blockedRow = {
+    discordUserId: 'wallet:94943b30aef10c3ee81387feceda439e',
+    amount: 1417.92,
+    claimCount: 15,
+    reason: 'wallet_banned',
+  };
+  const cappedRow = {
+    discordUserId: '1220049423548026952',
+    amount: 40000,
+    claimCount: 9,
+    reason: 'over_max',
+    maxPayoutPerUser: 25000,
+  };
+
+  test('a blocklist hold never prints "undefined", and never prints a cap', async () => {
+    const { buildHeldAlert } = await import('../../src/games/payout-worker.js');
+    const msg = buildHeldAlert('gp-test', [blockedRow]);
+    assert.ok(!/undefined/.test(msg), `message leaked undefined:\n${msg}`);
+    assert.ok(!/\/user cap/.test(msg), 'the cap is not what is holding this row');
+    assert.match(msg, /BLOCKED/);
+    assert.match(msg, /ban list/i, 'say which list it is on');
+  });
+
+  test('a blocklist hold must NOT advise raising the cap or paying manually', async () => {
+    // This is the whole point. The old copy told a human to do exactly the one
+    // thing that releases funds to a banned wallet.
+    const { buildHeldAlert } = await import('../../src/games/payout-worker.js');
+    const msg = buildHeldAlert('gp-test', [blockedRow]);
+    assert.ok(!/raise .GAME_PAYOUT_MAX_PER_USER. for one run or pay manually/.test(msg),
+      `blocked rows must not carry the cap remedy:\n${msg}`);
+    assert.match(msg, /Do NOT pay them manually/);
+  });
+
+  test('a genuine cap hold still gets the cap remedy, with the real number', async () => {
+    const { buildHeldAlert } = await import('../../src/games/payout-worker.js');
+    const msg = buildHeldAlert('gp-test', [cappedRow]);
+    assert.match(msg, /over the 25000\/user cap/);
+    assert.match(msg, /raise `GAME_PAYOUT_MAX_PER_USER`/);
+    assert.ok(!/BLOCKED/.test(msg));
+  });
+
+  test('a mixed batch keeps the two remedies apart', async () => {
+    const { buildHeldAlert } = await import('../../src/games/payout-worker.js');
+    const msg = buildHeldAlert('gp-test', [blockedRow, cappedRow]);
+    assert.match(msg, /1 of these are BLOCKED/);
+    assert.match(msg, /For the 1 cap hold/);
+    assert.ok(!/undefined/.test(msg));
+  });
+});

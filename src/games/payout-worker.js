@@ -204,6 +204,45 @@ function writeLedger(record) {
  * when it's already been called in-process, so this is safe for every
  * caller — the scheduled cron run, GAME_PAYOUT_RUN_NOW, and tests alike.
  */
+/**
+ * The Discord alert for held payouts. Pure, so the wording is testable.
+ *
+ * THE MESSAGE MUST SAY WHY (fixed 2026-08-20, after it got this wrong in
+ * production). Rows are held for two very different reasons — an unusually
+ * large total, or the payout BLOCKLIST — and this alert used to print
+ * "over the ${h.maxPayoutPerUser}/user cap" for both. A blocklist hold carries
+ * no maxPayoutPerUser, so a BANNED wallet was announced to Discord as being
+ * "over the undefined/user cap", followed by advice to raise the cap or pay
+ * manually. That is an alert instructing a human to pay a banned wallet, and it
+ * happened on batch gp-2026-08-20232052.
+ *
+ * The console line in runPayoutBatch() already used describePayoutBlock() and
+ * was correct; only the Discord post was wrong — which is the copy anyone
+ * actually reads.
+ */
+export function buildHeldAlert(batchId, held = []) {
+  const blocked = held.filter((h) => h.reason !== "over_max");
+  const capped = held.filter((h) => h.reason === "over_max");
+  return (
+    `⛔ **Game payouts — ${held.length} payout(s) HELD for review** \`${batchId}\`\n` +
+    held
+      .map((h) => {
+        const why = h.reason === "over_max"
+          ? `over the ${h.maxPayoutPerUser}/user cap`
+          : `**BLOCKED** — ${describePayoutBlock(h.reason)}`;
+        return `• \`${h.discordUserId}\` — **${h.amount} WinLEW** (${h.claimCount} claims), ${why}`;
+      })
+      .join("\n") +
+    `\nThese rows were left UNPAID.` +
+    (blocked.length
+      ? `\n🚫 **${blocked.length} of these are BLOCKED, not merely over a cap. Do NOT pay them manually and do NOT raise the cap to release them** — the cap is not what is holding them. Investigate first; \`!faucetcluster <wallet>\` shows the funding cluster.`
+      : "") +
+    (capped.length
+      ? `\nFor the ${capped.length} cap hold(s): verify the claims are legitimate, then raise \`GAME_PAYOUT_MAX_PER_USER\` for one run or pay manually.`
+      : "")
+  );
+}
+
 export async function runPayoutBatch() {
   await initMoleStorage();
   // initMoleStorage() only bootstraps ONCE per process (cached bootPromise), so
@@ -255,11 +294,7 @@ export async function runPayoutBatch() {
     console.warn(`[game-payout]   ⛔ HELD ${h.discordUserId} ${h.amount} WinLEW (${h.claimCount} claims) — ${why}`);
   }
   if (plan.held.length) {
-    await postLog(
-      `⛔ **Game payouts — ${plan.held.length} payout(s) HELD for review** \`${batchId}\`\n` +
-      plan.held.map((h) => `• \`${h.discordUserId}\` — **${h.amount} WinLEW** (${h.claimCount} claims), over the ${h.maxPayoutPerUser}/user cap`).join("\n") +
-      `\nThese rows were left UNPAID. Verify the claims are legitimate, then raise \`GAME_PAYOUT_MAX_PER_USER\` for one run or pay manually.`,
-    );
+    await postLog(buildHeldAlert(batchId, plan.held));
   }
 
   if (config.dryRun || plan.userCount === 0) {
