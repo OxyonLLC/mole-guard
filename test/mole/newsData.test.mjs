@@ -224,12 +224,18 @@ test("every Solscan transaction linked from a news article exists in the burn le
   // 2BRZ giveaway payout read as invented. The fix is to teach it the other
   // ledgers rather than to weaken it — a signature still has to live somewhere
   // before an article may cite it.
-  const { BURN_EVENTS } = await import("../../src/mole/burnEvents.js");
+  //
+  // WIDENED AGAIN 2026-08-19: community burns are a separate export from
+  // BURN_EVENTS on purpose — a stranger's account sweep must never count toward
+  // this project's burn progress — so the burn-history article citing a real,
+  // verified community burn read as invented. Same fix as before: teach the
+  // check the record, never loosen the rule.
+  const { BURN_EVENTS, COMMUNITY_BURNS } = await import("../../src/mole/burnEvents.js");
   const { COMMUNITY_LIQUIDITY_EVENTS } = await import("../../src/mole/communityLiquidity.js");
   const { EVENTS } = await import("../../src/mole/eventsData.js");
 
   const known = new Set(
-    [...BURN_EVENTS, ...COMMUNITY_LIQUIDITY_EVENTS].map((e) => e.signature).filter(Boolean),
+    [...BURN_EVENTS, ...COMMUNITY_BURNS, ...COMMUNITY_LIQUIDITY_EVENTS].map((e) => e.signature).filter(Boolean),
   );
   // Event records carry their proof as evidence URLs rather than a signature
   // field, so pull the signatures back out of those links.

@@ -56,13 +56,26 @@ const totals = giveawayTotals();
 
 function payoutRow(p) {
   const [label] = BASIS_LABEL[p.linkBasis];
+  // What became of the tokens, where the chain can say. Shown under the row it
+  // belongs to rather than as a column, because it applies to almost none of
+  // them — a column would be mostly empty and would imply we checked every row,
+  // which we have not.
+  const fate = p.fate
+    ? `<tr class="fateRow"><td colspan="5">
+        <span class="fateTag">Burned by recipient</span>
+        ${esc(amount(p.fate.amountBaseUnits))} destroyed on ${esc(day(p.fate.dateIso))} —
+        <a href="https://solscan.io/tx/${esc(p.fate.signature)}" rel="noopener noreferrer" target="_blank"><code>${esc(shortSig(p.fate.signature))}</code></a>.
+        ${esc(p.fate.note || "")}
+        <em>The burn is proven; that it was these tokens is inferred from the amount and the timing.</em>
+      </td></tr>`
+    : "";
   return `<tr>
       <td class="d">${esc(day(p.dateIso))}</td>
       <td class="a">${esc(amount(p.amountBaseUnits))}</td>
       <td><code>${esc(shortWallet(p.recipientWallet))}</code></td>
       <td><span class="basis b-${esc(p.linkBasis)}">${esc(label)}</span></td>
       <td><a href="${esc(payoutExplorerUrl(p))}" rel="noopener noreferrer" target="_blank"><code>${esc(shortSig(p.signature))}</code></a></td>
-    </tr>`;
+    </tr>${fate}`;
 }
 
 const announcements = GIVEAWAY_ANNOUNCEMENTS.map((a) => announcementSummary(a))
@@ -141,6 +154,16 @@ const html = `<!DOCTYPE html>
     .b-verified { color:#8fd6a0; border-color:rgba(143,214,160,.45); }
     .b-inferred-timing { color:#e0c66a; border-color:rgba(224,198,106,.45); }
     .b-none { color:rgba(246,239,232,.6); border-color:rgba(255,255,255,.18); }
+    /* What became of a payout, attached under its own row. Green because a
+       destroyed token is a fact in the reader's favour, and indented so it
+       reads as a footnote to the row above rather than another payout. */
+    .fateRow td { font-size:13px; color:rgba(246,239,232,.82); padding-left:22px;
+      border-left:3px solid rgba(61,220,132,.45); background:rgba(61,220,132,.05); }
+    .fateRow em { color:rgba(246,239,232,.62); }
+    .fateTag { display:inline-block; margin-right:8px; font-size:11px; font-weight:800;
+      letter-spacing:.06em; text-transform:uppercase; color:#8fe3b0;
+      background:rgba(61,220,132,.10); border:1px solid rgba(61,220,132,.28);
+      padding:3px 8px; border-radius:999px; }
     .why { font-size:13px; color:rgba(246,239,232,.62); font-weight:400; text-transform:none; letter-spacing:0; }
     .tableWrap { overflow-x:auto; margin-top:14px; }
     table { border-collapse:collapse; width:100%; min-width:640px; font-size:14px; }

@@ -181,6 +181,21 @@ export const GIVEAWAY_PAYOUTS = Object.freeze([
     announcementId: null,
     linkBasis: "none",
     role: null,
+    // WHAT BECAME OF IT — a separate question from what it was FOR, and one the
+    // chain can answer here. This wallet destroyed exactly 100,000 two days
+    // later (see COMMUNITY_BURNS in src/mole/burnEvents.js). `fate` is
+    // deliberately not `linkBasis`: the burn is proven, while "the burn was of
+    // these tokens" is inference from an exact amount two days apart, and the
+    // same transaction swept two unrelated tokens, so this was an account
+    // cleanup rather than a gesture toward the project.
+    fate: {
+      kind: "burned-by-recipient",
+      amountBaseUnits: "100000000000",
+      dateIso: "2025-01-03T14:40:59.000Z",
+      signature: "TVegUSjUPK7tkNu9gLCQANpeEWyTwacgDuaWXiJt4Zm6vCzYhVRB7SUqKR1fTit4DZ2GQiuQeEd9bV7Nu4PYGKy",
+      basis: "inferred-amount-and-timing",
+      note: "Burned two days after receipt, for the exact amount, in a sweep that also destroyed two unrelated tokens.",
+    },
   },
   {
     dateIso: "2025-01-04T03:59:22.000Z",

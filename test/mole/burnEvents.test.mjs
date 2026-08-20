@@ -11,6 +11,8 @@ import {
   summarizeBurnEvents,
   computeBurnProgress,
   getBurnEventById,
+  COMMUNITY_BURNS,
+  summarizeCommunityBurns,
 } from '../../src/mole/burnEvents.js';
 
 describe('burnEvents: seeded data integrity', () => {
@@ -289,5 +291,58 @@ describe('burnEvents: getBurnEventById', () => {
 
   test('returns null for an unknown id, not undefined or a throw', () => {
     assert.equal(getBurnEventById('does-not-exist'), null);
+  });
+});
+
+// ── Community burns (2026-08-19) ─────────────────────────────────────────
+//
+// Supply destroyed by holders rather than by this project. The whole risk here
+// is presentational: these must never flatter the project's own burn progress,
+// and the list must never be read as complete.
+describe('burnEvents: community burns are counted apart', () => {
+  test('the total is derived from the rows, to the base unit', () => {
+    const expected = COMMUNITY_BURNS.reduce((sum, e) => sum + BigInt(e.amountBaseUnits), 0n);
+    assert.equal(summarizeCommunityBurns().burnedBaseUnits, expected.toString());
+    assert.equal(summarizeCommunityBurns().burnedBaseUnits, '100830472170',
+      '100,830.472170 WinLEW as of the 2026-08-19 scan');
+  });
+
+  test('they do NOT appear in the project ledger or its progress', () => {
+    const ids = new Set(BURN_EVENTS.map((e) => e.id));
+    for (const event of COMMUNITY_BURNS) {
+      assert.ok(!ids.has(event.id), `${event.id} must not be in BURN_EVENTS`);
+    }
+    // The target measures what this project destroys. A stranger clearing out
+    // a wallet is not progress toward it.
+    const before = summarizeBurnEvents().confirmedBurnedBaseUnits;
+    assert.equal(summarizeBurnEvents(BURN_EVENTS).confirmedBurnedBaseUnits, before);
+  });
+
+  test('the list declares itself incomplete', () => {
+    // Only wallets this project could enumerate were ever scanned. Anyone who
+    // bought on the open market and burned is still invisible, so this figure
+    // is a floor and the summary has to say so.
+    assert.equal(summarizeCommunityBurns().complete, false);
+    assert.match(summarizeCommunityBurns().scannedPopulation, /giveaway recipients/i);
+  });
+
+  test('the six-base-unit row survives — a ledger that drops small rows is not one', () => {
+    const tiny = COMMUNITY_BURNS.find((e) => e.amountBaseUnits === '6');
+    assert.ok(tiny, 'an earlier pass reported this burn as "0" purely because the display divided it away');
+    assert.equal(tiny.dateIso, '2025-11-22T01:24:38.000Z');
+  });
+
+  test('every row carries a signature and a matching explorer link', () => {
+    for (const event of COMMUNITY_BURNS) {
+      assert.match(event.signature, /^[1-9A-HJ-NP-Za-km-z]{80,90}$/, `${event.id} signature`);
+      assert.equal(event.explorerUrl, `https://solscan.io/tx/${event.signature}`);
+      assert.ok(Number(event.slot) > 0, `${event.id} needs the slot it landed in`);
+      assert.match(event.authority, /^[1-9A-HJ-NP-Za-km-z]{32,44}$/, `${event.id} authority`);
+    }
+  });
+
+  test('ids are unique', () => {
+    const ids = COMMUNITY_BURNS.map((e) => e.id);
+    assert.equal(new Set(ids).size, ids.length);
   });
 });

@@ -79,6 +79,17 @@
     .articleBody h2 { margin-top: 30px; }
     .articleBody ul { padding-left: 20px; }
     .articleBody li { margin-bottom: 6px; }
+    /* An update note is a correction sitting inside an already-published
+       article, and it has to LOOK like one — a reader skimming should be able
+       to see that a figure moved after publication rather than discover it
+       mid-sentence. Green rather than the page's gold, because this is the
+       ledger correcting itself, which is the system working. */
+    .articleBody .updateNote {
+      border-left: 3px solid rgba(61,220,132,.5);
+      background: rgba(61,220,132,.06);
+      padding: 12px 14px; border-radius: 0 12px 12px 0; margin: 18px 0;
+      font-size: 15.5px;
+    }
     .sources { border-left: 3px solid rgba(214,168,102,.5); padding-left: 14px; }
     .sources li { margin-bottom: 8px; }
     /* Long URLs must wrap on a phone rather than push the page sideways. */
@@ -170,7 +181,7 @@
   </a>
     <a class="card newsCard wlLift" href="/news/burn-history/" data-category="burns">
     <div class="heroWrap"><img src="/images/news/generated/burn-history.png" alt="Generated cover for the full burn history: the category label and headline set on the WinLEW dark gradient." loading="lazy" /></div>
-    <div class="newsMeta"><span class="catChip"><span aria-hidden="true">🔥</span>Burns</span><time datetime="2026-08-01">August 1, 2026</time><span aria-hidden="true">·</span><span>3 min read</span></div>
+    <div class="newsMeta"><span class="catChip"><span aria-hidden="true">🔥</span>Burns</span><time datetime="2026-08-01">August 1, 2026</time><span aria-hidden="true">·</span><span>4 min read</span></div>
     <h3>Every WinLEW Burn, In Order.</h3>
     <p>50,000,000 WinLEW no longer exists — half the long-term target. Here is every burn, and why our own ledger says a smaller number.</p>
     <span class="readMore">Read More →</span>

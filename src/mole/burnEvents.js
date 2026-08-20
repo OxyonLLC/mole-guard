@@ -688,6 +688,137 @@ export const BURN_EVENTS = [
 ];
 
 /**
+ * COMMUNITY BURNS — supply destroyed by holders, not by this project.
+ *
+ * docs/burn-program.md §7a predicted these and said they could not be found:
+ * "some of them burned their own tokens independently — real `burn`
+ * instructions, authorized by their own wallets ... There is no list of who did
+ * this and no way to build one after the fact: the search space is every wallet
+ * that ever held the token, not one address."
+ *
+ * That was right about the search space and wrong about there being no thread.
+ * The Giveaway Records (src/mole/giveawayRecords.js, 2026-08-18) reconstructed
+ * every wallet the X Faucet Reserve ever paid — 21 of them. Those are wallets
+ * this project put tokens INTO, which makes them exactly the population §7a
+ * described, and a list that short can simply be walked. On 2026-08-19 every
+ * one of their WinLEW token accounts was scanned for `burn` instructions.
+ *
+ * THIS LIST IS NOT COMPLETE AND MUST NEVER BE PRESENTED AS COMPLETE. It covers
+ * giveaway recipients plus two wallets the owner supplied directly. Any holder
+ * who bought on the open market and burned is still invisible, and §7a's
+ * argument about the search space still holds for them.
+ *
+ * THEY DO NOT COUNT TOWARD THE 100,000,000 TARGET. That target measures what
+ * this project destroys; counting a stranger's account cleanup toward it would
+ * flatter the number with tokens nobody here burned. They are tracked because
+ * they explain part of the supply residual, not because they are progress.
+ *
+ * WHAT THESE ACTUALLY ARE, stated because the alternative reads better than the
+ * truth: every one is a "burn all and close account" sweep through an
+ * incinerator tool, which destroys a leftover balance to reclaim the ~0.002 SOL
+ * of account rent. The 100,000 in the first row burned two other tokens in the
+ * same transaction. These are people clearing out wallets, not tributes to the
+ * project, and calling them community support would be inventing a motive the
+ * chain cannot show.
+ */
+export const COMMUNITY_BURNS = [
+  {
+    id: "community-2025-01-03",
+    dateIso: "2025-01-03T14:40:59.000Z",
+    slot: 311631149,
+    amountBaseUnits: "100000000000",
+    authority: "6Y4MJPHpG66bRizdy99mEZnaaiwvEx9Q1aD6wh8PQB5v",
+    signature: "TVegUSjUPK7tkNu9gLCQANpeEWyTwacgDuaWXiJt4Zm6vCzYhVRB7SUqKR1fTit4DZ2GQiuQeEd9bV7Nu4PYGKy",
+    explorerUrl: "https://solscan.io/tx/TVegUSjUPK7tkNu9gLCQANpeEWyTwacgDuaWXiJt4Zm6vCzYhVRB7SUqKR1fTit4DZ2GQiuQeEd9bV7Nu4PYGKy",
+    // The X Faucet Reserve sent this wallet exactly 100,000 on 2025-01-01, and
+    // it was destroyed two days later — see giveawayRecords.js, where that
+    // payout is one of the eighteen with no announcement attached to it. The
+    // transfer and the burn are both facts; that the second followed from the
+    // first is inference from timing and an exact amount match, and the same
+    // transaction also burned 5,000 of Ai4CL1SA…pump and 1.0 of 4pGhuznK…pump,
+    // which is what an account sweep looks like rather than a gesture.
+    notes: "The largest known community burn, and the only one above dust. Received 100,000 from the X Faucet Reserve on 2025-01-01 and burned exactly 100,000 on 2025-01-03, alongside two unrelated tokens in the same sweep.",
+  },
+  {
+    id: "community-2025-11-22",
+    dateIso: "2025-11-22T01:24:38.000Z",
+    slot: 381662511,
+    amountBaseUnits: "6",
+    authority: "2yupCJfQKvDzUKoD2nXC5nYGGWG8aibjL5jpQZteJqSA",
+    signature: "4uG5snzfrt5E7B9aEvQ7PkWZqfVc1f2wmXhtEE6bFLFBqpN2w3DfgHzSjC74xwTuhbxqJzVTxWun2Aw64Nzj8HS9",
+    explorerUrl: "https://solscan.io/tx/4uG5snzfrt5E7B9aEvQ7PkWZqfVc1f2wmXhtEE6bFLFBqpN2w3DfgHzSjC74xwTuhbxqJzVTxWun2Aw64Nzj8HS9",
+    // Six base units — 0.000006 WinLEW. Recorded because a ledger that drops
+    // rows for being small stops being a ledger; an earlier pass reported this
+    // one as "0" purely because the display divided it away, which is exactly
+    // the failure mode this row now guards against.
+    notes: "Six base units (0.000006 WinLEW). Kept for completeness, not significance.",
+  },
+  {
+    id: "community-2026-04-30",
+    dateIso: "2026-04-30T22:05:57.000Z",
+    slot: 416744762,
+    amountBaseUnits: "78367222",
+    authority: "2yupCJfQKvDzUKoD2nXC5nYGGWG8aibjL5jpQZteJqSA",
+    signature: "4VLPy9BNqhr7nxEaSupi7Z5FBgELUTxV6FtySJQu4VjSSkLcbFrLHvyneQi8caY8w7jeGHxMJvNjd3MA4G41nWkN",
+    explorerUrl: "https://solscan.io/tx/4VLPy9BNqhr7nxEaSupi7Z5FBgELUTxV6FtySJQu4VjSSkLcbFrLHvyneQi8caY8w7jeGHxMJvNjd3MA4G41nWkN",
+    notes: "78.367222 WinLEW, same wallet as the 2025-11-22 and 2026-07-03 sweeps.",
+  },
+  {
+    id: "community-2026-07-03",
+    dateIso: "2026-07-03T18:24:43.000Z",
+    slot: 430573846,
+    amountBaseUnits: "712720770",
+    authority: "2yupCJfQKvDzUKoD2nXC5nYGGWG8aibjL5jpQZteJqSA",
+    signature: "hbe3r3RvusqCzn4CGjoT86WFuEKsETVst33xuVkqY5KUwDqaZLCtpoz35KjcpEN9gXkZZMnqaaty5wuRNkte38R",
+    explorerUrl: "https://solscan.io/tx/hbe3r3RvusqCzn4CGjoT86WFuEKsETVst33xuVkqY5KUwDqaZLCtpoz35KjcpEN9gXkZZMnqaaty5wuRNkte38R",
+    notes: "712.720770 WinLEW. BurnAllTokensAndCloseAccount — the account was emptied and closed in the same transaction.",
+  },
+  {
+    id: "community-2026-08-18a",
+    dateIso: "2026-08-18T04:11:36.000Z",
+    slot: 439985761,
+    amountBaseUnits: "27904172",
+    authority: "Dspk6ZxbcCWLHxLPFAV9RJaa4ZFziRcAvxjwkxthpFrz",
+    signature: "2NJvFgeYR5a4YeHi5XQPoC9VqZfaaZjqzgW7Mtrj1hVGPzKjxyuKMycWztXnuTpRixSobnXsNP62KRCc8nnpBDgg",
+    explorerUrl: "https://solscan.io/tx/2NJvFgeYR5a4YeHi5XQPoC9VqZfaaZjqzgW7Mtrj1hVGPzKjxyuKMycWztXnuTpRixSobnXsNP62KRCc8nnpBDgg",
+    // Context that stops this being misread as goodwill: 37 seconds earlier the
+    // same wallet sent 5,000 WinLEW to the wallet in the next row, which then
+    // swapped 18,100 out and burned ITS remainder. Both wallets were already on
+    // the 2026-08-16 sybil ban list, and their WinLEW came from this project's
+    // own reward payouts on 2026-08-14. This is an exit, and the 27.904172 is
+    // the dust left behind by it.
+    notes: "27.904172 WinLEW — the dust remaining after 5,000 was moved out 37 seconds earlier. The wallet was already on the sybil ban list.",
+  },
+  {
+    id: "community-2026-08-18b",
+    dateIso: "2026-08-18T04:13:05.000Z",
+    slot: 439985976,
+    amountBaseUnits: "11480000",
+    authority: "5Ss77nYwc7eQytYvH7vDqBRnZFue1ZTp1No2XJnCGrBw",
+    signature: "5mZ2V8fCx1eTwx54EHEUwPDjaFeGZh1wq3Kk7ESHruv94wv7pjNVpySjnyZu3j6G1JZA25HJqFJipxiPTxPrwDrx",
+    explorerUrl: "https://solscan.io/tx/5mZ2V8fCx1eTwx54EHEUwPDjaFeGZh1wq3Kk7ESHruv94wv7pjNVpySjnyZu3j6G1JZA25HJqFJipxiPTxPrwDrx",
+    notes: "11.480000 WinLEW — the dust remaining after 18,100 was swapped out twelve seconds earlier. Same cluster as the row above.",
+  },
+];
+
+/** Pure — total community-burned supply, derived from the rows above and
+ *  never declared. Deliberately separate from summarizeBurnEvents(): mixing
+ *  the two would let someone else's account cleanup count as this project's
+ *  burn progress. */
+export function summarizeCommunityBurns(events = COMMUNITY_BURNS) {
+  let total = 0n;
+  for (const event of events) total += BigInt(event.amountBaseUnits);
+  return {
+    eventCount: events.length,
+    burnedBaseUnits: total.toString(),
+    // Stated in the shape callers actually need: this is a floor, not a total,
+    // because only wallets this project could enumerate were ever scanned.
+    complete: false,
+    scannedPopulation: "X Faucet Reserve giveaway recipients (21 wallets), plus 2 wallets supplied by the owner",
+  };
+}
+
+/**
  * Pure — sums verified events by status bucket. Never mixes confirmed
  * burns with staged/awaiting-burn tokens (see PROGRESS_COUNTED_STATUSES).
  *

@@ -48,6 +48,16 @@
     .b-verified { color:#8fd6a0; border-color:rgba(143,214,160,.45); }
     .b-inferred-timing { color:#e0c66a; border-color:rgba(224,198,106,.45); }
     .b-none { color:rgba(246,239,232,.6); border-color:rgba(255,255,255,.18); }
+    /* What became of a payout, attached under its own row. Green because a
+       destroyed token is a fact in the reader's favour, and indented so it
+       reads as a footnote to the row above rather than another payout. */
+    .fateRow td { font-size:13px; color:rgba(246,239,232,.82); padding-left:22px;
+      border-left:3px solid rgba(61,220,132,.45); background:rgba(61,220,132,.05); }
+    .fateRow em { color:rgba(246,239,232,.62); }
+    .fateTag { display:inline-block; margin-right:8px; font-size:11px; font-weight:800;
+      letter-spacing:.06em; text-transform:uppercase; color:#8fe3b0;
+      background:rgba(61,220,132,.10); border:1px solid rgba(61,220,132,.28);
+      padding:3px 8px; border-radius:999px; }
     .why { font-size:13px; color:rgba(246,239,232,.62); font-weight:400; text-transform:none; letter-spacing:0; }
     .tableWrap { overflow-x:auto; margin-top:14px; }
     table { border-collapse:collapse; width:100%; min-width:640px; font-size:14px; }
@@ -382,7 +392,13 @@
       <td><code>6Y4MJP…QB5v</code></td>
       <td><span class="basis b-none">Unmatched</span></td>
       <td><a href="https://solscan.io/tx/3SngeUokCTScz5ewXJb7RVnhFvSiDHXD5awM2JPpNKgtZG8p8Jnjh69DidSZUeKVgwT6rtE2AHmGUwpHVsUm6FPk" rel="noopener noreferrer" target="_blank"><code>3SngeUok…Um6FPk</code></a></td>
-    </tr>
+    </tr><tr class="fateRow"><td colspan="5">
+        <span class="fateTag">Burned by recipient</span>
+        100,000 destroyed on 2025-01-03 —
+        <a href="https://solscan.io/tx/TVegUSjUPK7tkNu9gLCQANpeEWyTwacgDuaWXiJt4Zm6vCzYhVRB7SUqKR1fTit4DZ2GQiuQeEd9bV7Nu4PYGKy" rel="noopener noreferrer" target="_blank"><code>TVegUSjU…4PYGKy</code></a>.
+        Burned two days after receipt, for the exact amount, in a sweep that also destroyed two unrelated tokens.
+        <em>The burn is proven; that it was these tokens is inferred from the amount and the timing.</em>
+      </td></tr>
 <tr>
       <td class="d">2024-12-19</td>
       <td class="a">50,000</td>

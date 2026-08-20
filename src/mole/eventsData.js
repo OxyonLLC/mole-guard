@@ -291,6 +291,12 @@ export const EVENTS = [
     // 950,000,000, which equals getTokenSupply. A partial enumeration could not
     // land on the supply exactly, so nothing was missed.
     //
+    // 2026-08-19: supply is no longer 950,000,000 — two holders burned 39.384172
+    // of dust on 2026-08-18, putting it at 949,999,960.615828. The check above
+    // still works, it just no longer lands on a round number; compare against
+    // whatever getTokenSupply returns on the day, never against this figure.
+    // See docs/burn-program.md §7d.
+    //
     // Refresh with the same method rather than by asking, and expect it to need
     // retries — getProgramAccounts is heavy enough that the primary RPC
     // rejected it on compute-units five times before the fallback answered.

@@ -79,6 +79,17 @@
     .articleBody h2 { margin-top: 30px; }
     .articleBody ul { padding-left: 20px; }
     .articleBody li { margin-bottom: 6px; }
+    /* An update note is a correction sitting inside an already-published
+       article, and it has to LOOK like one — a reader skimming should be able
+       to see that a figure moved after publication rather than discover it
+       mid-sentence. Green rather than the page's gold, because this is the
+       ledger correcting itself, which is the system working. */
+    .articleBody .updateNote {
+      border-left: 3px solid rgba(61,220,132,.5);
+      background: rgba(61,220,132,.06);
+      padding: 12px 14px; border-radius: 0 12px 12px 0; margin: 18px 0;
+      font-size: 15.5px;
+    }
     .sources { border-left: 3px solid rgba(214,168,102,.5); padding-left: 14px; }
     .sources li { margin-bottom: 8px; }
     /* Long URLs must wrap on a phone rather than push the page sideways. */
@@ -114,7 +125,7 @@
 <div class="wlPageShell">
   <p><a href="/news/">← Back to News</a></p>
   <article>
-    <div class="newsMeta"><span class="catChip"><span aria-hidden="true">🔥</span>Burns</span><time datetime="2026-08-01">August 1, 2026</time><span aria-hidden="true">·</span><span>3 min read</span></div>
+    <div class="newsMeta"><span class="catChip"><span aria-hidden="true">🔥</span>Burns</span><time datetime="2026-08-01">August 1, 2026</time><span aria-hidden="true">·</span><span>4 min read</span></div>
     <h1 style="margin-top:12px;">Every WinLEW Burn, In Order.</h1>
     <p class="muted" style="font-size:18px;max-width:62ch;">50,000,000 WinLEW no longer exists — half the long-term target. Here is every burn, and why our own ledger says a smaller number.</p>
     <div class="heroWrap"><img src="/images/news/generated/burn-history.png" alt="Generated cover for the full burn history: the category label and headline set on the WinLEW dark gradient." loading="lazy" /></div>
@@ -129,13 +140,17 @@
 </table>
 
 <h2>The real number is 50,000,000 — and half of it is the target</h2>
-<p>$WinLEW launched with <strong>1,000,000,000</strong> tokens. The mint now reports <strong>950,000,000</strong>. That difference is not an estimate or a running tally — it is the supply itself, and anyone can check it in one call:</p>
+<p>$WinLEW launched with <strong>1,000,000,000</strong> tokens. The mint reported <strong>950,000,000</strong> when this article was written. That difference is not an estimate or a running tally — it is the supply itself, and anyone can check it in one call:</p>
 <p><strong>50,000,000 WinLEW no longer exists.</strong></p>
 <p>That is <strong>50% of the long-term 100M burn target</strong>, reached.</p>
+<p class="updateNote"><strong>Updated August 19, 2026.</strong> Supply is no longer a round number: it now reads <strong>949,999,960.615828</strong>. Two holders burned 39.384172 between them on August 18 — dust left in wallets they were closing. Nothing else moved, and the arithmetic below has been updated to match. This is what it looks like when a live number is published honestly instead of frozen at the moment it flattered us.</p>
 
 <h2>Why our own ledger says 49.7M</h2>
-<p>WinLEW's <a href="/burn/">Burn Center</a> confirms <strong>49,707,077.187484</strong> across 32 events. Against the on-chain total, that leaves <strong>292,922.812516</strong> unaccounted for in our records.</p>
-<p>The gap is not missing tokens. It is <strong>burns we did not perform</strong> — holders who destroyed their own $WinLEW, some of it before the project began keeping this ledger at all. At least one is remembered: tokens sent out through the X faucet that the recipient burned the following day, entirely of their own accord.</p>
+<p>WinLEW's <a href="/burn/">Burn Center</a> confirms <strong>49,707,077.187484</strong> across 32 events. Against the on-chain total, that left <strong>292,922.812516</strong> unaccounted for in our records.</p>
+<p>The gap is not missing tokens. It is <strong>burns we did not perform</strong> — holders who destroyed their own $WinLEW, some of it before the project began keeping this ledger at all. At least one was remembered: tokens sent out through the X faucet that the recipient burned the following day, entirely of their own accord.</p>
+<p><strong>That memory now has a transaction behind it.</strong> On August 19, 2026 we walked every wallet our own <a href="/giveaways/">giveaway ledger</a> names — 21 addresses the X Faucet Reserve has ever paid — and checked each one for burn instructions. Six turned up, totalling <strong>100,830.472170 $WinLEW</strong>. The largest is the one that was remembered: a wallet received exactly 100,000 on January 1, 2025 and destroyed exactly 100,000 on January 3, <a href="https://solscan.io/tx/TVegUSjUPK7tkNu9gLCQANpeEWyTwacgDuaWXiJt4Zm6vCzYhVRB7SUqKR1fTit4DZ2GQiuQeEd9bV7Nu4PYGKy" target="_blank" rel="noreferrer noopener">signature here</a>.</p>
+<p>So the unexplained residual is now <strong>192,131.724518</strong>, not 292,922.812516. It shrank because evidence arrived, not because we revised a guess.</p>
+<p>Two things we will not dress up. These were <strong>account sweeps</strong>, not tributes — each one burns a leftover balance and closes the account to reclaim the rent, and the 100,000 was destroyed alongside two unrelated tokens in the same transaction. And the list is <strong>not complete and never can be</strong>: it covers wallets we paid, so anyone who bought on the open market and burned is still invisible to us. 100,830.472170 is a floor.</p>
 <p>We could close the gap by simply publishing the 50M and saying nothing further. We publish both because they answer different questions. <em>50,000,000</em> is what the chain proves was destroyed. <em>49,707,077.187484</em> is what WinLEW can produce a transaction for. The second number is smaller precisely because it is the stricter claim, and the difference is other people choosing to burn tokens we never asked them to.</p>
 
 <h2>The three we executed</h2>

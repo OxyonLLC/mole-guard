@@ -243,6 +243,7 @@ export const NEWS_ARTICLES = Object.freeze([
   <li>Both at <strong>2026-08-18 02:31 UTC</strong></li>
 </ul>
 <p>Here is the part that matters more than the slot numbers. Every balance in that snapshot sums to <strong>exactly 950,000,000 $WinLEW</strong> — the token's entire supply. That is not a formatting detail, it is the proof of completeness: if even one holder had been missed, the total would not add up. Nobody can be skipped without the arithmetic saying so.</p>
+<p class="updateNote"><strong>Note, August 19, 2026.</strong> Supply has since fallen to 949,999,960.615828 — two holders burned 39.384172 of dust on August 18, after these snapshots were taken. That does not weaken the check above: a snapshot is a statement about a slot, and at slots 439802487 and 439971290 the balances did sum to exactly 950,000,000. Anyone reproducing it today should expect the newer figure and reach the same conclusion.</p>
 <p>Anyone can reproduce it. The tool reads the same public chain you can read, and sorts its output canonically so two people running it independently get byte-identical files. Compare your hash to ours.</p>
 <p>Project wallets, reserves, pools, locked accounts and program-owned addresses are all excluded and cannot win. The Burn Wallet's 40M lock of August 16 is not liquidity and does not count as participation.</p>
 
@@ -501,13 +502,17 @@ export const NEWS_ARTICLES = Object.freeze([
 </table>
 
 <h2>The real number is 50,000,000 — and half of it is the target</h2>
-<p>$WinLEW launched with <strong>1,000,000,000</strong> tokens. The mint now reports <strong>950,000,000</strong>. That difference is not an estimate or a running tally — it is the supply itself, and anyone can check it in one call:</p>
+<p>$WinLEW launched with <strong>1,000,000,000</strong> tokens. The mint reported <strong>950,000,000</strong> when this article was written. That difference is not an estimate or a running tally — it is the supply itself, and anyone can check it in one call:</p>
 <p><strong>50,000,000 WinLEW no longer exists.</strong></p>
 <p>That is <strong>50% of the long-term 100M burn target</strong>, reached.</p>
+<p class="updateNote"><strong>Updated August 19, 2026.</strong> Supply is no longer a round number: it now reads <strong>949,999,960.615828</strong>. Two holders burned 39.384172 between them on August 18 — dust left in wallets they were closing. Nothing else moved, and the arithmetic below has been updated to match. This is what it looks like when a live number is published honestly instead of frozen at the moment it flattered us.</p>
 
 <h2>Why our own ledger says 49.7M</h2>
-<p>WinLEW's <a href="/burn/">Burn Center</a> confirms <strong>49,707,077.187484</strong> across 32 events. Against the on-chain total, that leaves <strong>292,922.812516</strong> unaccounted for in our records.</p>
-<p>The gap is not missing tokens. It is <strong>burns we did not perform</strong> — holders who destroyed their own $WinLEW, some of it before the project began keeping this ledger at all. At least one is remembered: tokens sent out through the X faucet that the recipient burned the following day, entirely of their own accord.</p>
+<p>WinLEW's <a href="/burn/">Burn Center</a> confirms <strong>49,707,077.187484</strong> across 32 events. Against the on-chain total, that left <strong>292,922.812516</strong> unaccounted for in our records.</p>
+<p>The gap is not missing tokens. It is <strong>burns we did not perform</strong> — holders who destroyed their own $WinLEW, some of it before the project began keeping this ledger at all. At least one was remembered: tokens sent out through the X faucet that the recipient burned the following day, entirely of their own accord.</p>
+<p><strong>That memory now has a transaction behind it.</strong> On August 19, 2026 we walked every wallet our own <a href="/giveaways/">giveaway ledger</a> names — 21 addresses the X Faucet Reserve has ever paid — and checked each one for burn instructions. Six turned up, totalling <strong>100,830.472170 $WinLEW</strong>. The largest is the one that was remembered: a wallet received exactly 100,000 on January 1, 2025 and destroyed exactly 100,000 on January 3, <a href="https://solscan.io/tx/TVegUSjUPK7tkNu9gLCQANpeEWyTwacgDuaWXiJt4Zm6vCzYhVRB7SUqKR1fTit4DZ2GQiuQeEd9bV7Nu4PYGKy" target="_blank" rel="noreferrer noopener">signature here</a>.</p>
+<p>So the unexplained residual is now <strong>192,131.724518</strong>, not 292,922.812516. It shrank because evidence arrived, not because we revised a guess.</p>
+<p>Two things we will not dress up. These were <strong>account sweeps</strong>, not tributes — each one burns a leftover balance and closes the account to reclaim the rent, and the 100,000 was destroyed alongside two unrelated tokens in the same transaction. And the list is <strong>not complete and never can be</strong>: it covers wallets we paid, so anyone who bought on the open market and burned is still invisible to us. 100,830.472170 is a floor.</p>
 <p>We could close the gap by simply publishing the 50M and saying nothing further. We publish both because they answer different questions. <em>50,000,000</em> is what the chain proves was destroyed. <em>49,707,077.187484</em> is what WinLEW can produce a transaction for. The second number is smaller precisely because it is the stricter claim, and the difference is other people choosing to burn tokens we never asked them to.</p>
 
 <h2>The three we executed</h2>

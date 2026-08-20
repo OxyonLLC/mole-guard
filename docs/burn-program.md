@@ -136,7 +136,9 @@ The 800,000 was the project owner testing the website's Contribute flow through 
 
 This is the most important epistemic boundary on the page, and it is stated rather than smoothed over.
 
-**The arithmetic.** pump.fun launches mint a standard **1,000,000,000** supply. Current mint supply (950,000,000) plus all verified confirmed burns (49,707,077.187484) implies an original supply of **999,707,077.187484** — leaving **292,922.812516** unaccounted for, about **0.0293%** of launch.
+**The arithmetic (updated 2026-08-19).** pump.fun launches mint a standard **1,000,000,000** supply. Current mint supply is **949,999,960.615828** — no longer the round 950,000,000, see §7c — so **50,000,039.384172** has been destroyed in total. This project's own verified burns account for **49,707,077.187484** of it and the community burns in §7c for a further **100,830.472170**, leaving **192,131.724518** unaccounted for, about **0.0192%** of launch.
+
+That residual was **292,922.812516** until the community burns below were found. The figure moved because evidence arrived, not because the estimate was revised.
 
 **Why that gap cannot be closed, and should not be guessed at.** $WinLEW was distributed early, including giveaways on X. Recipients own their tokens outright, and some of them **burned their own tokens independently** — real `burn` instructions, authorized by their own wallets, permanently reducing total supply, with no reason to ever touch the project's burn wallet or announce themselves. There is no list of who did this and no way to build one after the fact: the search space is every wallet that ever held the token, not one address. The 29 pump.fun BOOST burns in §7 are the proof of concept — they were invisible for months precisely because they executed from an address nobody thought to check, and they were only found because a specific supply delta pointed at a specific five-minute window. A 292,922 residual scattered across arbitrary holders offers no such thread to pull.
 
@@ -144,7 +146,7 @@ This is the most important epistemic boundary on the page, and it is stated rath
 
 **This is the reason the system was built.** The same boundary already applies elsewhere in the project — Discord activity is only counted from when the bot started recording it, web activity only from when the site did — and the burn ledger is no different. The point was never to reconstruct an unknowable past; it was to make sure that from this point forward every claim about destroyed supply has a signature behind it that anyone can check themselves. The pre-ledger gap is not a flaw in the system. It is the thing that motivated building it.
 
-**What this does NOT put in doubt.** Current total supply is not an estimate and never has been — it is read live from the mint and is exactly **950,000,000** today. Every burn recorded here is individually verified against its own transaction. What is unknown is only the *attribution* of supply reductions that happened before this ledger existed — not the supply itself, and not anything recorded since.
+**What this does NOT put in doubt.** Current total supply is not an estimate and never has been — it is read live from the mint and was **949,999,960.615828** on 2026-08-19. Every burn recorded here is individually verified against its own transaction. What is unknown is only the *attribution* of supply reductions that happened before this ledger existed — not the supply itself, and not anything recorded since.
 
 **Correction — the ~6.62M is NOT one of these unknowns.** Earlier drafts of this page described the 6,624,510.334951 sitting in the burn wallet at the 2026-07-16 reading as having no recorded origin. That was wrong, and a full scan of the wallet's token-account history on 2026-08-01 reconstructed it exactly. It is two events, both now seeded in `BURN_EVENTS`:
 
@@ -159,7 +161,46 @@ This is the most important epistemic boundary on the page, and it is stated rath
 
 **Attribution rule.** Any transfer into `burn.winlew.sol` from `64SpqFh68V3Yn5qa43Hfc8esnQhj3LHi2kJs7umR3kTp` is **FreeCryptoA** (owner-supplied, 2026-08-01) and should be credited to them without re-confirmation. As of that date a full history scan found exactly one. Note the chain proves the wallet, amount, and timing — never the human identity behind an address; donor names here come from the project owner and are recorded as such.
 
-So the genuinely unknown pre-ledger quantity is the **292,922.812516 supply residual** described above — not anything about the burn wallet's own balance, which is now fully reconstructed from 2025-02-16 onward.
+So the genuinely unknown pre-ledger quantity is the **192,131.724518 supply residual** described above — not anything about the burn wallet's own balance, which is now fully reconstructed from 2025-02-16 onward.
+
+### 7c. Community burns — part of that residual, found 2026-08-19
+
+§7a said this could not be done: *"There is no list of who did this and no way to build one after the fact: the search space is every wallet that ever held the token, not one address."*
+
+That was right about the search space and wrong about there being no thread. The [Giveaway Records](../src/mole/giveawayRecords.js) reconstructed every wallet the X Faucet Reserve ever paid — **21 addresses**. Those are wallets this project put tokens *into*, which is precisely the population §7a described, and 21 is short enough to walk. Every one of their WinLEW token accounts was scanned for `burn` instructions, along with two further wallets the owner supplied.
+
+**Six burns, 100,830.472170 WinLEW**, each with its own signature, seeded in `COMMUNITY_BURNS` in `src/mole/burnEvents.js`:
+
+| Date (UTC) | Amount | Authority | Signature |
+|---|---|---|---|
+| 2025-01-03 | 100,000.000000 | `6Y4MJPHp…PQB5v` | [`TVegUSjU…4PYGKy`](https://solscan.io/tx/TVegUSjUPK7tkNu9gLCQANpeEWyTwacgDuaWXiJt4Zm6vCzYhVRB7SUqKR1fTit4DZ2GQiuQeEd9bV7Nu4PYGKy) |
+| 2025-11-22 | 0.000006 | `2yupCJfQ…eJqSA` | [`4uG5snzf…j8HS9`](https://solscan.io/tx/4uG5snzfrt5E7B9aEvQ7PkWZqfVc1f2wmXhtEE6bFLFBqpN2w3DfgHzSjC74xwTuhbxqJzVTxWun2Aw64Nzj8HS9) |
+| 2026-04-30 | 78.367222 | `2yupCJfQ…eJqSA` | [`4VLPy9BN…1nWkN`](https://solscan.io/tx/4VLPy9BNqhr7nxEaSupi7Z5FBgELUTxV6FtySJQu4VjSSkLcbFrLHvyneQi8caY8w7jeGHxMJvNjd3MA4G41nWkN) |
+| 2026-07-03 | 712.720770 | `2yupCJfQ…eJqSA` | [`hbe3r3Rv…te38R`](https://solscan.io/tx/hbe3r3RvusqCzn4CGjoT86WFuEKsETVst33xuVkqY5KUwDqaZLCtpoz35KjcpEN9gXkZZMnqaaty5wuRNkte38R) |
+| 2026-08-18 | 27.904172 | `Dspk6Zxb…pFrz` | [`2NJvFgeY…pBDgg`](https://solscan.io/tx/2NJvFgeYR5a4YeHi5XQPoC9VqZfaaZjqzgW7Mtrj1hVGPzKjxyuKMycWztXnuTpRixSobnXsNP62KRCc8nnpBDgg) |
+| 2026-08-18 | 11.480000 | `5Ss77nYw…CGrBw` | [`5mZ2V8fC…rwDrx`](https://solscan.io/tx/5mZ2V8fCx1eTwx54EHEUwPDjaFeGZh1wq3Kk7ESHruv94wv7pjNVpySjnyZu3j6G1JZA25HJqFJipxiPTxPrwDrx) |
+
+**Not complete, and it never can be.** This covers wallets the project itself paid. Anyone who bought on the open market and burned remains invisible, and §7a's argument still holds for them. The figure is a **floor**; `summarizeCommunityBurns()` returns `complete: false` so no caller can present it otherwise.
+
+**Not progress toward the 100M target, and not counted as such.** That target measures what this project destroys. These stay in a separate export for exactly that reason.
+
+**What they actually are.** Every one is a "burn all and close account" sweep through an incinerator tool, which destroys a leftover balance to reclaim the ~0.002 SOL of account rent. The 100,000 burned two other tokens in the same transaction. The two 2026-08-18 rows are dust left behind by wallets already on the sybil ban list, moments after they moved 5,000 and swapped out 18,100. These are people clearing out wallets — calling them community support would be inventing a motive the chain cannot show.
+
+**The 100,000 connects to a giveaway.** That wallet received exactly 100,000 from the X Faucet Reserve on 2025-01-01 — one of the eighteen payouts on `/giveaways/` with no announcement attached — and destroyed exactly 100,000 two days later. The transfer and the burn are both proven; that the second followed from the first is inference from timing and an exact amount match, and is recorded as inference.
+
+### 7d. Total supply is no longer a round 950,000,000
+
+The two 2026-08-18 burns above are why:
+
+```
+950,000,000.000000   the figure this site published from 2026-08-01
+949,999,960.615828   read from the mint on 2026-08-19
+        39.384172   difference  =  27.904172 + 11.480000   exactly
+```
+
+Nothing else moved. **The holder snapshots are unaffected** — `docs/holder-snapshots/` was taken at slots 439802487 and 439971290, both before slot 439985761, and their balances still sum to exactly 950,000,000 at those slots. A snapshot is a statement about a slot, and stays true.
+
+What this does invalidate is any *present-tense* claim that supply is 950,000,000. The August 1 burn was still chosen to land on a round number and did; supply simply did not stay there, because holders can burn and this project cannot stop them — nor should it want to.
 
 ### 7b. Complete burn-wallet reconstruction — and it closes exactly
 

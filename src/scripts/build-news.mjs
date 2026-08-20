@@ -143,6 +143,17 @@ function head({ title, description, url, image, imageAlt, type = "website", publ
     .articleBody h2 { margin-top: 30px; }
     .articleBody ul { padding-left: 20px; }
     .articleBody li { margin-bottom: 6px; }
+    /* An update note is a correction sitting inside an already-published
+       article, and it has to LOOK like one — a reader skimming should be able
+       to see that a figure moved after publication rather than discover it
+       mid-sentence. Green rather than the page's gold, because this is the
+       ledger correcting itself, which is the system working. */
+    .articleBody .updateNote {
+      border-left: 3px solid rgba(61,220,132,.5);
+      background: rgba(61,220,132,.06);
+      padding: 12px 14px; border-radius: 0 12px 12px 0; margin: 18px 0;
+      font-size: 15.5px;
+    }
     .sources { border-left: 3px solid rgba(214,168,102,.5); padding-left: 14px; }
     .sources li { margin-bottom: 8px; }
     /* Long URLs must wrap on a phone rather than push the page sideways. */
