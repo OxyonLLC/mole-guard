@@ -97,7 +97,57 @@ function normalizeLinkedWalletRecord(record, { migrateLegacyVerification = false
     normalized.verified_at = verifiedAt;
     normalized.verification_expires_at = existingExpiresAt || (verifiedAt + WALLET_VERIFICATION_TTL_SEC);
   }
+
+  // MULTI-WALLET VERIFICATION (2026-08-20).
+  //
+  // Before this, an identity had exactly one verified wallet: re-linking
+  // REPLACED it, and `wallet_history` kept the old address as a bare string
+  // with no timestamp, which is not enough to say whether it is still verified.
+  // A person with several wallets therefore had to choose which one the site
+  // could see, and every balance the site showed was a fraction of what they
+  // actually held.
+  //
+  // `verified_wallets` keeps one entry PER ADDRESS, each with its own
+  // verification clock, so several wallets can be verified at the same time and
+  // each expires on its own schedule.
+  //
+  // MIGRATION IS DELIBERATELY NARROW: only the CURRENT verified wallet is
+  // seeded. Addresses in `wallet_history` are not retroactively marked
+  // verified — some were replaced on purpose, and their proof is old. Anyone
+  // wanting an old wallet back simply verifies it again, which costs one
+  // signature and produces a fresh timestamp rather than an invented one.
+  normalized.verified_wallets = normalizeVerifiedWallets(normalized, verifiedAt, existingExpiresAt);
+
   return normalized;
+}
+
+/** Per-address verification clocks, migrated from the single-wallet shape. */
+function normalizeVerifiedWallets(normalized, verifiedAt, existingExpiresAt) {
+  const source = normalized.verified_wallets;
+  const out = {};
+  if (source && typeof source === "object" && !Array.isArray(source)) {
+    for (const [address, entry] of Object.entries(source)) {
+      const addr = String(address || "").trim();
+      if (!addr || !entry || typeof entry !== "object") continue;
+      const vAt = Number(entry.verified_at || 0);
+      if (!vAt) continue;
+      out[addr] = {
+        verified_at: vAt,
+        expires_at: Number(entry.expires_at || 0) || vAt + WALLET_VERIFICATION_TTL_SEC,
+        source: String(entry.source || "mole-verification"),
+      };
+    }
+  }
+
+  const current = normalized.wallets?.verified?.address || normalized.last_verified_wallet || normalized.wallet;
+  if (current && verifiedAt && !out[String(current).trim()]) {
+    out[String(current).trim()] = {
+      verified_at: verifiedAt,
+      expires_at: existingExpiresAt || verifiedAt + WALLET_VERIFICATION_TTL_SEC,
+      source: "migrated-single-wallet",
+    };
+  }
+  return out;
 }
 
 function shouldReplaceIntent(current, previousVerified) {
@@ -133,6 +183,20 @@ function buildVerifiedWalletRecord(previous, walletStr) {
   [walletStr, previousVerified, wallets.faucet?.address, wallets.payout?.address].filter(Boolean).forEach((v) => historySet.add(String(v).trim()));
 
   const preferredDefault = wallets.faucet?.address || wallets.payout?.address || walletStr;
+
+  // ADDS, never replaces. Verifying a second wallet used to overwrite the
+  // first; now each address keeps its own clock and both stay verified until
+  // they separately expire. Re-verifying an address already present just
+  // refreshes that address's clock.
+  const verifiedWallets = {
+    ...(normalized.verified_wallets || {}),
+    [walletStr]: {
+      verified_at: nowSec,
+      expires_at: nowSec + WALLET_VERIFICATION_TTL_SEC,
+      source: "mole-verification",
+    },
+  };
+
   return {
     ...normalized,
     wallet: preferredDefault,
@@ -143,6 +207,7 @@ function buildVerifiedWalletRecord(previous, walletStr) {
     updatedAt: nowIso,
     last_verified_wallet: walletStr,
     wallets,
+    verified_wallets: verifiedWallets,
     wallet_history: Array.from(historySet),
   };
 }
@@ -464,6 +529,79 @@ export function getWalletVerificationStatus(record, nowSec = Math.floor(Date.now
     expires_at: expiresAt || null,
     cycle_days: WALLET_VERIFICATION_CYCLE_DAYS,
   };
+}
+
+/**
+ * Every wallet this identity has verified that has NOT yet expired.
+ *
+ * This is the list the dashboard sums and the list eligibility checks read.
+ * `getWalletVerificationStatus()` above is unchanged and still answers for the
+ * single nominated wallet, because payouts, contributions and signing all need
+ * ONE address and must not start guessing between several.
+ *
+ * Sorted most-recently-verified first, so [0] is "the last wallet they
+ * verified with" — the default the owner chose for payouts.
+ */
+export function listVerifiedWallets(record, nowSec = Math.floor(Date.now() / 1000)) {
+  const normalized = normalizeLinkedWalletRecord(record);
+  const entries = Object.entries(normalized?.verified_wallets || {});
+  return entries
+    .filter(([, entry]) => Number(entry?.expires_at || 0) > Number(nowSec || 0))
+    .sort((a, b) => Number(b[1].verified_at || 0) - Number(a[1].verified_at || 0))
+    .map(([address, entry]) => ({
+      wallet: address,
+      verified_at: Number(entry.verified_at || 0),
+      expires_at: Number(entry.expires_at || 0),
+      source: entry.source || "mole-verification",
+    }));
+}
+
+/**
+ * The one wallet that receives money.
+ *
+ * Order: an explicitly nominated payout wallet, then the most recently
+ * verified one. The owner's rule, in their words: "either have a select wallet
+ * on the faucet and the apk or have it tied to the last wallet verified with."
+ *
+ * A nomination is only honoured while that wallet is still verified — an
+ * expired nomination silently falling back beats paying an address whose proof
+ * has lapsed.
+ */
+export function getPayoutWallet(record, nowSec = Math.floor(Date.now() / 1000)) {
+  const verified = listVerifiedWallets(record, nowSec);
+  if (!verified.length) return null;
+  const normalized = normalizeLinkedWalletRecord(record);
+  const nominated = String(normalized?.wallets?.payout?.address || "").trim();
+  if (nominated && verified.some((entry) => entry.wallet === nominated)) return nominated;
+  return verified[0].wallet;
+}
+
+/**
+ * Nominate which verified wallet receives payouts.
+ *
+ * Refuses an address this identity has not verified — otherwise anyone who
+ * could reach this call could redirect their own rewards to a wallet they have
+ * never proved they control, which is the whole point of verification.
+ */
+export function setPayoutWallet({ discordUserId, wallet }) {
+  const walletStr = String(wallet || "").trim();
+  if (!walletStr) throw new Error("wallet_required");
+  const db = linksDb();
+  const key = String(discordUserId);
+  const record = normalizeLinkedWalletRecord(db[key]);
+  if (!record) throw new Error("no_linked_record");
+  const verified = listVerifiedWallets(record);
+  if (!verified.some((entry) => entry.wallet === walletStr)) throw new Error("wallet_not_verified_for_user");
+
+  const nowSec = Math.floor(Date.now() / 1000);
+  const nowIso = new Date().toISOString();
+  const entry = createIntentWallet(walletStr, walletStr, "user-selected", nowIso, nowSec);
+  record.wallets = { ...(record.wallets || {}), payout: entry, faucet: entry };
+  record.updatedAt = nowIso;
+  db[key] = record;
+  saveLinks(db);
+  syncLinkedWalletMirrors(discordUserId, record);
+  return walletStr;
 }
 
 export function issueChallenge(discordUserId) {

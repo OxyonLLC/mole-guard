@@ -192,3 +192,119 @@ test("ageInDays floors and never goes negative", () => {
   assert.equal(ageInDays(now - 2.9 * DAY, now), 2);
   assert.equal(ageInDays(now + 5 * DAY, now), 0, "a clock skew must not produce a negative age that passes every threshold");
 });
+
+// ── Holder bypass (2026-08-20) ────────────────────────────────────────────
+//
+// The owner's rule: "First one is allowed; as long as they own X amount."
+// X is 100,000 WinLEW. These tests pin what the bypass may and may not waive,
+// because every one of these branches decides whether someone's money moves.
+
+const HOLDER_GATE = { ...GATE, minGuildDays: 3, firstWalletMinBalance: 100000 };
+
+/** In the server, joined moments ago — the exact shape that refused a real
+ *  person on 2026-08-19 (required 7, actual 0). */
+function joinedToday(now) {
+  return { inGuild: true, pending: false, joinedAtMs: now - 1000 };
+}
+
+test("a first wallet holding the minimum skips the membership wait", () => {
+  const now = Date.now();
+  const r = evaluateIdentityAge({
+    discordUserId: snowflakeFor(now - 400 * DAY),
+    guildFacts: joinedToday(now),
+    now,
+    gate: HOLDER_GATE,
+    holder: { isFirstWallet: true, balance: 100000 },
+  });
+  assert.equal(r.ok, true);
+  assert.equal(r.bypassed, "holder_first_wallet");
+  assert.equal(r.waived, IDENTITY_REASONS.GUILD_TOO_NEW, "the log must say what was waived, not just that it passed");
+});
+
+test("one token short is still short", () => {
+  const now = Date.now();
+  const r = evaluateIdentityAge({
+    discordUserId: snowflakeFor(now - 400 * DAY),
+    guildFacts: joinedToday(now),
+    now,
+    gate: HOLDER_GATE,
+    holder: { isFirstWallet: true, balance: 99999 },
+  });
+  assert.equal(r.ok, false);
+  assert.equal(r.details.holderBypass, "below_minimum");
+  assert.match(explainIdentityRefusal(r, HOLDER_GATE), /99,999/, "tell them how close they were");
+});
+
+test("the bypass is for the FIRST wallet only — a second one waits", () => {
+  const now = Date.now();
+  const r = evaluateIdentityAge({
+    discordUserId: snowflakeFor(now - 400 * DAY),
+    guildFacts: joinedToday(now),
+    now,
+    gate: HOLDER_GATE,
+    holder: { isFirstWallet: false, balance: 900_000_000 },
+  });
+  assert.equal(r.ok, false, "otherwise one rich wallet verifies an unlimited number of identities' extra wallets");
+  assert.equal(r.reason, IDENTITY_REASONS.GUILD_TOO_NEW);
+});
+
+test("an unreadable balance is not a qualifying balance", () => {
+  const now = Date.now();
+  for (const balance of [null, undefined, NaN]) {
+    const r = evaluateIdentityAge({
+      discordUserId: snowflakeFor(now - 400 * DAY),
+      guildFacts: joinedToday(now),
+      now,
+      gate: HOLDER_GATE,
+      holder: { isFirstWallet: true, balance },
+    });
+    assert.equal(r.ok, false, `balance ${String(balance)} must not pass — an RPC failure must never grant a bypass`);
+    assert.equal(r.details.holderBypass, "balance_unavailable");
+  }
+});
+
+test("the bypass waives waiting, never membership or screening", () => {
+  const now = Date.now();
+  const holder = { isFirstWallet: true, balance: 5_000_000 };
+  const id = snowflakeFor(now - 400 * DAY);
+
+  const notMember = evaluateIdentityAge({
+    discordUserId: id, guildFacts: { inGuild: false, pending: false, joinedAtMs: null }, now, gate: HOLDER_GATE, holder,
+  });
+  assert.equal(notMember.ok, false);
+  assert.equal(notMember.reason, IDENTITY_REASONS.NOT_IN_GUILD, "holding tokens is not membership");
+
+  const pending = evaluateIdentityAge({
+    discordUserId: id, guildFacts: { inGuild: true, pending: true, joinedAtMs: now - 90 * DAY }, now, gate: HOLDER_GATE, holder,
+  });
+  assert.equal(pending.ok, false);
+  assert.equal(pending.reason, IDENTITY_REASONS.SCREENING_PENDING, "accepting the rules is free, so buying past it buys nothing");
+});
+
+test("a brand-new Discord account can still buy its way in — deliberately", () => {
+  // Stated rather than hidden: with the bypass on, account age is waived too,
+  // so the price of an identity is the token balance and not the calendar.
+  const now = Date.now();
+  const r = evaluateIdentityAge({
+    discordUserId: snowflakeFor(now - 1 * DAY),
+    guildFacts: joinedToday(now),
+    now,
+    gate: HOLDER_GATE,
+    holder: { isFirstWallet: true, balance: 250000 },
+  });
+  assert.equal(r.ok, true);
+  assert.equal(r.waived, IDENTITY_REASONS.ACCOUNT_TOO_NEW);
+});
+
+test("firstWalletMinBalance = 0 disables the bypass without disabling the gate", () => {
+  const now = Date.now();
+  const r = evaluateIdentityAge({
+    discordUserId: snowflakeFor(now - 400 * DAY),
+    guildFacts: joinedToday(now),
+    now,
+    gate: { ...HOLDER_GATE, firstWalletMinBalance: 0 },
+    holder: { isFirstWallet: true, balance: 900_000_000 },
+  });
+  assert.equal(r.ok, false);
+  assert.equal(r.reason, IDENTITY_REASONS.GUILD_TOO_NEW);
+});

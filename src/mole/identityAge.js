@@ -82,8 +82,62 @@ export function identityGateConfig(cfg = getConfig()) {
   return {
     enabled: bool(cfg.IDENTITY_GATE_ENABLED ?? process.env.IDENTITY_GATE_ENABLED, true),
     minAccountAgeDays: num(cfg.IDENTITY_MIN_ACCOUNT_AGE_DAYS ?? process.env.IDENTITY_MIN_ACCOUNT_AGE_DAYS, 30),
-    minGuildDays: num(cfg.IDENTITY_MIN_GUILD_DAYS ?? process.env.IDENTITY_MIN_GUILD_DAYS, 7),
+    minGuildDays: num(cfg.IDENTITY_MIN_GUILD_DAYS ?? process.env.IDENTITY_MIN_GUILD_DAYS, 3),
     requireScreening: bool(cfg.IDENTITY_REQUIRE_SCREENING ?? process.env.IDENTITY_REQUIRE_SCREENING, true),
+    // A holder's FIRST wallet skips the waiting periods (2026-08-20, owner's
+    // rule). 0 disables the bypass entirely. See applyHolderBypass() below for
+    // what it does and does not buy.
+    firstWalletMinBalance: num(
+      cfg.IDENTITY_FIRST_WALLET_MIN_BALANCE ?? process.env.IDENTITY_FIRST_WALLET_MIN_BALANCE,
+      100000,
+    ),
+  };
+}
+
+/**
+ * The holder bypass: waiting is a proxy for cost, and holding is cost itself.
+ *
+ * A person joining Discord today to link their first wallet is refused by the
+ * age checks even when they have just bought in — which is what happened on
+ * 2026-08-19 (`guild_membership_too_new`, required 7, actual 0). Someone
+ * holding 100,000 WinLEW has paid more for that identity than any waiting
+ * period costs an attacker, so the wait buys nothing further from them.
+ *
+ * WHAT IT DELIBERATELY DOES NOT WAIVE: being in the server at all, and having
+ * accepted the rules screen. Both are free, so waiving them would buy nothing
+ * either — and `NOT_IN_GUILD` is the one refusal that is simply true.
+ *
+ * WHAT IT COSTS, STATED PLAINLY: tokens move. The same 100,000 can be sent to
+ * a fresh wallet and used to pass this check again under a second Discord
+ * account, so this raises the price of an identity to "buy in and wait for a
+ * transfer", not to "buy in once per identity". Closing that needs a
+ * holding-DURATION check, which needs historical balances this project has no
+ * indexer for — the same limitation `/governance/` already states in public
+ * about its own snapshot rule. Every grant is logged so the pattern is at
+ * least visible after the fact.
+ *
+ * Only ever RELAXES a refusal; it can never turn a pass into a refusal.
+ */
+function applyHolderBypass(refusal, { gate, holder, checksRun, details }) {
+  const min = Number(gate.firstWalletMinBalance || 0);
+  if (min <= 0 || !holder) return refusal;
+  if (!holder.isFirstWallet) return refusal;
+
+  // A balance we could not read is not a balance we may assume. The account-age
+  // signal is the strong one and it still applies; refusing here leaves the
+  // normal rule in place rather than letting an unreadable wallet through.
+  if (!Number.isFinite(holder.balance)) {
+    return { ...refusal, details: { ...details, holderBypass: "balance_unavailable" } };
+  }
+  if (holder.balance < min) {
+    return { ...refusal, details: { ...details, holderBypass: "below_minimum", holderBalance: holder.balance } };
+  }
+  return {
+    ok: true,
+    bypassed: "holder_first_wallet",
+    waived: refusal.reason,
+    checksRun,
+    details: { ...details, holderBalance: holder.balance, holderMinimum: min },
   };
 }
 
@@ -101,7 +155,13 @@ export function identityGateConfig(cfg = getConfig()) {
  * @param {number} [input.now]
  * @param {object} [input.gate]  identityGateConfig() result
  */
-export function evaluateIdentityAge({ discordUserId, guildFacts = null, now = Date.now(), gate = identityGateConfig() }) {
+export function evaluateIdentityAge({
+  discordUserId,
+  guildFacts = null,
+  now = Date.now(),
+  gate = identityGateConfig(),
+  holder = null,
+}) {
   const checksRun = [];
   const details = {};
 
@@ -118,7 +178,7 @@ export function evaluateIdentityAge({ discordUserId, guildFacts = null, now = Da
   checksRun.push("account_age");
 
   if (gate.minAccountAgeDays > 0 && accountDays < gate.minAccountAgeDays) {
-    return {
+    const refusal = {
       ok: false,
       reason: IDENTITY_REASONS.ACCOUNT_TOO_NEW,
       required: gate.minAccountAgeDays,
@@ -126,6 +186,12 @@ export function evaluateIdentityAge({ discordUserId, guildFacts = null, now = Da
       checksRun,
       details,
     };
+    const decided = applyHolderBypass(refusal, { gate, holder, checksRun, details });
+    if (decided.ok) return decided;
+    // Fall through only when the bypass did not apply — an account too new AND
+    // not a qualifying holder still has the guild checks ahead of it, but there
+    // is nothing further to learn, so refuse here as before.
+    return decided;
   }
 
   // Everything below needs the Discord API. Absent facts = check did not run.
@@ -155,14 +221,17 @@ export function evaluateIdentityAge({ discordUserId, guildFacts = null, now = Da
     details.guildMembershipDays = guildDays;
     checksRun.push("guild_membership_age");
     if (guildDays < gate.minGuildDays) {
-      return {
-        ok: false,
-        reason: IDENTITY_REASONS.GUILD_TOO_NEW,
-        required: gate.minGuildDays,
-        actual: guildDays,
-        checksRun,
-        details,
-      };
+      return applyHolderBypass(
+        {
+          ok: false,
+          reason: IDENTITY_REASONS.GUILD_TOO_NEW,
+          required: gate.minGuildDays,
+          actual: guildDays,
+          checksRun,
+          details,
+        },
+        { gate, holder, checksRun, details },
+      );
     }
   }
 
@@ -174,17 +243,39 @@ export function evaluateIdentityAge({ discordUserId, guildFacts = null, now = Da
  *  and always carries the appeal route, because this gate refuses real people
  *  too (someone who genuinely joined Discord last week is indistinguishable
  *  here from someone who made an account to farm the faucet). */
-export function explainIdentityRefusal(result) {
+export function explainIdentityRefusal(result, gate = null) {
   if (!result || result.ok) return null;
-  return withAppeal(identityRefusalReason(result));
+  return withAppeal(identityRefusalReason(result, gate));
 }
 
-function identityRefusalReason(result) {
+/** The second route out of a waiting period, when one is available to them.
+ *  Told to the user because a refusal that hides the way past it reads as a
+ *  wall — and this one is a door they may already be holding the key to. */
+function holderRouteSentence(result, gate) {
+  // Deliberately does NOT call identityGateConfig() as a default: this builds a
+  // user-facing string, and a message path that can throw on config validation
+  // turns a refusal into a 500. Callers that already hold the gate pass it; the
+  // fallback reads the one env var it needs and nothing else.
+  const min = Number(
+    gate?.firstWalletMinBalance ?? process.env.IDENTITY_FIRST_WALLET_MIN_BALANCE ?? 100000,
+  );
+  if (!Number.isFinite(min)) return "";
+  if (min <= 0) return "";
+  if (result?.details?.holderBypass === "below_minimum") {
+    return ` Or verify your first wallet holding at least ${min.toLocaleString("en-US")} WinLEW — this one holds ${Number(result.details.holderBalance).toLocaleString("en-US")}.`;
+  }
+  if (result?.details?.holderBypass === "balance_unavailable") {
+    return ` A wallet holding at least ${min.toLocaleString("en-US")} WinLEW can skip the wait, but that balance could not be read just now — try again shortly.`;
+  }
+  return ` Or skip the wait by verifying your first wallet holding at least ${min.toLocaleString("en-US")} WinLEW.`;
+}
+
+function identityRefusalReason(result, gate) {
   switch (result.reason) {
     case IDENTITY_REASONS.ACCOUNT_TOO_NEW:
-      return `Your Discord account is ${result.actual} day(s) old. Verification needs an account at least ${result.required} days old — this keeps automated wallet farms out. You'll qualify in ${Math.max(1, result.required - result.actual)} day(s).`;
+      return `Your Discord account is ${result.actual} day(s) old. Verification needs an account at least ${result.required} days old — this keeps automated wallet farms out. You'll qualify in ${Math.max(1, result.required - result.actual)} day(s).${holderRouteSentence(result, gate)}`;
     case IDENTITY_REASONS.GUILD_TOO_NEW:
-      return `You joined the server ${result.actual} day(s) ago. Verification needs ${result.required} days of membership. You'll qualify in ${Math.max(1, result.required - result.actual)} day(s).`;
+      return `You joined the server ${result.actual} day(s) ago. Verification needs ${result.required} days of membership. You'll qualify in ${Math.max(1, result.required - result.actual)} day(s).${holderRouteSentence(result, gate)}`;
     case IDENTITY_REASONS.SCREENING_PENDING:
       return "Please finish Discord's membership screening (accept the server rules) in the server, then verify again.";
     case IDENTITY_REASONS.NOT_IN_GUILD:

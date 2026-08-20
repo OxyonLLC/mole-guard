@@ -37,10 +37,13 @@ import {
   verifyWalletAction,
   issueProfileEditGrant,
   verifyProfileEditGrant,
+  listVerifiedWallets,
+  getPayoutWallet,
+  setPayoutWallet,
 } from "./walletLink.js";
 import { getSplBalance, computeLewcrewFlags, getOwnerTokenSnapshot, getTokenAccountSnapshot, getProgramAccountSnapshot, getMintSnapshot, resolveWalletSnsName } from "./solana.js";
 import { syncGuildRolesForUser, fetchGuildMemberFacts } from "./guildRoles.js";
-import { evaluateIdentityAge, explainIdentityRefusal, identityGateConfig } from "./identityAge.js";
+import { evaluateIdentityAge, explainIdentityRefusal, identityGateConfig, IDENTITY_REASONS } from "./identityAge.js";
 import { recordRewardClaim, listRewardClaims, getRewardSummary, getRecentClaimStats, reassignClaims, getGameLeaderboard, getGamePopularity } from "./rewardHistory.js";
 import {
   CONTRIBUTION_CAUSES,
@@ -2919,7 +2922,44 @@ export async function startWeb() {
         const guildFacts = needsGuildFacts
           ? await fetchGuildMemberFacts({ appKey, discordUserId: s.discordUserId }).catch(() => null)
           : null;
-        const identity = evaluateIdentityAge({ discordUserId: s.discordUserId, guildFacts, gate });
+        let identity = evaluateIdentityAge({ discordUserId: s.discordUserId, guildFacts, gate });
+
+        // HOLDER BYPASS (2026-08-20). Only reached on a refusal, and only for
+        // an age refusal, so the ordinary successful link still costs zero
+        // extra RPC calls. `isFirstWallet` is read from the verified list
+        // rather than from `wallet_history`, because a history entry is an
+        // address someone once used, not one they have proved they still hold.
+        const ageRefusal = !identity.ok
+          && (identity.reason === IDENTITY_REASONS.ACCOUNT_TOO_NEW || identity.reason === IDENTITY_REASONS.GUILD_TOO_NEW);
+        if (ageRefusal && gate.firstWalletMinBalance > 0) {
+          const alreadyVerified = listVerifiedWallets(getLinkedWalletRecord(s.discordUserId));
+          if (alreadyVerified.length === 0) {
+            const { WINLEW_MINT } = getConfig();
+            // A read failure must not read as a zero balance — getSplBalance
+            // throws rather than returning 0, and null means "unknown", which
+            // the gate refuses to treat as "qualifies".
+            const balance = await getSplBalance(String(wallet || ""), WINLEW_MINT).catch(() => null);
+            identity = evaluateIdentityAge({
+              discordUserId: s.discordUserId,
+              guildFacts,
+              gate,
+              holder: { isFirstWallet: true, balance },
+            });
+            if (identity.ok) {
+              void logSiteEvent({
+                type: "identity_gate_holder_bypass", icon: "🎟️", source: SITE_LOG_SOURCES.WALLET,
+                title: "Verification allowed — holder bypass",
+                discordUserId: s.discordUserId, wallet,
+                fields: {
+                  Waived: identity.waived,
+                  Balance: `${Number(balance).toLocaleString("en-US")} WinLEW`,
+                  Minimum: `${gate.firstWalletMinBalance.toLocaleString("en-US")} WinLEW`,
+                },
+              });
+            }
+          }
+        }
+
         if (!identity.ok) {
           void logSiteEvent({
             type: "identity_gate_refused", icon: "🛑", source: SITE_LOG_SOURCES.WALLET,
@@ -2933,7 +2973,7 @@ export async function startWeb() {
           });
           return res.status(403).json({
             error: identity.reason,
-            message: explainIdentityRefusal(identity),
+            message: explainIdentityRefusal(identity, gate),
             required: identity.required,
             actual: identity.actual,
           });
