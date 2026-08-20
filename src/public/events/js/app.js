@@ -81,6 +81,13 @@ function renderEventCard(event, groups, featured) {
     ? `<a class="btn primary" href="${esc(event.participationUrl)}" target="_blank" rel="noreferrer">Participate ↗</a>`
     : '';
 
+  // The full write-up, when one exists. Internal link, so no target="_blank" —
+  // the evidence buttons open externally and this deliberately does not, since
+  // it stays on winlew.co.
+  const articleLink = event.articleUrl
+    ? `<a class="btn" href="${esc(event.articleUrl)}">Full rules &amp; announcement</a>`
+    : '';
+
   const resultsHtml = event.results && (event.results.summary || event.results.standingsUrl)
     ? `<p class="muted"><strong>Results:</strong> ${esc(event.results.summary || '')}${event.results.standingsUrl ? ` — <a href="${esc(event.results.standingsUrl)}" target="_blank" rel="noreferrer">standings ↗</a>` : ''}</p>`
     : '';
@@ -97,7 +104,7 @@ function renderEventCard(event, groups, featured) {
     ${event.rewards ? `<p class="muted"><strong>Rewards:</strong> ${esc(event.rewards)}</p>` : ''}
     ${resultsHtml}
     ${event.partnerId ? `<p class="muted"><a href="/partners/#partner-${esc(event.partnerId)}">See related partner record →</a></p>` : ''}
-    <div class="eventLinks">${participateLink}${evidenceLinks}</div>
+    <div class="eventLinks">${participateLink}${articleLink}${evidenceLinks}</div>
   `;
   return el;
 }

@@ -60,8 +60,15 @@ function categoryOf(article) {
  * a relative one is silently dropped by most crawlers, which is the usual
  * reason a link "shares without a picture".
  */
-function head({ title, description, url, image, imageAlt, type = "website", published }) {
+function head({ title, description, url, image, imageAlt, type = "website", published, jsonLd = null }) {
   const abs = image ? (image.startsWith("http") ? image : SITE + image) : `${SITE}/images/Landing-Page.png`;
+  // Structured data is emitted from the SAME fields the visible page and the
+  // og: tags use — never a second, hand-written copy that can drift from the
+  // article. JSON.stringify handles escaping; the only sequence that can break
+  // out of a <script> block is "</" inside a string, so it is neutralised.
+  const ld = jsonLd
+    ? `\n  <script type="application/ld+json">${JSON.stringify(jsonLd).replace(/<\//g, "<\\/")}</script>`
+    : "";
   return `<!DOCTYPE html>
 <html lang="en" data-api-base="/verify/api-proxy.php">
 <head>
@@ -84,7 +91,7 @@ function head({ title, description, url, image, imageAlt, type = "website", publ
   <meta name="twitter:image" content="${esc(abs)}" />
   <link rel="icon" type="image/x-icon" href="/images/favicon.ico" />
   <link rel="stylesheet" href="/assets/nav.css" />
-  <link rel="stylesheet" href="/assets/premium.css" />
+  <link rel="stylesheet" href="/assets/premium.css" />${ld}
   <style>
     html { overflow-x: hidden; }
     body {
@@ -143,6 +150,27 @@ function head({ title, description, url, image, imageAlt, type = "website", publ
     .articleBody h2 { margin-top: 30px; }
     .articleBody ul { padding-left: 20px; }
     .articleBody li { margin-bottom: 6px; }
+    /* "At a glance" summary block. Its job is to be readable in five seconds
+       and to make the CONDITIONAL parts impossible to skim past as committed —
+       a reward pool someone believes is guaranteed when it is not is the single
+       worst way this page could mislead. Hence .cond, which is styled as a
+       caveat rather than as emphasis. */
+    .articleBody .glance {
+      border: 1px solid rgba(214,168,102,.42);
+      background: linear-gradient(180deg, rgba(214,168,102,.10), rgba(125,88,55,.06));
+      border-radius: 16px; padding: 18px 20px; margin: 20px 0 26px;
+    }
+    .articleBody .glanceTitle {
+      margin: 0 0 10px; font-size: 13px; letter-spacing: .09em; text-transform: uppercase;
+      color: #f0c989;
+    }
+    .articleBody .glanceList { margin: 0; padding-left: 20px; }
+    .articleBody .glanceList li { margin-bottom: 7px; font-size: 15.5px; }
+    .articleBody .glanceFoot {
+      margin: 12px 0 0; font-size: 13.5px; color: rgba(246,239,232,.72);
+      border-top: 1px solid rgba(214,168,102,.22); padding-top: 10px;
+    }
+    .articleBody .cond { color: #f0b37e; font-style: normal; font-weight: 700; }
     /* An update note is a correction sitting inside an already-published
        article, and it has to LOOK like one — a reader skimming should be able
        to see that a figure moved after publication rather than discover it
@@ -157,7 +185,13 @@ function head({ title, description, url, image, imageAlt, type = "website", publ
     .sources { border-left: 3px solid rgba(214,168,102,.5); padding-left: 14px; }
     .sources li { margin-bottom: 8px; }
     /* Long URLs must wrap on a phone rather than push the page sideways. */
-    .sources a, .articleBody a { overflow-wrap: anywhere; }
+    /* Long URLs must wrap on a phone rather than push the page sideways — and
+       so must a bare 44-character Solana address in a <code>. That exact case
+       has already bitten this project once: an unbreakable token rendered
+       451px wide inside a 326px card on /events/ and was CLIPPED, not wrapped
+       (2026-08-16). The campaign article prints both the mint and the pool id,
+       so the same guard is needed here. */
+    .sources a, .articleBody a, .articleBody code { overflow-wrap: anywhere; }
     .prevNext { display: flex; flex-wrap: wrap; gap: 12px; justify-content: space-between; }
     .prevNext a { max-width: 46%; }
     @media (max-width: 620px) { .prevNext a { max-width: 100%; } }
@@ -350,6 +384,10 @@ function buildArticle(article) {
   const shareText = encodeURIComponent(`${article.title} — ${article.subtitle}`);
   const shareUrl = encodeURIComponent(url);
 
+  const heroAbs = article.image
+    ? (article.image.startsWith("http") ? article.image : SITE + article.image)
+    : `${SITE}/images/Landing-Page.png`;
+
   return `${head({
     title: `${article.title} — WinLEW News`,
     description: article.subtitle,
@@ -358,6 +396,18 @@ function buildArticle(article) {
     imageAlt: article.imageAlt,
     type: "article",
     published: `${article.date}T00:00:00Z`,
+    jsonLd: {
+      "@context": "https://schema.org",
+      "@type": "NewsArticle",
+      headline: article.title,
+      description: article.subtitle,
+      datePublished: `${article.date}T00:00:00Z`,
+      image: [heroAbs],
+      articleSection: categoryOf(article).label,
+      mainEntityOfPage: { "@type": "WebPage", "@id": url },
+      author: { "@type": "Organization", name: "WinLEW", url: SITE },
+      publisher: { "@type": "Organization", name: "WinLEW", url: SITE },
+    },
   })}
   <p><a href="/news/">← Back to News</a></p>
   <article>

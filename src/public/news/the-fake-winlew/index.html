@@ -21,6 +21,7 @@
   <link rel="icon" type="image/x-icon" href="/images/favicon.ico" />
   <link rel="stylesheet" href="/assets/nav.css" />
   <link rel="stylesheet" href="/assets/premium.css" />
+  <script type="application/ld+json">{"@context":"https://schema.org","@type":"NewsArticle","headline":"Someone Minted A Fake $WinLEW. We Had Six Hours.","description":"March 26, 2025: a counterfeit $WinLEW appeared. The warning went out six hours later — and it changed how this project proves who it is.","datePublished":"2025-03-26T00:00:00Z","image":["https://winlew.co/images/news/generated/the-fake-winlew.png"],"articleSection":"Security","mainEntityOfPage":{"@type":"WebPage","@id":"https://winlew.co/news/the-fake-winlew/"},"author":{"@type":"Organization","name":"WinLEW","url":"https://winlew.co"},"publisher":{"@type":"Organization","name":"WinLEW","url":"https://winlew.co"}}</script>
   <style>
     html { overflow-x: hidden; }
     body {
@@ -79,6 +80,27 @@
     .articleBody h2 { margin-top: 30px; }
     .articleBody ul { padding-left: 20px; }
     .articleBody li { margin-bottom: 6px; }
+    /* "At a glance" summary block. Its job is to be readable in five seconds
+       and to make the CONDITIONAL parts impossible to skim past as committed —
+       a reward pool someone believes is guaranteed when it is not is the single
+       worst way this page could mislead. Hence .cond, which is styled as a
+       caveat rather than as emphasis. */
+    .articleBody .glance {
+      border: 1px solid rgba(214,168,102,.42);
+      background: linear-gradient(180deg, rgba(214,168,102,.10), rgba(125,88,55,.06));
+      border-radius: 16px; padding: 18px 20px; margin: 20px 0 26px;
+    }
+    .articleBody .glanceTitle {
+      margin: 0 0 10px; font-size: 13px; letter-spacing: .09em; text-transform: uppercase;
+      color: #f0c989;
+    }
+    .articleBody .glanceList { margin: 0; padding-left: 20px; }
+    .articleBody .glanceList li { margin-bottom: 7px; font-size: 15.5px; }
+    .articleBody .glanceFoot {
+      margin: 12px 0 0; font-size: 13.5px; color: rgba(246,239,232,.72);
+      border-top: 1px solid rgba(214,168,102,.22); padding-top: 10px;
+    }
+    .articleBody .cond { color: #f0b37e; font-style: normal; font-weight: 700; }
     /* An update note is a correction sitting inside an already-published
        article, and it has to LOOK like one — a reader skimming should be able
        to see that a figure moved after publication rather than discover it
@@ -93,7 +115,13 @@
     .sources { border-left: 3px solid rgba(214,168,102,.5); padding-left: 14px; }
     .sources li { margin-bottom: 8px; }
     /* Long URLs must wrap on a phone rather than push the page sideways. */
-    .sources a, .articleBody a { overflow-wrap: anywhere; }
+    /* Long URLs must wrap on a phone rather than push the page sideways — and
+       so must a bare 44-character Solana address in a <code>. That exact case
+       has already bitten this project once: an unbreakable token rendered
+       451px wide inside a 326px card on /events/ and was CLIPPED, not wrapped
+       (2026-08-16). The campaign article prints both the mint and the pool id,
+       so the same guard is needed here. */
+    .sources a, .articleBody a, .articleBody code { overflow-wrap: anywhere; }
     .prevNext { display: flex; flex-wrap: wrap; gap: 12px; justify-content: space-between; }
     .prevNext a { max-width: 46%; }
     @media (max-width: 620px) { .prevNext a { max-width: 100%; } }
@@ -210,18 +238,18 @@
     <p>How The Mole Guard detected abnormal wallet activity in real time — and what WinLEW did next.</p>
     <span class="readMore">Read More →</span>
   </a>
+    <a class="card newsCard wlLift" href="/news/liquidity-and-hodl-campaign/" data-category="announcements">
+    <div class="heroWrap"><img src="/images/news/generated/liquidity-and-hodl-campaign.png" alt="Generated cover for the HODL + Liquidity Campaign announcement: the category label and headline set on the WinLEW dark gradient." loading="lazy" /></div>
+    <div class="newsMeta"><span class="catChip"><span aria-hidden="true">📢</span>Announcements</span><time datetime="2026-08-20">August 20, 2026</time><span aria-hidden="true">·</span><span>10 min read</span></div>
+    <h3>The Liquidity Call Nobody Answered — So We Rebuilt It</h3>
+    <p>1,000,000 $WinLEW goes to one participant, and you no longer have to become a liquidity provider to qualify. The HODL + Liquidity Campaign has been running since August 18 and closes October 1.</p>
+    <span class="readMore">Read More →</span>
+  </a>
     <a class="card newsCard wlLift" href="/news/solpitch-listing/" data-category="ecosystem">
     <div class="heroWrap"><img src="/images/news/generated/solpitch-listing.png" alt="Generated cover for the SolPitch listing announcement: the category label and headline set on the WinLEW dark gradient." loading="lazy" /></div>
     <div class="newsMeta"><span class="catChip"><span aria-hidden="true">🌎</span>Ecosystem</span><time datetime="2026-08-17">August 17, 2026</time><span aria-hidden="true">·</span><span>2 min read</span></div>
     <h3>We Built It First. Now We&#39;re Showing People.</h3>
     <p>$WinLEW is listed on SolPitch — a directory where the community votes. A listing is exposure, not a seal of approval, and the difference matters.</p>
-    <span class="readMore">Read More →</span>
-  </a>
-    <a class="card newsCard wlLift" href="/news/two-year-anniversary-airdrop/" data-category="milestones">
-    <div class="heroWrap"><img src="/images/news/generated/two-year-anniversary-airdrop.png" alt="Generated cover for the two-year anniversary airdrop: the category label and headline set on the WinLEW dark gradient." loading="lazy" /></div>
-    <div class="newsMeta"><span class="catChip"><span aria-hidden="true">🏆</span>Milestones</span><time datetime="2026-08-16">August 16, 2026</time><span aria-hidden="true">·</span><span>1 min read</span></div>
-    <h3>Two Years. December 7.</h3>
-    <p>$WinLEW was created on December 7, 2024. On December 7, 2026, there will be an airdrop.</p>
     <span class="readMore">Read More →</span>
   </a>
   </div>

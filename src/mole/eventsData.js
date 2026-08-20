@@ -169,6 +169,11 @@ export const EVENTS = [
     rules:
       "TWO ENTRIES MAXIMUM PER ACCOUNT. Increasing your position earns one entry; adding liquidity earns one entry; nobody can hold more than two however many times they buy, deposit, or split across wallets. Each is a yes/no test, not a count — buying ten times is the same one entry as buying once, and so is depositing ten times. You must STILL HOLD the increase at the closing snapshot: buy then sell, or deposit then withdraw, and that entry is not earned. Adding liquidity spends the WinLEW an increase would otherwise be measured in, so providing liquidity counts as BOTH entries — you cannot lose your position entry by using it to provide liquidity. Size-independent and time-independent: a larger position earns no more entries than a smaller one, and joining on day one earns no more than joining on the last day. Winner drawn at random from the eligible set after the closing snapshot, by a published method fixed in advance. Not a financial promotion: no return is promised, the prize is a fixed token quantity rather than a fixed value, and providing liquidity carries impermanent-loss risk.",
     participationUrl: "https://raydium.io/liquidity/increase/?mode=add&pool_id=5nTz6Cq7U54TArLEFMgFUatcZXh5NG9BVrecqMrJ92Lx",
+    // The canonical, human-readable statement of these rules. This record and
+    // the article are the ONLY two places the rules exist — everywhere else on
+    // the site links here rather than restating them, so there is one copy to
+    // keep correct rather than four that drift apart.
+    articleUrl: "/news/liquidity-and-hodl-campaign/",
     evidence: [],
     results: {
       summary:
@@ -178,7 +183,7 @@ export const EVENTS = [
       payoutStatus: "not-applicable",
     },
     quizTournament: null,
-    lastUpdatedIso: "2026-08-18",
+    lastUpdatedIso: "2026-08-20",
   },
   {
     // Added 2026-08-16. The launch date is EVIDENCED, not assumed: pump.fun's

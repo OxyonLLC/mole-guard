@@ -92,7 +92,10 @@ export const NEWS_ARTICLES = Object.freeze([
   {
     slug: "security-update-august-16-2026",
     status: NEWS_STATUSES.PUBLISHED,
-    featured: true,
+    // Unfeatured 2026-08-20 in favour of the live campaign — exactly one
+    // article may be featured, and a running campaign that closes on a date
+    // outranks a four-day-old security note. The article itself is unchanged.
+    featured: false,
     category: "security",
     title: "The Guard Was Watching.",
     subtitle:
@@ -174,113 +177,189 @@ export const NEWS_ARTICLES = Object.freeze([
   },
 
   {
-    // DRAFT — the owner's mock-up, corrected. Not published until approved.
+    // The campaign announcement, published 2026-08-20 after running as a draft
+    // since 2026-08-16. This is the CANONICAL statement of the rules: /events/
+    // carries the machine-readable record and links here, and nothing else on
+    // the site restates the rules, so there is one copy to keep correct.
     //
-    // THE ONE THING THAT HAD TO CHANGE: the mock-up said "THE SNAPSHOT HAS
-    // ALREADY BEEN TAKEN." It has not (owner confirmed 2026-08-16). That
-    // sentence is load-bearing — the entire fairness argument rests on it —
-    // and publishing it on a site built around checkable claims would put a
-    // false statement in the worst possible place. Rewritten to describe what
-    // WILL happen, with a slot/timestamp to fill in once it does.
+    // THREE THINGS THE OWNER'S BRIEF GOT WRONG, corrected here rather than
+    // transcribed, and reported to them rather than fixed silently:
     //
-    // Arithmetic verified rather than copied: 300,000/week over 90 days is
-    // 12.857 weeks = 3,857,143, so "~3.86M" is right; 3M + 2M + 1M = 6M is
-    // right. Both kept.
+    //  1. "The snapshot occurred immediately AFTER the Burn Wallet completed
+    //     its token locks." It did not. The locks were 2026-08-16; the baseline
+    //     is 2026-08-18T02:31Z, two days later. The same sentence was already
+    //     cut from the X post for the same reason (86cf001). The locked tokens
+    //     are excluded either way, so the claim buys nothing and costs the one
+    //     thing this site sells.
+    //  2. "Maximum eligibility is TWO entries per qualifying WALLET." The live
+    //     rule is per verified ACCOUNT. Per-wallet would mean one person with
+    //     twenty wallets holds twenty entries, which is the exact vector the
+    //     2026-08-16 sybil run was positioning for. Owner confirmed: account.
+    //  3. "ADD LIQUIDITY = 1 entry." The live rule is that liquidity counts as
+    //     BOTH, because depositing spends the WinLEW a position increase would
+    //     otherwise be measured in — under a 1-entry reading, providing
+    //     liquidity would cost you the position entry. Owner confirmed: both.
     //
-    // DATES are placeholders. A campaign with no end date cannot be run
-    // fairly and cannot be audited afterwards.
+    // The brief also omitted the 1,500 minimum increase and the wallet
+    // verification requirement, both of which are live. Both confirmed kept.
+    //
+    // "Increase your position" rather than "buy" is deliberate and is NOT a
+    // stylistic choice: a snapshot diff shows that a balance went up, never
+    // why. A purchase, a faucet claim and a gift from a friend are identical to
+    // it. The article says what the measurement can actually see.
     slug: "liquidity-and-hodl-campaign",
-    status: NEWS_STATUSES.DRAFT,
-    featured: false,
+    status: NEWS_STATUSES.PUBLISHED,
+    featured: true,
     category: "announcements",
     image: "/images/news/generated/liquidity-and-hodl-campaign.png",
     imageAlt:
-      "Generated cover for the campaign announcement: the category label and headline set on the WinLEW dark gradient.",
-    title: "Fine. Let's Make This More Interesting.",
+      "Generated cover for the HODL + Liquidity Campaign announcement: the category label and headline set on the WinLEW dark gradient.",
+    title: "The Liquidity Call Nobody Answered — So We Rebuilt It",
     subtitle:
-      "1,000,000 $WinLEW to one random participant — and you do not have to provide liquidity to qualify.",
-    date: "2026-08-16",
+      "1,000,000 $WinLEW goes to one participant, and you no longer have to become a liquidity provider to qualify. The HODL + Liquidity Campaign has been running since August 18 and closes October 1.",
+    date: "2026-08-20",
     body: `
-<p>The last $WinLEW liquidity push didn't exactly move mountains.</p>
+<div class="glance">
+  <h2 class="glanceTitle">Campaign at a glance</h2>
+  <ul class="glanceList">
+    <li><strong>Increase your $WinLEW position by 1,500+</strong> → <strong>1 entry</strong></li>
+    <li><strong>Add liquidity to the $WinLEW/SOL pool</strong> → <strong>1 entry, and it also earns the position entry</strong></li>
+    <li><strong>Two entries maximum</strong>, per verified account — not per wallet, and not per transaction</li>
+    <li><strong>1,000,000 $WinLEW</strong> to one randomly drawn participant — <em>committed</em></li>
+    <li><strong>Up to 6,000,000</strong> across three winners — <em class="cond">conditional, discretionary, and not promised</em></li>
+    <li>Running since <strong>18 August 2026</strong> · closes <strong>1 October 2026</strong></li>
+  </ul>
+  <p class="glanceFoot">Only the 1,000,000 is committed. Everything marked conditional above may not happen at all.</p>
+</div>
 
-<p>After thinking about it — that's fair. Not everyone holds enough SOL and $WinLEW to comfortably provide liquidity. Not everyone understands LPs yet. And nobody should lock up capital or take on liquidity-pool risk just to support a project.</p>
+<p>The last $WinLEW liquidity push didn't exactly move mountains. We asked the community to help deepen the $WinLEW/SOL pool, and offered a Raydium farm as the reward for doing it. Almost nobody moved.</p>
 
-<p>So the challenge is changing.</p>
+<p>There are two things a project can do at that point. It can ask again, louder. Or it can accept that the answer was information, and go back and build a better reason to take part.</p>
 
-<h2>1,000,000 $WinLEW goes to one random participant</h2>
-<p>And you do <strong>not</strong> have to provide liquidity to qualify.</p>
+<h2>What the original liquidity call asked for</h2>
+<p>The first challenge had one route in: provide liquidity to the $WinLEW/SOL Raydium pool. Do enough of it, and the project would reopen a 90-day Raydium farm paying 300,000 $WinLEW per week — roughly 3,857,143 $WinLEW in total rewards.</p>
+<p>That offer was fair. It was also, on reflection, a narrow door. Providing liquidity means holding both sides of a pair, understanding what an LP position is, and accepting impermanent loss — the risk that you withdraw less value than you put in, even if the price went up. Plenty of people who want to support $WinLEW have neither the spare SOL nor the appetite for that, and nobody should take on a risk they don't understand in order to be counted.</p>
+<p>So the response to a quiet challenge was not to repeat it. It was to widen it.</p>
 
-<h2>How you enter</h2>
-<p>During the campaign window, two things count — and you can hold <strong>two entries at most</strong>:</p>
+<h2>What changed</h2>
+<p>The campaign now has <strong>two</strong> qualifying routes, and only one of them involves becoming a liquidity provider.</p>
 <ul>
-  <li><strong>Increase your $WinLEW position</strong> by at least 1,500 = <strong>1 entry</strong></li>
-  <li><strong>Add liquidity</strong> to the $WinLEW / SOL Raydium pool = <strong>1 entry</strong></li>
+  <li><strong>Increase your $WinLEW position by at least 1,500 $WinLEW</strong> — one entry.</li>
+  <li><strong>Add liquidity to the $WinLEW/SOL Raydium pool</strong> — one entry.</li>
 </ul>
-<p>Adding liquidity <em>spends</em> the $WinLEW an increase would otherwise be measured in, so <strong>providing liquidity counts as both</strong>. You cannot lose an entry by supporting the pool. That rule is written here rather than applied quietly, because a rule that only helps people is still a rule they are owed.</p>
-<p>It says "increase your position" rather than "buy" for a reason worth admitting: comparing two snapshots shows that your balance went up, not <em>why</em>. A purchase, a faucet claim and a gift from a friend all look identical. So the campaign measures what it can actually see, and says so.</p>
+<p>Adding liquidity <em>spends</em> the $WinLEW that a position increase would otherwise be measured in. So providing liquidity counts as <strong>both</strong> entries — you cannot lose your position entry by using it to support the pool. That rule is printed here rather than applied quietly, because a rule that only helps people is still a rule they are owed.</p>
+<p>One piece of wording is worth admitting to. It says "increase your position" rather than "buy", because comparing two snapshots proves your balance went up — never <em>why</em> it went up. A purchase, a faucet claim and a gift from a friend look identical from the chain. The campaign measures what it can actually see, and says so instead of implying a precision it does not have.</p>
+
+<h2>Two entries. That is the ceiling.</h2>
 <p>Each entry is a yes/no test, never a count:</p>
 <ul>
   <li>Buying ten times is the same one entry as buying once.</li>
   <li>Ten liquidity deposits are the same one entry as one.</li>
   <li>Twenty wallets are <strong>not</strong> twenty entries — qualification is per verified account.</li>
 </ul>
-<p>Entry is not weighted by size and not weighted by time. A large participant and a small one hold the same entries, and so do someone who joined in the first hour and someone who joined in the last.</p>
+<p>Entry is not weighted by size and not weighted by time. A large participant and a small one hold the same entries. Someone who joined in the first hour and someone who joins in the last week hold the same entries.</p>
+<p>And one requirement that belongs above the fold rather than in the small print: <strong>your wallet has to be verified at <a href="/verify/">winlew.co</a></strong>. Qualification is per account, and "per account" means nothing unless wallets can be tied to one. That is what stops a single person entering twenty times — which is to say, it is what makes everyone else's odds real.</p>
 
-<h2>Two things that will disqualify an entry</h2>
-<p>You have to <strong>still hold it at the closing snapshot</strong>:</p>
+<h2>You have to still hold it at the close</h2>
 <ul>
-  <li>Buy, then sell before the close — no position entry.</li>
-  <li>Add liquidity, then withdraw it before the close — no liquidity entry.</li>
+  <li>Increase your position, then sell before the closing snapshot — no position entry.</li>
+  <li>Add liquidity, then withdraw it before the closing snapshot — no liquidity entry.</li>
 </ul>
-<p>And one requirement worth putting above the fold rather than in the small print: <strong>your wallet has to be verified at winlew.co</strong>. Qualification is per account, and per account means nothing unless wallets can be tied to one. That is what stops a single person entering twenty times — which is to say, it is what makes everyone else's odds real.</p>
+<p>The campaign is settled by comparing the opening snapshot to a closing one. A position that is gone by the close was never a position the close can see.</p>
 
-<h2>The snapshot</h2>
-<p>A holder snapshot marks the campaign's starting point, so nobody has to prove anything afterwards with screenshots. It is taken from the chain, and both the slot number and the timestamp are published here once it exists.</p>
-<p><strong>Status: taken.</strong> Two of them, twelve seconds apart, so both entry routes start at the same instant:</p>
+<h2>The starting snapshot, and what it does and does not prove</h2>
+<p>A holder snapshot marks the campaign's starting point, so that nobody has to prove anything afterwards with screenshots or claims. It is read from the chain.</p>
+<p><strong>The baseline is a pair</strong>, taken twelve seconds apart so both entry routes start at the same instant:</p>
 <ul>
   <li>$WinLEW holders — <strong>slot 439971290</strong>, SHA-256 <code>22391a97&hellip;4f59b</code></li>
   <li>Pool LP holders — <strong>slot 439971320</strong>, SHA-256 <code>aaba0d8f&hellip;b6c0a</code></li>
   <li>Both at <strong>2026-08-18 02:31 UTC</strong></li>
 </ul>
-<p>Here is the part that matters more than the slot numbers. Every balance in that snapshot sums to <strong>exactly 950,000,000 $WinLEW</strong> — the token's entire supply. That is not a formatting detail, it is the proof of completeness: if even one holder had been missed, the total would not add up. Nobody can be skipped without the arithmetic saying so.</p>
-<p class="updateNote"><strong>Note, August 19, 2026.</strong> Supply has since fallen to 949,999,960.615828 — two holders burned 39.384172 of dust on August 18, after these snapshots were taken. That does not weaken the check above: a snapshot is a statement about a slot, and at slots 439802487 and 439971290 the balances did sum to exactly 950,000,000. Anyone reproducing it today should expect the newer figure and reach the same conclusion.</p>
-<p>Anyone can reproduce it. The tool reads the same public chain you can read, and sorts its output canonically so two people running it independently get byte-identical files. Compare your hash to ours.</p>
-<p>Project wallets, reserves, pools, locked accounts and program-owned addresses are all excluded and cannot win. The Burn Wallet's 40M lock of August 16 is not liquidity and does not count as participation.</p>
+<p>Both files are published under <code>docs/holder-snapshots/</code> and both are reproducible: the tool reads the same public chain you can read, and sorts its output canonically, so two people running it independently get byte-identical files. Compare your hash to ours.</p>
+<p>Every balance in the opening snapshot sums to <strong>exactly 950,000,000 $WinLEW</strong> — the token's entire supply at that slot. That is not a formatting detail, it is the proof of completeness: if even one holder had been missed, the total would not add up. Nobody can be skipped without the arithmetic saying so.</p>
+<p class="updateNote"><strong>Note, August 19, 2026.</strong> Total supply has since fallen to 949,999,960.615828 — two holders burned 39.384172 of dust on August 18, after the baseline was taken. That does not weaken the check above: a snapshot is a statement about a slot, and at slot 439971290 the balances did sum to exactly 950,000,000. Anyone reproducing it today should expect the newer supply figure and reach the same conclusion.</p>
+<p><strong>The Burn Wallet's token locks are not liquidity and are not participation.</strong> The 40,000,000 locked on August 16 is a lock: the tokens are immobilised, not deposited into a pool, and they earn nothing here. Project wallets, reserves, pools, locked accounts and program-owned addresses are all excluded from the draw and cannot win.</p>
+<p>The locks came <em>first</em> and the baseline came after — but not, as an earlier draft of this announcement put it, "immediately after". The locks completed on <strong>August 16</strong>; the baseline was taken on <strong>August 18</strong>, two days later. The gap changes nothing about eligibility, and the correct sequence is printed anyway, because a site that asks you to check its claims should not round its own timeline.</p>
+<p>One honest limit on all of this. Public Solana activity is <strong>verifiable</strong>, which is why the campaign is settled this way — anyone can recompute it and nobody has to be trusted. What it is not is proof of <em>intent</em> or of <em>identity</em>. The chain shows that a balance moved. It cannot show who moved it or why, and this campaign does not claim otherwise; that is exactly why account verification carries the identity half of the question rather than the chain being asked to do a job it cannot do.</p>
 
-<h2>If participation grows</h2>
-<p>At least one participant receives 1,000,000 $WinLEW. That part is committed.</p>
-<p>Beyond that, the prize pool <em>may</em> grow to three winners — 3,000,000 / 2,000,000 / 1,000,000, 6,000,000 total. To be clear about what that is: it is discretionary, decided by the project, and not a promise. Only the single 1,000,000 prize is committed.</p>
-<p>The original liquidity challenge also still stands. With enough real liquidity participation, the proposed 90-day Raydium farm goes ahead: 300,000 $WinLEW per week for 90 days, about 3,857,143 $WinLEW in farm rewards.</p>
+<h2>The reward: 1,000,000 $WinLEW</h2>
+<p>One eligible participant, drawn at random, receives <strong>1,000,000 $WinLEW</strong>. That part is committed.</p>
+<p>Not the largest holder. Not the earliest. Not the person who bought the most times. One entry per route, drawn at random from everyone who qualified.</p>
+
+<h2>If participation grows — and only if</h2>
+<p>The prize pool <em>may</em> expand to three winners:</p>
+<ul>
+  <li>🥇 3,000,000 $WinLEW</li>
+  <li>🥈 2,000,000 $WinLEW</li>
+  <li>🥉 1,000,000 $WinLEW</li>
+</ul>
+<p><strong>6,000,000 $WinLEW total — and that is conditional, discretionary, and not a promise.</strong> It is decided by the project, based on whether participation warrants it. If you are reading this and deciding whether to take part, decide on the 1,000,000, because that is the only figure that is committed. No threshold for the expansion has been published, and none is implied here.</p>
+
+<h2>The 90-day farm is still on the table — and is not running</h2>
+<p>The original liquidity offer did not disappear when the campaign was rebuilt. With enough meaningful community liquidity, the proposed Raydium farm still goes ahead:</p>
+<ul>
+  <li>🌾 90 days</li>
+  <li>💰 300,000 $WinLEW per week</li>
+  <li>⛏️ approximately 3,857,143 $WinLEW in total farm rewards</li>
+</ul>
+<p><strong>The farm is not active today.</strong> It is proposed. If you go looking for it on Raydium expecting to stake, you will not find an open round — and this announcement is not the one that opens it. What "enough" means has not been quantified publicly, and this article will not invent a number for it.</p>
+<p>Note the sequencing, because it is deliberate: the campaign's closing snapshot is set for <strong>October 1</strong>, the same day the next farm round is planned to open. Staking LP tokens moves them out of your wallet, so the close is timed <em>ahead</em> of the farm rather than across it. Nobody should lose a liquidity entry by staking on the day it becomes possible.</p>
+
+<h2>Three things that are not the same thing</h2>
+<ul>
+  <li><strong>HODLing</strong> is holding $WinLEW in your own wallet. Your tokens stay yours, and price risk is the only risk.</li>
+  <li><strong>Providing liquidity</strong> is depositing $WinLEW <em>and</em> SOL into the pool so other people can trade against it. It carries <strong>impermanent loss</strong>: you can withdraw less value than you deposited even if the price rose.</li>
+  <li><strong>A token lock</strong> is neither. Locked tokens are immobilised — they are not in a pool, they earn no fees, and they are not participation in this campaign. The project's own locks are excluded from the draw.</li>
+</ul>
 
 <h2>Risks, plainly</h2>
 <ul>
-  <li>Nothing here is presented as guaranteed profit, and buying a token is not an investment recommendation.</li>
-  <li>Providing liquidity carries additional risk, including <strong>impermanent loss</strong> — you can withdraw less value than you deposited even if the price rises.</li>
-  <li>The prize is a fixed number of $WinLEW, not a fixed value. $WinLEW's price can fall.</li>
+  <li>Nothing here is a promise of profit, and buying a token is not an investment recommendation.</li>
+  <li>Providing liquidity carries additional risk, including impermanent loss.</li>
+  <li>The prize is a fixed number of $WinLEW, not a fixed value. $WinLEW's price can fall, including after a draw.</li>
+  <li>Only the 1,000,000 prize is committed. The 6,000,000 structure and the farm are both conditional.</li>
   <li>Participate within your means, and do your own research.</li>
 </ul>
 
 <h2>I went first</h2>
 <p>Thirty-seven minutes before the opening snapshot, the Developer Reserve added liquidity to the pool: <strong>9,750,277.897588 $WinLEW and 1.353687328 SOL</strong>, for 114.303612101 LP tokens (<code>36TMoVQq&hellip;zbGXa</code>).</p>
-<p>It buys nothing. That deposit landed <em>inside</em> the baseline, so it counts as a starting position rather than participation, and the Developer Reserve is an excluded address that cannot win the draw in any case. It is there because asking people to put liquidity into a pool you have not put liquidity into is a poor way to ask.</p>
-<p>One small thing happened while recording it that says more about this site than the deposit does. From memory, the deposit was "about 9,999,000 $WinLEW and 1.2 SOL." The chain says 9,750,277.897588 and 1.353687328 — high on the token, low on the SOL, wrong in both directions by a little.</p>
-<p>Nobody was being careless. That is simply what remembering a number is worth against reading one, and it is the entire reason this campaign is settled by two snapshots and a checksum instead of by anybody's recollection — including ours.</p>
+<p>It buys nothing. That deposit landed <em>inside</em> the baseline, so it counts as a starting position rather than participation, and the Developer Reserve is an excluded address that cannot win in any case. It is there because asking people to put liquidity into a pool you have not put liquidity into is a poor way to ask.</p>
+<p>One small thing happened while recording it that says more about this site than the deposit does. From memory, the deposit was "about 9,999,000 $WinLEW and 1.2 SOL." The chain says 9,750,277.897588 and 1.353687328 — high on the token, low on the SOL, wrong in both directions by a little. Nobody was being careless. That is simply what remembering a number is worth against reading one, and it is the entire reason this campaign is settled by snapshots and checksums instead of by anybody's recollection, including ours.</p>
+
+<h2>Still to be decided</h2>
+<p>Two parts of this campaign are genuinely not settled, and are listed rather than glossed:</p>
+<ul>
+  <li><strong>The draw method has not been published.</strong> The intent is that it will be fixed <em>before</em> the eligible list exists and derived from a future Solana block, so that nobody — including the project — can steer it, and anyone can recompute the winner afterwards. That method is not published yet, and until it is, it is an intention rather than a guarantee.</li>
+  <li><strong>The thresholds are not quantified.</strong> Neither "enough participation" for the 6,000,000 pool nor "enough liquidity" for the farm has a published number.</li>
+</ul>
+<p>Both are stated here because a campaign that hides its undecided parts until they are convenient is not being run in the open.</p>
+
+<h2>Official information</h2>
+<ul>
+  <li><strong>$WinLEW contract:</strong> <code>DnrcdQVH7fdbmm4EyD7LjT9mNNozF5HuWMeKcpvjpump</code></li>
+  <li><strong>Raydium pool ID:</strong> <code>5nTz6Cq7U54TArLEFMgFUatcZXh5NG9BVrecqMrJ92Lx</code></li>
+  <li><strong>Add liquidity:</strong> <a href="https://raydium.io/liquidity/increase/?mode=add&amp;pool_id=5nTz6Cq7U54TArLEFMgFUatcZXh5NG9BVrecqMrJ92Lx" target="_blank" rel="noreferrer noopener">Raydium $WinLEW / SOL pool ↗</a></li>
+  <li><strong>Verify your wallet:</strong> <a href="/verify/">winlew.co/verify/</a></li>
+</ul>
+<p>Check the contract address against a second source before you trade. A counterfeit $WinLEW was minted in March 2025 specifically to be mistaken for the real one by anyone searching the name instead of the address — <a href="/news/the-fake-winlew/">that story is here</a>, and eight wallets are still holding the fake.</p>
 
 <h2>Proof of Value, not Proof of Wealth</h2>
-<p>That line is the whole point, so it is worth being straight about the tension in it: both entry routes above currently involve spending money, which is closer to Proof of Wealth than the phrase suggests. If a free participation route is added to this campaign, it will be listed here.</p>
+<p>That line is the whole point of the redesign, so it is worth being straight about the tension left in it: both entry routes currently involve spending money, which is closer to Proof of Wealth than the phrase suggests. What the campaign does fix is the part that was worse — the biggest wallet does not get more entries than the smallest, and thirty transactions do not beat one. If a free participation route is added, it will be listed here.</p>
+<p>We asked for liquidity. Nobody moved. So we built a better reason instead of a louder ask.</p>
 
 <p>Let everyone win.</p>
 `,
     sources: [
       { label: "Raydium $WinLEW / SOL pool — add liquidity", url: "https://raydium.io/liquidity/increase/?mode=add&pool_id=5nTz6Cq7U54TArLEFMgFUatcZXh5NG9BVrecqMrJ92Lx" },
       { label: "$WinLEW contract on Solscan", url: "https://solscan.io/token/DnrcdQVH7fdbmm4EyD7LjT9mNNozF5HuWMeKcpvjpump" },
+      { label: "Community Events — the machine-readable campaign record", url: "/events/" },
       { label: "Transparency Center — reserves, locks and burns", url: "/transparency/" },
-      { label: "Community Events — campaign record", url: "/events/" },
     ],
     related: [
       { label: "Community Events", path: "/events/" },
       { label: "Transparency Center", path: "/transparency/" },
       { label: "Proof of Value", path: "/proof-of-value/" },
+      { label: "Verify your wallet", path: "/verify/" },
     ],
   },
 
