@@ -1075,6 +1075,12 @@ const WALLET_ONLY_BURST_MAX_EVENTS = Math.max(2, Number(process.env.WALLET_BURST
 // laptop behind one NAT, produce the same shape as one person scripting. That
 // is why every refusal carries the appeal route, and why this is an env var.
 const WALLET_ONLY_BURST_MAX_DISTINCT_WALLETS = Math.max(2, Number(process.env.WALLET_BURST_MAX_WALLETS) || 3);
+
+// One account per person: a wallet with no Discord account behind it must log
+// in before it can connect (2026-08-20). Set false to restore anonymous
+// wallet-only sign-in, which is what the hub did from launch until this date.
+const HUB_REQUIRE_LOGIN_BEFORE_CONNECT =
+  String(process.env.HUB_REQUIRE_LOGIN_BEFORE_CONNECT ?? "true").trim().toLowerCase() !== "false";
 // Ban DURATION is no longer decided here. It comes from the escalation policy
 // in src/shared/ipDenylist.js (6 months first offence, permanent on the
 // second), so a second call site cannot hand a repeat offender 24 hours.
@@ -2804,6 +2810,42 @@ export async function startWeb() {
       const hit = findLinkedProfileByWallet(wallet);
       const discordUserId = hit?.discordUserId || walletProfileId(wallet);
       const profileCreated = !hit && !getProfilePrefsByUser(discordUserId);
+
+      // ONE ACCOUNT PER PERSON (2026-08-20, the owner's decision).
+      //
+      // Signing a message proves control of a wallet, and a wallet costs
+      // nothing to generate — so a wallet-only sign-in was an identity anyone
+      // could mint on demand, without limit. That is what the 2026-08-16 run
+      // was doing when it created 19 of them in forty minutes.
+      //
+      // A wallet ALREADY linked to a Discord account still connects directly:
+      // the signature authenticates them as that person, the mobile app depends
+      // on it, and there is nothing to gain by making a known member re-do
+      // OAuth. What is refused is minting a NEW anonymous identity.
+      //
+      // THIS REVERSES A DELIBERATE DESIGN, stated plainly rather than quietly:
+      // web.js has said since the hub shipped that verification "is not a
+      // prerequisite for connecting or saving play". Anonymous play was on
+      // purpose. The owner was shown that and chose this. Sessions already
+      // issued keep working until they expire — nobody is logged out mid-game —
+      // and an anonymous player's existing progress is not lost: linking the
+      // same wallet after logging in merges it, via the reassignClaims() path
+      // that /api/wallet/link has always run.
+      if (HUB_REQUIRE_LOGIN_BEFORE_CONNECT && !isDiscordId(discordUserId)) {
+        void logSiteEvent({
+          type: "wallet_login_needs_account", icon: "🔐", source: SITE_LOG_SOURCES.WALLET,
+          title: "Connect refused — no account behind this wallet",
+          discordUserId, wallet,
+          fields: { Rule: "one account per person" },
+        });
+        return res.status(403).json({
+          error: "login_required",
+          loginUrl: "/linked-role/mole",
+          message:
+            "Sign in with Discord first, then connect this wallet. " +
+            "One account per person — an account can hold several wallets, and your play carries over when you link it.",
+        });
+      }
 
       // Wallet-only sign-in burst -> automatic 24h IP ban. Checked before the
       // log call below, so a tripped burst does not also spam the Discord

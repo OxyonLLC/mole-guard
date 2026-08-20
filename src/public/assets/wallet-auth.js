@@ -819,6 +819,21 @@
       });
       const li = await readHubApiJson(liRes, 'wallet_login_failed');
       if (!li || !li.session) {
+        // One account per person (2026-08-20). The wallet is fine; there is
+        // simply no account behind it yet. Sending them straight to the Discord
+        // login is the whole remedy, and their play carries over when they link
+        // this same wallet afterwards — so the copy says that rather than
+        // leaving them to wonder what they lost.
+        if (li && li.error === 'login_required') {
+          const message = li.message || 'Sign in with Discord first, then connect this wallet.';
+          if (btn && restore) btn.textContent = restore;
+          if (onError) onError({ reason: 'login_required', message, loginUrl: li.loginUrl || '/linked-role/mole' });
+          else {
+            alert(message);
+            window.location.href = li.loginUrl || '/linked-role/mole';
+          }
+          return;
+        }
         if (li && li.error === 'wallet_not_linked') {
           const message = li.message || "This API target is still enforcing the older Discord-link requirement. The current Mole Hub supports wallet-only web sessions; if you need Discord-linked roles, use /verify/ explicitly.";
           alert(message);
