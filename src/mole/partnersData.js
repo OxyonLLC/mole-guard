@@ -145,14 +145,24 @@ export const ECOSYSTEM_SUPPORT = [
     notes: "No independent registration-date evidence was available. Lapse confirmed two ways on 2026-08-04: the owner states the name-lookup came from a RugCheck-paid verification package that expired over a year ago, and `.token` is absent from AllDomains' current 48-TLD list, so it cannot be re-registered under that suffix today. Historical proof that it once worked is /images/solscan-domain.png, a screenshot of Solscan resolving winlew.token with Domain Owner set to the WinLEW mint.",
   },
   {
+    // Community giveaways. The 18,000,000 here is the OWNER'S OWN RECOLLECTION
+    // and has never been itemised. As of 2026-08-19 part of that giving is no
+    // longer a recollection: the X Faucet Reserve's entire WinLEW history was
+    // walked on-chain and published at /giveaways/, and that ledger carries a
+    // signature for every payout. The narrative total is kept rather than
+    // quietly replaced by the smaller proven one — deleting an owner statement
+    // to make a ledger look complete is the wrong direction, and the two are
+    // not in conflict: the ledger covers ONE wallet, the recollection covers
+    // everything. Only one of them has transactions attached, and the record
+    // now says which.
     id: "community-giveaways",
     label: "Community Giveaways & Liquidity Incentives",
     category: "Community Support",
-    summary: "Owner-supplied historical statement: more than 18,000,000 WinLEW reportedly distributed historically through community giveaways and liquidity incentives (separate from the Raydium farm program above, faucet claims, and quiz/game payouts, which are tracked live elsewhere on this site).",
+    summary: "Owner-supplied historical statement: more than 18,000,000 WinLEW reportedly distributed historically through community giveaways and liquidity incentives (separate from the Raydium farm program above, faucet claims, and quiz/game payouts, which are tracked live elsewhere on this site). The portion the chain can prove is now published as the Giveaway Records at /giveaways/ — 12,228,500 WinLEW to 21 wallets across 30 payouts, every one with a transaction signature, reconstructed from the X Faucet Reserve's complete history. That ledger covers a single wallet and this figure was never itemised, so the two are not in conflict; only the smaller one is evidence.",
     dateIso: null,
     evidence: [],
     verification: "owner-supplied",
-    notes: "This is a narrative total, not derived from an on-chain query or a specific transaction list. Labeled as owner-supplied and unverified rather than presented as a confirmed figure.",
+    notes: "This is a narrative total, not derived from an on-chain query or a specific transaction list. Labeled as owner-supplied and unverified rather than presented as a confirmed figure. Partially superseded on 2026-08-19 by docs/giveaway-records/x-faucet-reserve-ledger.json and the /giveaways/ page built from it, which replace guesswork with signatures for everything the X Faucet Reserve sent. Eighteen of those thirty payouts still match no announcement and are published unexplained rather than dropped. Prefer the ledger wherever the two overlap.",
   },
 ];
 
