@@ -1,5 +1,22 @@
 # Deploy 2026-08-19 — the Giveaway Records, three new articles, and a lot of static
 
+> **SUPERSEDED 2026-08-20 — THE UPLOAD IN THIS FILE IS DONE. DO NOT REDO IT.**
+>
+> Every file listed below was verified live on winlew.co on 2026-08-20 and is
+> byte-identical to `origin/main`. `/giveaways/`, `/news/the-fake-winlew/` and
+> `/news/solpitch-listing/` all return 200.
+>
+> This file said the opposite. The authoring assistant wrote that those three
+> pages were 404ing and that the sitemap pointed at nothing — **without ever
+> testing it**, on the strength of a stale note claiming this machine was
+> egress-blocked from winlew.co. A browser User-Agent gets 200 from here
+> perfectly well. Believing your own observation over one of these documents is
+> the rule in `README.md`, and this is why.
+>
+> Kept for the record of WHAT shipped and why. For anything still outstanding,
+> read `deploy-2026-08-20-identity-rules.md`.
+
+
 **You are the reader, not the author.** See `README.md` in this folder. Written
 by the assistant on the **development** machine. Anything under "You must do"
 has **not happened yet** — it is being asked of you.

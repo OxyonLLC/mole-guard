@@ -31,29 +31,54 @@ npm test        # expect 1751/1751 — that is what it returned here
 
 ---
 
+## VERIFIED LIVE STATE — 2026-08-20, 15:53 UTC
+
+Checked from the development machine against winlew.co, not assumed. Anyone can
+re-run these.
+
+**The static files are ALREADY UPLOADED.** Every file this deploy touches was
+fetched from winlew.co and hashed against the local copy: `wallet-auth.js`,
+`verify/profile.js`, `nav.js`, `sitemap.xml`, `/giveaways/`, all seven news
+articles, both whitepaper copies. All byte-identical. Nothing to upload.
+
+**The backend has NOT been restarted.** This is the one thing outstanding, and
+it is provable in one call:
+
+```bash
+curl -s "https://winlew.co/verify/api-proxy.php?path=/api/wallet/payout"
+# running TODAY'S code -> {"error":"session_expired"}   (401)
+# running OLD code     -> {"error":"not_found"}         (404)   <- what it returns now
+```
+
+For contrast, `?path=/api/price/status` and `?path=/api/burn/status` both return
+200 with fresh data, so the tunnel and the process are healthy. The process is
+simply running code from before this series.
+
 ## You must do
 
-### 1. Restart the Node app — this deploy is mostly server-side
+### 1. Restart the Node app. That is the whole deploy.
 
-Every rule below lives in `src/mole/` or `src/faucet/`. Until the process
-restarts, none of them are in effect and the site keeps running the old ones.
+Until it restarts, **none** of the rules below are in effect:
 
-### 2. Upload two static files
+- the identity gate still demands **7 days**, so the 100,000 holder bypass does
+  not exist and `@Markchad | Unifusion` still cannot verify
+- one-claim-per-person, one-vote-per-person and the summed balances are all
+  inert
+- login-before-connect is off — new anonymous wallets still connect freely
+- `/api/wallet/payout` 404s, though nothing calls it yet, so nothing is visibly
+  broken
 
-```
-src/public/assets/wallet-auth.js     <- handles the new `login_required` refusal
-src/public/verify/profile.js         <- shows the across-all-wallets total
-```
+**The ordering warning in the original version of this file is now moot** and is
+recorded here so nobody acts on it: it said to upload `wallet-auth.js` WITH the
+restart, never after. What actually happened is the reverse — the static went up
+first and the restart never came. That is the harmless direction: the new client
+knows how to handle a `login_required` refusal, and the old server never sends
+one.
 
-**Upload `wallet-auth.js` at the same time as the restart, not later.** After
-the restart the server starts refusing new anonymous wallets with
-`login_required`; the OLD `wallet-auth.js` does not know that error and will
-show a raw failure instead of sending the person to the Discord login.
+### 2. Decide three settings BEFORE you restart, not after
 
-### 3. Decide three settings before the restart, not after
-
-All three have defaults that are live the moment you restart. None needs an
-`.env` entry unless you disagree with the default.
+All three take effect the moment the process comes up. None needs an `.env`
+entry unless you disagree with the default.
 
 | Setting | Default now | What it does |
 |---|---|---|
@@ -64,15 +89,13 @@ All three have defaults that are live the moment you restart. None needs an
 The third is the one to think hardest about — see "What changes for people
 already using the site" below.
 
-### 4. Tell the person who was refused on 2026-08-19
+### 3. Tell the person who was refused on 2026-08-19
 
 `@Markchad | Unifusion` was refused with `guild_membership_too_new`, required 7,
-actual 0 — that is the log line that started this work. After the restart they
-have two ways in: hold **100,000 WinLEW** in the wallet they are verifying (any
-first wallet, checked live at link time), or wait **3 days** instead of 7. They
-were already past the 30-day account-age check.
-
----
+actual 0 — the log line that started this work. **They are still refused right
+now**, because the restart has not happened. Afterwards they have two ways in:
+hold **100,000 WinLEW** in the wallet they are verifying, or wait **3 days**
+instead of 7. They were already past the 30-day account-age check.
 
 ## The rules, as they now stand
 
@@ -162,34 +185,15 @@ a statement about a slot.
 The unexplained residual in `docs/burn-program.md` §7a moves from
 **292,922.812516** to **192,131.724518**.
 
-### More static files to upload — regenerated, do not hand-edit
+### The static files from that work are also already live
 
-```
-src/public/giveaways/index.html                  <- the burned-by-recipient row
-src/public/news/index.html
-src/public/news/2brz-partnership/index.html
-src/public/news/burn-history/index.html          <- the substantive rewrite
-src/public/news/hodl-rewards-opens/index.html
-src/public/news/security-update-august-16-2026/index.html
-src/public/news/solpitch-listing/index.html
-src/public/news/the-fake-winlew/index.html
-src/public/news/two-year-anniversary-airdrop/index.html
-src/public/whitepaper/index.html
-src/public/whitepaper/whitepaper.md
-```
+`/giveaways/` (with the burned-by-recipient row), all seven news articles, and
+both whitepaper copies were verified byte-identical against winlew.co on
+2026-08-20. `sitemap.xml` did not change — no new URLs. Nothing to upload.
 
-Most of the news pages changed only because the shared template gained one CSS
-rule; `burn-history` is the one with real new content. `sitemap.xml` did NOT
-change — no new URLs.
-
-These are generated by `npm run giveaways:build` and `npm run news:build`. The
+They are generated by `npm run giveaways:build` and `npm run news:build`. The
 committed copies are the reviewed ones; do not regenerate on the serving machine
 to "refresh" them.
-
-**This is additive to the upload list in
-`deploy-2026-08-19-news-giveaways.md`, which is still owed.** If that upload has
-not happened yet, do both together — these files supersede the versions listed
-there.
 
 ---
 
