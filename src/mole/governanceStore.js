@@ -74,7 +74,37 @@ function castVote({ proposal, walletAddress, discordUserId, choice, weight = 1 }
 
   const votes = readAllVotes();
   if (!votes[proposal.id]) votes[proposal.id] = {};
-  const existing = votes[proposal.id][walletAddress];
+
+  // ONE VOTE PER PERSON (2026-08-20).
+  //
+  // Votes are keyed by wallet, which was one-per-person for as long as an
+  // identity could only have one verified wallet at a time. That stopped being
+  // true when multi-wallet verification shipped: without this, someone could
+  // verify three wallets and cast three votes on the same proposal, each one
+  // passing every check because each wallet is genuinely eligible.
+  //
+  // So an existing vote from the SAME Discord account under a different wallet
+  // is treated as the same voter changing their mind: the old record is
+  // removed and replaced under the new wallet, keeping the original castAtIso.
+  // The alternative — refusing the second wallet outright — would strand
+  // someone who verified a new wallet and retired the old one.
+  //
+  // An empty discordUserId cannot be deduped and must not be: matching "" to ""
+  // would collapse every anonymous vote into one. Those stay per-wallet, which
+  // is the behaviour that existed before.
+  const voterId = String(discordUserId || "");
+  let priorFromSameVoter = null;
+  if (voterId) {
+    for (const [address, vote] of Object.entries(votes[proposal.id])) {
+      if (address !== walletAddress && String(vote?.discordUserId || "") === voterId) {
+        priorFromSameVoter = { address, vote };
+        break;
+      }
+    }
+  }
+  if (priorFromSameVoter) delete votes[proposal.id][priorFromSameVoter.address];
+
+  const existing = votes[proposal.id][walletAddress] || priorFromSameVoter?.vote || null;
   const record = {
     choice,
     weight: safeWeight,

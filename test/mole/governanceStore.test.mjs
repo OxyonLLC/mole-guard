@@ -270,3 +270,68 @@ describe('computeResults', () => {
     assert.equal(computeResults(null), null);
   });
 });
+
+// ── One vote per person, not per wallet (2026-08-20) ─────────────────────
+//
+// Votes are keyed by wallet, which WAS one-per-person while an identity could
+// only hold one verified wallet. Multi-wallet verification ended that, and
+// without dedup a person could verify three wallets and vote three times —
+// every one of them passing all checks, because every wallet is genuinely
+// eligible.
+describe('castVote: one voter, one vote', () => {
+  test('a second wallet from the same Discord account replaces the first vote', () => {
+    const proposal = synthProposal();
+    const walletA = synthWallet('same_person_a');
+    const walletB = synthWallet('same_person_b');
+
+    assert.equal(castVote({ proposal, walletAddress: walletA, discordUserId: '999', choice: 'Yes' }).ok, true);
+    assert.equal(castVote({ proposal, walletAddress: walletB, discordUserId: '999', choice: 'No' }).ok, true);
+
+    assert.equal(getWalletVote(proposal.id, walletA), null, 'the first wallet must not keep a live vote');
+    assert.equal(getWalletVote(proposal.id, walletB).choice, 'No');
+
+    const results = computeResults(proposal);
+    assert.equal(results.totalEligibleVotesCast, 1, 'one person, one vote — not two');
+  });
+
+  test('the original cast time survives the move', () => {
+    const proposal = synthProposal();
+    const walletA = synthWallet('keeps_time_a');
+    const walletB = synthWallet('keeps_time_b');
+
+    castVote({ proposal, walletAddress: walletA, discordUserId: '998', choice: 'Yes' });
+    const firstCastAt = getWalletVote(proposal.id, walletA).castAtIso;
+    castVote({ proposal, walletAddress: walletB, discordUserId: '998', choice: 'Abstain' });
+
+    assert.equal(getWalletVote(proposal.id, walletB).castAtIso, firstCastAt,
+      'this is one voter changing their mind, not a new voter arriving');
+  });
+
+  test('different people are untouched by each other', () => {
+    const proposal = synthProposal();
+    const walletA = synthWallet('person_one');
+    const walletB = synthWallet('person_two');
+
+    castVote({ proposal, walletAddress: walletA, discordUserId: '1001', choice: 'Yes' });
+    castVote({ proposal, walletAddress: walletB, discordUserId: '1002', choice: 'No' });
+
+    assert.equal(getWalletVote(proposal.id, walletA).choice, 'Yes');
+    assert.equal(getWalletVote(proposal.id, walletB).choice, 'No');
+    assert.equal(computeResults(proposal).totalEligibleVotesCast, 2);
+  });
+
+  test('votes with no Discord id are NOT collapsed into one', () => {
+    // Matching "" against "" would fold every anonymous vote into a single
+    // record — silently deleting real votes. Those stay keyed by wallet.
+    const proposal = synthProposal();
+    const walletA = synthWallet('anon_a');
+    const walletB = synthWallet('anon_b');
+
+    castVote({ proposal, walletAddress: walletA, discordUserId: '', choice: 'Yes' });
+    castVote({ proposal, walletAddress: walletB, discordUserId: '', choice: 'No' });
+
+    assert.equal(getWalletVote(proposal.id, walletA)?.choice, 'Yes');
+    assert.equal(getWalletVote(proposal.id, walletB)?.choice, 'No');
+    assert.equal(computeResults(proposal).totalEligibleVotesCast, 2);
+  });
+});

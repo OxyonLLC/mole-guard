@@ -13,7 +13,7 @@
 // batch, so there is no cost to waiting for a clean read, and a wrong read
 // either overpays a stranger or silently drops someone who qualified.
 
-import { listLinkedProfiles, getWalletVerificationStatus } from "./walletLink.js";
+import { listLinkedProfiles, getWalletVerificationStatus, listVerifiedWallets, getPayoutWallet } from "./walletLink.js";
 import { refreshManagedFile } from "./storage.js";
 import { qualifies, DEFAULT_EPOCH_PARAMS } from "./hodlEpochs.js";
 
@@ -87,23 +87,58 @@ export async function gatherIdentities({
 
   const rows = await mapLimited(profiles, BALANCE_CONCURRENCY, async ({ discordUserId, record }) => {
     const status = getWalletVerificationStatus(record, nowSec);
-    const payoutWallet = status.wallet || null;
+    // ONE payout wallet per identity — their nomination if they made one, else
+    // the wallet they most recently verified with. A person with several
+    // wallets is still one participant; that is the whole point of qualifying
+    // identities rather than addresses (spec §12).
+    const payoutWallet = getPayoutWallet(record, nowSec) || status.wallet || null;
 
-    // ONE payout wallet per identity, and it is the verified one. A person with
-    // several wallets is still one participant — that is the whole point of
-    // qualifying identities rather than addresses (spec §12).
+    // THE HOLDING IS THE PERSON'S, THE PAYMENT IS ONE WALLET'S (2026-08-20).
+    // Before multi-wallet verification these were the same number. Now someone
+    // holding 1,000 across two wallets holds 1,000, and measuring only the
+    // payout wallet would disqualify a real holder for tidying their funds.
+    const verifiedWallets = listVerifiedWallets(record, nowSec).map((entry) => entry.wallet);
+    const walletsToRead = verifiedWallets.length ? verifiedWallets : (payoutWallet ? [payoutWallet] : []);
+
     let balance = null;
     let banned = false;
 
     if (payoutWallet) {
       try {
-        const [b, wBan, aBan] = await Promise.all([
-          getBalance(payoutWallet),
-          isWalletBanned(payoutWallet),
+        // EVERY verified wallet is checked against the ban list, not just the
+        // one being paid — otherwise a banned wallet is evaded by nominating a
+        // clean one, which is the cheapest possible bypass of the blocklist.
+        const [balances, walletBans, aBan] = await Promise.all([
+          Promise.all(walletsToRead.map(async (address) => {
+            try {
+              // null/undefined is "could not read", and Number(null) is 0 —
+              // the exact coercion that would turn an unknown balance into a
+              // confident zero. Checked before conversion, deliberately.
+              const raw = await getBalance(address);
+              if (raw === null || raw === undefined) return null;
+              const value = Number(raw);
+              return Number.isFinite(value) ? value : null;
+            } catch (error) {
+              degraded.push({ discordUserId, wallet: address, reason: error?.message || "lookup_failed" });
+              return null;
+            }
+          })),
+          Promise.all(walletsToRead.map((address) => isWalletBanned(address))),
           isAccountBanned(discordUserId),
         ]);
-        balance = b;
-        banned = Boolean(wBan || aBan);
+
+        const readable = balances.filter((value) => value !== null);
+        const total = readable.reduce((sum, value) => sum + value, 0);
+        const complete = readable.length === balances.length;
+
+        // A partial sum UNDERSTATES the holding, so it may qualify someone it
+        // already covers, but it must never disqualify. Falling short on an
+        // incomplete read stays `null` — BALANCE_UNKNOWN — which is recorded in
+        // `degraded` and visible in the preview, rather than a low number that
+        // looks like a person who simply stopped holding.
+        const minHold = Number(epoch?.minHold ?? 0);
+        balance = complete || total >= minHold ? total : null;
+        banned = Boolean(walletBans.some(Boolean) || aBan);
       } catch (error) {
         // Recorded, never swallowed. An unread balance becomes BALANCE_UNKNOWN
         // in qualifies(), which disqualifies — but the preview has to show that

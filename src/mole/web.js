@@ -41,7 +41,7 @@ import {
   getPayoutWallet,
   setPayoutWallet,
 } from "./walletLink.js";
-import { getIdentityHoldings } from "./identityHoldings.js";
+import { getIdentityHoldings, meetsThreshold } from "./identityHoldings.js";
 import { getSplBalance, computeLewcrewFlags, getOwnerTokenSnapshot, getTokenAccountSnapshot, getProgramAccountSnapshot, getMintSnapshot, resolveWalletSnsName } from "./solana.js";
 import { syncGuildRolesForUser, fetchGuildMemberFacts } from "./guildRoles.js";
 import { evaluateIdentityAge, explainIdentityRefusal, identityGateConfig, IDENTITY_REASONS } from "./identityAge.js";
@@ -1462,7 +1462,48 @@ export async function resolveGovernanceEligibility(discordUserId, proposal = nul
   }
 
   const wallet = verification.wallet;
-  const checkLiveEligibility = (w) => checkLiveWinlewEligibility(w, { getBalance });
+
+  // ELIGIBILITY IS THE PERSON'S, THE KEY IS STILL ONE WALLET (2026-08-20).
+  //
+  // The threshold is measured against everything this identity has verified —
+  // someone holding 1,200,000 across three wallets holds 1,200,000. The
+  // snapshot and the vote stay keyed by the nominated wallet, because
+  // governanceSnapshot.js locks a balance per key and castVote() now enforces
+  // one vote per person, so one identity produces exactly one key.
+  //
+  // The extra reads only happen when the nominated wallet falls short AND
+  // there is somewhere else to look, so the ordinary case costs nothing new.
+  const checkLiveEligibility = async (w) => {
+    const single = await checkLiveWinlewEligibility(w, { getBalance });
+    if (single.eligible === true) return single;
+
+    const others = listVerifiedWallets(linked).filter((entry) => entry.wallet !== w);
+    if (!others.length) return single;
+
+    const readBalance = getBalance
+      ? async (address) => Number((await getBalance(address, { signatureLimit: 1 }))?.winlewBalance || 0)
+      : undefined;
+    const holdings = await getIdentityHoldings(linked, { getBalance: readBalance });
+    const clears = meetsThreshold(holdings, GOVERNANCE_CONFIG.minWinlewToVote);
+
+    if (clears === true) {
+      return {
+        eligible: true,
+        reason: "eligible",
+        wallet: w,
+        balance: holdings.total,
+        balanceCheckOk: true,
+        countedWallets: holdings.counted,
+      };
+    }
+    // `null` means the total fell short but part of it could not be read. That
+    // is not a refusal — it is the same false-negative this function already
+    // refuses to produce for a failed RPC call.
+    if (clears === null) {
+      return { eligible: null, reason: "balance_check_unavailable", wallet: w, balance: null, balanceCheckOk: false };
+    }
+    return { ...single, balance: holdings.total, countedWallets: holdings.counted };
+  };
 
   if (!proposal) {
     const live = await checkLiveEligibility(wallet);

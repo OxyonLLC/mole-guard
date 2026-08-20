@@ -197,3 +197,77 @@ describe("the participant list must be authoritative", () => {
     assert.ok("sourceRefreshed" in res, "callers cannot tell whether the list was authoritative");
   });
 });
+
+// ── The holding is the person's, the payment is one wallet's (2026-08-20) ──
+describe("multi-wallet identities", () => {
+  const NOW = Math.floor(Date.now() / 1000);
+  const verified = (...wallets) => ({
+    verified_wallets: Object.fromEntries(
+      wallets.map((w) => [w, { verified_at: NOW - 100, expires_at: NOW + 100_000 }]),
+    ),
+    wallets: { verified: { address: wallets[0] } },
+    last_verified_wallet: wallets[0],
+    verified_at: NOW - 100,
+    verification_expires_at: NOW + 100_000,
+  });
+
+  const oneProfile = (record, overrides = {}) => ({
+    epoch: { ...DEFAULT_EPOCH_PARAMS, minHold: 1000 },
+    listProfiles: () => [{ discordUserId: "u1", record }],
+    getPovScore: async () => 0,
+    ...overrides,
+  });
+
+  test("a holding split across wallets still clears the minimum", async () => {
+    // 600 + 600 is 1,200 — the person holds over the minimum, and measuring
+    // only the payout wallet would have excluded a real holder for tidying up.
+    const res = await gatherIdentities(oneProfile(verified("W1", "W2"), {
+      getBalance: async () => 600,
+    }));
+    assert.equal(res.qualified.length, 1);
+    assert.equal(res.qualified[0].balance, 1200);
+  });
+
+  test("payment still goes to exactly one wallet", async () => {
+    const res = await gatherIdentities(oneProfile(verified("W1", "W2"), {
+      getBalance: async () => 5000,
+    }));
+    assert.equal(res.qualified[0].payoutWallet, "W1", "the most recently verified wallet, not a list");
+  });
+
+  test("a nominated payout wallet is honoured over recency", async () => {
+    const record = { ...verified("W1", "W2"), wallets: { verified: { address: "W1" }, payout: { address: "W2" } } };
+    const res = await gatherIdentities(oneProfile(record, { getBalance: async () => 5000 }));
+    assert.equal(res.qualified[0].payoutWallet, "W2");
+  });
+
+  test("a partial read that already clears the bar still qualifies", async () => {
+    const res = await gatherIdentities(oneProfile(verified("W1", "W2"), {
+      getBalance: async (w) => { if (w === "W2") throw new Error("RPC 429"); return 5000; },
+    }));
+    assert.equal(res.qualified.length, 1, "the unread wallet could only ADD to the total");
+    assert.equal(res.qualified[0].balance, 5000);
+    assert.equal(res.degraded.length, 1, "and it is still reported, because the number shown is not the whole picture");
+  });
+
+  test("a partial read that falls short is unknown, not a low balance", async () => {
+    const res = await gatherIdentities(oneProfile(verified("W1", "W2"), {
+      getBalance: async (w) => { if (w === "W2") throw new Error("RPC 429"); return 10; },
+    }));
+    assert.equal(res.qualified.length, 0);
+    assert.ok(res.excluded[0].reasons.includes(INELIGIBLE.BALANCE_UNKNOWN),
+      "10 is not their balance — it is the part of their balance we could read, so the verdict must be unknown");
+    assert.equal(res.degraded.length, 1);
+  });
+
+  test("a ban on ANY verified wallet disqualifies, not just the paid one", async () => {
+    // Otherwise the cheapest possible bypass of the blocklist is to nominate a
+    // different wallet of your own.
+    const res = await gatherIdentities(oneProfile(verified("W1", "W2"), {
+      getBalance: async () => 5000,
+      isWalletBanned: async (w) => w === "W2",
+    }));
+    assert.equal(res.qualified.length, 0);
+    assert.ok(res.excluded[0].reasons.includes(INELIGIBLE.BANNED));
+  });
+});
