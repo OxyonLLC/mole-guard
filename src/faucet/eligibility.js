@@ -9,7 +9,7 @@ import { getFaucetConfig } from './config.js';
 import { getStatusForUser, getStatusForWallet, countClaimsForGate } from './claimStore.js';
 import { findBannedLink } from './walletBans.js';
 import { checkUserBan } from './userBans.js';
-import { findLinkedProfileByWallet, getWalletVerificationStatus } from '../mole/walletLink.js';
+import { findLinkedProfileByWallet, getWalletVerificationStatus, listVerifiedWallets } from '../mole/walletLink.js';
 import { refreshManagedFile } from '../mole/storage.js';
 
 const require = createRequire(import.meta.url);
@@ -84,6 +84,38 @@ function readVerificationStatus(walletAddress) {
  * needs to load the treasury keypair itself — key material stays out of it
  * entirely.
  */
+/**
+ * Which OTHER cooldown keys belong to the same person as this wallet.
+ *
+ * Pure so both halves of the rule are directly testable: the sibling wallets to
+ * check, and whether the owning Discord account differs from whoever is making
+ * the request (a wallet-only web session has no real Discord id, which is
+ * exactly the gap this closes).
+ */
+export function identityCooldownTargets({ wallet, owner, discordUserId }) {
+  const siblingWallets = listVerifiedWallets(owner?.record)
+    .map((entry) => entry.wallet)
+    .filter((address) => address && address !== wallet);
+  const ownerId = owner?.discordUserId ? String(owner.discordUserId) : null;
+  const ownerUserId = ownerId && ownerId !== String(discordUserId ?? '') ? ownerId : null;
+  return { siblingWallets, ownerUserId };
+}
+
+/**
+ * The first cooldown that blocks, and whether it came from a DIFFERENT wallet.
+ *
+ * `fromSibling` exists for the message, not the decision: telling someone "you
+ * already claimed" when this wallet never has reads as a bug. It stays false
+ * whenever this wallet or this account is itself on cooldown, so the plain
+ * wording is used wherever it is accurate.
+ */
+export function pickBlockingStatus({ userStatus, walletStatus, ownerStatus, siblingStatuses = [] }) {
+  const ordered = [userStatus, walletStatus, ownerStatus, ...siblingStatuses];
+  const status = ordered.find((entry) => entry?.blocked) || null;
+  if (!status) return { status: null, fromSibling: false };
+  return { status, fromSibling: !userStatus?.blocked && !walletStatus?.blocked };
+}
+
 export async function checkEligibility({ discordUserId, wallet }) {
   const cfg = getFaucetConfig();
 
@@ -230,11 +262,42 @@ export async function checkEligibility({ discordUserId, wallet }) {
     }
   }
 
-  const [userStatus, walletStatus] = await Promise.all([
+  // ONE CLAIM PER PERSON, NOT PER WALLET (2026-08-20, the owner's rule).
+  //
+  // The cooldown was already keyed two ways — by Discord account and by wallet
+  // — and either one blocking was enough. That covered someone claiming twice
+  // under the same Discord account, but not the shape it was actually meant to
+  // stop: claim with wallet A, then verify wallet B and claim again. The
+  // per-wallet key sees a wallet that has never claimed, and the per-user key
+  // only helps when a Discord account is attached to the second claim.
+  //
+  // So the identity is resolved FROM THE WALLET as well. Every other wallet the
+  // same person has verified is checked, and the owning account's own cooldown
+  // applies even when the claim arrives with no Discord session at all.
+  //
+  // findLinkedProfileByWallet() matches wallet_history too, which is right
+  // here: an address someone verified a year ago still identifies the person,
+  // even though listVerifiedWallets() correctly refuses to call it verified.
+  const owner = findLinkedProfileByWallet(normalizedAddress);
+  const { siblingWallets, ownerUserId } = identityCooldownTargets({
+    wallet: normalizedAddress,
+    owner,
+    discordUserId,
+  });
+
+  const [userStatus, walletStatus, ownerStatus, ...siblingStatuses] = await Promise.all([
     getStatusForUser(discordUserId),
     getStatusForWallet(normalizedAddress),
+    ownerUserId ? getStatusForUser(ownerUserId) : Promise.resolve({ blocked: false }),
+    ...siblingWallets.map((address) => getStatusForWallet(address)),
   ]);
-  const blockedStatus = userStatus.blocked ? userStatus : (walletStatus.blocked ? walletStatus : null);
+
+  const { status: blockedStatus, fromSibling } = pickBlockingStatus({
+    userStatus,
+    walletStatus,
+    ownerStatus,
+    siblingStatuses,
+  });
   if (blockedStatus) {
     return {
       eligible: false,
@@ -246,6 +309,7 @@ export async function checkEligibility({ discordUserId, wallet }) {
         blocked: true,
         nextEligibleAt: blockedStatus.nextEligibleAt,
         lastClaimSource: blockedStatus.lastClaim?.source || null,
+        otherWallet: fromSibling,
       },
     };
   }

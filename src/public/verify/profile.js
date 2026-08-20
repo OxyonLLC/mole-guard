@@ -464,9 +464,43 @@ function renderRoles(holdings = {}, discord = {}) {
         ? `Connected wallet LEW could not be refreshed right now (${holdings.error}).`
         : "Connected wallet LEW is unavailable right now.";
     } else {
-      meta.textContent = `Connected wallet snapshot: ${fmt(holdings.balance)} WinLEW on ${holdings.wallet || "linked wallet"}.`;
+      // The connected wallet is still named, because it is the one that
+      // signs and the one that gets paid. It is just no longer presented as
+      // if it were everything the person holds.
+      const across = identityHoldingsLine(holdings);
+      meta.textContent = `Connected wallet snapshot: ${fmt(holdings.balance)} WinLEW on ${holdings.wallet || "linked wallet"}.${across}`;
     }
   }
+}
+
+/**
+ * The across-all-wallets sentence, or "" when there is nothing extra to say.
+ *
+ * A PARTIAL read is labelled "at least", never rounded up to a clean total —
+ * one wallet's balance failed to load, so the real figure is higher than this
+ * and saying so plainly beats showing a number that is quietly wrong.
+ */
+function identityHoldingsLine(holdings = {}) {
+  const identity = holdings.identity;
+  if (!identity || identity.total === null || identity.total === undefined) return "";
+  const walletCount = Array.isArray(identity.wallets) ? identity.wallets.length : 0;
+  if (walletCount <= 1) return "";
+  if (identity.partial) {
+    return ` Across your ${walletCount} verified wallets: at least ${fmt(identity.total)} WinLEW (${identity.unreadable} could not be read just now).`;
+  }
+  return ` Across your ${walletCount} verified wallets: ${fmt(identity.total)} WinLEW.`;
+}
+
+/** The headline balance: what the PERSON holds when that is known and larger,
+ *  falling back to the connected wallet. Returns null when neither is known —
+ *  the caller renders "—", because a zero here would read as a fact. */
+function headlineBalance(holdings = {}) {
+  const single = holdings.balance;
+  const total = holdings.identity?.total;
+  const haveSingle = single !== null && single !== undefined;
+  const haveTotal = total !== null && total !== undefined;
+  if (haveTotal && (!haveSingle || Number(total) > Number(single))) return Number(total);
+  return haveSingle ? Number(single) : null;
 }
 
 function renderFaucet(faucet = {}) {
@@ -1015,8 +1049,8 @@ function applyProfilePayload(payload) {
   // value is genuinely unknown it stays "—" rather than being shown as zero,
   // which on a balance or an unpaid total would read as a fact.
   const glance = (id, value) => { const el = $(id); if (el) el.textContent = value; };
-  glance("glBalance", holdings.balance === null || holdings.balance === undefined
-    ? "—" : `${fmt(holdings.balance)}`);
+  const headline = headlineBalance(holdings);
+  glance("glBalance", headline === null ? "—" : `${fmt(headline)}`);
   glance("glFaucet", faucet?.cooldownStatusOk === false
     ? "Unknown"
     : (faucet?.cooldownReady ? "Ready now"
@@ -1037,7 +1071,7 @@ function applyProfilePayload(payload) {
   if ($("paidPayout")) $("paidPayout").textContent = fmt(games.summary?.paidPayout || 0);
   $("quizLifetime").textContent = fmt(quiz.lifetimePoints || 0);
   $("quizCyclePoints").textContent = fmt(quiz.currentCycle?.points || 0);
-  $("holdingsBalance").textContent = holdings.balance === null || holdings.balance === undefined ? "—" : `${fmt(holdings.balance)} WinLEW`;
+  $("holdingsBalance").textContent = headline === null ? "—" : `${fmt(headline)} WinLEW`;
   const topGame = games.summary?.byGame?.[0]?.game || "—";
   if ($("topGame")) $("topGame").textContent = topGame;
 

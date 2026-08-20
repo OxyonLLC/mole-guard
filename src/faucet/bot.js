@@ -1044,10 +1044,16 @@ client.on('messageCreate', async (message) => {
               break;
             case 'cooldown': {
               const sourceLabel = result.lastClaimSource === 'web' ? 'the website' : result.lastClaimSource === 'discord' ? 'Discord' : 'a previous claim';
-              await message.reply(
-                `⏳ You already claimed via ${sourceLabel}. Try again in ${formatRemaining(result.nextEligibleAt - Date.now())}.\n` +
-                  '_The Discord faucet and website faucet share one cooldown._',
-              );
+              // The sibling-wallet case is named plainly. Saying "you already
+              // claimed" to someone whose wallet has never claimed reads as a
+              // bug and generates support load; saying which WALLET would hand
+              // a prober the map, so it says the rule instead.
+              const line = result.otherWallet
+                ? `⏳ Another wallet on your account already claimed via ${sourceLabel}. Try again in ${formatRemaining(result.nextEligibleAt - Date.now())}.\n` +
+                  '_The faucet is one claim per person, not per wallet._'
+                : `⏳ You already claimed via ${sourceLabel}. Try again in ${formatRemaining(result.nextEligibleAt - Date.now())}.\n` +
+                  '_The Discord faucet and website faucet share one cooldown._';
+              await message.reply(line);
               break;
             }
             case 'reconciling':

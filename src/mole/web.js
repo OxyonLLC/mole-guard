@@ -41,6 +41,7 @@ import {
   getPayoutWallet,
   setPayoutWallet,
 } from "./walletLink.js";
+import { getIdentityHoldings } from "./identityHoldings.js";
 import { getSplBalance, computeLewcrewFlags, getOwnerTokenSnapshot, getTokenAccountSnapshot, getProgramAccountSnapshot, getMintSnapshot, resolveWalletSnsName } from "./solana.js";
 import { syncGuildRolesForUser, fetchGuildMemberFacts } from "./guildRoles.js";
 import { evaluateIdentityAge, explainIdentityRefusal, identityGateConfig, IDENTITY_REASONS } from "./identityAge.js";
@@ -1623,6 +1624,44 @@ async function buildProfilePayload(appKey, discordUserId) {
   const verification = getWalletVerificationStatus(linked);
   if (!verification.wallet && wallets.primaryWallet) verification.wallet = wallets.primaryWallet;
   const holdings = await getLiveHoldingsSnapshot(wallets.verifiedWallet || wallets.primaryWallet);
+
+  // WHAT THE PERSON HOLDS, not what the connected wallet holds (2026-08-20).
+  //
+  // `holdings.balance` stays exactly what it was — the nominated wallet — so
+  // nothing reading it changes meaning. `holdings.identity` is the sum across
+  // every wallet this account has verified, which is the number the dashboard
+  // shows and the one the LewCrew tiers are computed from.
+  //
+  // Flags are only ever RAISED here. A partial read (one wallet's RPC call
+  // failed) understates the total, so upgrading on it is safe while
+  // downgrading on it is not — see meetsThreshold() in identityHoldings.js.
+  try {
+    const identity = await getIdentityHoldings(linked);
+    const identityTotal = Number(identity.total || 0);
+    holdings.identity = {
+      total: identityTotal,
+      partial: identity.partial,
+      counted: identity.counted,
+      unreadable: identity.unreadable,
+      wallets: identity.wallets,
+    };
+    if (identityTotal > Number(holdings.balance || 0)) {
+      const wider = computeLewcrewFlags(identityTotal);
+      holdings.flags = {
+        ...holdings.flags,
+        token_holder: holdings.flags.token_holder || !!wider.token_holder,
+        lewcrew_1m: holdings.flags.lewcrew_1m || !!wider.lewcrew_1m,
+        lewcrew_10m: holdings.flags.lewcrew_10m || !!wider.lewcrew_10m,
+        lewcrew_100m: holdings.flags.lewcrew_100m || !!wider.lewcrew_100m,
+      };
+      holdings.roles = roleNamesFromFlags(holdings.flags);
+    }
+  } catch (error) {
+    // Best-effort, like every other panel on this page: the single-wallet
+    // figure above is still correct and still renders.
+    console.warn("[dashboard] identity holdings unavailable:", error?.message || error);
+    holdings.identity = { total: null, partial: true, error: error?.message || "identity_holdings_unavailable", wallets: [] };
+  }
   const quiz = buildQuizSnapshot(discordUserId);
   const geoAgora = emptyGeoAgoraSnapshot();
 

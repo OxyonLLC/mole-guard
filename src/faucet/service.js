@@ -104,6 +104,10 @@ export async function claimFaucet({ discordUserId, source, requestId = null, req
         eligibility,
         nextEligibleAt: eligibility.cooldown?.nextEligibleAt ?? null,
         lastClaimSource: eligibility.cooldown?.lastClaimSource ?? null,
+        // True when the block came from ANOTHER wallet of the same person
+        // rather than this one — the adapters say so, because "you already
+        // claimed" reads as a bug to someone whose wallet never has.
+        otherWallet: eligibility.cooldown?.otherWallet === true,
       };
     }
     return { ok: false, reason: eligibility.reason, eligibility };
