@@ -2509,6 +2509,49 @@ export async function startWeb() {
     }
   });
 
+  // ── Which wallet gets paid ───────────────────────────────────────────────
+  //
+  // An identity can hold several verified wallets (2026-08-20), but money goes
+  // to exactly one. Without this route the choice is implicit — the last wallet
+  // they verified with — which is fine as a default and poor as the only
+  // option, since re-verifying an old wallet would silently move their payouts.
+  //
+  // setPayoutWallet() refuses any address this account has not verified, so
+  // this cannot redirect rewards to a wallet nobody proved they control. The
+  // session is the authorisation: the same proof that linked the wallets.
+  app.get("/api/wallet/payout", simpleRateLimit({ windowMs: 10_000, max: 60 }), (req, res) => {
+    const s = getSession(sessionFromRequest(req));
+    if (!s) return res.status(401).json({ ok: false, error: "session_expired" });
+    const record = getLinkedWalletRecord(s.discordUserId);
+    return res.json({
+      ok: true,
+      payoutWallet: getPayoutWallet(record),
+      wallets: listVerifiedWallets(record),
+    });
+  });
+
+  app.post("/api/wallet/payout", simpleRateLimit({ windowMs: 10_000, max: 20 }), (req, res) => {
+    const s = getSession(sessionFromRequest(req));
+    if (!s) return res.status(401).json({ ok: false, error: "session_expired" });
+    try {
+      const wallet = setPayoutWallet({ discordUserId: s.discordUserId, wallet: req.body?.wallet });
+      void logSiteEvent({
+        type: "payout_wallet_selected", icon: "🎯", source: SITE_LOG_SOURCES.WALLET,
+        title: "Payout wallet changed",
+        discordUserId: s.discordUserId, wallet,
+        fields: { Rule: "must already be verified by this account" },
+      });
+      return res.json({ ok: true, payoutWallet: wallet });
+    } catch (error) {
+      const message = error?.message || "payout_wallet_failed";
+      // `wallet_not_verified_for_user` is a 403 rather than a 400: the request
+      // was well formed and was refused on authority, and saying so plainly
+      // beats a vague "bad request" for someone who mistyped an address.
+      const status = message === "wallet_not_verified_for_user" ? 403 : 400;
+      return res.status(status).json({ ok: false, error: message });
+    }
+  });
+
   // Owner-only order list, so fulfilment doesn't mean logging into PayPal and
   // eyeballing totals — the mismatch flag is computed, not spotted.
   app.get("/api/merch/orders", simpleRateLimit({ windowMs: 60_000, max: 30 }), (req, res) => {

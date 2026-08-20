@@ -112,3 +112,36 @@ describe('/api/hub/wallet-login: a wallet with no account behind it must log in 
     assert.equal(json.discordUserId, '1220049423548026952');
   });
 });
+
+describe('/api/wallet/payout: choosing which wallet gets paid', () => {
+  test('without a session it says nothing at all', async () => {
+    const res = await fetch(`${BASE}/api/wallet/payout`);
+    assert.equal(res.status, 401, 'the list of a person\'s wallets is not public');
+  });
+
+  test('a wallet this account never verified is refused on authority', async () => {
+    const { json } = await attemptConnect(LINKED);
+    const res = await fetch(`${BASE}/api/wallet/payout`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'x-winlew-session': json.session },
+      body: JSON.stringify({ wallet: STRANGER.wallet }),
+    });
+    const body = await res.json().catch(() => ({}));
+    assert.equal(res.status, 403, 'otherwise rewards could be pointed at any address');
+    assert.equal(body.error, 'wallet_not_verified_for_user');
+  });
+
+  test('a verified wallet can be nominated and reads back', async () => {
+    const { json } = await attemptConnect(LINKED);
+    const post = await fetch(`${BASE}/api/wallet/payout`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'x-winlew-session': json.session },
+      body: JSON.stringify({ wallet: LINKED.wallet }),
+    });
+    assert.equal(post.status, 200);
+    const get = await fetch(`${BASE}/api/wallet/payout`, { headers: { 'x-winlew-session': json.session } });
+    const body = await get.json();
+    assert.equal(body.payoutWallet, LINKED.wallet);
+    assert.ok(body.wallets.some((w) => w.wallet === LINKED.wallet));
+  });
+});
