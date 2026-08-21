@@ -3285,7 +3285,24 @@ export async function startWeb() {
       // The carried-over account has no wallet on it yet — it was rooted in X
       // or Discord, not in a wallet — so record this one. Without it the
       // account keeps its identity and forgets where to pay.
-      else if (carryOver) saveProfilePrefs({ discordUserId, wallet });
+      else if (carryOver) {
+        saveProfilePrefs({ discordUserId, wallet });
+        // LOGGED BECAUSE IT IS ABSORPTION, and absorption is the step an
+        // attacker needs. A session token is a bearer credential that travels
+        // in URLs (the bot mails them out; see the URL-scrub test), so anyone
+        // who can get a victim to open a crafted `?session=` link has that
+        // victim's browser holding THEIR account — and this line is where the
+        // victim's wallet would join it. Nothing here can tell the two cases
+        // apart, so it makes the event visible rather than pretending to.
+        // Watch for this firing repeatedly against one account with different
+        // wallets: that is the shape of the attack, not of a person.
+        void logSiteEvent({
+          type: "wallet_joined_account", icon: "🔗", source: SITE_LOG_SOURCES.WALLET,
+          title: "Wallet added to the signed-in account",
+          discordUserId, wallet,
+          fields: { Account: discordUserId, Rule: "carry-over: proven session, unlinked wallet" },
+        });
+      }
       const verification = hit
         ? getWalletVerificationStatus(hit.record)
         : { ...getWalletVerificationStatus(null), wallet };

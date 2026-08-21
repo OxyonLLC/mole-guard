@@ -273,7 +273,8 @@
     <li>Your Discord roles (including <strong>Verified WinLEW Holders</strong> and access to <strong>#governance</strong>) are applied automatically the moment verification completes — nothing else to click. <strong>Server Settings → Linked Roles</strong> is just where you can go to see it; it's not a separate step you need to perform.</li>
   </ol>
   <div class="ctaRow" style="margin-top:14px;">
-    <a class="btn primary" href="/linked-role/mole">🔗 Verify with Discord</a>
+    <!-- Through the api-proxy on purpose: /linked-role/* is a route on the NODE app, not a file on this static host, so a bare /linked-role/mole 404s. Reported live 2026-08-21. -->
+    <a class="btn primary" href="/verify/api-proxy.php/linked-role/mole">🔗 Verify with Discord</a>
   </div>
   <div style="display:flex;gap:14px;flex-wrap:wrap;margin-top:14px;">
     <figure style="margin:0;flex:1;min-width:220px;max-width:320px;">

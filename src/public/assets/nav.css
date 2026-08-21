@@ -782,3 +782,25 @@ body{padding-bottom:env(safe-area-inset-bottom, 0px)}
   border-color:var(--wl-border, rgba(255,255,255,.16));
   color:var(--wl-text, #f4f5f8);font-weight:800;
 }
+
+/* Sync outcome — shown on whatever page an OAuth round trip landed on, for the
+   pages that do not render the message themselves. Fixed to the bottom so it
+   cannot push a layout around on arrival. */
+.wlSyncOutcome{
+  position:fixed;left:50%;transform:translateX(-50%);bottom:20px;z-index:1300;
+  display:flex;align-items:flex-start;gap:12px;
+  max-width:min(92vw,520px);padding:13px 14px 13px 16px;
+  border-radius:14px;
+  background:var(--wl-panel-strong, #14161d);
+  border:1px solid var(--wl-border, rgba(255,255,255,.14));
+  box-shadow:var(--wl-shadow-card, 0 18px 44px rgba(0,0,0,.5));
+  color:var(--wl-text, #f4f5f8);font-size:14px;font-weight:650;line-height:1.5;
+}
+.wlSyncOutcome[data-kind="error"]{border-color:rgba(214,168,102,.55)}
+.wlSyncOutcomeClose{
+  flex:0 0 auto;margin-left:auto;padding:2px 6px;border-radius:8px;
+  border:1px solid transparent;background:none;cursor:pointer;
+  /* Buttons do not inherit color — stated outright, as everywhere else here. */
+  color:var(--wl-text-muted, #c7ccd8);font:inherit;font-size:14px;line-height:1;
+}
+.wlSyncOutcomeClose:hover{background:rgba(255,255,255,.08);color:var(--wl-text, #f4f5f8)}

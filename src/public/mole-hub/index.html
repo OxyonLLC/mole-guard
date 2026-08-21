@@ -48,7 +48,8 @@
   <div id="app" class="wrap">
     <div id="walletVerificationNotice" class="wallet-verification-notice hidden" role="status" aria-live="polite">
       <span id="walletVerificationText"></span>
-      <a id="walletVerificationLink" class="pill" href="/linked-role/mole">Verify on Discord</a>
+      <!-- Through the api-proxy on purpose: /linked-role/* is a route on the NODE app, not a file on this static host, so a bare /linked-role/mole 404s. Reported live 2026-08-21. -->
+      <a id="walletVerificationLink" class="pill" href="/verify/api-proxy.php/linked-role/mole">Verify on Discord</a>
     </div>
     <div id="guestNudge" class="hidden" style="display:flex;gap:12px;align-items:center;justify-content:center;flex-wrap:wrap;margin:12px auto 0;max-width:1100px;padding:10px 16px;border:1px solid var(--line,#2a2a44);border-radius:14px;background:rgba(124,92,255,.14);font-weight:700">
       <span>🎮 Playing as guest — your winnings are <strong>saved</strong>. Connect your wallet to link them to your account &amp; cash out.</span>

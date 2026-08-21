@@ -1341,7 +1341,11 @@
 
     const href = auth && typeof auth.discordSignInUrl === 'function'
       ? auth.discordSignInUrl()
-      : '/linked-role/mole';
+      // The no-JavaScript fallback must be the PROXIED form. /linked-role/* is
+      // a route on the node app, not a file on the static host, so a bare
+      // /linked-role/mole is a 404 page — which is what the owner hit from the
+      // Mole Hub's "Verify on Discord" button on 2026-08-21.
+      : '/verify/api-proxy.php/linked-role/mole';
 
     let link = navRight.querySelector('#navSignIn');
     if (!link) {
@@ -1459,6 +1463,32 @@
     return accountIdentitiesPromise;
   }
 
+  /**
+   * Where to come back to after an OAuth round trip — WITHOUT the credentials
+   * that happen to be in the address bar.
+   *
+   * `window.location.search` was being sent whole, so a page reached as
+   * `/home/?session=<token>&app=mole` fed that token into the return path. It
+   * was then stored in server-side state and printed back into the address bar
+   * on the way home, which is how a real one ended up reading
+   * `/home/?session=P5u9...&app=mole%2F&syncError=already_linked`. The session
+   * is a BEARER CREDENTIAL — the URL-scrub test says so in as many words — and
+   * it has no business being echoed through a round trip it plays no part in.
+   *
+   * Everything else in the query is kept: a return path that silently drops the
+   * filter or tab someone was on is its own bug.
+   */
+  function currentPathForReturn() {
+    let search = '';
+    try {
+      const params = new URLSearchParams(window.location.search);
+      for (const key of ['session', 'app', 'synced', 'syncError']) params.delete(key);
+      const rest = params.toString();
+      search = rest ? `?${rest}` : '';
+    } catch { search = ''; }
+    return window.location.pathname + search;
+  }
+
   /** What this deployment can offer, asked once per page. Never throws: a
    *  failed lookup degrades to "Discord only", which is the behaviour that
    *  existed before this and is always safe. */
@@ -1489,7 +1519,7 @@
       const res = await auth.hubApiFetch('/api/account/signin/x/start', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ next: window.location.pathname + window.location.search }),
+        body: JSON.stringify({ next: currentPathForReturn() }),
       });
       const data = await res.json().catch(() => ({}));
       if (data && data.ok && data.url) { window.location.href = data.url; return; }
@@ -1511,7 +1541,7 @@
       const res = await auth.hubApiFetch(`/api/account/sync/${provider}/start`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ next: window.location.pathname + window.location.search }),
+        body: JSON.stringify({ next: currentPathForReturn() }),
       });
       const data = await res.json().catch(() => ({}));
       if (data && data.ok && data.url) { window.location.href = data.url; return; }
@@ -1563,11 +1593,34 @@
         : 'Either one works — you do not need both.'}</div>`;
     document.body.appendChild(menu);
 
+    // POSITIONED AFTER APPEND, because the clamp needs the real measured size.
+    //
+    // The first version set `right: innerWidth - rect.right` and nothing else.
+    // That is correct only while the pill sits near the RIGHT edge, which is
+    // where it lives on desktop. On mobile the nav wraps and Sign in lands on
+    // the LEFT, so right-anchoring pushed a 232px menu off the left edge of a
+    // 412px viewport — reported as "on mobile, the login dont box correctly",
+    // with the menu half off-screen.
+    //
+    // Now: prefer right-aligned to the pill, then clamp both axes so the whole
+    // menu is on screen wherever the pill happens to be.
     const rect = link.getBoundingClientRect();
-    menu.style.top = `${Math.round(rect.bottom + 8)}px`;
-    // Right-aligned to the pill, then nudged back inside a narrow viewport.
-    const right = Math.max(8, Math.round(window.innerWidth - rect.right));
-    menu.style.right = `${right}px`;
+    const width = menu.offsetWidth;
+    const height = menu.offsetHeight;
+    const MARGIN = 8;
+
+    const maxLeft = Math.max(MARGIN, window.innerWidth - width - MARGIN);
+    const left = Math.max(MARGIN, Math.min(rect.right - width, maxLeft));
+    menu.style.left = `${Math.round(left)}px`;
+    menu.style.right = 'auto';
+
+    // Below the pill by default; flipped above when that would run off the
+    // bottom, which a short landscape viewport does easily.
+    const below = rect.bottom + MARGIN;
+    const top = below + height > window.innerHeight - MARGIN && rect.top - height - MARGIN > MARGIN
+      ? rect.top - height - MARGIN
+      : below;
+    menu.style.top = `${Math.round(top)}px`;
 
     function close() {
       menu.remove();
@@ -1777,6 +1830,62 @@
     document.body.appendChild(footer);
   }
 
+  /**
+   * Say what happened to a sync, on whatever page it landed on.
+   *
+   * The callbacks redirect to wherever the person STARTED, and only
+   * /verify/profile.html ever rendered `?syncError=`. A real refusal came back
+   * to /home/ as `?syncError=already_linked` and showed the visitor absolutely
+   * nothing — they clicked Sync, went to Discord, approved, came back, and the
+   * site behaved as though they had never left. A refusal nobody can see is
+   * indistinguishable from a bug.
+   *
+   * Skipped on pages that own the message themselves, so the two never
+   * double up.
+   */
+  function announceSyncOutcome() {
+    if (document.getElementById('syncStatus')) return; // profile renders its own
+    let params;
+    try { params = new URLSearchParams(window.location.search); } catch { return; }
+    const failed = params.get('syncError');
+    const done = params.get('synced');
+    if (!failed && !done) return;
+
+    const MESSAGES = {
+      already_linked: '🚫 That account is already synced to a different WinLEW account. '
+        + 'One Discord or X account belongs to one WinLEW account — sign in to the account that '
+        + 'already has it, or sync a different one.',
+      sync_failed: '⚠️ That sync did not complete. Nothing changed — you can try again.',
+    };
+    const text = failed
+      ? (MESSAGES[failed] || MESSAGES.sync_failed)
+      : `✅ ${done} synced. Your account can receive payouts.`;
+
+    const el = document.createElement('div');
+    el.className = 'wlSyncOutcome';
+    el.setAttribute('role', 'status');
+    el.dataset.kind = failed ? 'error' : 'ok';
+    const say = document.createElement('span');
+    say.textContent = text;                       // textContent: the value came from a URL
+    const close = document.createElement('button');
+    close.type = 'button';
+    close.className = 'wlSyncOutcomeClose';
+    close.setAttribute('aria-label', 'Dismiss');
+    close.textContent = '✕';
+    close.addEventListener('click', () => el.remove());
+    el.append(say, close);
+    document.body.appendChild(el);
+
+    // Take the outcome out of the address bar so a reload or a shared link does
+    // not replay it — the same reasoning as the session scrub.
+    try {
+      params.delete('syncError');
+      params.delete('synced');
+      const rest = params.toString();
+      window.history.replaceState({}, '', window.location.pathname + (rest ? `?${rest}` : ''));
+    } catch { /* history is not essential to the message */ }
+  }
+
   function markActiveLinks() {
     const here = normalizeCurrentPath();
     document.querySelectorAll('.navPrimary a[href], .navLinks a[href], .arcadeLinks a[href]').forEach((link) => {
@@ -1799,6 +1908,7 @@
   document.addEventListener('DOMContentLoaded', () => {
     document.querySelectorAll('.nav').forEach(buildTwoLevelNav);
     buildSiteFooter();
+    announceSyncOutcome();
     setNavHeight();
     watchNavHeight();
     applyPendingPlatformMetric();

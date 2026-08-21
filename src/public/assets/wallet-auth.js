@@ -374,12 +374,64 @@
     return providers;
   }
 
+  /**
+   * Wait a beat for a wallet to show up before declaring there is none.
+   *
+   * WHY. Wallet Standard registration is ASYNCHRONOUS — an extension announces
+   * itself with a `wallet-standard:register-wallet` event whenever its content
+   * script gets around to running, which on a cold page load can land after the
+   * user has already clicked. getHubWalletProviders() answered honestly for the
+   * instant it was asked and the visitor got "No compatible Solana wallet was
+   * injected" with three wallets installed. Reported on a desktop PC, straight
+   * after an OAuth redirect — the exact timing where the click beats the
+   * injection, and the same shape as the earlier "sometimes acts like im in
+   * incognito mode".
+   *
+   * Polling rather than waiting on the event, because the failure includes
+   * window.solana-style injections that fire no event at all. ~1.2s is long
+   * enough for every extension seen in testing and short enough that a genuine
+   * "no wallet installed" still answers while the click feels connected.
+   */
+  async function waitForWalletProviders(options = {}, { timeoutMs = 1200, stepMs = 100 } = {}) {
+    const deadline = Date.now() + timeoutMs;
+    let providers = getHubWalletProviders(options);
+    while (!providers.length && Date.now() < deadline) {
+      await new Promise((resolve) => setTimeout(resolve, stepMs));
+      providers = getHubWalletProviders(options);
+    }
+    return providers;
+  }
+
+  /** What detection ACTUALLY saw. The old copy guessed "you must be in
+   *  Incognito", which was wrong for the desktop report above and sent the
+   *  reader off to chrome://extensions for nothing. A wrong explanation is
+   *  worse than none — this one states the evidence and lets the reader judge. */
+  function describeWalletDetection() {
+    const seen = [];
+    if (window.phantom?.solana) seen.push('window.phantom.solana');
+    if (window.solana) seen.push('window.solana');
+    if (window.solflare) seen.push('window.solflare');
+    if (window.geowallet) seen.push('window.geowallet');
+    for (const name of STANDARD_WALLETS.keys()) seen.push(`Wallet Standard: ${name}`);
+    return seen;
+  }
+
   function walletProviderHelp() {
     const geo = window.geowallet;
     if (geo && !geo.solana) {
       return 'GeoWallet is installed, but this version does not include Solana website connections. Update GeoWallet to version 1.1.4 or newer, then reload this page.';
     }
-    return 'No compatible Solana wallet was injected. If you are using Incognito, open chrome://extensions, choose GeoWallet, enable "Allow in Incognito," then reload. You can also use Phantom, Solflare, or another Wallet Standard-compatible Solana wallet.';
+    const seen = describeWalletDetection();
+    if (seen.length) {
+      // Something IS there, it just does not offer what signing needs. Naming it
+      // turns an unanswerable "no wallet injected" into a fixable sentence.
+      return 'A Solana wallet is present but did not offer the connect + signMessage '
+        + `features this site needs (${seen.join(', ')}). Update it, or try Phantom or Solflare, then reload.`;
+    }
+    return 'No Solana wallet answered. Reload the page and try again — an extension that is still '
+      + 'starting up can miss the first click. If it keeps happening: check the wallet is enabled for '
+      + 'this site, install Phantom, Solflare or GeoWallet, and in Incognito enable "Allow in Incognito" '
+      + 'for the extension.';
   }
 
   function providerWalletAddress(provider, response) {
@@ -788,16 +840,24 @@
   // wallet address and the parsed login response.
   async function walletLogin({ triggerBtn, btnId, onSuccess, onError } = {}) {
     const btn = document.getElementById(btnId || 'navWalletConnect');
+    const restore = btn ? btn.textContent : '';
     if (!getHubWalletProviders().length) {
-      if (isMobileDevice()) {
-        showMobileWalletPicker(triggerBtn || btn);
+      // Say what is happening while we wait — a button that sits dead for a
+      // second reads as a broken click, which is how this got reported.
+      if (btn) { btn.disabled = true; btn.textContent = 'Looking for wallet…'; }
+      const found = await waitForWalletProviders();
+      if (btn) { btn.disabled = false; btn.textContent = restore; }
+      if (!found.length) {
+        if (isMobileDevice()) {
+          showMobileWalletPicker(triggerBtn || btn);
+          return;
+        }
+        console.warn('[wallet-auth] no usable provider after waiting. Detected:', describeWalletDetection());
+        alert(walletProviderHelp());
         return;
       }
-      alert(walletProviderHelp());
-      return;
     }
 
-    const restore = btn ? btn.textContent : '';
     try {
       if (btn) { btn.disabled = true; btn.textContent = 'Connecting…'; }
       const connected = await connectHubWalletProvider();
@@ -1264,6 +1324,8 @@
     isMobileDevice,
     getHubWalletProviders,
     walletProviderHelp,
+    describeWalletDetection,
+    waitForWalletProviders,
     providerWalletAddress,
     connectHubWalletProvider,
     buildPhantomBrowseUrl,
