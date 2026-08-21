@@ -2097,38 +2097,62 @@ export async function startWeb() {
 
   /** Static: MUST be cwd-agnostic */
   /**
-   * /profile/ and /profile.html -> the dashboard, WITH the query intact.
+   * REDIRECT STUBS, SERVER-SIDE, so the query survives.
    *
-   * WHY THIS IS SERVER-SIDE, established by evidence rather than reasoning.
-   * Both paths are static redirect stubs whose inline script builds
-   * `/verify/profile.html + location.search` — which is correct, and which has
-   * never run. This site sends `script-src 'self'`, so the browser refuses the
-   * inline script outright:
+   * ESTABLISHED BY MEASUREMENT, not by reading. Each of these paths is a static
+   * HTML stub whose inline script builds `<target> + location.search`. Those
+   * scripts are correct and have NEVER RUN: the site sends `script-src 'self'`,
+   * so the browser refuses them —
    *
    *   "Executing inline script violates the following Content Security Policy
    *    directive 'script-src 'self''."
    *
-   * The `<meta http-equiv="refresh">` beneath it is what has actually been
-   * performing every redirect, and a meta refresh carries a fixed URL — it
-   * cannot forward a query string. So `/profile/?wallet=…` has always arrived
-   * at the dashboard with nothing to look up.
+   * — and the `<meta http-equiv="refresh">` beneath each one has been doing
+   * every redirect. A meta refresh carries a fixed URL and cannot forward a
+   * query, so any link with one has always arrived stripped.
    *
-   * Found while testing the public-profile links from /hodl/: the browser
-   * navigated ~1s after load (the meta delay), not instantly (the script), and
-   * the console carried the CSP refusal. Two earlier attempts at this — moving
-   * the script above the meta, then delaying the meta — were made on a wrong
-   * theory and reverted; neither could have worked, because the script was
-   * never running at all.
+   * The tell was timing: the browser navigated ~1s after load, matching the
+   * meta delay, not instantly as a script would. Two earlier attempts at this —
+   * reordering the tags, then delaying the meta — changed nothing and were
+   * reverted, because the script was never executing at all.
    *
-   * Registered BEFORE express.static so it wins over the stub file, and it
-   * keeps the whole query rather than an allowlist: these are redirects to our
-   * own dashboard, and dropping unknown params is how the bug started.
+   * SCOPE IS DELIBERATE. Only the stubs that actually TRY to preserve a query
+   * are listed: 11 of the 31 under src/public. The other 20 redirect to a fixed
+   * destination with nothing to carry, and their meta refresh does that
+   * correctly — including /geoagora/ and /geohackers/, whose stubs exist as a
+   * deliberate lockdown of raw app paths and are not worth disturbing to fix a
+   * bug they do not have.
+   *
+   * The static files stay in place. They still carry their noindex/canonical
+   * tags if this route is ever removed, and nothing here deletes a fallback.
+   *
+   * MOUNTED BEFORE express.static — verified, because it is invisible in review
+   * and fatal: registered after it, the stub FILE answers first (200, not 302)
+   * and the route never runs at all.
    */
-  for (const stub of ["/profile", "/profile/", "/profile.html"]) {
+  const STUB_REDIRECTS = {
+    "/profile": "/verify/profile.html",
+    "/profile/": "/verify/profile.html",
+    "/profile.html": "/verify/profile.html",
+    "/discord-index.html": "/discord-bots/",
+    "/privacy.html": "/discord-bots/privacy.html",
+    "/privacy-mole.html": "/discord-bots/privacy-mole.html",
+    "/privacy-utility.html": "/discord-bots/privacy-utility.html",
+    "/privacy-watchdog.html": "/discord-bots/privacy-watchdog.html",
+    "/terms.html": "/discord-bots/terms.html",
+    "/terms-mole.html": "/discord-bots/terms-mole.html",
+    "/terms-utility.html": "/discord-bots/terms-utility.html",
+    "/terms-watchdog.html": "/discord-bots/terms-watchdog.html",
+  };
+
+  for (const [stub, target] of Object.entries(STUB_REDIRECTS)) {
     app.get(stub, (req, res) => {
+      // The WHOLE query is forwarded rather than an allowlist. Dropping unknown
+      // params is exactly how this bug started, and every target here is one of
+      // our own pages.
       const qs = new URLSearchParams(req.query).toString();
       res.setHeader("Cache-Control", "no-store");
-      return res.redirect(302, `/verify/profile.html${qs ? `?${qs}` : ""}`);
+      return res.redirect(302, `${target}${qs ? `?${qs}` : ""}`);
     });
   }
 
