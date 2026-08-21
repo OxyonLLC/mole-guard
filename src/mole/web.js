@@ -46,6 +46,7 @@ import { getSplBalance, computeLewcrewFlags, getOwnerTokenSnapshot, getTokenAcco
 import { syncGuildRolesForUser, fetchGuildMemberFacts } from "./guildRoles.js";
 import { evaluateIdentityAge, explainIdentityRefusal, identityGateConfig, IDENTITY_REASONS } from "./identityAge.js";
 import { refreshManagedFile } from "./storage.js";
+import { syncIdentity, listSyncedIdentities, canBePaid, unsyncIdentity, IDENTITY_PROVIDERS } from "./syncedIdentities.js";
 import { recordRewardClaim, listRewardClaims, getRewardSummary, getRecentClaimStats, reassignClaims, getGameLeaderboard, getGamePopularity } from "./rewardHistory.js";
 import {
   CONTRIBUTION_CAUSES,
@@ -177,6 +178,38 @@ export function safeNextPath(value) {
   if (next.startsWith("//")) return null;
   if (next.includes("\\") || next.includes(":")) return null;
   return next.slice(0, 300);
+}
+
+/**
+ * OAuth state for a SYNC, as opposed to a sign-in.
+ *
+ * A sign-in creates a session as the Discord user. A sync must do the opposite:
+ * keep the account the person is already using — their wallet-rooted one — and
+ * ATTACH the Discord identity to it. The callback cannot tell those apart from
+ * the code alone, so the intent and the target account ride in the state.
+ *
+ * base64url of a small JSON blob rather than more colon-delimited fields: an
+ * account id is literally "wallet:<hex>", so a delimiter this format already
+ * uses would split it in half.
+ *
+ * NOT CLIENT-CONTROLLED. The state is a server-side session id; this blob is
+ * stored against it here and read back there. The browser never carries the
+ * account id, so it cannot nominate an account it does not hold a session for.
+ */
+function encodeSyncState({ appKey, accountId, next }) {
+  const payload = JSON.stringify({ a: appKey || "mole", id: accountId, n: next || null });
+  return `sync:${Buffer.from(payload, "utf8").toString("base64url")}`;
+}
+
+function decodeSyncState(raw) {
+  if (typeof raw !== "string" || !raw.startsWith("sync:")) return null;
+  try {
+    const parsed = JSON.parse(Buffer.from(raw.slice(5), "base64url").toString("utf8"));
+    if (!parsed || typeof parsed.id !== "string" || !parsed.id) return null;
+    return { appKey: parsed.a || "mole", accountId: parsed.id, next: safeNextPath(parsed.n) };
+  } catch {
+    return null;
+  }
 }
 
 function walletProfileId(wallet) {
@@ -2297,9 +2330,16 @@ export async function startWeb() {
 
   let appKey = "mole";
   let returnTo = null;
+  let syncTarget = null;
   try {
     const st = getSession(state);
     const raw = st?.discordUserId || "";
+    const sync = decodeSyncState(raw);
+    if (sync) {
+      appKey = sync.appKey;
+      returnTo = sync.next;
+      syncTarget = sync.accountId;
+    }
     if (typeof raw === "string" && raw.startsWith("state:")) {
       const parts = raw.split(":");
       appKey = parts[1] || "mole";
@@ -2336,6 +2376,43 @@ export async function startWeb() {
     // Roles "Verification URL" callback, so both paths into this page should
     // give the user the same session lifetime rather than this one quietly
     // defaulting to createSession()'s much shorter 15-minute fallback.
+    // ── SYNC: attach this Discord identity to the account they already have ──
+    //
+    // Deliberately NOT createSession(me.id). That is what a sign-in does, and
+    // doing it here would swap the person out of the wallet-rooted account they
+    // were using — losing the session, and with it the very account they were
+    // trying to attach an identity to.
+    if (syncTarget) {
+      const back = returnTo || "/verify/profile.html";
+      try {
+        const result = syncIdentity({
+          accountId: syncTarget,
+          provider: IDENTITY_PROVIDERS.DISCORD,
+          providerUserId: me.id,
+        });
+        void logSiteEvent({
+          type: "identity_synced", icon: "🔗", source: SITE_LOG_SOURCES.WALLET,
+          title: result.changed ? "Discord synced to an account" : "Discord re-synced (no change)",
+          discordUserId: me.id,
+          fields: { Account: syncTarget, Provider: "discord" },
+        });
+        res.setHeader("Cache-Control", "no-store");
+        return res.redirect(302, buildUiUrl(`${cfg.SITE_BASE_URL}${back}`, { synced: "discord" }));
+      } catch (error) {
+        // The refusal the owner chose: one identity, one account, and say where
+        // it already lives so somebody who forgot an old account can find it.
+        const code = error?.code === "identity_already_synced" ? "already_linked" : "sync_failed";
+        void logSiteEvent({
+          type: "identity_sync_refused", icon: "🚫", source: SITE_LOG_SOURCES.WALLET,
+          title: "Discord sync refused",
+          discordUserId: me.id,
+          fields: { Account: syncTarget, Reason: code, "Already linked to": error?.linkedTo || "—" },
+        });
+        res.setHeader("Cache-Control", "no-store");
+        return res.redirect(302, buildUiUrl(`${cfg.SITE_BASE_URL}${back}`, { syncError: code }));
+      }
+    }
+
     const session = createSession(me.id, cfg.DISCORD_ACTIVITY_SESSION_TTL_SEC);
     // Back where they started, when they came from somewhere. Someone who hits
     // "Sign in" on /events/ should land on /events/ signed in — bouncing them
@@ -4347,6 +4424,80 @@ app.post("/api/profile/update", simpleRateLimit({ windowMs: 10_000, max: 30 }), 
       return res.json({ ok: true, ...(await cachedTransparencySnapshot()) });
     } catch (error) {
       return res.status(500).json({ ok: false, error: error?.message || "transparency_status_failed" });
+    }
+  });
+
+  // ── Account sync ────────────────────────────────────────────────────────
+  //
+  // The wallet is the account. Connecting one is free and gates nothing; a
+  // synced Discord or X identity is what unlocks being PAID. These are the
+  // routes that attach one.
+  //
+  // START IS A POST, NOT A LINK. A plain <a> cannot carry the session — it
+  // lives in localStorage, not a cookie — so a link would have to put the
+  // session token in the URL, where it lands in the shared host's access log.
+  // The page asks for the authorize URL and navigates to it instead.
+  app.post("/api/account/sync/discord/start", simpleRateLimit({ windowMs: 15_000, max: 20 }), (req, res) => {
+    const s = getSession(sessionFromRequest(req));
+    if (!s) return res.status(401).json({ ok: false, error: "session_expired" });
+    try {
+      const oauth = getOAuthApp("mole");
+      const next = safeNextPath(req.body?.next) || "/verify/profile.html";
+      const state = createSession(encodeSyncState({ appKey: "mole", accountId: s.discordUserId, next }));
+      const url =
+        "https://discord.com/oauth2/authorize" +
+        `?client_id=${encodeURIComponent(oauth.clientId)}` +
+        `&redirect_uri=${encodeURIComponent(oauth.redirectUri)}` +
+        `&response_type=code` +
+        `&scope=${encodeURIComponent(oauth.scope)}` +
+        `&state=${encodeURIComponent(state)}`;
+      return res.json({ ok: true, url });
+    } catch (error) {
+      return res.status(500).json({ ok: false, error: error?.message || "sync_start_failed" });
+    }
+  });
+
+  app.get("/api/account/identities", simpleRateLimit({ windowMs: 10_000, max: 60 }), (req, res) => {
+    const s = getSession(sessionFromRequest(req));
+    if (!s) return res.status(401).json({ ok: false, error: "session_expired" });
+    const accountId = s.discordUserId;
+    return res.json({
+      ok: true,
+      accountId,
+      // `wallet:` ids are wallet-rooted accounts; a numeric id is a Discord
+      // account from before this model existed, and its id is its own proof.
+      rootedIn: isDiscordId(accountId) ? "discord" : "wallet",
+      canBePaid: canBePaid(accountId),
+      identities: listSyncedIdentities(accountId).map((entry) => ({
+        provider: entry.provider,
+        // The provider's user id is NOT returned. It identifies a real person
+        // on another platform and the page has no use for it — the UI only ever
+        // needs to know THAT a provider is synced.
+        synced: true,
+      })),
+      providers: {
+        discord: { available: true },
+        // X stays advertised as unavailable until credentials exist, so the UI
+        // can show it greyed rather than offering a button that cannot work.
+        x: { available: Boolean(process.env.X_CLIENT_ID && process.env.X_CLIENT_SECRET) },
+      },
+    });
+  });
+
+  app.post("/api/account/unsync", simpleRateLimit({ windowMs: 15_000, max: 10 }), (req, res) => {
+    const s = getSession(sessionFromRequest(req));
+    if (!s) return res.status(401).json({ ok: false, error: "session_expired" });
+    const provider = String(req.body?.provider || "").trim().toLowerCase();
+    const entry = listSyncedIdentities(s.discordUserId).find((i) => i.provider === provider);
+    if (!entry) return res.status(404).json({ ok: false, error: "not_synced" });
+    try {
+      unsyncIdentity({ accountId: s.discordUserId, provider, providerUserId: entry.providerUserId });
+      return res.json({ ok: true, provider, canBePaid: canBePaid(s.discordUserId) });
+    } catch (error) {
+      // last_identity_cannot_be_removed is a 409: the request is understood and
+      // refused because honouring it would silently strip their own payouts.
+      const status = error?.code === "last_identity_cannot_be_removed" ? 409 : 400;
+      return res.status(status).json({ ok: false, error: error?.code || "unsync_failed" });
     }
   });
 

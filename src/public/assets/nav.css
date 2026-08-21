@@ -386,6 +386,13 @@ body{overflow-x:hidden}
 .nav .navRight .navSignIn:hover{filter:brightness(1.12);text-decoration:none}
 .nav .navRight .navSignIn:focus-visible{outline:2px solid #aab4ff;outline-offset:2px}
 
+/* The wallet chip is a control when there is a session to end — it must look
+   like one. Without the cursor and the hover lift it reads as a readout, and
+   nobody discovers that clicking it disconnects. */
+.nav .navRight .navChipActionable{cursor:pointer;transition:filter .15s ease, border-color .15s ease}
+.nav .navRight .navChipActionable:hover{filter:brightness(1.12);border-color:rgba(var(--wl-accent-rgb, 214,168,102), .55)}
+.nav .navRight .navChipActionable:focus-visible{outline:2px solid #d6a866;outline-offset:2px}
+
 @media (min-width:861px){
   .navToggle{width:auto}
   .navLinks.navFullMenuPanel{

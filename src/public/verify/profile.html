@@ -379,6 +379,26 @@
         <div class="bannerScrim"><div class="bannerTitle">Profile<small>Manage your profile, settings, and preferences</small></div></div>
       </div>
 
+      <!-- SYNC YOUR ACCOUNT (2026-08-21). The wallet is the account; a synced
+           Discord or X identity is what unlocks being PAID. Owner-only, and
+           hidden entirely until the API answers, so it never flashes a wrong
+           state at somebody. -->
+      <div class="subsection ownerOnly hidden" id="syncAccountSection" style="margin-top:18px;">
+        <div class="sectionTitle">🔗 Sync your account</div>
+        <p class="muted" style="margin:6px 0 12px;font-size:13.5px;">
+          Your <strong>wallet is your account</strong> — nothing here is needed to play.
+          Syncing one social account is what unlocks <strong>payouts</strong>, because a wallet
+          costs nothing to create and so cannot prove there is a person behind it.
+          <strong>Discord or X — either one is enough.</strong>
+        </p>
+        <div id="syncStatus" class="heroNotice" style="margin:0 0 12px;">Checking…</div>
+        <div id="syncProviders" class="ctaRow" style="justify-content:flex-start;gap:10px;"></div>
+        <p class="muted" style="font-size:12.5px;margin-top:10px;">
+          One Discord or X account can be synced to <strong>one</strong> WinLEW account only.
+          If yours is already synced elsewhere, we'll say so rather than silently moving it.
+        </p>
+      </div>
+
       <div class="heroNotice hidden" id="saveProfileNudge">
         👋 You haven't set a display name yet — you're showing up as <strong>"Player ••XXXX"</strong> on leaderboards. <button class="btn primary" id="openSaveProfileModalBtn" type="button" style="margin-left:8px;">✏️ Save your profile</button>
       </div>

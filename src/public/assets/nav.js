@@ -1212,7 +1212,60 @@
       tickerText: 'LEW',
     });
     navRight.insertBefore(chip, connectBtn || toggle || null);
+    wireWalletDisconnect(chip);
     return chip;
+  }
+
+  /**
+   * Click the wallet chip to disconnect from the site.
+   *
+   * There was no way out. Once connected, the only way to end a session was to
+   * clear the browser's storage by hand — not a thing to ask of anyone, and
+   * impossible for someone on a shared or borrowed machine who simply wants to
+   * leave.
+   *
+   * Uses the existing logout(), which REVOKES the session server-side before
+   * clearing local storage. Clearing storage alone would leave the token valid
+   * until its TTL expired — a "disconnect" that only hides the session from the
+   * person who asked to end it.
+   *
+   * Confirmed first, because the chip sits between two things people click all
+   * day and a stray tap should not sign anyone out. Nothing is lost either way:
+   * play, rewards and history belong to the ACCOUNT on the server, not to the
+   * browser session, so reconnecting the same wallet brings it all back.
+   */
+  function wireWalletDisconnect(chip) {
+    if (!chip || chip.dataset.disconnectWired) return;
+    const auth = window.WinLEWAuth;
+    if (!auth || typeof auth.logout !== 'function') return;
+    if (!auth.getAuth || !auth.getAuth().session) return; // nothing to disconnect
+
+    chip.dataset.disconnectWired = '1';
+    chip.classList.add('navChipActionable');
+    chip.setAttribute('role', 'button');
+    chip.setAttribute('tabindex', '0');
+    chip.title = 'Click to disconnect this wallet from the site';
+    chip.setAttribute('aria-label', 'Connected wallet balance — activate to disconnect');
+
+    const disconnect = () => {
+      const ok = window.confirm(
+        'Disconnect your wallet from WinLEW?\n\n'
+        + 'Your play, rewards and history stay with your account — reconnecting the same wallet brings it all back.'
+      );
+      if (!ok) return;
+      try { auth.logout(); } catch (error) { console.warn('[nav] logout failed:', error); }
+      window.location.reload();
+    };
+
+    chip.addEventListener('click', disconnect);
+    // Keyboard parity: a div given role="button" must answer Enter and Space,
+    // or it is a control only a mouse can reach.
+    chip.addEventListener('keydown', (event) => {
+      if (event.key === 'Enter' || event.key === ' ' || event.key === 'Spacebar') {
+        event.preventDefault();
+        disconnect();
+      }
+    });
   }
 
   /**
@@ -1250,15 +1303,58 @@
       link = document.createElement('a');
       link.id = 'navSignIn';
       link.className = 'pill navSignIn';
-      // Icon plus WORD: the label has to survive a device with no emoji font,
-      // and "Sign in" is the thing being looked for.
-      link.innerHTML = '<span aria-hidden="true">🔑</span> Sign in';
       navRight.insertBefore(link, connectBtn || toggle || null);
     }
-    link.setAttribute('href', href);
-    link.title = kind === 'wallet'
-      ? 'Sign in with Discord to link this wallet to your account'
+
+    // TWO DIFFERENT ACTIONS, and they must not be confused.
+    //
+    // No session at all -> SIGN IN: authenticate with Discord and get a session.
+    //
+    // A wallet-only session -> SYNC: keep the account they are already using and
+    // ATTACH Discord to it. Signing in here would swap them out of the very
+    // wallet-rooted account they are trying to attach an identity to, which is
+    // the opposite of what they clicked.
+    const syncing = kind === 'wallet';
+
+    // Icon plus WORD, so the label survives a device with no emoji font.
+    link.innerHTML = syncing
+      ? '<span aria-hidden="true">🔗</span> Sync account'
+      : '<span aria-hidden="true">🔑</span> Sign in';
+    link.title = syncing
+      ? 'Sync Discord to this account to unlock payouts — your wallet stays your account'
       : 'Sign in with Discord';
+
+    // The href stays a real sign-in URL in BOTH cases, as the no-JavaScript
+    // fallback: the sync needs a POST (the session lives in localStorage, not a
+    // cookie, so a link cannot carry it), and a dead control would be worse
+    // than one that takes a longer road to the same place.
+    link.setAttribute('href', href);
+    link.dataset.mode = syncing ? 'sync' : 'signin';
+
+    if (syncing && !link.dataset.syncWired) {
+      link.dataset.syncWired = '1';
+      link.addEventListener('click', async (event) => {
+        if (link.dataset.mode !== 'sync') return;
+        if (typeof auth?.hubApiFetch !== 'function') return; // let the href do it
+        event.preventDefault();
+        const restore = link.innerHTML;
+        link.innerHTML = 'Opening Discord…';
+        try {
+          const res = await auth.hubApiFetch('/api/account/sync/discord/start', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ next: window.location.pathname + window.location.search }),
+          });
+          const data = await res.json().catch(() => ({}));
+          if (data && data.ok && data.url) { window.location.href = data.url; return; }
+          throw new Error((data && data.error) || 'sync_start_failed');
+        } catch (error) {
+          console.warn('[nav] sync start failed, falling back to sign-in:', error);
+          link.innerHTML = restore;
+          window.location.href = href;
+        }
+      });
+    }
     return link;
   }
 

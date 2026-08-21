@@ -1205,6 +1205,101 @@ async function saveProfileRemote(auth) {
   return res;
 }
 
+/**
+ * Sync your account — the panel that turns a wallet-rooted account into a
+ * payable one.
+ *
+ * Owner view only, and hidden until the API answers: flashing "you cannot be
+ * paid" at somebody before the data arrives is worse than a moment of nothing.
+ */
+async function renderAccountSync() {
+  const section = document.getElementById('syncAccountSection');
+  const statusEl = document.getElementById('syncStatus');
+  const providersEl = document.getElementById('syncProviders');
+  if (!section || !statusEl || !providersEl) return;
+
+  const hubFetch = window.WinLEWAuth?.hubApiFetch;
+  if (!hubFetch || !getAuth().session) return;
+
+  let data;
+  try {
+    const res = await hubFetch('/api/account/identities');
+    data = await res.json();
+    if (!res.ok || !data?.ok) throw new Error(data?.error || 'identities_failed');
+  } catch (error) {
+    console.warn('[profile] account identities unavailable:', error);
+    return; // stays hidden — a broken panel is worse than no panel
+  }
+
+  const synced = new Set((data.identities || []).map((i) => i.provider));
+
+  // The URL carries the OUTCOME of a sync round trip; say what happened before
+  // anything else, because that is what the person came back to find out.
+  const params = new URLSearchParams(window.location.search);
+  const justSynced = params.get('synced');
+  const syncError = params.get('syncError');
+
+  if (syncError === 'already_linked') {
+    statusEl.innerHTML = '🚫 <strong>That account is already synced to a different WinLEW account.</strong> '
+      + 'One Discord or X account belongs to one WinLEW account. Sign in to the account that already has it, '
+      + 'or sync a different one.';
+  } else if (syncError) {
+    statusEl.textContent = '⚠️ That sync did not complete. Nothing changed — you can try again.';
+  } else if (justSynced) {
+    statusEl.innerHTML = `✅ <strong>${esc(justSynced)} synced.</strong> Your account can receive payouts.`;
+  } else if (data.canBePaid) {
+    statusEl.innerHTML = data.rootedIn === 'discord'
+      ? '✅ <strong>Your account can receive payouts.</strong> It is a Discord account, which is proof enough on its own.'
+      : '✅ <strong>Your account can receive payouts.</strong>';
+  } else {
+    statusEl.innerHTML = '⚠️ <strong>Payouts are locked.</strong> Sync Discord or X below to unlock them. '
+      + 'Everything else — playing, the faucet, the quiz — already works.';
+  }
+
+  const providers = [
+    { key: 'discord', label: 'Discord', glyph: '💬' },
+    { key: 'x', label: 'X', glyph: '𝕏' },
+  ];
+
+  providersEl.innerHTML = providers.map((p) => {
+    if (synced.has(p.key)) {
+      return `<span class="btn" aria-disabled="true" title="Already synced to this account">${p.glyph} ${esc(p.label)} · synced ✓</span>`;
+    }
+    if (!data.providers?.[p.key]?.available) {
+      // Advertised, not offered. A button that cannot work is a worse promise
+      // than a plain "coming soon".
+      return `<span class="btn" aria-disabled="true" style="opacity:.55;" title="Not available yet">${p.glyph} ${esc(p.label)} · coming soon</span>`;
+    }
+    return `<button class="btn primary" type="button" data-sync-provider="${esc(p.key)}">${p.glyph} Sync ${esc(p.label)}</button>`;
+  }).join('');
+
+  providersEl.querySelectorAll('[data-sync-provider]').forEach((btn) => {
+    btn.addEventListener('click', async () => {
+      const provider = btn.getAttribute('data-sync-provider');
+      const restore = btn.textContent;
+      btn.disabled = true;
+      btn.textContent = 'Opening…';
+      try {
+        const res = await hubFetch(`/api/account/sync/${provider}/start`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ next: '/verify/profile.html' }),
+        });
+        const body = await res.json().catch(() => ({}));
+        if (body?.ok && body.url) { window.location.href = body.url; return; }
+        throw new Error(body?.error || 'sync_start_failed');
+      } catch (error) {
+        console.warn('[profile] sync start failed:', error);
+        btn.disabled = false;
+        btn.textContent = restore;
+        statusEl.textContent = '⚠️ Could not start that sync. Please try again.';
+      }
+    });
+  });
+
+  section.classList.remove('hidden');
+}
+
 async function boot() {
   const auth = getAuth();
   applyPublicViewState({ wallets: { primaryWallet: auth.wallet }, profile: { wallet: auth.wallet } }, auth);
@@ -1216,6 +1311,7 @@ async function boot() {
     // payload even though the URL looks like an owner view.
     notePayloadViewMode(payload);
     applyProfilePayload(payload);
+    void renderAccountSync();
     fillProfileForm(payload, {
       ...auth,
       wallet: payload?.wallets?.primaryWallet || payload?.profile?.wallet || auth.wallet,
