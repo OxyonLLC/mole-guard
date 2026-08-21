@@ -160,6 +160,25 @@ function sanitizeGuestId(raw) {
   return /^[a-zA-Z0-9_-]{8,64}$/.test(s) ? s : null;
 }
 
+/** Where to send someone after Discord, when they asked to come back.
+ *
+ *  ONLY same-origin paths. An unchecked `next` is an open redirect: an attacker
+ *  sends winlew.co/linked-role/mole?next=https://evil.example, the victim sees
+ *  a genuine winlew.co link, approves a genuine Discord prompt, and lands
+ *  somewhere else entirely — with the trust of the whole flow behind it.
+ *
+ *  So this refuses anything that is not a single leading slash: no "//host"
+ *  (protocol-relative, which inherits the current scheme), no "http:" or any
+ *  other scheme, and no backslashes, which some parsers normalise to slashes.
+ *  Exported so those cases are pinned by tests rather than by reading. */
+export function safeNextPath(value) {
+  const next = String(value || "").trim();
+  if (!next.startsWith("/")) return null;
+  if (next.startsWith("//")) return null;
+  if (next.includes("\\") || next.includes(":")) return null;
+  return next.slice(0, 300);
+}
+
 function walletProfileId(wallet) {
   const digest = crypto.createHash("sha256").update(String(wallet || "").trim()).digest("hex").slice(0, 32);
   return `wallet:${digest}`;
@@ -2253,7 +2272,11 @@ export async function startWeb() {
   const appKey = String(req.params.appKey || "mole");
   const oauth = getOAuthApp(appKey);
 
-  const state = createSession(`state:${appKey}`);
+  // The return path rides in the OAuth state, which is already a server-side
+  // session id — so the client never gets to choose where the callback goes,
+  // and the value is validated on the way in AND on the way out.
+  const next = safeNextPath(req.query.next);
+  const state = createSession(next ? `state:${appKey}:${next}` : `state:${appKey}`);
 
   const url =
     "https://discord.com/oauth2/authorize" +
@@ -2273,11 +2296,17 @@ export async function startWeb() {
   if (!code) return res.status(400).send("Missing code");
 
   let appKey = "mole";
+  let returnTo = null;
   try {
     const st = getSession(state);
     const raw = st?.discordUserId || "";
     if (typeof raw === "string" && raw.startsWith("state:")) {
-      appKey = raw.split(":")[1] || "mole";
+      const parts = raw.split(":");
+      appKey = parts[1] || "mole";
+      // Re-validated rather than trusted: the value was checked when it was
+      // stored, and it is checked again here, because this is the line that
+      // actually performs the redirect.
+      if (parts.length > 2) returnTo = safeNextPath(parts.slice(2).join(":"));
     }
   } catch {}
 
@@ -2308,7 +2337,12 @@ export async function startWeb() {
     // give the user the same session lifetime rather than this one quietly
     // defaulting to createSession()'s much shorter 15-minute fallback.
     const session = createSession(me.id, cfg.DISCORD_ACTIVITY_SESSION_TTL_SEC);
-    const next = buildUiUrl(cfg.VERIFY_UI_URL || `${cfg.SITE_BASE_URL}/verify/`, { session, app: appKey });
+    // Back where they started, when they came from somewhere. Someone who hits
+    // "Sign in" on /events/ should land on /events/ signed in — bouncing them
+    // to /verify/ instead is how a two-click flow starts feeling like a maze.
+    const next = returnTo
+      ? buildUiUrl(`${cfg.SITE_BASE_URL}${returnTo}`, { session, app: appKey })
+      : buildUiUrl(cfg.VERIFY_UI_URL || `${cfg.SITE_BASE_URL}/verify/`, { session, app: appKey });
 
     // This callback used to render a standalone transitional page on the
     // backend origin before sending the user to /verify/. That page is what

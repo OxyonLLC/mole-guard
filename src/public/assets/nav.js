@@ -1215,6 +1215,53 @@
     return chip;
   }
 
+  /**
+   * "Sign in" — the door.
+   *
+   * WHY THIS EXISTS. On 2026-08-20 a gate shipped that refused any wallet with
+   * no Discord account behind it and told the person to sign in first. There
+   * was no sign-in control anywhere on the site, so the instruction could not
+   * be followed. The owner's report was the whole bug: "I dont even SEE WHERE
+   * ONE CAN LOGIN AT." Every refusal in that state was a lost visitor.
+   *
+   * Shown to anyone who is not already signed in with Discord — including
+   * wallet-only sessions, for whom this is the upgrade path that unlocks
+   * payouts. Hidden once they are, because at that point it is noise.
+   *
+   * It is a plain <a>, not a scripted button: it must work even if the rest of
+   * the page's JavaScript fails, since it is the recovery route.
+   */
+  function ensureSignInButton(navRight, connectBtn, toggle) {
+    const auth = window.WinLEWAuth;
+    const kind = auth && typeof auth.getIdentityKind === 'function' ? auth.getIdentityKind() : 'none';
+    const existing = navRight.querySelector('#navSignIn');
+
+    if (kind === 'discord') {
+      if (existing) existing.remove();
+      return null;
+    }
+
+    const href = auth && typeof auth.discordSignInUrl === 'function'
+      ? auth.discordSignInUrl()
+      : '/linked-role/mole';
+
+    let link = existing;
+    if (!link) {
+      link = document.createElement('a');
+      link.id = 'navSignIn';
+      link.className = 'pill navSignIn';
+      // Icon plus WORD: the label has to survive a device with no emoji font,
+      // and "Sign in" is the thing being looked for.
+      link.innerHTML = '<span aria-hidden="true">🔑</span> Sign in';
+      navRight.insertBefore(link, connectBtn || toggle || null);
+    }
+    link.setAttribute('href', href);
+    link.title = kind === 'wallet'
+      ? 'Sign in with Discord to link this wallet to your account'
+      : 'Sign in with Discord';
+    return link;
+  }
+
   function ensureAccountChips(nav, config) {
     const navRight = nav.querySelector('.navRight');
     if (!navRight || !config) return;
@@ -1222,6 +1269,7 @@
     const toggle = navRight.querySelector('.navToggle');
     ensurePlatformChip(navRight, connectBtn, toggle, config.platformMetric || null);
     ensureWalletChip(navRight, connectBtn, toggle);
+    ensureSignInButton(navRight, connectBtn, toggle);
   }
 
   function setPlatformMetric(options = {}) {

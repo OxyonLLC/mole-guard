@@ -33,6 +33,11 @@
     session: 'winlew.verify.session',
     app: 'winlew.verify.app',
     wallet: 'winlew.verify.wallet',
+    // 'discord' | 'wallet'. The nav needs to know whether a session is backed
+    // by a real Discord account or is an anonymous wallet-only one, so it can
+    // show the sign-in control to the people who still need it. The server
+    // already tells us: a wallet-only identity is `wallet:<sha256>`.
+    identity: 'winlew.verify.identity',
   };
   const LEGACY_WALLET_KEY = 'winlew.hub.wallet';
 
@@ -61,6 +66,7 @@
     localStorage.removeItem(AuthKeys.session);
     localStorage.removeItem(AuthKeys.app);
     localStorage.removeItem(AuthKeys.wallet);
+    localStorage.removeItem(AuthKeys.identity);
     localStorage.removeItem(LEGACY_WALLET_KEY);
   }
 
@@ -826,11 +832,14 @@
         // leaving them to wonder what they lost.
         if (li && li.error === 'login_required') {
           const message = li.message || 'Sign in with Discord first, then connect this wallet.';
+          // Always carries a return path, so signing in brings them back to the
+          // page they were actually using instead of dropping them on /verify/.
+          const loginUrl = discordSignInUrl();
           if (btn && restore) btn.textContent = restore;
-          if (onError) onError({ reason: 'login_required', message, loginUrl: li.loginUrl || '/linked-role/mole' });
+          if (onError) onError({ reason: 'login_required', message, loginUrl });
           else {
             alert(message);
-            window.location.href = li.loginUrl || '/linked-role/mole';
+            window.location.href = loginUrl;
           }
           return;
         }
@@ -846,6 +855,10 @@
 
       localStorage.setItem(AuthKeys.session, li.session);
       localStorage.setItem(AuthKeys.app, li.app || 'mole');
+      try {
+        const kind = String(li.discordUserId || '').startsWith('wallet:') ? 'wallet' : 'discord';
+        localStorage.setItem(AuthKeys.identity, kind);
+      } catch {}
       setCachedWallet(wallet);
       // Start the idle clock at login. Without this, a stale timestamp left
       // from an earlier visit would make the new session look idle and get
@@ -1173,9 +1186,33 @@
     claimDirectHandoffFromUrl();
   }
 
+  /** 'discord' when this session belongs to a real Discord account, 'wallet'
+   *  for an anonymous wallet-only one, and 'none' when nobody is signed in.
+   *  Unknown is reported as 'wallet' on purpose: showing a sign-in control to
+   *  somebody who does not need it is harmless, hiding it from somebody who
+   *  does is exactly the bug this was built to fix. */
+  function getIdentityKind() {
+    try {
+      if (!getAuth().session) return 'none';
+      return localStorage.getItem(AuthKeys.identity) === 'discord' ? 'discord' : 'wallet';
+    } catch { return 'none'; }
+  }
+
+  /** The one place the Discord sign-in URL is built. `next` is the path to come
+   *  back to — the server validates it as same-origin before it is ever used,
+   *  and ignores anything else. */
+  function discordSignInUrl(next) {
+    const target = typeof next === 'string' && next.startsWith('/')
+      ? next
+      : (window.location.pathname + window.location.search);
+    return `/linked-role/mole?next=${encodeURIComponent(target)}`;
+  }
+
   window.WinLEWAuth = {
     AuthKeys,
     getAuth,
+    getIdentityKind,
+    discordSignInUrl,
     getCachedWallet,
     setCachedWallet,
     clearSession,

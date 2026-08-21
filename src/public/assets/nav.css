@@ -161,7 +161,6 @@ body{overflow-x:hidden}
   background:linear-gradient(180deg, rgba(var(--wl-accent-rgb, 214,168,102), .26), rgba(125,88,55,.24));
   font-weight:900;white-space:nowrap;
 }
-
 /* The single full-menu trigger — visible and functional at every viewport
    width (desktop included), not just mobile. A dead, mobile-only hamburger
    that silently did nothing on desktop was the exact defect this shell
@@ -367,6 +366,25 @@ body{overflow-x:hidden}
    the graceful degradation; it's inert (never visibly truncates) at any
    width wide enough to show the full label. */
 .nav .navPrimary .pill{min-width:0;overflow:hidden;text-overflow:ellipsis}
+
+/* NOTE ON ORDER: this sits AFTER `.nav .navRight .pill` deliberately.
+   Both selectors have the same specificity, so the later one wins — the
+   first attempt at this lived higher in the file and the generic pill
+   background silently overrode it, which a screenshot caught and
+   reading the CSS did not. */
+/* Sign in — the recovery route, so it is deliberately the most prominent thing
+   in this row for anyone not signed in. It sits BEFORE Connect wallet because
+   that is the order the two actions have to happen in when the one-account
+   rule is on: sign in, then connect. Removed from the DOM entirely once the
+   visitor has a Discord session (see ensureSignInButton in nav.js). */
+.nav .navRight .navSignIn{
+  display:inline-flex;align-items:center;gap:6px;
+  background:linear-gradient(180deg, rgba(88,101,242,.34), rgba(60,70,180,.28));
+  border-color:rgba(120,132,255,.46);
+  color:#eef0ff;font-weight:900;white-space:nowrap;text-decoration:none;
+}
+.nav .navRight .navSignIn:hover{filter:brightness(1.12);text-decoration:none}
+.nav .navRight .navSignIn:focus-visible{outline:2px solid #aab4ff;outline-offset:2px}
 
 @media (min-width:861px){
   .navToggle{width:auto}
