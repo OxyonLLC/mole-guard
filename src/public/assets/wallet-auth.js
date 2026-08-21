@@ -1198,14 +1198,23 @@
     } catch { return 'none'; }
   }
 
-  /** The one place the Discord sign-in URL is built. `next` is the path to come
-   *  back to — the server validates it as same-origin before it is ever used,
-   *  and ignores anything else. */
+  /** The one place the Discord sign-in URL is built.
+   *
+   *  IT MUST GO THROUGH hubApiUrl(). /linked-role/ lives on the Node backend,
+   *  and on winlew.co Apache serves none of it — only /verify/api-proxy.php
+   *  reaches Node. The first version of this linked straight to
+   *  "/linked-role/mole?next=/", which 404s on the live site: a Sign in button
+   *  that looks real and goes nowhere, which is the same "there is nowhere to
+   *  sign in" problem it was built to solve, wearing a disguise. Verified
+   *  against production — direct 404, proxied 302 to Discord.
+   *
+   *  `next` is the path to come back to. The server validates it as
+   *  same-origin before it is ever used and ignores anything else. */
   function discordSignInUrl(next) {
     const target = typeof next === 'string' && next.startsWith('/')
       ? next
       : (window.location.pathname + window.location.search);
-    return `/linked-role/mole?next=${encodeURIComponent(target)}`;
+    return hubApiUrl(`/linked-role/mole?next=${encodeURIComponent(target)}`);
   }
 
   window.WinLEWAuth = {
