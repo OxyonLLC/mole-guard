@@ -1,4 +1,13 @@
 {
   "version": 1,
-  "bans": {}
+  "bans": {
+    "43.133.169.144": {
+      "ip": "43.133.169.144",
+      "reason": "auto wallet-only burst: 6 sign-ins / 6 wallets in 10m",
+      "bannedBy": "mole-web:auto",
+      "bannedAt": 1786904766561,
+      "updatedAt": 1786904766561,
+      "expiresAt": 1786991166561
+    }
+  }
 }

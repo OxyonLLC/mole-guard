@@ -144,6 +144,10 @@ export const EVENTS = [
     // weeks = 3,857,143 WinLEW, matching the announced "~3.86M"; the tiered
     // pool 3M + 2M + 1M = 6M also matches.
     id: "buy-hodl-or-lp-campaign-2026",
+    // The cover of this campaign's own announcement article. Generated, and
+    // labelled as such in newsData.js — it carries the headline, not a promise.
+    image: "/images/news/generated/liquidity-and-hodl-campaign.png",
+    imageAlt: "Cover art for the HODL + Liquidity Campaign announcement.",
     title: "Buy & HODL or Add Liquidity — 1,000,000 WinLEW Draw",
     type: EVENT_TYPES.GIVEAWAY,
     status: EVENT_STATUSES.LIVE,
@@ -202,6 +206,8 @@ export const EVENTS = [
     // published mechanics yet, so this record says so rather than inventing
     // eligibility rules — see `rules` below.
     id: "two-year-anniversary-airdrop-2026",
+    image: "/images/news/generated/two-year-anniversary-airdrop.png",
+    imageAlt: "Cover art for the Two-Year Anniversary Airdrop announcement.",
     title: "Two-Year Anniversary Airdrop",
     type: EVENT_TYPES.GIVEAWAY,
     status: EVENT_STATUSES.UPCOMING,
@@ -334,6 +340,11 @@ export const EVENTS = [
   },
   {
     id: "2brz-partnership-announcement-2025",
+    // REAL historical artwork — the announcement graphic itself, already in the
+    // repo and already used as the news article's hero. Not a decorative
+    // stand-in: this is the image the partnership was announced with.
+    image: "/images/2brz-partnership.jpg",
+    imageAlt: "The original 2BRZ × WinLEW partnership announcement graphic.",
     title: "2BRZ / 2 Brotherz Community Partnership Announcement",
     type: EVENT_TYPES.PARTNERSHIP_EVENT,
     status: EVENT_STATUSES.COMPLETED,
