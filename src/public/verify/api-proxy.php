@@ -54,6 +54,25 @@ if (!preg_match('#^/(?:api|health|linked-role)(?:/|$)#', $pathInfo)) {
     exit;
 }
 
+// PUBLIC SUPPLY ENDPOINTS — the only paths this proxy answers with CORS.
+//
+// External listing services (Jupiter's verified.jup.ag token review, CoinGecko,
+// CMC) read circulating supply from a URL, and a validator running in a browser
+// cannot read a response with no Access-Control-Allow-Origin header. The Node
+// backend already sends one for these two routes, but this proxy forwards NO
+// upstream headers at all — it stamps its own Content-Type and Cache-Control on
+// every response — so the header never reached the caller and the whole point
+// of setting it was lost.
+//
+// SCOPED ON PURPOSE. A blanket wildcard here would let any origin read every
+// proxied API response, including the authenticated ones. These two paths are
+// public, read-only, carry no credentials and expose one number each, so they
+// are safe to open and nothing else is.
+$isPublicSupplyPath = (bool) preg_match('#^/api/supply/(?:circulating|total)$#', $pathInfo);
+$wantsPlainText = $isPublicSupplyPath
+    && isset($_GET['format'])
+    && strtolower((string) $_GET['format']) === 'plain';
+
 $target = rtrim($WINLEW_API_BASE, '/') . $pathInfo;
 $forwardQuery = $_GET;
 unset($forwardQuery['path']);
@@ -368,6 +387,16 @@ if ($statusCode >= 300 && $statusCode < 400 && preg_match('/^Location:\s*(\S+)/m
 }
 
 http_response_code($statusCode ?: 200);
-header('Content-Type: application/json');
-header('Cache-Control: no-store');
+if ($isPublicSupplyPath) {
+    header('Access-Control-Allow-Origin: *');
+    // A supply figure is worth caching for a minute; `no-store` on a value that
+    // changes only when tokens are burned just makes every poller do more work.
+    header('Cache-Control: public, max-age=60');
+    // ?format=plain returns a bare number for CoinGecko/CMC-style consumers.
+    // Announcing that as application/json would be a lie about the body.
+    header('Content-Type: ' . ($wantsPlainText ? 'text/plain; charset=utf-8' : 'application/json'));
+} else {
+    header('Content-Type: application/json');
+    header('Cache-Control: no-store');
+}
 echo $responseBody;
