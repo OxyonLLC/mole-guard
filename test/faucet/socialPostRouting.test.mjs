@@ -48,24 +48,47 @@ test("postSocialUpdate reports whether delivery actually happened", () => {
   assert.match(fn, /return false;/, "must report failure — a caller cannot check a void");
 });
 
-test("lastTweetId does NOT advance when a post could not be delivered", () => {
-  // The whole bug. If this regresses, undelivered announcements are marked as
-  // seen and never retried.
-  const loopAt = code.indexOf("for (const tweet of newTweets");
-  const loop = code.slice(loopAt, code.indexOf("} catch (e) {", loopAt));
+// The delivery loop, located by the ordered batch it iterates. Kept as a helper
+// so the next rename breaks ONE line rather than every test that reads it —
+// this block previously pinned "for (const tweet of newTweets", and renaming
+// that variable made three assertions pass against an empty string instead of
+// failing loudly.
+function deliveryLoop() {
+  const at = code.indexOf("for (const tweet of ordered)");
+  assert.notEqual(at, -1, "the delivery loop must be findable — if this fails, update the marker here, not the assertions below");
+  return code.slice(at, code.indexOf("} catch (e) {", at));
+}
+
+test("the marker never advances past a tweet that was not delivered", () => {
+  // If this regresses, undelivered announcements are marked seen and never
+  // retried — they vanish, and nothing reports it.
+  const loop = deliveryLoop();
   assert.match(loop, /if \(failed\)/, "delivery failure must be branched on");
-  const advance = loop.indexOf("lastTweetId = tweets[0].id");
+  const advance = loop.indexOf("newestId: tweets[0].id");
   const guard = loop.indexOf("if (failed)");
-  assert.ok(guard !== -1 && advance > guard, "the marker must only advance inside the success branch");
-  assert.match(loop, /else \{[\s\S]*?lastTweetId = tweets\[0\]\.id;/, "advancing belongs in the else branch");
+  assert.ok(guard !== -1 && advance > guard, "jumping to the newest tweet must only happen in the success branch");
+});
+
+test("the marker DOES advance to whatever was delivered — no repeats", () => {
+  // The opposite bug, and the one reported from Discord: leaving the marker
+  // untouched after a partial delivery reposted the already-delivered tweets
+  // on every tick until the failing one succeeded.
+  const loop = deliveryLoop();
+  assert.match(loop, /lastDeliveredId = tweet\.id/, "the last successful delivery must be tracked");
+  assert.match(loop, /nextTweetMarker\(\{ lastDeliveredId, failed: true/, "a partial delivery must still move the marker forward");
 });
 
 test("a failed delivery stops the batch rather than skipping past it", () => {
   // Continuing would deliver tweet 3 while tweet 2 was lost, and then either
-  // order is wrong or one is dropped. Stop, keep the marker, retry next tick.
-  const loopAt = code.indexOf("for (const tweet of newTweets");
-  const loop = code.slice(loopAt, code.indexOf("} catch (e) {", loopAt));
+  // order is wrong or one is dropped. Stop, advance to what landed, retry.
+  const loop = deliveryLoop();
   assert.match(loop, /else \{ failed = true; break; \}/, "must break out of the loop on the first failure");
+});
+
+test("the batch is sorted oldest-first before delivery", () => {
+  // The marker can only move past a tweet once everything before it has landed,
+  // so the sequence has to be genuinely ascending.
+  assert.match(code, /const ordered = oldestFirst\(newTweets\)/, "ordering must be explicit, not inherited from the API");
 });
 
 test("the channel id is documented with the bot-permission requirement", () => {

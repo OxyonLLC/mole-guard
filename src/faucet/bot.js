@@ -12,6 +12,7 @@ import cron from 'node-cron';
 import { Client, GatewayIntentBits, Partials, WebhookClient, ActionRowBuilder, ButtonBuilder, ButtonStyle } from 'discord.js';
 import { buildBuyWinlewButtonsRow, BUY_WINLEW_NOTE, WHY_HOLDER_ONLY } from './buyWinlewLinks.js';
 import { TwitterApi } from 'twitter-api-v2';
+import { nextTweetMarker, oldestFirst } from './tweetMarker.js';
 import { isTwitterAvailable, noteTwitterFailure, noteTwitterSuccess } from '../services/twitterHealth.js';
 import { appealLineMarkdown } from '../services/appealContact.js';
 import { addIpBan, listIpBans, normalizeIpBanTarget, parseIpBanTtl, refreshIpDenylist, removeIpBan } from '../shared/ipDenylist.js';
@@ -2487,7 +2488,16 @@ function loadLastTweetId() {
           // reporting nothing wrong. Same failure family as the 402.
           let delivered = 0;
           let failed = false;
-          for (const tweet of newTweets.reverse()) {
+          let lastDeliveredId = null;
+
+          // OLDEST FIRST, explicitly sorted rather than relying on the order
+          // the API happened to return. The marker can only advance past a
+          // tweet once every tweet before it has also been delivered, so the
+          // sequence has to be genuinely ascending — otherwise a marker set
+          // from the middle of the batch would skip whatever sat behind it.
+          const ordered = oldestFirst(newTweets);
+
+          for (const tweet of ordered) {
             const url = `https://x.com/${TWITTER_USERNAME}/status/${tweet.id}`;
             const ok = await postSocialUpdate(
               `🆕 New Tweet from @${TWITTER_USERNAME}:\n${tweet.text}\n${url}`
@@ -2495,15 +2505,34 @@ function loadLastTweetId() {
               console.error('[SOCIAL] post failed:', e?.message || e);
               return false;
             });
-            if (ok) delivered += 1;
+            if (ok) { delivered += 1; lastDeliveredId = tweet.id; }
             else { failed = true; break; }
           }
+
           if (failed) {
-            // Do NOT advance the marker. The undelivered tweets stay pending
-            // and are retried on the next tick once the channel is fixed.
-            console.error(`[TWITTER] delivered ${delivered}/${newTweets.length} — leaving lastTweetId at ${lastTweetId} so the rest retry.`);
+            // ADVANCE TO WHAT ACTUALLY LANDED — this is the duplicate fix.
+            //
+            // The previous version left the marker completely untouched on any
+            // failure, to stop tweets being LOST. That was right about the risk
+            // and wrong about the remedy: with five new tweets, if the fourth
+            // failed, the three that had already posted were re-posted on the
+            // next tick, and again on the one after, for as long as the fourth
+            // kept failing. Reported from Discord as "the bot sends the same
+            // tweets".
+            //
+            // Moving the marker to the last SUCCESSFUL delivery keeps both
+            // guarantees at once: nothing already posted is posted twice, and
+            // nothing undelivered is skipped — the failed tweet is still the
+            // next one up on the retry.
+            const next = nextTweetMarker({ lastDeliveredId, failed: true, currentMarker: lastTweetId });
+            if (next.changed) {
+              lastTweetId = next.marker;
+              writeJson('lastTweet.json', { lastTweetId });
+            }
+            console.error(`[TWITTER] delivered ${delivered}/${ordered.length} — marker at ${lastTweetId}; the rest retry next tick.`);
           } else {
-            lastTweetId = tweets[0].id;
+            const next = nextTweetMarker({ lastDeliveredId, failed: false, newestId: tweets[0].id, currentMarker: lastTweetId });
+            lastTweetId = next.marker;
             writeJson('lastTweet.json', { lastTweetId });
           }
         }
