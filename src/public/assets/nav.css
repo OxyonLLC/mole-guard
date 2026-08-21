@@ -731,3 +731,34 @@ body{padding-bottom:env(safe-area-inset-bottom, 0px)}
   }
   .navToggle .navToggleIcon{font-size:20px}
 }
+
+/* ── The sync chooser ───────────────────────────────────────────────────────
+   Shown when the deployment can offer more than one identity provider, so the
+   sign-in pill stops being a Discord-only door. A direct child of <body>, not
+   of .nav, for the reason documented elsewhere in this file: .nav is a CSS
+   containing block, and position:fixed inside it is measured against the nav
+   rather than the viewport. nav.js sets top/right from the pill's rect. */
+.navSyncChooser{
+  position:fixed;z-index:1200;
+  min-width:232px;max-width:min(300px, calc(100vw - 16px));
+  display:flex;flex-direction:column;gap:6px;
+  padding:12px;border-radius:14px;
+  background:var(--wl-panel-strong, #14161d);
+  border:1px solid var(--wl-border, rgba(255,255,255,.14));
+  box-shadow:var(--wl-shadow-card, 0 18px 44px rgba(0,0,0,.5));
+  color:var(--wl-text, #f4f5f8);
+}
+.navSyncChooserTitle{font-size:12.5px;font-weight:900;color:var(--wl-text, #f4f5f8);margin-bottom:2px}
+.navSyncChooserNote{font-size:11.5px;line-height:1.4;color:var(--wl-text-muted, #c7ccd8);margin-top:2px}
+.navSyncOption{
+  display:flex;align-items:center;gap:9px;width:100%;
+  padding:9px 12px;border-radius:10px;cursor:pointer;
+  font:inherit;font-weight:900;font-size:14px;text-align:left;
+  /* Buttons do not inherit color — a recurring cause of black-on-dark text on
+     this site. Both color and background are stated outright. */
+  color:#eef0ff;
+  background:linear-gradient(180deg, rgba(88,101,242,.34), rgba(60,70,180,.28));
+  border:1px solid rgba(120,132,255,.46);
+}
+.navSyncOption:hover{filter:brightness(1.14)}
+.navSyncOption:focus-visible{outline:2px solid #aab4ff;outline-offset:2px}

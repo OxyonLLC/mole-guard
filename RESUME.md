@@ -64,12 +64,32 @@ curl -s "https://winlew.co/verify/api-proxy.php?path=/api/supply/circulating"
 
 ## Open items, roughly in priority order
 
-1. **X OAuth credentials.** The flow is built and dormant. Needs an X developer
-   app with OAuth 2.0 (User Context) — `X_CLIENT_ID`, `X_CLIENT_SECRET`,
-   `X_REDIRECT_URI=https://<tunnel-host>/x-oauth-callback` — in `.env` on both
-   machines. `TWITTER_BEARER_TOKEN` cannot do this; it is app-only.
-   The Consumer Key/Secret shown on screen earlier were the **wrong pair** and
-   were posted in chat — regenerate them.
+1. **X OAuth — credentials exist; the door did not.** 2026-08-21: the serving
+   machine's `.env` does have `X_CLIENT_ID`, `X_CLIENT_SECRET` and
+   `X_REDIRECT_URI` (same ngrok host as the working Discord callback), and the
+   client id is the OAuth 2.0 shape, not the Consumer Key. So this item is no
+   longer "no credentials".
+
+   What was actually missing: the nav's **Sign in / Sync account pill was
+   hardcoded to Discord**, and `/verify/profile.html` was the only surface that
+   ever mentioned X. Fixed — the pill now asks `GET /api/account/providers`
+   and offers a chooser when X is available.
+
+   **Two things still to do on the serving machine:**
+   - **Restart the app.** `isXOAuthConfigured()` reads `process.env`; keys
+     added to `.env` after the last start are invisible to the running process.
+     Check it from anywhere with one curl:
+     ```
+     curl -s "https://winlew.co/verify/api-proxy.php?path=/api/account/providers"
+     # {"ok":true,"providers":{...,"x":{"available":true,...}}}  <- restarted, live
+     # "x":{"available":false,...}                               <- not restarted yet
+     ```
+   - **Register the callback in the X app.** `X_REDIRECT_URI` must be listed
+     verbatim in the developer portal, and it moves whenever the ngrok host
+     moves. A mismatch fails at the consent screen, not before it.
+
+   The Consumer Key/Secret posted in chat earlier are a **different** credential
+   from the OAuth 2.0 pair now in use — still worth regenerating.
 
 2. **Re-enable the one-account rule** once the sign-in button is live:
    `HUB_REQUIRE_LOGIN_BEFORE_CONNECT=true`, then restart. Upload `nav.js`,

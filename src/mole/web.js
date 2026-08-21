@@ -4721,6 +4721,38 @@ app.post("/api/profile/update", simpleRateLimit({ windowMs: 10_000, max: 30 }), 
     }
   });
 
+  /**
+   * Which identity providers this deployment can actually offer — no session
+   * required.
+   *
+   * WHY THIS IS PUBLIC. `/api/account/identities` already reports the same
+   * availability, but only to someone who is signed in. The nav's sign-in pill
+   * has to decide what to OFFER before anyone is signed in, and until this
+   * existed it could only hardcode Discord — so an X credential could be
+   * present and correct on the server and still never produce a button.
+   *
+   * It also makes the deployment checkable from outside with one curl. X reads
+   * `available:false` when X_CLIENT_ID / X_CLIENT_SECRET / X_REDIRECT_URI are
+   * missing from the running process — note RUNNING: adding them to .env does
+   * nothing until the app is restarted, and this endpoint is how to tell those
+   * two states apart without guessing.
+   *
+   * `canSignIn` is not the same as `available`. Discord can create a session
+   * from nothing. X can only be ATTACHED to an account that already exists
+   * (wallet-rooted or Discord-rooted), because nothing in this model mints an
+   * account from an X id. Offering "sign in with X" to a visitor with no
+   * session would be a button that cannot finish.
+   */
+  app.get("/api/account/providers", simpleRateLimit({ windowMs: 10_000, max: 60 }), (_req, res) => {
+    return res.json({
+      ok: true,
+      providers: {
+        discord: { available: true, canSignIn: true, canSync: true },
+        x: { available: isXOAuthConfigured(), canSignIn: false, canSync: isXOAuthConfigured() },
+      },
+    });
+  });
+
   app.get("/api/account/identities", simpleRateLimit({ windowMs: 10_000, max: 60 }), (req, res) => {
     const s = getSession(sessionFromRequest(req));
     if (!s) return res.status(401).json({ ok: false, error: "session_expired" });

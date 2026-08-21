@@ -1337,25 +1337,121 @@
         if (link.dataset.mode !== 'sync') return;
         if (typeof auth?.hubApiFetch !== 'function') return; // let the href do it
         event.preventDefault();
+
+        // MORE THAN ONE DOOR, when there is more than one door.
+        //
+        // This pill used to go straight to Discord with no way to reach X. The
+        // owner's report was exactly that: credentials were on the server and
+        // "i still dont see an X Prompt", because the only control anyone
+        // clicks never offered it. Ask the server what it can actually do, and
+        // when that is more than one provider, let the person choose.
+        // The lookup is a network round trip on the first click. Say so, or
+        // the pill looks like it swallowed the press.
         const restore = link.innerHTML;
-        link.innerHTML = 'Opening Discord…';
-        try {
-          const res = await auth.hubApiFetch('/api/account/sync/discord/start', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ next: window.location.pathname + window.location.search }),
-          });
-          const data = await res.json().catch(() => ({}));
-          if (data && data.ok && data.url) { window.location.href = data.url; return; }
-          throw new Error((data && data.error) || 'sync_start_failed');
-        } catch (error) {
-          console.warn('[nav] sync start failed, falling back to sign-in:', error);
-          link.innerHTML = restore;
-          window.location.href = href;
-        }
+        link.innerHTML = 'Opening…';
+        const providers = await loadAuthProviders();
+        link.innerHTML = restore;
+
+        if (providers?.x?.canSync) { openSyncChooser(link, href); return; }
+
+        startSyncWith('discord', link, href);
       });
     }
     return link;
+  }
+
+  /** What this deployment can offer, asked once per page. Never throws: a
+   *  failed lookup degrades to "Discord only", which is the behaviour that
+   *  existed before this and is always safe. */
+  let authProvidersPromise = null;
+  function loadAuthProviders() {
+    if (authProvidersPromise) return authProvidersPromise;
+    const auth = window.WinLEWAuth;
+    if (typeof auth?.hubApiFetch !== 'function') return Promise.resolve(null);
+    authProvidersPromise = auth.hubApiFetch('/api/account/providers')
+      .then((res) => res.json())
+      .then((data) => (data && data.ok ? data.providers : null))
+      .catch((error) => {
+        console.warn('[nav] provider list unavailable, offering Discord only:', error);
+        return null;
+      });
+    return authProvidersPromise;
+  }
+
+  /** POST the start, follow the URL the server hands back. Falls back to the
+   *  plain href — the no-JavaScript route — rather than dead-ending. */
+  async function startSyncWith(provider, link, href) {
+    const auth = window.WinLEWAuth;
+    const restore = link.innerHTML;
+    const label = provider === 'x' ? 'Opening X…' : 'Opening Discord…';
+    link.innerHTML = label;
+    try {
+      const res = await auth.hubApiFetch(`/api/account/sync/${provider}/start`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ next: window.location.pathname + window.location.search }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (data && data.ok && data.url) { window.location.href = data.url; return; }
+      throw new Error((data && data.error) || 'sync_start_failed');
+    } catch (error) {
+      console.warn(`[nav] ${provider} sync start failed, falling back to sign-in:`, error);
+      link.innerHTML = restore;
+      if (provider === 'discord') window.location.href = href;
+    }
+  }
+
+  /** The two-option chooser, built on demand and anchored under the pill.
+   *  Dismissed by a second click, by Escape, or by clicking anywhere else —
+   *  a menu with no way out is a trap on touch devices. */
+  function openSyncChooser(link, href) {
+    const existing = document.getElementById('navSyncChooser');
+    if (existing) { existing.remove(); return; }
+
+    const menu = document.createElement('div');
+    menu.id = 'navSyncChooser';
+    menu.className = 'navSyncChooser';
+    menu.setAttribute('role', 'menu');
+    menu.innerHTML = `
+      <div class="navSyncChooserTitle">Sync an account to unlock payouts</div>
+      <button type="button" class="navSyncOption" role="menuitem" data-sync-provider="discord">
+        <span aria-hidden="true">💬</span> Discord</button>
+      <button type="button" class="navSyncOption" role="menuitem" data-sync-provider="x">
+        <span aria-hidden="true">𝕏</span> X</button>
+      <div class="navSyncChooserNote">Either one is enough. Your wallet stays your account.</div>`;
+    document.body.appendChild(menu);
+
+    const rect = link.getBoundingClientRect();
+    menu.style.top = `${Math.round(rect.bottom + 8)}px`;
+    // Right-aligned to the pill, then nudged back inside a narrow viewport.
+    const right = Math.max(8, Math.round(window.innerWidth - rect.right));
+    menu.style.right = `${right}px`;
+
+    function close() {
+      menu.remove();
+      document.removeEventListener('keydown', onKey, true);
+      document.removeEventListener('click', onAway, true);
+    }
+    function onKey(event) { if (event.key === 'Escape') close(); }
+    function onAway(event) {
+      if (menu.contains(event.target) || event.target === link || link.contains(event.target)) return;
+      close();
+    }
+    document.addEventListener('keydown', onKey, true);
+    // Deferred: this same click is still propagating, and would close the menu
+    // in the act of opening it.
+    setTimeout(() => document.addEventListener('click', onAway, true), 0);
+
+    menu.querySelectorAll('[data-sync-provider]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const provider = btn.getAttribute('data-sync-provider');
+        close();
+        startSyncWith(provider, link, href);
+      });
+    });
+
+    const first = menu.querySelector('.navSyncOption');
+    if (first) first.focus();
   }
 
   function ensureAccountChips(nav, config) {

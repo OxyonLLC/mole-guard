@@ -143,3 +143,37 @@ describe('unsync', () => {
     assert.equal(res.status, 404);
   });
 });
+
+// The nav's sign-in pill has to know what to OFFER before anyone is signed in.
+// Until this endpoint existed it could only hardcode Discord, so a correct X
+// credential on the server still produced no X button anywhere a visitor
+// clicks. It is also the one-curl way to tell "not configured" apart from
+// "configured but the process was never restarted".
+describe('what this deployment can offer', () => {
+  test('it answers without a session', async () => {
+    const res = await fetch(`${BASE}/api/account/providers`);
+    assert.equal(res.status, 200);
+    const body = await res.json();
+    assert.equal(body.ok, true);
+    assert.equal(body.providers.discord.available, true);
+    assert.equal(typeof body.providers.x.available, 'boolean');
+  });
+
+  test('X can be synced but never signed in with — nothing mints an account from an X id', async () => {
+    const body = await (await fetch(`${BASE}/api/account/providers`)).json();
+    assert.equal(body.providers.x.canSignIn, false);
+    assert.equal(body.providers.discord.canSignIn, true);
+  });
+
+  test('X availability tracks the credentials, and agrees with what /identities reports', async () => {
+    const body = await (await fetch(`${BASE}/api/account/providers`)).json();
+    const configured = Boolean(process.env.X_CLIENT_ID && process.env.X_CLIENT_SECRET && process.env.X_REDIRECT_URI);
+    assert.equal(body.providers.x.available, configured);
+    assert.equal(body.providers.x.canSync, configured);
+
+    const identities = await (await fetch(`${BASE}/api/account/identities`, {
+      headers: { 'x-winlew-session': session },
+    })).json();
+    assert.equal(identities.providers.x.available, body.providers.x.available);
+  });
+});
