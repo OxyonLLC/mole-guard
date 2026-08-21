@@ -51,10 +51,22 @@ const PAGES = [
   { path: '/contribute/', label: 'Contribute' },
 ];
 
+// The width at which the short primary link row is allowed to appear. Kept as
+// a named constant because it is a real product decision with a measured
+// value behind it, not a magic number: those five pills need 441px of content
+// width and .navPrimary only receives that at roughly 1620px of viewport.
+// Below it the row rendered as ellipsised stubs ("Hub" -> "Hu…"). See the
+// matching comment in src/public/assets/nav.css.
+const PRIMARY_ROW_MIN_WIDTH = 1620;
+
 const VIEWPORTS = [
   { name: 'mobile-390', width: 390, height: 844, isMobile: true, hasTouch: true },
   { name: 'tablet-768', width: 768, height: 1024, isMobile: true, hasTouch: true },
   { name: 'desktop-1440', width: 1440, height: 900, isMobile: false, hasTouch: false },
+  // Added 2026-08-20. Without a viewport above PRIMARY_ROW_MIN_WIDTH the
+  // "row is visible when it fits" half of the contract would never run, and
+  // the row could silently disappear at every width without a test noticing.
+  { name: 'wide-1720', width: 1720, height: 900, isMobile: false, hasTouch: false },
 ];
 
 // Known-noisy console *text* that isn't a nav bug: this test serves plain
@@ -220,10 +232,14 @@ for (const viewport of VIEWPORTS) {
           const primaryCount = await page.locator('.navPrimary').count();
           if (primaryCount > 0) {
             const primaryDisplay = await page.locator('.navPrimary').first().evaluate((el) => getComputedStyle(el).display);
-            if (viewport.width > 860) {
-              assert.notEqual(primaryDisplay, 'none', 'the short primary link row must be visible on desktop');
+            if (viewport.width >= PRIMARY_ROW_MIN_WIDTH) {
+              assert.notEqual(primaryDisplay, 'none', 'the short primary link row must be visible once there is room for it');
             } else {
-              assert.equal(primaryDisplay, 'none', 'the short primary link row must be hidden at/under the 860px breakpoint — only the full menu is available there');
+              assert.equal(
+                primaryDisplay,
+                'none',
+                `the short primary link row must be hidden below ${PRIMARY_ROW_MIN_WIDTH}px — it does not fit there, and every destination is in the full menu`,
+              );
             }
           }
 

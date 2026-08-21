@@ -407,6 +407,40 @@ body{overflow-x:hidden}
   .navLinks.navFullMenuPanel.navOpen{display:grid;grid-template-columns:repeat(auto-fit, minmax(170px, 1fr))}
 }
 
+/* THE PRIMARY QUICK-LINK ROW IS HIDDEN BELOW 1620px (2026-08-20).
+   A row of truncated stubs is not navigation; it is decoration that costs the
+   space real controls need, and it got tighter still when the Sign in button
+   joined .navRight.
+
+   THE NUMBER IS MEASURED, AND 1400 WAS WRONG. 1400px was suggested from
+   eyeballing a screenshot, then checked properly in a headless browser. The
+   five pills need 441px of content width. What .navPrimary actually gets:
+
+     viewport 1400px -> 316px   (125px short — heavy ellipsis)
+     viewport 1450px -> 345px
+     viewport 1500px -> 374px
+     viewport 1550px -> 402px
+     viewport 1600px -> 431px   (still 10px short)
+     viewport 1620px -> ~441px  (fits)
+
+   Hiding below 1400 would therefore have left a squeezed, clipped row across
+   the whole 1400-1620 band — the exact defect being removed, just at wider
+   windows. The breakpoint is set where the row genuinely fits instead.
+
+   Nothing becomes unreachable: the ☰ Menu holds every destination on the site,
+   which is why this same row was already dropped at mobile widths for exactly
+   this reason. To force the original 1400, change the query below to
+   1399.98px; nothing else depends on the value.
+
+   Both selectors are needed. `.nav .navInner.navUnified > .navPrimary` sets
+   display:flex at (0,3,1) specificity near the top of this file, so the plainer
+   `.nav .navInner > .navPrimary` at (0,2,1) alone would lose to it in unified
+   mode — the specificity trap this file already documents twice. */
+@media (max-width:1619.98px){
+  .nav .navInner > .navPrimary,
+  .nav .navInner.navUnified > .navPrimary{display:none}
+}
+
 @media (max-width:860px){
   .nav .navInner.navUnified{flex-wrap:wrap}
   .navPrimary{flex-wrap:wrap}
@@ -417,7 +451,9 @@ body{overflow-x:hidden}
      to outrank the unconditional higher-specificity display:flex rule near
      the top of this file — the same specificity trap already documented
      for .navLinks below. */
-  .nav .navInner > .navPrimary{display:none}
+  /* The primary row is already hidden by the 1400px rule above — every
+     width this block covers is inside that one, so the declaration is
+     not repeated here. */
   .navToggle .navToggleLabel{display:none}
   .navToggle{width:48px;padding:0}
   .navLinks.navFullMenuPanel .pill{width:100%}
