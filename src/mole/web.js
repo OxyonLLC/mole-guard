@@ -45,6 +45,7 @@ import { getIdentityHoldings, meetsThreshold } from "./identityHoldings.js";
 import { getSplBalance, computeLewcrewFlags, getOwnerTokenSnapshot, getTokenAccountSnapshot, getProgramAccountSnapshot, getMintSnapshot, resolveWalletSnsName } from "./solana.js";
 import { syncGuildRolesForUser, fetchGuildMemberFacts } from "./guildRoles.js";
 import { evaluateIdentityAge, explainIdentityRefusal, identityGateConfig, IDENTITY_REASONS } from "./identityAge.js";
+import { refreshManagedFile } from "./storage.js";
 import { recordRewardClaim, listRewardClaims, getRewardSummary, getRecentClaimStats, reassignClaims, getGameLeaderboard, getGamePopularity } from "./rewardHistory.js";
 import {
   CONTRIBUTION_CAUSES,
@@ -1077,10 +1078,21 @@ const WALLET_ONLY_BURST_MAX_EVENTS = Math.max(2, Number(process.env.WALLET_BURST
 const WALLET_ONLY_BURST_MAX_DISTINCT_WALLETS = Math.max(2, Number(process.env.WALLET_BURST_MAX_WALLETS) || 3);
 
 // One account per person: a wallet with no Discord account behind it must log
-// in before it can connect (2026-08-20). Set false to restore anonymous
-// wallet-only sign-in, which is what the hub did from launch until this date.
+// in before it can connect.
+//
+// DEFAULT FLIPPED TO OFF, 2026-08-20, SAME DAY IT SHIPPED. Enabled by default,
+// this refused real people all day with no reachable way to comply: there is no
+// "Sign in with Discord" control anywhere in the site's navigation, so the
+// remedy the refusal names cannot be found by the person reading it. The owner
+// reported it plainly — "I dont even SEE WHERE ONE CAN LOGIN AT" — and every
+// refusal in that state is a lost user.
+//
+// The rule is not withdrawn, it is sequenced behind its prerequisite. Turn it
+// back on with HUB_REQUIRE_LOGIN_BEFORE_CONNECT=true once a visible sign-in
+// path exists. Shipping a gate before the door it points at is the mistake
+// here, not the gate.
 const HUB_REQUIRE_LOGIN_BEFORE_CONNECT =
-  String(process.env.HUB_REQUIRE_LOGIN_BEFORE_CONNECT ?? "true").trim().toLowerCase() !== "false";
+  String(process.env.HUB_REQUIRE_LOGIN_BEFORE_CONNECT ?? "false").trim().toLowerCase() === "true";
 // Ban DURATION is no longer decided here. It comes from the escalation policy
 // in src/shared/ipDenylist.js (6 months first offence, permanent on the
 // second), so a second call site cannot hand a repeat offender 24 hours.
@@ -2845,11 +2857,29 @@ export async function startWeb() {
     }
   });
 
-  app.post("/api/hub/wallet-login", simpleRateLimit({ windowMs: 15_000, max: 20 }), (req, res) => {
+  app.post("/api/hub/wallet-login", simpleRateLimit({ windowMs: 15_000, max: 20 }), async (req, res) => {
     try {
       const wallet = String(req.body?.wallet || "").trim();
       const { signature, message } = req.body || {};
       verifyWalletAction({ wallet, action: "gaming-hub-login", payload: {}, signature, message });
+
+      // FRESH LINK DATA, NOT THE BOOT-TIME CACHE.
+      //
+      // readJson() serves a cache populated when this process started, and the
+      // Discord bot writes links from a DIFFERENT process. So a wallet linked
+      // after this web process booted reads as UNLINKED here — the exact
+      // failure hodlEligibility.js documents for the Tuesday payout, where a
+      // participant who verified on Monday was silently skipped.
+      //
+      // That was harmless while an unlinked wallet simply got an anonymous
+      // profile. The moment a gate refuses unlinked wallets, the same stale
+      // read locks a genuinely linked member out of their own account. Best
+      // effort: a refresh failure falls through to the cache rather than
+      // refusing everyone during a Mongo blip.
+      await refreshManagedFile('linked_wallets.json').catch((error) => {
+        console.warn('[wallet-login] link refresh failed, using cached data:', error?.message || error);
+      });
+
       const hit = findLinkedProfileByWallet(wallet);
       const discordUserId = hit?.discordUserId || walletProfileId(wallet);
       const profileCreated = !hit && !getProfilePrefsByUser(discordUserId);

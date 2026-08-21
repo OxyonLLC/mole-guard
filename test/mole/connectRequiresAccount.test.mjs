@@ -21,6 +21,12 @@ process.env.PUBLIC_HOST = '127.0.0.1';
 const PORT = 8815;
 process.env.PUBLIC_PORT = String(PORT);
 process.env.PORT = String(PORT);
+// EXPLICIT, because the default is now OFF. The gate shipped enabled on
+// 2026-08-20 and refused real people all day with no reachable way to comply —
+// there is no sign-in control in the site navigation, so the remedy the
+// refusal names cannot be found. The rule still works and is still tested; it
+// is simply opt-in until the door it points at exists.
+process.env.HUB_REQUIRE_LOGIN_BEFORE_CONNECT = 'true';
 
 import 'dotenv/config';
 import { test, describe, before, after } from 'node:test';
