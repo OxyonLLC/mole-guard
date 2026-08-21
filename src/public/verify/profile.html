@@ -9,6 +9,12 @@
   <link rel="icon" type="image/x-icon" href="/images/favicon.ico" />
   <link rel="stylesheet" href="/assets/nav.css" />
   <style>
+    /* The visibility opt-in. A real checkbox, not a styled div: it must be
+       keyboard-operable and announce its own state to a screen reader, because
+       it governs whether a person appears in public. */
+    .visToggle { display: flex; gap: 10px; align-items: flex-start; font-size: 13.5px; line-height: 1.55; cursor: pointer; }
+    .visToggle input { margin-top: 3px; width: 17px; height: 17px; flex: 0 0 auto; cursor: pointer; }
+    .visToggle input:focus-visible { outline: 2px solid #d6a866; outline-offset: 2px; }
     :root{
       --bg:#130b08; --bg2:#24150d; --panel:rgba(255,255,255,.05); --line:rgba(255,255,255,.12);
       --text:#f6efe8; --muted:rgba(246,239,232,.85); --brand:#d6a866; --brand2:#7d5837;
@@ -392,6 +398,9 @@
           <strong>Discord or X — either one is enough.</strong>
         </p>
         <div id="syncStatus" class="heroNotice" style="margin:0 0 12px;">Checking…</div>
+        <!-- Opt-in visibility. Empty until the API answers, so it never flashes
+             a wrong state — and never renders "on" before we know. -->
+        <div id="publicIdentityRow" style="margin:0 0 14px;"></div>
         <div id="syncProviders" class="ctaRow" style="justify-content:flex-start;gap:10px;"></div>
         <p class="muted" style="font-size:12.5px;margin-top:10px;">
           One Discord or X account can be synced to <strong>one</strong> WinLEW account only.

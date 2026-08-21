@@ -174,6 +174,20 @@
       </div>
       <p class="fine" id="lastDist"></p>
 
+      <!-- WHO GOT PAID (2026-08-21). Receipts, not a rich list: this page
+           argues that participation matters more than wallet size, so it shows
+           payments and their transactions rather than ranking anyone by
+           balance. Hidden entirely until there is something to show. -->
+      <h2>Who got paid</h2>
+      <p class="fine">Every row is a completed payment with the transaction behind it. Names appear only where a participant chose to be shown &mdash; everyone else took part and was paid just the same.</p>
+      <div id="payoutsEmpty" class="fine">No payouts recorded yet.</div>
+      <div class="tblWrap hidden" id="payoutsWrap">
+        <table>
+          <thead><tr><th>Week</th><th>Participant</th><th>Amount</th><th>Proof</th></tr></thead>
+          <tbody id="payoutRows"></tbody>
+        </table>
+      </div>
+
       <h2>Decided every three months</h2>
       <p>
         Each epoch runs about three months, and its terms — the weekly allocation, the minimum holding, the
@@ -291,6 +305,46 @@
           }
         })
         .catch(function () { /* the page is readable without live figures */ });
+
+      // ── Who got paid ─────────────────────────────────────────────────────
+      // A second, independent fetch on purpose: if payouts fail to load, the
+      // rest of the page is unaffected, and vice versa. Escaped on the way in
+      // because display names are user-supplied text.
+      function esc(v) {
+        return String(v == null ? '' : v)
+          .replace(/&/g, '&amp;').replace(/</g, '&lt;')
+          .replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+      }
+
+      // Same `base + '?path='` shape the status fetch above uses — on
+      // winlew.co only /verify/api-proxy.php reaches the backend, so a bare
+      // /api/... would 404 in production.
+      fetch(base + '?path=/api/hodl/payouts&limit=25')
+        .then(function (r) { return r.ok ? r.json() : null; })
+        .then(function (d) {
+          if (!d || !d.ok || !d.payouts || !d.payouts.length) return;
+          document.getElementById('payoutsEmpty').classList.add('hidden');
+          document.getElementById('payoutsWrap').classList.remove('hidden');
+          document.getElementById('payoutRows').innerHTML = d.payouts.map(function (p) {
+            // A name links to its profile only when the server offered one —
+            // the client never decides who is visible.
+            var who = p.profileUrl && !p.masked
+              ? '<a href="' + esc(p.profileUrl) + '">' + esc(p.name) + '</a>'
+              : esc(p.name);
+            var links = (p.identities || []).map(function (i) {
+              return i.url
+                ? ' <a href="' + esc(i.url) + '" target="_blank" rel="noreferrer noopener">@' + esc(i.handle) + '</a>'
+                : ' <span class="fine">@' + esc(i.handle) + '</span>';
+            }).join('');
+            var proof = (p.signatures || []).length
+              ? '<a href="https://solscan.io/tx/' + esc(p.signatures[0]) + '" target="_blank" rel="noreferrer noopener">Solscan &#8599;</a>'
+              : '<span class="fine">&mdash;</span>';
+            return '<tr><td>' + esc(p.weekIndex) + '</td><td>' + who + links +
+                   ' <span class="fine">' + esc(p.walletShort) + '</span></td><td>' +
+                   fmt(p.amount) + ' LEW</td><td>' + proof + '</td></tr>';
+          }).join('');
+        })
+        .catch(function () { /* payouts are additive; the page stands without them */ });
     })();
   </script>
   <script defer src="/assets/nav.js"></script>

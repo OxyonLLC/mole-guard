@@ -62,6 +62,20 @@ export function identityKey(provider, providerUserId) {
  *  before this store is ever consulted, so an outage cannot lock out an existing
  *  participant. A wallet-rooted account simply stays unpayable until the store
  *  is readable again — held, not withheld, so it clears by itself. */
+/** The account id from a stored value. Entries written before handles existed
+ *  are a bare string; newer ones are { account, handle }. Both stay valid, so
+ *  no migration step can fail halfway and strand somebody's identity. */
+function ownerOf(value) {
+  if (typeof value === "string") return value || null;
+  if (value && typeof value === "object" && typeof value.account === "string") return value.account || null;
+  return null;
+}
+
+function handleOf(value) {
+  if (value && typeof value === "object" && typeof value.handle === "string") return value.handle || null;
+  return null;
+}
+
 function db() {
   try {
     const raw = readJson(FILE, {});
@@ -74,9 +88,7 @@ function db() {
 
 /** Which account owns this social identity, or null. */
 export function accountForIdentity(provider, providerUserId) {
-  const key = identityKey(provider, providerUserId);
-  const value = db()[key];
-  return typeof value === "string" && value ? value : null;
+  return ownerOf(db()[identityKey(provider, providerUserId)]);
 }
 
 /** Every identity synced to an account, newest field order irrelevant. */
@@ -84,10 +96,10 @@ export function listSyncedIdentities(accountId) {
   const id = String(accountId || "").trim();
   if (!id) return [];
   return Object.entries(db())
-    .filter(([, owner]) => owner === id)
-    .map(([key]) => {
+    .filter(([, value]) => ownerOf(value) === id)
+    .map(([key, value]) => {
       const [provider, ...rest] = key.split(":");
-      return { provider, providerUserId: rest.join(":"), key };
+      return { provider, providerUserId: rest.join(":"), key, handle: handleOf(value) };
     });
 }
 
@@ -121,22 +133,35 @@ export function canBePaid(accountId) {
  * or an OAuth callback that arrives twice, does not get an error for doing
  * nothing wrong.
  */
-export function syncIdentity({ accountId, provider, providerUserId }) {
+export function syncIdentity({ accountId, provider, providerUserId, handle = null }) {
   const account = String(accountId || "").trim();
   if (!account) throw new Error("account_id_required");
   const key = identityKey(provider, providerUserId);
 
   const all = db();
-  const current = all[key];
+  const current = ownerOf(all[key]);
   if (current && current !== account) {
     const error = new Error("identity_already_synced");
     error.code = "identity_already_synced";
     error.linkedTo = current;
     throw error;
   }
-  if (current === account) return { ok: true, key, accountId: account, changed: false };
+  const cleanHandle = String(handle || "").trim().replace(/^@/, "").slice(0, 40) || null;
+  if (current === account) {
+    // Already ours. Refresh the stored handle if the provider now reports a
+    // different one — people rename themselves — but report no change, so a
+    // double click or a repeated OAuth callback is not an error.
+    if (cleanHandle && handleOf(all[key]) !== cleanHandle) {
+      all[key] = { account, handle: cleanHandle };
+      writeJson(FILE, all);
+    }
+    return { ok: true, key, accountId: account, changed: false };
+  }
 
-  all[key] = account;
+  // STORING A HANDLE IS NOT PUBLISHING ONE. It is kept so a display surface has
+  // something to render IF the person opts in; publicIdentityFor() in web.js is
+  // the only thing that decides whether it is ever shown.
+  all[key] = cleanHandle ? { account, handle: cleanHandle } : account;
   writeJson(FILE, all);
   return { ok: true, key, accountId: account, changed: true };
 }
@@ -154,7 +179,7 @@ export function unsyncIdentity({ accountId, provider, providerUserId }) {
   const account = String(accountId || "").trim();
   const key = identityKey(provider, providerUserId);
   const all = db();
-  if (all[key] !== account) {
+  if (ownerOf(all[key]) !== account) {
     const error = new Error("identity_not_synced_to_account");
     error.code = "identity_not_synced_to_account";
     throw error;

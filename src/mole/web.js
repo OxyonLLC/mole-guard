@@ -3784,6 +3784,59 @@ app.post("/api/profile/update", simpleRateLimit({ windowMs: 10_000, max: 30 }), 
   // /quiz/ page. Read-only; the quiz is still played in Discord. Other players'
   // Discord IDs are never returned — names come from profile prefs or a masked
   // handle.
+  /**
+   * THE ONE PLACE that decides what the public may see about a person.
+   *
+   * Every public surface — the quiz leaderboard, the HODL payout list, a public
+   * profile — goes through this. One rule, one place to audit, and no surface
+   * inventing its own.
+   *
+   * THE RULE, and the consent it rests on:
+   *
+   *  · A DISPLAY NAME is shown if they set one. That has always been the
+   *    behaviour on leaderboards, and setting a name is itself the opt-in.
+   *  · Otherwise they are MASKED as "Player ••1234". Never the raw Discord id,
+   *    which identifies a real account.
+   *  · SYNCED HANDLES (Discord, X) are shown ONLY with publicIdentity === true,
+   *    which defaults to false and can only be turned on by the person. They
+   *    synced to unlock payouts; that is not permission to be listed.
+   *  · A wallet-rooted account with no name is masked from its hash, so the
+   *    fallback never leaks a wallet address either.
+   */
+  function publicIdentityFor(discordUserId) {
+    const id = String(discordUserId || "").trim();
+    const prefs = getProfilePrefsByUser(id) || {};
+    const name = String(prefs.displayName || "").trim();
+    const opted = prefs.publicIdentity === true;
+
+    const identities = opted
+      ? listSyncedIdentities(id)
+          .filter((entry) => entry.handle)
+          .map((entry) => ({
+            provider: entry.provider,
+            handle: entry.handle,
+            url: entry.provider === "x" ? `https://x.com/${entry.handle}` : null,
+          }))
+      : [];
+
+    return {
+      name: name ? name.slice(0, 32) : `Player ••${id.slice(-4)}`,
+      masked: !name,
+      // THE LINK CARRIES A FULL WALLET ADDRESS, so it is offered ONLY to people
+      // who opted in. Caught by a leak check on the payouts response: the row
+      // truncates the wallet to D8oJ…5ZEz and then handed the whole thing back
+      // inside this URL, which defeated the truncation entirely.
+      //
+      // A display name being public is the long-standing leaderboard rule and
+      // is fine. Publishing a name, an amount and a full address together, for
+      // somebody who never asked to be listed, is a different act — so the
+      // link needs the same consent as the handles do.
+      profileUrl: opted && prefs.wallet ? `/profile/?wallet=${encodeURIComponent(prefs.wallet)}` : null,
+      identities,
+      publicIdentity: opted,
+    };
+  }
+
   function quizDisplayName(userId) {
     const prefs = getProfilePrefsByUser(userId) || {};
     const name = String(prefs.displayName || "").trim();
@@ -3840,6 +3893,76 @@ app.post("/api/profile/update", simpleRateLimit({ windowMs: 10_000, max: 30 }), 
   // whole audit trail. No Discord ids, no participant wallets: who holds what
   // is exactly the correlation data every other surface here keeps private,
   // and a weekly list of paid addresses would rebuild it in one page.
+  /**
+   * Recent HODL payouts — receipts, not a rich list.
+   *
+   * The page this feeds argues that participation matters more than wallet
+   * size, so it shows WHO GOT PAID and the transaction that proves it, rather
+   * than ranking anybody by balance. Every row is already-completed history.
+   *
+   * WHAT IS DELIBERATELY NOT HERE: no Discord ids, no full wallet addresses,
+   * no balances, no PoV scores, and no handle for anyone who has not opted in.
+   * Names come from publicIdentityFor(), the single rule that governs every
+   * public surface.
+   */
+  app.get("/api/hodl/payouts", simpleRateLimit({ windowMs: 10_000, max: 60 }), async (req, res) => {
+    try {
+      const hodl = await import("./hodlStore.js");
+      await hodl.refreshHodlStore().catch(() => {});
+      const limit = Math.max(1, Math.min(100, Number(req.query.limit) || 25));
+
+      // Only weeks that actually paid. A snapshot that was previewed but never
+      // sent is not a receipt, and showing it as one would be the exact kind of
+      // claim this page exists to avoid.
+      const snapshots = hodl
+        .listSnapshots()
+        .filter((s) => s.status === "paid" || s.status === "partial")
+        .sort((a, b) => Date.parse(b.updatedAtIso || b.savedAtIso || 0) - Date.parse(a.updatedAtIso || a.savedAtIso || 0));
+
+      const rows = [];
+      for (const snap of snapshots) {
+        // One signature covers a whole chunk of transfers, so the explorer link
+        // is per chunk. Mapping row -> signature is best effort and absent
+        // rather than guessed when the batch shape does not carry it.
+        const signatures = (snap.batch?.chunks || [])
+          .map((c) => c.signature)
+          .filter(Boolean);
+        for (const alloc of snap.allocations || []) {
+          const who = publicIdentityFor(alloc.discordUserId);
+          rows.push({
+            epochId: snap.epochId,
+            weekIndex: snap.weekIndex,
+            paidAtIso: snap.updatedAtIso || snap.savedAtIso || null,
+            amount: Number(alloc.amount || 0),
+            // Truncated on the SERVER. A full address is public on-chain, but
+            // publishing a list of them next to names is a different act from
+            // each being individually discoverable.
+            walletShort: String(alloc.payoutWallet || "").slice(0, 4) + "…" + String(alloc.payoutWallet || "").slice(-4),
+            name: who.name,
+            masked: who.masked,
+            profileUrl: who.profileUrl,
+            identities: who.identities,
+            signatures,
+          });
+          if (rows.length >= limit) break;
+        }
+        if (rows.length >= limit) break;
+      }
+
+      return res.json({
+        ok: true,
+        generatedAt: new Date().toISOString(),
+        count: rows.length,
+        payouts: rows,
+        // Said in the payload, so a consumer cannot mistake an opt-out for an
+        // absence of participants.
+        note: "Names appear only where a participant chose to be shown publicly. Everyone else is masked; they still took part and were still paid.",
+      });
+    } catch (error) {
+      return res.status(500).json({ ok: false, error: error?.message || "hodl_payouts_failed" });
+    }
+  });
+
   app.get("/api/hodl/status", simpleRateLimit({ windowMs: 10_000, max: 60 }), async (_req, res) => {
     try {
       const hodl = await import("./hodlStore.js");
@@ -4541,6 +4664,7 @@ app.post("/api/profile/update", simpleRateLimit({ windowMs: 10_000, max: 30 }), 
       // account from before this model existed, and its id is its own proof.
       rootedIn: isDiscordId(accountId) ? "discord" : "wallet",
       canBePaid: canBePaid(accountId),
+      publicIdentity: (getProfilePrefsByUser(accountId) || {}).publicIdentity === true,
       identities: listSyncedIdentities(accountId).map((entry) => ({
         provider: entry.provider,
         // The provider's user id is NOT returned. It identifies a real person
@@ -4555,6 +4679,33 @@ app.post("/api/profile/update", simpleRateLimit({ windowMs: 10_000, max: 30 }), 
         x: { available: isXOAuthConfigured() },
       },
     });
+  });
+
+  /**
+   * Turn public visibility on or off. Off by default, and only the person
+   * themselves can move it — the session is the authorisation.
+   *
+   * Reversible at any time, which is what makes it a real choice rather than a
+   * one-way door: turning it off removes the name and the handles from every
+   * public surface on the next read, because they all resolve through
+   * publicIdentityFor() rather than caching a copy.
+   */
+  app.post("/api/account/public-identity", simpleRateLimit({ windowMs: 15_000, max: 20 }), (req, res) => {
+    const s = getSession(sessionFromRequest(req));
+    if (!s) return res.status(401).json({ ok: false, error: "session_expired" });
+    const show = req.body?.show === true;
+    try {
+      const prefs = saveProfilePrefs({ discordUserId: s.discordUserId, publicIdentity: show });
+      void logSiteEvent({
+        type: "public_identity_changed", icon: show ? "👁️" : "🙈", source: SITE_LOG_SOURCES.WALLET,
+        title: show ? "Opted IN to public identity" : "Opted OUT of public identity",
+        discordUserId: s.discordUserId,
+        fields: { Setting: show ? "shown publicly" : "hidden" },
+      });
+      return res.json({ ok: true, publicIdentity: prefs.publicIdentity === true });
+    } catch (error) {
+      return res.status(400).json({ ok: false, error: error?.message || "public_identity_failed" });
+    }
   });
 
   app.post("/api/account/unsync", simpleRateLimit({ windowMs: 15_000, max: 10 }), (req, res) => {

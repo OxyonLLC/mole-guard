@@ -50,7 +50,7 @@ export function getProfilePrefsByWallet(wallet) {
   return null;
 }
 
-export function saveProfilePrefs({ discordUserId, wallet, displayName, bio, avatarUrl }) {
+export function saveProfilePrefs({ discordUserId, wallet, displayName, bio, avatarUrl, publicIdentity }) {
   const id = String(discordUserId || "").trim();
   if (!id) throw new Error("missing_discord_user");
   const db = readDb();
@@ -61,6 +61,14 @@ export function saveProfilePrefs({ discordUserId, wallet, displayName, bio, avat
     discordUserId: id,
     wallet: String(wallet || prev.wallet || "").trim() || null,
   };
+  // PUBLIC IDENTITY IS OPT-IN AND DEFAULTS TO OFF (2026-08-21).
+  //
+  // People synced Discord or X to unlock payouts. That is not consent to
+  // appear on a public page, and reusing it as if it were would quietly change
+  // the deal they agreed to. Undefined means "leave whatever they chose
+  // before" — only an explicit true or false moves it, so an unrelated profile
+  // save can never switch someone's visibility on by omission.
+  if (publicIdentity !== undefined) next.publicIdentity = publicIdentity === true;
   db[id] = next;
   writeDb(db);
   return next;

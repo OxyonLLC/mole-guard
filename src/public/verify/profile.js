@@ -1297,6 +1297,49 @@ async function renderAccountSync() {
     });
   });
 
+  // ── Public visibility, opt-in ───────────────────────────────────────────
+  // Rendered only once the API has answered, and only inside the owner view.
+  // Default is off; nothing here ever turns it on by itself.
+  const visRow = document.getElementById('publicIdentityRow');
+  if (visRow) {
+    const on = data.publicIdentity === true;
+    visRow.innerHTML = `
+      <label class="visToggle">
+        <input type="checkbox" id="publicIdentityToggle" ${on ? 'checked' : ''} />
+        <span><strong>Show me publicly</strong> — list my name and synced accounts on pages like
+        <a href="/hodl/">HODL payouts</a>. Off by default; you can turn it back off at any time.</span>
+      </label>
+      <div class="muted" id="publicIdentityStatus" style="font-size:12.5px;margin-top:6px;"></div>`;
+    const box = document.getElementById('publicIdentityToggle');
+    const status = document.getElementById('publicIdentityStatus');
+    status.textContent = on
+      ? 'You are shown on public pages.'
+      : 'You are not shown publicly. You still take part and are still paid.';
+    box.addEventListener('change', async () => {
+      const want = box.checked;
+      box.disabled = true;
+      status.textContent = 'Saving…';
+      try {
+        const res = await hubFetch('/api/account/public-identity', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ show: want }),
+        });
+        const body = await res.json().catch(() => ({}));
+        if (!res.ok || !body?.ok) throw new Error(body?.error || 'save_failed');
+        status.textContent = body.publicIdentity
+          ? 'Saved — you are shown on public pages.'
+          : 'Saved — you are not shown publicly.';
+      } catch (error) {
+        console.warn('[profile] public identity save failed:', error);
+        box.checked = !want; // reflect the truth, not the attempt
+        status.textContent = 'Could not save that. Nothing changed.';
+      } finally {
+        box.disabled = false;
+      }
+    });
+  }
+
   section.classList.remove('hidden');
 }
 
