@@ -10,6 +10,19 @@ const MANAGED_JSON = {
     collection: () => String(process.env.MOLE_LINKED_WALLETS_COLLECTION || 'mole_linked_wallets').trim(),
     fallback: () => ({}),
   },
+  // Synced social identities -> the account they belong to. A bare map, like
+  // every managed file here:
+  //
+  //   { "discord:1220049423548026952": "wallet:94943b30…", "x:1699…": "wallet:94943b30…" }
+  //
+  // The SHAPE is the uniqueness rule. One provider identity is one key, and a
+  // key holds one account, so a Discord or X account cannot belong to two
+  // WinLEW accounts by construction rather than by a check somebody might
+  // forget to run. See src/mole/syncedIdentities.js.
+  'synced_identities.json': {
+    collection: () => String(process.env.MOLE_SYNCED_IDENTITIES_COLLECTION || 'mole_synced_identities').trim(),
+    fallback: () => ({}),
+  },
   // HODL Rewards (v4). Both are bare maps on purpose — every managed file here
   // uses that shape, and isMeaningful() counts top-level keys, so a wrapper like
   // { version, epochs: {} } would look like content while holding none. That is

@@ -39,11 +39,16 @@
 
 import { isDirectlyBanned, listBans } from "../faucet/walletBans.js";
 import { isUserBanned, listUserBans } from "../faucet/userBans.js";
+import { canBePaid } from "../mole/syncedIdentities.js";
 
 export const PAYOUT_BLOCK_REASONS = Object.freeze({
   WALLET_BANNED: "wallet_banned",
   ACCOUNT_BANNED: "account_banned",
   BLOCKLIST_UNAVAILABLE: "blocklist_unavailable",
+  // A wallet-rooted account with no social identity synced to it. NOT a ban and
+  // must never be treated as one: it is a step the person has not taken yet,
+  // and it resolves the moment they take it. See NEEDS_IDENTITY_SYNC below.
+  NEEDS_IDENTITY_SYNC: "needs_identity_sync",
 });
 
 /**
@@ -92,6 +97,37 @@ export function checkAgainstBlocklist({ wallet, discordUserId } = {}, blocklist)
 }
 
 /**
+ * Ban check AND identity check, in the order a human needs them reported.
+ *
+ * Kept SEPARATE from checkAgainstBlocklist() rather than folded into it. That
+ * function is named for the blocklist and its callers ask it exactly one
+ * question — "is this pair banned?" — and quietly widening it to also mean "…
+ * and fully set up" broke a test that was right to break: a clean pair IS clean
+ * as far as the blocklist is concerned.
+ *
+ * Bans are tested first on purpose. A banned wallet that also has no identity
+ * synced must be reported as BANNED, because the two demand opposite responses:
+ * one is a person to refuse, the other is a person to help finish signing up.
+ *
+ * THE IDENTITY RULE. The wallet is the account and connecting is free; being
+ * PAID is what needs a person behind it. A wallet costs nothing to generate so
+ * it can never be evidence of one; a Discord or X account not already attached
+ * to another WinLEW account can be. Accounts keyed by a Discord snowflake pass
+ * with no record — the id is itself the proof, and every account predating this
+ * rule is keyed that way.
+ *
+ * NEEDS_IDENTITY_SYNC IS NOT A BAN. Callers must hold and retry, never withhold
+ * permanently: it is a step not yet taken, and it clears the moment they sync.
+ */
+export function checkPayoutEligibility({ wallet, discordUserId } = {}, blocklist) {
+  const banned = checkAgainstBlocklist({ wallet, discordUserId }, blocklist);
+  if (banned) return banned;
+  const u = String(discordUserId || "").trim();
+  if (u && !canBePaid(u)) return PAYOUT_BLOCK_REASONS.NEEDS_IDENTITY_SYNC;
+  return null;
+}
+
+/**
  * One-off check that reads the stores directly. For single payments where the
  * per-call cost does not matter; batches should use loadPayoutBlocklist() once
  * and then checkAgainstBlocklist() per row.
@@ -102,6 +138,10 @@ export function checkPayoutAllowed({ wallet, discordUserId } = {}) {
     if (u && isUserBanned(u)) return { allowed: false, reason: PAYOUT_BLOCK_REASONS.ACCOUNT_BANNED };
     const w = String(wallet || "").trim();
     if (w && isDirectlyBanned(w)) return { allowed: false, reason: PAYOUT_BLOCK_REASONS.WALLET_BANNED };
+    // Same identity requirement as the batch path — one rule, both doors.
+    if (u && !canBePaid(u)) return { allowed: false, reason: PAYOUT_BLOCK_REASONS.NEEDS_IDENTITY_SYNC };
+    // (checkPayoutAllowed is the single-payment entry point and is expected to
+    //  answer the whole question, unlike checkAgainstBlocklist above.)
     return { allowed: true, reason: null };
   } catch (error) {
     // Same fail-closed reasoning as above: an unreadable list must not read as
@@ -117,6 +157,8 @@ export function describePayoutBlock(reason) {
       return "payout wallet is on the faucet ban list";
     case PAYOUT_BLOCK_REASONS.ACCOUNT_BANNED:
       return "Discord account is banned";
+    case PAYOUT_BLOCK_REASONS.NEEDS_IDENTITY_SYNC:
+      return "account has no Discord or X identity synced — nothing is wrong, they just have not synced yet";
     case PAYOUT_BLOCK_REASONS.BLOCKLIST_UNAVAILABLE:
       return "the ban list could not be read — funds held rather than released unchecked";
     default:

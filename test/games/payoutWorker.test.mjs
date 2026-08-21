@@ -210,5 +210,7 @@ describe('rewardHistory: withheld is not paid', () => {
     assert.match(guard, /ACCOUNT_BANNED/);
     assert.ok(!/BLOCKLIST_UNAVAILABLE/.test(guard),
       'an unreadable blocklist must keep holding and retry, never withhold');
+    assert.ok(!/NEEDS_IDENTITY_SYNC/.test(guard),
+      'not syncing yet is a step not taken, not a ban — it must keep holding so it clears the moment they sync');
   });
 });

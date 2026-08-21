@@ -5,12 +5,23 @@
 // still paid its winnings by a nightly worker that signs real transactions.
 // The tests that matter most here are the fail-closed ones — an unreadable ban
 // list must never behave like an empty one.
+// The identity check reads a managed store, which resolves DATA_DIR through
+// config.js's zod-validated getConfig(). This file never goes through
+// src/index.js, so the keys that loader guarantees are stubbed here.
+process.env.DISCORD_TOKEN ||= "test";
+process.env.DISCORD_CLIENT_ID ||= "test";
+process.env.DISCORD_CLIENT_SECRET ||= "test";
+process.env.DISCORD_REDIRECT_URI ||= "http://localhost/cb";
+process.env.WINLEW_MINT ||= "DnrcdQVH7fdbmm4EyD7LjT9mNNozF5HuWMeKcpvjpump";
+process.env.MONGO_ENABLED = "false";
+
 import test from "node:test";
 import assert from "node:assert/strict";
 import {
   PAYOUT_BLOCK_REASONS,
   checkAgainstBlocklist,
   describePayoutBlock,
+  checkPayoutEligibility,
 } from "../../src/services/payoutGate.js";
 import { buildPayoutPlan } from "../../src/games/payoutPlanner.js";
 
@@ -91,4 +102,47 @@ test("omitting isBlocked blocks EVERYONE rather than paying unchecked", () => {
   const plan = buildPayoutPlan([row("anyone", "r1", 5000)], () => WALLET, { minPayout: 100 });
   assert.equal(plan.userCount, 0);
   assert.equal(plan.held.length, 1);
+});
+
+// ── The identity requirement (2026-08-21) ─────────────────────────────────
+//
+// The wallet is the account, and connecting one is free. Being PAID is what
+// requires a person behind it: a wallet costs nothing to generate, so it can
+// never be evidence of one, while a Discord or X account not already attached
+// to another WinLEW account can be.
+//
+// checkPayoutEligibility() composes the ban check and the identity check.
+// checkAgainstBlocklist() stays exactly what its name says — folding the
+// identity rule into it broke "a clean pair is allowed", a test that was right
+// to break, because a clean pair IS clean as far as the blocklist goes.
+test("a ban outranks a missing identity — they need opposite responses", () => {
+  const r = checkPayoutEligibility({ wallet: WALLET, discordUserId: "u1" }, list({ wallets: [WALLET] }));
+  assert.equal(r, PAYOUT_BLOCK_REASONS.WALLET_BANNED,
+    'a banned wallet with no identity synced must read as BANNED, not as an unfinished signup');
+});
+
+test("an account keyed by a Discord snowflake passes with no synced record", () => {
+  // Every account predating this rule is keyed that way; the id is the proof.
+  // Requiring them to re-sync would have locked out every current participant.
+  assert.equal(checkPayoutEligibility({ wallet: WALLET, discordUserId: "1220049423548026952" }, list()), null);
+});
+
+test("a wallet-rooted account with nothing synced is held, not banned", () => {
+  const r = checkPayoutEligibility({ wallet: WALLET, discordUserId: "wallet:94943b30aef10c3ee81387feceda439e" }, list());
+  assert.equal(r, PAYOUT_BLOCK_REASONS.NEEDS_IDENTITY_SYNC);
+  assert.notEqual(r, PAYOUT_BLOCK_REASONS.WALLET_BANNED);
+  assert.notEqual(r, PAYOUT_BLOCK_REASONS.ACCOUNT_BANNED);
+});
+
+test("an unreadable blocklist still wins over the identity check", () => {
+  // Failing closed on the ban list must not be downgraded to a friendlier
+  // "just go and sync" message that invites someone to release the funds.
+  const r = checkPayoutEligibility({ wallet: WALLET, discordUserId: "wallet:abc" }, { ok: false });
+  assert.equal(r, PAYOUT_BLOCK_REASONS.BLOCKLIST_UNAVAILABLE);
+});
+
+test("the refusal explains itself as a step not taken, never as a ban", () => {
+  const text = describePayoutBlock(PAYOUT_BLOCK_REASONS.NEEDS_IDENTITY_SYNC);
+  assert.match(text, /synced/i);
+  assert.ok(!/ban/i.test(text), 'calling this a ban would send a legitimate newcomer to an appeal form');
 });

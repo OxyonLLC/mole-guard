@@ -36,7 +36,7 @@ import { getLinkedWalletRecord } from "../mole/walletLink.js";
 import { refreshManagedFile } from "../mole/storage.js";
 import { initMoleStorage } from "../mole/storage.js";
 import { buildPayoutPlan, chunkBundles } from "./payoutPlanner.js";
-import { loadPayoutBlocklist, checkAgainstBlocklist, describePayoutBlock, PAYOUT_BLOCK_REASONS } from "../services/payoutGate.js";
+import { loadPayoutBlocklist, checkPayoutEligibility, describePayoutBlock, PAYOUT_BLOCK_REASONS } from "../services/payoutGate.js";
 import solanaConfirmPkg from "../shared/solanaConfirm.cjs";
 
 const { confirmSignatureByPolling } = solanaConfirmPkg;
@@ -275,7 +275,7 @@ export async function runPayoutBatch() {
   const plan = buildPayoutPlan(rows, resolveWallet, {
     minPayout: config.minPayout,
     maxPayoutPerUser: config.maxPayoutPerUser,
-    isBlocked: (who) => checkAgainstBlocklist(who, blocklist),
+    isBlocked: (who) => checkPayoutEligibility(who, blocklist),
   });
 
   console.log(
