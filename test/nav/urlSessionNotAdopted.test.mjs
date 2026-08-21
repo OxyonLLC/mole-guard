@@ -69,3 +69,33 @@ describe("claiming a hand-off", () => {
       'it is worthless after one redemption and must not outlive the tab');
   });
 });
+
+// The bounce that binds Discord's own Linked Roles button. Both of these were
+// real dead ends in a first draft, caught by walking the deployed flow rather
+// than by reading it.
+describe("the linked-role bounce always goes somewhere", () => {
+  const fn = src.slice(src.indexOf("async function startBoundLinkedRole"), src.indexOf("/** 'discord' when this session"));
+
+  test("being signed in does not skip it — that is the main use case", () => {
+    assert.ok(!/getAuth\(\)\.session\) return/.test(fn),
+      'a wallet-only session clicking "Verify with Discord" IS signed in, and attaching Discord is the whole trip');
+  });
+
+  test("no crypto.subtle degrades to unbound rather than stranding the visitor", () => {
+    assert.match(fn, /if \(hash\) query\.set\('claimHash', hash\)/,
+      'the navigation must happen either way');
+    assert.ok(!/if \(!hash\) return/.test(fn));
+  });
+
+  test("it always carries the loop guard, bound or not", () => {
+    assert.match(fn, /new URLSearchParams\(\{ b: '1' \}\)/);
+  });
+
+  test("it replaces rather than pushes, so Back does not re-bounce", () => {
+    assert.match(fn, /window\.location\.replace\(/);
+  });
+
+  test("the app key is validated before it reaches a URL", () => {
+    assert.match(fn, /\/\^\[a-z0-9_-\]\{1,32\}\$\/i\.test\(appKey\)/);
+  });
+});

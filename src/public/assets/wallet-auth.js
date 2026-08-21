@@ -1423,15 +1423,27 @@
       next = params.get('next') || '';
     } catch { return; }
     if (!appKey || !/^[a-z0-9_-]{1,32}$/i.test(appKey)) return;
-    if (getAuth().session) return; // already signed in; nothing to start
 
-    const hash = await newOAuthClaim();
-    if (!hash) return; // no crypto.subtle — leave the old path to handle it
+    // NO "already signed in, skip" CHECK. An earlier draft had one and it was
+    // wrong in the most important case: a wallet-only session clicking "Verify
+    // with Discord" IS signed in, and attaching Discord is the entire point of
+    // the trip. Skipping would have left them parked on /verify/?connect=mole
+    // with nothing happening — a button that silently does nothing for exactly
+    // the people it exists for.
 
     // b=1 tells the server we have been round once already, so that if this
     // hash is lost in transit it proceeds instead of bouncing us back here.
-    const query = new URLSearchParams({ claimHash: hash, b: '1' });
+    const query = new URLSearchParams({ b: '1' });
     if (next && next.startsWith('/')) query.set('next', next);
+
+    const hash = await newOAuthClaim();
+    // No crypto.subtle (an http:// origin, an ancient browser) means no
+    // binding is possible. Go anyway, unbound: b=1 makes the server proceed
+    // rather than bounce back, and the session lands on /verify/ where a URL
+    // one is still read. Degraded, not dead — the alternative is a visitor
+    // stranded on a page that looks like it did nothing.
+    if (hash) query.set('claimHash', hash);
+
     // replace(), so the back button does not bounce them round again.
     window.location.replace(hubApiUrl(`/linked-role/${encodeURIComponent(appKey)}?${query.toString()}`));
   }
@@ -1460,10 +1472,33 @@
    *
    *  `next` is the path to come back to. The server validates it as
    *  same-origin before it is ever used and ignores anything else. */
+  /**
+   * Where to come back to after a round trip, WITHOUT the credentials that
+   * happen to be in the address bar.
+   *
+   * The canonical copy. nav.js had grown its own after a real URL came back
+   * reading `/home/?session=P5u9...&app=mole%2F&syncError=already_linked` — the
+   * session had been captured as the return path and printed straight back out.
+   * This one exports so there is a single list of what must never travel.
+   *
+   * Everything else in the query survives: a return path that silently drops
+   * the filter or tab someone was on is its own bug.
+   */
+  const NEVER_IN_A_RETURN_PATH = ['session', 'app', 'handoff', 'connect', 'synced', 'syncError'];
+
+  function returnPathHere() {
+    try {
+      const params = new URLSearchParams(window.location.search);
+      for (const key of NEVER_IN_A_RETURN_PATH) params.delete(key);
+      const rest = params.toString();
+      return window.location.pathname + (rest ? `?${rest}` : '');
+    } catch {
+      return window.location.pathname;
+    }
+  }
+
   function discordSignInUrl(next) {
-    const target = typeof next === 'string' && next.startsWith('/')
-      ? next
-      : (window.location.pathname + window.location.search);
+    const target = typeof next === 'string' && next.startsWith('/') ? next : returnPathHere();
     return hubApiUrl(`/linked-role/mole?next=${encodeURIComponent(target)}`);
   }
 
@@ -1484,6 +1519,7 @@
     walletProviderHelp,
     newOAuthClaim,
     claimPendingHandoff,
+    returnPathHere,
     describeWalletDetection,
     waitForWalletProviders,
     providerWalletAddress,

@@ -1463,30 +1463,14 @@
     return accountIdentitiesPromise;
   }
 
-  /**
-   * Where to come back to after an OAuth round trip — WITHOUT the credentials
-   * that happen to be in the address bar.
-   *
-   * `window.location.search` was being sent whole, so a page reached as
-   * `/home/?session=<token>&app=mole` fed that token into the return path. It
-   * was then stored in server-side state and printed back into the address bar
-   * on the way home, which is how a real one ended up reading
-   * `/home/?session=P5u9...&app=mole%2F&syncError=already_linked`. The session
-   * is a BEARER CREDENTIAL — the URL-scrub test says so in as many words — and
-   * it has no business being echoed through a round trip it plays no part in.
-   *
-   * Everything else in the query is kept: a return path that silently drops the
-   * filter or tab someone was on is its own bug.
-   */
+  /** Delegates to wallet-auth's returnPathHere(), which owns the list of
+   *  parameters that must never travel in a return path. The local fallback is
+   *  for a page that somehow loaded nav.js without it — it strips nothing,
+   *  because guessing a shorter list here is how the two would drift apart. */
   function currentPathForReturn() {
-    let search = '';
-    try {
-      const params = new URLSearchParams(window.location.search);
-      for (const key of ['session', 'app', 'synced', 'syncError']) params.delete(key);
-      const rest = params.toString();
-      search = rest ? `?${rest}` : '';
-    } catch { search = ''; }
-    return window.location.pathname + search;
+    const auth = window.WinLEWAuth;
+    if (typeof auth?.returnPathHere === 'function') return auth.returnPathHere();
+    return window.location.pathname;
   }
 
   /** What this deployment can offer, asked once per page. Never throws: a
