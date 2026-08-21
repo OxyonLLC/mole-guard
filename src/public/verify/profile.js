@@ -371,6 +371,36 @@ async function signUtf8Message(provider, message) {
   throw new Error("Wallet returned an unreadable signature.");
 }
 
+/**
+ * Synced-account chips under the profile name.
+ *
+ * The SERVER decides who is visible — it sends `identities: []` for anyone who
+ * has not opted in, so this renders nothing for them without needing to know
+ * the rule. That is the point of having one gate: the page cannot accidentally
+ * out somebody by getting a condition wrong, because it never sees the data.
+ */
+function renderProfileIdentities(payload = {}) {
+  const host = $("profileIdentities");
+  if (!host) return;
+  const list = Array.isArray(payload.identities) ? payload.identities : [];
+  if (!list.length) { host.innerHTML = ""; return; }
+
+  const LABEL = { discord: "Discord", x: "X" };
+  host.innerHTML = list
+    .map((entry) => {
+      const provider = String(entry.provider || "").toLowerCase();
+      const label = LABEL[provider] || provider;
+      const handle = `@${esc(entry.handle || "")}`;
+      const cls = `idChip ${esc(provider)}`;
+      // A Discord handle is not a URL you can visit, so it stays plain text.
+      // Only render a link where the server actually supplied one.
+      return entry.url
+        ? `<a class="${cls}" href="${esc(entry.url)}" target="_blank" rel="noreferrer noopener" title="${esc(label)}">${esc(label)} ${handle} ↗</a>`
+        : `<span class="${cls}" title="${esc(label)}">${esc(label)} ${handle}</span>`;
+    })
+    .join("");
+}
+
 function renderProfileMeta(profile = {}, holdings = {}, auth = getAuth()) {
   const host = $("profileMeta");
   if (!host) return;
@@ -1076,6 +1106,7 @@ function applyProfilePayload(payload) {
   if ($("topGame")) $("topGame").textContent = topGame;
 
   renderWallets(wallets);
+  renderProfileIdentities(payload);
   renderRoles(holdings, discord);
   renderFaucet(faucet);
   renderQuizCurrentCycle(quiz);

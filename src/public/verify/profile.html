@@ -9,6 +9,20 @@
   <link rel="icon" type="image/x-icon" href="/images/favicon.ico" />
   <link rel="stylesheet" href="/assets/nav.css" />
   <style>
+    /* Synced-account chips on a profile. Provider colours are decoration; each
+       chip carries the handle as text, so nothing depends on recognising a
+       shade of blurple. */
+    .idRow { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+    .idChip {
+      display: inline-flex; align-items: center; gap: 6px;
+      padding: 5px 11px; border-radius: 999px; font-size: 12.5px; font-weight: 800;
+      border: 1px solid rgba(255,255,255,.16); background: rgba(255,255,255,.05);
+      color: inherit; text-decoration: none;
+    }
+    .idChip:hover { filter: brightness(1.15); text-decoration: none; }
+    .idChip:focus-visible { outline: 2px solid #d6a866; outline-offset: 2px; }
+    .idChip.discord { border-color: rgba(120,132,255,.45); background: rgba(88,101,242,.18); color: #dfe3ff; }
+    .idChip.x { border-color: rgba(255,255,255,.28); background: rgba(255,255,255,.08); }
     /* The visibility opt-in. A real checkbox, not a styled div: it must be
        keyboard-operable and announce its own state to a screen reader, because
        it governs whether a person appears in public. */
@@ -257,6 +271,11 @@
           <div>
             <h1 id="displayName">Loading profile…</h1>
             <div id="profileMeta" class="metaRow"></div>
+            <!-- Synced accounts, shown ONLY for someone who opted in. Empty for
+                 everybody else, and empty is the correct, silent default —
+                 there is nothing to explain to a visitor about a person who
+                 chose not to be listed. -->
+            <div id="profileIdentities" class="idRow"></div>
           </div>
         </div>
         <div class="sub">This is your unified WinLEW home: verified wallet status, live holdings, Proof of Value, quiz stats, faucet progress, Gaming Hub rewards, and — when available — a linked GeoAgora presence for XL1-connected members.</div>

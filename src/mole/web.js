@@ -419,7 +419,7 @@ async function buildGeoAgoraSnapshotFast(wallets = {}) {
   }
 }
 
-function buildPublicProfilePayload(privatePayload = {}) {
+function buildPublicProfilePayload(privatePayload = {}, publicIdentity = null) {
   const profile = privatePayload?.profile || {};
   const holdings = privatePayload?.holdings || {};
   const discord = privatePayload?.discord || {};
@@ -432,6 +432,12 @@ function buildPublicProfilePayload(privatePayload = {}) {
   return {
     publicView: true,
     generatedAt: privatePayload.generatedAt || new Date().toISOString(),
+    // Synced accounts, and ONLY for someone who opted in. Passed in rather than
+    // resolved here: this function sits outside startWeb() and cannot see
+    // publicIdentityFor(), and duplicating the consent check would be a second
+    // copy of the one rule that must never disagree with itself.
+    identities: Array.isArray(publicIdentity?.identities) ? publicIdentity.identities : [],
+    publicIdentity: publicIdentity?.publicIdentity === true,
     profile: {
       displayName: profile.displayName || profile.username || "WinLEW Member",
       username: profile.username || null,
@@ -2090,6 +2096,42 @@ export async function startWeb() {
   app.use(morgan("dev"));
 
   /** Static: MUST be cwd-agnostic */
+  /**
+   * /profile/ and /profile.html -> the dashboard, WITH the query intact.
+   *
+   * WHY THIS IS SERVER-SIDE, established by evidence rather than reasoning.
+   * Both paths are static redirect stubs whose inline script builds
+   * `/verify/profile.html + location.search` — which is correct, and which has
+   * never run. This site sends `script-src 'self'`, so the browser refuses the
+   * inline script outright:
+   *
+   *   "Executing inline script violates the following Content Security Policy
+   *    directive 'script-src 'self''."
+   *
+   * The `<meta http-equiv="refresh">` beneath it is what has actually been
+   * performing every redirect, and a meta refresh carries a fixed URL — it
+   * cannot forward a query string. So `/profile/?wallet=…` has always arrived
+   * at the dashboard with nothing to look up.
+   *
+   * Found while testing the public-profile links from /hodl/: the browser
+   * navigated ~1s after load (the meta delay), not instantly (the script), and
+   * the console carried the CSP refusal. Two earlier attempts at this — moving
+   * the script above the meta, then delaying the meta — were made on a wrong
+   * theory and reverted; neither could have worked, because the script was
+   * never running at all.
+   *
+   * Registered BEFORE express.static so it wins over the stub file, and it
+   * keeps the whole query rather than an allowlist: these are redirects to our
+   * own dashboard, and dropping unknown params is how the bug started.
+   */
+  for (const stub of ["/profile", "/profile/", "/profile.html"]) {
+    app.get(stub, (req, res) => {
+      const qs = new URLSearchParams(req.query).toString();
+      res.setHeader("Cache-Control", "no-store");
+      return res.redirect(302, `/verify/profile.html${qs ? `?${qs}` : ""}`);
+    });
+  }
+
   app.use(
     express.static(PUBLIC_DIR, {
       // link.js changes a lot during dev
@@ -3445,7 +3487,7 @@ try {
 
       const session = getSession(sessionFromRequest(req));
       const isOwner = !!session && session.discordUserId === hit.discordUserId;
-      return res.json(isOwner ? payload : buildPublicProfilePayload(payload));
+      return res.json(isOwner ? payload : buildPublicProfilePayload(payload, publicIdentityFor(hit.discordUserId)));
     } catch (error) {
       return res.status(500).json({ error: error?.message || "profile_failed" });
     }
@@ -3459,7 +3501,9 @@ try {
       const hit = findLinkedProfileByWallet(wallet);
       if (!hit?.discordUserId) return res.status(404).json({ error: "profile_not_found" });
       const payload = await buildProfilePayload(appKey, hit.discordUserId);
-      return res.json(buildPublicProfilePayload(payload));
+      // Same consent check as /by-wallet. Both public routes must agree, or the
+      // stricter one is decoration.
+      return res.json(buildPublicProfilePayload(payload, publicIdentityFor(hit.discordUserId)));
     } catch (error) {
       return res.status(500).json({ error: error?.message || "profile_failed" });
     }
