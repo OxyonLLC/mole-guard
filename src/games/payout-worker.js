@@ -31,12 +31,12 @@ import {
   createTransferInstruction,
 } from "@solana/spl-token";
 
-import { listUnpaidClaims, markClaimsPaid } from "../mole/rewardHistory.js";
+import { listUnpaidClaims, markClaimsPaid, markClaimsWithheld } from "../mole/rewardHistory.js";
 import { getLinkedWalletRecord } from "../mole/walletLink.js";
 import { refreshManagedFile } from "../mole/storage.js";
 import { initMoleStorage } from "../mole/storage.js";
 import { buildPayoutPlan, chunkBundles } from "./payoutPlanner.js";
-import { loadPayoutBlocklist, checkAgainstBlocklist, describePayoutBlock } from "../services/payoutGate.js";
+import { loadPayoutBlocklist, checkAgainstBlocklist, describePayoutBlock, PAYOUT_BLOCK_REASONS } from "../services/payoutGate.js";
 import solanaConfirmPkg from "../shared/solanaConfirm.cjs";
 
 const { confirmSignatureByPolling } = solanaConfirmPkg;
@@ -220,9 +220,10 @@ function writeLedger(record) {
  * was correct; only the Discord post was wrong — which is the copy anyone
  * actually reads.
  */
-export function buildHeldAlert(batchId, held = []) {
+export function buildHeldAlert(batchId, held = [], withheld = []) {
   const blocked = held.filter((h) => h.reason !== "over_max");
   const capped = held.filter((h) => h.reason === "over_max");
+  const withheldIds = new Set(withheld.map((w) => w.discordUserId));
   return (
     `⛔ **Game payouts — ${held.length} payout(s) HELD for review** \`${batchId}\`\n` +
     held
@@ -230,11 +231,15 @@ export function buildHeldAlert(batchId, held = []) {
         const why = h.reason === "over_max"
           ? `over the ${h.maxPayoutPerUser}/user cap`
           : `**BLOCKED** — ${describePayoutBlock(h.reason)}`;
-        return `• \`${h.discordUserId}\` — **${h.amount} WinLEW** (${h.claimCount} claims), ${why}`;
+        const done = withheldIds.has(h.discordUserId) ? " · **withheld permanently**" : "";
+        return `• \`${h.discordUserId}\` — **${h.amount} WinLEW** (${h.claimCount} claims), ${why}${done}`;
       })
       .join("\n") +
     `\nThese rows were left UNPAID.` +
-    (blocked.length
+    (withheld.length
+      ? `\n🚫 **${withheld.length} confirmed ban(s) withheld permanently** — those claims are out of the payout queue and will NOT be reported again. Nothing was paid and nothing was deleted; the rows are marked withheld, not paid. If a ban is lifted on appeal, releaseWithheldClaims() puts them back.`
+      : "") +
+    (blocked.length && !withheld.length
       ? `\n🚫 **${blocked.length} of these are BLOCKED, not merely over a cap. Do NOT pay them manually and do NOT raise the cap to release them** — the cap is not what is holding them. Investigate first; \`!faucetcluster <wallet>\` shows the funding cluster.`
       : "") +
     (capped.length
@@ -293,8 +298,37 @@ export async function runPayoutBatch() {
       : describePayoutBlock(h.reason);
     console.warn(`[game-payout]   ⛔ HELD ${h.discordUserId} ${h.amount} WinLEW (${h.claimCount} claims) — ${why}`);
   }
+  // A CONFIRMED BAN IS TERMINAL. payoutPlanner holds a blocked row so a human
+  // sees it, which is right the first time and noise every night after — the
+  // row returns to the queue on every run. The owner watched the same banned
+  // wallet reappear nightly: "if he is on the ban list; dont pay him."
+  //
+  // So a real ban takes those claims out of the queue for good. They are marked
+  // `withheld`, NEVER `paid` — the money did not move, and saying it did would
+  // put a lie in the reward history the dashboard reads.
+  //
+  // `blocklist_unavailable` is deliberately excluded. That reason means the ban
+  // list could not be READ, and withholding on it would let one outage
+  // permanently void every participant's rewards. Those keep holding and retry
+  // tomorrow, which is the whole point of failing closed rather than failing
+  // permanently.
+  const terminalBlocks = plan.held.filter(
+    (h) => h.reason === PAYOUT_BLOCK_REASONS.WALLET_BANNED || h.reason === PAYOUT_BLOCK_REASONS.ACCOUNT_BANNED,
+  );
+  const withheld = [];
+  for (const h of terminalBlocks) {
+    if (config.dryRun) { withheld.push({ ...h, updated: 0, dryRun: true }); continue; }
+    try {
+      const res = await markClaimsWithheld(h.rowKeys || [], { reason: h.reason, batchId });
+      withheld.push({ ...h, updated: res.updated || 0 });
+      console.warn(`[game-payout]   🚫 WITHHELD ${h.discordUserId} ${h.amount} WinLEW (${res.updated || 0} rows) — ${h.reason}`);
+    } catch (error) {
+      console.error(`[game-payout] withhold failed for ${h.discordUserId}:`, error?.message || error);
+    }
+  }
+
   if (plan.held.length) {
-    await postLog(buildHeldAlert(batchId, plan.held));
+    await postLog(buildHeldAlert(batchId, plan.held, withheld));
   }
 
   if (config.dryRun || plan.userCount === 0) {

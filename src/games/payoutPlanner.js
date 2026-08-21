@@ -83,7 +83,10 @@ export function buildPayoutPlan(rows = [], resolveWallet = () => null, opts = {}
     // floor would otherwise be filed as "below_min" and never appear as a ban.
     const blockReason = isBlocked({ discordUserId: u.discordUserId, wallet });
     if (blockReason) {
-      held.push({ ...base, wallet, reason: blockReason });
+      // rowKeys travel with a blocked hold so the caller can act on the exact
+      // claims — a confirmed ban withholds them permanently rather than letting
+      // them requeue every night (see markClaimsWithheld in rewardHistory.js).
+      held.push({ ...base, wallet, reason: blockReason, rowKeys: u.rowKeys });
       continue;
     }
     if (amount < minPayout) {

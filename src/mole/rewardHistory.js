@@ -326,12 +326,15 @@ export async function listUnpaidClaims(limit = 5000) {
   if (db) {
     try {
       const coll = db.collection(collName());
-      return await coll.find({ paid: { $ne: true } }).limit(safeLimit).toArray();
+      // `withheld` rows are deliberately excluded alongside paid ones — see
+      // markClaimsWithheld() for why a banned wallet's balance must stop
+      // requeueing itself every night.
+      return await coll.find({ paid: { $ne: true }, withheld: { $ne: true } }).limit(safeLimit).toArray();
     } catch (e) {
       console.warn("[rewardHistory] mongo unpaid read failed, using file:", e?.message || e);
     }
   }
-  return readFileDb().filter((r) => r.paid !== true).slice(0, safeLimit);
+  return readFileDb().filter((r) => r.paid !== true && r.withheld !== true).slice(0, safeLimit);
 }
 
 // Move every claim row from one identity to another (guest -> Discord user on
@@ -360,6 +363,96 @@ export async function reassignClaims(fromId, toId) {
   }
   if (moved) writeFileDb(rows);
   return { ok: true, moved };
+}
+
+/**
+ * Take rows OUT of the payout queue without paying them.
+ *
+ * WHY THIS IS NOT `paid: true`. The money never moved. Marking a banned
+ * wallet's claims paid would put a lie in the ledger — the reward history is
+ * read by the dashboard and by Proof of Value, and "paid" there means tokens
+ * were sent. `withheld` says exactly what happened: owed, refused, and why.
+ *
+ * WHY IT EXISTS AT ALL. payoutPlanner HOLDS a blocked row rather than skipping
+ * it, so a human sees it — correct the first time, and noise every night after,
+ * because the row returns to the queue on every run. The owner watched the same
+ * banned wallet reappear nightly and said it plainly: "if he is on the ban
+ * list; dont pay him." Alert fatigue is how a real alert eventually gets
+ * ignored, so a decided case has to stop asking.
+ *
+ * ONLY EVER FOR A CONFIRMED BAN. The caller must not use this for
+ * `blocklist_unavailable` — that means the ban list could not be READ, and
+ * withholding on it would let one Mongo outage permanently void every
+ * participant's rewards. That case keeps holding and retries tomorrow.
+ *
+ * Reversible by design: releaseWithheldClaims() puts them straight back in the
+ * queue if a ban is lifted on appeal, and nothing is deleted.
+ */
+export async function markClaimsWithheld(rowKeys = [], meta = {}) {
+  const ids = (Array.isArray(rowKeys) ? rowKeys : [])
+    .map(parseRowKey)
+    .filter((p) => p.discordUserId && p.game && p.roundKey);
+  if (!ids.length) return { ok: true, updated: 0 };
+
+  const set = {
+    withheld: true,
+    withheldAt: meta.withheldAt || new Date().toISOString(),
+    withheldReason: meta.reason || "payout_blocked",
+    withheldBatch: meta.batchId || null,
+  };
+
+  const db = await getMongoDb().catch(() => null);
+  if (db) {
+    try {
+      const coll = db.collection(collName());
+      const or = ids.map((p) => ({ discordUserId: p.discordUserId, app: p.app, game: p.game, roundKey: p.roundKey }));
+      const res = await coll.updateMany({ $or: or, paid: { $ne: true } }, { $set: set });
+      return { ok: true, updated: res.modifiedCount || 0 };
+    } catch (e) {
+      console.warn("[rewardHistory] mongo markWithheld failed, using file:", e?.message || e);
+    }
+  }
+
+  const rows = readFileDb();
+  const idSet = new Set(ids.map((p) => `${p.discordUserId}|${p.app}|${p.game}|${p.roundKey}`));
+  let updated = 0;
+  for (const r of rows) {
+    const k = `${r.discordUserId}|${r.app || "mole"}|${r.game}|${r.roundKey}`;
+    if (idSet.has(k) && r.paid !== true) { Object.assign(r, set); updated += 1; }
+  }
+  if (updated) writeFileDb(rows);
+  return { ok: true, updated };
+}
+
+/** Put withheld rows back in the queue — for a ban lifted on appeal. The
+ *  withholding record is cleared rather than kept alongside a live row, so the
+ *  next run treats them as ordinary unpaid claims. */
+export async function releaseWithheldClaims(discordUserId) {
+  const id = String(discordUserId || "").trim();
+  if (!id) return { ok: false, error: "discord_user_id_required", updated: 0 };
+  const unset = { withheld: "", withheldAt: "", withheldReason: "", withheldBatch: "" };
+
+  const db = await getMongoDb().catch(() => null);
+  if (db) {
+    try {
+      const coll = db.collection(collName());
+      const res = await coll.updateMany({ discordUserId: id, withheld: true }, { $unset: unset });
+      return { ok: true, updated: res.modifiedCount || 0 };
+    } catch (e) {
+      console.warn("[rewardHistory] mongo release failed, using file:", e?.message || e);
+    }
+  }
+
+  const rows = readFileDb();
+  let updated = 0;
+  for (const r of rows) {
+    if (String(r.discordUserId) === id && r.withheld === true) {
+      delete r.withheld; delete r.withheldAt; delete r.withheldReason; delete r.withheldBatch;
+      updated += 1;
+    }
+  }
+  if (updated) writeFileDb(rows);
+  return { ok: true, updated };
 }
 
 export async function markClaimsPaid(rowKeys = [], meta = {}) {

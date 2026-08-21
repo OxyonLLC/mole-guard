@@ -21,6 +21,7 @@ delete process.env.MONGO_URI;
 import { test, describe } from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
+import { readFileSync } from "node:fs";
 import path from "node:path";
 import os from "node:os";
 
@@ -148,5 +149,66 @@ describe('buildHeldAlert: a blocked payout must never read as a cap problem', ()
     assert.match(msg, /1 of these are BLOCKED/);
     assert.match(msg, /For the 1 cap hold/);
     assert.ok(!/undefined/.test(msg));
+  });
+});
+
+// ── A confirmed ban is terminal (2026-08-21) ──────────────────────────────
+//
+// The planner HOLDS a blocked row so a human sees it. Correct the first time,
+// noise every night after: the row returns to the queue on every run, and the
+// owner watched the same banned wallet reappear night after night — "if he is
+// on the ban list; dont pay him."
+//
+// So a real ban now takes the claims out of the queue for good. The two
+// properties that matter are that it is NOT recorded as paid, and that it never
+// fires on `blocklist_unavailable`.
+describe('buildHeldAlert: a permanently withheld ban stops nagging', () => {
+  const banned = {
+    discordUserId: 'wallet:94943b30aef10c3ee81387feceda439e',
+    amount: 1417.92, claimCount: 15, reason: 'wallet_banned',
+  };
+
+  test('the alert says the claims were withheld, and that nothing was paid', async () => {
+    const { buildHeldAlert } = await import('../../src/games/payout-worker.js');
+    const msg = buildHeldAlert('gp-test', [banned], [{ ...banned, updated: 15 }]);
+    assert.match(msg, /withheld permanently/);
+    assert.match(msg, /will NOT be reported again/);
+    assert.match(msg, /marked withheld, not paid/, 'the ledger distinction has to be stated');
+    assert.match(msg, /releaseWithheldClaims/, 'a permanent action must name its reversal');
+  });
+
+  test('a block that was NOT withheld still gets the investigate-first warning', async () => {
+    const { buildHeldAlert } = await import('../../src/games/payout-worker.js');
+    const msg = buildHeldAlert('gp-test', [{ ...banned, reason: 'blocklist_unavailable' }], []);
+    assert.match(msg, /Do NOT pay them manually/);
+    assert.ok(!/withheld permanently/.test(msg));
+  });
+});
+
+describe('rewardHistory: withheld is not paid', () => {
+  test('markClaimsWithheld sets withheld, and never sets paid', async () => {
+    const src = readFileSync(new URL('../../src/mole/rewardHistory.js', import.meta.url), 'utf8');
+    const fn = src.slice(src.indexOf('export async function markClaimsWithheld'), src.indexOf('export async function releaseWithheldClaims'));
+    assert.match(fn, /withheld: true/);
+    assert.ok(!/paid:\s*true/.test(fn),
+      'marking a banned wallet paid would put a lie in the ledger the dashboard reads');
+  });
+
+  test('the unpaid queue excludes withheld rows in BOTH the mongo and file paths', async () => {
+    const src = readFileSync(new URL('../../src/mole/rewardHistory.js', import.meta.url), 'utf8');
+    const fn = src.slice(src.indexOf('export async function listUnpaidClaims'), src.indexOf('export async function reassignClaims'));
+    assert.match(fn, /withheld:\s*\{\s*\$ne:\s*true\s*\}/, 'mongo path');
+    assert.match(fn, /r\.withheld\s*!==\s*true/, 'file fallback path');
+  });
+
+  test('withholding is only wired to CONFIRMED bans, never to an unreadable list', async () => {
+    // blocklist_unavailable means the ban list could not be READ. Withholding
+    // on it would let one Mongo outage permanently void everyone's rewards.
+    const src = readFileSync(new URL('../../src/games/payout-worker.js', import.meta.url), 'utf8');
+    const guard = src.slice(src.indexOf('const terminalBlocks'), src.indexOf('const withheld = []'));
+    assert.match(guard, /WALLET_BANNED/);
+    assert.match(guard, /ACCOUNT_BANNED/);
+    assert.ok(!/BLOCKLIST_UNAVAILABLE/.test(guard),
+      'an unreadable blocklist must keep holding and retry, never withhold');
   });
 });
