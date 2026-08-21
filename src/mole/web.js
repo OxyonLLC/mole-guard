@@ -197,7 +197,7 @@ export function safeNextPath(value) {
  * stored against it here and read back there. The browser never carries the
  * account id, so it cannot nominate an account it does not hold a session for.
  */
-function encodeSyncState({ appKey, accountId, next, verifier = null, mode = "sync" }) {
+function encodeSyncState({ appKey, accountId, next, verifier = null, mode = "sync", claimHash = null }) {
   // `v` is the PKCE code verifier for an X sync. It lives here because this
   // blob is stored against a server-side session id and never leaves the
   // server — the browser only ever holds the id.
@@ -208,6 +208,10 @@ function encodeSyncState({ appKey, accountId, next, verifier = null, mode = "syn
   // id at all, and the callback resolves one from the X user it gets back.
   const payload = JSON.stringify({
     a: appKey || "mole", id: accountId || "", n: next || null, v: verifier, m: mode === "signin" ? "signin" : "sync",
+    // `c` is the SHA-256 of a secret the BROWSER invented before the round trip
+    // began and never sent. It is what makes the session that comes back
+    // claimable by that browser and no other. See handoffRedirect().
+    c: /^[a-f0-9]{64}$/.test(String(claimHash || "")) ? String(claimHash) : null,
   });
   return `sync:${Buffer.from(payload, "utf8").toString("base64url")}`;
 }
@@ -229,10 +233,30 @@ function decodeSyncState(raw) {
       next: safeNextPath(parsed.n),
       verifier: typeof parsed.v === "string" ? parsed.v : null,
       mode,
+      claimHash: /^[a-f0-9]{64}$/.test(String(parsed.c || "")) ? String(parsed.c) : null,
     };
   } catch {
     return null;
   }
+}
+
+/** The browser's claim hash, or null. Shape-checked here so a malformed one is
+ *  simply "no binding" rather than something that breaks the state blob — a
+ *  sign-in that fails closed on a typo is a sign-in nobody can complete. */
+/** One place that builds Discord's authorize URL, so the bound and unbound
+ *  paths through /linked-role cannot drift apart in scope or redirect_uri. */
+function discordAuthorizeUrl(oauth, state) {
+  return "https://discord.com/oauth2/authorize"
+    + `?client_id=${encodeURIComponent(oauth.clientId)}`
+    + `&redirect_uri=${encodeURIComponent(oauth.redirectUri)}`
+    + "&response_type=code"
+    + `&scope=${encodeURIComponent(oauth.scope)}`
+    + `&state=${encodeURIComponent(state)}`;
+}
+
+function bodyClaimHash(req) {
+  const hash = String(req?.body?.claimHash || "").trim().toLowerCase();
+  return /^[a-f0-9]{64}$/.test(hash) ? hash : null;
 }
 
 function walletProfileId(wallet) {
@@ -750,6 +774,59 @@ function oauthCallbackLanding(res, { provider, query, startedFrom = "/verify/pro
     + `<a href="${startedFrom}">Back to your profile</a>`
     + `</main></body></html>`,
   );
+}
+
+/**
+ * Hand a freshly minted session back to the browser that STARTED the flow —
+ * and to no other browser.
+ *
+ * THE PROBLEM. A session token is a bearer credential, and these callbacks used
+ * to put one straight into the address bar: `/verify/?session=<token>`.
+ * wallet-auth's getAuth() adopts a `?session=` from ANY url on ANY page, so
+ * anyone who could get someone to open a crafted link had that person's browser
+ * running as THEIR account. The victim then plays, claims, and connects a
+ * wallet — all of it accruing to the attacker's account, whose payout wallet
+ * the attacker controls. The URL-scrub test has said in as many words since it
+ * was written that "whoever holds it inside its life can link THEIR wallet to
+ * the account"; scrubbing removed it from the bar, not from the threat.
+ *
+ * THE FIX is the exchange this codebase already uses for the mobile wrapper
+ * (nativeHandoff.js), run in the direction that closes the gap that module
+ * documents as residual. There, the id is invented first and a race can deposit
+ * into it. Here the browser registers the HASH of its secret before the round
+ * trip starts, so by the time a handoff id exists it is already bound: an
+ * attacker who mails their own `?handoff=` link to a victim gives them an id
+ * they cannot redeem, because the secret never left the attacker's tab — and
+ * redeeming it themselves only logs them into their own account.
+ *
+ * No claim hash (an older cached nav.js, or a flow Discord started itself) ->
+ * the previous `?session=` behaviour, so nothing that works today stops
+ * working. That fallback is the remaining exposure and is named in
+ * A.i-Talks/, not hidden here.
+ */
+function handoffRedirect(res, { base, session, appKey = "mole", claimHash = null, extra = {} }) {
+  res.setHeader("Cache-Control", "no-store");
+  if (claimHash) {
+    try {
+      const { handoffId } = startNativeHandoff({ claimHash });
+      depositNativeHandoff({ handoffId, session });
+      return res.redirect(302, buildUiUrl(base, { ...extra, handoff: handoffId, app: appKey }));
+    } catch (error) {
+      // A handoff that cannot be created must not strand someone mid-sign-in.
+      console.warn("[oauth] handoff failed, falling back to a URL session:", error?.message || error);
+    }
+  }
+  // FALLBACK LANDS ON /verify/, NOT WHERE THEY STARTED — deliberately.
+  //
+  // A URL-borne session is only honoured by wallet-auth on /verify/ now (see
+  // ACCEPT_URL_SESSION_PATHS there). Sending an unbound session to an arbitrary
+  // return path would hand over a token the receiving page refuses to read, and
+  // strand the person signed out on the page they started from. Landing on
+  // /verify/ costs a stale client the return-to-where-you-were nicety and keeps
+  // them signed in, which is the right trade.
+  return res.redirect(302, buildUiUrl(
+    cfg.VERIFY_UI_URL || `${cfg.SITE_BASE_URL}/verify/`, { ...extra, session, app: appKey },
+  ));
 }
 
 function buildHelmetOptions(cfg, { activityEmbed = false } = {}) {
@@ -2467,17 +2544,42 @@ export async function startWeb() {
   // session id — so the client never gets to choose where the callback goes,
   // and the value is validated on the way in AND on the way out.
   const next = safeNextPath(req.query.next);
-  const state = createSession(next ? `state:${appKey}:${next}` : `state:${appKey}`);
+  // A claim hash turns this into a browser-bound flow (see handoffRedirect).
+  // The JSON state form is used only when there is one to carry: the legacy
+  // `state:<app>:<next>` string is colon-delimited and a 64-char hash appended
+  // to it would be eaten by the `next` parser.
+  const claimHash = String(req.query.claimHash || "").trim().toLowerCase();
 
-  const url =
-    "https://discord.com/oauth2/authorize" +
-    `?client_id=${encodeURIComponent(oauth.clientId)}` +
-    `&redirect_uri=${encodeURIComponent(oauth.redirectUri)}` +
-    `&response_type=code` +
-    `&scope=${encodeURIComponent(oauth.scope)}` +
-    `&state=${encodeURIComponent(state)}`;
+  // NO CLAIM HASH MEANS DISCORD STARTED THIS, not a page of ours — the "Connect
+  // account" button in the Linked Roles panel opens this URL cold. Nothing has
+  // run on winlew.co, so no tab holds a secret, and the session would have to
+  // come home in the address bar. That one exception is what would keep
+  // `?session=` alive site-wide.
+  //
+  // Bounce to our own origin first and let it mint a claim (see
+  // startBoundLinkedRole in wallet-auth.js). It comes straight back here with a
+  // hash and proceeds bound. One extra redirect; the exception closes.
+  // `b=1` means the browser has already been sent to mint a claim once and has
+  // come back without one. A LOOP GUARD, not a nicety: this route and that page
+  // point at each other, so if a hash is ever lost in between — a proxy that
+  // drops the parameter, an origin with no crypto.subtle — the two would bounce
+  // a visitor between them forever. One attempt, then proceed the old way.
+  const alreadyBounced = String(req.query.b || "") === "1";
+  if (!/^[a-f0-9]{64}$/.test(claimHash) && !alreadyBounced) {
+    const base = cfg.VERIFY_UI_URL || `${cfg.SITE_BASE_URL}/verify/`;
+    res.setHeader("Cache-Control", "no-store");
+    return res.redirect(302, buildUiUrl(base, { connect: appKey, ...(next ? { next } : {}) }));
+  }
 
-  return res.redirect(302, url);
+  if (!/^[a-f0-9]{64}$/.test(claimHash)) {
+    // Unbound, and we have already tried once. The session will come home in
+    // the URL to /verify/, which is the one place that still reads one.
+    const state = createSession(next ? `state:${appKey}:${next}` : `state:${appKey}`);
+    return res.redirect(302, discordAuthorizeUrl(getOAuthApp(appKey), state));
+  }
+
+  const state = createSession(encodeSyncState({ appKey, accountId: "", next, mode: "signin", claimHash }));
+  return res.redirect(302, discordAuthorizeUrl(oauth, state));
 });
 
 /** OAuth callback: store tokens, then link wallet */
@@ -2489,6 +2591,7 @@ export async function startWeb() {
   let appKey = "mole";
   let returnTo = null;
   let syncTarget = null;
+  let claimHash = null;
   try {
     const st = getSession(state);
     const raw = st?.discordUserId || "";
@@ -2496,7 +2599,9 @@ export async function startWeb() {
     if (sync) {
       appKey = sync.appKey;
       returnTo = sync.next;
-      syncTarget = sync.accountId;
+      // A sign-in state carries no account; only a SYNC names one to attach to.
+      syncTarget = sync.mode === "signin" ? null : sync.accountId;
+      claimHash = sync.claimHash;
     }
     if (typeof raw === "string" && raw.startsWith("state:")) {
       const parts = raw.split(":");
@@ -2575,17 +2680,16 @@ export async function startWeb() {
     // Back where they started, when they came from somewhere. Someone who hits
     // "Sign in" on /events/ should land on /events/ signed in — bouncing them
     // to /verify/ instead is how a two-click flow starts feeling like a maze.
-    const next = returnTo
-      ? buildUiUrl(`${cfg.SITE_BASE_URL}${returnTo}`, { session, app: appKey })
-      : buildUiUrl(cfg.VERIFY_UI_URL || `${cfg.SITE_BASE_URL}/verify/`, { session, app: appKey });
+    const base = returnTo
+      ? `${cfg.SITE_BASE_URL}${returnTo}`
+      : (cfg.VERIFY_UI_URL || `${cfg.SITE_BASE_URL}/verify/`);
 
     // This callback used to render a standalone transitional page on the
     // backend origin before sending the user to /verify/. That page is what
     // the user actually sees immediately after approving Discord, so if its
     // styling or copy drifts it feels like the flow is landing on an old site.
     // A direct redirect keeps the whole visible experience on winlew.co.
-    res.setHeader("Cache-Control", "no-store");
-    return res.redirect(302, next);
+    return handoffRedirect(res, { base, session, appKey, claimHash });
   } catch (e) {
     console.error(e);
     res
@@ -2605,6 +2709,9 @@ export async function startWeb() {
   // are preserved so it lands in the same working state /verify/ already
   // expects from every other entry point.
   app.get("/link", (req, res) => {
+    // Already points at /verify/, which is the one place a URL-borne session is
+    // still honoured — so this old bookmark keeps working without widening
+    // anything. See handoffRedirect().
     res.redirect(302, buildUiUrl(cfg.VERIFY_UI_URL || `${cfg.SITE_BASE_URL}/verify/`, {
       session: sessionFromRequest(req),
       app: req.query.app,
@@ -4774,7 +4881,9 @@ app.post("/api/profile/update", simpleRateLimit({ windowMs: 10_000, max: 30 }), 
     try {
       const oauth = getOAuthApp("mole");
       const next = safeNextPath(req.body?.next) || "/verify/profile.html";
-      const state = createSession(encodeSyncState({ appKey: "mole", accountId: s.discordUserId, next }));
+      const state = createSession(encodeSyncState({
+        appKey: "mole", accountId: s.discordUserId, next, claimHash: bodyClaimHash(req),
+      }));
       const url =
         "https://discord.com/oauth2/authorize" +
         `?client_id=${encodeURIComponent(oauth.clientId)}` +
@@ -4800,7 +4909,9 @@ app.post("/api/profile/update", simpleRateLimit({ windowMs: 10_000, max: 30 }), 
       // The PKCE verifier is stored SERVER-SIDE against the state and never
       // reaches the browser — that is the whole point of PKCE. An intercepted
       // authorization code is useless without it.
-      const state = createSession(encodeSyncState({ appKey: "x", accountId: s.discordUserId, next, verifier }));
+      const state = createSession(encodeSyncState({
+        appKey: "x", accountId: s.discordUserId, next, verifier, claimHash: bodyClaimHash(req),
+      }));
       return res.json({ ok: true, url: buildXAuthorizeUrl({ state, challenge }) });
     } catch (error) {
       return res.status(500).json({ ok: false, error: error?.message || "sync_start_failed" });
@@ -4830,7 +4941,9 @@ app.post("/api/profile/update", simpleRateLimit({ windowMs: 10_000, max: 30 }), 
     try {
       const next = safeNextPath(req.body?.next) || "/verify/profile.html";
       const { verifier, challenge } = createPkcePair();
-      const state = createSession(encodeSyncState({ appKey: "x", accountId: "", next, verifier, mode: "signin" }));
+      const state = createSession(encodeSyncState({
+        appKey: "x", accountId: "", next, verifier, mode: "signin", claimHash: bodyClaimHash(req),
+      }));
       return res.json({ ok: true, url: buildXAuthorizeUrl({ state, challenge }) });
     } catch (error) {
       return res.status(500).json({ ok: false, error: error?.message || "signin_start_failed" });
@@ -4881,8 +4994,9 @@ app.post("/api/profile/update", simpleRateLimit({ windowMs: 10_000, max: 30 }), 
           title: existing ? "Signed in with X" : "New account created from X",
           fields: { Account: accountId, Provider: "x" },
         });
-        res.setHeader("Cache-Control", "no-store");
-        return res.redirect(302, buildUiUrl(`${cfg.SITE_BASE_URL}${back}`, { session, app: "mole" }));
+        return handoffRedirect(res, {
+          base: `${cfg.SITE_BASE_URL}${back}`, session, appKey: "mole", claimHash: decoded.claimHash,
+        });
       }
 
       const result = syncIdentity({

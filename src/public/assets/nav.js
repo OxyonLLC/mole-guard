@@ -1516,10 +1516,13 @@
     const restore = link.innerHTML;
     link.innerHTML = 'Opening X…';
     try {
+      // The claim binds the session that comes back to THIS tab. Minted before
+      // the round trip starts; only its hash is ever sent.
+      const claimHash = typeof auth.newOAuthClaim === 'function' ? await auth.newOAuthClaim() : '';
       const res = await auth.hubApiFetch('/api/account/signin/x/start', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ next: currentPathForReturn() }),
+        body: JSON.stringify({ next: currentPathForReturn(), claimHash }),
       });
       const data = await res.json().catch(() => ({}));
       if (data && data.ok && data.url) { window.location.href = data.url; return; }
@@ -1538,10 +1541,11 @@
     const label = provider === 'x' ? 'Opening X…' : 'Opening Discord…';
     link.innerHTML = label;
     try {
+      const claimHash = typeof auth.newOAuthClaim === 'function' ? await auth.newOAuthClaim() : '';
       const res = await auth.hubApiFetch(`/api/account/sync/${provider}/start`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ next: currentPathForReturn() }),
+        body: JSON.stringify({ next: currentPathForReturn(), claimHash }),
       });
       const data = await res.json().catch(() => ({}));
       if (data && data.ok && data.url) { window.location.href = data.url; return; }

@@ -41,9 +41,40 @@
   };
   const LEGACY_WALLET_KEY = 'winlew.hub.wallet';
 
+  /**
+   * Where a session token in the ADDRESS BAR is still honoured.
+   *
+   * It used to be honoured everywhere, on every page. A session is a bearer
+   * credential, so `winlew.co/home/?session=<attacker's token>` was enough to
+   * put someone else's browser into the attacker's account — after which the
+   * victim's play, claims and connected wallet all accrue to an account whose
+   * payout wallet the attacker controls. The scrub that takes the token out of
+   * the bar afterwards never addressed that; it removed the token from history,
+   * not from the threat.
+   *
+   * Sessions now arrive by one-time hand-off instead (see claimPendingHandoff),
+   * bound to a secret the receiving tab made before the round trip began. This
+   * list is what remains for flows that cannot carry one: the /link bookmark,
+   * and a stale cached nav.js whose sign-in POST predates the binding. Both land
+   * on /verify/, which is why /verify/ is the only entry left.
+   *
+   * TO CLOSE THE LAST OF IT: once cached copies of nav.js have rolled over
+   * (they are served by the shared host, so give it a week), set this to an
+   * empty array. The flow does not need it — it is here so an old cache does
+   * not strand anyone mid-sign-in.
+   */
+  const ACCEPT_URL_SESSION_PATHS = ['/verify/'];
+
+  function urlSessionIsAcceptableHere() {
+    try {
+      const here = window.location.pathname;
+      return ACCEPT_URL_SESSION_PATHS.some((prefix) => here === prefix || here.startsWith(prefix));
+    } catch { return false; }
+  }
+
   function getAuth() {
     const url = new URL(window.location.href);
-    const s = url.searchParams.get('session');
+    const s = urlSessionIsAcceptableHere() ? url.searchParams.get('session') : null;
     const a = url.searchParams.get('app');
     if (s) localStorage.setItem(AuthKeys.session, s);
     if (a) localStorage.setItem(AuthKeys.app, a);
@@ -51,6 +82,89 @@
       session: s || localStorage.getItem(AuthKeys.session) || '',
       app: a || localStorage.getItem(AuthKeys.app) || 'mole',
     };
+  }
+
+  // ── OAuth hand-off: the secret that never leaves this tab ────────────────
+  //
+  // Before starting a round trip the browser invents a secret, keeps it in
+  // sessionStorage (per-tab, and it survives the trip out to Discord/X and
+  // back), and sends only its SHA-256 to the server. The callback deposits the
+  // new session against that hash and returns an id in the URL. Only a tab
+  // holding the matching secret can redeem it.
+  //
+  // sessionStorage rather than localStorage on purpose: the secret is worthless
+  // after one redemption and has no business outliving the tab that made it.
+  const HANDOFF_SECRET_KEY = 'winlew.verify.handoffSecret';
+
+  async function sha256Hex(text) {
+    const bytes = new TextEncoder().encode(text);
+    const digest = await crypto.subtle.digest('SHA-256', bytes);
+    return Array.from(new Uint8Array(digest)).map((b) => b.toString(16).padStart(2, '0')).join('');
+  }
+
+  /** Mint a claim for a flow about to start. Returns the hash to send, or ''
+   *  when the browser cannot do this — an http:// origin has no crypto.subtle,
+   *  and the server falls back to its old behaviour rather than refusing. */
+  async function newOAuthClaim() {
+    try {
+      const bytes = new Uint8Array(32);
+      crypto.getRandomValues(bytes);
+      const secret = Array.from(bytes).map((b) => b.toString(16).padStart(2, '0')).join('');
+      const hash = await sha256Hex(secret);
+      sessionStorage.setItem(HANDOFF_SECRET_KEY, secret);
+      return hash;
+    } catch (error) {
+      console.warn('[wallet-auth] could not mint a hand-off claim:', error);
+      return '';
+    }
+  }
+
+  /** Redeem a `?handoff=` the callback left in the URL. Silent when there is
+   *  nothing to redeem, or when this tab holds no matching secret — which is
+   *  exactly what happens to someone sent an attacker's hand-off link. */
+  async function claimPendingHandoff() {
+    let id = '';
+    let secret = '';
+    try {
+      id = new URL(window.location.href).searchParams.get('handoff') || '';
+      secret = sessionStorage.getItem(HANDOFF_SECRET_KEY) || '';
+    } catch { return false; }
+    if (!id) return false;
+    if (!secret) {
+      console.warn('[wallet-auth] a hand-off arrived for a tab that never started one — ignored.');
+      scrubHandoffFromUrl();
+      return false;
+    }
+
+    try {
+      const res = await fetch(hubApiUrl('/api/hub/native-handoff/claim'), {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ handoffId: id, claimSecret: secret }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (data && data.ok && data.session) {
+        localStorage.setItem(AuthKeys.session, data.session);
+        sessionStorage.removeItem(HANDOFF_SECRET_KEY);
+        clearIdleNotice();
+        return true;
+      }
+      console.warn('[wallet-auth] hand-off could not be claimed:', data && data.error);
+    } catch (error) {
+      console.warn('[wallet-auth] hand-off claim failed:', error);
+    } finally {
+      scrubHandoffFromUrl();
+    }
+    return false;
+  }
+
+  function scrubHandoffFromUrl() {
+    try {
+      const url = new URL(window.location.href);
+      if (!url.searchParams.has('handoff')) return;
+      url.searchParams.delete('handoff');
+      window.history.replaceState({}, '', url.pathname + (url.search || '') + url.hash);
+    } catch { /* the token is single-use; a tidy URL is a nicety */ }
   }
 
   function getCachedWallet() {
@@ -1272,10 +1386,54 @@
       window.location.replace(next.href);
     } catch { /* offline or blocked; the page still works, just signed out */ }
   }
+  /** Everything the URL might be asking us to do on arrival, in the order that
+   *  matters: redeem a hand-off first (it produces a session), then the
+   *  mobile-wrapper `?h=` claim, then the Discord-initiated bounce. */
+  async function handleArrivalFromUrl() {
+    await claimPendingHandoff();
+    await claimDirectHandoffFromUrl();
+    startBoundLinkedRole();
+  }
+
   if (document.readyState === 'loading') {
-    document.addEventListener('DOMContentLoaded', claimDirectHandoffFromUrl);
+    document.addEventListener('DOMContentLoaded', handleArrivalFromUrl);
   } else {
-    claimDirectHandoffFromUrl();
+    handleArrivalFromUrl();
+  }
+
+  /**
+   * Bind the flow Discord itself starts.
+   *
+   * Clicking "Connect account" in Discord's Linked Roles panel opens
+   * /linked-role/mole directly — no page of ours ran first, so no tab has a
+   * secret and the session would have to come back in the URL. That single
+   * exception is what would keep `?session=` alive, and with it the crafted-link
+   * problem the hand-off exists to end.
+   *
+   * So the server sends that arrival to /verify/?connect=<app> instead, this
+   * mints a claim on OUR origin where sessionStorage is ours to write, and the
+   * flow restarts bound. One extra redirect, and the exception closes.
+   */
+  async function startBoundLinkedRole() {
+    let appKey = '';
+    let next = '';
+    try {
+      const params = new URL(window.location.href).searchParams;
+      appKey = params.get('connect') || '';
+      next = params.get('next') || '';
+    } catch { return; }
+    if (!appKey || !/^[a-z0-9_-]{1,32}$/i.test(appKey)) return;
+    if (getAuth().session) return; // already signed in; nothing to start
+
+    const hash = await newOAuthClaim();
+    if (!hash) return; // no crypto.subtle — leave the old path to handle it
+
+    // b=1 tells the server we have been round once already, so that if this
+    // hash is lost in transit it proceeds instead of bouncing us back here.
+    const query = new URLSearchParams({ claimHash: hash, b: '1' });
+    if (next && next.startsWith('/')) query.set('next', next);
+    // replace(), so the back button does not bounce them round again.
+    window.location.replace(hubApiUrl(`/linked-role/${encodeURIComponent(appKey)}?${query.toString()}`));
   }
 
   /** 'discord' when this session belongs to a real Discord account, 'wallet'
@@ -1324,6 +1482,8 @@
     isMobileDevice,
     getHubWalletProviders,
     walletProviderHelp,
+    newOAuthClaim,
+    claimPendingHandoff,
     describeWalletDetection,
     waitForWalletProviders,
     providerWalletAddress,
