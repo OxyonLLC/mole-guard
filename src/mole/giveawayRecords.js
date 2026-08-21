@@ -71,6 +71,25 @@ export const GIVEAWAY_SOURCE_WALLET = "GFxz42bib3o6kxmPgK95fMtBxRk16yaTvt5UBwC7E
 
 export const GIVEAWAY_ANNOUNCEMENTS = Object.freeze([
   {
+    // NOT the 100-HOLDER milestone giveaway, which never triggered and is
+    // recorded separately in eventsData.js. This is 100 FOLLOWERS, it did
+    // happen, and it was paid — a distinction worth keeping, because the two
+    // are one word apart and one of them is still an open promise.
+    id: "hundred-followers-2025",
+    title: "100 followers reached — thank-you payouts",
+    announcedIso: "2025-03-17T01:18:00Z",
+    url: "https://x.com/WinLewToken/status/1901442960061034861",
+    condition: "Participation in the follower push; no draw mechanics were published.",
+    prize: "No fixed amount was stated in the announcement.",
+    status: GIVEAWAY_STATUSES.PAID,
+    // THE RECEIPT IS IN THE REPLIES, not the announcement: @DavidRindfleis1
+    // answered two and a half hours later with "I got mine ty so much!!".
+    // That is what ties the transfers to this post — the owner's instruction
+    // was exactly this: "if you read the comments it should tell you".
+    // Captured in docs/giveaway-records/x-reply-windows.json.
+    note: "Announced on reaching 100 followers. A recipient confirmed receipt publicly in the replies the same night, which is what ties the transfers to it.",
+  },
+  {
     // Found 2026-08-21 by walking @WinLewToken's timeline to its first day.
     // This giveaway was never in this ledger: two 50,000 payouts sat unmatched
     // because the announcement lived on X and nothing here could read it.
@@ -160,7 +179,16 @@ export const GIVEAWAY_ANNOUNCEMENTS = Object.freeze([
     condition: "Post a WinLEW meme. Three winners picked on April 1, 2025.",
     prize: "500,000 WinLEW to each of three winners",
     status: GIVEAWAY_STATUSES.PARTIALLY_PAID,
-    note: "Two 500,000 transfers left the reserve within nine minutes of each other just after the April 1 deadline. A third was not found. The link is inferred from timing and amount, not proven.",
+    // The replies name the participants: on 2025-04-02 the project posted
+    // "With 4 Participants, I'll give you All 500k $WinLEW" and then "Paid ..!!",
+    // and four accounts answered in that thread — @jim_xyo ("Received!!!"),
+    // @DavidRindfleis1 ("Whoo-hooo! I Won thanks!"), @jessechacon3 ("Boom!")
+    // and @FreecryptoA. Two 500,000 transfers left the X Faucet Reserve.
+    //
+    // FOUR CONFIRMED RECEIPTS, TWO TRANSFERS FROM THIS WALLET. The others were
+    // paid from somewhere this ledger does not cover, or in another amount. The
+    // discrepancy is recorded rather than resolved by assumption.
+    note: "Two 500,000 transfers left the reserve within nine minutes of each other just after the April 1 deadline. Four participants publicly confirmed receiving a prize in the same thread, so at least two were paid from a wallet this ledger does not cover.",
   },
   {
     id: "liquidity-airdrop-2025",
@@ -174,7 +202,18 @@ export const GIVEAWAY_ANNOUNCEMENTS = Object.freeze([
     // deadline. The pattern is exactly what an airdrop to a snapshot list looks
     // like — but the announcement named no amount and published no list, so
     // "these six are that airdrop" remains inference.
-    note: "Six equal 200,000 transfers within six minutes on 2025-04-02, right after the deadline. Consistent with a snapshot airdrop; inferred from timing, not proven.",
+    // CONFIRMED 2026-08-21, and it exposes a gap. The project posted at
+    // 2025-04-02T01:54Z: "1.4 Mill, 7 #WinLEW Participants 200,000 $WinLEW To
+    // Each Staker..!! 🔥 Paid 🔥", and @LarssonKeith replied eight minutes
+    // later, "Got Mine! Thank you so much!".
+    //
+    // So the payout is no longer inferred — it is stated and receipted. But
+    // the arithmetic does not close: the post says SEVEN participants at
+    // 200,000 each, which is 1,400,000, and the X Faucet Reserve sent SIX.
+    // Either the seventh was paid from a different wallet, or it was never
+    // paid. The ledger records the gap rather than rounding it away, exactly
+    // as it does for the third meme-contest prize.
+    note: "Six equal 200,000 transfers within six minutes on 2025-04-02, right after the deadline. The project announced SEVEN participants paid at 200,000 each (1.4M); only six left the X Faucet Reserve. The seventh is unaccounted for in this ledger.",
   },
   {
     id: "brz-partnership-2025",
@@ -341,18 +380,24 @@ export const GIVEAWAY_PAYOUTS = Object.freeze([
     amountBaseUnits: "200000000000",
     recipientWallet: "9JGvjo1bu4WAiuSCB2neW6aKniqFECGuJ3DLvSawB39k",
     signature: "nYed7gCAr7taz1sEM1H8YeCR8zQRDb8iBW8LuCcD8W2eWFzVGoKfQ7mV1bunHYDugd4xTxueCzV2uPJe3grPT7W",
-    announcementId: null,
-    linkBasis: "none",
-    role: null,
+    announcementId: "hundred-followers-2025",
+    // Timing, plus a public receipt in the replies the same night. The amount
+    // was never announced, so this rests on the pair of them rather than on a
+    // figure matching.
+    linkBasis: "inferred-timing",
+    role: "100-followers thank-you",
   },
   {
     dateIso: "2025-03-17T01:11:21.000Z",
     amountBaseUnits: "800000000000",
     recipientWallet: "2qo1zLvwbMEoCGg7KxtVCY1iMHobUf7s6jPtFHddNU9a",
     signature: "28aSvdz7MgP4gARziVhPjZ947SWe6J4dX35SQmm8mS9fmpCVf8JYYN4XM5q9Tdg78t1A8p2nDPMC3Fb9G4vQm8VA",
-    announcementId: null,
-    linkBasis: "none",
-    role: null,
+    announcementId: "hundred-followers-2025",
+    // Timing, plus a public receipt in the replies the same night. The amount
+    // was never announced, so this rests on the pair of them rather than on a
+    // figure matching.
+    linkBasis: "inferred-timing",
+    role: "100-followers thank-you",
   },
   {
     // THE LARGEST UNMATCHED PAYOUT, investigated 2026-08-18 rather than left
