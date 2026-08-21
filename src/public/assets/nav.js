@@ -1212,7 +1212,12 @@
       tickerText: 'LEW',
     });
     navRight.insertBefore(chip, connectBtn || toggle || null);
-    wireWalletDisconnect(chip);
+    // NOT a control any more. It was wired to disconnect because there was
+    // nowhere else to put that action; the owner then clicked their own balance
+    // and got "Disconnect your wallet from WinLEW?" — "when i click my balance
+    // it asks me to logout." A readout that signs you out is a foot-gun sitting
+    // between two things people click all day. Disconnect now lives on the
+    // account pill, which is a button and says so.
     return chip;
   }
 
@@ -1234,71 +1239,61 @@
    * play, rewards and history belong to the ACCOUNT on the server, not to the
    * browser session, so reconnecting the same wallet brings it all back.
    */
-  function wireWalletDisconnect(chip) {
-    if (!chip || chip.dataset.disconnectWired) return;
+  /** Ending the session, for real: logout() revokes server-side first, so the
+   *  token is dead rather than merely hidden. Confirmed, because it sits in a
+   *  row of things people click all day. */
+  function performDisconnect() {
     const auth = window.WinLEWAuth;
     if (!auth || typeof auth.logout !== 'function') return;
-    if (!auth.getAuth || !auth.getAuth().session) return; // nothing to disconnect
-
-    chip.dataset.disconnectWired = '1';
-    chip.classList.add('navChipActionable');
-    chip.setAttribute('role', 'button');
-    chip.setAttribute('tabindex', '0');
-    chip.title = 'Click to disconnect this wallet from the site';
-    chip.setAttribute('aria-label', 'Connected wallet balance — activate to disconnect');
-
-    const disconnect = () => {
-      const ok = window.confirm(
-        'Disconnect your wallet from WinLEW?\n\n'
-        + 'Your play, rewards and history stay with your account — reconnecting the same wallet brings it all back.'
-      );
-      if (!ok) return;
-      try { auth.logout(); } catch (error) { console.warn('[nav] logout failed:', error); }
-      window.location.reload();
-    };
-
-    chip.addEventListener('click', disconnect);
-    // Keyboard parity: a div given role="button" must answer Enter and Space,
-    // or it is a control only a mouse can reach.
-    chip.addEventListener('keydown', (event) => {
-      if (event.key === 'Enter' || event.key === ' ' || event.key === 'Spacebar') {
-        event.preventDefault();
-        disconnect();
-      }
-    });
+    const ok = window.confirm(
+      'Disconnect your wallet from WinLEW?\n\n'
+      + 'Your play, rewards and history stay with your account — reconnecting the same wallet brings it all back.'
+    );
+    if (!ok) return;
+    try { auth.logout(); } catch (error) { console.warn('[nav] logout failed:', error); }
+    window.location.reload();
   }
 
   /**
-   * "Sign in" — the door.
+   * The account pill — one control, three states.
    *
    * WHY THIS EXISTS. On 2026-08-20 a gate shipped that refused any wallet with
    * no Discord account behind it and told the person to sign in first. There
    * was no sign-in control anywhere on the site, so the instruction could not
-   * be followed. The owner's report was the whole bug: "I dont even SEE WHERE
-   * ONE CAN LOGIN AT." Every refusal in that state was a lost visitor.
+   * be followed: "I dont even SEE WHERE ONE CAN LOGIN AT."
    *
-   * Shown to anyone who is not already signed in with Discord — including
-   * wallet-only sessions, for whom this is the upgrade path that unlocks
-   * payouts. Hidden once they are, because at that point it is noise.
+   * WHY IT IS A STATE MACHINE. The first version had two states and got stuck
+   * in the second: "the sync lives for ever and im able to click and click and
+   * click." Sync is not a permanent property of an account — it is a job with
+   * an end, and a button that keeps offering a finished job is broken even
+   * though every click "works". So:
    *
-   * It is a plain <a>, not a scripted button: it must work even if the rest of
-   * the page's JavaScript fails, since it is the recovery route.
+   *   no session          -> SIGN IN     (Discord, or X where configured)
+   *   session, work left  -> SYNC ACCOUNT (only the providers not yet synced)
+   *   session, nothing    -> DISCONNECT
+   *
+   * DISCONNECT LIVES HERE NOW, not on the balance chip. It was on the chip
+   * because there was nowhere else to put it, and the owner duly clicked their
+   * own balance and was asked to log out.
+   *
+   * The last state can only be known after asking the server, so the pill
+   * renders its best synchronous guess and upgrades itself when the answer
+   * arrives. A pill that renders nothing until a fetch resolves is a nav that
+   * flickers on every page load.
+   *
+   * It stays a plain <a> with a real href: it must work if the rest of the
+   * page's JavaScript fails, since it is the recovery route.
    */
   function ensureSignInButton(navRight, connectBtn, toggle) {
     const auth = window.WinLEWAuth;
     const kind = auth && typeof auth.getIdentityKind === 'function' ? auth.getIdentityKind() : 'none';
-    const existing = navRight.querySelector('#navSignIn');
-
-    if (kind === 'discord') {
-      if (existing) existing.remove();
-      return null;
-    }
+    const signedIn = kind !== 'none';
 
     const href = auth && typeof auth.discordSignInUrl === 'function'
       ? auth.discordSignInUrl()
       : '/linked-role/mole';
 
-    let link = existing;
+    let link = navRight.querySelector('#navSignIn');
     if (!link) {
       link = document.createElement('a');
       link.id = 'navSignIn';
@@ -1306,63 +1301,112 @@
       navRight.insertBefore(link, connectBtn || toggle || null);
     }
 
-    // TWO DIFFERENT ACTIONS, and they must not be confused.
-    //
-    // No session at all -> SIGN IN: authenticate with Discord and get a session.
-    //
-    // A wallet-only session -> SYNC: keep the account they are already using and
-    // ATTACH Discord to it. Signing in here would swap them out of the very
-    // wallet-rooted account they are trying to attach an identity to, which is
-    // the opposite of what they clicked.
-    const syncing = kind === 'wallet';
+    // Provisional. 'sync' is the safe guess for a signed-in person: it is the
+    // state that offers the most, and refineAccountPill() demotes it to
+    // 'disconnect' if there turns out to be nothing left to attach.
+    setAccountPillState(link, signedIn ? 'sync' : 'signin', href);
+    if (signedIn) void refineAccountPill(link, href);
 
-    // Icon plus WORD, so the label survives a device with no emoji font.
-    link.innerHTML = syncing
-      ? '<span aria-hidden="true">🔗</span> Sync account'
-      : '<span aria-hidden="true">🔑</span> Sign in';
-    link.title = syncing
-      ? 'Sync Discord to this account to unlock payouts — your wallet stays your account'
-      : 'Sign in with Discord';
-
-    // The href stays a real sign-in URL in BOTH cases, as the no-JavaScript
-    // fallback: the sync needs a POST (the session lives in localStorage, not a
-    // cookie, so a link cannot carry it), and a dead control would be worse
-    // than one that takes a longer road to the same place.
-    link.setAttribute('href', href);
-    link.dataset.mode = syncing ? 'sync' : 'signin';
-
-    // WIRED IN BOTH MODES, and it took two goes to get there.
-    //
-    // First attempt wired only the sync mode, so a visitor with no session at
-    // all still went straight to Discord: "when i click sign-in ONLY DISCORD
-    // LOADS." The premise of the whole feature is that not everyone has
-    // Discord, which is worth very little if Discord is the only front door.
     if (!link.dataset.syncWired) {
       link.dataset.syncWired = '1';
       link.addEventListener('click', async (event) => {
         if (typeof auth?.hubApiFetch !== 'function') return; // let the href do it
         event.preventDefault();
 
+        const mode = link.dataset.mode || 'signin';
+        if (mode === 'disconnect') { performDisconnect(); return; }
+
         // The lookup is a network round trip on the first click. Say so, or
         // the pill looks like it swallowed the press.
         const restore = link.innerHTML;
         link.innerHTML = 'Opening…';
-        const providers = await loadAuthProviders();
+        const options = await accountPillOptions(mode);
         link.innerHTML = restore;
 
-        // Two different verbs behind one pill. SYNC attaches a provider to the
-        // account they are already using; SIGN IN creates or restores one. The
-        // provider list answers a different question for each, so ask the right
-        // one — X being syncable does not mean it can mint a session.
-        const mode = link.dataset.mode === 'sync' ? 'sync' : 'signin';
-        const xOffered = mode === 'sync' ? providers?.x?.canSync : providers?.x?.canSignIn;
-        if (xOffered) { openProviderChooser(link, href, mode); return; }
-
-        if (mode === 'sync') { startSyncWith('discord', link, href); return; }
-        window.location.href = href; // Discord sign-in is a plain link
+        // One provider left and no choice to make: go straight there rather
+        // than opening a menu with a single item in it.
+        if (options.length === 1 && mode === 'signin') { startSignInWith(options[0], link, href); return; }
+        if (options.length === 1 && mode === 'sync') { startSyncWith(options[0], link, href); return; }
+        if (!options.length) { performDisconnect(); return; }
+        openProviderChooser(link, href, mode, options);
       });
     }
     return link;
+  }
+
+  /** Label, title and mode for one state. Kept in one place so the three
+   *  states cannot drift apart — the pill's meaning is its label. */
+  function setAccountPillState(link, state, href) {
+    // Icon plus WORD, so the label survives a device with no emoji font.
+    const copy = {
+      signin: {
+        html: '<span aria-hidden="true">🔑</span> Sign in',
+        title: 'Sign in with Discord or X',
+      },
+      sync: {
+        html: '<span aria-hidden="true">🔗</span> Sync account',
+        title: 'Attach Discord or X to this account to unlock payouts — your wallet stays your account',
+      },
+      disconnect: {
+        html: '<span aria-hidden="true">⏻</span> Disconnect',
+        title: 'End this session on this device',
+      },
+    }[state] || null;
+    if (!copy) return;
+    link.innerHTML = copy.html;
+    link.title = copy.title;
+    link.dataset.mode = state;
+    // The href stays a real sign-in URL in every state, as the no-JavaScript
+    // fallback: sync and disconnect both need a POST (the session lives in
+    // localStorage, not a cookie, so a link cannot carry it), and a dead
+    // control would be worse than one that takes a longer road.
+    link.setAttribute('href', href);
+    link.classList.toggle('navSignInDone', state === 'disconnect');
+  }
+
+  /** Ask the server what is actually left to do, then settle the pill. Silent
+   *  on failure: the provisional state is always a usable one. */
+  async function refineAccountPill(link, href) {
+    const options = await accountPillOptions('sync');
+    if (!link.isConnected) return;
+    if (link.dataset.mode === 'signin') return; // signed out while we were asking
+    setAccountPillState(link, options.length ? 'sync' : 'disconnect', href);
+  }
+
+  /** Which providers this pill should offer, for the mode it is in.
+   *  Sign-in: everything that can mint a session. Sync: everything available
+   *  and NOT already attached — which is what makes the job finish. */
+  async function accountPillOptions(mode) {
+    const providers = await loadAuthProviders();
+    const all = ['discord', 'x'];
+    if (mode === 'signin') {
+      // Discord can always sign in; it needs no server round trip to know.
+      return all.filter((key) => (key === 'discord' ? true : providers?.[key]?.canSignIn));
+    }
+    const account = await loadAccountIdentities();
+    const synced = new Set((account?.identities || []).map((entry) => entry.provider));
+    return all.filter((key) => {
+      if (synced.has(key)) return false;
+      return key === 'discord' ? true : Boolean(providers?.[key]?.canSync);
+    });
+  }
+
+  /** What is already attached to this account, asked once per page. Null when
+   *  there is no session or the lookup fails — callers treat that as "assume
+   *  there is still something to do", which errs toward offering the action. */
+  let accountIdentitiesPromise = null;
+  function loadAccountIdentities() {
+    if (accountIdentitiesPromise) return accountIdentitiesPromise;
+    const auth = window.WinLEWAuth;
+    if (typeof auth?.hubApiFetch !== 'function') return Promise.resolve(null);
+    accountIdentitiesPromise = auth.hubApiFetch('/api/account/identities')
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data) => (data && data.ok ? data : null))
+      .catch((error) => {
+        console.warn('[nav] account identities unavailable:', error);
+        return null;
+      });
+    return accountIdentitiesPromise;
   }
 
   /** What this deployment can offer, asked once per page. Never throws: a
@@ -1432,22 +1476,38 @@
   /** The two-option chooser, built on demand and anchored under the pill.
    *  Dismissed by a second click, by Escape, or by clicking anywhere else —
    *  a menu with no way out is a trap on touch devices. */
-  function openProviderChooser(link, href, mode) {
+  function openProviderChooser(link, href, mode, options) {
     const existing = document.getElementById('navSyncChooser');
     if (existing) { existing.remove(); return; }
 
     const syncing = mode === 'sync';
+    const offered = Array.isArray(options) && options.length ? options : ['discord', 'x'];
+    const LABELS = { discord: { glyph: '💬', name: 'Discord' }, x: { glyph: '𝕏', name: 'X' } };
     const menu = document.createElement('div');
     menu.id = 'navSyncChooser';
     menu.className = 'navSyncChooser';
     menu.setAttribute('role', 'menu');
     menu.dataset.mode = syncing ? 'sync' : 'signin';
+    // Only what is still to do. A menu that keeps listing an already-synced
+    // provider is how "sync" became a button you could click forever.
+    const rows = offered.map((key) => {
+      const meta = LABELS[key] || { glyph: '•', name: key };
+      return `<button type="button" class="navSyncOption" role="menuitem" data-sync-provider="${key}">`
+        + `<span aria-hidden="true">${meta.glyph}</span> ${meta.name}</button>`;
+    }).join('');
+
+    // Disconnect rides along whenever there IS a session, so ending one is
+    // never more than one menu away — including for someone who still has a
+    // provider left to sync and therefore never sees the pill's own
+    // Disconnect state.
+    const leave = syncing
+      ? '<button type="button" class="navSyncOption navSyncLeave" role="menuitem" data-sync-leave="1">'
+        + '<span aria-hidden="true">⏻</span> Disconnect</button>'
+      : '';
+
     menu.innerHTML = `
       <div class="navSyncChooserTitle">${syncing ? 'Sync an account to unlock payouts' : 'Sign in with'}</div>
-      <button type="button" class="navSyncOption" role="menuitem" data-sync-provider="discord">
-        <span aria-hidden="true">💬</span> Discord</button>
-      <button type="button" class="navSyncOption" role="menuitem" data-sync-provider="x">
-        <span aria-hidden="true">𝕏</span> X</button>
+      ${rows}${leave}
       <div class="navSyncChooserNote">${syncing
         ? 'Either one is enough. Your wallet stays your account.'
         : 'Either one works — you do not need both.'}</div>`;
@@ -1482,6 +1542,9 @@
         else startSignInWith(provider, link, href);
       });
     });
+
+    const leaveBtn = menu.querySelector('[data-sync-leave]');
+    if (leaveBtn) leaveBtn.addEventListener('click', () => { close(); performDisconnect(); });
 
     const first = menu.querySelector('.navSyncOption');
     if (first) first.focus();

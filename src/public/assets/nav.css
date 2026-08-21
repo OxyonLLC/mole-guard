@@ -762,3 +762,23 @@ body{padding-bottom:env(safe-area-inset-bottom, 0px)}
 }
 .navSyncOption:hover{filter:brightness(1.14)}
 .navSyncOption:focus-visible{outline:2px solid #aab4ff;outline-offset:2px}
+
+/* Disconnect is a way out, not an invitation — it must not compete with the
+   thing above it for the same click. Muted, and separated by a hairline so it
+   reads as a different kind of item from the providers. */
+.navSyncOption.navSyncLeave{
+  margin-top:4px;padding-top:11px;
+  border:1px solid transparent;border-top:1px solid var(--wl-border, rgba(255,255,255,.14));
+  border-radius:0 0 10px 10px;
+  background:none;color:var(--wl-text-muted, #c7ccd8);font-weight:800;font-size:13.5px;
+}
+.navSyncOption.navSyncLeave:hover{background:rgba(255,255,255,.06);color:var(--wl-text, #f4f5f8);filter:none}
+
+/* The settled state: everything is attached, so the pill's only remaining job
+   is ending the session. Deliberately quieter than the Discord-blue sync pill
+   — at this point it is housekeeping, not a call to action. */
+.nav .navRight .navSignIn.navSignInDone{
+  background:linear-gradient(180deg, rgba(255,255,255,.10), rgba(255,255,255,.05));
+  border-color:var(--wl-border, rgba(255,255,255,.16));
+  color:var(--wl-text, #f4f5f8);font-weight:800;
+}

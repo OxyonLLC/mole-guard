@@ -1,9 +1,10 @@
-// Clicking the wallet chip disconnects from the site.
+// Disconnecting from the site — where the control lives, and what it does.
 //
-// Before this there was no way out: once connected, ending a session meant
-// clearing browser storage by hand — not a thing to ask of anyone, and
-// impossible for someone on a shared or borrowed machine who just wants to
-// leave.
+// It used to live on the wallet BALANCE CHIP, because there was nowhere else to
+// put it. The owner then clicked their own balance and was asked to log out:
+// "when i click my balance it asks me to logout." A readout that ends your
+// session, sitting between two things people click all day, is a foot-gun. It
+// now lives on the account pill, which is a button and says so.
 //
 // Verified in a real browser during development with a REAL server session
 // (a fake token gets cleared on the first 401, which made an earlier version of
@@ -18,7 +19,8 @@ import { dirname, resolve } from "node:path";
 
 const repoRoot = resolve(dirname(fileURLToPath(import.meta.url)), "../..");
 const nav = readFileSync(resolve(repoRoot, "src/public/assets/nav.js"), "utf8");
-const fn = nav.slice(nav.indexOf("function wireWalletDisconnect"), nav.indexOf('* "Sign in" — the door.'));
+const fn = nav.slice(nav.indexOf("function performDisconnect"), nav.indexOf("function ensureSignInButton"));
+const chip = nav.slice(nav.indexOf("function ensureWalletChip"), nav.indexOf("function performDisconnect"));
 
 describe("wallet disconnect", () => {
   test("it revokes server-side via logout(), never just clears storage", () => {
@@ -30,7 +32,7 @@ describe("wallet disconnect", () => {
 
   test("it confirms before acting", () => {
     assert.match(fn, /window\.confirm\(/,
-      'the chip sits between two things people click all day; a stray tap must not sign anyone out');
+      'it sits in a row of things people click all day; a stray tap must not sign anyone out');
   });
 
   test("the confirmation reassures rather than warns — nothing is actually lost", () => {
@@ -38,24 +40,46 @@ describe("wallet disconnect", () => {
       'play and rewards belong to the account on the server, and the copy should say so');
   });
 
-  test("it is not wired at all when there is no session to end", () => {
-    assert.match(fn, /if \(!auth\.getAuth \|\| !auth\.getAuth\(\)\.session\) return;/,
-      'a chip that offers to disconnect nothing is a control that lies about its own state');
+  test("it does nothing when there is no session helper to call", () => {
+    assert.match(fn, /typeof auth\.logout !== 'function'/,
+      'a control that offers to disconnect nothing is a control that lies about its own state');
+  });
+});
+
+describe("the balance chip is a readout again", () => {
+  test("clicking your own balance does not sign you out", () => {
+    assert.ok(!/addEventListener\('click'/.test(chip),
+      'the chip must not carry a click handler — that is what made a balance a logout button');
+    assert.ok(!/window\.confirm/.test(chip));
   });
 
-  test("keyboard parity — role=button must answer Enter and Space", () => {
-    assert.match(fn, /setAttribute\('role', 'button'\)/);
-    assert.match(fn, /setAttribute\('tabindex', '0'\)/);
-    assert.match(fn, /event\.key === 'Enter'/);
-    assert.match(fn, /event\.key === ' '/);
+  test("it no longer announces itself to assistive tech as an action", () => {
+    assert.ok(!/setAttribute\('role', 'button'\)/.test(chip));
+    assert.ok(!/setAttribute\('tabindex', '0'\)/.test(chip));
+  });
+});
+
+describe("the account pill is where disconnect lives now", () => {
+  const pill = nav.slice(nav.indexOf("function ensureSignInButton"), nav.indexOf("function setAccountPillState"));
+  const states = nav.slice(nav.indexOf("function setAccountPillState"), nav.indexOf("function refineAccountPill"));
+
+  test("three states, and disconnect is one of them", () => {
+    for (const state of ["signin", "sync", "disconnect"]) {
+      assert.ok(states.includes(`${state}:`), `missing the ${state} state`);
+    }
   });
 
-  test("it announces itself to assistive tech as an action, not a readout", () => {
-    assert.match(fn, /aria-label[^\n]*disconnect/i);
+  test("the disconnect state acts immediately — no provider menu to wade through", () => {
+    assert.match(pill, /mode === 'disconnect'.*performDisconnect\(\)/s);
   });
 
-  test("it is wired once, not on every nav rebuild", () => {
-    assert.match(fn, /dataset\.disconnectWired/,
-      'nav.js rebuilds these chips on every page; re-adding the listener would fire the confirm N times');
+  test("keyboard parity comes free — it is an <a>, not a div wearing role=button", () => {
+    assert.match(pill, /createElement\('a'\)/,
+      'an anchor is focusable and Enter-activated by the browser, which a div is not');
+  });
+
+  test("a signed-in pill asks the server what is left before settling", () => {
+    assert.match(pill, /refineAccountPill/,
+      'sync is a job with an end; without this the pill offers it forever');
   });
 });

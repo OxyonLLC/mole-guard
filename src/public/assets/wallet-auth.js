@@ -854,6 +854,7 @@
       }
 
       localStorage.setItem(AuthKeys.session, li.session);
+      clearIdleNotice(); // signed in again; the notice has served its purpose
       localStorage.setItem(AuthKeys.app, li.app || 'mole');
       try {
         const kind = String(li.discordUserId || '').startsWith('wallet:') ? 'wallet' : 'discord';
@@ -923,6 +924,16 @@
   // makes this survive a reload — reopening a page after an hour away
   // shouldn't silently resume a stale session.
   const IDLE_ACTIVITY_KEY = 'winlew.verify.lastActivity';
+  // Set when an idle logout actually happens, cleared when the notice is
+  // dismissed or a new session begins.
+  //
+  // WHY IT HAS TO PERSIST. The whole point of an idle timeout is that nobody is
+  // watching when it fires, and the notice used to be posted at that moment and
+  // removed twelve seconds later — so the person it was written for never saw
+  // it. They came back to a site that had quietly forgotten them, which reads
+  // as a bug in the login: "sometimes acts like im in incognito mode." The
+  // timeout itself is deliberate and unchanged; only its legibility is fixed.
+  const IDLE_LOGOUT_KEY = 'winlew.verify.idleLogout';
   const DEFAULT_IDLE_MS = 5 * 60 * 1000;
   const IDLE_CHECK_MS = 15 * 1000;
 
@@ -960,8 +971,15 @@
     return Number.isFinite(raw) && raw > 0 ? raw : 0;
   }
 
+  function clearIdleNotice() {
+    try { localStorage.removeItem(IDLE_LOGOUT_KEY); } catch {}
+    const el = document.getElementById('winlewIdleNotice');
+    if (el) el.remove();
+  }
+
   function showIdleNotice() {
     if (document.getElementById('winlewIdleNotice')) return;
+    if (!document.body) return;
     const el = document.createElement('div');
     el.id = 'winlewIdleNotice';
     el.setAttribute('role', 'status');
@@ -974,9 +992,15 @@
       'box-shadow:0 18px 54px rgba(0,0,0,.45)',
     ].join(';');
     el.innerHTML = '🔒 Wallet disconnected after inactivity. '
-      + '<span style="opacity:.82;font-weight:500">Reconnect when you\'re ready — nothing was sent.</span>';
+      + '<span style="opacity:.82;font-weight:500">Reconnect when you\'re ready — nothing was sent.</span> '
+      + '<button type="button" id="winlewIdleNoticeClose" style="margin-left:10px;padding:4px 10px;'
+      + 'border-radius:8px;border:1px solid rgba(214,168,102,.45);background:none;color:#f6efe8;'
+      + 'font:inherit;font-size:13px;cursor:pointer">Got it</button>';
     document.body.appendChild(el);
-    setTimeout(() => el.remove(), 12000);
+    // No auto-dismiss. It stays until acknowledged, because the reader was not
+    // in the room when it appeared.
+    const close = document.getElementById('winlewIdleNoticeClose');
+    if (close) close.addEventListener('click', clearIdleNotice);
   }
 
   function startIdleWatch() {
@@ -995,8 +1019,15 @@
     events.forEach((evt) => window.addEventListener(evt, onActivity, { passive: true, capture: true }));
     // Returning to the tab counts as activity; leaving it does not.
     document.addEventListener('visibilitychange', () => {
-      if (document.visibilityState === 'visible') onActivity();
+      if (document.visibilityState !== 'visible') return;
+      onActivity();
+      // They were away while it fired. Now that somebody is looking, say what
+      // happened rather than letting a signed-out site speak for itself.
+      try { if (localStorage.getItem(IDLE_LOGOUT_KEY)) showIdleNotice(); } catch {}
     });
+
+    // Same again for a reload or a fresh page in the same tab.
+    try { if (!getAuth().session && localStorage.getItem(IDLE_LOGOUT_KEY)) showIdleNotice(); } catch {}
 
     setInterval(() => {
       if (!getAuth().session) return;
@@ -1005,6 +1036,7 @@
       if (Date.now() - last < idleTimeoutMs()) return;
       logout();
       try { localStorage.removeItem(IDLE_ACTIVITY_KEY); } catch {}
+      try { localStorage.setItem(IDLE_LOGOUT_KEY, String(Date.now())); } catch {}
       showIdleNotice();
     }, IDLE_CHECK_MS);
   }
