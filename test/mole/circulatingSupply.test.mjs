@@ -158,3 +158,53 @@ describe("it refuses to publish a number it cannot stand behind", () => {
     assert.equal(r.ok, false);
   });
 });
+
+// ── The external listing contract (2026-08-20) ────────────────────────────
+//
+// Jupiter's token review (verified.jup.ag) states its requirement exactly:
+//
+//     Must return JSON: {"circulatingSupply": number}
+//
+// /api/transparency/status was submitted for that and REJECTED with
+// "Circulating supply is 0 or less". The reason is a type trap worth pinning,
+// because that payload DOES have a top-level `circulatingSupply` key — whose
+// value is this object, not a number. Jupiter reads the key, gets an object
+// where it expects a number, coerces it to NaN, and reports zero.
+//
+// /api/supply/circulating exists to serve the number itself. These tests guard
+// the two halves that matter: the figure must survive Number() as a positive
+// finite value, and the reason the dedicated route exists must stay documented
+// so nobody "simplifies" it away by pointing Jupiter back at the big payload.
+describe("supply figures are consumable by an external listing service", () => {
+  test("circulatingDisplay converts to a positive finite number", () => {
+    const r = buildCirculatingSupply(MINT, components);
+    const n = Number(r.circulatingDisplay);
+    assert.ok(Number.isFinite(n), `Number("${r.circulatingDisplay}") must be finite`);
+    assert.ok(n > 0, 'a listing service treats "0 or less" as a rejection');
+    assert.equal(n, 811724836.426356);
+  });
+
+  test("totalSupplyDisplay converts the same way", () => {
+    const r = buildCirculatingSupply(MINT, components);
+    const n = Number(r.totalSupplyDisplay);
+    assert.ok(Number.isFinite(n) && n > 0);
+    assert.equal(n, 950000000);
+  });
+
+  test("THE TRAP: the whole result is an object, so it must never be sent as the value", () => {
+    const r = buildCirculatingSupply(MINT, components);
+    assert.equal(typeof r, 'object');
+    assert.ok(Number.isNaN(Number(r)),
+      'Number(result) is NaN — this is exactly what produced "Circulating supply is 0 or less"');
+  });
+
+  test("a failed computation reports it instead of producing a number", () => {
+    // The endpoint answers 503 on this rather than 0. A listing service that
+    // receives an error keeps its last value; one that receives 0 publishes a
+    // zero supply, which is the worst available outcome.
+    const broken = components.map((c) => (c.id === 'lock50m' ? { ...c, ok: false, winlewBalance: null } : c));
+    const r = buildCirculatingSupply(MINT, broken);
+    assert.equal(r.ok, false);
+    assert.equal(r.circulatingDisplay, undefined, 'no figure may be emitted from incomplete source data');
+  });
+});

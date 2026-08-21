@@ -4330,16 +4330,141 @@ app.post("/api/profile/update", simpleRateLimit({ windowMs: 10_000, max: 30 }), 
     };
   }
 
+  /** One cached snapshot, shared by every route that needs it. Extracted when
+   *  the supply endpoints were added: building it is ~10 RPC reads, and an
+   *  external service polling for supply must not trigger that on every hit. */
+  async function cachedTransparencySnapshot() {
+    if (_transparencyCache && Date.now() - _transparencyCache.at < TRANSPARENCY_CACHE_MS) {
+      return _transparencyCache.data;
+    }
+    const snapshot = await buildTransparencySnapshot();
+    _transparencyCache = { at: Date.now(), data: snapshot };
+    return snapshot;
+  }
+
   app.get("/api/transparency/status", simpleRateLimit({ windowMs: 10_000, max: 30 }), async (_req, res) => {
     try {
-      if (_transparencyCache && Date.now() - _transparencyCache.at < TRANSPARENCY_CACHE_MS) {
-        return res.json({ ok: true, ..._transparencyCache.data });
-      }
-      const snapshot = await buildTransparencySnapshot();
-      _transparencyCache = { at: Date.now(), data: snapshot };
-      return res.json({ ok: true, ...snapshot });
+      return res.json({ ok: true, ...(await cachedTransparencySnapshot()) });
     } catch (error) {
       return res.status(500).json({ ok: false, error: error?.message || "transparency_status_failed" });
+    }
+  });
+
+  // ── Supply endpoints, for external listing services ─────────────────────
+  //
+  // WHY THESE EXIST. Jupiter's token review (verified.jup.ag) asks for a
+  // circulating-supply URL and states the contract exactly:
+  //
+  //     Must return JSON: {"circulatingSupply": number}
+  //
+  // /api/transparency/status was submitted for that and was REJECTED with
+  // "Circulating supply is 0 or less" — for a reason worth writing down,
+  // because it is a trap anyone reusing that response will fall into. That
+  // payload has a top-level `circulatingSupply` key too, but its value is an
+  // OBJECT (totals, percentages, the excluded wallet list). Jupiter reads the
+  // key, gets an object where it expects a number, and coerces it to NaN.
+  // Same key, wrong type, and the failure reads as "your supply is zero".
+  //
+  // These return exactly the number, and nothing else.
+  //
+  // THEY NEVER RETURN 0. If the figure cannot be computed — any component
+  // wallet unreadable — buildCirculatingSupply() reports ok:false rather than
+  // guessing, and these answer 503. A listing service that gets an error keeps
+  // its last known value and retries; one that gets a 0 publishes a zero
+  // supply, which is the worst outcome available here.
+  //
+  // Wildcard CORS is deliberate and safe: public, read-only, no credentials,
+  // no secrets, and the site's normal origin allowlist would otherwise block a
+  // validator running in a browser — which is precisely how the rejection
+  // above was produced.
+  function sendSupply(res, { key, value, format }) {
+    res.setHeader("Access-Control-Allow-Origin", "*");
+    res.setHeader("Cache-Control", "public, max-age=60");
+    if (String(format || "").toLowerCase() === "plain") {
+      // CoinGecko/CMC-style: a bare number as text, no envelope.
+      res.setHeader("Content-Type", "text/plain; charset=utf-8");
+      return res.send(String(value));
+    }
+    return res.json({ [key]: value });
+  }
+
+  // LAST KNOWN GOOD, so an external poller is never made to wait for a cold
+  // RPC build. The transparency snapshot is ~10 chain reads and takes seconds
+  // when the 60s cache has lapsed — long enough for a validator to time out and
+  // record a failure. Supply changes only when tokens are burned or locks move,
+  // so answering instantly with a value from a minute ago is strictly better
+  // than answering slowly, and enormously better than not answering.
+  //
+  // Bounded: past SUPPLY_MAX_STALE_MS the stale value is abandoned and the
+  // endpoint reports unavailable rather than serving a figure old enough to be
+  // wrong. Silence beats a stale number presented as current.
+  const SUPPLY_MAX_STALE_MS = 30 * 60_000;
+  let _supplyLastGood = null;
+  let _supplyRefreshing = false;
+
+  function refreshSupplyInBackground() {
+    if (_supplyRefreshing) return;
+    _supplyRefreshing = true;
+    cachedTransparencySnapshot()
+      .then((snapshot) => {
+        const supply = snapshot?.circulatingSupply;
+        if (supply?.ok) {
+          const circulating = Number(supply.circulatingDisplay);
+          const total = Number(supply.totalSupplyDisplay);
+          if (circulating > 0 && total > 0) _supplyLastGood = { circulating, total, at: Date.now() };
+        }
+      })
+      .catch((error) => console.warn("[supply] background refresh failed:", error?.message || error))
+      .finally(() => { _supplyRefreshing = false; });
+  }
+
+  /** The freshest trustworthy figures, without ever blocking on a cold build. */
+  async function resolveSupply() {
+    const cacheWarm = _transparencyCache && Date.now() - _transparencyCache.at < TRANSPARENCY_CACHE_MS;
+    if (!cacheWarm && _supplyLastGood && Date.now() - _supplyLastGood.at < SUPPLY_MAX_STALE_MS) {
+      refreshSupplyInBackground();
+      return { ..._supplyLastGood, stale: true };
+    }
+    const supply = (await cachedTransparencySnapshot())?.circulatingSupply;
+    if (!supply?.ok) {
+      if (_supplyLastGood && Date.now() - _supplyLastGood.at < SUPPLY_MAX_STALE_MS) {
+        return { ..._supplyLastGood, stale: true };
+      }
+      return { error: supply?.reason || "incomplete_source_data" };
+    }
+    const circulating = Number(supply.circulatingDisplay);
+    const total = Number(supply.totalSupplyDisplay);
+    if (!(circulating > 0) || !(total > 0)) return { error: "non_positive_result" };
+    _supplyLastGood = { circulating, total, at: Date.now() };
+    return { circulating, total, stale: false };
+  }
+
+  function supplyUnavailable(res, reason) {
+    res.setHeader("Access-Control-Allow-Origin", "*");
+    // no-store: never let a proxy cache an outage as if it were an answer.
+    res.setHeader("Cache-Control", "no-store");
+    return res.status(503).json({ error: "supply_unavailable", reason: reason || "incomplete_source_data" });
+  }
+
+  app.get("/api/supply/circulating", simpleRateLimit({ windowMs: 10_000, max: 60 }), async (req, res) => {
+    try {
+      const supply = await resolveSupply();
+      if (supply.error) return supplyUnavailable(res, supply.error);
+      return sendSupply(res, { key: "circulatingSupply", value: supply.circulating, format: req.query.format });
+    } catch (error) {
+      console.warn("[supply] circulating failed:", error?.message || error);
+      return supplyUnavailable(res, "lookup_failed");
+    }
+  });
+
+  app.get("/api/supply/total", simpleRateLimit({ windowMs: 10_000, max: 60 }), async (req, res) => {
+    try {
+      const supply = await resolveSupply();
+      if (supply.error) return supplyUnavailable(res, supply.error);
+      return sendSupply(res, { key: "totalSupply", value: supply.total, format: req.query.format });
+    } catch (error) {
+      console.warn("[supply] total failed:", error?.message || error);
+      return supplyUnavailable(res, "lookup_failed");
     }
   });
 
