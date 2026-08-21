@@ -75,21 +75,38 @@ curl -s "https://winlew.co/verify/api-proxy.php?path=/api/supply/circulating"
    ever mentioned X. Fixed — the pill now asks `GET /api/account/providers`
    and offers a chooser when X is available.
 
-   **Two things still to do on the serving machine:**
-   - **Restart the app.** `isXOAuthConfigured()` reads `process.env`; keys
-     added to `.env` after the last start are invisible to the running process.
-     Check it from anywhere with one curl:
-     ```
-     curl -s "https://winlew.co/verify/api-proxy.php?path=/api/account/providers"
-     # {"ok":true,"providers":{...,"x":{"available":true,...}}}  <- restarted, live
-     # "x":{"available":false,...}                               <- not restarted yet
-     ```
+   **X can now SIGN IN, not just sync** (2026-08-21, second pass). The first
+   cut wired the chooser only into the pill's sync mode, so a visitor with no
+   session still got Discord and nothing else. `POST /api/account/signin/x/start`
+   creates an `x:<hash>` account — or signs in to the account that already holds
+   that X id — and the pill offers the choice in both modes.
+
+   **Which account a wallet joins**, settled by the owner 2026-08-21 —
+   "Discord is our MAIN Gateway, but not everyone has this":
+   1. wallet already linked to a Discord account -> that account, always;
+   2. otherwise, signed in with a PROVEN identity -> the account already in
+      hand (this is what stops an X sign-in being dropped on wallet connect);
+   3. otherwise -> a new wallet-rooted account, exactly as before.
+
+   Step 2 tests `canBePaid()`, not "has a session": an anonymous wallet-only
+   session has proved nothing, and letting it absorb further wallets would make
+   an account's membership depend on connection order.
+
+   **One thing still to do on the serving machine:**
    - **Register the callback in the X app.** `X_REDIRECT_URI` must be listed
      verbatim in the developer portal, and it moves whenever the ngrok host
      moves. A mismatch fails at the consent screen, not before it.
 
+   Confirmed live 2026-08-21 after the owner restarted:
+   `curl -s "https://winlew.co/verify/api-proxy.php?path=/api/account/providers"`
+   returns `"x":{"available":true,...}`. That curl stays the deploy check —
+   `false` there while the keys ARE in `.env` means the process was not
+   restarted.
+
    The Consumer Key/Secret posted in chat earlier are a **different** credential
-   from the OAuth 2.0 pair now in use — still worth regenerating.
+   from the OAuth 2.0 pair now in use — still worth regenerating. So are the
+   Access/Refresh tokens from the portal's token generator, pasted 2026-08-21;
+   this flow never uses them, but they are live for the owner's own account.
 
 2. **Re-enable the one-account rule** once the sign-in button is live:
    `HUB_REQUIRE_LOGIN_BEFORE_CONNECT=true`, then restart. Upload `nav.js`,

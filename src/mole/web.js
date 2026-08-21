@@ -46,7 +46,7 @@ import { getSplBalance, computeLewcrewFlags, getOwnerTokenSnapshot, getTokenAcco
 import { syncGuildRolesForUser, fetchGuildMemberFacts } from "./guildRoles.js";
 import { evaluateIdentityAge, explainIdentityRefusal, identityGateConfig, IDENTITY_REASONS } from "./identityAge.js";
 import { refreshManagedFile } from "./storage.js";
-import { syncIdentity, listSyncedIdentities, canBePaid, unsyncIdentity, IDENTITY_PROVIDERS } from "./syncedIdentities.js";
+import { syncIdentity, listSyncedIdentities, canBePaid, unsyncIdentity, accountForIdentity, IDENTITY_PROVIDERS } from "./syncedIdentities.js";
 import { isXOAuthConfigured, createPkcePair, buildXAuthorizeUrl, exchangeXCode, fetchXUser } from "./xOAuth.js";
 import { recordRewardClaim, listRewardClaims, getRewardSummary, getRecentClaimStats, reassignClaims, getGameLeaderboard, getGamePopularity } from "./rewardHistory.js";
 import {
@@ -197,11 +197,18 @@ export function safeNextPath(value) {
  * stored against it here and read back there. The browser never carries the
  * account id, so it cannot nominate an account it does not hold a session for.
  */
-function encodeSyncState({ appKey, accountId, next, verifier = null }) {
+function encodeSyncState({ appKey, accountId, next, verifier = null, mode = "sync" }) {
   // `v` is the PKCE code verifier for an X sync. It lives here because this
   // blob is stored against a server-side session id and never leaves the
   // server — the browser only ever holds the id.
-  const payload = JSON.stringify({ a: appKey || "mole", id: accountId, n: next || null, v: verifier });
+  //
+  // `m` separates the two things an X round trip can be. A SYNC attaches an
+  // identity to an account that already exists and must name it. A SIGN-IN has
+  // no account yet — it is how the account comes into being — so it carries no
+  // id at all, and the callback resolves one from the X user it gets back.
+  const payload = JSON.stringify({
+    a: appKey || "mole", id: accountId || "", n: next || null, v: verifier, m: mode === "signin" ? "signin" : "sync",
+  });
   return `sync:${Buffer.from(payload, "utf8").toString("base64url")}`;
 }
 
@@ -209,12 +216,19 @@ function decodeSyncState(raw) {
   if (typeof raw !== "string" || !raw.startsWith("sync:")) return null;
   try {
     const parsed = JSON.parse(Buffer.from(raw.slice(5), "base64url").toString("utf8"));
-    if (!parsed || typeof parsed.id !== "string" || !parsed.id) return null;
+    if (!parsed) return null;
+    const mode = parsed.m === "signin" ? "signin" : "sync";
+    // A sync MUST name its target account — without one there is nothing to
+    // attach to, and a blank id would be a wildcard. A sign-in must NOT carry
+    // one, so this check stays scoped to the sync case rather than becoming a
+    // blanket requirement that would reject every sign-in.
+    if (mode === "sync" && (typeof parsed.id !== "string" || !parsed.id)) return null;
     return {
       appKey: parsed.a || "mole",
-      accountId: parsed.id,
+      accountId: typeof parsed.id === "string" ? parsed.id : "",
       next: safeNextPath(parsed.n),
       verifier: typeof parsed.v === "string" ? parsed.v : null,
+      mode,
     };
   } catch {
     return null;
@@ -224,6 +238,17 @@ function decodeSyncState(raw) {
 function walletProfileId(wallet) {
   const digest = crypto.createHash("sha256").update(String(wallet || "").trim()).digest("hex").slice(0, 32);
   return `wallet:${digest}`;
+}
+
+/** The account id for someone whose first proof was X, mirroring
+ *  walletProfileId(). Hashed rather than stored raw for the same reason the
+ *  wallet one is: the id appears in logs and payload records, and an X user id
+ *  is a real person on another platform. The X id itself lives once, in the
+ *  synced-identities store, which is the thing that enforces one-person-one-
+ *  account. */
+function xProfileId(xUserId) {
+  const digest = crypto.createHash("sha256").update(`x:${String(xUserId || "").trim()}`).digest("hex").slice(0, 32);
+  return `x:${digest}`;
 }
 
 function walletVerificationWarning(verification) {
@@ -667,6 +692,64 @@ function sessionFromRequest(req) {
 function isDiscordActivityDocumentRequest(req) {
   const path = String(req?.path || "");
   return /^(?:\/mole-hub(?:\/(?:index\.html)?)?)$/i.test(path);
+}
+
+/**
+ * What an OAuth callback says when it was reached WITHOUT an authorization code.
+ *
+ * WHY THIS EXISTS. Both callbacks used to answer `400 Missing code` — two words
+ * on a blank page. On 2026-08-21 the owner opened the X callback URL directly to
+ * test it, got exactly that, and reasonably read it as the integration being
+ * broken and a credential being absent. It was neither: a callback URL is not a
+ * page, and a direct visit has no `?code=` because only the provider's redirect
+ * puts one there.
+ *
+ * Two genuinely different arrivals land here and must not read the same:
+ *   - `?error=access_denied` — the person pressed Cancel on the consent screen.
+ *     That is a decision, not a fault, and nothing should look alarming.
+ *   - nothing at all — someone typed the URL in. Say what the URL is for and
+ *     point at the control that actually starts the flow.
+ *
+ * Plain HTML with an inline <style>: `script-src 'self'` blocks inline script
+ * (see the redirect-stub note elsewhere in this file), while `style-src` does
+ * allow 'unsafe-inline', so styling is safe here and scripting is not.
+ */
+function oauthCallbackLanding(res, { provider, query, startedFrom = "/verify/profile.html" }) {
+  const label = provider === "x" ? "X" : "Discord";
+  const declined = String(query?.error || "");
+
+  const heading = declined
+    ? `${label} sign-in was cancelled`
+    : `This is ${label}'s callback URL, not a page`;
+  const body = declined
+    ? `Nothing was changed and nothing was shared. You can start again whenever you like.`
+    : `Nothing is wrong. This address is where ${label} sends you back after you approve the `
+      + `connection, and it only works with the one-time code ${label} attaches to it. Opening it `
+      + `directly means there is no code to read.`;
+  const hint = declined
+    ? ""
+    : `<p class="hint">To actually start the sync: connect your wallet, then use `
+      + `<strong>Sync account</strong> in the header — or the ${label} button on your profile.</p>`;
+
+  // 400 for a bare visit (the request really is malformed); 200 for a decline,
+  // which is a completed round trip whose answer happened to be "no".
+  res.status(declined ? 200 : 400).type("html").send(
+    `<!doctype html><html lang="en"><head><meta charset="utf-8">`
+    + `<meta name="viewport" content="width=device-width,initial-scale=1">`
+    + `<meta name="robots" content="noindex">`
+    + `<title>${heading}</title><style>`
+    + `body{margin:0;min-height:100vh;display:flex;align-items:center;justify-content:center;`
+    + `background:#130b08;color:#f4f5f8;font:16px/1.55 system-ui,-apple-system,Segoe UI,sans-serif;padding:24px}`
+    + `main{max-width:520px}h1{font-size:21px;margin:0 0 12px}p{margin:0 0 12px;color:#d7dae3}`
+    + `.hint{color:#c7ccd8;font-size:14.5px}`
+    + `a{display:inline-block;margin-top:8px;padding:10px 16px;border-radius:10px;`
+    + `background:linear-gradient(180deg,rgba(214,168,102,.34),rgba(125,88,55,.32));`
+    + `border:1px solid rgba(214,168,102,.55);color:#fff;font-weight:900;text-decoration:none}`
+    + `</style></head><body><main>`
+    + `<h1>${heading}</h1><p>${body}</p>${hint}`
+    + `<a href="${startedFrom}">Back to your profile</a>`
+    + `</main></body></html>`,
+  );
 }
 
 function buildHelmetOptions(cfg, { activityEmbed = false } = {}) {
@@ -2401,7 +2484,7 @@ export async function startWeb() {
   app.get("/discord-oauth-callback", async (req, res) => {
   const code = String(req.query.code || "");
   const state = String(req.query.state || "");
-  if (!code) return res.status(400).send("Missing code");
+  if (!code) return oauthCallbackLanding(res, { provider: "discord", query: req.query });
 
   let appKey = "mole";
   let returnTo = null;
@@ -3067,8 +3150,30 @@ export async function startWeb() {
       });
 
       const hit = findLinkedProfileByWallet(wallet);
-      const discordUserId = hit?.discordUserId || walletProfileId(wallet);
-      const profileCreated = !hit && !getProfilePrefsByUser(discordUserId);
+
+      // WHICH ACCOUNT DOES THIS WALLET JOIN? Three answers, in order, and the
+      // order is the owner's: "Discord is our MAIN Gateway, but not everyone
+      // has this."
+      //
+      //   1. The wallet is already linked to a Discord account -> that one.
+      //      Discord outranks whatever session is in hand, always.
+      //   2. Otherwise, if they are signed in with a PROVEN identity -> the
+      //      account they are already using. Before this, connecting a wallet
+      //      after signing in with X minted a fresh `wallet:` account and left
+      //      the X-rooted one behind, which is a person losing their account by
+      //      following the instructions.
+      //   3. Otherwise -> a new wallet-rooted account, exactly as before.
+      //
+      // canBePaid() is the test for step 2 rather than "has a session",
+      // deliberately. An anonymous wallet-only session has proved nothing, and
+      // letting it absorb further wallets would make an account's membership
+      // depend on the order someone happened to connect in. A proven account —
+      // Discord snowflake, or a synced Discord/X identity — is a person, and
+      // "many wallets per person" is the model.
+      const heldAccountId = String(getSession(sessionFromRequest(req))?.discordUserId || "");
+      const carryOver = !hit && heldAccountId && canBePaid(heldAccountId) ? heldAccountId : "";
+      const discordUserId = hit?.discordUserId || carryOver || walletProfileId(wallet);
+      const profileCreated = !hit && !carryOver && !getProfilePrefsByUser(discordUserId);
 
       // ONE ACCOUNT PER PERSON (2026-08-20, the owner's decision).
       //
@@ -3101,7 +3206,7 @@ export async function startWeb() {
           error: "login_required",
           loginUrl: "/linked-role/mole",
           message:
-            "Sign in with Discord first, then connect this wallet. " +
+            "Sign in with Discord or X first, then connect this wallet. " +
             "One account per person — an account can hold several wallets, and your play carries over when you link it.",
         });
       }
@@ -3111,9 +3216,12 @@ export async function startWeb() {
       // channel with "New wallet signed in" lines — which is exactly how the
       // 2026-08-16 run buried its own signal in noise.
       //
-      // Gated on !isDiscordId: a verified member reconnecting repeatedly is
-      // normal and must never trip this. Only anonymous wallet identities count.
-      if (!isDiscordId(discordUserId)) {
+      // Gated on canBePaid, not isDiscordId: a verified member reconnecting
+      // repeatedly is normal and must never trip this, and since 2026-08-21
+      // "verified member" includes an X-rooted account — which is not a Discord
+      // snowflake and would otherwise be counted as an anonymous wallet every
+      // time its owner connected. Only accounts that have proved nothing count.
+      if (!canBePaid(discordUserId)) {
         const clientKey = resolveClientKey({
           reqIp: req.ip,
           headers: req.headers,
@@ -3168,10 +3276,16 @@ export async function startWeb() {
           // printed "Linked: known Discord account" beside "User: —" whenever
           // the linked profile was itself wallet-only — the log contradicting
           // itself in two adjacent lines.
-          Linked: isDiscordId(discordUserId) ? "known Discord account" : "wallet-only profile",
+          Linked: isDiscordId(discordUserId)
+            ? "known Discord account"
+            : (carryOver ? "signed-in account (wallet added)" : "wallet-only profile"),
         },
       });
       if (profileCreated) saveProfilePrefs({ discordUserId, wallet });
+      // The carried-over account has no wallet on it yet — it was rooted in X
+      // or Discord, not in a wallet — so record this one. Without it the
+      // account keeps its identity and forgets where to pay.
+      else if (carryOver) saveProfilePrefs({ discordUserId, wallet });
       const verification = hit
         ? getWalletVerificationStatus(hit.record)
         : { ...getWalletVerificationStatus(null), wallet };
@@ -4676,13 +4790,43 @@ app.post("/api/profile/update", simpleRateLimit({ windowMs: 10_000, max: 30 }), 
     }
   });
 
+  /**
+   * SIGN IN with X — no session required, because this is how the session comes
+   * into being.
+   *
+   * WHY. The nav pill offered a chooser only once you already had a session, so
+   * a visitor with no Discord account clicked "Sign in" and got Discord and
+   * nothing else: "when i click sign-in ONLY DISCORD LOADS." The premise of
+   * this whole feature is that not everyone has Discord, which is worth very
+   * little if Discord is still the only way through the front door.
+   *
+   * The account model absorbs this without a rewrite. An account id is an
+   * opaque string — `wallet:<hash>` today, now `x:<hash>` as well — and
+   * canBePaid() is already satisfied by ANY synced identity, so an X-rooted
+   * account is payable from the moment it exists. A wallet is attached later,
+   * the same way a wallet-rooted account attaches Discord.
+   *
+   * Unauthenticated, so the rate limit is tighter than the sync route's.
+   */
+  app.post("/api/account/signin/x/start", simpleRateLimit({ windowMs: 60_000, max: 10 }), (req, res) => {
+    if (!isXOAuthConfigured()) return res.status(503).json({ ok: false, error: "x_oauth_not_configured" });
+    try {
+      const next = safeNextPath(req.body?.next) || "/verify/profile.html";
+      const { verifier, challenge } = createPkcePair();
+      const state = createSession(encodeSyncState({ appKey: "x", accountId: "", next, verifier, mode: "signin" }));
+      return res.json({ ok: true, url: buildXAuthorizeUrl({ state, challenge }) });
+    } catch (error) {
+      return res.status(500).json({ ok: false, error: error?.message || "signin_start_failed" });
+    }
+  });
+
   // X's callback. Separate from Discord's because the token exchange, the user
   // lookup and the PKCE requirement are all different; sharing one handler
   // would be a branch on every line.
   app.get("/x-oauth-callback", async (req, res) => {
     const code = String(req.query.code || "");
     const state = String(req.query.state || "");
-    if (!code) return res.status(400).send("Missing code");
+    if (!code) return oauthCallbackLanding(res, { provider: "x", query: req.query });
 
     const decoded = decodeSyncState(getSession(state)?.discordUserId || "");
     if (!decoded || !decoded.verifier) {
@@ -4694,6 +4838,36 @@ app.post("/api/profile/update", simpleRateLimit({ windowMs: 10_000, max: 30 }), 
     try {
       const token = await exchangeXCode({ code, verifier: decoded.verifier });
       const user = await fetchXUser({ accessToken: token.access_token });
+
+      // ── SIGN IN: no account named, so resolve or create one ──────────────
+      //
+      // An X id that is already synced somewhere SIGNS IN to that account
+      // rather than minting a second one. This is the same "one identity, one
+      // account" rule the sync path enforces by refusing — here the right
+      // answer is not a refusal but a login, because the person asking IS the
+      // owner of that account and has just proved it.
+      if (decoded.mode === "signin") {
+        const existing = accountForIdentity(IDENTITY_PROVIDERS.X, user.id);
+        const accountId = existing || xProfileId(user.id);
+        if (!existing) {
+          syncIdentity({
+            accountId,
+            provider: IDENTITY_PROVIDERS.X,
+            providerUserId: user.id,
+            handle: user.username || null,
+          });
+        }
+        const session = createSession(accountId, cfg.DISCORD_ACTIVITY_SESSION_TTL_SEC);
+        void logSiteEvent({
+          type: existing ? "x_signin" : "x_account_created", icon: existing ? "🔑" : "✨",
+          source: SITE_LOG_SOURCES.WALLET,
+          title: existing ? "Signed in with X" : "New account created from X",
+          fields: { Account: accountId, Provider: "x" },
+        });
+        res.setHeader("Cache-Control", "no-store");
+        return res.redirect(302, buildUiUrl(`${cfg.SITE_BASE_URL}${back}`, { session, app: "mole" }));
+      }
+
       const result = syncIdentity({
         accountId: decoded.accountId,
         provider: IDENTITY_PROVIDERS.X,
@@ -4737,18 +4911,23 @@ app.post("/api/profile/update", simpleRateLimit({ windowMs: 10_000, max: 30 }), 
    * nothing until the app is restarted, and this endpoint is how to tell those
    * two states apart without guessing.
    *
-   * `canSignIn` is not the same as `available`. Discord can create a session
-   * from nothing. X can only be ATTACHED to an account that already exists
-   * (wallet-rooted or Discord-rooted), because nothing in this model mints an
-   * account from an X id. Offering "sign in with X" to a visitor with no
-   * session would be a button that cannot finish.
+   * `canSignIn` is not the same as `available` — it was false for X until
+   * 2026-08-21, when nothing minted an account from an X id and offering
+   * "sign in with X" would have been a button that could not finish. It is
+   * true now: /api/account/signin/x/start creates an `x:<hash>` account, or
+   * signs in to the one that already holds that X id. The distinction stays in
+   * the payload because it is a real property of a provider, not a constant.
    */
   app.get("/api/account/providers", simpleRateLimit({ windowMs: 10_000, max: 60 }), (_req, res) => {
     return res.json({
       ok: true,
       providers: {
         discord: { available: true, canSignIn: true, canSync: true },
-        x: { available: isXOAuthConfigured(), canSignIn: false, canSync: isXOAuthConfigured() },
+        x: {
+          available: isXOAuthConfigured(),
+          canSignIn: isXOAuthConfigured(),
+          canSync: isXOAuthConfigured(),
+        },
       },
     });
   });
@@ -4761,8 +4940,11 @@ app.post("/api/profile/update", simpleRateLimit({ windowMs: 10_000, max: 30 }), 
       ok: true,
       accountId,
       // `wallet:` ids are wallet-rooted accounts; a numeric id is a Discord
-      // account from before this model existed, and its id is its own proof.
-      rootedIn: isDiscordId(accountId) ? "discord" : "wallet",
+      // account from before this model existed, and its id is its own proof;
+      // `x:` is an account whose first proof was X. Left as three cases rather
+      // than "discord or not", because the page says different things about
+      // each and a wrong root reads as the page not knowing who you are.
+      rootedIn: isDiscordId(accountId) ? "discord" : (String(accountId).startsWith("x:") ? "x" : "wallet"),
       canBePaid: canBePaid(accountId),
       publicIdentity: (getProfilePrefsByUser(accountId) || {}).publicIdentity === true,
       identities: listSyncedIdentities(accountId).map((entry) => ({

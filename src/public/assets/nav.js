@@ -1331,20 +1331,18 @@
     link.setAttribute('href', href);
     link.dataset.mode = syncing ? 'sync' : 'signin';
 
-    if (syncing && !link.dataset.syncWired) {
+    // WIRED IN BOTH MODES, and it took two goes to get there.
+    //
+    // First attempt wired only the sync mode, so a visitor with no session at
+    // all still went straight to Discord: "when i click sign-in ONLY DISCORD
+    // LOADS." The premise of the whole feature is that not everyone has
+    // Discord, which is worth very little if Discord is the only front door.
+    if (!link.dataset.syncWired) {
       link.dataset.syncWired = '1';
       link.addEventListener('click', async (event) => {
-        if (link.dataset.mode !== 'sync') return;
         if (typeof auth?.hubApiFetch !== 'function') return; // let the href do it
         event.preventDefault();
 
-        // MORE THAN ONE DOOR, when there is more than one door.
-        //
-        // This pill used to go straight to Discord with no way to reach X. The
-        // owner's report was exactly that: credentials were on the server and
-        // "i still dont see an X Prompt", because the only control anyone
-        // clicks never offered it. Ask the server what it can actually do, and
-        // when that is more than one provider, let the person choose.
         // The lookup is a network round trip on the first click. Say so, or
         // the pill looks like it swallowed the press.
         const restore = link.innerHTML;
@@ -1352,9 +1350,16 @@
         const providers = await loadAuthProviders();
         link.innerHTML = restore;
 
-        if (providers?.x?.canSync) { openSyncChooser(link, href); return; }
+        // Two different verbs behind one pill. SYNC attaches a provider to the
+        // account they are already using; SIGN IN creates or restores one. The
+        // provider list answers a different question for each, so ask the right
+        // one — X being syncable does not mean it can mint a session.
+        const mode = link.dataset.mode === 'sync' ? 'sync' : 'signin';
+        const xOffered = mode === 'sync' ? providers?.x?.canSync : providers?.x?.canSignIn;
+        if (xOffered) { openProviderChooser(link, href, mode); return; }
 
-        startSyncWith('discord', link, href);
+        if (mode === 'sync') { startSyncWith('discord', link, href); return; }
+        window.location.href = href; // Discord sign-in is a plain link
       });
     }
     return link;
@@ -1376,6 +1381,29 @@
         return null;
       });
     return authProvidersPromise;
+  }
+
+  /** Start a SIGN-IN with a provider. Discord is a plain navigation; X needs a
+   *  POST because the authorize URL carries a PKCE challenge the server mints
+   *  per attempt and keeps. */
+  async function startSignInWith(provider, link, href) {
+    if (provider !== 'x') { window.location.href = href; return; }
+    const auth = window.WinLEWAuth;
+    const restore = link.innerHTML;
+    link.innerHTML = 'Opening X…';
+    try {
+      const res = await auth.hubApiFetch('/api/account/signin/x/start', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ next: window.location.pathname + window.location.search }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (data && data.ok && data.url) { window.location.href = data.url; return; }
+      throw new Error((data && data.error) || 'signin_start_failed');
+    } catch (error) {
+      console.warn('[nav] X sign-in start failed:', error);
+      link.innerHTML = restore;
+    }
   }
 
   /** POST the start, follow the URL the server hands back. Falls back to the
@@ -1404,21 +1432,25 @@
   /** The two-option chooser, built on demand and anchored under the pill.
    *  Dismissed by a second click, by Escape, or by clicking anywhere else —
    *  a menu with no way out is a trap on touch devices. */
-  function openSyncChooser(link, href) {
+  function openProviderChooser(link, href, mode) {
     const existing = document.getElementById('navSyncChooser');
     if (existing) { existing.remove(); return; }
 
+    const syncing = mode === 'sync';
     const menu = document.createElement('div');
     menu.id = 'navSyncChooser';
     menu.className = 'navSyncChooser';
     menu.setAttribute('role', 'menu');
+    menu.dataset.mode = syncing ? 'sync' : 'signin';
     menu.innerHTML = `
-      <div class="navSyncChooserTitle">Sync an account to unlock payouts</div>
+      <div class="navSyncChooserTitle">${syncing ? 'Sync an account to unlock payouts' : 'Sign in with'}</div>
       <button type="button" class="navSyncOption" role="menuitem" data-sync-provider="discord">
         <span aria-hidden="true">💬</span> Discord</button>
       <button type="button" class="navSyncOption" role="menuitem" data-sync-provider="x">
         <span aria-hidden="true">𝕏</span> X</button>
-      <div class="navSyncChooserNote">Either one is enough. Your wallet stays your account.</div>`;
+      <div class="navSyncChooserNote">${syncing
+        ? 'Either one is enough. Your wallet stays your account.'
+        : 'Either one works — you do not need both.'}</div>`;
     document.body.appendChild(menu);
 
     const rect = link.getBoundingClientRect();
@@ -1446,7 +1478,8 @@
       btn.addEventListener('click', () => {
         const provider = btn.getAttribute('data-sync-provider');
         close();
-        startSyncWith(provider, link, href);
+        if (syncing) startSyncWith(provider, link, href);
+        else startSignInWith(provider, link, href);
       });
     });
 
