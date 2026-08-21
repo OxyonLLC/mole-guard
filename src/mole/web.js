@@ -47,6 +47,7 @@ import { syncGuildRolesForUser, fetchGuildMemberFacts } from "./guildRoles.js";
 import { evaluateIdentityAge, explainIdentityRefusal, identityGateConfig, IDENTITY_REASONS } from "./identityAge.js";
 import { refreshManagedFile } from "./storage.js";
 import { syncIdentity, listSyncedIdentities, canBePaid, unsyncIdentity, IDENTITY_PROVIDERS } from "./syncedIdentities.js";
+import { isXOAuthConfigured, createPkcePair, buildXAuthorizeUrl, exchangeXCode, fetchXUser } from "./xOAuth.js";
 import { recordRewardClaim, listRewardClaims, getRewardSummary, getRecentClaimStats, reassignClaims, getGameLeaderboard, getGamePopularity } from "./rewardHistory.js";
 import {
   CONTRIBUTION_CAUSES,
@@ -196,8 +197,11 @@ export function safeNextPath(value) {
  * stored against it here and read back there. The browser never carries the
  * account id, so it cannot nominate an account it does not hold a session for.
  */
-function encodeSyncState({ appKey, accountId, next }) {
-  const payload = JSON.stringify({ a: appKey || "mole", id: accountId, n: next || null });
+function encodeSyncState({ appKey, accountId, next, verifier = null }) {
+  // `v` is the PKCE code verifier for an X sync. It lives here because this
+  // blob is stored against a server-side session id and never leaves the
+  // server — the browser only ever holds the id.
+  const payload = JSON.stringify({ a: appKey || "mole", id: accountId, n: next || null, v: verifier });
   return `sync:${Buffer.from(payload, "utf8").toString("base64url")}`;
 }
 
@@ -206,7 +210,12 @@ function decodeSyncState(raw) {
   try {
     const parsed = JSON.parse(Buffer.from(raw.slice(5), "base64url").toString("utf8"));
     if (!parsed || typeof parsed.id !== "string" || !parsed.id) return null;
-    return { appKey: parsed.a || "mole", accountId: parsed.id, next: safeNextPath(parsed.n) };
+    return {
+      appKey: parsed.a || "mole",
+      accountId: parsed.id,
+      next: safeNextPath(parsed.n),
+      verifier: typeof parsed.v === "string" ? parsed.v : null,
+    };
   } catch {
     return null;
   }
@@ -4457,6 +4466,70 @@ app.post("/api/profile/update", simpleRateLimit({ windowMs: 10_000, max: 30 }), 
     }
   });
 
+  app.post("/api/account/sync/x/start", simpleRateLimit({ windowMs: 15_000, max: 20 }), (req, res) => {
+    const s = getSession(sessionFromRequest(req));
+    if (!s) return res.status(401).json({ ok: false, error: "session_expired" });
+    // Says so plainly rather than 500ing. Until an X app exists this is a
+    // missing configuration, not a fault, and the UI already greys the button.
+    if (!isXOAuthConfigured()) return res.status(503).json({ ok: false, error: "x_oauth_not_configured" });
+    try {
+      const next = safeNextPath(req.body?.next) || "/verify/profile.html";
+      const { verifier, challenge } = createPkcePair();
+      // The PKCE verifier is stored SERVER-SIDE against the state and never
+      // reaches the browser — that is the whole point of PKCE. An intercepted
+      // authorization code is useless without it.
+      const state = createSession(encodeSyncState({ appKey: "x", accountId: s.discordUserId, next, verifier }));
+      return res.json({ ok: true, url: buildXAuthorizeUrl({ state, challenge }) });
+    } catch (error) {
+      return res.status(500).json({ ok: false, error: error?.message || "sync_start_failed" });
+    }
+  });
+
+  // X's callback. Separate from Discord's because the token exchange, the user
+  // lookup and the PKCE requirement are all different; sharing one handler
+  // would be a branch on every line.
+  app.get("/x-oauth-callback", async (req, res) => {
+    const code = String(req.query.code || "");
+    const state = String(req.query.state || "");
+    if (!code) return res.status(400).send("Missing code");
+
+    const decoded = decodeSyncState(getSession(state)?.discordUserId || "");
+    if (!decoded || !decoded.verifier) {
+      res.setHeader("Cache-Control", "no-store");
+      return res.redirect(302, buildUiUrl(`${cfg.SITE_BASE_URL}/verify/profile.html`, { syncError: "sync_failed" }));
+    }
+    const back = decoded.next || "/verify/profile.html";
+
+    try {
+      const token = await exchangeXCode({ code, verifier: decoded.verifier });
+      const user = await fetchXUser({ accessToken: token.access_token });
+      const result = syncIdentity({
+        accountId: decoded.accountId,
+        provider: IDENTITY_PROVIDERS.X,
+        providerUserId: user.id,
+      });
+      void logSiteEvent({
+        type: "identity_synced", icon: "🔗", source: SITE_LOG_SOURCES.WALLET,
+        title: result.changed ? "X synced to an account" : "X re-synced (no change)",
+        fields: { Account: decoded.accountId, Provider: "x", Handle: user.username ? `@${user.username}` : "—" },
+      });
+      res.setHeader("Cache-Control", "no-store");
+      return res.redirect(302, buildUiUrl(`${cfg.SITE_BASE_URL}${back}`, { synced: "x" }));
+    } catch (error) {
+      const failure = error?.code === "identity_already_synced" ? "already_linked" : "sync_failed";
+      // The raw error is logged server-side only — a token-exchange failure can
+      // carry request detail that has no business reaching a query string.
+      console.warn("[x-oauth] sync failed:", error?.message || error);
+      void logSiteEvent({
+        type: "identity_sync_refused", icon: "🚫", source: SITE_LOG_SOURCES.WALLET,
+        title: "X sync refused",
+        fields: { Account: decoded.accountId, Reason: failure, "Already linked to": error?.linkedTo || "—" },
+      });
+      res.setHeader("Cache-Control", "no-store");
+      return res.redirect(302, buildUiUrl(`${cfg.SITE_BASE_URL}${back}`, { syncError: failure }));
+    }
+  });
+
   app.get("/api/account/identities", simpleRateLimit({ windowMs: 10_000, max: 60 }), (req, res) => {
     const s = getSession(sessionFromRequest(req));
     if (!s) return res.status(401).json({ ok: false, error: "session_expired" });
@@ -4479,7 +4552,7 @@ app.post("/api/profile/update", simpleRateLimit({ windowMs: 10_000, max: 30 }), 
         discord: { available: true },
         // X stays advertised as unavailable until credentials exist, so the UI
         // can show it greyed rather than offering a button that cannot work.
-        x: { available: Boolean(process.env.X_CLIENT_ID && process.env.X_CLIENT_SECRET) },
+        x: { available: isXOAuthConfigured() },
       },
     });
   });
