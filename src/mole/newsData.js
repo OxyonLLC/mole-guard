@@ -90,6 +90,226 @@ export function readingTimeMinutes(html) {
  */
 export const NEWS_ARTICLES = Object.freeze([
   {
+    // GeoWallet × WinLEW. A MILESTONE record, published 2026-08-21.
+    //
+    // EVERY TECHNICAL CLAIM HERE WAS READ OUT OF SOURCE, not from the owner's
+    // announcement. The GeoWallet extension lives in a separate repository on
+    // the development machine (2027/GeoWallet); its package.json, its
+    // quantum.ts, its store.ts and its git log were all read directly. The
+    // WinLEW half — challenge, signature check, role sync — is in this repo.
+    //
+    // THE ONE CORRECTION THAT MATTERS. The announcement showcased GeoWallet's
+    // Quantum Identity panel with "Attestation verified". That code is real and
+    // it works — but it is gated behind
+    //   EXPERIMENTAL_QUANTUM_ENABLED = import.meta.env.DEV && VITE_ENABLE_EXPERIMENTAL_QUANTUM === 'true'
+    // and GeoWallet commit 45baaab (2026-06-26) is literally titled "Disable
+    // experimental quantum features in production". In a production build
+    // import.meta.env.DEV is false, so quantumIdentity() returns null and the
+    // panel never renders. The screenshot came from a dev build. The article
+    // says so plainly and files it under BUILT, not LIVE — describing it as
+    // shipped would be the single easiest way for this record to be wrong.
+    //
+    // DATES ARE DECODED, NOT REMEMBERED. X post ids encode their creation time:
+    // 2090612200029421591 -> 2026-08-21T01:29:24Z, 2090644887066804646 ->
+    // 2026-08-21T03:39:18Z. 130 minutes apart, which is the spine of the story
+    // and is arithmetic on the posts rather than anyone's recollection. Both
+    // are the evening of August 20 in the project's own timezone.
+    slug: "geowallet-winlew-pieces-connect",
+    status: NEWS_STATUSES.PUBLISHED,
+    featured: false,
+    category: "milestones",
+    image: "/images/news/geowallet-banner.png",
+    imageAlt:
+      "GeoWallet banner artwork — the purple GeoWallet mark over a dark gradient, the wallet's own release image.",
+    title: "The Pieces Are Starting to Connect",
+    subtitle:
+      "GeoWallet v1.1.4 went live, and 130 minutes later it completed WinLEW's real verification flow end to end — wallet, signature, identity, holdings, roles. What was verified, what was not, and why one evening in August mattered.",
+    date: "2026-08-21",
+    body: `
+<div class="glance">
+  <h2 class="glanceTitle">The milestone in one box</h2>
+  <ul class="glanceList">
+    <li><strong>GeoWallet v1.1.4</strong> published to the Chrome Web Store — reviewed, approved, live</li>
+    <li><strong>130 minutes later</strong>, GeoWallet completed WinLEW's wallet verification end to end</li>
+    <li>One <strong>message signature</strong> — no transaction, no funds moved, no key or seed phrase shared</li>
+    <li>Result: wallet verified, Discord identity linked, $WinLEW balance detected, roles unlocked</li>
+    <li><em class="cond">Quantum Identity is built and working, but disabled in production builds — see below</em></li>
+  </ul>
+  <p class="glanceFoot">Every claim below was checked against source code. Where the announcement and the code disagree, the code wins and the difference is stated.</p>
+</div>
+
+<p>On the evening of <strong>20 August 2026</strong>, two things happened about two hours apart. The first was a release. The second was the reason this article exists.</p>
+
+<h2>The spoiler is over</h2>
+
+<p>GeoWallet had been built quietly for months. On 20 August it stopped being a teaser: version <strong>1.1.4</strong> was reviewed, approved and published to the Chrome Web Store. The <a href="https://x.com/LewSales/status/2090612200029421591" target="_blank" rel="noreferrer noopener">announcement</a> was short — <em>"Reviewed. Approved. Published."</em> — and it carried a line worth keeping, because it describes the design rather than selling it:</p>
+
+<blockquote class="pullQuote">Built for #XYO users. Designed for everyone.</blockquote>
+
+<p>You can install it from the <a href="https://chromewebstore.google.com/detail/geowallet/dmppahjigfpdddppjhnekgealjbkbljn" target="_blank" rel="noreferrer noopener">Chrome Web Store</a>, or read what it is at <a href="/wallet/">winlew.co/wallet</a>.</p>
+
+<figure class="figure">
+  <img src="/images/news/geowallet-ui.png" alt="The GeoWallet interface: a multi-chain self-custody wallet showing account balances and network selection across Ethereum, Solana and XL1." loading="lazy" decoding="async" />
+  <figcaption>GeoWallet's own interface. One wallet, several chains — the design premise the rest of this story depends on.</figcaption>
+</figure>
+
+<h2>Then something bigger happened</h2>
+
+<p>The ordinary version of this story ends there: a project ships a wallet, posts a screenshot, moves on.</p>
+
+<p>Instead, <strong>130 minutes later</strong>, GeoWallet was pointed at WinLEW's own verification page and asked to prove a wallet. Not a mock-up. The live flow, the one that hands out real Discord roles.</p>
+
+<p>That gap is not a guess. X post ids encode the moment they were created, so both timestamps are arithmetic on the posts themselves: the release at <strong>01:29:24 UTC</strong>, the <a href="https://x.com/LewSales/status/2090644887066804646" target="_blank" rel="noreferrer noopener">result</a> at <strong>03:39:18 UTC</strong> on 21 August — the evening of 20 August in the project's own timezone.</p>
+
+<p>It worked.</p>
+
+<h2>One wallet. One signature.</h2>
+
+<p>Here is the actual sequence, read from the code rather than from the announcement.</p>
+
+<div class="flow">
+  <div class="flowStep"><span class="flowNum">1</span><div><strong>GeoWallet injects a Solana provider.</strong> The page looks for <code>window.geowallet.solana</code>. This is the part that made the whole thing possible, and it is version-specific: WinLEW's own connector tells users outright that if it is missing, they should <em>"update GeoWallet to version 1.1.4 or newer"</em>. <strong>1.1.4 is the release that added Solana website connections.</strong></div></div>
+  <div class="flowStep"><span class="flowNum">2</span><div><strong>You approve a connection.</strong> GeoWallet shows the requesting origin and the address the site will see. Nothing is signed yet.</div></div>
+  <div class="flowStep"><span class="flowNum">3</span><div><strong>WinLEW generates a one-time challenge.</strong> Sixteen random bytes become a 32-character nonce, stored server-side with a five-minute expiry and a <code>used</code> flag.</div></div>
+  <div class="flowStep"><span class="flowNum">4</span><div><strong>You sign a message.</strong> Not a transaction — a plain text message, shown in full before you agree to it.</div></div>
+  <div class="flowStep"><span class="flowNum">5</span><div><strong>The Mole Guard verifies the signature</strong> against the wallet's own public key, and checks the message really is the challenge it issued.</div></div>
+  <div class="flowStep"><span class="flowNum">6</span><div><strong>The wallet is linked to a Discord identity</strong>, its $WinLEW balance is read from the chain, and roles are synced to match.</div></div>
+</div>
+
+<h2>What did the user actually sign?</h2>
+
+<p>This is the part worth slowing down for, because "SIGN" is a word that frightens people for good reasons. Plenty of real money has been lost by people clicking approve on things they did not read.</p>
+
+<p>So: here is the exact message WinLEW asks for, reproduced from the code that builds it.</p>
+
+<pre class="codeBlock">WinLEW Wallet Link Verification
+Discord: &lt;your Discord user id&gt;
+Nonce: &lt;32 hex characters&gt;
+Expires: &lt;unix timestamp&gt;
+
+Only sign this message if you are linking your wallet to The WinLEW Discord.</pre>
+
+<p>That is the whole thing. A signature over that text proves one fact — that you hold the private key for that Solana address — and authorises <strong>nothing else</strong>. It is not a transaction. It cannot move a token, because there is no token transfer in it to approve.</p>
+
+<p><strong>What this signature does not do:</strong></p>
+<ul>
+  <li>It does not transfer SOL or $WinLEW.</li>
+  <li>It does not approve a token allowance or spending permission.</li>
+  <li>It does not reveal your private key. Signing uses the key; it never discloses it.</li>
+  <li>It does not reveal your seed phrase. WinLEW never sees one, and never asks.</li>
+</ul>
+
+<p><strong>Why the nonce exists.</strong> Without one, a signature captured once could be replayed forever. The nonce makes each challenge unique, it is generated server-side rather than by the page, and it is marked <code>used</code> the moment it succeeds — so the same signed message cannot be presented twice.</p>
+
+<p><strong>Why it expires.</strong> Five minutes. A signature that stays valid indefinitely is a credential lying around; a short window means an intercepted message is worthless almost immediately.</p>
+
+<p><strong>What actually gets checked.</strong> The server does not simply verify that <em>something</em> was signed. It re-reads the returned message and confirms it contains the exact nonce it issued, the correct Discord id, and the matching expiry, before the cryptographic check runs at all. A valid signature over the wrong text is rejected.</p>
+
+<p class="updateNote"><strong>One honest limit.</strong> The signed message binds your Discord id, a nonce and an expiry — it does <em>not</em> contain the site's domain. GeoWallet displays the requesting origin in its own UI, which is where you should read it, but domain binding is not part of the signed text itself. That is a real difference from standards like Sign-In With Ethereum, and it is written here rather than left for someone to discover.</p>
+
+<h2>Enter the Mole Guard</h2>
+
+<p>The Mole Guard is the Discord side of WinLEW — the service that holds the link between a wallet and a person. When the signature checks out, it does four things, and each one is a separate, verifiable step:</p>
+
+<ul>
+  <li><strong>Records the link.</strong> The wallet is attached to the Discord account, with its own verification clock.</li>
+  <li><strong>Reads the balance from the chain.</strong> Not from a form, not from a screenshot — a live SPL token balance lookup against the $WinLEW mint.</li>
+  <li><strong>Computes holder flags.</strong> <code>token_holder</code> is simply "balance greater than zero". Larger tiers exist for 1M, 10M and 100M holdings.</li>
+  <li><strong>Syncs Discord roles</strong> to match what the chain actually says, granting and revoking to fit.</li>
+</ul>
+
+<h2>The result</h2>
+
+<p>The verification that closed the loop returned, in Discord:</p>
+
+<div class="resultCard">
+  <div class="resultRow"><span class="resultTick">✅</span> <strong>Wallet Verified</strong></div>
+  <div class="resultRow"><span class="resultTick">👤</span> Discord account linked</div>
+  <div class="resultRow"><span class="resultTick">💼</span> Wallet recognised</div>
+  <div class="resultRow"><span class="resultTick">💰</span> $WinLEW balance detected — <strong>502,300 $WinLEW</strong></div>
+  <div class="resultRow"><span class="resultTick">🏅</span> Verified Wallet role unlocked</div>
+  <div class="resultRow"><span class="resultTick">🪙</span> Holder role unlocked</div>
+</div>
+
+<p>Six lines. Every one of them the output of a different system, and all six produced by a single signature.</p>
+
+<h2>Why this is different</h2>
+
+<p>It would be easy, and wrong, to file this as "GeoWallet added WinLEW support". Adding support is a feature. What happened here is that several things built separately turned out to fit together without being redesigned to.</p>
+
+<p>GeoWallet did not learn anything about WinLEW. It exposes a standard Solana provider and signs messages — the same thing it would do for any site. WinLEW did not learn anything about GeoWallet either: the verification flow it used is the one already live for Phantom, Solflare, and any other Wallet Standard wallet.</p>
+
+<p>They met at an interface neither of them owns. That is what makes it infrastructure rather than a partnership.</p>
+
+<h2>GeoWallet v1.1.4</h2>
+
+<p>GeoWallet is a <strong>self-custody</strong> wallet: your recovery phrase and keys are encrypted locally, and the project runs no user accounts. The premise is one wallet across several chains — Ethereum, Solana, XL1 — with tokens, NFTs and dApp connections in one place, and requests shown clearly before you approve them.</p>
+
+<p>It was built with XYO's ecosystem in mind, which is the honest meaning of "built for XYO users": XL1 is a first-class chain in it, not an afterthought. "Designed for everyone" is the other half — nothing about it requires you to care about XYO to use it on Solana.</p>
+
+<p>A note this record should carry: <a href="/wallet/">the wallet's own page</a> describes GeoWallet as in active development, with some capabilities current and others release-stage dependent. That framing is the project's, and it is the accurate one.</p>
+
+<h2>Quantum Identity — built, and not switched on</h2>
+
+<p>The announcement showed a panel in GeoWallet reading <em>"Quantum identity — a post-quantum (ML-DSA-65) keypair derived from your seed, with a signed attestation binding it to your XL1 address"</em>, with the status <em>"Attestation verified"</em>.</p>
+
+<p>That code is real. It is also, in the published build, <strong>turned off</strong> — and that distinction is the most important sentence in this article.</p>
+
+<p><strong>What is genuinely built.</strong> GeoWallet derives an <strong>ML-DSA-65</strong> keypair — the signature scheme standardised as FIPS 204, one of the algorithms selected because it is believed to resist attack by a sufficiently large quantum computer. It is derived deterministically from the wallet's existing seed, so it needs no separate backup: the same recovery phrase reproduces it. It then builds an <strong>attestation</strong> — a signed statement binding your ordinary XL1 address to that quantum public key — and verifies that attestation against itself. The secret key is generated in memory and <strong>zeroed immediately after use</strong>, which is stronger than "never leaves your device": it does not stay on the device either.</p>
+
+<p><strong>What is not true today.</strong> The feature sits behind a flag that requires a development build. A GeoWallet commit dated <strong>26 June 2026</strong> is titled, in plain words, <em>"Disable experimental quantum features in production"</em>, and the code carries the matching message: <em>"Experimental quantum features are disabled in this production build."</em> In the extension you install from the Chrome Web Store, the panel does not render.</p>
+
+<p>So the screenshot was taken in a development build. That is a normal thing for a developer to show, and it is a normal thing for a permanent record to state precisely.</p>
+
+<p class="updateNote"><strong>And a phrase to avoid.</strong> GeoWallet is not "quantum proof", and this article will not say it is. Post-quantum cryptography means specific algorithms chosen to resist specific attacks. Your Solana address is still secured by ordinary Ed25519, exactly like every other wallet. What is being built is an additional, verifiable identity layer alongside it — which is a real and interesting thing, and smaller than the phrase people reach for.</p>
+
+<h2>WinLEW v4.0.0</h2>
+
+<p>On the WinLEW side, this landed during <strong>v4.0.0</strong> — the release where things that were built separately started being wired to each other. Wallet verification, Discord identity, holder recognition, roles, and the participation record are not new individually. What changed is that they now feed one another.</p>
+
+<h2>The pieces</h2>
+
+<p>Here is the honest state of the map, with nothing promoted beyond what it does today.</p>
+
+<div class="pieceGrid">
+  <div class="piece live"><span class="pieceBadge">🟢 Live</span><strong>GeoWallet v1.1.4</strong><span>Published, self-custody, injects a Solana provider for websites.</span></div>
+  <div class="piece live"><span class="pieceBadge">🟢 Live</span><strong>Wallet verification</strong><span>Nonce, five-minute expiry, single use, signature checked server-side.</span></div>
+  <div class="piece live"><span class="pieceBadge">🟢 Live</span><strong>The Mole Guard</strong><span>Holds the wallet-to-identity link and drives Discord roles.</span></div>
+  <div class="piece live"><span class="pieceBadge">🟢 Live</span><strong>Holder recognition</strong><span>Balance read live from the chain; roles follow it.</span></div>
+  <div class="piece live"><span class="pieceBadge">🟢 Live</span><strong>Proof of Value</strong><span>Participation scoring, already running.</span></div>
+  <div class="piece built"><span class="pieceBadge">🟡 Built, not enabled</span><strong>Quantum Identity</strong><span>ML-DSA-65 attestation. Works in development; disabled in production builds.</span></div>
+  <div class="piece future"><span class="pieceBadge">🔵 Direction</span><strong>Verified identity, used more widely</strong><span>The same verified link could inform governance and community permissions. Not built as a single joined-up system yet.</span></div>
+</div>
+
+<h2>What comes next</h2>
+
+<p>Nothing here is a roadmap promise. The direction the code already points in is narrower and more useful than a promise: one verified identity, reusable by more than one part of the ecosystem, so that proving something once is enough.</p>
+
+<p>The honest summary of the evening of 20 August is not that a feature shipped. It is that a wallet, an identity service, a chain lookup and a permissions system — four things with no shared code — completed one job together, on the first try, in public.</p>
+
+<h2>Proof of Value, not Proof of Wealth</h2>
+
+<p>The balance mattered in that verification only as a fact to be read, not as a score. A wallet with one token verifies exactly as successfully as a wallet with millions; it simply unlocks a different role. What the flow actually proves is control, not wealth.</p>
+
+<p>The pieces are starting to connect.</p>
+
+<p>Let everyone win.</p>
+`,
+    sources: [
+      { label: "GeoWallet v1.1.4 release announcement (X, 21 Aug 2026 01:29 UTC)", url: "https://x.com/LewSales/status/2090612200029421591" },
+      { label: "The integration milestone announcement (X, 21 Aug 2026 03:39 UTC)", url: "https://x.com/LewSales/status/2090644887066804646" },
+      { label: "GeoWallet on the Chrome Web Store", url: "https://chromewebstore.google.com/detail/geowallet/dmppahjigfpdddppjhnekgealjbkbljn" },
+      { label: "GeoWallet — what it is", url: "/wallet/" },
+      { label: "Verify your wallet with WinLEW", url: "/verify/" },
+    ],
+    related: [
+      { label: "GeoWallet in the ecosystem", path: "/ecosystem/geowallet/" },
+      { label: "Verify your wallet", path: "/verify/" },
+      { label: "Proof of Value", path: "/proof-of-value/" },
+      { label: "Discord Bots", path: "/discord-bots/" },
+    ],
+  },
+  {
     slug: "security-update-august-16-2026",
     status: NEWS_STATUSES.PUBLISHED,
     // Unfeatured 2026-08-20 in favour of the live campaign — exactly one

@@ -171,6 +171,87 @@ function head({ title, description, url, image, imageAlt, type = "website", publ
       border-top: 1px solid rgba(214,168,102,.22); padding-top: 10px;
     }
     .articleBody .cond { color: #f0b37e; font-style: normal; font-weight: 700; }
+    /* ══ MILESTONE ARTICLE COMPONENTS ═════════════════════════════════════
+       Built for the GeoWallet × WinLEW record, and reusable: a numbered flow,
+       a result readout, a status-keyed grid, a pull quote, a figure with a
+       caption, and a code block. All of it plain CSS on top of the existing
+       palette — nothing here loads a library or an extra asset. */
+
+    /* Figures: art that carries a caption, not decoration. */
+    .articleBody .figure { margin: 22px 0; }
+    .articleBody .figure img {
+      display: block; width: 100%; height: auto; border-radius: 16px;
+      border: 1px solid #4e3624; background: rgba(255,255,255,.03);
+    }
+    .articleBody .figure figcaption {
+      margin-top: 8px; font-size: 13px; color: rgba(246,239,232,.72); line-height: 1.55;
+    }
+
+    .articleBody .pullQuote {
+      margin: 22px 0; padding: 16px 20px; border-left: 3px solid rgba(214,168,102,.6);
+      background: rgba(214,168,102,.07); border-radius: 0 14px 14px 0;
+      font-size: clamp(17px, 2.4vw, 21px); font-weight: 700; color: #f0c989; font-style: normal;
+    }
+
+    /* The numbered flow. Grid rather than a list so the number column stays
+       aligned when a step runs to several lines. */
+    .articleBody .flow { margin: 20px 0; display: grid; gap: 10px; }
+    .articleBody .flowStep {
+      display: grid; grid-template-columns: 34px 1fr; gap: 12px; align-items: start;
+      padding: 14px 16px; border-radius: 14px;
+      background: linear-gradient(180deg, rgba(27,18,14,.92), rgba(19,12,9,.96));
+      border: 1px solid #4e3624;
+    }
+    .articleBody .flowNum {
+      display: inline-flex; align-items: center; justify-content: center;
+      width: 28px; height: 28px; border-radius: 50%; font-size: 13px; font-weight: 900;
+      background: rgba(214,168,102,.16); border: 1px solid rgba(214,168,102,.42); color: #f0c989;
+    }
+    .articleBody .flowStep div { font-size: 15px; }
+
+    .articleBody .codeBlock {
+      margin: 16px 0; padding: 16px 18px; border-radius: 14px; overflow-x: auto;
+      background: rgba(0,0,0,.34); border: 1px solid #4e3624;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font-size: 13.5px; line-height: 1.7; color: #f6efe8; white-space: pre;
+    }
+
+    /* The verified result, styled as a readout rather than prose. */
+    .articleBody .resultCard {
+      margin: 20px 0; padding: 18px 20px; border-radius: 16px;
+      background: linear-gradient(180deg, rgba(20,44,32,.5), rgba(19,12,9,.96));
+      border: 1px solid rgba(85,240,165,.32);
+    }
+    .articleBody .resultRow {
+      display: flex; gap: 10px; align-items: baseline; padding: 5px 0; font-size: 15.5px;
+    }
+    .articleBody .resultTick { flex: 0 0 auto; }
+
+    /* LIVE vs BUILT vs DIRECTION. Colour is never the only signal — every tile
+       carries the word too, which is also what keeps it honest. */
+    .articleBody .pieceGrid {
+      display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+      gap: 12px; margin: 20px 0;
+    }
+    .articleBody .piece {
+      display: flex; flex-direction: column; gap: 6px; padding: 15px 16px;
+      border-radius: 14px; border: 1px solid #4e3624;
+      background: linear-gradient(180deg, rgba(27,18,14,.92), rgba(19,12,9,.96));
+      font-size: 14px;
+    }
+    .articleBody .piece strong { font-size: 15px; color: #e7c18f; }
+    .articleBody .piece span:last-child { color: rgba(246,239,232,.78); font-size: 13.5px; line-height: 1.55; }
+    .articleBody .pieceBadge {
+      align-self: flex-start; font-size: 10.5px; font-weight: 900; letter-spacing: .07em;
+      text-transform: uppercase; padding: 3px 9px; border-radius: 999px;
+      border: 1px solid rgba(255,255,255,.18); background: rgba(255,255,255,.05);
+    }
+    .articleBody .piece.live { border-color: rgba(85,240,165,.32); }
+    .articleBody .piece.live .pieceBadge { color: #8fe3b0; border-color: rgba(85,240,165,.34); background: rgba(61,220,132,.10); }
+    .articleBody .piece.built { border-color: rgba(240,179,126,.34); }
+    .articleBody .piece.built .pieceBadge { color: #f0b37e; border-color: rgba(240,179,126,.36); background: rgba(240,179,126,.10); }
+    .articleBody .piece.future .pieceBadge { color: #86b8ff; border-color: rgba(85,150,240,.34); background: rgba(85,150,240,.10); }
+
     /* An update note is a correction sitting inside an already-published
        article, and it has to LOOK like one — a reader skimming should be able
        to see that a figure moved after publication rather than discover it
