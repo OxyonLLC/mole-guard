@@ -287,15 +287,22 @@ export function buildWebsiteLinks({ baseUrl = (process.env.WEBSITE_BASE_URL || '
     // 2026-08-13: the nav was reordered and "START HERE" renamed to
     // "LEARN & CONNECT" on 2026-08-11, and this list was not updated with it —
     // exactly the drift the note above this function warned about. It now
-    // leads with Play & Participate for the same reason the nav does: almost
-    // everyone arriving already knows what WinLEW is and came to do something.
+    // leads with Play & Earn for the same reason the nav does: almost everyone
+    // arriving already knows what WinLEW is and came to do something.
+    //
+    // Realigned again 2026-08-21 with the first-four-group rebuild: PLAY &
+    // PARTICIPATE -> PLAY & EARN, EXPLORE & BUILD -> BUILD & CONTRIBUTE, and
+    // seven links changed column. Same 30 destinations as the nav, same order.
     // Pinned by test/mole/botPagesMirrorsNav.test.mjs.
-    '**🎮 Play & Participate**',
+    '**🎮 Play & Earn**',
     `• Dashboard — ${u('/verify/profile.html')}`,
     `• Verify wallet — ${u('/verify/')}`,
+    `• Link Wallet + Roles — ${u('/mole-link/')}`,
     `• The Mole Hub (games) — ${u('/mole-hub/')}`,
     `• Claimable Quiz — ${u('/quiz/')}`,
     `• $WinLEW Faucet — ${u('/faucet/')}`,
+    `• HODL Rewards — ${u('/hodl/')}`,
+    `• Airdrop Registry — ${u('/community/')}`,
     `• $WinLEW Leaderboards (games, quiz, faucet, clout, governance) — ${u('/leaderboards/')}`,
     '',
     '**🧭 Learn & Connect**',
@@ -304,29 +311,26 @@ export function buildWebsiteLinks({ baseUrl = (process.env.WEBSITE_BASE_URL || '
     `• About — ${u('/about/')}`,
     `• Contact — ${u('/contact/')}`,
     `• Who We Are — ${u('/who-we-are/')}`,
-    `• Discord Bots — ${u('/discord-bots/')}`,
     `• Proof of Value — ${u('/proof-of-value/')}`,
+    `• Discord Bots — ${u('/discord-bots/')}`,
+    `• Community Events — ${u('/events/')}`,
     `• Terms / Policies — ${u('/policies/')}`,
-    `• Link Wallet + Roles — ${u('/mole-link/')}`,
-    `• Airdrop Registry — ${u('/community/')}`,
-    `• HODL Rewards — ${u('/hodl/')}`,
     '',
     '**🔍 Trust & Transparency**',
-    `• Contribute — ${u('/contribute/')}`,
+    `• Transparency Center — ${u('/transparency/')}`,
     `• Whitepaper — ${u('/whitepaper/')}`,
     `• Burn Center — ${u('/burn/')}`,
-    `• Health / Status — ${u('/health/')}`,
-    `• Transparency Center — ${u('/transparency/')}`,
     `• Giveaway Records — ${u('/giveaways/')}`,
+    `• No Paid Promotion (we don't pay KOLs) — ${u('/no-thank-you/promotions/')}`,
+    `• Health / Status — ${u('/health/')}`,
     '',
-    '**🛠️ Explore & Build**',
-    `• Merch (coming soon) — ${u('/merch/')}`,
+    '**🛠️ Build & Contribute**',
     `• Modules — ${u('/modules/')}`,
     `• Roadmap — ${u('/roadmap/')}`,
-    `• Bug Bounties — ${u('/bounties/')}`,
     `• WinLEW Forge (maintainers) — ${u('/winlew-forge/')}`,
-    `• Community Events — ${u('/events/')}`,
-    `• No Paid Promotion (we don't pay KOLs) — ${u('/no-thank-you/promotions/')}`,
+    `• Contribute — ${u('/contribute/')}`,
+    `• Bug Bounties — ${u('/bounties/')}`,
+    `• Merch (coming soon) — ${u('/merch/')}`,
     '',
     '**🏛️ Governance**',
     `• Governance — ${u('/governance/')}`,

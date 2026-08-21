@@ -70,12 +70,21 @@ describe("THIRD-PARTY LINKS cannot contradict /links/", () => {
 });
 
 test("group order is what was last decided", () => {
-  // Not a style preference: this order was argued twice. If it changes, that
-  // should be a decision someone makes, not something a refactor does.
-  assert.deepEqual(groupTitles.slice(0, 2), ["PLAY & PARTICIPATE", "LEARN & CONNECT"],
-    "Group order changed. 2026-08-11: the owner put PLAY & PARTICIPATE first, reversing " +
-    "the 2026-07-28 orientation-first order, and renamed START HERE -> LEARN & CONNECT " +
-    "because it was no longer where anyone starts. Change it deliberately or not at all.");
+  // Not a style preference: this order was argued three times. If it changes,
+  // that should be a decision someone makes, not something a refactor does.
+  //
+  // 2026-07-28: orientation first (START HERE, then play).
+  // 2026-08-11: reversed by the owner — almost everyone arriving already knows
+  //   what WinLEW is and came to do something. START HERE -> LEARN & CONNECT,
+  //   because it was no longer where anyone starts.
+  // 2026-08-21: the first four groups rebuilt around visitor intent. PLAY &
+  //   PARTICIPATE -> PLAY & EARN (the column now holds the faucet, HODL
+  //   Rewards and the airdrop registry, not just games) and EXPLORE & BUILD ->
+  //   BUILD & CONTRIBUTE. LEARN & CONNECT kept its name: the wallet and reward
+  //   links that made it inaccurate moved out, so it now describes itself.
+  assert.deepEqual(groupTitles.slice(0, 4),
+    ["PLAY & EARN", "LEARN & CONNECT", "TRUST & TRANSPARENCY", "BUILD & CONTRIBUTE"],
+    "The first four group names/order changed. Change it deliberately or not at all.");
   assert.ok(groupTitles.indexOf("THIRD-PARTY LINKS") < groupTitles.indexOf("BEYOND WINLEW"),
     "THIRD-PARTY LINKS should sit above BEYOND WINLEW.");
 });

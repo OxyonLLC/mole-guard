@@ -771,96 +771,146 @@
     // opposite: almost everyone arriving already knows what WinLEW is and came
     // to do something. This is a considered reversal, not drift — if it is ever
     // flipped back, that should be an equally deliberate decision.
+    //
+    // ── FIRST FOUR GROUPS REBUILT 2026-08-21 ────────────────────────────────
+    //
+    // The brief: the footer had grown by accretion — new links went into
+    // whichever column had room, so LEARN & CONNECT had become a bin holding
+    // education, company identity, community, wallet functionality, rewards and
+    // legal all at once, eleven items deep. Link Wallet + Roles, Airdrop
+    // Registry and HODL Rewards — three real ecosystem ACTIONS — sat at the
+    // bottom of it, underneath About and Contact.
+    //
+    // Reorganised around what a visitor is trying to do, not around internal
+    // vocabulary. Four intents, four columns: I want to DO something / I want
+    // to understand WinLEW / I want to check whether this is legitimate / I
+    // want to build or give something back.
+    //
+    // No link was removed, added or re-pointed: the same 30 destinations, in
+    // different columns and a deliberate order. GOVERNANCE and everything after
+    // it is untouched.
     {
-      title: 'PLAY & PARTICIPATE',
+      // Renamed from PLAY & PARTICIPATE. "Participate" described the games; it
+      // did not describe the faucet, HODL Rewards or the airdrop registry that
+      // now sit here, and earning is the through-line of all of them.
+      //
+      // Ordered as the actual journey rather than by importance alone:
+      //   identity  — Dashboard, Verify Wallet, Link Wallet + Roles
+      //   play      — Mole Hub, Quiz
+      //   claim     — Faucet, HODL Rewards, Airdrop Registry
+      //   standing  — Leaderboards
+      //
+      // Verify Wallet and Link Wallet + Roles are ADJACENT on purpose. They
+      // sound like duplicates and are not: /verify/ is the tool ("Link your
+      // wallet."), /mole-link/ is the explainer ("Verify your wallet. How to
+      // verify. What verification unlocks."). Two steps of one journey, so they
+      // sit together rather than being deduplicated into one.
+      title: 'PLAY & EARN',
       items: [
-        // Ways to actually play/earn, then the pages that report on them.
-        // Proof of Value + Link Wallet moved to START HERE (orientation);
-        // Bug Bounties + Community Events to EXPLORE & BUILD. "Verify
-        // Wallet" stays here as the returning-user entry; START HERE
-        // carries the newcomer wording. Quiz/Faucet are labelled for what
-        // you get out of them, not just what they are.
         { label: 'Dashboard', path: '/verify/profile.html' },
         { label: 'Verify Wallet', path: '/verify/' },
+        // Moved up from the bottom of LEARN & CONNECT. Verification is the one
+        // action that unlocks roles, governance voting and holder recognition
+        // — it has no business sitting below the legal fine print.
+        { label: 'Link Wallet + Roles', path: '/mole-link/' },
         { label: 'The Mole Hub', path: '/mole-hub/' },
         { label: 'Claimable Quiz', path: '/quiz/' },
         { label: '$WinLEW Faucet', path: '/faucet/' },
-        // "$WinLEW Leaderboards" because the page is no longer just game
-        // scores — it now carries Clout (contributions) and Governance
-        // (participation) too.
+        // Both moved out of LEARN & CONNECT: a weekly reward allocation and an
+        // airdrop registry are things you DO, not things you read about.
+        { label: 'HODL Rewards', path: '/hodl/' },
+        { label: 'Airdrop Registry', path: '/community/' },
+        // Last because it reports on everything above it. "$WinLEW
+        // Leaderboards" because the page is no longer just game scores — it now
+        // carries Clout (contributions) and Governance (participation) too.
         { label: '$WinLEW Leaderboards', path: '/leaderboards/' },
       ],
     },
     {
-      // First group, deliberately (2026-07-28, direct project-owner
-      // request): orientation before participation. Home/About/Who We
-      // Are/Discord Bots/Policies used to be scattered across three
-      // different groups (and Home had no entry anywhere at all) — the
-      // reported real-world result was people never finding out who WinLEW
-      // even is before asking, despite all of it already being published.
-      // Play & Participate moving off the top spot is intentional, not an
-      // oversight — see the same request for why.
-      // Renamed from 'START HERE' on 2026-08-11. Once PLAY & PARTICIPATE moved
-      // above it, 'START HERE' was pointing at the second group — telling
-      // people to start somewhere they had already scrolled past.
+      // NAME KEPT, 2026-08-21. It was the wrong name for what this column held
+      // — wallet linking and rewards are not "learning" — but the fix for that
+      // was moving those out, which is done. What remains genuinely is learn
+      // (Hub, News, About, Who We Are, Proof of Value) and connect (Contact,
+      // Discord Bots, Community Events). Renaming a now-accurate heading would
+      // be novelty, and it keeps the house 'X & Y' pattern.
       //
-      // 'LEARN & CONNECT' is what the group actually holds: learn (Home,
-      // About, Who We Are, Proof of Value) and connect (Contact, Discord Bots,
-      // Link Wallet, Policies). It also keeps the house 'X & Y' pattern the
-      // other groups use, and at 15 characters sits inside the 20 that
-      // TRUST & TRANSPARENCY already proves the layout takes.
+      // Earlier history: first group by owner request on 2026-07-28
+      // (orientation before participation, after people reported never finding
+      // out who WinLEW is); renamed from 'START HERE' on 2026-08-11 once
+      // PLAY moved above it, because 'START HERE' was then pointing at the
+      // second group — telling people to start somewhere they had scrolled
+      // past.
       title: 'LEARN & CONNECT',
-      // Ordered as a newcomer's actual reading path (2026-07-31, owner
-      // request): what this is → who runs it → what you earn by taking
-      // part → the one action that unlocks it (verify) → the bots → the
-      // legal fine print last.
-      // Within each group the longest label goes last, so the ragged right
-      // edge falls at the bottom of the column instead of the middle.
+      // A newcomer's reading path (2026-07-31, owner request): what this is →
+      // who runs it → what taking part is worth → who to talk to → the legal
+      // fine print last. Contact stays ABOVE Who We Are per the owner's
+      // 2026-08-11 request: someone looking for a way to reach the project is
+      // trying to DO something, someone reading Who We Are is browsing.
       items: [
         { label: 'Hub', path: HUB_PATH },
-        // 'Links' moved to THIRD-PARTY LINKS (2026-08-11), where it now reads
-        // 'All external links' — the same page, in the group people will look
-        // in for it. Listing it twice in one menu is duplication, not
-        // discoverability.
+        // 'Links' lives in THIRD-PARTY LINKS (2026-08-11) as 'All external
+        // links' — the same page, in the group people look in for it. Listing
+        // it twice in one menu is duplication, not discoverability.
         { label: 'News', path: '/news/' },
         { label: 'About', path: ABOUT_PATH },
-        // Contact above Who We Are (owner request 2026-08-11): someone looking
-        // for a way to reach the project is trying to DO something; someone
-        // reading Who We Are is browsing. The action goes first.
         { label: 'Contact', path: '/contact/' },
         { label: 'Who We Are', path: '/who-we-are/' },
-        { label: 'Discord Bots', path: '/discord-bots/' },
         { label: 'Proof of Value', path: '/proof-of-value/' },
+        { label: 'Discord Bots', path: '/discord-bots/' },
+        // Moved in from EXPLORE & BUILD. Quiz tournaments, AMAs and giveaways
+        // are community, not construction — it was filed under "build" only
+        // because it had been moved out of PLAY and needed somewhere to go.
+        { label: 'Community Events', path: '/events/' },
         { label: 'Terms / Policies', path: '/policies/' },
-        { label: 'Link Wallet + Roles', path: '/mole-link/' },
-        { label: 'Airdrop Registry', path: '/community/' },
-        { label: 'HODL Rewards', path: '/hodl/' },
       ],
     },
     {
+      // Ordered as an investigation, most-load-bearing first: what is
+      // provably true (Transparency Center) → what was promised (Whitepaper) →
+      // what was destroyed (Burn) → what was actually paid (Giveaway Records) →
+      // what we refuse to do (No Paid Promotion) → whether it is up right now
+      // (Health). Operational status is last because it is the only item here
+      // that answers "is it working", not "is it honest".
       title: 'TRUST & TRANSPARENCY',
       items: [
-        { label: 'Contribute', path: '/contribute/' },
+        { label: 'Transparency Center', path: '/transparency/' },
         { label: 'Whitepaper', path: '/whitepaper/' },
         { label: 'Burn Center', path: '/burn/' },
-        { label: 'Health / Status', path: '/health/' },
-        { label: 'Transparency Center', path: '/transparency/' },
         { label: 'Giveaway Records', path: '/giveaways/' },
+        // Moved in from EXPLORE & BUILD. "WinLEW does not pay KOLs,
+        // influencers, callers or promoters" is a stated integrity commitment
+        // — it is evidence for someone deciding whether to trust the project,
+        // and it was filed under "explore".
+        { label: 'No Paid Promotion', path: '/no-thank-you/promotions/' },
+        { label: 'Health / Status', path: '/health/' },
       ],
     },
     {
-      title: 'EXPLORE & BUILD',
+      // Renamed from EXPLORE & BUILD. "Explore" was doing no work — the column
+      // is now what you can build with and how you can give back, and
+      // Contribute arriving makes the second half of the name literal.
+      //
+      // Ordered as a builder's questions: what exists (Modules) → where is it
+      // going (Roadmap) → what do I build with (Forge) → how do I put something
+      // in (Contribute, Bug Bounties).
+      title: 'BUILD & CONTRIBUTE',
       items: [
-        { label: 'Merch', path: '/merch/', tag: 'Soon' },
         { label: 'Modules', path: '/modules/' },
         { label: 'Roadmap', path: ROADMAP_PATH },
-        // Bug Bounties and Community Events both moved out of PLAY &
-        // PARTICIPATE: reporting a real bug is builder work, and events are
-        // something you show up to rather than a game you play for rewards.
-        { label: 'Bug Bounties', path: '/bounties/' },
         { label: 'WinLEW Forge', path: '/winlew-forge/' },
-        { label: 'Community Events', path: '/events/' },
-        { label: 'No Paid Promotion', path: '/no-thank-you/promotions/' },
+        // Moved out of TRUST & TRANSPARENCY. The page is an ACTION — send
+        // WinLEW to the Dev, Faucet, X Faucet or Burn reserve, earning
+        // governance vote weight and clout. It sat under transparency because
+        // the contributions are verified on-chain, but that is how it works,
+        // not what it is for.
+        { label: 'Contribute', path: '/contribute/' },
+        // Reporting a real bug is builder work, and the page is a ledger of
+        // what was earned and paid for doing it.
+        { label: 'Bug Bounties', path: '/bounties/' },
+        // Last, not first. It was at the top of this column purely because it
+        // was added most recently, above Modules, Roadmap and the Forge — and
+        // it is the one item here that is not live yet.
+        { label: 'Merch', path: '/merch/', tag: 'Soon' },
       ],
     },
     {
