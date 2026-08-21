@@ -730,14 +730,24 @@ export const COMMUNITY_BURNS = [
     authority: "6Y4MJPHpG66bRizdy99mEZnaaiwvEx9Q1aD6wh8PQB5v",
     signature: "TVegUSjUPK7tkNu9gLCQANpeEWyTwacgDuaWXiJt4Zm6vCzYhVRB7SUqKR1fTit4DZ2GQiuQeEd9bV7Nu4PYGKy",
     explorerUrl: "https://solscan.io/tx/TVegUSjUPK7tkNu9gLCQANpeEWyTwacgDuaWXiJt4Zm6vCzYhVRB7SUqKR1fTit4DZ2GQiuQeEd9bV7Nu4PYGKy",
-    // The X Faucet Reserve sent this wallet exactly 100,000 on 2025-01-01, and
-    // it was destroyed two days later — see giveawayRecords.js, where that
-    // payout is one of the eighteen with no announcement attached to it. The
-    // transfer and the burn are both facts; that the second followed from the
-    // first is inference from timing and an exact amount match, and the same
-    // transaction also burned 5,000 of Ai4CL1SA…pump and 1.0 of 4pGhuznK…pump,
-    // which is what an account sweep looks like rather than a gesture.
-    notes: "The largest known community burn, and the only one above dust. Received 100,000 from the X Faucet Reserve on 2025-01-01 and burned exactly 100,000 on 2025-01-03, alongside two unrelated tokens in the same sweep.",
+    // WHO THIS WAS — resolved 2026-08-21, and it is not what this record said.
+    //
+    // Originally logged as an anonymous holder sweeping an account, because
+    // that is exactly what it looks like on-chain: burn-all-and-close through
+    // an incinerator, three tokens destroyed in one transaction.
+    //
+    // The project's own X post of 2025-01-04 names it. This wallet belonged to
+    // @JosephRarnos956 — an impersonator of the giveaway winner
+    // @JosephRamos956, differing by one character (r-n against m) — who
+    // collected the prize by phishing and then destroyed it: "The Phisher
+    // ...Burnt his 100k, So I Sent the 100k To the Real Winner". The project
+    // paid the real winner again three days later and absorbed the loss.
+    //
+    // The supply reduction is unchanged and still real. What changed is the
+    // story: this was not a holder tidying up a wallet, and reading motive off
+    // the chain alone had it wrong. Found by walking the X timeline back to
+    // the account's first day — docs/giveaway-records/x-timeline-archive.json.
+    notes: "The largest known community burn, and the only one above dust. Paid as a giveaway prize on 2025-01-01 to an impersonator of the real winner, who destroyed all 100,000 on 2025-01-03 alongside two unrelated tokens in the same incinerator sweep. The real winner was re-paid on 2025-01-04; see team-hodl-or-faucet-2024 in giveawayRecords.js.",
   },
   {
     id: "community-2025-11-22",

@@ -113,7 +113,7 @@ const html = `<!DOCTYPE html>
   <meta name="description" content="Every WinLEW giveaway: what was promised, what was actually paid, and the transaction for each. Reconstructed from the chain, including the ones that never triggered." />
   <link rel="canonical" href="https://winlew.co/giveaways/" />
   <meta property="og:title" content="WinLEW Giveaway Records — Promised, Paid, Proven" />
-  <meta property="og:description" content="${esc(amount(totals.totalBaseUnits))} WinLEW given away across ${totals.payoutCount} transfers to ${totals.distinctWallets} wallets — every one with a transaction you can check." />
+  <meta property="og:description" content="${esc(amount(totals.givenAwayBaseUnits))} WinLEW given away across ${totals.giveawayCount} transfers to ${totals.distinctGiveawayWallets} wallets — every one with a transaction you can check." />
   <meta property="og:type" content="website" />
   <meta property="og:url" content="https://winlew.co/giveaways/" />
   <link rel="icon" type="image/x-icon" href="/images/favicon.ico" />
@@ -201,8 +201,8 @@ const html = `<!DOCTYPE html>
   </header>
 
   <div class="statRow">
-    <div class="stat"><b>${esc(amount(totals.totalBaseUnits))}</b><span>WinLEW given to people</span></div>
-    <div class="stat"><b>${totals.payoutCount}</b><span>payouts, to ${totals.distinctWallets} distinct wallets</span></div>
+    <div class="stat"><b>${esc(amount(totals.givenAwayBaseUnits))}</b><span>WinLEW given to people</span></div>
+    <div class="stat"><b>${totals.giveawayCount}</b><span>payouts, to ${totals.distinctGiveawayWallets} distinct wallets</span></div>
     <div class="stat"><b>${totals.byLinkBasis.verified}</b><span>tied to an announcement, verified</span></div>
     <div class="stat"><b>${totals.byLinkBasis.none}</b><span>real transfers we cannot explain</span></div>
   </div>
@@ -210,6 +210,7 @@ const html = `<!DOCTYPE html>
   <h2>Evidence over assumptions</h2>
   <p class="lede">A payout is a fact — it has a signature. Its <em>association</em> with an announcement usually is not: for most of these, the only thing tying a transfer to a promise is that they happened near each other. Rather than quietly merge the two, every payout says which it is.</p>
   <p class="lede"><span class="basis b-verified">Verified</span> the amount, the timing and a named winner all agree, or the recipient published the address themselves. <span class="basis b-inferred-timing">Inferred</span> it lands in a cluster right after a deadline and the amount matches the prize — probably right, not proven. <span class="basis b-none">Unmatched</span> a real transfer with no announcement to attach it to.</p>
+  ${totals.exchangeCount ? `<p class="lede" style="border-left:3px solid rgba(214,168,102,.5);padding-left:14px;"><strong>${esc(amount(totals.exchangedBaseUnits))} WinLEW is deliberately NOT counted above.</strong> It was an <strong>exchange, not a gift</strong> — the project received 1,000,000 2BRZ for it 55 minutes earlier, in a token swap with a partner project. Counting what you were paid for as generosity is the one failure mode a giveaway ledger must not have, so it is listed separately and still shown.</p>` : ""}
   <p class="lede"><strong>${totals.byLinkBasis.none} of ${totals.payoutCount} payouts are unmatched.</strong> That is not a hole in the record — it <em>is</em> the record. Tokens were given away for two years without notes. The chain preserved the transfers; it does not store reasons.</p>
   <p class="lede">Wallets are shown because they are public on-chain regardless. Winners are named only where they published the link between themselves and their wallet — nothing here identifies anyone who didn't.</p>
 
@@ -242,4 +243,4 @@ ${unmatched}
 mkdirSync(dirname(OUT), { recursive: true });
 writeFileSync(OUT, html);
 console.log(`wrote src/public/giveaways/index.html`);
-console.log(`  ${GIVEAWAY_ANNOUNCEMENTS.length} announcements · ${totals.payoutCount} payouts · ${amount(totals.totalBaseUnits)} WinLEW`);
+console.log(`  ${GIVEAWAY_ANNOUNCEMENTS.length} announcements · ${totals.payoutCount} payouts · ${amount(totals.givenAwayBaseUnits)} given away + ${amount(totals.exchangedBaseUnits)} exchanged`);

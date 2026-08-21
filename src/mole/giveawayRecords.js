@@ -49,10 +49,78 @@ export const LINK_BASIS = Object.freeze({
   NONE: "none",
 });
 
+/**
+ * What a transfer WAS, which is a different question from what it was for.
+ *
+ * A GIVEAWAY is given: nothing comes back. An EXCHANGE is consideration — the
+ * project received something of value for it, and counting it as generosity
+ * would inflate this ledger by the exact amount it was paid.
+ *
+ * Added 2026-08-21 for the 3,500,000 of 2025-04-01, which sat unmatched for
+ * months because no announcement explained it. It was never a giveaway: it is
+ * the WinLEW side of a token swap with 2BRZ, and the chain shows both legs 55
+ * minutes apart. See that payout for the evidence.
+ */
+export const PAYOUT_KINDS = Object.freeze({
+  GIVEAWAY: "giveaway",
+  EXCHANGE: "exchange",
+});
+
 /** The wallet every payout below came from — the X (Twitter) Faucet Reserve. */
 export const GIVEAWAY_SOURCE_WALLET = "GFxz42bib3o6kxmPgK95fMtBxRk16yaTvt5UBwC7EhAp";
 
 export const GIVEAWAY_ANNOUNCEMENTS = Object.freeze([
+  {
+    // Found 2026-08-21 by walking @WinLewToken's timeline to its first day.
+    // This giveaway was never in this ledger: two 50,000 payouts sat unmatched
+    // because the announcement lived on X and nothing here could read it.
+    id: "friday-13th-2024",
+    title: "Friday the 13th — 50,000 WinLEW each to two users",
+    announcedIso: "2024-12-13T00:00:00Z",
+    url: "https://x.com/WinLewToken/status/1867497621374738438",
+    condition: "Named directly in the post — not a draw.",
+    prize: "50,000 WinLEW to each of two named users",
+    status: GIVEAWAY_STATUSES.PAID,
+    // "On Friday The 13th I'll be Sending both these users 50k $WinLEW for an
+    // Early Scare.. Congrats to @Thekidd0595 and @LarssonKeith"
+    //
+    // Both were paid, six days apart. @LarssonKeith is millerknoll — owner
+    // confirmed 2026-08-21 that D8oJSdqo…A5ZEz is that wallet — which also
+    // makes this the first recorded payment to the holder who would later send
+    // 50,000,000 to the burn wallet unprompted.
+    note: "Announced and paid to two named users, 50,000 each. The second payment landed six days after the first.",
+  },
+  {
+    id: "team-hodl-or-faucet-2024",
+    title: "Team HODL or Team Faucet — 100,000 WinLEW",
+    announcedIso: "2024-12-25T00:00:00Z",
+    url: "https://x.com/WinLewToken/status/1871934579019616730",
+    condition: "Repost and comment which team you are on. Winner picked on New Year's Day.",
+    prize: "100,000 WinLEW to one winner",
+    status: GIVEAWAY_STATUSES.PAID,
+    // PAID TWICE, and the reason is the most instructive thing in this file.
+    //
+    // The prize first went to @JosephRarnos956 — an impersonator of the real
+    // winner @JosephRamos956, differing by a single character (r-n against m).
+    // The project's own post on 2025-01-04 records it: "The Phisher ...Burnt
+    // his 100k, So I Sent the 100k To the Real Winner @JosephRamos956".
+    //
+    // That also explains a burn recorded elsewhere in this repo. The wallet
+    // that received the first 100,000 on 2025-01-01 destroyed exactly 100,000
+    // on 2025-01-03 — logged in COMMUNITY_BURNS as an account sweep, which is
+    // what it looked like from the chain alone and is not what it was.
+    note: "Paid twice. The first 100,000 went to an impersonator of the winner, who then burned it; the real winner was paid three days later.",
+  },
+  {
+    id: "engagement-giveaway-2025-02",
+    title: "Engagement giveaway — 100,000 WinLEW",
+    announcedIso: "2025-02-08T00:00:00Z",
+    url: "https://x.com/WinLewToken/status/1888184799118696941",
+    condition: "Engage with the post.",
+    prize: "100,000 WinLEW to one winner",
+    status: GIVEAWAY_STATUSES.PAID,
+    note: "Winner named publicly as @DWirsing on the day the payout left the reserve.",
+  },
   {
     id: "launch-day-2024",
     title: "Launch-day giveaway — 100,000 WinLEW",
@@ -151,18 +219,28 @@ export const GIVEAWAY_PAYOUTS = Object.freeze([
     amountBaseUnits: "50000000000",
     recipientWallet: "Gg9Cng6EF9aU3X798mUHRW9kGLG61Qx2uEvf9oMFFBc7",
     signature: "5RaM9g82dBSziMcb4SzpqntAZjd4YJzUoa7NJmis3QeL4RZGo7HGhgumTmFeQCFXmocv61yqBhDuUs3VwFmep1Ba",
-    announcementId: null,
-    linkBasis: "none",
-    role: null,
+    announcementId: "friday-13th-2024",
+    // Named as one of the two, on the day the post named them, for the exact
+    // amount promised. Which of the two names this wallet belongs to is
+    // inferred by elimination — the OTHER wallet is owner-confirmed as
+    // @LarssonKeith — so the payout is linked to the announcement but the
+    // individual is not asserted.
+    linkBasis: "inferred-timing",
+    role: "one of two named recipients (@Thekidd0595 or @LarssonKeith)",
   },
   {
     dateIso: "2024-12-19T01:06:04.000Z",
     amountBaseUnits: "50000000000",
     recipientWallet: "D8oJSdqoYk6heQsf36217mDm3Yf95umjnXaJiLYA5ZEz",
     signature: "4CrJN2qDd7w3c1PkHcVaN2bmpqJmhy9qZTSMANb2V3RRsxTAd6Q1j7b7SvTb1gBRBdpDi48RZLD8ZXLUpa8k1E75",
-    announcementId: null,
-    linkBasis: "none",
-    role: null,
+    announcementId: "friday-13th-2024",
+    // WALLET IDENTIFIED by the project owner, 2026-08-21: D8oJSdqo…A5ZEz is
+    // millerknoll, aka @LarssonKeith, WinLEW's #1 holder — the same wallet that
+    // sent 50,000,000 to the burn wallet unprompted on 2026-07-25
+    // (see transfer-2026-07-25-holder-to-burn-wallet in burnEvents.js).
+    // The chain proves the wallet and the amount; the person is attribution.
+    linkBasis: "verified",
+    role: "named recipient — @LarssonKeith (millerknoll)",
   },
   {
     dateIso: "2024-12-26T02:14:43.000Z",
@@ -178,9 +256,13 @@ export const GIVEAWAY_PAYOUTS = Object.freeze([
     amountBaseUnits: "100000000000",
     recipientWallet: "6Y4MJPHpG66bRizdy99mEZnaaiwvEx9Q1aD6wh8PQB5v",
     signature: "3SngeUokCTScz5ewXJb7RVnhFvSiDHXD5awM2JPpNKgtZG8p8Jnjh69DidSZUeKVgwT6rtE2AHmGUwpHVsUm6FPk",
-    announcementId: null,
-    linkBasis: "none",
-    role: null,
+    announcementId: "team-hodl-or-faucet-2024",
+    // PAID TO AN IMPERSONATOR. The project's post of 2025-01-04 names it:
+    // @JosephRarnos956 — one character from the real winner @JosephRamos956 —
+    // took the prize, and "Burnt his 100k". This wallet did exactly that on
+    // 2025-01-03, which is the burn recorded as community-2025-01-03.
+    linkBasis: "verified",
+    role: "paid in error to an impersonator (@JosephRarnos956), who burned it",
     // WHAT BECAME OF IT — a separate question from what it was FOR, and one the
     // chain can answer here. This wallet destroyed exactly 100,000 two days
     // later (see COMMUNITY_BURNS in src/mole/burnEvents.js). `fate` is
@@ -202,9 +284,11 @@ export const GIVEAWAY_PAYOUTS = Object.freeze([
     amountBaseUnits: "100000000000",
     recipientWallet: "HJRHtdz94LcjoPpVgsrX257t9ku9ZjnLVB4f2gLuAhcH",
     signature: "4yQKf5PdRcevGhjwb4ShPxtBxdYWAuyg4bQx1sto9KYWdYnktbG7jxdJRyGGPgjkaQkaagWjESUhZJW3XjszaVf6",
-    announcementId: null,
-    linkBasis: "none",
-    role: null,
+    announcementId: "team-hodl-or-faucet-2024",
+    // The real winner, paid after the impersonation was discovered. The project
+    // absorbed the loss rather than leaving the actual winner unpaid.
+    linkBasis: "verified",
+    role: "the real winner — @JosephRamos956, re-paid after the phishing",
   },
   {
     dateIso: "2025-02-01T20:28:23.000Z",
@@ -220,9 +304,10 @@ export const GIVEAWAY_PAYOUTS = Object.freeze([
     amountBaseUnits: "100000000000",
     recipientWallet: "89B84My2MA3Srr2LxbhQGhEHqoBGAuT22yFxtN9d9aFD",
     signature: "3KFsbLMb4Fa1UmucZrohfsEDwT8cbH5ChRnpLMikPb48mRtqWnanHBTXJN99qc2QYMWyPaLhGb8WbRexqDbwtM3s",
-    announcementId: null,
-    linkBasis: "none",
-    role: null,
+    announcementId: "engagement-giveaway-2025-02",
+    // Announced the same day the payout left the reserve, for the exact amount.
+    linkBasis: "verified",
+    role: "named winner — @DWirsing",
   },
   {
     dateIso: "2025-02-21T02:46:51.000Z",
@@ -292,6 +377,37 @@ export const GIVEAWAY_PAYOUTS = Object.freeze([
     announcementId: null,
     linkBasis: "none",
     role: null,
+    // NOT A GIVEAWAY — RESOLVED 2026-08-21. The largest unmatched payout in
+    // this ledger, and it was never generosity: it is the WinLEW side of a
+    // token swap with 2BRZ, and the chain shows both legs.
+    //
+    //   19:20:07Z  1,000,000 2BRZ  ->  the X Faucet Reserve, from a wallet
+    //              whose 2BRZ balance went 10,000,000 -> 9,000,000
+    //   20:15:30Z  3,500,000 WinLEW ->  this recipient        (55m 23s later)
+    //   2025-04-03 02:18:46Z  the partnership is announced on X
+    //
+    // The 2BRZ arrived FIRST and the reserve still holds that 1,000,000 today
+    // (token account 7UJZ7jP4RxiQg6ZESRzh8CZZ4GKYNo2EHbUm8zH5qwzP). The
+    // recipient did not sell: they held for nine months before consolidating.
+    //
+    // WHAT THE CHAIN DOES NOT SHOW is that this address belongs to 2BRZ — the
+    // 2BRZ came from a different wallet, so the two legs are not linked
+    // on-chain. That step is owner-supplied (2026-08-21): "yes i sent that to
+    // one of 2brz (2brothers) 3 accounts". Recorded as attribution, the same
+    // standard used for FreeCryptoA and millerknoll elsewhere in this repo.
+    //
+    // The amounts were not equal by design: 2BRZ's market cap was far higher,
+    // so 1,000,000 2BRZ and 3,500,000 WinLEW were the two sides of roughly
+    // equivalent value at the time.
+    kind: "exchange",
+    exchange: {
+      receivedAmount: "1000000",
+      receivedSymbol: "2BRZ",
+      receivedMint: "3oB7hyAZXqrzzbSebt3XykCrXqAX6Vv57Qdin3bVpump",
+      receivedSignature: "5oJMqgv8VzqsNv7pB1cNfgHjVX2Zdzp43iESmXGPyW7EiTzn5njNySoDZ4TTyYm1SEtQPS8DA7qvAqK6szPbmDLE",
+      receivedAtIso: "2025-04-01T19:20:07.000Z",
+      counterpartyAttribution: "owner-supplied 2026-08-21: one of 2BRZ's three accounts",
+    },
   },
   {
     dateIso: "2025-04-02T00:27:51.000Z",
@@ -473,17 +589,32 @@ export function payoutExplorerUrl(payout) {
  */
 export function giveawayTotals(payouts = GIVEAWAY_PAYOUTS) {
   let total = 0n;
+  let givenAway = 0n;
+  let exchanged = 0n;
   const wallets = new Set();
+  const giveawayWallets = new Set();
   const byBasis = { verified: 0, "inferred-timing": 0, none: 0 };
   for (const p of payouts) {
-    total += BigInt(p.amountBaseUnits);
+    const amount = BigInt(p.amountBaseUnits);
+    total += amount;
     wallets.add(p.recipientWallet);
     byBasis[p.linkBasis] = (byBasis[p.linkBasis] || 0) + 1;
+    // An exchange is consideration, not generosity. Counting it as a giveaway
+    // inflates this ledger by the exact amount the project was paid — the one
+    // failure mode a giveaway ledger must not have.
+    if (p.kind === PAYOUT_KINDS.EXCHANGE) exchanged += amount;
+    else { givenAway += amount; giveawayWallets.add(p.recipientWallet); }
   }
   return {
     totalBaseUnits: total.toString(),
+    // The honest headline: what was GIVEN, with exchanges taken out.
+    givenAwayBaseUnits: givenAway.toString(),
+    exchangedBaseUnits: exchanged.toString(),
     payoutCount: payouts.length,
+    giveawayCount: payouts.filter((p) => p.kind !== PAYOUT_KINDS.EXCHANGE).length,
+    exchangeCount: payouts.filter((p) => p.kind === PAYOUT_KINDS.EXCHANGE).length,
     distinctWallets: wallets.size,
+    distinctGiveawayWallets: giveawayWallets.size,
     byLinkBasis: byBasis,
   };
 }
