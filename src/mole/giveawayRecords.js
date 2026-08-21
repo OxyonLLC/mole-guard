@@ -64,9 +64,53 @@ export const LINK_BASIS = Object.freeze({
 export const PAYOUT_KINDS = Object.freeze({
   GIVEAWAY: "giveaway",
   EXCHANGE: "exchange",
+  // A faucet claim the owner paid BY HAND from winlew.sol because the faucet's
+  // own wallet had run dry. The person had already earned it by claiming; this
+  // ledger is about giveaways, and counting a faucet claim as one would inflate
+  // it with rewards that are tracked, and paid, somewhere else entirely.
+  // Owner-confirmed 2026-08-21: "some that show 1500 was because the faucet ran
+  // out and i sent from winlew.sol".
+  //
+  // THE AMOUNTS ARE THE DRIP RATE, WHICH CHANGED. The faucet paid 1,000 per
+  // claim originally and 1,500 later — raised, in the owner's words, "a long
+  // time ago as solana has tanked in price", i.e. more tokens for the same
+  // real value. DRIP_AMOUNT is 1500 today.
+  //
+  // ONE OF THE THREE DOES NOT FIT THAT ORDER, and it is left visible rather
+  // than filed quietly: 1,500 was paid on 2025-08-15 and 1,000 again on
+  // 2026-06-14. A single raise from 1,000 to 1,500 cannot produce that
+  // sequence. The exact change date cannot be checked here — DRIP_AMOUNT lives
+  // in .env, which is gitignored — so either the rate moved more than once, or
+  // the 2026 payment was not a drip. All three are still classified as faucet
+  // activity on the owner's account of them; the discrepancy is recorded
+  // because "almost certainly" was the reason these were miscounted the first
+  // time.
+  FAUCET_TOPUP: "faucet-topup",
 });
 
 /** The wallet every payout below came from — the X (Twitter) Faucet Reserve. */
+/**
+ * A SECOND PAYING WALLET EXISTS, and this ledger does not cover it.
+ *
+ * Owner-confirmed 2026-08-21: "yes, i paid some from my personal wallet". That
+ * is the reason two announcements do not reconcile against the transfers here —
+ * seven stakers were announced as paid at 200,000 and six left this reserve;
+ * four people publicly confirmed a 500,000 prize and two left this reserve.
+ *
+ * The address has not been supplied, so nothing is inferred about it and no
+ * transfer is credited to it. The gap is stated instead. Everything below is
+ * complete FOR THE X FAUCET RESERVE — which is a narrower claim than "every
+ * giveaway WinLEW ever paid", and the difference is written here rather than
+ * left for a reader to discover by adding the numbers up themselves.
+ */
+export const KNOWN_UNCOVERED_SOURCE = Object.freeze({
+  exists: true,
+  description: "The project owner's personal wallet, used for some giveaway payouts.",
+  addressKnown: false,
+  confirmedIso: "2026-08-21",
+  affects: ["liquidity-airdrop-2025", "meme-contest-2025"],
+});
+
 export const GIVEAWAY_SOURCE_WALLET = "GFxz42bib3o6kxmPgK95fMtBxRk16yaTvt5UBwC7EhAp";
 
 export const GIVEAWAY_ANNOUNCEMENTS = Object.freeze([
@@ -570,6 +614,12 @@ export const GIVEAWAY_PAYOUTS = Object.freeze([
     announcementId: null,
     linkBasis: "none",
     role: null,
+    // NOT A GIVEAWAY — owner-confirmed 2026-08-21. A faucet claim paid by hand
+    // from winlew.sol because the faucet's own wallet had run dry. The earlier
+    // note here said these "match the platform's own minimum payout unit and
+    // are almost certainly faucet activity", and then counted them anyway
+    // because "almost certainly is not evidence". Now there is evidence.
+    kind: "faucet-topup",
   },
   {
     // 1,500 is the platform's own minimum payout unit, and this is one of
@@ -583,6 +633,12 @@ export const GIVEAWAY_PAYOUTS = Object.freeze([
     announcementId: null,
     linkBasis: "none",
     role: null,
+    // NOT A GIVEAWAY — owner-confirmed 2026-08-21. A faucet claim paid by hand
+    // from winlew.sol because the faucet's own wallet had run dry. The earlier
+    // note here said these "match the platform's own minimum payout unit and
+    // are almost certainly faucet activity", and then counted them anyway
+    // because "almost certainly is not evidence". Now there is evidence.
+    kind: "faucet-topup",
   },
   {
     dateIso: "2026-06-14T04:03:49.000Z",
@@ -592,6 +648,12 @@ export const GIVEAWAY_PAYOUTS = Object.freeze([
     announcementId: null,
     linkBasis: "none",
     role: null,
+    // NOT A GIVEAWAY — owner-confirmed 2026-08-21. A faucet claim paid by hand
+    // from winlew.sol because the faucet's own wallet had run dry. The earlier
+    // note here said these "match the platform's own minimum payout unit and
+    // are almost certainly faucet activity", and then counted them anyway
+    // because "almost certainly is not evidence". Now there is evidence.
+    kind: "faucet-topup",
   },
   {
     dateIso: "2026-07-27T00:19:58.000Z",
@@ -636,6 +698,7 @@ export function giveawayTotals(payouts = GIVEAWAY_PAYOUTS) {
   let total = 0n;
   let givenAway = 0n;
   let exchanged = 0n;
+  let faucetPaid = 0n;
   const wallets = new Set();
   const giveawayWallets = new Set();
   const byBasis = { verified: 0, "inferred-timing": 0, none: 0 };
@@ -648,6 +711,7 @@ export function giveawayTotals(payouts = GIVEAWAY_PAYOUTS) {
     // inflates this ledger by the exact amount the project was paid — the one
     // failure mode a giveaway ledger must not have.
     if (p.kind === PAYOUT_KINDS.EXCHANGE) exchanged += amount;
+    else if (p.kind === PAYOUT_KINDS.FAUCET_TOPUP) faucetPaid += amount;
     else { givenAway += amount; giveawayWallets.add(p.recipientWallet); }
   }
   return {
@@ -655,9 +719,11 @@ export function giveawayTotals(payouts = GIVEAWAY_PAYOUTS) {
     // The honest headline: what was GIVEN, with exchanges taken out.
     givenAwayBaseUnits: givenAway.toString(),
     exchangedBaseUnits: exchanged.toString(),
+    faucetPaidBaseUnits: faucetPaid.toString(),
     payoutCount: payouts.length,
-    giveawayCount: payouts.filter((p) => p.kind !== PAYOUT_KINDS.EXCHANGE).length,
+    giveawayCount: payouts.filter((p) => !p.kind || p.kind === PAYOUT_KINDS.GIVEAWAY).length,
     exchangeCount: payouts.filter((p) => p.kind === PAYOUT_KINDS.EXCHANGE).length,
+    faucetTopupCount: payouts.filter((p) => p.kind === PAYOUT_KINDS.FAUCET_TOPUP).length,
     distinctWallets: wallets.size,
     distinctGiveawayWallets: giveawayWallets.size,
     byLinkBasis: byBasis,
