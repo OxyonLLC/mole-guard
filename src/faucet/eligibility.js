@@ -22,6 +22,15 @@ const { getLinkedWallet } = require('../quiz/wallets.js');
 export const ELIGIBILITY_REASONS = Object.freeze({
   NOT_ENABLED: 'not_enabled',
   NO_WALLET: 'no_wallet',
+  // Distinct from NO_WALLET on purpose. NO_WALLET means "this Discord account
+  // has no wallet"; this means "we could not work out which Discord account
+  // you are". A wallet- or X-rooted session hits the second, and telling that
+  // person to go run !register is a lie — they may well be linked under a
+  // Discord id we simply never resolved. Sibling of
+  // PAYOUT_BLOCK_REASONS.NEEDS_IDENTITY_SYNC (src/services/payoutGate.js:126),
+  // but narrower: an X-only account can be PAID and still land here, because
+  // the faucet linkage store is keyed by Discord snowflake specifically.
+  NEEDS_DISCORD_LINK: 'needs_discord_link',
   INVALID_WALLET: 'invalid_wallet',
   TREASURY_WALLET: 'treasury_wallet',
   BELOW_HOLDER_MINIMUM: 'below_holder_minimum',
@@ -123,8 +132,26 @@ export async function checkEligibility({ discordUserId, wallet }) {
     return { eligible: false, reason: ELIGIBILITY_REASONS.NOT_ENABLED, wallet: null, balance: null, config: cfg, cooldown: null };
   }
 
-  const resolved = wallet ? { address: wallet, source: 'provided', updatedAt: null } : resolveCanonicalFaucetWallet(discordUserId);
-  if (!resolved) {
+  let resolved = wallet ? { address: wallet, source: 'provided', updatedAt: null } : resolveCanonicalFaucetWallet(discordUserId);
+
+  // Re-read the linkage store before refusing, for the same reason the
+  // verification gate below does it (added by beb400f): getLinkedWallet() reads
+  // local JSON through a boot-time cache, so a wallet linked by ANOTHER process
+  // — the faucet bot's !register, or a /verify on a different worker — is
+  // invisible here until something refreshes it. beb400f applied this to the
+  // verification gate only, and this line returns long before that runs.
+  //
+  // Only on the way to a refusal, so a linked user pays nothing for it.
+  if (!resolved?.address && !wallet) {
+    try {
+      await refreshManagedFile('linked_wallets.json');
+      resolved = resolveCanonicalFaucetWallet(discordUserId);
+    } catch (err) {
+      console.warn('[faucet] linkage refresh failed:', err?.message || err);
+    }
+  }
+
+  if (!resolved?.address) {
     return { eligible: false, reason: ELIGIBILITY_REASONS.NO_WALLET, wallet: null, balance: null, config: cfg, cooldown: null };
   }
 

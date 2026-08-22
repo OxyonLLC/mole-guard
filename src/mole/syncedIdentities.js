@@ -104,6 +104,30 @@ export function listSyncedIdentities(accountId) {
 }
 
 /**
+ * The Discord snowflake behind an account id, or null.
+ *
+ * The other half of the model this file describes. `canBePaid()` answers "is
+ * there a person behind this account"; this answers "which Discord person",
+ * which is what every store keyed by a snowflake actually needs.
+ *
+ * A SNOWFLAKE IS ITS OWN ANSWER, for the same reason it is in canBePaid():
+ * accounts that predate wallet-rooted ids ARE their Discord id, and no record
+ * exists in this store for them.
+ *
+ * Returns null for a wallet- or X-rooted account with no Discord synced. That
+ * is a real state, not an error — the caller's job is to say "attach Discord",
+ * not "you never registered".
+ */
+export function discordUserIdForAccount(accountId) {
+  const id = String(accountId || "").trim();
+  if (!id) return null;
+  if (isDiscordSnowflake(id)) return id;
+  const hit = listSyncedIdentities(id)
+    .find((entry) => entry.provider === IDENTITY_PROVIDERS.DISCORD);
+  return hit?.providerUserId || null;
+}
+
+/**
  * May this account be paid?
  *
  * True when at least one social identity is synced to it.

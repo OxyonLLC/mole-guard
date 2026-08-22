@@ -46,7 +46,7 @@ import { getSplBalance, computeLewcrewFlags, getOwnerTokenSnapshot, getTokenAcco
 import { syncGuildRolesForUser, fetchGuildMemberFacts } from "./guildRoles.js";
 import { evaluateIdentityAge, explainIdentityRefusal, identityGateConfig, IDENTITY_REASONS } from "./identityAge.js";
 import { refreshManagedFile } from "./storage.js";
-import { syncIdentity, listSyncedIdentities, canBePaid, unsyncIdentity, accountForIdentity, IDENTITY_PROVIDERS } from "./syncedIdentities.js";
+import { syncIdentity, listSyncedIdentities, canBePaid, unsyncIdentity, accountForIdentity, discordUserIdForAccount, IDENTITY_PROVIDERS } from "./syncedIdentities.js";
 import { isXOAuthConfigured, createPkcePair, buildXAuthorizeUrl, exchangeXCode, fetchXUser } from "./xOAuth.js";
 import { recordRewardClaim, listRewardClaims, getRewardSummary, getRecentClaimStats, reassignClaims, getGameLeaderboard, getGamePopularity } from "./rewardHistory.js";
 import {
@@ -126,7 +126,7 @@ const { redeemQuizPoints } = require("../quiz/redemption.js");
 // and service.js's own dynamic import of payoutExecutor.js only ever fires
 // for source:'discord', which this process never passes. See
 // src/faucet/service.js's file-level comment for why that matters.
-import { checkEligibility } from "../faucet/eligibility.js";
+import { checkEligibility, ELIGIBILITY_REASONS as FAUCET_REASONS } from "../faucet/eligibility.js";
 import { getFaucetConfig } from "../faucet/config.js";
 import { claimFaucet } from "../faucet/service.js";
 import {
@@ -3528,6 +3528,28 @@ export async function startWeb() {
       const provisionalPrefs = getProfilePrefsByUser(provisionalId);
       const appKey = String(req.body?.app || req.body?.appKey || req.query?.app || "mole");
 
+      // Which Discord person is this? Since the identity layer landed (5270f50,
+      // fd6095a) a session id may be a snowflake, `wallet:<hash>` or `x:<hash>`,
+      // and only the first can own OAuth tokens or a role connection.
+      //
+      // RESOLVED HERE, NOT AT THE PUSH. pushRoleConnection() is called after
+      // completeLink() has already written the link and reassigned claims, so
+      // refusing there returned a hard error on a half-finished operation. Same
+      // reasoning as the identity-age gate directly below.
+      //
+      // NOTE the snowflake is used ONLY for the Discord-facing calls.
+      // completeLink() keeps s.discordUserId because issueChallenge() keyed the
+      // challenge by it and baked it into the signed text — swapping ids there
+      // fails signature verification for every wallet-rooted account.
+      const discordUserId = discordUserIdForAccount(s.discordUserId);
+      if (!discordUserId) {
+        return res.status(401).json({
+          error: "discord_not_attached",
+          message: "You are signed in, but no Discord account is attached to this one yet. Attach Discord to sync your roles.",
+          connectUrl: `/linked-role/${encodeURIComponent(appKey)}`,
+        });
+      }
+
       // Identity-age gate (2026-08-16). Runs BEFORE completeLink() — refusing
       // after the link is written would leave a verified record behind and make
       // the refusal cosmetic. See src/mole/identityAge.js for why account age
@@ -3617,12 +3639,12 @@ export async function startWeb() {
         }
       }
 
-      const pushed = await pushRoleConnection(appKey, s.discordUserId);
+      const pushed = await pushRoleConnection(appKey, discordUserId);
       if (!pushed.ok) return res.status(400).json({ error: pushed.error });
 
       const roles = rolesFromFlags(pushed.flags);
       const guildRoleSync = await syncGuildRolesForUser({
-        discordUserId: s.discordUserId,
+        discordUserId,
         wallet: linked,
         balance: pushed.balance,
         flags: pushed.flags,
@@ -6368,11 +6390,106 @@ app.post("/api/profile/update", simpleRateLimit({ windowMs: 10_000, max: 30 }), 
     return name ? name.slice(0, 32) : `Player ••${String(discordUserId).slice(-4)}`;
   }
 
+  /**
+   * Which id the faucet's linkage store should be queried under.
+   *
+   * THE STORE IS ACCOUNT-KEYED, NOT DISCORD-KEYED, and that is easy to get
+   * wrong: completeLink() writes under the SESSION id (src/mole/web.js), so an
+   * X- or wallet-rooted account that verified a wallet on the site is filed
+   * under `wallet:<hash>` / `x:<hash>`. Live data already contains such keys.
+   * getLinkedWallet() is a plain string lookup and accepts them happily.
+   *
+   * So resolving to a Discord snowflake and stopping there would tell a
+   * wallet-rooted user to "attach Discord" while their wallet sat in the store
+   * under the very id we were handed — the same class of lie this whole change
+   * exists to remove, pointed at a different group of people.
+   *
+   * Order: Discord wins where it has a wallet, because it is the older,
+   * signature-backed record and the id every other Discord-facing system uses.
+   * Otherwise fall back to the account's own key. Returns null only when there
+   * is no Discord identity AND no account-keyed wallet — the one case where
+   * "attach Discord" is genuinely the next step.
+   */
+  async function faucetLookupId(accountId) {
+    const discordId = discordUserIdForAccount(accountId);
+    const probe = (id) => {
+      if (!id) return null;
+      try {
+        return quizWallets.getLinkedWallet(id, "faucet");
+      } catch (error) {
+        console.warn("[faucet] linkage probe failed:", error?.message || error);
+        return null;
+      }
+    };
+
+    if (probe(discordId)) return discordId;
+    if (probe(accountId)) return String(accountId);
+
+    // REFRESH BEFORE REFUSING, and note this must happen HERE rather than only
+    // inside checkEligibility(). getLinkedWallet() reads local JSON through a
+    // boot-time cache, so a wallet linked seconds ago by another process — the
+    // faucet bot's !register, a /verify on another worker — is invisible to the
+    // probe above. checkEligibility() does refresh, but returning null here
+    // means it never runs: the refusal would sit EARLIER in the path than the
+    // freshness fix, which is how this whole class of bug keeps coming back.
+    try {
+      await refreshManagedFile("linked_wallets.json");
+      if (probe(discordId)) return discordId;
+      if (probe(accountId)) return String(accountId);
+    } catch (error) {
+      console.warn("[faucet] linkage refresh failed:", error?.message || error);
+    }
+
+    // A Discord-rooted account with no wallet still resolves: checkEligibility
+    // answers `no_wallet`, which is the truthful reason for that person.
+    return discordId || null;
+  }
+
+  /** The faucet block of /api/faucet/status. Lifted out so the needs-a-Discord
+   *  branch answers with the same numbers as every other branch instead of a
+   *  second copy that can drift. */
+  function faucetPublicConfig(cfg) {
+    return {
+      enabled: cfg.enabled,
+      tokenSymbol: cfg.tokenSymbol,
+      amount: cfg.dripAmountDecimal,
+      cooldownHours: cfg.cooldownHours,
+      minimumHolderBalance: cfg.minHolderBalance,
+      holderCheckEnabled: cfg.holderCheckEnabled,
+      // Exposed so the web faucet and the mobile app home can state the
+      // real threshold instead of hardcoding "10". It is tunable via
+      // FAUCET_VERIFY_AFTER_CLAIMS, so a hardcoded number silently becomes
+      // a lie the moment it is changed.
+      verifyAfterClaims: cfg.verifyAfterClaims,
+    };
+  }
+
   app.get("/api/faucet/status", simpleRateLimit({ windowMs: 10_000, max: 60 }), async (req, res) => {
     const s = getSession(sessionFromRequest(req));
     if (!s) return res.status(401).json({ authenticated: false, error: "session_expired" });
     try {
-      const eligibility = await checkEligibility({ discordUserId: s.discordUserId });
+      // The faucet linkage store is keyed by Discord snowflake, but a session id
+      // can be `wallet:<hash>` or `x:<hash>` since the identity layer landed.
+      // Handing one of those to checkEligibility() looks up a key that cannot
+      // exist and comes back `no_wallet` — which told a verified owner to go run
+      // !register. Resolve first, and say the true thing when we cannot.
+      const faucetUserId = await faucetLookupId(s.discordUserId);
+      if (!faucetUserId) {
+        return res.json({
+          authenticated: true,
+          discord: { displayName: faucetDiscordName(s.discordUserId) },
+          wallet: null,
+          faucet: faucetPublicConfig(getFaucetConfig()),
+          eligibility: {
+            eligible: false,
+            reason: FAUCET_REASONS.NEEDS_DISCORD_LINK,
+            currentBalance: null,
+            nextEligibleAt: null,
+            lastClaimSource: null,
+          },
+        });
+      }
+      const eligibility = await checkEligibility({ discordUserId: faucetUserId });
       const cfg = eligibility.config;
       return res.json({
         authenticated: true,
@@ -6380,19 +6497,7 @@ app.post("/api/profile/update", simpleRateLimit({ windowMs: 10_000, max: 30 }), 
         wallet: eligibility.wallet
           ? { masked: maskWalletAddress(eligibility.wallet.address), source: eligibility.wallet.source, verified: true }
           : null,
-        faucet: {
-          enabled: cfg.enabled,
-          tokenSymbol: cfg.tokenSymbol,
-          amount: cfg.dripAmountDecimal,
-          cooldownHours: cfg.cooldownHours,
-          minimumHolderBalance: cfg.minHolderBalance,
-          holderCheckEnabled: cfg.holderCheckEnabled,
-          // Exposed so the web faucet and the mobile app home can state the
-          // real threshold instead of hardcoding "10". It is tunable via
-          // FAUCET_VERIFY_AFTER_CLAIMS, so a hardcoded number silently becomes
-          // a lie the moment it is changed.
-          verifyAfterClaims: cfg.verifyAfterClaims,
-        },
+        faucet: faucetPublicConfig(cfg),
         eligibility: {
           eligible: eligibility.eligible,
           reason: eligibility.reason,
@@ -6415,9 +6520,14 @@ app.post("/api/profile/update", simpleRateLimit({ windowMs: 10_000, max: 30 }), 
       // request body — claimFaucet() resolves/derives all of them
       // server-side, and source is hardcoded to "web" here regardless of
       // anything the client sends.
-      const requestId = req.body?.requestId ? String(req.body.requestId).slice(0, 128) : `web:${s.discordUserId}:${Date.now()}`;
+      // Same resolution as /api/faucet/status — see the note there.
+      const faucetUserId = await faucetLookupId(s.discordUserId);
+      if (!faucetUserId) {
+        return res.status(400).json({ ok: false, reason: FAUCET_REASONS.NEEDS_DISCORD_LINK });
+      }
+      const requestId = req.body?.requestId ? String(req.body.requestId).slice(0, 128) : `web:${faucetUserId}:${Date.now()}`;
       const result = await claimFaucet({
-        discordUserId: s.discordUserId,
+        discordUserId: faucetUserId,
         source: "web",
         requestId,
       });

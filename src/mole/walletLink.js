@@ -667,6 +667,25 @@ export function completeLink({ discordUserId, wallet, signature, message }) {
 }
 
 
+/**
+ * Merge Mole-derived faucet links over whatever the faucet's own file already
+ * holds.
+ *
+ * Pure on purpose: the paths this writes are fixed to the repo root and cannot
+ * be redirected by env, so a test that exercised the file version would write
+ * real, gitignored, runtime linkage data — under `node --test`, concurrently
+ * with everything else. The logic is the part worth pinning; the file I/O is
+ * not.
+ */
+export function mergeFaucetLinks(existingLinks, derivedLinks) {
+  const preserved = existingLinks && typeof existingLinks === 'object' && !Array.isArray(existingLinks)
+    ? existingLinks
+    : {};
+  // Mole wins where both know a user — it is the verified, signature-backed
+  // record. Keys it has never heard of are left alone, which is the fix.
+  return { ...preserved, ...(derivedLinks || {}) };
+}
+
 export function syncAllLinkedWalletMirrors() {
   const db = linksDb();
   const normalizedDb = {};
@@ -693,5 +712,19 @@ export function syncAllLinkedWalletMirrors() {
   saveLinks(normalizedDb);
   writeJsonFile(ROOT_LINKED_WALLETS_PATH, normalizedDb);
   writeJsonFile(SRC_LINKED_WALLETS_PATH, normalizedDb);
+
+  // MERGE, NEVER CLOBBER. This ran on every boot (src/index.js) and wrote
+  // faucetDb over the faucet's file wholesale. But that file has a SECOND
+  // writer: the faucet bot's !register (src/faucet/bot.js setLinkedWallet),
+  // which writes to the faucet's own store and never to mole_linked_wallets.
+  // So anyone whose only linkage came from !register was present in the file,
+  // absent from this rebuild, and therefore ERASED on every restart of
+  // winlew-mole — after which the faucet told them to go register again.
+  //
+  // The mole store still wins where both know a user: it is the verified,
+  // signature-backed record. Keys it has never heard of are left alone, which
+  // is the whole fix.
+  const existingFaucet = readJsonFile(FAUCET_WALLET_LINKS_PATH, null);
+  faucetDb.links = mergeFaucetLinks(existingFaucet?.links, faucetDb.links);
   writeJsonFile(FAUCET_WALLET_LINKS_PATH, faucetDb);
 }

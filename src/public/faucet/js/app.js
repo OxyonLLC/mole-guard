@@ -108,8 +108,20 @@ function buyWinlewLinksHtml() {
 // eligibility reasons too, so both paths share this map.
 const REASON_COPY = {
   not_enabled: () => '🚧 <span class="warn">The faucet is temporarily disabled.</span> Please check back later.',
-  no_wallet: () => 'ℹ️ No faucet wallet is linked to your Discord account yet. Verify a wallet on Discord (<code>/verify</code>) or use <code>!register</code>, then reconnect here.',
-  invalid_wallet: () => '⚠️ <span class="bad">Your saved wallet looks invalid.</span> Re-link it on Discord with <code>!register &lt;wallet-or-domain&gt;</code>.',
+  // NOT the same as no_wallet, and the difference is the whole bug this copy
+  // was written for: the person may be linked perfectly well under a Discord id
+  // we could not resolve from their session. Never tell them to re-register.
+  // Fires ONLY when we found no wallet under this account's own key AND no
+  // Discord account is attached — so both remedies are offered, because either
+  // one genuinely works. Attaching Discord surfaces a wallet you already
+  // registered there; verifying surfaces one for this account directly.
+  needs_discord_link: () => '🔗 <span class="warn">We could not find a wallet for this account yet.</span> If you have already registered one on Discord, <a href="/verify/?connect=mole">attach Discord ↗</a> and it will appear here. Otherwise <a href="/verify/">verify a wallet ↗</a> to get started.',
+  // `/verify` is a WEBSITE PATH, not a slash command — the only registered
+  // commands are /mole and /game (src/mole/commands.js). This copy said
+  // "Verify a wallet on Discord (/verify)" and sent people hunting for a
+  // command that has never existed.
+  no_wallet: () => 'ℹ️ No faucet wallet is linked to your Discord account yet. Link one at <a href="/verify/">winlew.co/verify/ ↗</a>, or use <code>!register</code> in Discord, then reconnect here.',
+  invalid_wallet: () => '⚠️ <span class="bad">Your saved wallet looks invalid.</span> Re-link it at <a href="/verify/">winlew.co/verify/ ↗</a>, or with <code>!register &lt;wallet-or-domain&gt;</code> in Discord.',
   treasury_wallet: () => '⚠️ That wallet belongs to the faucet treasury and cannot claim from itself.',
   treasury_unavailable: () => '⚠️ The faucet treasury is not configured right now. Please try again later.',
   holder_check_unavailable: () => '⚠️ <span class="warn">Could not verify your holder balance right now</span> (network issue). Try again shortly.',

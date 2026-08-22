@@ -47,7 +47,22 @@ if (preg_match('#(?:^|/)\.\.?(?:/|$)#', $pathInfo)) {
     exit;
 }
 
-if (!preg_match('#^/(?:api|health|linked-role)(?:/|$)#', $pathInfo)) {
+// The OAuth CALLBACKS are allowlisted so Discord and X can return the visitor
+// to winlew.co instead of to the raw tunnel host.
+//
+// WHY THIS MATTERS BEYOND TIDINESS (2026-08-21). DISCORD_REDIRECT_URI pointed
+// at https://<tunnel>.ngrok-free.dev/discord-oauth-callback, so every single
+// sign-in walked a user's address bar through an ngrok-free.dev hostname on a
+// site that then asks them to sign a message. That is the exact shape of a
+// wallet drainer, `*.ngrok-free.dev` is one of the most abused hostname
+// families there is, and Phantom now blocks winlew.co as "malicious". Keeping
+// every hop on winlew.co removes the strongest trigger and is the concrete
+// change an appeal reviewer can verify.
+//
+// It also removes a whole class of webview bug: the hand-off secret lives in
+// sessionStorage on the origin that STARTED the flow (wallet-auth.js), so a
+// callback landing on a different origin can never redeem its own hand-off.
+if (!preg_match('#^/(?:api|health|linked-role|discord-oauth-callback|x-oauth-callback)(?:/|$)#', $pathInfo)) {
     http_response_code(400);
     header('Content-Type: application/json');
     echo json_encode(['ok' => false, 'error' => 'invalid_proxy_path']);
@@ -69,6 +84,15 @@ if (!preg_match('#^/(?:api|health|linked-role)(?:/|$)#', $pathInfo)) {
 // public, read-only, carry no credentials and expose one number each, so they
 // are safe to open and nothing else is.
 $isPublicSupplyPath = (bool) preg_match('#^/api/supply/(?:circulating|total)$#', $pathInfo);
+
+// The OAuth callbacks answer with a 302 on the happy path, which the redirect
+// branch below handles. Their ERROR branch renders HTML (htmlPage() in
+// src/mole/web.js), and this file stamps `Content-Type: application/json` on
+// every non-redirect response — so an OAuth failure would reach the browser as
+// a page of HTML mislabelled as JSON, i.e. as gibberish exactly when something
+// has already gone wrong. Relay the upstream type for these two paths only,
+// scoped for the same reason $isPublicSupplyPath is.
+$isOAuthCallbackPath = (bool) preg_match('#^/(?:discord|x)-oauth-callback(?:/|$)#', $pathInfo);
 $wantsPlainText = $isPublicSupplyPath
     && isset($_GET['format'])
     && strtolower((string) $_GET['format']) === 'plain';
@@ -395,6 +419,18 @@ if ($isPublicSupplyPath) {
     // ?format=plain returns a bare number for CoinGecko/CMC-style consumers.
     // Announcing that as application/json would be a lie about the body.
     header('Content-Type: ' . ($wantsPlainText ? 'text/plain; charset=utf-8' : 'application/json'));
+} elseif ($isOAuthCallbackPath) {
+    $upstreamType = '';
+    if (preg_match('/^Content-Type:\s*([^\r\n]+)/mi', $rawHeaders, $ct)) {
+        $upstreamType = trim($ct[1]);
+    }
+    // Only a type we recognise, and never one that could turn this path into a
+    // file-download or script-hosting surface on winlew.co.
+    if (!preg_match('#^(?:text/html|text/plain|application/json)\b#i', $upstreamType)) {
+        $upstreamType = 'text/html; charset=utf-8';
+    }
+    header('Content-Type: ' . $upstreamType);
+    header('Cache-Control: no-store');
 } else {
     header('Content-Type: application/json');
     header('Cache-Control: no-store');

@@ -23,7 +23,14 @@ async function api(path, opts = {}) {
   const text = await r.text();
   let json;
   try { json = JSON.parse(text); } catch { json = null; }
-  if (!r.ok) throw new Error(json?.error || text || `HTTP ${r.status}`);
+  if (!r.ok) {
+    const err = new Error(json?.error || text || `HTTP ${r.status}`);
+    // The code alone is not enough to act on: discord_not_attached carries the
+    // URL that fixes it. Keep the whole body on the error.
+    err.payload = json || null;
+    err.status = r.status;
+    throw err;
+  }
   return json ?? {};
 }
 
@@ -55,7 +62,11 @@ function persistVerifyContext({ session = "", app = "mole", wallet = "" } = {}) 
     if (session) {
       localStorage.setItem(SessionStore.session, session);
       sessionStorage.setItem(SessionStore.session, session);
-      setCookie(SessionStore.session, session, 86400);
+      // NO COOKIE FOR THE SESSION. Nothing ever read it: every authenticated
+      // route takes the token from the body, the X-WinLEW-Session header or
+      // ?session=, and api-proxy.php forwards no cookies at all. It was a
+      // bearer credential sitting in a third place for no benefit — and one
+      // that rides along on requests that have no use for it.
     }
     if (app) {
       localStorage.setItem(SessionStore.app, app);
@@ -106,9 +117,20 @@ function hasUsableSession() {
   return !!readSessionToken();
 }
 
-/** True when this page was opened from a desktop hand-off link (/verify/?h=…). */
+/** True when this page was opened from a hand-off link.
+ *
+ *  BOTH parameter names, deliberately. `?h=` is the desktop pairing link; the
+ *  OAuth return added by da0dc2f arrives as `?handoff=<id>` (handoffRedirect()
+ *  in src/mole/web.js). Only `h` was checked, so a SUCCESSFUL Discord return
+ *  rendered the "no session, sign in with Discord" banner: link.js's
+ *  DOMContentLoaded runs synchronously while wallet-auth's handleArrivalFromUrl()
+ *  is async and yields before it can store the session. The page therefore told
+ *  a user who had just signed in that they were signed out — an invitation to
+ *  run the whole flow again, which on a phone is how people end up looping.
+ */
 function hasPendingHandoff() {
-  return !!new URLSearchParams(window.location.search).get("h");
+  const q = new URLSearchParams(window.location.search);
+  return !!(q.get("h") || q.get("handoff"));
 }
 
 function wireProfileLinks() {
@@ -979,8 +1001,29 @@ async function verifyAndSync() {
     if (saved) saved.textContent = wallet;
     setStatus("✅ Verification complete. Check Discord for role updates.", "ok");
   } catch (e) {
+    const code = String(e?.message || "");
+
+    // THE ONE THAT SENT PEOPLE IN CIRCLES. Both of these mean "your session is
+    // real, it just isn't rooted in a Discord account" — a wallet-only or
+    // X-only sign-in. The page used to alert the bare string
+    // "Verify failed: no_oauth_tokens", which reads as a site fault and gives
+    // the user nothing to do. Since the identity layer landed, connecting a
+    // wallet before attaching Discord is a normal way to arrive here, and
+    // attaching Discord is the entire remedy.
+    if (code === "discord_not_attached" || code === "no_oauth_tokens") {
+      const connectUrl = e?.payload?.connectUrl
+        ? `/verify/?connect=${encodeURIComponent(readAppKey())}`
+        : `/verify/?connect=mole`;
+      setStatus("🔗 Attach Discord to finish syncing your roles.", "warn");
+      $("resultBox").innerHTML =
+        `<div style="font-weight:950;">🔗 One more step — attach Discord</div>` +
+        `<div class="muted" style="margin-top:6px;line-height:1.6;">You are signed in with your wallet, so your wallet is saved. Discord roles are granted by Discord, so this account needs a Discord login attached before the roles can sync. Nothing you have done is lost.</div>` +
+        `<div style="margin-top:12px;"><a class="btn" href="${escapeHtml(connectUrl)}">Attach Discord</a></div>`;
+      return;
+    }
+
     setStatus("❌ Verify failed.", "bad");
-    alert(`Verify failed: ${e?.message || e}`);
+    alert(`Verify failed: ${code || e}`);
   } finally {
     btn.disabled = false;
     btn.textContent = "✅ Verify & Sync Roles";
