@@ -5194,6 +5194,20 @@ app.post("/api/profile/update", simpleRateLimit({ windowMs: 10_000, max: 30 }), 
   app.get("/api/account/providers", simpleRateLimit({ windowMs: 10_000, max: 60 }), (_req, res) => {
     return res.json({
       ok: true,
+      // WHAT A SYNC WILL DO, not just which buttons to draw. Since 2026-08-22
+      // syncing an identity that already roots another account MERGES the two
+      // rather than refusing, and that changes what the button can honestly
+      // promise — "link it" instead of "this may be refused". Public because
+      // the nav has to decide the wording before anyone is signed in.
+      //
+      // It doubles as the one-curl proof that a deploy actually restarted the
+      // process: code older than that day has no `identity` key here at all.
+      identity: {
+        model: "user>accounts>wallets",
+        mergesOnProvedIdentity: true,
+        walletsPerUser: "many",
+        payoutWalletsPerUser: 1,
+      },
       providers: {
         discord: { available: true, canSignIn: true, canSync: true },
         x: {

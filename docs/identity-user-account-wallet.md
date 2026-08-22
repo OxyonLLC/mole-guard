@@ -62,6 +62,11 @@ A merge happens when somebody proves both doors in one request:
 `src/scripts/identity.js` (`npm run identity`) does it by hand for support cases
 and for accounts split before this layer existed.
 
+`GET /api/account/providers` reports the model publicly (`identity.model`,
+`identity.mergesOnProvedIdentity`), so a client can word its sync button as
+"link it" rather than "this may be refused" — and so a deploy can be checked
+with one unauthenticated curl.
+
 **A merge never mints an identity — it removes one.** Two accounts that could
 each claim once become one account that claims once. The direction the
 anti-sybil rules care about is splitting, and nothing here splits.
