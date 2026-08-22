@@ -47,6 +47,8 @@ import { syncGuildRolesForUser, fetchGuildMemberFacts } from "./guildRoles.js";
 import { evaluateIdentityAge, explainIdentityRefusal, identityGateConfig, IDENTITY_REASONS } from "./identityAge.js";
 import { refreshManagedFile } from "./storage.js";
 import { syncIdentity, listSyncedIdentities, canBePaid, unsyncIdentity, accountForIdentity, discordUserIdForAccount, IDENTITY_PROVIDERS } from "./syncedIdentities.js";
+import { mergeAccounts, accountsForUser } from "./accountMerge.js";
+import { resolveAccountId } from "./userAccounts.js";
 import { isXOAuthConfigured, createPkcePair, buildXAuthorizeUrl, exchangeXCode, fetchXUser } from "./xOAuth.js";
 import { recordRewardClaim, listRewardClaims, getRewardSummary, getRecentClaimStats, reassignClaims, getGameLeaderboard, getGamePopularity } from "./rewardHistory.js";
 import {
@@ -593,6 +595,17 @@ function formatIso(value) {
 function knownWalletRowsFromRecord(record, prefs = {}, faucetLink = null) {
   const rows = [];
   const seen = new Set();
+  // WHICH OF THESE IS STILL PROVED. A record's `wallet_history` holds every
+  // address the person ever linked; `verified_wallets` holds the ones whose
+  // 91-day proof has not lapsed. Only the second set counts for balances,
+  // eligibility and payouts — so the list has to SAY which is which, or
+  // somebody with five wallets sees five rows, is credited for one, and
+  // reasonably concludes the site lost the other four.
+  const liveVerified = new Set(
+    Object.entries(record?.verified_wallets || {})
+      .filter(([, entry]) => Number(entry?.expires_at || 0) > Math.floor(Date.now() / 1000))
+      .map(([address]) => address),
+  );
 
   function pushWallet(kind, raw) {
     if (!raw) return;
@@ -601,6 +614,7 @@ function knownWalletRowsFromRecord(record, prefs = {}, faucetLink = null) {
     rows.push({
       kind,
       address,
+      verified: liveVerified.has(address),
       input: String(raw.input || address),
       source: raw.source || kind,
       updatedAt: raw.updatedAt || raw.updated_at || formatIso(raw.linked_at) || null,
@@ -2662,8 +2676,42 @@ export async function startWeb() {
         res.setHeader("Cache-Control", "no-store");
         return res.redirect(302, buildUiUrl(`${cfg.SITE_BASE_URL}${back}`, { synced: "discord" }));
       } catch (error) {
-        // The refusal the owner chose: one identity, one account, and say where
-        // it already lives so somebody who forgot an old account can find it.
+        // ── ALREADY LINKED IS A MERGE, NOT A WALL (2026-08-22) ──────────────
+        //
+        // This used to be a dead end: "that Discord account is already synced
+        // somewhere else", and nothing the person could do about it. But look
+        // at what has just been proved in this request — a live session for
+        // `syncTarget`, AND a completed Discord OAuth round trip for an
+        // identity that roots the other account. One person, two doors. The
+        // honest answer is to make them one user, which REMOVES a claim slot
+        // rather than creating one.
+        //
+        // Anything else still refuses, and still names where the identity
+        // lives, so a genuine collision keeps the recovery hint it had.
+        if (error?.code === "identity_already_synced" && error.linkedTo) {
+          try {
+            const merged = mergeAccounts({ a: syncTarget, b: error.linkedTo, reason: "discord-oauth" });
+            void logSiteEvent({
+              type: "accounts_merged", icon: "🧩", source: SITE_LOG_SOURCES.WALLET,
+              title: merged.changed ? "Accounts merged (Discord proved both)" : "Discord sync — already one account",
+              discordUserId: me.id, wallet: merged.wallets?.payoutWallet || null,
+              fields: {
+                User: merged.userId,
+                Absorbed: merged.absorbed || "—",
+                Wallets: String(merged.wallets?.verifiedCount ?? 0),
+                Payout: merged.wallets?.payoutWallet || "—",
+                Proof: "session + discord oauth",
+              },
+            });
+            res.setHeader("Cache-Control", "no-store");
+            return res.redirect(302, buildUiUrl(`${cfg.SITE_BASE_URL}${back}`, {
+              synced: "discord",
+              merged: merged.changed ? "1" : "0",
+            }));
+          } catch (mergeError) {
+            console.warn("[identity] discord merge failed:", mergeError?.message || mergeError);
+          }
+        }
         const code = error?.code === "identity_already_synced" ? "already_linked" : "sync_failed";
         void logSiteEvent({
           type: "identity_sync_refused", icon: "🚫", source: SITE_LOG_SOURCES.WALLET,
@@ -3279,7 +3327,46 @@ export async function startWeb() {
       // "many wallets per person" is the model.
       const heldAccountId = String(getSession(sessionFromRequest(req))?.discordUserId || "");
       const carryOver = !hit && heldAccountId && canBePaid(heldAccountId) ? heldAccountId : "";
-      const discordUserId = hit?.discordUserId || carryOver || walletProfileId(wallet);
+
+      // A SIGNED WALLET ON ANOTHER OF YOUR ACCOUNTS MERGES THEM (2026-08-22).
+      //
+      // `hit` used to win outright, which silently switched the person out of
+      // the account they were signed into and into whichever one this wallet
+      // was filed under — the same wallets scattered across the same person's
+      // two logins that the OAuth callbacks now fix from the other end.
+      //
+      // The proof standard is the same one used everywhere else here: a live
+      // session for a PROVEN account (canBePaid, so not an anonymous wallet
+      // session that has established nothing), plus a signature over this
+      // request's challenge for a wallet that is already verified on the other
+      // account. A private key is not something one person hands another, so
+      // both accounts belong to whoever is holding this session.
+      let mergedInto = null;
+      if (hit && heldAccountId && canBePaid(heldAccountId)
+          && resolveAccountId(hit.discordUserId) !== resolveAccountId(heldAccountId)) {
+        try {
+          const merged = mergeAccounts({ a: heldAccountId, b: hit.discordUserId, reason: "wallet-signature" });
+          if (merged.changed) {
+            mergedInto = merged;
+            void logSiteEvent({
+              type: "accounts_merged", icon: "🧩", source: SITE_LOG_SOURCES.WALLET,
+              title: "Accounts merged (wallet signature proved both)",
+              discordUserId: merged.userId, wallet,
+              fields: {
+                User: merged.userId,
+                Absorbed: merged.absorbed || "—",
+                Wallets: String(merged.wallets?.verifiedCount ?? 0),
+                Payout: merged.wallets?.payoutWallet || "—",
+                Proof: "proven session + wallet signature",
+              },
+            });
+          }
+        } catch (error) {
+          console.warn("[wallet-login] account merge failed:", error?.message || error);
+        }
+      }
+
+      const discordUserId = mergedInto?.userId || hit?.discordUserId || carryOver || walletProfileId(wallet);
       const profileCreated = !hit && !carryOver && !getProfilePrefsByUser(discordUserId);
 
       // ONE ACCOUNT PER PERSON (2026-08-20, the owner's decision).
@@ -3410,8 +3497,11 @@ export async function startWeb() {
           fields: { Account: discordUserId, Rule: "carry-over: proven session, unlinked wallet" },
         });
       }
+      // Read AFTER any merge: hit.record is the pre-merge half, and reporting
+      // that back would tell someone who just joined their two accounts that
+      // they hold fewer wallets than they do.
       const verification = hit
-        ? getWalletVerificationStatus(hit.record)
+        ? getWalletVerificationStatus(mergedInto ? getLinkedWalletRecord(discordUserId) : hit.record)
         : { ...getWalletVerificationStatus(null), wallet };
       // Keep the wallet identity for one quiz cycle. This session only
       // accrues/reads game winnings; it cannot move funds.
@@ -5034,6 +5124,36 @@ app.post("/api/profile/update", simpleRateLimit({ windowMs: 10_000, max: 30 }), 
       res.setHeader("Cache-Control", "no-store");
       return res.redirect(302, buildUiUrl(`${cfg.SITE_BASE_URL}${back}`, { synced: "x" }));
     } catch (error) {
+      // Same merge rule as the Discord callback above, for the same reason: a
+      // live session for `decoded.accountId` plus a completed X OAuth round
+      // trip for an identity that roots another account is one person holding
+      // two doors. This is the exact pair the owner hit — "one is linked to my
+      // Discord and one is linked to my X" — and the two accounts it made are
+      // why two of their wallets both claimed inside 24 hours.
+      if (error?.code === "identity_already_synced" && error.linkedTo) {
+        try {
+          const merged = mergeAccounts({ a: decoded.accountId, b: error.linkedTo, reason: "x-oauth" });
+          void logSiteEvent({
+            type: "accounts_merged", icon: "🧩", source: SITE_LOG_SOURCES.WALLET,
+            title: merged.changed ? "Accounts merged (X proved both)" : "X sync — already one account",
+            wallet: merged.wallets?.payoutWallet || null,
+            fields: {
+              User: merged.userId,
+              Absorbed: merged.absorbed || "—",
+              Wallets: String(merged.wallets?.verifiedCount ?? 0),
+              Payout: merged.wallets?.payoutWallet || "—",
+              Proof: "session + x oauth",
+            },
+          });
+          res.setHeader("Cache-Control", "no-store");
+          return res.redirect(302, buildUiUrl(`${cfg.SITE_BASE_URL}${back}`, {
+            synced: "x",
+            merged: merged.changed ? "1" : "0",
+          }));
+        } catch (mergeError) {
+          console.warn("[x-oauth] merge failed:", mergeError?.message || mergeError);
+        }
+      }
       const failure = error?.code === "identity_already_synced" ? "already_linked" : "sync_failed";
       // The raw error is logged server-side only — a token-exchange failure can
       // carry request detail that has no business reaching a query string.
@@ -5099,6 +5219,14 @@ app.post("/api/profile/update", simpleRateLimit({ windowMs: 10_000, max: 30 }), 
       // each and a wrong root reads as the page not knowing who you are.
       rootedIn: isDiscordId(accountId) ? "discord" : (String(accountId).startsWith("x:") ? "x" : "wallet"),
       canBePaid: canBePaid(accountId),
+      // USER > ACCOUNT(S) > WALLET, reported in that order. `accounts` is how
+      // many doors this person has proved; `wallets` is how many addresses they
+      // hold; `payoutWallet` is the one that gets paid. The page can then say
+      // the true thing — several wallets, one payout — instead of implying the
+      // account is whichever door they walked in through today.
+      accounts: accountsForUser(accountId).length,
+      wallets: listVerifiedWallets(getLinkedWalletRecord(accountId)).map((entry) => entry.wallet),
+      payoutWallet: getPayoutWallet(getLinkedWalletRecord(accountId)),
       publicIdentity: (getProfilePrefsByUser(accountId) || {}).publicIdentity === true,
       identities: listSyncedIdentities(accountId).map((entry) => ({
         provider: entry.provider,

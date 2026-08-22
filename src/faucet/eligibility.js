@@ -10,6 +10,7 @@ import { getStatusForUser, getStatusForWallet, countClaimsForGate } from './clai
 import { findBannedLink } from './walletBans.js';
 import { checkUserBan } from './userBans.js';
 import { findLinkedProfileByWallet, getWalletVerificationStatus, listVerifiedWallets } from '../mole/walletLink.js';
+import { listAccountIdsForUser } from '../mole/userAccounts.js';
 import { refreshManagedFile } from '../mole/storage.js';
 
 const require = createRequire(import.meta.url);
@@ -101,13 +102,34 @@ function readVerificationStatus(walletAddress) {
  * the request (a wallet-only web session has no real Discord id, which is
  * exactly the gap this closes).
  */
-export function identityCooldownTargets({ wallet, owner, discordUserId }) {
+export function identityCooldownTargets({ wallet, owner, discordUserId, accountIdsFor = listAccountIdsForUser }) {
   const siblingWallets = listVerifiedWallets(owner?.record)
     .map((entry) => entry.wallet)
     .filter((address) => address && address !== wallet);
   const ownerId = owner?.discordUserId ? String(owner.discordUserId) : null;
-  const ownerUserId = ownerId && ownerId !== String(discordUserId ?? '') ? ownerId : null;
-  return { siblingWallets, ownerUserId };
+  const requesterId = String(discordUserId ?? '');
+  const ownerUserId = ownerId && ownerId !== requesterId ? ownerId : null;
+
+  // EVERY DOOR THE SAME PERSON HAS, not just the one this claim came through
+  // (2026-08-22). Claims are keyed by account id, and until the USER layer
+  // existed a person with a Discord login AND an X login WAS two accounts — so
+  // the claim recorded yesterday under one of them was invisible to today's
+  // check on the other, and the faucet paid the same person twice inside one
+  // cooldown. That is the bug this list closes: the cooldown is now asked of
+  // every account id behind the user, including ids that were absorbed by a
+  // merge and still hold the old claims.
+  const seen = new Set([requesterId, ownerUserId].filter(Boolean));
+  const siblingUserIds = [];
+  for (const seed of [ownerId, requesterId].filter(Boolean)) {
+    for (const id of accountIdsFor(seed)) {
+      const value = String(id || '');
+      if (!value || seen.has(value)) continue;
+      seen.add(value);
+      siblingUserIds.push(value);
+    }
+  }
+
+  return { siblingWallets, ownerUserId, siblingUserIds };
 }
 
 /**
@@ -118,8 +140,8 @@ export function identityCooldownTargets({ wallet, owner, discordUserId }) {
  * whenever this wallet or this account is itself on cooldown, so the plain
  * wording is used wherever it is accurate.
  */
-export function pickBlockingStatus({ userStatus, walletStatus, ownerStatus, siblingStatuses = [] }) {
-  const ordered = [userStatus, walletStatus, ownerStatus, ...siblingStatuses];
+export function pickBlockingStatus({ userStatus, walletStatus, ownerStatus, siblingStatuses = [], siblingUserStatuses = [] }) {
+  const ordered = [userStatus, walletStatus, ownerStatus, ...siblingUserStatuses, ...siblingStatuses];
   const status = ordered.find((entry) => entry?.blocked) || null;
   if (!status) return { status: null, fromSibling: false };
   return { status, fromSibling: !userStatus?.blocked && !walletStatus?.blocked };
@@ -306,24 +328,29 @@ export async function checkEligibility({ discordUserId, wallet }) {
   // here: an address someone verified a year ago still identifies the person,
   // even though listVerifiedWallets() correctly refuses to call it verified.
   const owner = findLinkedProfileByWallet(normalizedAddress);
-  const { siblingWallets, ownerUserId } = identityCooldownTargets({
+  const { siblingWallets, ownerUserId, siblingUserIds } = identityCooldownTargets({
     wallet: normalizedAddress,
     owner,
     discordUserId,
   });
 
-  const [userStatus, walletStatus, ownerStatus, ...siblingStatuses] = await Promise.all([
+  const results = await Promise.all([
     getStatusForUser(discordUserId),
     getStatusForWallet(normalizedAddress),
     ownerUserId ? getStatusForUser(ownerUserId) : Promise.resolve({ blocked: false }),
+    ...siblingUserIds.map((id) => getStatusForUser(id)),
     ...siblingWallets.map((address) => getStatusForWallet(address)),
   ]);
+  const [userStatus, walletStatus, ownerStatus] = results;
+  const siblingUserStatuses = results.slice(3, 3 + siblingUserIds.length);
+  const siblingStatuses = results.slice(3 + siblingUserIds.length);
 
   const { status: blockedStatus, fromSibling } = pickBlockingStatus({
     userStatus,
     walletStatus,
     ownerStatus,
     siblingStatuses,
+    siblingUserStatuses,
   });
   if (blockedStatus) {
     return {

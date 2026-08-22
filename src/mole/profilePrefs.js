@@ -1,6 +1,7 @@
 import fs from "fs";
 import path from "path";
 import { fileURLToPath } from "url";
+import { resolveAccountId, listAccountIdsForUser } from "./userAccounts.js";
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -26,18 +27,37 @@ function writeDb(db) {
   fs.writeFileSync(FILE_PATH, JSON.stringify(db, null, 2));
 }
 
+/**
+ * The fields a save actually names.
+ *
+ * OMITTED IS NOT EMPTY (2026-08-22). This used to return "" for every field the
+ * caller left out, and those empties were spread over the stored record — so
+ * `saveProfilePrefs({ discordUserId, wallet })`, which is exactly what the
+ * wallet-login path calls, silently wiped the person's display name, bio and
+ * avatar every time they connected. Only fields that were passed are written.
+ */
 function sanitize(input = {}) {
-  return {
-    displayName: String(input.displayName || "").trim().slice(0, 60),
-    bio: String(input.bio || "").trim().slice(0, 280),
-    avatarUrl: String(input.avatarUrl || "").trim().slice(0, 500),
-    updatedAt: new Date().toISOString(),
-  };
+  const out = { updatedAt: new Date().toISOString() };
+  if (input.displayName !== undefined) out.displayName = String(input.displayName || "").trim().slice(0, 60);
+  if (input.bio !== undefined) out.bio = String(input.bio || "").trim().slice(0, 280);
+  if (input.avatarUrl !== undefined) out.avatarUrl = String(input.avatarUrl || "").trim().slice(0, 500);
+  return out;
 }
 
+/**
+ * One person's profile.
+ *
+ * Reads at the USER level: after a merge the record may still be filed under
+ * the door they came in through last month, and a profile that empties itself
+ * because somebody linked their X account is not a profile.
+ */
 export function getProfilePrefsByUser(discordUserId) {
   const db = readDb();
-  return db[String(discordUserId)] || null;
+  for (const id of listAccountIdsForUser(String(discordUserId || "").trim())) {
+    const hit = db[String(id)];
+    if (hit) return hit;
+  }
+  return null;
 }
 
 export function getProfilePrefsByWallet(wallet) {
@@ -51,10 +71,11 @@ export function getProfilePrefsByWallet(wallet) {
 }
 
 export function saveProfilePrefs({ discordUserId, wallet, displayName, bio, avatarUrl, publicIdentity }) {
-  const id = String(discordUserId || "").trim();
-  if (!id) throw new Error("missing_discord_user");
+  const requested = String(discordUserId || "").trim();
+  if (!requested) throw new Error("missing_discord_user");
+  const id = String(resolveAccountId(requested));
   const db = readDb();
-  const prev = db[id] || {};
+  const prev = db[id] || getProfilePrefsByUser(id) || {};
   const next = {
     ...prev,
     ...sanitize({ displayName, bio, avatarUrl }),

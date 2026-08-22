@@ -1840,14 +1840,19 @@
     if (!failed && !done) return;
 
     const MESSAGES = {
-      already_linked: '🚫 That account is already synced to a different WinLEW account. '
-        + 'One Discord or X account belongs to one WinLEW account — sign in to the account that '
-        + 'already has it, or sync a different one.',
+      // Still reachable, but rare now: since 2026-08-22 proving both sides
+      // MERGES the two accounts instead of refusing, so this is left for the
+      // cases where the merge itself could not be completed.
+      already_linked: '🚫 That account is already synced to a different WinLEW account, and joining the '
+        + 'two did not complete. Nothing changed — sign in to the account that already has it, or try again.',
       sync_failed: '⚠️ That sync did not complete. Nothing changed — you can try again.',
     };
+    const merged = params.get('merged') === '1';
     const text = failed
       ? (MESSAGES[failed] || MESSAGES.sync_failed)
-      : `✅ ${done} synced. Your account can receive payouts.`;
+      : (merged
+        ? `✅ ${done} synced, and your two accounts are now one. Your wallets are together — one of them gets paid.`
+        : `✅ ${done} synced. Your account can receive payouts.`);
 
     const el = document.createElement('div');
     el.className = 'wlSyncOutcome';
@@ -1868,6 +1873,7 @@
     // not replay it — the same reasoning as the session scrub.
     try {
       params.delete('syncError');
+      params.delete('merged');
       params.delete('synced');
       const rest = params.toString();
       window.history.replaceState({}, '', window.location.pathname + (rest ? `?${rest}` : ''));

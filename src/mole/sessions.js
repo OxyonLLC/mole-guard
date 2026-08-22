@@ -1,5 +1,6 @@
 import { nanoid } from 'nanoid';
 import { readJson, writeJson } from './storage.js';
+import { resolveAccountId } from './userAccounts.js';
 
 const SESSION_FILE = 'sessions.json';
 
@@ -16,12 +17,31 @@ export function createSession(discordUserId, ttlSec = 15 * 60) {
   return token;
 }
 
+/**
+ * The live session, with its account resolved to the USER (2026-08-22).
+ *
+ * THE SINGLE LEVER. Dozens of routes read `s.discordUserId` and hand it to a
+ * store; resolving it HERE means every one of them speaks about the person
+ * rather than the door — a session minted before someone merged their Discord
+ * and X logins keeps working and lands on the merged account, instead of
+ * showing them an empty half of their own profile until it expires.
+ *
+ * `sessionAccountId` keeps the id the token was actually issued for, because a
+ * revoke or an audit line should name the door that was used.
+ *
+ * Non-account payloads pass through untouched: OAuth state is stashed in this
+ * same field (see encodeSyncState in web.js), and the merge map only ever holds
+ * real account ids, so a state blob resolves to itself.
+ */
 export function getSession(token) {
   const d = db();
   const rec = d[String(token)];
   if (!rec) return null;
   if (rec.expires_at < Math.floor(Date.now()/1000)) return null;
-  return rec;
+  const sessionAccountId = String(rec.discordUserId || '');
+  const resolved = resolveAccountId(sessionAccountId);
+  if (resolved === sessionAccountId) return { ...rec, sessionAccountId };
+  return { ...rec, discordUserId: resolved, sessionAccountId };
 }
 
 /**

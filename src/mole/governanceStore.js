@@ -15,6 +15,7 @@
 // semantics) — the same reasoning src/quiz/db.js's mutateDb() already
 // relies on for its own file-backed mutations.
 import { readJson, writeJson } from "./storage.js";
+import { resolveAccountId } from "./userAccounts.js";
 import {
   VOTABLE_STATUSES,
   computeApprovalThreshold,
@@ -92,11 +93,19 @@ function castVote({ proposal, walletAddress, discordUserId, choice, weight = 1 }
   // An empty discordUserId cannot be deduped and must not be: matching "" to ""
   // would collapse every anonymous vote into one. Those stay per-wallet, which
   // is the behaviour that existed before.
+  // COMPARED AT THE USER LEVEL (2026-08-22). One person can hold several
+  // accounts — a Discord login and an X login are two doors, one voter — and a
+  // vote cast through one door before those accounts were joined is still
+  // stored under that door's id. Comparing the raw ids would have let the same
+  // person's two accounts vote twice on one proposal, which is exactly the
+  // faucet's double-claim bug wearing a governance hat.
   const voterId = String(discordUserId || "");
+  const voterUser = voterId ? resolveAccountId(voterId) : "";
   let priorFromSameVoter = null;
   if (voterId) {
     for (const [address, vote] of Object.entries(votes[proposal.id])) {
-      if (address !== walletAddress && String(vote?.discordUserId || "") === voterId) {
+      const other = String(vote?.discordUserId || "");
+      if (address !== walletAddress && other && resolveAccountId(other) === voterUser) {
         priorFromSameVoter = { address, vote };
         break;
       }

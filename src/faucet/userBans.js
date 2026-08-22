@@ -20,6 +20,7 @@
 // `records` accessor (see storage.js) rather than trusting a wrapper key.
 
 import { loadManagedJson, writeManagedJson, refreshManagedJson } from './storage.js';
+import { listAccountIdsForUser } from '../mole/userAccounts.js';
 
 const USER_BANS_FILE = 'user_bans.json';
 
@@ -88,10 +89,42 @@ export function listUserBans() {
   return Object.values(db().bans).sort((a, b) => Number(b.bannedAt || 0) - Number(a.bannedAt || 0));
 }
 
+/**
+ * Every account id this person holds — one per door they signed in through.
+ *
+ * A BAN MUST NOT BE SHEDDABLE BY MERGING (2026-08-22). Bans are keyed by
+ * Discord snowflake, and a person can now hold two accounts joined into one
+ * user. If only the surviving id were checked, someone with a banned account
+ * and a clean one could merge them and walk away clean. Any door being banned
+ * bans the person.
+ *
+ * Falls back to the id alone when the merge map cannot be read: a ban check
+ * that throws is a ban check that did not happen.
+ */
+function doorsOf(userId) {
+  const raw = String(userId || '').trim();
+  if (!raw) return [];
+  try {
+    const ids = listAccountIdsForUser(raw);
+    return ids.length ? ids : [raw];
+  } catch {
+    return [raw];
+  }
+}
+
+/** The enforcing ban on any of this person's accounts, or null. `reviewOnly`
+ *  records are notes to a human, not refusals, so they never match here. */
+function enforcingBanFor(userId) {
+  for (const id of doorsOf(userId)) {
+    const ban = getUserBan(id);
+    if (ban && !ban.reviewOnly) return ban;
+  }
+  return null;
+}
+
 /** Enforcing only. A `reviewOnly` record is a note to a human, not a refusal. */
 export function isUserBanned(userId) {
-  const ban = getUserBan(userId);
-  return Boolean(ban && !ban.reviewOnly);
+  return Boolean(enforcingBanFor(userId));
 }
 
 /**
@@ -109,9 +142,9 @@ export function isUserBanned(userId) {
 export async function checkUserBan(userId) {
   try {
     await refreshManagedJson(USER_BANS_FILE).catch(() => {});
-    const ban = getUserBan(userId);
-    if (ban && !ban.reviewOnly) return { banned: true, ban };
-    return { banned: false, ban: ban || null };
+    const enforcing = enforcingBanFor(userId);
+    if (enforcing) return { banned: true, ban: enforcing };
+    return { banned: false, ban: getUserBan(userId) || null };
   } catch {
     return { banned: false, ban: null };
   }

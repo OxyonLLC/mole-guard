@@ -433,6 +433,75 @@ function saveWalletNickname(address, nickname) {
   } catch {}
 }
 
+/**
+ * Which of this person's wallets receives money — and let them move it.
+ *
+ * THE MODEL THIS RENDERS: user > account(s) > wallets, one payout. Every
+ * verified wallet is listed; exactly one is selected. Choosing another does not
+ * unlink anything, and the server refuses any address this account has not
+ * verified, so the worst a stray click can do is move the money to another
+ * wallet the same person already proved they hold.
+ *
+ * Silent when the endpoint is unavailable — an old backend answers 404 here,
+ * and a broken panel is worse than no panel (same rule as the identities card).
+ */
+async function renderPayoutWallet() {
+  const host = $("payoutWallet");
+  if (!host) return;
+  const section = document.getElementById("detailsPayoutWallet")?.closest(".subsection");
+  let data;
+  try {
+    data = await api("/api/wallet/payout");
+  } catch (error) {
+    console.warn("[profile] payout wallet unavailable:", error);
+    if (section) section.style.display = "none";
+    return;
+  }
+
+  const rows = Array.isArray(data.wallets) ? data.wallets : [];
+  if (!rows.length) {
+    host.innerHTML = '<div class="muted">No verified wallet yet. Verify one and it will appear here.</div>';
+    return;
+  }
+
+  const nicknames = loadWalletNicknames();
+  const current = String(data.payoutWallet || "");
+  host.innerHTML = rows.map((row) => {
+    const selected = row.wallet === current;
+    const nickname = nicknames[row.wallet] || "";
+    return `
+    <label class="walletCard" style="display:block;cursor:pointer;${selected ? "outline:2px solid var(--accent, #6cf);" : ""}">
+      <div class="label">
+        <input type="radio" name="payoutWalletChoice" value="${esc(row.wallet)}" ${selected ? "checked" : ""} />
+        ${selected ? "💰 Gets paid" : "Link only"}${nickname ? ` • <strong>${esc(nickname)}</strong>` : ""}
+      </div>
+      <div class="walletAddr" title="${esc(row.wallet)}">${esc(row.wallet)}</div>
+      <div class="muted" style="margin-top:8px;">Verified ${esc(fmtTs(row.verified_at))} • expires ${esc(fmtTs(row.expires_at))}</div>
+    </label>
+  `;
+  }).join("") + '<div id="payoutWalletMsg" class="muted" style="margin-top:10px;"></div>';
+
+  const msg = $("payoutWalletMsg");
+  host.querySelectorAll('input[name="payoutWalletChoice"]').forEach((input) => {
+    input.addEventListener("change", async () => {
+      const wallet = input.value;
+      if (!wallet || wallet === current) return;
+      if (msg) msg.textContent = "Saving…";
+      try {
+        await api("/api/wallet/payout", { method: "POST", body: JSON.stringify({ wallet }) });
+        await renderPayoutWallet();
+        const after = $("payoutWalletMsg");
+        if (after) after.textContent = "✅ Payouts now go to this wallet.";
+      } catch (error) {
+        if (msg) msg.textContent = `⚠️ Could not change it: ${String(error?.message || error)}`;
+        // Put the radio back where the server still has it, so the page never
+        // shows a choice that was not actually saved.
+        await renderPayoutWallet();
+      }
+    });
+  });
+}
+
 function renderWallets(wallets = {}) {
   const host = $("knownWallets");
   if (!host) return;
@@ -449,6 +518,9 @@ function renderWallets(wallets = {}) {
       <div class="label">${esc(String(row.kind || "wallet").replace(/_/g, " "))}${nickname ? ` • <strong>${esc(nickname)}</strong>` : ""}</div>
       <div class="walletAddr" title="${esc(row.address)}">${row.snsName ? `${esc(row.snsName)} (${esc(row.address)})` : esc(row.address)}</div>
       <div class="muted" style="margin-top:8px;">Source: ${esc(row.source || "linked")} ${row.updatedAt ? `• updated ${esc(fmtIso(row.updatedAt))}` : ""}</div>
+      <div class="muted" style="margin-top:4px;">${row.verified
+        ? "✅ Verification is current — this wallet counts toward your balance and can be chosen for payouts."
+        : "⏳ Verification has lapsed. It is still linked to you; sign with it again to bring it back into your balance."}</div>
       <div class="field" style="margin-top:10px;max-width:280px;">
         <input class="walletNicknameInput" type="text" maxlength="40" placeholder="Add a nickname (this device only)" value="${esc(nickname)}" data-wallet-address="${esc(row.address)}" />
       </div>
@@ -462,7 +534,9 @@ function renderWallets(wallets = {}) {
   const commit = (address) => {
     const input = host.querySelector(`.walletNicknameInput[data-wallet-address="${CSS.escape(address)}"]`);
     saveWalletNickname(address, input?.value || "");
+    // The nickname is shown on the payout card too, so both lists re-render.
     renderWallets(wallets);
+    void renderPayoutWallet();
   };
   host.querySelectorAll(".walletNicknameSaveBtn").forEach((btn) => {
     btn.addEventListener("click", () => commit(btn.getAttribute("data-wallet-address")));
@@ -1106,6 +1180,7 @@ function applyProfilePayload(payload) {
   if ($("topGame")) $("topGame").textContent = topGame;
 
   renderWallets(wallets);
+  void renderPayoutWallet();
   renderProfileIdentities(payload);
   renderRoles(holdings, discord);
   renderFaucet(faucet);
@@ -1270,12 +1345,20 @@ async function renderAccountSync() {
   const justSynced = params.get('synced');
   const syncError = params.get('syncError');
 
+  const justMerged = params.get('merged') === '1';
+
   if (syncError === 'already_linked') {
-    statusEl.innerHTML = '🚫 <strong>That account is already synced to a different WinLEW account.</strong> '
-      + 'One Discord or X account belongs to one WinLEW account. Sign in to the account that already has it, '
-      + 'or sync a different one.';
+    statusEl.innerHTML = '🚫 <strong>That account is already synced to a different WinLEW account, '
+      + 'and joining the two did not complete.</strong> Nothing changed. Sign in to the account that already '
+      + 'has it, or try again.';
   } else if (syncError) {
     statusEl.textContent = '⚠️ That sync did not complete. Nothing changed — you can try again.';
+  } else if (justMerged) {
+    // The merge case says what MOVED, because the person is about to look at a
+    // wallet list that just grew and should know why.
+    statusEl.innerHTML = `✅ <strong>${esc(justSynced || 'That account')} synced — your two accounts are now one.</strong> `
+      + 'Every wallet you had verified is on this account. You can hold as many as you like; '
+      + 'exactly one of them receives payouts.';
   } else if (justSynced) {
     statusEl.innerHTML = `✅ <strong>${esc(justSynced)} synced.</strong> Your account can receive payouts.`;
   } else if (data.canBePaid) {

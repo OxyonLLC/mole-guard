@@ -122,6 +122,40 @@ describe('eligibility: identity-wide cooldown', () => {
     assert.equal(ownerUserId, null, 'an extra identical lookup is a wasted round trip, not a second signal');
   });
 
+  test("every account the same person holds is checked, not just the one that claimed", () => {
+    // The reported bug, in one assertion: a person with a Discord login AND an
+    // X login was two accounts, so yesterday's claim under one of them was
+    // invisible to today's check on the other and the faucet paid twice inside
+    // one cooldown. The merge map is injected here so the rule is tested
+    // without a store on disk.
+    const accountIdsFor = (id) => (['111', 'x:same-person'].includes(id) ? ['111', 'x:same-person'] : [id]);
+    const { siblingUserIds } = identityCooldownTargets({
+      wallet: A, owner: ownerOf([A], '111'), discordUserId: '111', accountIdsFor,
+    });
+    assert.deepEqual(siblingUserIds, ['x:same-person']);
+  });
+
+  test('no id is looked up twice, however many doors resolve to it', () => {
+    const accountIdsFor = () => ['111', 'x:same-person', '111'];
+    const { siblingUserIds } = identityCooldownTargets({
+      wallet: A, owner: ownerOf([A], '111'), discordUserId: 'sha256-of-wallet', accountIdsFor,
+    });
+    // '111' is already covered by ownerUserId, so only the other door is left.
+    assert.deepEqual(siblingUserIds, ['x:same-person']);
+  });
+
+  test('a sibling account on cooldown blocks the claim', () => {
+    const blocked = { blocked: true, nextEligibleAt: Date.now() + 3600_000, lastClaim: { source: 'web' } };
+    const result = pickBlockingStatus({
+      userStatus: { blocked: false },
+      walletStatus: { blocked: false },
+      ownerStatus: { blocked: false },
+      siblingUserStatuses: [blocked],
+    });
+    assert.equal(result.status, blocked);
+    assert.equal(result.fromSibling, true, 'it was another of their accounts, not this wallet');
+  });
+
   test('a sibling wallet on cooldown blocks this one, and is reported as a sibling', () => {
     const blocked = { blocked: true, nextEligibleAt: Date.now() + 3600_000, lastClaim: { source: 'discord' } };
     const result = pickBlockingStatus({

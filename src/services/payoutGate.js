@@ -40,6 +40,21 @@
 import { isDirectlyBanned, listBans } from "../faucet/walletBans.js";
 import { isUserBanned, listUserBans } from "../faucet/userBans.js";
 import { canBePaid } from "../mole/syncedIdentities.js";
+import { listAccountIdsForUser } from "../mole/userAccounts.js";
+
+/** Every account id behind one person, falling back to the id itself if the
+ *  merge map cannot be read — a ban check must never widen into an exception
+ *  that skips the check entirely. */
+function accountIdsOf(discordUserId) {
+  const id = String(discordUserId || "").trim();
+  if (!id) return [];
+  try {
+    const ids = listAccountIdsForUser(id);
+    return ids.length ? ids : [id];
+  } catch {
+    return [id];
+  }
+}
 
 export const PAYOUT_BLOCK_REASONS = Object.freeze({
   WALLET_BANNED: "wallet_banned",
@@ -91,7 +106,13 @@ export function checkAgainstBlocklist({ wallet, discordUserId } = {}, blocklist)
   if (!blocklist || blocklist.ok !== true) return PAYOUT_BLOCK_REASONS.BLOCKLIST_UNAVAILABLE;
   const w = String(wallet || "").trim();
   const u = String(discordUserId || "").trim();
-  if (u && blocklist.users.has(u)) return PAYOUT_BLOCK_REASONS.ACCOUNT_BANNED;
+  // A BAN FOLLOWS THE PERSON THROUGH A MERGE (2026-08-22). Bans are keyed by
+  // account id, and one person can now hold several — so a ban recorded against
+  // the account they came in through last month would be invisible to a payout
+  // planned against the account that survived a merge. Merging must never be a
+  // way to shed a ban: every door is checked, and any one of them being banned
+  // refuses the payment.
+  if (u && accountIdsOf(u).some((id) => blocklist.users.has(id))) return PAYOUT_BLOCK_REASONS.ACCOUNT_BANNED;
   if (w && blocklist.wallets.has(w)) return PAYOUT_BLOCK_REASONS.WALLET_BANNED;
   return null;
 }
@@ -135,7 +156,10 @@ export function checkPayoutEligibility({ wallet, discordUserId } = {}, blocklist
 export function checkPayoutAllowed({ wallet, discordUserId } = {}) {
   try {
     const u = String(discordUserId || "").trim();
-    if (u && isUserBanned(u)) return { allowed: false, reason: PAYOUT_BLOCK_REASONS.ACCOUNT_BANNED };
+    // Every account behind this person — see checkAgainstBlocklist() above.
+    if (u && accountIdsOf(u).some((id) => isUserBanned(id))) {
+      return { allowed: false, reason: PAYOUT_BLOCK_REASONS.ACCOUNT_BANNED };
+    }
     const w = String(wallet || "").trim();
     if (w && isDirectlyBanned(w)) return { allowed: false, reason: PAYOUT_BLOCK_REASONS.WALLET_BANNED };
     // Same identity requirement as the batch path — one rule, both doors.

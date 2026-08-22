@@ -6,6 +6,7 @@ import nacl from "tweetnacl";
 import bs58 from "bs58";
 import { PublicKey } from "@solana/web3.js";
 import { readJson, writeJson } from "./storage.js";
+import { resolveAccountId, listAccountIdsForUser } from "./userAccounts.js";
 
 const BASE58_RE = /^[1-9A-HJ-NP-Za-km-z]+$/;
 const CHALLENGES = "wallet_challenges.json";
@@ -331,7 +332,13 @@ export function verifyProfileEditGrant({ wallet, token, discordUserId }) {
   if (!row) throw new Error("edit_grant_missing");
   const now = Math.floor(Date.now() / 1000);
   if (Number(row.expires_at || 0) < now) throw new Error("edit_grant_expired");
-  if (userStr && String(row.discordUserId || "") !== userStr) throw new Error("edit_grant_user_mismatch");
+  // Compared at the USER level: a grant issued before a merge names the
+  // absorbed account, and refusing the person's own grant after they merged
+  // their two logins would be the merge silently locking them out of their own
+  // profile.
+  if (userStr && resolveAccountId(String(row.discordUserId || "")) !== resolveAccountId(userStr)) {
+    throw new Error("edit_grant_user_mismatch");
+  }
   if (String(row.tokenHash || "") !== hashGrantToken(tokenStr)) throw new Error("edit_grant_invalid");
 
   row.last_used_at = now;
@@ -463,15 +470,110 @@ export function verifyWalletAction({ wallet, action, payload, signature, message
 }
 
 
+/**
+ * The key this identity's wallets actually live under.
+ *
+ * ONE RECORD PER USER, NOT PER DOOR (2026-08-22). An account that has been
+ * merged into another reads and writes the survivor's record, so a person who
+ * signed in with X on Monday and Discord on Tuesday has ONE set of wallets and
+ * ONE payout address — which is the whole point of the USER layer. Every
+ * function in this file that touches linksDb() by key goes through here.
+ */
+function linksKey(discordUserId) {
+  return String(resolveAccountId(String(discordUserId || "").trim()));
+}
+
+/**
+ * Fold two wallet records into one. Pure, so the rule is testable without
+ * touching the store.
+ *
+ * NOTHING IS DISCARDED except duplication: every verified address from both
+ * sides survives with its own clock (the LONGER-lived entry wins when both
+ * sides know an address, because both were real verifications and the later one
+ * is the one the person actually still holds), and both histories are unioned.
+ *
+ * EXACTLY ONE PAYOUT ADDRESS COMES OUT. `base`'s nomination wins when it is
+ * still among the verified set, then `incoming`'s; if neither survives, the
+ * nomination is dropped rather than guessed, and getPayoutWallet() falls back
+ * to the most recently verified wallet the way it always has. This is the rule
+ * the owner stated: as many wallets as you like, one of them gets paid.
+ */
+export function mergeLinkedWalletRecords(baseRecord, incomingRecord) {
+  const base = normalizeLinkedWalletRecord(baseRecord);
+  const incoming = normalizeLinkedWalletRecord(incomingRecord);
+  if (!base) return incoming;
+  if (!incoming) return base;
+
+  const verified_wallets = { ...(base.verified_wallets || {}) };
+  for (const [address, entry] of Object.entries(incoming.verified_wallets || {})) {
+    const current = verified_wallets[address];
+    if (!current || Number(entry?.expires_at || 0) > Number(current?.expires_at || 0)) {
+      verified_wallets[address] = entry;
+    }
+  }
+
+  const history = new Set([
+    ...(Array.isArray(base.wallet_history) ? base.wallet_history : []),
+    ...(Array.isArray(incoming.wallet_history) ? incoming.wallet_history : []),
+    ...Object.keys(verified_wallets),
+  ].map((v) => String(v || "").trim()).filter(Boolean));
+
+  const baseNewer = Number(base.verified_at || 0) >= Number(incoming.verified_at || 0);
+  const newer = baseNewer ? base : incoming;
+  const older = baseNewer ? incoming : base;
+
+  const wallets = { ...(older.wallets || {}), ...(newer.wallets || {}) };
+  const liveAddresses = new Set(Object.keys(verified_wallets));
+  const nominated = [base.wallets?.payout?.address, incoming.wallets?.payout?.address]
+    .map((v) => String(v || "").trim())
+    .find((address) => address && liveAddresses.has(address)) || null;
+  if (nominated) {
+    wallets.payout = (base.wallets?.payout?.address === nominated ? base : incoming).wallets.payout;
+    wallets.faucet = wallets.payout;
+  } else {
+    delete wallets.payout;
+  }
+
+  return {
+    ...older,
+    ...newer,
+    wallets,
+    verified_wallets,
+    wallet_history: Array.from(history),
+    verified_at: Math.max(Number(base.verified_at || 0), Number(incoming.verified_at || 0)) || 0,
+    verification_expires_at:
+      Math.max(Number(base.verification_expires_at || 0), Number(incoming.verification_expires_at || 0)) || 0,
+    wallet: newer.wallet || older.wallet || null,
+  };
+}
+
+/**
+ * This user's record, with any un-merged sibling records folded in.
+ *
+ * Belt AND braces: accountMerge.js physically folds the records when a merge
+ * happens, so this normally finds exactly one. It still sweeps the aliases
+ * because the alias map is the source of truth for "who is one person" and the
+ * record fold is a consequence — if a fold ever half-completes (a Mongo blip
+ * mid-write), reading must not hand back half a person's wallets, and HODL must
+ * not see the two halves as two participants and pay both.
+ */
+function readUserRecord(d, discordUserId) {
+  const ids = listAccountIdsForUser(String(discordUserId || "").trim());
+  let record = null;
+  for (const id of ids) {
+    const found = normalizeLinkedWalletRecord(d[String(id)]);
+    if (found) record = record ? mergeLinkedWalletRecords(record, found) : found;
+  }
+  return record;
+}
+
 export function getLinkedWallet(discordUserId) {
-  const d = linksDb();
-  const record = normalizeLinkedWalletRecord(d[String(discordUserId)]);
+  const record = readUserRecord(linksDb(), discordUserId);
   return record?.wallet || record?.wallets?.verified?.address || null;
 }
 
 export function getLinkedWalletRecord(discordUserId) {
-  const d = linksDb();
-  return normalizeLinkedWalletRecord(d[String(discordUserId)]) || null;
+  return readUserRecord(linksDb(), discordUserId) || null;
 }
 
 /**
@@ -484,13 +586,20 @@ export function getLinkedWalletRecord(discordUserId) {
  */
 export function listLinkedProfiles() {
   const d = linksDb();
-  const out = [];
+  // ONE ROW PER PERSON. This list is what the HODL weekly snapshot pays from,
+  // so two rows for one merged user would be two payouts to one person — the
+  // per-wallet version of the exact bug the USER layer exists to end. Records
+  // that resolve to the same user are folded here even if their physical merge
+  // has not run yet.
+  const byUser = new Map();
   for (const [discordUserId, raw] of Object.entries(d)) {
     const record = normalizeLinkedWalletRecord(raw);
     if (!record) continue;
-    out.push({ discordUserId: String(discordUserId), record });
+    const userId = resolveAccountId(String(discordUserId));
+    const current = byUser.get(userId);
+    byUser.set(userId, current ? mergeLinkedWalletRecords(current, record) : record);
   }
-  return out;
+  return Array.from(byUser, ([discordUserId, record]) => ({ discordUserId, record }));
 }
 
 export function findLinkedProfileByWallet(inputWallet) {
@@ -509,7 +618,12 @@ export function findLinkedProfileByWallet(inputWallet) {
       ...(Array.isArray(record.wallet_history) ? record.wallet_history : []),
     ].filter(Boolean).map((v) => String(v).trim()));
     if (candidates.has(wallet)) {
-      return { discordUserId: String(discordUserId), record };
+      // The USER's id, not the door the wallet happened to come in through.
+      // The faucet resolves a claimant's identity FROM the wallet, and the
+      // answer has to be the person — otherwise the cooldown check looks at
+      // one half of a merged account and clears a second claim.
+      const userId = resolveAccountId(String(discordUserId));
+      return { discordUserId: userId, record: readUserRecord(d, userId) || record };
     }
   }
   return null;
@@ -587,8 +701,8 @@ export function setPayoutWallet({ discordUserId, wallet }) {
   const walletStr = String(wallet || "").trim();
   if (!walletStr) throw new Error("wallet_required");
   const db = linksDb();
-  const key = String(discordUserId);
-  const record = normalizeLinkedWalletRecord(db[key]);
+  const key = linksKey(discordUserId);
+  const record = readUserRecord(db, key);
   if (!record) throw new Error("no_linked_record");
   const verified = listVerifiedWallets(record);
   if (!verified.some((entry) => entry.wallet === walletStr)) throw new Error("wallet_not_verified_for_user");
@@ -600,7 +714,7 @@ export function setPayoutWallet({ discordUserId, wallet }) {
   record.updatedAt = nowIso;
   db[key] = record;
   saveLinks(db);
-  syncLinkedWalletMirrors(discordUserId, record);
+  syncLinkedWalletMirrors(key, record);
   return walletStr;
 }
 
@@ -658,14 +772,70 @@ export function completeLink({ discordUserId, wallet, signature, message }) {
   saveChallenges(dch);
 
   const dl = linksDb();
-  const record = buildVerifiedWalletRecord(dl[String(discordUserId)], walletStr);
-  dl[String(discordUserId)] = record;
+  // Written under the USER's key: verifying a wallet while signed in through a
+  // merged-away door still adds it to the one record that person owns.
+  const key = linksKey(discordUserId);
+  const record = buildVerifiedWalletRecord(readUserRecord(dl, key), walletStr);
+  dl[key] = record;
   saveLinks(dl);
-  syncLinkedWalletMirrors(discordUserId, record);
+  syncLinkedWalletMirrors(key, record);
 
   return walletStr;
 }
 
+
+/**
+ * Fold the absorbed account's wallet record into the surviving one, on disk.
+ *
+ * Called by accountMerge.js AFTER the alias is written, so a crash between the
+ * two leaves the alias in place and readUserRecord() still assembles the whole
+ * person — the fold is an optimisation and a tidy-up, never the thing
+ * correctness depends on.
+ *
+ * The absorbed key is deleted rather than left as a copy: two records holding
+ * the same wallets is how one person becomes two rows in every list that
+ * iterates the store, and one of those lists writes cheques.
+ */
+export function applyRecordMerge({ userId, absorbedId }) {
+  const survivor = String(userId || "").trim();
+  const absorbed = String(absorbedId || "").trim();
+  if (!survivor || !absorbed || survivor === absorbed) return null;
+
+  const d = linksDb();
+  const absorbedRecord = normalizeLinkedWalletRecord(d[absorbed]);
+  const survivorRecord = normalizeLinkedWalletRecord(d[survivor]);
+  if (!absorbedRecord && !survivorRecord) return null;
+
+  const merged = mergeLinkedWalletRecords(survivorRecord, absorbedRecord);
+  delete d[absorbed];
+  d[survivor] = merged;
+  saveLinks(d);
+  syncLinkedWalletMirrors(survivor, merged);
+  removeMirroredRecord(absorbed);
+  return merged;
+}
+
+/**
+ * Drop an absorbed account from the two on-disk mirrors and the faucet's link
+ * file. syncLinkedWalletMirrors() only ever ADDS a key, so without this the
+ * absorbed record would live on in the copies that the faucet and the dashboard
+ * read — the merge would look done from Mongo and undone from disk.
+ */
+function removeMirroredRecord(absorbedId) {
+  const key = String(absorbedId || "").trim();
+  if (!key) return;
+  for (const filePath of [ROOT_LINKED_WALLETS_PATH, SRC_LINKED_WALLETS_PATH]) {
+    const db = readJsonFile(filePath, {});
+    if (!Object.prototype.hasOwnProperty.call(db, key)) continue;
+    delete db[key];
+    writeJsonFile(filePath, db);
+  }
+  const faucetDb = readJsonFile(FAUCET_WALLET_LINKS_PATH, null);
+  if (faucetDb?.links && Object.prototype.hasOwnProperty.call(faucetDb.links, key)) {
+    delete faucetDb.links[key];
+    writeJsonFile(FAUCET_WALLET_LINKS_PATH, faucetDb);
+  }
+}
 
 /**
  * Merge Mole-derived faucet links over whatever the faucet's own file already

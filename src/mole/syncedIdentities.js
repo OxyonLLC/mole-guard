@@ -21,11 +21,18 @@
 //
 // one provider identity per key, one account per key. Two accounts cannot claim
 // the same Discord login because the map cannot hold that, rather than because
-// a validation function remembered to look. Owner's rule when someone tries:
-// refuse, and say where it is already linked, so an honest person can recover
-// the account they forgot about.
+// a validation function remembered to look.
+//
+// WHEN SOMEONE TRIES ANYWAY, syncIdentity() still refuses and still names the
+// account it already belongs to — but that refusal is no longer the end of the
+// road. The caller (the OAuth callbacks in web.js) treats it as the signal to
+// MERGE: somebody who just authenticated this identity AND holds a session for
+// the other account is one person with two doors, not two people. See
+// userAccounts.js for the USER layer and accountMerge.js for what a merge
+// actually moves.
 
 import { readJson, writeJson } from "./storage.js";
+import { resolveAccountId, listAccountIdsForUser } from "./userAccounts.js";
 
 const FILE = "synced_identities.json";
 
@@ -86,17 +93,32 @@ function db() {
   }
 }
 
-/** Which account owns this social identity, or null. */
+/** Which account owns this social identity, or null.
+ *
+ *  Resolved through the merge map, so an identity attached to an account that
+ *  has since been absorbed answers with the USER's surviving account rather
+ *  than a dead one. Without that, signing in with X after a merge would land
+ *  the person back on the empty half of their own account. */
 export function accountForIdentity(provider, providerUserId) {
-  return ownerOf(db()[identityKey(provider, providerUserId)]);
+  const owner = ownerOf(db()[identityKey(provider, providerUserId)]);
+  return owner ? resolveAccountId(owner) : null;
 }
 
-/** Every identity synced to an account, newest field order irrelevant. */
+/** Every identity synced to an account, newest field order irrelevant.
+ *
+ *  ANSWERS FOR THE USER, NOT THE DOOR. Both sides of a merge are included, so
+ *  the profile page lists the Discord AND the X login of somebody who joined
+ *  two accounts, and canBePaid() below stays true through a merge instead of
+ *  briefly reporting that a proven person proved nothing. */
 export function listSyncedIdentities(accountId) {
   const id = String(accountId || "").trim();
   if (!id) return [];
+  const mine = new Set(listAccountIdsForUser(id));
   return Object.entries(db())
-    .filter(([, value]) => ownerOf(value) === id)
+    .filter(([, value]) => {
+      const owner = ownerOf(value);
+      return !!owner && mine.has(owner);
+    })
     .map(([key, value]) => {
       const [provider, ...rest] = key.split(":");
       return { provider, providerUserId: rest.join(":"), key, handle: handleOf(value) };
@@ -121,7 +143,12 @@ export function listSyncedIdentities(accountId) {
 export function discordUserIdForAccount(accountId) {
   const id = String(accountId || "").trim();
   if (!id) return null;
-  if (isDiscordSnowflake(id)) return id;
+  // A merged user can hold a Discord snowflake on either side of the merge —
+  // the surviving account is usually the snowflake (accountRank prefers it),
+  // but an absorbed one still answers here, because stores written under that
+  // id before the merge are still keyed by it.
+  const snowflake = listAccountIdsForUser(id).find((entry) => isDiscordSnowflake(entry));
+  if (snowflake) return snowflake;
   const hit = listSyncedIdentities(id)
     .find((entry) => entry.provider === IDENTITY_PROVIDERS.DISCORD);
   return hit?.providerUserId || null;
@@ -142,7 +169,7 @@ export function discordUserIdForAccount(accountId) {
 export function canBePaid(accountId) {
   const id = String(accountId || "").trim();
   if (!id) return false;
-  if (isDiscordSnowflake(id)) return true;
+  if (listAccountIdsForUser(id).some((entry) => isDiscordSnowflake(entry))) return true;
   return listSyncedIdentities(id).length > 0;
 }
 
@@ -158,12 +185,16 @@ export function canBePaid(accountId) {
  * nothing wrong.
  */
 export function syncIdentity({ accountId, provider, providerUserId, handle = null }) {
-  const account = String(accountId || "").trim();
-  if (!account) throw new Error("account_id_required");
+  const requested = String(accountId || "").trim();
+  if (!requested) throw new Error("account_id_required");
+  // Always write to the SURVIVING account. Syncing to an absorbed id would
+  // attach the identity to a door nobody can open any more.
+  const account = resolveAccountId(requested);
   const key = identityKey(provider, providerUserId);
 
   const all = db();
-  const current = ownerOf(all[key]);
+  const stored = ownerOf(all[key]);
+  const current = stored ? resolveAccountId(stored) : null;
   if (current && current !== account) {
     const error = new Error("identity_already_synced");
     error.code = "identity_already_synced";
@@ -191,6 +222,31 @@ export function syncIdentity({ accountId, provider, providerUserId, handle = nul
 }
 
 /**
+ * Move every identity from one account to another. Used only by a merge.
+ *
+ * A TIDY-UP, NOT THE MECHANISM. accountForIdentity() already resolves a stored
+ * account through the merge map, so the identities keep answering correctly
+ * even if this never runs. Rewriting them means the store reads the way the
+ * model reads — one person's logins filed under one account — instead of
+ * needing the alias map to make sense of it.
+ */
+export function reassignSyncedIdentities({ from, to }) {
+  const fromId = String(from || "").trim();
+  const toId = String(to || "").trim();
+  if (!fromId || !toId || fromId === toId) return 0;
+  const all = db();
+  let moved = 0;
+  for (const [key, value] of Object.entries(all)) {
+    if (ownerOf(value) !== fromId) continue;
+    const handle = handleOf(value);
+    all[key] = handle ? { account: toId, handle } : toId;
+    moved += 1;
+  }
+  if (moved) writeJson(FILE, all);
+  return moved;
+}
+
+/**
  * Detach an identity.
  *
  * REFUSES TO LEAVE AN ACCOUNT UNPAYABLE. Removing the last synced identity from
@@ -200,16 +256,18 @@ export function syncIdentity({ accountId, provider, providerUserId, handle = nul
  * the replacement first.
  */
 export function unsyncIdentity({ accountId, provider, providerUserId }) {
-  const account = String(accountId || "").trim();
+  const account = resolveAccountId(String(accountId || "").trim());
   const key = identityKey(provider, providerUserId);
   const all = db();
-  if (ownerOf(all[key]) !== account) {
+  const storedOwner = ownerOf(all[key]);
+  if (!storedOwner || resolveAccountId(storedOwner) !== account) {
     const error = new Error("identity_not_synced_to_account");
     error.code = "identity_not_synced_to_account";
     throw error;
   }
   const remaining = listSyncedIdentities(account).filter((entry) => entry.key !== key);
-  if (!remaining.length && !isDiscordSnowflake(account)) {
+  const hasSnowflakeDoor = listAccountIdsForUser(account).some((entry) => isDiscordSnowflake(entry));
+  if (!remaining.length && !hasSnowflakeDoor) {
     const error = new Error("last_identity_cannot_be_removed");
     error.code = "last_identity_cannot_be_removed";
     throw error;

@@ -77,6 +77,20 @@ const MANAGED_JSON = {
     collection: () => String(process.env.MOLE_MERCH_ORDERS_COLLECTION || 'mole_merch_orders').trim(),
     fallback: () => ({}),
   },
+  // ACCOUNT MERGES — { "<absorbedAccountId>": "<canonicalAccountId>" }.
+  //
+  // The USER layer. An account is a door (a Discord login, an X login, a
+  // wallet); a USER is the person who holds several of them. This map is what
+  // says "these two accounts are one person", and every identity question
+  // resolves through it first. See src/mole/userAccounts.js.
+  //
+  // Managed for the same reason linked_wallets.json is: it decides who gets
+  // paid, and a redeploy that lost it would silently re-split people into two
+  // accounts each — which is exactly the bug it exists to fix.
+  'account_merges.json': {
+    collection: () => String(process.env.MOLE_ACCOUNT_MERGES_COLLECTION || 'mole_account_merges').trim(),
+    fallback: () => ({}),
+  },
   'wallet_challenges.json': {
     collection: () => String(process.env.MOLE_WALLET_CHALLENGES_COLLECTION || 'mole_wallet_challenges').trim(),
     fallback: () => ({}),
