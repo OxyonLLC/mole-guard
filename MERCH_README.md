@@ -14,10 +14,42 @@ Live at `winlew.co/merch/`. Two sections, two fulfillment models:
 | File | What it is |
 |---|---|
 | `src/public/merch/products.json` | **Single source of truth** — every product, section, and link renders from this. |
-| `src/public/merch/index.html` | The page (theme matches winlew.co). |
+| `src/public/merch/index.html` | The shop itself (theme matches winlew.co). |
+| `src/public/merch/shop.html` | Redirect stub → `/merch/`. The shop lived here while it was staged; the path is kept so links handed out privately in that window still land. |
+| `docs/archive/merch-teaser-2026-08-30.html` | The pre-launch "coming soon" teaser that used to occupy `/merch/`. Archived, not served. |
 | `src/public/merch/merch.js` | Renderer + discount + PayPal/crypto wiring. |
 | `src/public/merch/img/` | Downloaded XYO product images (og:image copies, not hotlinked). |
 | `src/mole/web.js` | `/api/merch/config` (PayPal client id) + `/api/merch/discount` (holder discount). |
+
+## Opening state — 2026-08-30
+
+The shop **moved from `/merch/shop.html` onto `/merch/` and opened for
+browsing.** The teaser it replaced is archived at
+`docs/archive/merch-teaser-2026-08-30.html`; `shop.html` is now a redirect
+stub; the nav entry lost its `Soon` tag; `/merch/` is `index, follow` and in
+`sitemap.xml`.
+
+**It is open, not selling.** The serving machine has `PAYPAL_CLIENT_ID` but no
+`PAYPAL_CLIENT_SECRET`, and `PAYPAL_ENV` is unset (so `merchOrders.js` defaults
+to `sandbox`). `GET /api/merch/config` returns `checkoutReady: false`, which is
+what makes every WinLEW card render "PayPal checkout coming online" instead of
+buttons. All five crypto links are still `TODO_PASTE_...`, so those buttons are
+disabled. XYO gear is unaffected — it checks out on `shop.xyo.network`.
+
+Three things to undo when payment is switched on, in this order:
+
+1. On the **serving machine's** `.env`: set `PAYPAL_CLIENT_SECRET` and
+   `PAYPAL_ENV=live`, then restart. The client id currently deployed was issued
+   against a sandbox app — confirm it is the live pair, not just the secret.
+   Re-check with `curl 'https://winlew.co/verify/api-proxy.php?path=/api/merch/config'`;
+   it must report `checkoutReady: true` and `paypalEnv: "live"`.
+2. Paste real hosted-checkout URLs over the five `checkout.crypto.url`
+   `TODO_` placeholders in `products.json` (provider still unchosen —
+   NOWPayments vs Coinbase Commerce).
+3. Delete the `.openNotice` block in `/merch/index.html` (both its CSS and its
+   markup — the CSS comment says so), and put the section subtitle back to
+   "Sold and shipped by WinLEW. PayPal or crypto." in **both**
+   `products.json` and the static fallback in `index.html`.
 
 ## Editing products
 

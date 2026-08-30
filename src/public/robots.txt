@@ -14,7 +14,7 @@
 #      a page here is how a page stays *indexed* with no description.
 #
 # noindex is the mechanism on this site. Around 50 pages carry it — redirect
-# stubs, pre-launch lockdown pages, and the staged merch shop. That is what
+# stubs and pre-launch lockdown pages. That is what
 # keeps them out of search results, and it is enforced by
 # test/nav/redirectStubHygiene.test.mjs and test/nav/indexingHygiene.test.mjs.
 #

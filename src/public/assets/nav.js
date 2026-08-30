@@ -694,9 +694,11 @@
       icon: { type: 'glyph', value: '🏆', alt: 'WinLEW proof of value icon' },
     },
     {
-      // /merch/ is now a public "coming soon" teaser for Drop 01 and IS in
-      // nav; the staged shop with real products/checkout lives unlinked at
-      // /merch/shop.html until launch (2026-07-31).
+      // 2026-08-30: the shop itself now lives at /merch/. It spent a month
+      // staged at /merch/shop.html behind a "coming soon" teaser; that path is
+      // kept as a redirect stub so the private links handed out in the meantime
+      // still land somewhere real, and it stays matched here for the instant
+      // before the redirect fires.
       match: ['/merch/', '/merch/shop.html'],
       nav: NAV_SETS.merch,
       active: 'merch',
@@ -908,9 +910,10 @@
         // what was earned and paid for doing it.
         { label: 'Bug Bounties', path: '/bounties/' },
         // Last, not first. It was at the top of this column purely because it
-        // was added most recently, above Modules, Roadmap and the Forge — and
-        // it is the one item here that is not live yet.
-        { label: 'Merch', path: '/merch/', tag: 'Soon' },
+        // was added most recently, above Modules, Roadmap and the Forge.
+        // The 'Soon' tag came off on 2026-08-30 when the shop opened at
+        // /merch/ — the page is a real catalogue now, not a teaser.
+        { label: 'Merch', path: '/merch/' },
       ],
     },
     {

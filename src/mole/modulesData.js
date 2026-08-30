@@ -68,6 +68,11 @@ const VERIFIED_2026_08_03 = "2026-08-03";
 // page, which is why they had gone unnoticed: nothing on the page is wrong, it
 // is simply absent. Launch dates are each surface's first commit, not a guess.
 const VERIFIED_2026_08_12 = "2026-08-12";
+// Merch only. The shop moved from its staged /merch/shop.html home onto
+// /merch/ and opened for browsing, so that one record was re-read against the
+// code and the live /api/merch/config response. Nothing else was re-checked,
+// so nothing else is re-dated.
+const VERIFIED_2026_08_30 = "2026-08-30";
 
 // ── Optional roadmap fields ─────────────────────────────────────────────
 // Read only by src/scripts/build-roadmap.mjs, which generates the
@@ -517,23 +522,23 @@ export const MODULES = [
   {
     id: "merch-store",
     title: "Merch",
-    shortDescription: "Official WinLEW merch with a holder discount. The public page is a coming-soon teaser; the shop itself is staged and not yet open.",
-    fullDescription: "PARTIAL on purpose. What a visitor can reach today is /merch/, a teaser for the first drop — no checkout is reachable from it. The working shop is staged at /merch/shop.html, which is noindex and deliberately unlinked. Its checkout is real and server-priced: the basket is priced in src/mole/merchOrders.js from products.json plus the session's own verified holdings, and the capture step checks what PayPal actually took against the recorded expected amount. The client names the product and never the price.",
+    shortDescription: "Official WinLEW merch with a holder discount. The catalogue is open at /merch/; XYO gear checks out today, WinLEW drops are browse-only until payment is switched on.",
+    fullDescription: "PARTIAL on purpose. The shop opened at /merch/ on 2026-08-30 — five $WinLEW tees in S-2XL and the official XYO gear shelf, all rendering from src/public/merch/products.json. The XYO half is fully usable: those items link out to shop.xyo.network, which fulfils them. The WinLEW half is browse-only, because the serving machine holds no PAYPAL_CLIENT_SECRET and /api/merch/config therefore reports checkoutReady:false, so the page shows its 'checkout coming online' state instead of buttons. The checkout behind that flag is real and server-priced: the basket is priced in src/mole/merchOrders.js from products.json plus the session's own verified holdings, and the capture step checks what PayPal actually took against the recorded expected amount. The client names the product and never the price.",
     category: C.COMMUNITY_PARTICIPATION,
     status: S.PARTIAL,
-    progress: 40,
+    progress: 65,
     route: "/merch/",
     docs: [],
     roadmapPhase: 5,
     roadmapItem: null,
     launchDate: "2026-07-30",
-    lastVerifiedIso: VERIFIED_2026_08_12,
+    lastVerifiedIso: VERIFIED_2026_08_30,
     publicVisibility: true,
     mobileSupport: true,
     discordEquivalent: null,
     relatedModules: ["wallet-verification"],
     evidence: ["src/public/merch/", "src/mole/merchOrders.js"],
-    limitations: "You cannot buy anything yet — the shop is unlinked and noindex, and nothing on /merch/ leads to a checkout. Crypto payment is not implemented; PayPal is the only method built. With no PayPal secret configured the shop shows 'checkout coming online' rather than rendering buttons, so a half-configured deploy cannot take money.",
+    limitations: "You cannot buy a $WinLEW drop yet. The catalogue is public and the stock exists, but no PayPal secret is configured on the serving machine, so checkout stays disabled rather than rendering buttons a half-configured deploy could take money through. Crypto payment is not implemented at all — the hosted-checkout links in products.json are still TODO placeholders and render as disabled buttons. Two of the five tees have no product photo yet. XYO gear is unaffected: it checks out on the official XYO store.",
     ongoingOperation: false,
     sortOrder: 190,
     icon: "👕",

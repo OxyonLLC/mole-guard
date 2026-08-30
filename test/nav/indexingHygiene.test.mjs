@@ -140,7 +140,10 @@ test("no redirect stub and no noindex page is in the sitemap", () => {
 test("pre-launch and unlisted areas stay out of the sitemap", () => {
   // Belt and braces over the noindex check. These are the paths where being
   // listed would do real damage rather than merely being untidy: the halted
-  // $CUNT teaser, the two locked-down raw app roots, and the staged merch shop.
+  // $CUNT teaser, the two locked-down raw app roots, and /merch/shop.html.
+  // That last one was the staged shop; on 2026-08-30 the shop moved to /merch/
+  // and the old path became a redirect stub, so listing it would now hand the
+  // real shop's ranking to a page whose only content is "redirecting".
   // Named explicitly so that removing a page's noindex cannot quietly publish
   // it here too.
   const listed = sitemapUrls(pages);
