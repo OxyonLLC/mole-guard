@@ -54,7 +54,7 @@ const RULES = [
     name: "discord-webhook-url",
     severity: "CRITICAL",
     hint: "a Discord webhook URL — possession is enough to post as it; rotate rather than delete",
-    pattern: /https:\/\/(?:canary\.|ptb\.)?discord(?:app)?\.com\/api\/(?:v\d+\/)?webhooks\/\d{17,20}\/[\w-]{60,}/g,
+    regex: /https:\/\/(?:canary\.|ptb\.)?discord(?:app)?\.com\/api\/(?:v\d+\/)?webhooks\/\d{17,20}\/[\w-]{60,}/g,
   },
   {
     name: "solana-keypair-array",
@@ -145,8 +145,69 @@ const FILENAME_RULES = [
   },
 ];
 
+// Line lookup for a match offset.
+//
+// The obvious one-liner — `content.slice(0, index).split("\n").length` — copies
+// the file and builds an array of every line BEFORE the match, once PER MATCH.
+// That is quadratic in (file size x match count), so a file that legitimately
+// trips a rule a few thousand times stops being a scan and becomes an
+// out-of-memory abort. A scanner that dies is a scanner that reports nothing,
+// which is the most dangerous way for a security check to fail.
+//
+// Instead: index the newline offsets ONCE per file, then binary search. The
+// cache is keyed on string identity, so the rules below keep calling
+// `lineOf(content, i)` exactly as they did and pay for the index only once.
+let indexedContent = null;
+let lineOffsets = [];
+
+function buildLineOffsets(content) {
+  const offsets = [0];
+  for (let i = content.indexOf("\n"); i !== -1; i = content.indexOf("\n", i + 1)) offsets.push(i + 1);
+  return offsets;
+}
+
+// Every content rule must declare EXACTLY ONE matcher, and the engine must be
+// told loudly when one does not.
+//
+// This is not defensive padding. The discord-webhook-url rule spent its whole
+// life declaring `pattern:` while the loop below read `rule.regex`, so it
+// evaluated `content.matchAll(undefined)` — which JavaScript quietly turns into
+// the empty regex /(?:)/g, matching at EVERY offset. The rule added because a
+// live webhook leaked therefore never once looked for a webhook, and instead
+// produced one finding per byte of every file scanned: 1.4 million findings,
+// and an out-of-memory abort before any of them could be printed.
+//
+// A typo in a key name should not be able to do that. Validating the shape at
+// load turns a silent catastrophe into a startup error naming the rule.
+function assertRuleShapes(rules) {
+  for (const rule of rules) {
+    const hasTest = typeof rule.test === "function";
+    const hasRegex = rule.regex instanceof RegExp;
+    if (hasTest === hasRegex) {
+      throw new Error(
+        `rule "${rule.name}" must declare exactly one of test() or regex — ` +
+          `found ${hasTest ? "both" : "neither"} (a misspelled key such as \`pattern\` reads as neither)`,
+      );
+    }
+    if (hasRegex && !rule.regex.global) {
+      throw new Error(`rule "${rule.name}" needs the g flag or matchAll will throw`);
+    }
+  }
+}
+
 function lineOf(content, index) {
-  return content.slice(0, index).split("\n").length;
+  if (content !== indexedContent) {
+    indexedContent = content;
+    lineOffsets = buildLineOffsets(content);
+  }
+  let lo = 0;
+  let hi = lineOffsets.length - 1;
+  while (lo < hi) {
+    const mid = (lo + hi + 1) >> 1;
+    if (lineOffsets[mid] <= index) lo = mid;
+    else hi = mid - 1;
+  }
+  return lo + 1;
 }
 
 // A finding can be acknowledged in place with a `secret-scan-ok: <rule>` marker
@@ -176,6 +237,8 @@ function trackedFiles() {
 function main() {
   const args = new Set(process.argv.slice(2));
   const verbose = args.has("--verbose");
+  assertRuleShapes(RULES);
+
   const findings = [];
   let scanned = 0;
   let acknowledgedCount = 0;
@@ -236,4 +299,16 @@ function main() {
   return 1;
 }
 
-process.exit(main());
+// A scanner that fails must never LOOK like a scanner that passed. Exit codes
+// are the only thing a CI step or a pre-commit hook reads: 0 clean, 1 findings,
+// 2 the scan did not complete. Without the third, a crash mid-scan reports the
+// same "nothing found" as a clean repo — and if the caller pipes this anywhere
+// (`| tail`, `| tee`), the shell reports the PIPE's status and swallows the
+// failure entirely. Use `set -o pipefail`, or read this process's status.
+try {
+  process.exit(main());
+} catch (error) {
+  console.error("\n  ✗ scan-secrets did not finish:", error?.message || error);
+  console.error("  This is a FAILED scan, not a clean one. Nothing was cleared.\n");
+  process.exit(2);
+}
