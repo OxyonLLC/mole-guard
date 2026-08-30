@@ -152,6 +152,148 @@ describe('claimStore: state machine transitions', () => {
     const retry = await cs.reserveClaim({ ...BASE, discordUserId: user, wallet });
     assert.equal(retry.ok, true, 'user must be able to claim again after an administrative release');
   });
+
+  test('takeReservedClaimForProcessing is atomic — only one worker can take a reserved web claim', async () => {
+    const { user, wallet } = freshIds();
+    const { claim } = await cs.reserveClaim({ ...BASE, source: 'web', discordUserId: user, wallet });
+    const [a, b] = await Promise.all([
+      cs.takeReservedClaimForProcessing(claim.id),
+      cs.takeReservedClaimForProcessing(claim.id),
+    ]);
+    const winners = [a, b].filter(Boolean);
+    assert.equal(winners.length, 1);
+    assert.equal(winners[0].status, 'processing');
+
+    const after = await cs.getClaimById(claim.id);
+    assert.equal(after.status, 'processing');
+  });
+});
+
+describe('claimStore: the last gate before the treasury moves', () => {
+  // These exercise findDuplicatePaidClaim directly, because it is the check
+  // that has to hold when the reservation lock did NOT — a lock deleted by a
+  // mistaken release, or a reservation made while the shared lock store was
+  // unreachable. Every test here therefore builds the duplicate row by hand
+  // rather than going through reserveClaim, which would refuse it.
+
+  test('a claim is clean when nothing else was paid inside its cooldown', async () => {
+    const { user, wallet } = freshIds();
+    const { claim } = await cs.reserveClaim({ ...BASE, discordUserId: user, wallet, cooldownMs: 60_000 });
+    assert.equal(await cs.findDuplicatePaidClaim(claim), null);
+  });
+
+  test('blocks a second payout to the same WALLET inside the cooldown', async () => {
+    const { user, wallet } = freshIds();
+    const paid = await cs.reserveClaim({ ...BASE, discordUserId: user, wallet, cooldownMs: 50 });
+    await cs.markSubmitted(paid.claim.id, 'sig-1');
+    await cs.markConfirmed(paid.claim.id);
+
+    // The lock outlives nothing here: it was written with a 50ms cooldown, so
+    // it lapses immediately. That is the real hazard in one line — a lock that
+    // no longer reflects the cooldown the claim was actually made under.
+    await new Promise((r) => setTimeout(r, 80));
+    const second = await cs.reserveClaim({ ...BASE, discordUserId: `${user}-other`, wallet, cooldownMs: 60_000 });
+    assert.equal(second.ok, true, 'precondition: the lock has lapsed, so the reservation succeeds');
+
+    const duplicate = await cs.findDuplicatePaidClaim(second.claim);
+    assert.ok(duplicate, 'the payout gate must catch what the lock missed');
+    assert.equal(duplicate.id, paid.claim.id);
+  });
+
+  test('blocks a second payout to the same USER inside the cooldown', async () => {
+    const { user, wallet } = freshIds();
+    const paid = await cs.reserveClaim({ ...BASE, discordUserId: user, wallet, cooldownMs: 50 });
+    await cs.markSubmitted(paid.claim.id, 'sig-2');
+    await cs.markConfirmed(paid.claim.id);
+
+    await new Promise((r) => setTimeout(r, 80));
+    const second = await cs.reserveClaim({ ...BASE, discordUserId: user, wallet: `${wallet}-2`, cooldownMs: 60_000 });
+    assert.equal(second.ok, true);
+
+    const duplicate = await cs.findDuplicatePaidClaim(second.claim);
+    assert.ok(duplicate, 'a different wallet does not make it a different person');
+    assert.equal(duplicate.id, paid.claim.id);
+  });
+
+  test('a claim still in reconciling counts as paid — unknown must not mean payable', async () => {
+    const { user, wallet } = freshIds();
+    const first = await cs.reserveClaim({ ...BASE, discordUserId: user, wallet, cooldownMs: 50 });
+    await cs.markReconciling(first.claim.id);
+
+    await new Promise((r) => setTimeout(r, 80));
+    const second = await cs.reserveClaim({ ...BASE, discordUserId: user, wallet, cooldownMs: 60_000 });
+    const duplicate = await cs.findDuplicatePaidClaim(second.claim);
+    assert.ok(duplicate, 'reconciling means the outcome is unknown, so treat it as paid');
+  });
+
+  test('a payout OUTSIDE the cooldown is allowed through', async () => {
+    const { user, wallet } = freshIds();
+    const paid = await cs.reserveClaim({ ...BASE, discordUserId: user, wallet, cooldownMs: 50 });
+    await cs.markSubmitted(paid.claim.id, 'sig-3');
+    await cs.markConfirmed(paid.claim.id);
+    await new Promise((r) => setTimeout(r, 80));
+
+    const second = await cs.reserveClaim({ ...BASE, discordUserId: user, wallet, cooldownMs: 50 });
+    assert.equal(second.ok, true);
+    assert.equal(await cs.findDuplicatePaidClaim(second.claim), null, 'the cooldown genuinely elapsed');
+  });
+
+  test('a corrupt cooldownMs falls back to 24h rather than checking nothing', async () => {
+    const { user, wallet } = freshIds();
+    const paid = await cs.reserveClaim({ ...BASE, discordUserId: user, wallet, cooldownMs: 60_000 });
+    await cs.markSubmitted(paid.claim.id, 'sig-4');
+    await cs.markConfirmed(paid.claim.id);
+
+    const duplicate = await cs.findDuplicatePaidClaim({
+      id: 'synthetic-corrupt', wallet, discordUserId: user,
+      reservedAt: Date.now(), createdAt: Date.now(), cooldownMs: undefined,
+    });
+    assert.ok(duplicate, 'an unreadable cooldown must fail closed');
+  });
+
+  test('releasing a claim that carries a signature is refused without force', async () => {
+    const { user, wallet } = freshIds();
+    const { claim } = await cs.reserveClaim({ ...BASE, discordUserId: user, wallet, cooldownMs: 60_000 });
+    await cs.markSubmitted(claim.id, 'sig-already-on-the-network');
+
+    const refused = await cs.releaseReservationAdministratively(claim.id, 'payout_failed_pre_submission');
+    assert.equal(refused.ok, false);
+    assert.equal(refused.error, 'refused_signature_present');
+
+    const still = await cs.getClaimById(claim.id);
+    assert.notEqual(still.status, 'administratively_released', 'the cooldown must not have been handed back');
+
+    const forced = await cs.releaseReservationAdministratively(claim.id, 'verified on-chain', { force: true });
+    assert.equal(forced.ok, true, 'faucet:reconcile can still release after checking the chain');
+  });
+});
+
+describe('claimStore: a requestId replay cannot cross accounts', () => {
+  test('replaying your OWN requestId returns your claim, as before', async () => {
+    const { user, wallet } = freshIds();
+    const first = await cs.reserveClaim({ ...BASE, discordUserId: user, wallet, requestId: `req-${user}` });
+    const again = await cs.reserveClaim({ ...BASE, discordUserId: user, wallet, requestId: `req-${user}` });
+    assert.equal(again.ok, true);
+    assert.equal(again.replay, true);
+    assert.equal(again.claim.id, first.claim.id);
+  });
+
+  test("presenting someone else's requestId is refused, not replayed", async () => {
+    const victim = freshIds();
+    const attacker = freshIds();
+    const publicRequestId = `discord-message-id-${victim.user}`;
+    const theirs = await cs.reserveClaim({
+      ...BASE, source: 'discord', discordUserId: victim.user, wallet: victim.wallet, requestId: publicRequestId,
+    });
+    await cs.markSubmitted(theirs.claim.id, 'victim-signature');
+
+    const stolen = await cs.reserveClaim({
+      ...BASE, source: 'web', discordUserId: attacker.user, wallet: attacker.wallet, requestId: publicRequestId,
+    });
+    assert.equal(stolen.ok, false, "another account's claim must never be returned");
+    assert.equal(stolen.reason, 'request_id_conflict');
+    assert.equal(stolen.claim, undefined, 'no claim object may leak back');
+  });
 });
 
 describe('claimStore: status queries', () => {

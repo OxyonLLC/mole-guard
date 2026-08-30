@@ -15,7 +15,8 @@
 // testable in isolation.
 import {
   listClaimsByStatus,
-  markProcessing,
+  takeReservedClaimForProcessing,
+  findDuplicatePaidClaim,
   markSubmitted,
   markConfirmed,
   markFailed,
@@ -31,30 +32,59 @@ const DRY_RUN = ['1', 'true', 'yes', 'on'].includes(String(process.env.FAUCET_PA
 let running = false;
 
 async function processClaim(claim) {
-  await markProcessing(claim.id);
+  const activeClaim = await takeReservedClaimForProcessing(claim.id);
+  if (!activeClaim) return false;
+
+  // Last gate before the treasury moves. The reservation lock already said
+  // this was allowed, but locks can be deleted and reservations can be made
+  // while the shared lock store is unreachable — the claim rows cannot. If
+  // this wallet or user was already paid inside the cooldown, stop, and do
+  // NOT release the reservation: a duplicate is not a failed payout, and
+  // handing its cooldown back is exactly the wrong move.
+  const duplicate = await findDuplicatePaidClaim(activeClaim);
+  if (duplicate) {
+    await markFailed(activeClaim.id, 'duplicate_within_cooldown');
+    console.error(
+      `[faucet-payouts] BLOCKED duplicate payout for claim ${activeClaim.id} ` +
+        `(wallet ${activeClaim.wallet}, account ${activeClaim.discordUserId}) — ` +
+        `claim ${duplicate.id} already paid at ${new Date(Number(duplicate.createdAt)).toISOString()} ` +
+        `with status ${duplicate.status}.`,
+    );
+    return true;
+  }
 
   if (DRY_RUN) {
-    console.log(`[faucet-payouts] DRY RUN — would send ${claim.amountDisplay} to ${claim.wallet} (claim ${claim.id})`);
-    await markSubmitted(claim.id, 'DRY_RUN_NO_SIGNATURE');
-    await markConfirmed(claim.id);
-    return;
+    console.log(`[faucet-payouts] DRY RUN — would send ${activeClaim.amountDisplay} to ${activeClaim.wallet} (claim ${activeClaim.id})`);
+    await markSubmitted(activeClaim.id, 'DRY_RUN_NO_SIGNATURE');
+    await markConfirmed(activeClaim.id);
+    return true;
   }
 
   try {
-    const { signature } = await executeFaucetPayout({ recipientAddress: claim.wallet });
-    await markSubmitted(claim.id, signature);
-    await markConfirmed(claim.id);
-    console.log(`[faucet-payouts] confirmed claim ${claim.id} -> ${signature}`);
+    const { signature } = await executeFaucetPayout({ recipientAddress: activeClaim.wallet });
+    await markSubmitted(activeClaim.id, signature);
+    await markConfirmed(activeClaim.id);
+    console.log(`[faucet-payouts] confirmed claim ${activeClaim.id} -> ${signature}`);
+    return true;
   } catch (err) {
     const category = categorizeTransferError(err);
     if (category === 'uncertain') {
-      await markReconciling(claim.id);
-      console.warn(`[faucet-payouts] claim ${claim.id} entered reconciliation (needs admin check):`, err?.message || err);
-      return;
+      await markReconciling(activeClaim.id);
+      console.warn(`[faucet-payouts] claim ${activeClaim.id} entered reconciliation (needs admin check):`, err?.message || err);
+      return true;
     }
-    await markFailed(claim.id, category);
-    await releaseReservationAdministratively(claim.id, 'payout_failed_pre_submission');
-    console.error(`[faucet-payouts] claim ${claim.id} failed pre-submission, cooldown released:`, err?.message || err);
+    await markFailed(activeClaim.id, category);
+    const released = await releaseReservationAdministratively(activeClaim.id, 'payout_failed_pre_submission');
+    // The release is refused when the claim already carries a signature, so
+    // report what actually happened rather than assuming — a claim that kept
+    // its cooldown needs a human and `npm run faucet:reconcile`, and a log
+    // line saying "released" would hide that.
+    console.error(
+      `[faucet-payouts] claim ${activeClaim.id} failed pre-submission, ` +
+        `${released?.ok ? 'cooldown released' : `cooldown KEPT (${released?.error || 'release refused'}) — needs faucet:reconcile`}:`,
+      err?.message || err,
+    );
+    return true;
   }
 }
 
@@ -66,8 +96,8 @@ export async function scanOnce() {
     const reserved = await listClaimsByStatus('reserved', MAX_BATCH);
     const webClaims = reserved.filter((c) => c.source === 'web');
     for (const claim of webClaims) {
-      await processClaim(claim);
-      processed += 1;
+      const tookClaim = await processClaim(claim);
+      if (tookClaim) processed += 1;
     }
     return { skipped: false, processed };
   } catch (err) {

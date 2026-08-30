@@ -4,8 +4,9 @@ process.env.MONGO_URI = '';
 import { test, describe } from 'node:test';
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
+import fs from 'node:fs';
 import path from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 import { claimFaucet } from '../../src/faucet/service.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -50,8 +51,9 @@ describe('service.js: structural key-isolation guarantee', () => {
   // throws immediately at import time if it's missing, so a clean exit
   // proves faucet.js's chain was never loaded by this import.
   test('importing service.js in a fresh process never loads src/faucet/faucet.js', () => {
+    const serviceUrl = pathToFileURL(path.join(REPO_ROOT, 'src/faucet/service.js')).href;
     const script = `
-      import('${path.join(REPO_ROOT, 'src/faucet/service.js').replace(/\\\\/g, '/')}')
+      import('${serviceUrl}')
         .then(() => { console.log('SAFE'); })
         .catch((e) => { console.log('UNSAFE:' + e.message); });
     `;
@@ -65,8 +67,9 @@ describe('service.js: structural key-isolation guarantee', () => {
   });
 
   test('importing eligibility.js in a fresh process never loads src/faucet/faucet.js', () => {
+    const eligibilityUrl = pathToFileURL(path.join(REPO_ROOT, 'src/faucet/eligibility.js')).href;
     const script = `
-      import('${path.join(REPO_ROOT, 'src/faucet/eligibility.js').replace(/\\\\/g, '/')}')
+      import('${eligibilityUrl}')
         .then(() => { console.log('SAFE'); })
         .catch((e) => { console.log('UNSAFE:' + e.message); });
     `;
@@ -77,6 +80,12 @@ describe('service.js: structural key-isolation guarantee', () => {
       timeout: IMPORT_PROBE_TIMEOUT_MS,
     });
     assert.match(out, /SAFE/, `eligibility.js import should not require WINLEW_MINT; got: ${out}`);
+  });
+
+  test('payout-worker-main acquires the singleton guard before starting', () => {
+    const src = fs.readFileSync(path.join(REPO_ROOT, 'src/faucet/payout-worker-main.js'), 'utf8');
+    assert.match(src, /assertSingleInstance/);
+    assert.match(src, /winlew-faucet-payouts/);
   });
 });
 

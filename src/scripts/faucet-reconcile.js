@@ -166,7 +166,7 @@ for (const item of plan) {
       confirmed += 1;
       console.log(`  confirmed ${item.claim.id} <- ${item.transfer.signature}`);
     } else if (item.action === "release") {
-      await releaseReservationAdministratively(item.claim.id, item.reason);
+      await releaseReservationAdministratively(item.claim.id, item.reason, { force: true });
       released += 1;
       console.log(`  released  ${item.claim.id}`);
     }

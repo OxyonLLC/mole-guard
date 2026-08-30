@@ -5,5 +5,17 @@
 // about when running directly vs. being imported.
 import 'dotenv/config';
 import { start } from './payout-worker.js';
+import { assertSingleInstance } from '../shared/singleInstance.js';
 
-start();
+async function main() {
+  await assertSingleInstance({
+    service: 'winlew-faucet-payouts',
+    token: process.env.DISCORD_BOT_TOKEN || process.env.FAUCET_TOKEN || process.env.BOT_KEYPAIR_PATH || 'winlew-faucet-payouts',
+  });
+  start();
+}
+
+main().catch((error) => {
+  console.error('[faucet-payouts] fatal:', error?.message || error);
+  process.exit(1);
+});

@@ -20,6 +20,7 @@ const { rpcConnectionOptions } = createRequire(import.meta.url)('../shared/solan
 import { checkEligibility, normalizeWalletAddress, resolveCanonicalFaucetWallet } from './eligibility.js';
 import {
   reserveClaim,
+  findDuplicatePaidClaim,
   markProcessing,
   markSubmitted,
   markConfirmed,
@@ -152,6 +153,23 @@ export async function claimFaucet({ discordUserId, source, requestId = null, req
     // comment above for why this MUST be a dynamic import.
     const { executeFaucetPayout, categorizeTransferError, signatureFromTransferError } =
       await import('./payoutExecutor.js');
+
+    // Same last gate the web worker applies (src/faucet/payout-worker.js), for
+    // the same reason: the reservation lock is not the only thing standing
+    // between a duplicate row and a second drip, and this path pays inline.
+    // Deliberately NOT released — a duplicate must not get its cooldown back.
+    const duplicate = await findDuplicatePaidClaim(claim);
+    if (duplicate) {
+      await markFailed(claim.id, 'duplicate_within_cooldown');
+      return {
+        ok: false,
+        reason: 'cooldown',
+        blockedBy: String(duplicate.wallet) === String(claim.wallet) ? 'wallet' : 'user',
+        nextEligibleAt: Number(duplicate.createdAt || 0) + Number(claim.cooldownMs || 0),
+        lastClaimSource: duplicate.source || null,
+      };
+    }
+
     await markProcessing(claim.id);
     try {
       const { signature } = await executeFaucetPayout({ recipientAddress: eligibility.wallet.address });

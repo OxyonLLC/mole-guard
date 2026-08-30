@@ -212,6 +212,10 @@ function fileReserveClaim(params) {
     if (params.requestId && store.requestIndex[params.requestId]) {
       const existingId = store.requestIndex[params.requestId];
       const existing = store.claims[existingId];
+      // A replay must belong to the CALLER. See mongoReserveClaim for why.
+      if (existing && String(existing.discordUserId) !== String(params.discordUserId)) {
+        return { ok: false, reason: 'request_id_conflict' };
+      }
       if (existing) return { ok: true, replay: true, claim: { ...existing } };
     }
 
@@ -275,6 +279,16 @@ function fileUpdateClaim(claimId, patch) {
     const claim = store.claims[claimId];
     if (!claim) return null;
     Object.assign(claim, patch, { lastUpdateAt: Date.now() });
+    return { ...claim };
+  });
+}
+
+function fileTakeReservedClaimForProcessing(claimId) {
+  return mutateFileStore((store) => {
+    const claim = store.claims[claimId];
+    if (!claim || claim.status !== CLAIM_STATUSES.RESERVED) return null;
+    claim.status = CLAIM_STATUSES.PROCESSING;
+    claim.lastUpdateAt = Date.now();
     return { ...claim };
   });
 }
@@ -441,6 +455,20 @@ async function mongoReserveClaim(params) {
 
   if (params.requestId) {
     const existing = await cols.claims.findOne({ requestId: params.requestId });
+    // A REPLAY MUST BELONG TO THE CALLER. Without this check, presenting
+    // somebody else's requestId returns THEIR claim — id, status, amount and
+    // transaction signature — to whoever asked. That is not theoretical: the
+    // Discord adapter uses `message.id` as the requestId, and a Discord
+    // message id is public to everyone who can see the channel, so anyone
+    // could replay a stranger's `!drip` and read back the transaction, which
+    // in turn names the recipient wallet on-chain.
+    //
+    // /api/faucet/claim/:id already refuses to serve a claim the session does
+    // not own ("so a claim ID can never expose another user's record"); this
+    // is the same rule on the path that route's sibling forgot.
+    if (existing && String(existing.discordUserId) !== String(params.discordUserId)) {
+      return { ok: false, reason: 'request_id_conflict' };
+    }
     if (existing) return { ok: true, replay: true, claim: existing };
   }
 
@@ -525,6 +553,16 @@ async function mongoUpdateClaim(claimId, patch) {
   const res = await cols.claims.findOneAndUpdate(
     { id: claimId },
     { $set: { ...patch, lastUpdateAt: Date.now() } },
+    { returnDocument: 'after' }
+  );
+  return res?.value || res || null;
+}
+
+async function mongoTakeReservedClaimForProcessing(claimId) {
+  const cols = await getMongoCollections();
+  const res = await cols.claims.findOneAndUpdate(
+    { id: claimId, status: CLAIM_STATUSES.RESERVED },
+    { $set: { status: CLAIM_STATUSES.PROCESSING, lastUpdateAt: Date.now() } },
     { returnDocument: 'after' }
   );
   return res?.value || res || null;
@@ -686,6 +724,99 @@ export async function markProcessing(claimId) {
   return isMongoEnabled() ? mongoUpdateClaim(claimId, patch) : fileUpdateClaim(claimId, patch);
 }
 
+/**
+ * Atomically claims a RESERVED row for the web payout worker.
+ *
+ * Returns the updated claim when this caller won the transition, or null when
+ * another worker already took it. This is the inter-process guard the plain
+ * in-memory `running` flag in payout-worker.js cannot provide.
+ */
+export async function takeReservedClaimForProcessing(claimId) {
+  return isMongoEnabled()
+    ? mongoTakeReservedClaimForProcessing(claimId)
+    : fileTakeReservedClaimForProcessing(claimId);
+}
+
+/**
+ * Statuses that mean money has, or may have, left the treasury for a claim.
+ * `reconciling` counts: it exists precisely because the outcome is unknown,
+ * and "unknown" must be treated as paid when the question is whether to pay
+ * AGAIN.
+ */
+const PAID_OR_MAYBE_PAID = [CLAIM_STATUSES.SUBMITTED, CLAIM_STATUSES.CONFIRMED, CLAIM_STATUSES.RECONCILING];
+
+/** The window a claim's own cooldown implies, mirroring the lock semantics in
+ *  reserveClaim: a prior claim blocks when it landed strictly INSIDE the
+ *  window, so a claim exactly one cooldown old is fine. */
+function duplicateWindowStart(claim) {
+  const anchor = Number(claim?.reservedAt || claim?.createdAt || Date.now());
+  const raw = Number(claim?.cooldownMs);
+  // A corrupt cooldown must not open the gate. Fall back to the faucet's real
+  // 24h cooldown rather than checking nothing at all.
+  const cooldownMs = Number.isFinite(raw) && raw > 0 ? raw : 86_400_000;
+  return anchor - cooldownMs;
+}
+
+/**
+ * The LAST gate before the treasury moves — a second, independent check that
+ * this claim is not about to pay a wallet or a user who was already paid
+ * inside the same cooldown.
+ *
+ * WHY A SECOND GATE. reserveClaim's lock is the primary defence and it is
+ * atomic, but it protects the RESERVATION, not the PAYOUT, and the two are
+ * separated in time and process for web claims. Anything that puts a second
+ * reserved row on the same wallet inside one cooldown — a lock deleted by a
+ * mistaken administrative release, a claim reserved while Mongo was
+ * unreachable and the per-checkout file store had no shared lock, an operator
+ * clearing faucet_locks by hand — currently ends with the worker happily
+ * paying it. On 2026-08-16 one wallet was paid 1,500 WinLEW 21.99h into a 24h
+ * cooldown and nothing in the payout path objected.
+ *
+ * This closes that class outright: it re-derives the answer from the CLAIM
+ * ROWS, which are the durable record, instead of trusting a lock that may have
+ * been removed since. Returns the offending claim, or null when the payout is
+ * safe to make.
+ */
+export async function findDuplicatePaidClaim(claim) {
+  if (!claim?.id) return null;
+  const since = duplicateWindowStart(claim);
+  const wallet = claim.wallet ? String(claim.wallet) : null;
+  const user = claim.discordUserId ? String(claim.discordUserId) : null;
+  if (!wallet && !user) return null;
+
+  const identity = [];
+  if (wallet) identity.push({ wallet });
+  if (user) identity.push({ discordUserId: user });
+
+  if (isMongoEnabled()) {
+    const cols = await getMongoCollections();
+    const rows = await cols.claims
+      .find({
+        id: { $ne: claim.id },
+        status: { $in: PAID_OR_MAYBE_PAID },
+        createdAt: { $gt: since },
+        $or: identity,
+      })
+      .sort({ createdAt: -1 })
+      .limit(1)
+      .toArray();
+    return rows[0] || null;
+  }
+
+  const store = readStoreUnlocked();
+  let newest = null;
+  for (const row of Object.values(store.claims)) {
+    if (!row || row.id === claim.id) continue;
+    if (!PAID_OR_MAYBE_PAID.includes(row.status)) continue;
+    if (Number(row.createdAt || 0) <= since) continue;
+    const sameWallet = wallet && String(row.wallet) === wallet;
+    const sameUser = user && String(row.discordUserId) === user;
+    if (!sameWallet && !sameUser) continue;
+    if (!newest || Number(row.createdAt || 0) > Number(newest.createdAt || 0)) newest = row;
+  }
+  return newest ? { ...newest } : null;
+}
+
 export async function markSubmitted(claimId, signature) {
   const patch = { status: CLAIM_STATUSES.SUBMITTED, signature };
   return isMongoEnabled() ? mongoUpdateClaim(claimId, patch) : fileUpdateClaim(claimId, patch);
@@ -802,7 +933,27 @@ export async function getFaucetLeaderboard(limit = 50, source = null) {
 }
 
 /** Admin recovery: force-clears both locks for a claim and marks it released. */
-export async function releaseReservationAdministratively(claimId, reason) {
+/**
+ * Cancels a claim and gives its cooldown back by deleting both locks.
+ *
+ * FAIL CLOSED ON A SIGNATURE. Releasing the cooldown of a claim that already
+ * carries a transaction signature would hand a free second drip to whoever
+ * triggered the failure: the signature is proof the network saw the transfer,
+ * so "it failed" cannot be taken at face value. The automatic callers
+ * (payout-worker.js and service.js's inline Discord payout) therefore cannot
+ * release such a claim at all.
+ *
+ * `force` exists for exactly one caller: `npm run faucet:reconcile`, which
+ * releases only AFTER checking the chain and finding no transfer — a human
+ * reading a plan, not an error handler guessing.
+ */
+export async function releaseReservationAdministratively(claimId, reason, { force = false } = {}) {
+  if (!force) {
+    const existing = await getClaimById(claimId);
+    if (existing?.signature && existing.signature !== 'DRY_RUN_NO_SIGNATURE') {
+      return { ok: false, error: 'refused_signature_present', claim: existing };
+    }
+  }
   return isMongoEnabled() ? mongoReleaseAdministratively(claimId, reason) : fileReleaseAdministratively(claimId, reason);
 }
 

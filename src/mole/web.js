@@ -6667,7 +6667,14 @@ app.post("/api/profile/update", simpleRateLimit({ windowMs: 10_000, max: 30 }), 
       if (!faucetUserId) {
         return res.status(400).json({ ok: false, reason: FAUCET_REASONS.NEEDS_DISCORD_LINK });
       }
-      const requestId = req.body?.requestId ? String(req.body.requestId).slice(0, 128) : `web:${faucetUserId}:${Date.now()}`;
+      // The client may supply an idempotency key so a retried tap does not
+      // reserve twice, but it is NAMESPACED under the caller's account rather
+      // than used raw. A raw key is a lookup into every claim ever made, so
+      // presenting somebody else's — a Discord message id is public — would
+      // replay their claim. claimStore refuses a foreign replay too; this
+      // makes the collision impossible to express in the first place.
+      const clientKey = req.body?.requestId ? String(req.body.requestId).slice(0, 96) : null;
+      const requestId = `web:${faucetUserId}:${clientKey || Date.now()}`;
       const result = await claimFaucet({
         discordUserId: faucetUserId,
         source: "web",
