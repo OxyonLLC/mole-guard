@@ -37,42 +37,48 @@ then verify the CLI returns an address:
 tailscale ip -4          # e.g. <WATCHDOG-TAILNET-IP>
 ```
 
-**2. Bind the watchdog to that address**
+**2. Let the watchdog listen on every interface**
 
 In `.env` on this machine:
 
 ```
-WATCHDOG_HOST=tailscale        # resolves this machine's tailnet IPv4 at startup
+WATCHDOG_HOST=0.0.0.0
 WATCHDOG_PORT=8790
 ```
 
-If you prefer hardcoding the address, `WATCHDOG_HOST=<WATCHDOG-TAILNET-IP>`
-still works.
-> `<WATCHDOG-TAILNET-IP>` is a placeholder. Substitute the address the command
-> above actually printed on that machine. Tailnet addresses all look alike —
-> `100.x.y.z` — so an example copied verbatim will be accepted everywhere and
-> reach nothing.
+Not the tailnet address, and this is a correction of earlier advice in this
+document. `listen(port, host)` binds exactly ONE address. Binding the tailnet IP
+does let other machines in — and silently locks out every sender on this machine,
+because Mole-Guard's own services heartbeat to `http://localhost:8790`. Loopback
+stops answering, ngrok forwards to loopback and gets refused, and the result is
+`502` on every local heartbeat while the remote one still fails for its own
+reasons. Two broken things at once, from one setting.
 
-The tailnet address rather than `0.0.0.0`: same result for anything on the
-tailnet, without also listening on the LAN and every other interface the box
-has. `WATCHDOG_HOST=tailscale` fails closed on startup if the CLI is missing or
-returns no IPv4, instead of quietly binding the wrong interface.
+`0.0.0.0` serves loopback and the tailnet together. It also listens on the LAN,
+which is what the firewall rule below is for — the heartbeat route already
+requires a bearer token, so the exposure is a port that answers `401`, but there
+is no reason to offer it to the coffee shop.
 
-If you hardcode an address the machine does not actually have, Node exits with
-`EADDRNOTAVAIL` and the watchdog never starts. From another machine that looks
-identical to a firewall blocking the port, so check the service is actually
-running before hunting for firewall rules:
+Restart the watchdog:
 
 ```bash
-tailscale ip -4                 # must match WATCHDOG_HOST exactly, unless WATCHDOG_HOST=tailscale
-node src/runner.js watchdog     # should print "Watchdog web on http://100.x.y.z:8790"
+node src/runner.js watchdog     # expect: Watchdog web on http://0.0.0.0:8790
 ```
 
-Then restart the watchdog:
+**2b. Allow the port in, on the Tailscale interface only**
 
-```bash
-node src/runner.js watchdog
+Windows drops inbound connections to a new port by default. From an elevated
+PowerShell on this machine:
+
+```powershell
+New-NetFirewallRule -DisplayName "Watchdog heartbeat (Tailscale)" `
+  -Direction Inbound -Protocol TCP -LocalPort 8790 -Action Allow `
+  -InterfaceAlias (Get-NetAdapter | Where-Object { $_.InterfaceDescription -like '*Tailscale*' }).Name
 ```
+
+Dropped packets look like a hang, not a refusal — so from the other machine a
+missing firewall rule is indistinguishable from the service being down. If you
+are unsure which you have, check `netstat -an | findstr 8790` here first.
 
 **3. On the laptop (the GeoHackers bot)**
 
