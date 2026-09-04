@@ -84,12 +84,131 @@
     </a>
   </div>
 
+  <div class="section-title">What the bot has actually done <span id="gh-age" class="pill"></span></div>
+  <div id="gh-live">
+    <div class="note" id="gh-status">Reading the bot&rsquo;s published counts&hellip;</div>
+  </div>
+
+  <div class="section-title">Terms &amp; privacy</div>
+  <div class="grid">
+    <a class="card" href="/discord-bots/terms-geohackers.html">
+      <h2>Terms</h2>
+      <p>What the bot will and will not do, and what you agree to by using it.</p>
+      <span class="cta">Read the terms &rarr;</span>
+    </a>
+    <a class="card" href="/discord-bots/privacy-geohackers.html">
+      <h2>Privacy</h2>
+      <p>What is stored, why, and what never leaves the box. The counts above are the whole of
+         what this bot publishes about itself.</p>
+      <span class="cta">Read the privacy notice &rarr;</span>
+    </a>
+  </div>
+
   <div class="note">
-    <strong>Alpha, and small.</strong> A handful of wallets are verified and the bot is not always
-    up. Where this page could show live counts it shows nothing instead, because the bot does not
-    publish them yet — and a number invented to fill a card is worth less than an empty one.
+    <strong>Alpha, and small.</strong> The counts above are real and deliberately unflattering &mdash;
+    a record of what a handful of people have done, not a growth chart. The bot is not always up.
+    When the numbers are stale this page says so, rather than showing yesterday&rsquo;s figures as
+    though they were today&rsquo;s.
   </div>
 </main>
+
+<script>
+// Same source the producer pages read, and the same discipline: never invent a
+// number, and always say how old the ones on screen are. An empty card is
+// honest; a zero meaning "could not load" is not, because it accuses a working
+// bot of having done nothing.
+const GH_DATA = 'https://raw.githubusercontent.com/LewSales/xl1-status-data/main/geohackers.json'
+const EXPLORER = 'https://explore.xyo.network/xl1/sequence/transaction/'
+
+const esc = (v) => String(v ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]))
+const num = (v) => typeof v === 'number' ? v.toLocaleString('en-US') : '\u2014'
+
+function ago (iso) {
+  const t = Date.parse(iso)
+  if (!Number.isFinite(t)) return null
+  const mins = Math.round((Date.now() - t) / 60000)
+  if (mins < 1) return 'just now'
+  if (mins < 60) return mins + 'm ago'
+  const hrs = Math.round(mins / 60)
+  return hrs < 48 ? hrs + 'h ago' : Math.round(hrs / 24) + 'd ago'
+}
+
+const KIND_LABEL = {
+  verify: 'wallet verifications', faucet: 'faucet sends', drip: 'drips', quest: 'quest claims',
+  moderation: 'moderation records', vouch: 'vouches', cowitness: 'co-witnessed observations',
+  custom: 'other proofs',
+}
+const kindLabel = (k) => KIND_LABEL[k] || k
+// The counts are plural by nature ("11 faucet sends"); a single line in the
+// activity list is not, and "faucet sends · confirmed" reads like a summary of
+// something rather than one thing that happened.
+const KIND_ONE = {
+  verify: 'wallet verified', faucet: 'faucet send', drip: 'drip', quest: 'quest claim',
+  moderation: 'moderation record', vouch: 'vouch', cowitness: 'co-witnessed observation',
+  custom: 'proof',
+}
+const kindOne = (k) => KIND_ONE[k] || kindLabel(k)
+
+function render (d) {
+  const p = d.proofs || {}
+  const rate = typeof p.confirmationRate === 'number'
+    ? Math.round(p.confirmationRate * 1000) / 10 + '%' : '\u2014'
+  const avg = typeof p.avgConfirmationSeconds === 'number' ? p.avgConfirmationSeconds + 's' : null
+  const waiting = (p.queued || 0) + (p.inFlight || 0)
+
+  const kinds = Object.entries(d.byKind || {})
+    .filter(([, n]) => typeof n === 'number' && n > 0)
+    .sort((a, b) => b[1] - a[1])
+
+  const recent = (d.recent || []).slice(0, 8).map((r) => {
+    const when = r.at ? ago(r.at) : null
+    const tx = r.txHash
+      ? ' &middot; <a href="' + EXPLORER + encodeURIComponent(r.txHash) + '" target="_blank" rel="noopener">proof \u2197</a>'
+      : ''
+    return '<li>' + esc(kindOne(r.kind)) + ' &middot; ' + esc(r.status) +
+           (when ? ' &middot; ' + esc(when) : '') + tx + '</li>'
+  }).join('')
+
+  document.getElementById('gh-live').innerHTML =
+    '<div class="grid">' +
+      '<div class="card"><h2>' + num(p.total) + '</h2><p>proofs written, across the last ' +
+        num(d.windowEvents) + ' events</p></div>' +
+      '<div class="card"><h2>' + num(p.confirmed) + '</h2><p>confirmed on-chain' +
+        (p.failed ? ' &middot; ' + num(p.failed) + ' failed' : '') + '</p></div>' +
+      '<div class="card"><h2>' + rate + '</h2><p>confirmation rate' +
+        (avg ? ' &middot; ' + avg + ' average' : '') + '</p></div>' +
+      (waiting ? '<div class="card"><h2>' + num(waiting) + '</h2><p>waiting to settle</p></div>' : '') +
+    '</div>' +
+    (kinds.length ? '<div class="pillrow">' + kinds.map(([k, n]) =>
+      '<span class="pill">' + num(n) + ' ' + esc(kindLabel(k)) + '</span>').join('') + '</div>' : '') +
+    (recent ? '<div class="note"><strong>Most recent</strong><ul>' + recent + '</ul></div>' : '')
+
+  const age = ago(d.generatedAt)
+  const stale = Date.now() - Date.parse(d.generatedAt) > 45 * 60000
+  const badge = document.getElementById('gh-age')
+  badge.textContent = age || ''
+  badge.className = 'pill' + (stale ? ' amber' : '')
+  if (stale) {
+    document.getElementById('gh-live').insertAdjacentHTML('afterbegin',
+      '<div class="note"><strong>These counts are ' + esc(age) + '.</strong> The bot has not ' +
+      'published since, so read them as a snapshot rather than as now.</div>')
+  }
+}
+
+fetch(GH_DATA + '?t=' + Date.now(), { cache: 'no-store' })
+  .then((r) => r.ok ? r.json() : Promise.reject(new Error('HTTP ' + r.status)))
+  .then((d) => {
+    // Refuse to draw a document from a newer publisher than this page knows,
+    // rather than rendering half of it and inventing the rest.
+    if (!d || d.schema > 1) throw new Error('unrecognised schema')
+    render(d)
+  })
+  .catch(() => {
+    document.getElementById('gh-status').innerHTML =
+      '<strong>The counts could not be read just now.</strong> That is this page failing to fetch ' +
+      'them, not a statement about the bot \u2014 which is why nothing above shows a zero.'
+  })
+</script>
 
 <footer class="site"><div class="wrap">
   Independent community project — <strong>not affiliated with, endorsed by, or supported by XYO Network</strong>.
