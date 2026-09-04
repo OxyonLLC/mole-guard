@@ -34,7 +34,7 @@ Install Tailscale and join the same tailnet as `xl1pi` and `lewsales-laptop`,
 then note the address it is given:
 
 ```bash
-tailscale ip -4          # e.g. 100.92.14.7
+tailscale ip -4          # e.g. <WATCHDOG-TAILNET-IP>
 ```
 
 **2. Bind the watchdog to that address**
@@ -42,9 +42,14 @@ tailscale ip -4          # e.g. 100.92.14.7
 In `.env` on this machine:
 
 ```
-WATCHDOG_HOST=100.92.14.7      # this machine's tailnet IP, NOT 127.0.0.1
+WATCHDOG_HOST=<WATCHDOG-TAILNET-IP>      # what `tailscale ip -4` printed, NOT 127.0.0.1
 WATCHDOG_PORT=8790
 ```
+
+> `<WATCHDOG-TAILNET-IP>` is a placeholder. Substitute the address the command
+> above actually printed on that machine. Tailnet addresses all look alike —
+> `100.x.y.z` — so an example copied verbatim will be accepted everywhere and
+> reach nothing.
 
 The tailnet address rather than `0.0.0.0`: same result for anything on the
 tailnet, without also listening on the LAN and every other interface the box
@@ -56,11 +61,17 @@ node src/runner.js watchdog
 
 **3. On the laptop (the GeoHackers bot)**
 
-In the GeoHackers `.env`:
+In the GeoHackers `.env`, either name works — the bot reads
+`WATCHDOG_GEOHACKER_URL` first, then `WATCHDOG_URL`:
 
 ```
-WATCHDOG_URL=http://100.92.14.7:8790
+WATCHDOG_GEOHACKER_URL=http://<WATCHDOG-TAILNET-IP>:8790
 ```
+
+No path on the end. The old tunnel URL ended in `/watchdog` because ngrok routed
+that prefix to the service; a direct address serves `/heartbeat` at its root, so
+a leftover `/watchdog` would post to `/watchdog/heartbeat` and 404 exactly like
+before.
 
 Leave `WATCHDOG_HEARTBEAT_TOKEN` alone — it already matches. Then:
 
@@ -73,7 +84,7 @@ docker compose up -d bot
 From the laptop, before restarting anything:
 
 ```bash
-curl -s -o /dev/null -w '%{http_code}\n' http://100.92.14.7:8790/heartbeat
+curl -s -o /dev/null -w '%{http_code}\n' http://<WATCHDOG-TAILNET-IP>:8790/heartbeat
 # 401 is the RIGHT answer here: the port is reachable and the route exists,
 # it is simply refusing an unauthenticated request. 000 means unreachable —
 # WATCHDOG_HOST is still loopback, or the machine is not on the tailnet.
