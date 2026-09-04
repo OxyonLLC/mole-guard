@@ -33,6 +33,23 @@ news/index.html            news/geowallet-winlew-pieces-connect/index.html
 giveaways/index.html       sitemap.xml               index.html
 images/news/geowallet-banner.png
 images/news/geowallet-ui.png
+xl1/.htaccess
+```
+
+`xl1/.htaccess` is the one that matters most if the XL1 status pages look dead.
+It redirects all of /xl1/ to the Netlify site the producers publish to. Without
+it winlew.co serves whatever was last uploaded by hand, and the node data
+changes every five minutes -- so the pages honestly report themselves stale
+while both producers are perfectly healthy. It cannot be fixed by uploading the
+JSON instead: `.gitignore` has a blanket `data/` rule, so src/public/xl1/data/
+is never even committed. Your file manager may hide dotfiles; turn on "show
+hidden files" rather than assuming the upload failed.
+
+Check it took with:
+
+```bash
+curl -sI https://winlew.co/xl1/ | grep -i '^location'
+# expect: location: https://winlew-xl1.netlify.app/xl1/
 ```
 
 `verify/api-proxy.php` is already uploaded and correct — leave it.
