@@ -11,6 +11,7 @@ import { z } from 'zod';
 import { askClaude, isClaudeConfigured, isClaudeAvailable, getClaudePause, getClaudeModel } from '../services/claude.js';
 import { resolveSolanaAddress, resolveSolanaName } from '../faucet/sns.js';
 import { resolveWatchdogListenHost } from './listenHost.js';
+import { unknownWatchdogEnv, nearestKnown } from './unknownEnv.js';
 
 const schema = z.object({
   WATCHDOG_DISCORD_TOKEN: z.string().min(1),
@@ -46,6 +47,17 @@ const schema = z.object({
 });
 
 const cfg = schema.parse(process.env);
+
+// Anything named WATCHDOG_* that nothing reads. The schema is the source of
+// truth for what is recognised, so this cannot drift the way a hand-kept list
+// would -- and a stale list reporting a real setting as unknown would be worse
+// than staying quiet.
+for (const key of unknownWatchdogEnv(process.env)) {
+  const near = nearestKnown(key);
+  console.warn(
+    `⚠️  config: ${key} is set but nothing reads it${near ? ` — did you mean ${near}?` : ''}`
+  );
+}
 
 const stateFile = () => path.join(cfg.WATCHDOG_DATA_DIR, 'state.json');
 const SHORTENER_HOSTS = new Set([
