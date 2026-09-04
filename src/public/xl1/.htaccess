@@ -1,0 +1,22 @@
+# winlew.co/xl1/ -> the live site on Netlify
+#
+# Upload this file to the /xl1/ directory of winlew.co (so it lands at
+# /xl1/.htaccess, NOT at the web root -- scoping it to the directory means it
+# cannot affect anything else on the domain).
+#
+# Why this exists: winlew.co is Apache behind an openresty front end, serving
+# real files from disk. The node data under /xl1/data/ is rewritten every five
+# minutes, so an uploaded copy is stale the moment it lands. Rather than try to
+# sync it, hand the visitor to the origin that is actually current.
+#
+# Wrapped in IfModule on purpose: an unknown directive in .htaccess makes
+# Apache return 500 for the whole directory. If mod_alias were ever absent
+# this degrades to "serves the old files" instead of "the section is down".
+#
+# 302, not 301: browsers cache a permanent redirect more or less forever. If
+# winlew.co later proxies /xl1 properly, a 301 would keep sending people away
+# from the fixed site with no way to call them back.
+
+<IfModule mod_alias.c>
+  RedirectMatch 302 ^/xl1/(.*)$ https://winlew-xl1.netlify.app/xl1/$1
+</IfModule>
