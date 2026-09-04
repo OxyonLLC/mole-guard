@@ -31,7 +31,7 @@ Put both machines on the tailnet and the workaround is unnecessary.
 **1. On this machine (the watchdog host)**
 
 Install Tailscale and join the same tailnet as `xl1pi` and `lewsales-laptop`,
-then note the address it is given:
+then verify the CLI returns an address:
 
 ```bash
 tailscale ip -4          # e.g. <WATCHDOG-TAILNET-IP>
@@ -42,29 +42,33 @@ tailscale ip -4          # e.g. <WATCHDOG-TAILNET-IP>
 In `.env` on this machine:
 
 ```
-WATCHDOG_HOST=<WATCHDOG-TAILNET-IP>      # what `tailscale ip -4` printed, NOT 127.0.0.1
+WATCHDOG_HOST=tailscale        # resolves this machine's tailnet IPv4 at startup
 WATCHDOG_PORT=8790
 ```
 
+If you prefer hardcoding the address, `WATCHDOG_HOST=<WATCHDOG-TAILNET-IP>`
+still works.
 > `<WATCHDOG-TAILNET-IP>` is a placeholder. Substitute the address the command
 > above actually printed on that machine. Tailnet addresses all look alike —
 > `100.x.y.z` — so an example copied verbatim will be accepted everywhere and
 > reach nothing.
 
-Binding to an address the machine does not have is not a warning — Node exits
-with `EADDRNOTAVAIL` and the watchdog never starts. From another machine that
-looks identical to a firewall blocking the port, so check the service is
-actually running before hunting for firewall rules:
+The tailnet address rather than `0.0.0.0`: same result for anything on the
+tailnet, without also listening on the LAN and every other interface the box
+has. `WATCHDOG_HOST=tailscale` fails closed on startup if the CLI is missing or
+returns no IPv4, instead of quietly binding the wrong interface.
+
+If you hardcode an address the machine does not actually have, Node exits with
+`EADDRNOTAVAIL` and the watchdog never starts. From another machine that looks
+identical to a firewall blocking the port, so check the service is actually
+running before hunting for firewall rules:
 
 ```bash
-tailscale ip -4                 # must match WATCHDOG_HOST exactly
+tailscale ip -4                 # must match WATCHDOG_HOST exactly, unless WATCHDOG_HOST=tailscale
 node src/runner.js watchdog     # should print "Watchdog web on http://100.x.y.z:8790"
 ```
 
-
-The tailnet address rather than `0.0.0.0`: same result for anything on the
-tailnet, without also listening on the LAN and every other interface the box
-has. Restart the watchdog:
+Then restart the watchdog:
 
 ```bash
 node src/runner.js watchdog

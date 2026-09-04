@@ -10,6 +10,7 @@ import { getAssociatedTokenAddressSync } from '@solana/spl-token';
 import { z } from 'zod';
 import { askClaude, isClaudeConfigured, isClaudeAvailable, getClaudePause, getClaudeModel } from '../services/claude.js';
 import { resolveSolanaAddress, resolveSolanaName } from '../faucet/sns.js';
+import { resolveWatchdogListenHost } from './listenHost.js';
 
 const schema = z.object({
   WATCHDOG_DISCORD_TOKEN: z.string().min(1),
@@ -1727,7 +1728,18 @@ When debugging logs, focus on likely cause, safest fix, and next command to run.
   return res.json({ ok: true });
 });
 
-const watchdogHost = process.env.WATCHDOG_HOST || process.env.HOST || undefined;
+let watchdogHost;
+try {
+  watchdogHost = resolveWatchdogListenHost(process.env);
+} catch (error) {
+  console.error(`[watchdog] ${error.message}`);
+  process.exit(1);
+}
+
+if (String(process.env.WATCHDOG_HOST || '').trim().toLowerCase() === 'tailscale') {
+  console.log(`[watchdog] WATCHDOG_HOST=tailscale resolved to ${watchdogHost}`);
+}
+
 app.listen(cfg.WATCHDOG_PORT, watchdogHost, () => {
     const shownHost = watchdogHost || '0.0.0.0';
     console.log(`🌐 Watchdog web on http://${shownHost}:${cfg.WATCHDOG_PORT}`);
