@@ -65,8 +65,15 @@
   a { color:inherit }
   .stale { background:color-mix(in srgb,var(--warn) 14%,transparent); border:1px solid color-mix(in srgb,var(--warn) 40%,transparent);
     border-radius:8px; padding:10px 12px; margin:0 16px 16px; font-size:13px }
+  /* Static, not rendered with the data: the footer below is written by JS
+     after a successful fetch, so on the one screen where a visitor most needs
+     a way out -- the page that could not load -- there would otherwise be none. */
+  header .home { font-size:12px; color:var(--muted); text-decoration:none;
+    border:1px solid var(--line); border-radius:999px; padding:3px 10px; margin-right:4px }
+  header .home:hover { color:var(--ink); border-color:var(--muted) }
 </style>
 <header>
+  <a class="home" href="/xl1/">&larr; WinLEW &middot; XL1</a>
   <h1>⛏️ XL1 Block Producer</h1>
   <span class="pill" id="label"></span>
   <span class="pill" id="state">loading…</span>

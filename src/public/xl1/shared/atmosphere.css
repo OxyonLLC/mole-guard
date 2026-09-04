@@ -15,7 +15,7 @@
   --panel:rgba(255,255,255,.03); --panel-border:rgba(45,212,191,.18);
   --text:#e7f3f2; --muted:#9fb6b8;
   --accent:#2dd4bf; --accent-soft:rgba(45,212,191,.14);
-  --amber:#f2b134; --blue:#4ea8de; --pink:#ec4899; --orange:#f97316;
+  --amber:#f2b134; --gold:#d6a866; --blue:#4ea8de; --pink:#ec4899; --orange:#f97316;
   color-scheme: dark;
 }
 * { box-sizing:border-box }
@@ -30,8 +30,14 @@ a:hover { text-decoration:underline }
 
 header.site { padding:22px 0; border-bottom:1px solid var(--panel-border); background:rgba(7,13,17,.6) }
 header.site .wrap { display:flex; align-items:center; gap:14px; flex-wrap:wrap }
-.brand { font-weight:700; letter-spacing:.2px; font-size:17px }
-.brand .mark { color:var(--accent) }
+.brand { font-weight:700; letter-spacing:.2px; font-size:17px;
+  color:var(--text); text-decoration:none }
+a.brand:hover { color:var(--gold) }
+/* Gold, not the section's teal. This section looks different from the rest of
+   winlew.co on purpose, and a visitor who crosses into it should read that as
+   arriving somewhere rather than as leaving the site -- so the one mark that
+   says whose site it is keeps the main site's colour, and links home. */
+.brand .mark { color:var(--gold) }
 .tag { font-size:11px; padding:3px 10px; border-radius:999px;
   border:1px solid var(--panel-border); color:var(--muted) }
 .tag.live { color:var(--accent); border-color:rgba(45,212,191,.45) }
