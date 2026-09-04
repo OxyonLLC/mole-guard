@@ -51,6 +51,17 @@ WATCHDOG_PORT=8790
 > `100.x.y.z` — so an example copied verbatim will be accepted everywhere and
 > reach nothing.
 
+Binding to an address the machine does not have is not a warning — Node exits
+with `EADDRNOTAVAIL` and the watchdog never starts. From another machine that
+looks identical to a firewall blocking the port, so check the service is
+actually running before hunting for firewall rules:
+
+```bash
+tailscale ip -4                 # must match WATCHDOG_HOST exactly
+node src/runner.js watchdog     # should print "Watchdog web on http://100.x.y.z:8790"
+```
+
+
 The tailnet address rather than `0.0.0.0`: same result for anything on the
 tailnet, without also listening on the LAN and every other interface the box
 has. Restart the watchdog:
