@@ -1,0 +1,79 @@
+<!doctype html>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Verify your wallet — WinLEW · XL1</title>
+<meta name="description" content="Prove you control the wallet the GeoHackers bot will send XL1 to.">
+<link rel="stylesheet" href="/xl1/shared/atmosphere.css">
+<header class="site"><div class="wrap">
+  <span class="brand"><span class="mark">◆</span> WinLEW · XL1</span>
+  <span class="tag alpha">alpha</span>
+  <nav class="site">
+    <a href="/xl1/">Overview</a>
+    <a href="/xl1/windows/">Windows node</a>
+    <a href="/xl1/rbpi3/">Pi node</a>
+    <a href="/xl1/crypto-spades/">CryptoSpades</a>
+  </nav>
+</div></header>
+
+<main class="wrap">
+  <section class="hero">
+    <h1>🔐 Verify your wallet</h1>
+    <p>Before the GeoHackers bot sends XL1 anywhere, it needs to know the address belongs to you —
+       not that you typed it, that you <strong>control</strong> it.</p>
+    <p>You prove that by signing a one-off message with the wallet itself. Signing costs nothing,
+       moves nothing, and approves no transaction.</p>
+  </section>
+
+  <div class="section-title">How it works</div>
+  <div class="grid">
+    <div class="card">
+      <h2>1 · Ask the bot</h2>
+      <p>Run the verify command in Discord. The bot generates a challenge that is unique to you
+         and expires — so a signature cannot be replayed or reused by someone else.</p>
+    </div>
+    <div class="card">
+      <h2>2 · Sign it</h2>
+      <p>Open the link the bot gives you and sign the message it shows. Both wallets below are
+         browser extensions, so the prompt comes from the extension itself — not from a page
+         asking you to type anything.</p>
+    </div>
+    <div class="card">
+      <h2>3 · Payouts enabled</h2>
+      <p>The bot checks the signature against the challenge and records the address as yours.
+         From then on it will send XL1 there.</p>
+    </div>
+  </div>
+
+  <div class="section-title">Wallets that work</div>
+  <div class="grid">
+    <a class="card" href="https://chromewebstore.google.com/detail/fblbagcjeigmhakkfgjpdlcapcgmcfbm"
+       target="_blank" rel="noopener">
+      <h2>XL1 Wallet <span class="pill blue">official</span></h2>
+      <p>XYO's own wallet for XL1, as a Chrome extension. If you are not sure which to use,
+         use this one.</p>
+      <span class="cta">Chrome Web Store ↗</span>
+    </a>
+    <a class="card" href="https://chromewebstore.google.com/detail/geowallet/dmppahjigfpdddppjhnekgealjbkbljn"
+       target="_blank" rel="noopener">
+      <h2>GeoWallet <span class="pill pink">ours</span></h2>
+      <p>Built alongside GeoHackers, by us. Same signing flow, same verification — an
+         alternative, not a requirement.</p>
+      <span class="cta">Chrome Web Store ↗</span>
+    </a>
+  </div>
+
+  <div class="note">
+    <strong>The bot does the verifying, not this page.</strong> The challenge, the signature check
+    and the record all live in the GeoHackers bot, which already implements them. This page explains
+    the flow and sends you there — a second implementation of a signing flow would be a second thing
+    to keep correct, and the wrong place to be clever.
+    <br><br>
+    You will never be asked here for a seed phrase, a private key, or a transaction approval.
+    Signing a message is not spending. If anything ever asks you for more than a signature, it is
+    not us.
+  </div>
+</main>
+
+<footer class="site"><div class="wrap">
+  Independent community project — <strong>not affiliated with, endorsed by, or supported by XYO Network</strong>.
+</div></footer>

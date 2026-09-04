@@ -36,20 +36,35 @@ images/news/geowallet-ui.png
 xl1/.htaccess
 ```
 
-`xl1/.htaccess` is the one that matters most if the XL1 status pages look dead.
-It redirects all of /xl1/ to the Netlify site the producers publish to. Without
-it winlew.co serves whatever was last uploaded by hand, and the node data
-changes every five minutes -- so the pages honestly report themselves stale
-while both producers are perfectly healthy. It cannot be fixed by uploading the
-JSON instead: `.gitignore` has a blanket `data/` rule, so src/public/xl1/data/
-is never even committed. Your file manager may hide dotfiles; turn on "show
-hidden files" rather than assuming the upload failed.
+The XL1 section is served from here now, not redirected to Netlify. Upload
+`xl1/.htaccess` together with the page files above -- the .htaccess alone would
+leave the old pages serving, and the old pages read data from `/xl1/data/`,
+which nothing updates any more.
+
+The producer data is no longer uploaded at all. It lives in a public repository
+the nodes write directly, and the pages fetch it cross-origin:
+
+    https://github.com/LewSales/xl1-status-data
+
+So the pages are static and change rarely, while the numbers on them stay live.
+Routing data through the site was what broke it before: every five-minute update
+was a full deploy, roughly 550 a day, which exhausted the build allowance and
+froze the pages on an hour-old snapshot while both producers were healthy.
+
+**Delete `/xl1/data/` on the server once the new pages are up.** Nothing reads
+it, and leaving a stale windows.json there is how someone later finds a dead
+timestamp and concludes the producers stopped.
+
+Your file manager may hide dotfiles; turn on "show hidden files" rather than
+assuming the .htaccess upload failed.
 
 Check it took with:
 
 ```bash
+curl -s https://winlew.co/xl1/windows/ | grep -c raw.githubusercontent
+# expect: 1   (the page reads data from the data repo)
 curl -sI https://winlew.co/xl1/ | grep -i '^location'
-# expect: location: https://winlew-xl1.netlify.app/xl1/
+# expect: nothing -- it should serve, not redirect
 ```
 
 `verify/api-proxy.php` is already uploaded and correct — leave it.

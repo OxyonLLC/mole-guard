@@ -1,22 +1,31 @@
-# winlew.co/xl1/ -> the live site on Netlify
+# winlew.co/xl1/ — served from this host, no redirect.
 #
-# Upload this file to the /xl1/ directory of winlew.co (so it lands at
-# /xl1/.htaccess, NOT at the web root -- scoping it to the directory means it
-# cannot affect anything else on the domain).
+# This file used to send everything under /xl1/ to a Netlify copy, because the
+# node data changed every five minutes and an uploaded copy could never keep up.
 #
-# Why this exists: winlew.co is Apache behind an openresty front end, serving
-# real files from disk. The node data under /xl1/data/ is rewritten every five
-# minutes, so an uploaded copy is stale the moment it lands. Rather than try to
-# sync it, hand the visitor to the origin that is actually current.
+# It does not need to any more. The producer data now lives in a small public
+# repository the nodes write directly:
 #
-# Wrapped in IfModule on purpose: an unknown directive in .htaccess makes
-# Apache return 500 for the whole directory. If mod_alias were ever absent
-# this degrades to "serves the old files" instead of "the section is down".
+#   https://github.com/LewSales/xl1-status-data
 #
-# 302, not 301: browsers cache a permanent redirect more or less forever. If
-# winlew.co later proxies /xl1 properly, a 301 would keep sending people away
-# from the fixed site with no way to call them back.
+# and the pages fetch it cross-origin from raw.githubusercontent, which sends
+# access-control-allow-origin: *. So the only thing that has to be uploaded here
+# is the pages themselves, and those change rarely.
+#
+# That is strictly better than the redirect was: the address bar stays on
+# winlew.co instead of bouncing to a netlify.app domain, and there is no build
+# step between a node publishing and a visitor seeing it.
+#
+# Why the redirect went away rather than being tidied: routing every data update
+# through a site deploy cost about 550 deploys a day, exhausted the host's
+# monthly build allowance in three days, and froze the pages on an hour-old
+# snapshot while both producers were healthy. Publishing a JSON file should not
+# rebuild a website.
 
-<IfModule mod_alias.c>
-  RedirectMatch 302 ^/xl1/(.*)$ https://winlew-xl1.netlify.app/xl1/$1
+# The pages are small and change rarely, but when one does change a visitor
+# holding a cached copy would keep polling with the old data URL. Revalidate.
+<IfModule mod_headers.c>
+  <FilesMatch "\.html$">
+    Header set Cache-Control "public, max-age=0, must-revalidate"
+  </FilesMatch>
 </IfModule>
