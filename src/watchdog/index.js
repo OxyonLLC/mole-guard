@@ -12,6 +12,7 @@ import { askClaude, isClaudeConfigured, isClaudeAvailable, getClaudePause, getCl
 import { resolveSolanaAddress, resolveSolanaName } from '../faucet/sns.js';
 import { resolveWatchdogListenHost } from './listenHost.js';
 import { unknownWatchdogEnv, nearestKnown } from './unknownEnv.js';
+import { parseProbes, runProbes } from './probe.js';
 
 const schema = z.object({
   WATCHDOG_DISCORD_TOKEN: z.string().min(1),
@@ -1783,6 +1784,44 @@ app.listen(cfg.WATCHDOG_PORT, watchdogHost, () => {
       }
     }
   }, 15_000);
+
+  // Services that cannot heartbeat IN get polled instead. Same state, so the
+  // sweep above raises the same Discord alert: a probe that answers writes
+  // last_ts exactly as a heartbeat does, and one that fails writes nothing and
+  // lets the record age out.
+  //
+  // This is how the guard watches a second dapp on another machine without that
+  // machine needing to reach this one, and without restarting it.
+  {
+    const { probes, problems } = parseProbes(process.env.WATCHDOG_PROBES);
+    for (const bad of problems) console.warn(`⚠️  config: WATCHDOG_PROBES entry ignored — ${bad}`);
+
+    if (probes.length) {
+      // Seed each probed service so one that has NEVER answered still alerts.
+      // Without this, a service that was already down when the guard started
+      // would not exist in state at all, and silence would pass for health.
+      for (const { name } of probes) {
+        state.services[name] ||= { status: 'unknown', last_ts: 0, last_kind: 'probe' };
+      }
+      saveState(state);
+
+      const sweepProbes = async () => {
+        const { up } = await runProbes(probes);
+        const now = Math.floor(Date.now() / 1000);
+        for (const name of up) {
+          const rec = state.services[name] ||= { status: 'unknown' };
+          rec.last_ts = now;
+          rec.last_kind = 'probe';
+          rec.last_seen_at = now;
+        }
+        if (up.length) saveState(state);
+      };
+
+      void sweepProbes();
+      setInterval(() => { void sweepProbes().catch(console.error); }, 30_000);
+      console.log(`🔎 Probing ${probes.length} service(s): ${probes.map((p) => p.name).join(', ')}`);
+    }
+  }
 
   if (cfg.WATCHDOG_AUDIT_ENABLED && cfg.WATCHDOG_AUDIT_INTERVAL_SEC > 0) {
     setInterval(() => {
