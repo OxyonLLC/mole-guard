@@ -37,48 +37,40 @@ then verify the CLI returns an address:
 tailscale ip -4          # e.g. <WATCHDOG-TAILNET-IP>
 ```
 
-**2. Let the watchdog listen on every interface**
-
-In `.env` on this machine:
+**2. Leave the watchdog on loopback**
 
 ```
-WATCHDOG_HOST=0.0.0.0
+WATCHDOG_HOST=127.0.0.1
 WATCHDOG_PORT=8790
 ```
 
-Not the tailnet address, and this is a correction of earlier advice in this
-document. `listen(port, host)` binds exactly ONE address. Binding the tailnet IP
-does let other machines in — and silently locks out every sender on this machine,
-because Mole-Guard's own services heartbeat to `http://localhost:8790`. Loopback
-stops answering, ngrok forwards to loopback and gets refused, and the result is
-`502` on every local heartbeat while the remote one still fails for its own
-reasons. Two broken things at once, from one setting.
+Unchanged from how it was, and that is the point. Nothing off-box needs to reach
+this port: every client runs on this machine, and services elsewhere are polled
+outbound instead of pushing in.
 
-`0.0.0.0` serves loopback and the tailnet together. It also listens on the LAN,
-which is what the firewall rule below is for — the heartbeat route already
-requires a bearer token, so the exposure is a port that answers `401`, but there
-is no reason to offer it to the coffee shop.
+An earlier version of this document said `0.0.0.0` plus an inbound firewall
+rule. That was in service of the GeoHackers bot heartbeating in, which never
+worked -- every inbound port on this machine is filtered -- and which polling
+made unnecessary. Opening a port to solve a problem, then solving it another
+way, leaves an open port nobody needs.
+
+**2b. Poll the other machine instead**
+
+```
+WATCHDOG_PROBES=geohackers-api=http://100.113.183.126:8791/health
+```
+
+Outbound, over the tailnet, so no firewall rule and no restart of the watched
+service. A probe that answers writes the same `last_ts` a heartbeat does, so the
+offline sweep and Discord alerts treat both kinds of service identically.
 
 Restart the watchdog:
 
 ```bash
-node src/runner.js watchdog     # expect: Watchdog web on http://0.0.0.0:8790
+node src/runner.js watchdog
+# expect: Watchdog web on http://127.0.0.1:8790
+#         Probing 1 service(s): geohackers-api
 ```
-
-**2b. Allow the port in, on the Tailscale interface only**
-
-Windows drops inbound connections to a new port by default. From an elevated
-PowerShell on this machine:
-
-```powershell
-New-NetFirewallRule -DisplayName "Watchdog heartbeat (Tailscale)" `
-  -Direction Inbound -Protocol TCP -LocalPort 8790 -Action Allow `
-  -InterfaceAlias (Get-NetAdapter | Where-Object { $_.InterfaceDescription -like '*Tailscale*' }).Name
-```
-
-Dropped packets look like a hang, not a refusal — so from the other machine a
-missing firewall rule is indistinguishable from the service being down. If you
-are unsure which you have, check `netstat -an | findstr 8790` here first.
 
 **3. On the laptop (the GeoHackers bot)**
 
