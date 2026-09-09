@@ -247,7 +247,12 @@ function winlew_breaker_path() {
     if (!is_string($dir) || $dir === '' || !is_dir($dir) || !is_writable($dir)) {
         return null;
     }
-    return $dir . DIRECTORY_SEPARATOR . 'winlew-proxy-breaker.json';
+    // A DIFFERENT file from the WinLEW proxy's. This file is a copy of that one,
+    // and copying it verbatim meant both shared a single breaker state -- so
+    // GeoHackers being unreachable could open the breaker in front of WinLEW
+    // verification, and the other way round. Coupling two backends through one
+    // breaker is the exact failure a breaker exists to prevent.
+    return $dir . DIRECTORY_SEPARATOR . 'geohackers-proxy-breaker.json';
 }
 
 function winlew_breaker_read() {
