@@ -2348,11 +2348,15 @@ export async function startWeb() {
   // These proxies must run before express.json so POST bodies remain streamable.
   const geoHackersApiTarget = String(process.env.GEOHACKERS_API_LOCAL_URL || 'http://127.0.0.1:8791').trim();
   const geoHackersVerifyTarget = String(process.env.GEOHACKERS_VERIFY_LOCAL_URL || 'http://127.0.0.1:8793').trim();
+  // GeoHackers may not live on this PC. When either target is remote the Host
+  // header must be rewritten to the upstream, or a name-routed backend (a
+  // Tailscale funnel, say) is handed WinLEW's ngrok hostname and refuses it.
+  const isLoopback = (u) => /^https?:\/\/(?:127\.0\.0\.1|localhost)(?::|\/|$)/i.test(u);
   app.use(
     '/geohackers-api',
     createProxyMiddleware({
       target: geoHackersApiTarget,
-      changeOrigin: false,
+      changeOrigin: !isLoopback(geoHackersApiTarget),
       pathRewrite: { '^/geohackers-api': '' },
       ws: true,
       logLevel: 'warn',
@@ -2362,7 +2366,7 @@ export async function startWeb() {
     '/geohackers-verify',
     createProxyMiddleware({
       target: geoHackersVerifyTarget,
-      changeOrigin: false,
+      changeOrigin: !isLoopback(geoHackersVerifyTarget),
       pathRewrite: { '^/geohackers-verify': '' },
       ws: true,
       logLevel: 'warn',
