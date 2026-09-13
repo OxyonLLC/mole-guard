@@ -5,6 +5,7 @@ services:
       dockerfile: Dockerfile
     image: moleguard-winlew:dev
     container_name: moleguard-winlew-dev
+    restart: unless-stopped
     working_dir: /app
     command: npm run dev:all
     env_file:
@@ -13,6 +14,11 @@ services:
       - ./src/quiz/.env
     environment:
       NODE_ENV: development
+      # dev-all.js reloads the mounted .env with override:true at startup,
+      # which would otherwise clobber these with .env's 127.0.0.1 values
+      # meant for local (non-Docker) dev. RUNNING_IN_DOCKER tells it to
+      # restore them after that reload instead.
+      RUNNING_IN_DOCKER: "true"
       # Docker must bind servers to all container interfaces so host port mapping works.
       HOST: 0.0.0.0
       WEB_HOST: 0.0.0.0

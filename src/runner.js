@@ -56,6 +56,14 @@ function spawnService(key) {
   const absEnvFile = svc.envFile ? path.resolve(projectRoot, svc.envFile) : null;
   const fileEnv = loadEnvFile(absEnvFile);
   const childEnv = { ...process.env, ...rootEnv, ...fileEnv };
+  // rootEnv/fileEnv come straight off disk, so on Docker they carry the
+  // 127.0.0.1 values meant for local (non-Docker) dev and just clobbered
+  // the 0.0.0.0 Docker needs for host port mapping. Put those back.
+  if (process.env.RUNNING_IN_DOCKER === 'true') {
+    for (const key of ['HOST', 'WEB_HOST', 'PUBLIC_HOST', 'WATCHDOG_HOST']) {
+      if (process.env[key] !== undefined) childEnv[key] = process.env[key];
+    }
+  }
 
   const child = spawn(process.execPath, [relEntry], {
     cwd,

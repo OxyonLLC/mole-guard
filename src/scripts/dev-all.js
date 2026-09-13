@@ -5,7 +5,20 @@ import dotenv from 'dotenv';
 
 const ROOT = process.cwd();
 const ENV_PATH = path.join(ROOT, '.env');
+// Docker sets *_HOST to 0.0.0.0 so host port mapping works, but the mounted
+// .env below still has the 127.0.0.1 values meant for local (non-Docker) dev.
+// Re-loading .env with override:true would clobber Docker's values with
+// those, so snapshot them first and restore after the reload.
+const dockerHostOverrides = process.env.RUNNING_IN_DOCKER === 'true'
+  ? {
+      HOST: process.env.HOST,
+      WEB_HOST: process.env.WEB_HOST,
+      PUBLIC_HOST: process.env.PUBLIC_HOST,
+      WATCHDOG_HOST: process.env.WATCHDOG_HOST,
+    }
+  : null;
 if (fs.existsSync(ENV_PATH)) dotenv.config({ path: ENV_PATH, override: true });
+if (dockerHostOverrides) Object.assign(process.env, dockerHostOverrides);
 
 function spawnLogged(cmd, args, label, extraEnv = {}) {
   const child = spawn(cmd, args, {
