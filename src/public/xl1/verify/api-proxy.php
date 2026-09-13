@@ -36,7 +36,9 @@ if ($WINLEW_API_BASE === '' && is_readable(__DIR__ . '/api-proxy-upstream.php'))
     if (is_string($loadedUpstream)) { $WINLEW_API_BASE = trim($loadedUpstream); }
 }
 if ($WINLEW_API_BASE === '') {
-    $WINLEW_API_BASE = 'https://lewsales-laptop.tailc3695.ts.net';
+    // "-1" is a Tailscale name-collision suffix, not a version marker --
+    // another device already held "lewsales-laptop". Don't drop it.
+    $WINLEW_API_BASE = 'https://lewsales-laptop-1.tailc3695.ts.net';
 }
 
 $pathInfo = $_SERVER['PATH_INFO'] ?? '';

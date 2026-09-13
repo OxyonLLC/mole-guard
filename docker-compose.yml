@@ -30,6 +30,20 @@ services:
       # Keep ngrok on by default because dev:all currently expects it.
       # Run with NGROK_ENABLED=false docker compose up --build for local-only mode.
       NGROK_ENABLED: ${NGROK_ENABLED:-true}
+      # GeoHackers is its own docker-compose project on this same PC, publishing
+      # api on 8791 and verify on 127.0.0.1:8793 (loopback-only by design, since
+      # reaching it from outside is meant to be the proxy's job). .env points
+      # GEOHACKERS_*_LOCAL_URL at 127.0.0.1 for the bare `yarn dev:all` workflow,
+      # where this process runs directly on the host -- but 127.0.0.1 inside
+      # THIS container is the container itself, so once Mole-Guard also moved
+      # into Docker (this file), the /geohackers-verify and /geohackers-api
+      # proxies in src/mole/web.js started timing out instead of reaching it.
+      # host.docker.internal (mapped below via extra_hosts) is what actually
+      # reaches the host's 127.0.0.1 from inside a container on Docker Desktop.
+      # Override these two if GeoHackers instead runs on a different machine
+      # reachable by its own URL (e.g. a Tailscale funnel).
+      GEOHACKERS_API_LOCAL_URL: http://host.docker.internal:8791
+      GEOHACKERS_VERIFY_LOCAL_URL: http://host.docker.internal:8793
     ports:
       - "${PORT:-8787}:${PORT:-8787}"
       - "${PUBLIC_PORT:-8788}:${PUBLIC_PORT:-8788}"
