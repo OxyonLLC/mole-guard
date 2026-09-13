@@ -6,7 +6,7 @@ services:
     image: moleguard-winlew:dev
     container_name: moleguard-winlew-dev
     working_dir: /app
-    command: yarn dev:all
+    command: npm run dev:all
     env_file:
       - .env
       - ./src/faucet/.env
@@ -21,7 +21,7 @@ services:
       PORT: ${PORT:-8787}
       PUBLIC_PORT: ${PUBLIC_PORT:-8788}
       WATCHDOG_PORT: ${WATCHDOG_PORT:-8790}
-      # Keep ngrok on by default because yarn dev:all currently expects it.
+      # Keep ngrok on by default because dev:all currently expects it.
       # Run with NGROK_ENABLED=false docker compose up --build for local-only mode.
       NGROK_ENABLED: ${NGROK_ENABLED:-true}
     ports:

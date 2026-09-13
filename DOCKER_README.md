@@ -3,7 +3,7 @@
 This Docker setup is for running the same command you already use locally:
 
 ```bash
-yarn dev:all
+npm run dev:all
 ```
 
 The container runs that command for you through Docker Compose.
@@ -62,7 +62,7 @@ docker compose run --rm moleguard bash
 Inside the container, you can manually run:
 
 ```bash
-yarn dev:all
+npm run dev:all
 ```
 
 ## Rebuild clean if dependencies get weird
@@ -76,4 +76,4 @@ docker compose up --build
 
 - Keep your real `.env`, `src/faucet/.env`, and `src/quiz/.env` on the host machine. Compose injects them at runtime.
 - Runtime data stays on the host through bind mounts, so JSON state does not disappear when the container is rebuilt.
-- The old `src/faucet/Dockerfile` can remain. The new root `Dockerfile` is the one used for `yarn dev:all`.
+- The old `src/faucet/Dockerfile` can remain. The new root `Dockerfile` is the one used for `npm run dev:all`.
