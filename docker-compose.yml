@@ -41,6 +41,13 @@ services:
       - "host.docker.internal:host-gateway"
     stdin_open: true
     tty: true
+    networks:
+      default: {}
+      geo-mole-net: {}
 
 volumes:
   moleguard_node_modules:
+
+networks:
+  geo-mole-net:
+    external: true
