@@ -57,10 +57,16 @@ function spawnService(key) {
   const fileEnv = loadEnvFile(absEnvFile);
   const childEnv = { ...process.env, ...rootEnv, ...fileEnv };
   // rootEnv/fileEnv come straight off disk, so on Docker they carry the
-  // 127.0.0.1 values meant for local (non-Docker) dev and just clobbered
-  // the 0.0.0.0 Docker needs for host port mapping. Put those back.
+  // values meant for local (non-Docker) dev and just clobbered whatever
+  // docker-compose.yml's environment: block set for this same key. Put
+  // those back. Keep this list in sync with dev-all.js's
+  // DOCKER_ENV_OVERRIDE_KEYS -- same problem, two places it happens.
   if (process.env.RUNNING_IN_DOCKER === 'true') {
-    for (const key of ['HOST', 'WEB_HOST', 'PUBLIC_HOST', 'WATCHDOG_HOST']) {
+    const dockerEnvOverrideKeys = [
+      'HOST', 'WEB_HOST', 'PUBLIC_HOST', 'WATCHDOG_HOST',
+      'GEOHACKERS_API_LOCAL_URL', 'GEOHACKERS_VERIFY_LOCAL_URL',
+    ];
+    for (const key of dockerEnvOverrideKeys) {
       if (process.env[key] !== undefined) childEnv[key] = process.env[key];
     }
   }
