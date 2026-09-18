@@ -128,6 +128,23 @@ const catalogGames = [
     primary: true,
   },
   {
+    id: 'moleice',
+    title: 'Mole Ice',
+    launch: 'moleice',
+    platform: 'web',
+    subtitle: 'Web / Arcade Grid Puzzle',
+    description: 'Push, slide, and shatter ice blocks through a frozen mine to crush every Glitch Bug. Chain multi-kill slides for big combo scores.',
+    stats: [['Difficulty', '2/5'], ['Round', 'Quick'], ['Payout', 'Coming soon']],
+    tags: ['web', 'new', 'live'],
+    status: 'live',
+    featuredOrder: 5,
+    thumb: './assets/moleice-card-600.jpg',
+    badge: 'NEW',
+    pill: 'Grid puzzle',
+    shareText: 'Mole Ice is the WinLEW ice-sliding puzzle arcade — push blocks, crush Glitch Bugs, and chain combos.',
+    primary: false,
+  },
+  {
     id: 'tunneltap',
     title: 'Tunnel Tap',
     launch: '',
@@ -382,6 +399,8 @@ const Storage = {
   blasterBoard: 'winlew.blaster.board',
   blasterState: 'winlew.blaster.state',
   grubState: 'winlew.grub.state',
+  moleiceBoard: 'winlew.moleice.board',
+  moleiceState: 'winlew.moleice.state',
   wallet: 'winlew.wallet'
 };
 
@@ -391,7 +410,8 @@ const views = {
   pac: document.getElementById('pacmoleView'),
   rootglide: document.getElementById('rootglideView'),
   blaster: document.getElementById('burrowblasterView'),
-  grubdrop: document.getElementById('grubdropView')
+  grubdrop: document.getElementById('grubdropView'),
+  moleice: document.getElementById('moleiceView')
 };
 const soundToggle = document.getElementById('soundToggle');
 const homeBtn = document.getElementById('homeBtn');
@@ -990,6 +1010,9 @@ function updateRouteForView(key) {
   } else if (key === 'grubdrop') {
     url.searchParams.set('game', 'grubdrop');
     url.hash = 'grubdrop';
+  } else if (key === 'moleice') {
+    url.searchParams.set('game', 'moleice');
+    url.hash = 'moleice';
   } else {
     url.searchParams.delete('game');
     url.hash = '';
@@ -1005,6 +1028,7 @@ function routeToInitialView() {
   if (game === 'rootglide' || game === 'glide') return 'rootglide';
   if (game === 'burrowblaster' || game === 'blaster') return 'blaster';
   if (game === 'grubdrop' || game === 'grub') return 'grubdrop';
+  if (game === 'moleice' || game === 'mole-ice') return 'moleice';
   return 'hub';
 }
 
@@ -1017,7 +1041,7 @@ function showView(key) {
 // After a game actually starts, bring its play area to the top of the screen so
 // players don't have to scroll down past the view header to see the canvas.
 function scrollGameIntoView(key) {
-  const viewIdMap = { diglew: 'diglewView', pac: 'pacmoleView', rootglide: 'rootglideView', blaster: 'burrowblasterView', grubdrop: 'grubdropView' };
+  const viewIdMap = { diglew: 'diglewView', pac: 'pacmoleView', rootglide: 'rootglideView', blaster: 'burrowblasterView', grubdrop: 'grubdropView', moleice: 'moleiceView' };
   const view = document.getElementById(viewIdMap[key]);
   if (!view) return;
   const target = view.querySelector('.play-area') || view;
@@ -1057,6 +1081,11 @@ document.querySelectorAll('[data-launch]').forEach((btn) => btn.addEventListener
   if (game === 'grubdrop') {
     showView('grubdrop');
     showLaunchModal('grubdrop');
+    window.scrollTo({ top: 0, behavior: 'auto' });
+  }
+  if (game === 'moleice') {
+    showView('moleice');
+    showLaunchModal('moleice');
     window.scrollTo({ top: 0, behavior: 'auto' });
   }
 }));
@@ -1137,6 +1166,22 @@ const gameLaunchCopy = {
       '🏁 The session ends when no group of 2+ is left — clearing the whole board earns a bonus',
       '🎁 Your final score sets the base payout, then you pick a reward box'
     ]
+  },
+  moleice: {
+    eyebrow: 'Web / Arcade grid puzzle',
+    title: 'Mole Ice',
+    desc: 'An original Pengo-inspired prototype fresh out of the WinLEW arcade lab. Push ice blocks through a frozen mine to slide, shatter, and crush every Glitch Bug before they corner you.',
+    image: './assets/moleice-card-600.jpg',
+    tips: [
+      '🕹️ Arrow keys / WASD to move and face a direction — SPACE to push',
+      '🧊 Pushing ice with nothing behind it shatters it for points',
+      '💥 Pushing ice with room to slide sends it sliding until it hits a wall, another block, or a Glitch Bug',
+      '⛏️ Crush multiple bugs in a single slide to chain a big combo bonus',
+      '❤️ 3 lives per run — a Glitch Bug catching you costs a life',
+      '⏸️ P (or the Pause button) pauses mid-round',
+      '📱 On mobile, use the on-screen D-pad and PUSH button below the board',
+      '🧪 Early prototype — payouts and new enemy types are still in the lab'
+    ]
   }
 };
 
@@ -1148,6 +1193,7 @@ const launchChunkConfig = {
   rootglide: { instance: 'rootglide', factory: 'glide', script: './js/games/root-glide.js' },
   blaster: { instance: 'blaster', factory: 'blaster', script: './js/games/burrow-blaster.js' },
   grubdrop: { instance: 'grubdrop', factory: 'grubdrop', script: './js/games/grub-drop.js' },
+  moleice: { instance: 'moleice', factory: 'moleice', script: './js/games/mole-ice.js' },
 };
 function getLaunchModalParts() {
   return {
@@ -1187,6 +1233,7 @@ function getGameInstanceForLaunch(key) {
   if (key === 'rootglide') return glide;
   if (key === 'blaster') return blaster;
   if (key === 'grubdrop') return grubdrop;
+  if (key === 'moleice') return moleice;
   return null;
 }
 function setGameInstanceForLaunch(key, instance) {
@@ -1195,6 +1242,7 @@ function setGameInstanceForLaunch(key, instance) {
   if (key === 'rootglide') glide = instance;
   if (key === 'blaster') blaster = instance;
   if (key === 'grubdrop') grubdrop = instance;
+  if (key === 'moleice') moleice = instance;
 }
 function setLaunchStatus(message, { keepTips = true } = {}) {
   const ui = getLaunchModalParts();
@@ -1273,7 +1321,7 @@ async function startGameFromLaunchKey(key) {
   }
 
   const game = await ensureGameInstanceForLaunch(key);
-  const launchViewMap = { diglew: 'diglew', pac: 'pac', rootglide: 'rootglide', blaster: 'blaster', grubdrop: 'grubdrop' };
+  const launchViewMap = { diglew: 'diglew', pac: 'pac', rootglide: 'rootglide', blaster: 'blaster', grubdrop: 'grubdrop', moleice: 'moleice' };
   const targetView = launchViewMap[key];
   if (targetView && views?.[targetView]?.classList?.contains('hidden')) {
     showView(targetView);
@@ -1407,6 +1455,8 @@ function renderBoardList(el, items, type) {
       li.innerHTML = `<strong>${item.score}</strong> pts — R${item.round || 1}, ${item.distance} m, ${item.checkpoints} checkpoints, ${item.obstacles} obstacles, ${item.worms || 0} worms${item.payout ? ` • ${Number(item.payout).toFixed(2)} WinLEW` : ''}`;
     } else if (type === 'blaster') {
       li.innerHTML = `<strong>${item.score}</strong> pts — R${item.round || 1}, W${item.wave}, ${item.kills} kills, ${item.shards} shards${item.payout ? ` • ${Number(item.payout).toFixed(2)} WinLEW` : ''}`;
+    } else if (type === 'moleice') {
+      li.innerHTML = `<strong>${item.score}</strong> pts — Round ${item.round || 1}, ${item.crushes || 0} crushes`;
     } else {
       li.innerHTML = `<strong>${item.score}</strong> pts — L${item.level}, ${item.worms} worms, ${item.beetles} beetles, ${item.dashes || 0} dashes${item.reward ? ` • ${item.reward} WinLEW` : ''}`;
     }
@@ -1541,6 +1591,7 @@ let pac = createGameInstance('pac');
 let glide = createGameInstance('rootglide', 'glide');
 let blaster = createGameInstance('burrowblaster', 'blaster');
 let grubdrop = createGameInstance('grubdrop', 'grubdrop');
+let moleice = createGameInstance('moleice');
 
 
 renderHubBoards();
@@ -1556,3 +1607,4 @@ if (initialView === 'diglew') { showLaunchModal('diglew'); }
 if (initialView === 'pac') { showLaunchModal('pac'); }
 if (initialView === 'rootglide') { showLaunchModal('rootglide'); }
 if (initialView === 'blaster') { showLaunchModal('blaster'); }
+if (initialView === 'moleice') { showLaunchModal('moleice'); }

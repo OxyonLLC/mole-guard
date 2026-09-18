@@ -1086,6 +1086,22 @@ body::after{
   }
 }
 
+/* Mole Ice needs discrete 4-way grid movement plus a separate push action, so
+   it's the first view wiring up an actual D-pad. Pac-Mole is grid-directional
+   too and currently ships keyboard-only with no touch equivalent — this same
+   layout would suit it, so if it grows one later, generalize these rules
+   (they're named moleice-* only because that's the one game using them today). */
+.moleice-controls{display:flex;align-items:center;justify-content:center;gap:28px;flex-wrap:wrap;padding:4px 0}
+.moleice-dpad{display:grid;grid-template-columns:repeat(3,52px);grid-template-rows:repeat(3,52px);gap:6px}
+.moleice-dpad button{padding:0;border-radius:14px;border:1px solid var(--line);background:rgba(255,255,255,.06);color:var(--text);font-weight:900;font-size:18px;display:flex;align-items:center;justify-content:center}
+.moleice-dpad button:active{background:rgba(255,255,255,.18)}
+.moleice-dpad .up{grid-column:2;grid-row:1}
+.moleice-dpad .left{grid-column:1;grid-row:2}
+.moleice-dpad .right{grid-column:3;grid-row:2}
+.moleice-dpad .down{grid-column:2;grid-row:3}
+.moleice-push{padding:0 26px;min-height:64px;border-radius:18px;border:1px solid var(--line);background:linear-gradient(90deg, rgba(214,168,102,.22), rgba(125,88,55,.22));color:var(--text);font-weight:900;font-size:16px;letter-spacing:.04em}
+.moleice-push:active{background:linear-gradient(90deg, rgba(214,168,102,.34), rgba(125,88,55,.34))}
+
 /* Same native-dropdown dark fix as assets/premium.css (this page doesn't
    load premium.css): without it the open list is white-on-white. */
 select{color-scheme:dark}

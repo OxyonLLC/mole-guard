@@ -428,6 +428,67 @@
         </div>
       </section>
 
+      <section id="moleiceView" class="view hidden">
+        <div class="game-shell">
+          <aside class="sidebar card">
+            <div class="panelTitle"><div>Mole Ice</div><div class="muted" style="font-size:13px;">Web / Arcade Grid Puzzle</div></div>
+            <p class="muted">Push ice blocks down frozen mine corridors to slide, shatter, and crush every Glitch Bug before they corner you.</p>
+            <div class="stats-grid">
+              <div class="stat-card"><small>Score</small><strong id="moleiceScore">0</strong></div>
+              <div class="stat-card"><small>Best</small><strong id="moleiceBest">0</strong></div>
+              <div class="stat-card"><small>Round</small><strong id="moleiceRound">1</strong></div>
+              <div class="stat-card"><small>Lives</small><strong id="moleiceLives">● ● ●</strong></div>
+            </div>
+            <div class="stack compact">
+              <button id="moleiceStartBtn" class="btn primary">Start / Resume</button>
+              <button id="moleiceResetBtn" class="btn ghost">New Run</button>
+            </div>
+            <div class="howto">
+              <h4>How it works</h4>
+              <p>Move onto an ice block and push it. With nothing behind it, it shatters for points. With room to slide, it slides until it hits a wall, another block, or a Glitch Bug — crush multiple bugs in one slide for a big combo.</p>
+              <p><strong>Controls:</strong> Arrow keys / WASD to move and face a direction, SPACE to push, P to pause. On mobile, use the D-pad and PUSH button below the board.</p>
+            </div>
+          </aside>
+
+          <section class="play-area">
+            <div class="floating-panel card slim gameHeader">
+              <div>
+                <div class="eyebrow">Frozen mine</div>
+                <h3 id="moleiceBanner">Ready to dig?</h3>
+                <p id="moleiceSub">Move through the frozen mine. Push ice blocks to crush every Glitch Bug.</p>
+              </div>
+              <div class="headerActions">
+                <button id="moleiceStartTop" class="btn primary">Start / Resume</button>
+                <button id="moleicePauseTop" class="btn ghost">Pause</button>
+                <button id="moleiceResetTop" class="btn ghost">New Run</button>
+                <button id="moleiceHomeTop" class="btn ghost">Back to Hub</button>
+                <div class="turn-pill" id="moleiceMode">Ready</div>
+              </div>
+            </div>
+            <canvas id="moleiceCanvas" width="1200" height="1040"></canvas>
+            <div class="moleice-controls" aria-label="Touch controls">
+              <div class="moleice-dpad">
+                <button class="up" type="button" data-move="up" aria-label="Move up">▲</button>
+                <button class="left" type="button" data-move="left" aria-label="Move left">◀</button>
+                <button class="right" type="button" data-move="right" aria-label="Move right">▶</button>
+                <button class="down" type="button" data-move="down" aria-label="Move down">▼</button>
+              </div>
+              <button id="moleicePushBtn" class="moleice-push" type="button">💥 PUSH</button>
+            </div>
+            <div class="hud-strip card slim">
+              <div id="moleiceHint">Push ice into a Glitch Bug to crush it. Chain crushes for bigger combos.</div>
+              <div id="moleiceProgress">Round 1</div>
+              <div id="moleiceEnemies">Bugs: 0</div>
+            </div>
+          </section>
+
+          <aside class="rightbar card">
+            <h3>Best Runs</h3>
+            <ol id="moleiceBoard" class="leaderboard"></ol>
+          </aside>
+        </div>
+      </section>
+
       <div id="rewardOverlay" class="rewardOverlay hidden" aria-hidden="true">
         <div class="rewardModal card">
           <div class="panelTitle">
@@ -472,6 +533,7 @@
   <script defer src="./js/games/root-glide.js?v=v51-instant-reward"></script>
   <script defer src="./js/games/burrow-blaster.js?v=v51-instant-reward"></script>
   <script defer src="./js/games/grub-drop.js?v=v51-instant-reward"></script>
+  <script defer src="./js/games/mole-ice.js?v=v1-hub-launch"></script>
   <script defer src="./js/app.js?v=v51-wallet-reward-sync"></script>
   <script defer src="/assets/nav.js"></script>
 </body>
