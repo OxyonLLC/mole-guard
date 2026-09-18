@@ -35,6 +35,19 @@
         const ROWS = 13;
         const T = canvas.width / COLS; // 80 at the module's 1200x1040 canvas
         const DIRS = { up: [0, -1], down: [0, 1], left: [-1, 0], right: [1, 0] };
+        const sprite = (src) => {
+          const image = new Image();
+          image.decoding = 'async';
+          image.src = src;
+          image.addEventListener('load', () => draw(), { once: true });
+          return image;
+        };
+        const art = {
+          mole: sprite('./assets/moleice-mole.png'),
+          bug: sprite('./assets/moleice-glitch-bug.png'),
+          ice: sprite('./assets/moleice-ice-block.png'),
+        };
+        const ready = (image) => image.complete && image.naturalWidth > 0;
 
         // Same two hand-authored mine layouts as the Phase 1 prototype —
         // '#' wall, 'I' ice block, '.' open floor. Rounds cycle between them.
@@ -289,6 +302,13 @@
           ctx.fillStyle = '#0f3c51'; ctx.fillRect(x + T * 0.075, y + T * 0.35, T - T * 0.15, T * 0.575);
         }
         function drawIce(x, y, moving = false) {
+          if (ready(art.ice)) {
+            ctx.save();
+            if (moving) { ctx.shadowColor = '#4eeaff'; ctx.shadowBlur = T * 0.24; }
+            ctx.drawImage(art.ice, x - T * 0.04, y - T * 0.08, T * 1.02, T * 1.02);
+            ctx.restore();
+            return;
+          }
           ctx.save();
           ctx.translate(x, y);
           if (moving) { ctx.shadowColor = '#4eeaff'; ctx.shadowBlur = T * 0.225; }
@@ -300,6 +320,14 @@
           ctx.restore();
         }
         function drawMole(x, y, dir) {
+          if (ready(art.mole)) {
+            ctx.save();
+            ctx.translate(x + T * 0.5, y + T * 0.5);
+            if (dir === 'left') ctx.scale(-1, 1);
+            ctx.drawImage(art.mole, -T * 0.51, -T * 0.59, T * 1.02, T * 1.02);
+            ctx.restore();
+            return;
+          }
           ctx.save();
           ctx.translate(x + T * 0.5, y + T * 0.525);
           if (dir === 'left') ctx.scale(-1, 1);
@@ -317,6 +345,14 @@
           ctx.restore();
         }
         function drawBug(x, y, t) {
+          if (ready(art.bug)) {
+            ctx.save();
+            ctx.translate(x + T * 0.5, y + T * 0.5);
+            ctx.rotate(Math.sin(t) * 0.055);
+            ctx.drawImage(art.bug, -T * 0.48, -T * 0.52, T * 0.96, T * 0.96);
+            ctx.restore();
+            return;
+          }
           ctx.save();
           ctx.translate(x + T * 0.5, y + T * 0.525);
           ctx.rotate(Math.sin(t) * 0.08);

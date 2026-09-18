@@ -27,7 +27,11 @@
         const COLS = 8;
         const ROWS = 11;
         const PAD = 18;
-        const CELL = Math.floor((W - PAD * 2) / COLS);          // grub cell size
+        // Leave a real stage above the board for the mascot and live combo feedback.
+        // The old board consumed almost the entire canvas and made the game feel like
+        // a debug grid rather than the illustrated cave promised by the card art.
+        const STAGE_H = 170;
+        const CELL = Math.floor(Math.min((W - PAD * 2) / COLS, (H - STAGE_H - PAD) / ROWS));
         const BOARD_W = CELL * COLS;
         const BOARD_H = CELL * ROWS;
         const OX = Math.floor((W - BOARD_W) / 2);               // board origin x
@@ -86,6 +90,21 @@
         // 'celebrate' (full board clear). Reverts to idle when its timer runs out.
         let moleExpression = 'idle';
         let moleExpressionUntil = 0;
+        let hoverGroup = [];
+        let tapPulse = null;
+        let floaters = [];
+        const loadSprite = (src) => {
+          const image = new Image();
+          image.decoding = 'async';
+          image.src = src;
+          image.addEventListener('load', () => draw(), { once: true });
+          return image;
+        };
+        const art = {
+          atlas: loadSprite('./assets/grubdrop-collectibles-v2.png'),
+          mascot: loadSprite('./assets/grubdrop-mascot-v2.png'),
+        };
+        const artReady = (image) => image.complete && image.naturalWidth > 0;
         function setMoleExpression(expr, durMs = 900) {
           moleExpression = expr;
           moleExpressionUntil = performance.now() + durMs;
@@ -160,6 +179,9 @@
           };
           anim = null;
           inputLocked = false;
+          hoverGroup = [];
+          tapPulse = null;
+          floaters = [];
           moleExpression = 'idle';
           moleExpressionUntil = 0;
           meta.plays = Number(meta.plays || 0) + 1;
@@ -242,6 +264,7 @@
             // dead tap: drop the combo, low blip
             state.combo = 0;
             state.comboTimer = 0;
+            tapPulse = { x: px, y: py, t: 0, dur: 260, bad: true };
             if (Sound) Sound.blip(180, 0.06, 'sawtooth', 0.03);
             renderHud();
             return;
@@ -254,6 +277,10 @@
           state.bestCombo = Math.max(state.bestCombo, state.combo);
           state.comboTimer = COMBO_WINDOW_MS;
           state.moves += 1;
+          const earned = Math.round(base * comboMult);
+          const center = group.reduce((p, cell) => ({ x: p.x + OX + cell[1] * CELL + CELL / 2, y: p.y + OY + cell[0] * CELL + CELL / 2 }), { x: 0, y: 0 });
+          floaters.push({ x: center.x / group.length, y: center.y / group.length, text: `+${earned}`, life: 760, maxLife: 760, rare: (COLLECTIBLES[popType] || COLLECTIBLES[0]).tier !== 'common' });
+          hoverGroup = [];
           for (const [gr, gc] of group) {
             const cx = OX + gc * CELL + CELL / 2;
             const cy = OY + gr * CELL + CELL / 2;
@@ -546,6 +573,23 @@
         function drawCollectible(cx, cy, size, type, scale, alpha) {
           const s = size * 0.82 * scale;
           const key = (COLLECTIBLES[type] || COLLECTIBLES[0]).key;
+          if (artReady(art.atlas)) {
+            const sw = art.atlas.naturalWidth / 3;
+            const sh = art.atlas.naturalHeight / 2;
+            const sx = (type % 3) * sw;
+            const sy = Math.floor(type / 3) * sh;
+            const d = s * 1.04;
+            ctx.save();
+            ctx.globalAlpha = alpha;
+            ctx.shadowColor = type >= 3 ? 'rgba(93,208,255,.52)' : 'rgba(0,0,0,.34)';
+            ctx.shadowBlur = type >= 3 ? s * 0.18 : s * 0.1;
+            ctx.beginPath();
+            ctx.arc(cx, cy, d * 0.47, 0, Math.PI * 2);
+            ctx.clip();
+            ctx.drawImage(art.atlas, sx, sy, sw, sh, cx - d / 2, cy - d / 2, d, d);
+            ctx.restore();
+            return;
+          }
           if (key === 'worm') drawEarthworm(cx, cy, s, alpha);
           else if (key === 'grub') drawFatGrub(cx, cy, s, alpha, false);
           else if (key === 'mushroom') drawMushroom(cx, cy, s, alpha);
@@ -639,11 +683,18 @@
 
         // ── mole mascot (top-left corner, reacts to combos/clears) ──────────
         function drawMoleMascot() {
-          const cx = OX + 4, cy = OY - 34, r = 26;
+          const cx = OX + 68, cy = OY - 76, r = 58;
           ctx.save();
           ctx.translate(cx, cy);
           const bounce = moleExpression === 'celebrate' ? Math.sin(performance.now() / 90) * 3 : 0;
           ctx.translate(0, bounce);
+          if (artReady(art.mascot)) {
+            const scale = moleExpression === 'excited' || moleExpression === 'celebrate' ? 1.07 : 1;
+            ctx.scale(scale, scale);
+            ctx.drawImage(art.mascot, -r * 1.12, -r * 1.12, r * 2.24, r * 2.24);
+            ctx.restore();
+            return;
+          }
           // ears
           ctx.fillStyle = '#6b4a30';
           ctx.beginPath(); ctx.arc(-r * 0.62, -r * 0.55, r * 0.28, 0, Math.PI * 2); ctx.fill();
@@ -691,10 +742,25 @@
 
         function draw() {
           ctx.clearRect(0, 0, W, H);
+          const cave = ctx.createRadialGradient(W * 0.5, H * 0.28, 40, W * 0.5, H * 0.5, H * 0.72);
+          cave.addColorStop(0, '#553019');
+          cave.addColorStop(0.46, '#24130b');
+          cave.addColorStop(1, '#080503');
+          ctx.fillStyle = cave;
+          ctx.fillRect(0, 0, W, H);
           if (!boardTextureCanvas) boardTextureCanvas = buildBoardTexture();
           ctx.drawImage(boardTextureCanvas, OX - 8, OY - 8);
           drawMoleMascot();
           if (!state) return;
+          ctx.save();
+          ctx.textAlign = 'left';
+          ctx.fillStyle = '#fff1ca';
+          ctx.font = '900 31px system-ui';
+          ctx.fillText(state.combo > 1 ? `COMBO x${state.combo}` : 'GRUB DROP', OX + 145, OY - 82);
+          ctx.fillStyle = 'rgba(255,238,202,.72)';
+          ctx.font = '700 18px system-ui';
+          ctx.fillText(`${state.moves} pops  •  ${state.score} points`, OX + 147, OY - 50);
+          ctx.restore();
           const popping = anim && anim.kind === 'pop';
           const settling = anim && anim.kind === 'settle';
           const popK = popping ? (anim.t / anim.dur) : 0;       // 0..1
@@ -707,6 +773,18 @@
               const cy = OY + r * CELL + CELL / 2;
               let scale = 1, alpha = 1;
               if (settling) scale = 0.86 + 0.14 * easeOut(settleK);
+              const selected = hoverGroup.some(([hr, hc]) => hr === r && hc === c);
+              if (selected) {
+                const pulse = 1 + Math.sin(performance.now() / 90) * 0.025;
+                scale *= 1.08 * pulse;
+                ctx.save();
+                ctx.strokeStyle = 'rgba(255,226,112,.95)';
+                ctx.lineWidth = 4;
+                ctx.shadowColor = '#ffcc47';
+                ctx.shadowBlur = 16;
+                ctx.beginPath(); ctx.arc(cx, cy, CELL * 0.43, 0, Math.PI * 2); ctx.stroke();
+                ctx.restore();
+              }
               drawCollectible(cx, cy, CELL, t, scale, alpha);
             }
           }
@@ -720,6 +798,26 @@
             }
           }
           drawParticles();
+          if (tapPulse) {
+            const k = clamp(tapPulse.t / tapPulse.dur, 0, 1);
+            ctx.save();
+            ctx.globalAlpha = 1 - k;
+            ctx.strokeStyle = tapPulse.bad ? '#ff6f61' : '#ffe168';
+            ctx.lineWidth = 8 * (1 - k);
+            ctx.beginPath(); ctx.arc(tapPulse.x, tapPulse.y, 18 + k * 44, 0, Math.PI * 2); ctx.stroke();
+            ctx.restore();
+          }
+          for (const f of floaters) {
+            const k = clamp(f.life / f.maxLife, 0, 1);
+            ctx.save();
+            ctx.globalAlpha = k;
+            ctx.textAlign = 'center';
+            ctx.font = `900 ${f.rare ? 34 : 27}px system-ui`;
+            ctx.fillStyle = f.rare ? '#ffe26b' : '#fff7dd';
+            ctx.shadowColor = '#000'; ctx.shadowBlur = 8;
+            ctx.fillText(f.text, f.x, f.y - (1 - k) * 48);
+            ctx.restore();
+          }
         }
 
         function easeOut(t) { return 1 - Math.pow(1 - clamp(t, 0, 1), 2); }
@@ -761,6 +859,12 @@
             }
             state.particles = state.particles.filter((p) => p.life > 0);
           }
+          if (tapPulse) {
+            tapPulse.t += dt;
+            if (tapPulse.t >= tapPulse.dur) tapPulse = null;
+          }
+          for (const f of floaters) f.life -= dt;
+          floaters = floaters.filter((f) => f.life > 0);
           if (moleExpression !== 'idle' && performance.now() > moleExpressionUntil) moleExpression = 'idle';
           if (anim) {
             anim.t += dt;
@@ -792,16 +896,56 @@
         // ── input ────────────────────────────────────────────────────────────
         function pointerToCanvas(ev) {
           const rect = canvas.getBoundingClientRect();
-          const sx = canvas.width / rect.width;
-          const sy = canvas.height / rect.height;
-          return { x: (ev.clientX - rect.left) * sx, y: (ev.clientY - rect.top) * sy };
+          const style = getComputedStyle(canvas);
+          const borderLeft = parseFloat(style.borderLeftWidth) || 0;
+          const borderRight = parseFloat(style.borderRightWidth) || 0;
+          const borderTop = parseFloat(style.borderTopWidth) || 0;
+          const borderBottom = parseFloat(style.borderBottomWidth) || 0;
+          const boxW = Math.max(1, rect.width - borderLeft - borderRight);
+          const boxH = Math.max(1, rect.height - borderTop - borderBottom);
+          const sourceAspect = canvas.width / canvas.height;
+          const boxAspect = boxW / boxH;
+          let drawW = boxW;
+          let drawH = boxH;
+          let drawLeft = rect.left + borderLeft;
+          let drawTop = rect.top + borderTop;
+
+          // `object-fit: contain` may letterbox the intrinsic canvas when a
+          // viewport height cap changes the CSS box. Map against the pixels
+          // actually occupied by the game, not the whole element box.
+          if (boxAspect > sourceAspect) {
+            drawW = boxH * sourceAspect;
+            drawLeft += (boxW - drawW) / 2;
+          } else if (boxAspect < sourceAspect) {
+            drawH = boxW / sourceAspect;
+            drawTop += (boxH - drawH) / 2;
+          }
+
+          const nx = (ev.clientX - drawLeft) / drawW;
+          const ny = (ev.clientY - drawTop) / drawH;
+          return {
+            x: clamp(nx * canvas.width, 0, canvas.width - 0.001),
+            y: clamp(ny * canvas.height, 0, canvas.height - 0.001),
+            inside: nx >= 0 && nx <= 1 && ny >= 0 && ny <= 1,
+          };
         }
         canvas.addEventListener('pointerdown', (ev) => {
           ev.preventDefault();
           if (views.grubdrop.classList.contains('hidden')) return;
           const p = pointerToCanvas(ev);
+          if (!p.inside) return;
           tapAt(p.x, p.y);
         }, { passive: false });
+        canvas.addEventListener('pointermove', (ev) => {
+          if (!state || state.over || inputLocked || anim) return;
+          const p = pointerToCanvas(ev);
+          if (!p.inside) { hoverGroup = []; return; }
+          const c = Math.floor((p.x - OX) / CELL);
+          const r = Math.floor((p.y - OY) / CELL);
+          hoverGroup = inBounds(r, c) && state.grid[r][c] >= 0 ? groupAt(r, c) : [];
+          if (hoverGroup.length < 2) hoverGroup = [];
+        });
+        canvas.addEventListener('pointerleave', () => { hoverGroup = []; });
 
         // In-view buttons (each game wires its own, like burrow-blaster).
         const wireBtn = (id, fn) => { const b = $(id); if (b) b.onclick = fn; };

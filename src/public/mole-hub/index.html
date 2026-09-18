@@ -12,7 +12,7 @@
   <link rel="canonical" href="https://winlew.co/mole-hub/" />
   <meta property="og:image" content="https://winlew.co/images/mole-dirt-hero.png" />
   <link rel="icon" type="image/x-icon" href="https://winlew.co/images/favicon.ico" />
-  <link rel="stylesheet" href="./css/styles.css?v=v50-mobile-reward-panel" />
+  <link rel="stylesheet" href="./css/styles.css?v=v53-mole-spades-table" />
   <link rel="stylesheet" href="/assets/nav.css" />
 </head>
 <body>
@@ -384,11 +384,64 @@
         </div>
       </section>
 
+      <section id="tunneltapView" class="view hidden">
+        <div class="game-shell mobile-game-shell">
+          <aside class="sidebar card mobile-side">
+            <div class="panelTitle"><div>Tunnel Tap</div><div class="muted" style="font-size:13px;">Mobile / Tap Survival</div></div>
+            <p class="muted">Dodge cave traps, scoop up glowing W coins, and survive each 30-second sprint to reach the next safe burrow.</p>
+            <div class="stats-grid">
+              <div class="stat"><div class="stat-label">Score</div><div class="stat-value" id="tunnelTapScore">0</div></div>
+              <div class="stat"><div class="stat-label">Best</div><div class="stat-value" id="tunnelTapBest">0</div></div>
+              <div class="stat"><div class="stat-label">Time</div><div class="stat-value" id="tunnelTapTime">30s</div></div>
+              <div class="stat"><div class="stat-label">Hearts</div><div class="stat-value" id="tunnelTapHearts">● ● ●</div></div>
+            </div>
+            <div class="stack compact">
+              <button id="tunnelTapStartBtn" class="btn primary">Start / Resume</button>
+              <button id="tunnelTapResetBtn" class="btn ghost">New Run</button>
+            </div>
+            <div class="howto">
+              <h4>How it works</h4>
+              <p>Tap the left or right half of the tunnel to move one lane. Warning shadows reveal where hazards will land.</p>
+              <p><strong>Goal:</strong> survive 30 seconds, collect W coins, and reach the safe burrow. Each new tunnel gets faster.</p>
+            </div>
+          </aside>
+          <section class="play-area mobile-play-area">
+            <div class="floating-panel card slim gameHeader">
+              <div>
+                <div class="eyebrow">Three-lane survival</div>
+                <h3 id="tunnelTapBanner">Race to the safe burrow</h3>
+                <p id="tunnelTapSub">Tap left or right to change lanes. Read the warning shadows.</p>
+              </div>
+              <div class="headerActions">
+                <button id="tunnelTapStartTop" class="btn primary">Start / Resume</button>
+                <button id="tunnelTapPauseTop" class="btn ghost">Pause</button>
+                <button id="tunnelTapResetTop" class="btn ghost">New Run</button>
+                <button id="tunnelTapHomeTop" class="btn ghost">Back to Hub</button>
+                <div class="turn-pill" id="tunnelTapMode">Ready</div>
+              </div>
+            </div>
+            <canvas id="tunnelTapCanvas" width="900" height="1280"></canvas>
+            <div class="touch-callout">Tap the left half to dodge left and the right half to dodge right. Desktop: arrow keys or A / D.</div>
+            <div class="hud-strip card slim">
+              <div id="tunnelTapHint">Tap either side to dodge. Collect glowing W coins when the lane is safe.</div>
+              <div id="tunnelTapProgress">Tunnel 1 ready</div>
+              <div id="tunnelTapCoins">Coins: 0</div>
+            </div>
+          </section>
+          <aside class="rightbar card mobile-side">
+            <h3>Best Runs</h3>
+            <ol id="tunnelTapBoard" class="leaderboard"></ol>
+            <h3>Survival Notes</h3>
+            <p class="muted">Red landing shadows warn of danger. A safe burrow restores one heart before the next tunnel.</p>
+          </aside>
+        </div>
+      </section>
+
       <section id="grubdropView" class="view hidden">
         <div class="game-shell mobile-game-shell">
           <aside class="sidebar card mobile-side">
             <div class="panelTitle"><div>Grub Drop</div><div class="muted" style="font-size:13px;">Mobile / Puzzle Tap</div></div>
-            <p class="muted">Tap clumps of matching grubs to pop them, drop the rest, and chain combos for a bigger reward box.</p>
+            <p class="muted">Match cave collectibles, collapse the board, uncover rare treasures, and chain quick clears for a bigger reward box.</p>
             <div id="grubStats" class="stats-grid">
               <div class="stat"><div class="stat-label">Score</div><div class="stat-value" id="grubScore">0</div></div>
               <div class="stat"><div class="stat-label">Best</div><div class="stat-value" id="grubBest">0</div></div>
@@ -401,7 +454,7 @@
             </div>
             <div class="howto">
               <h4>How it works</h4>
-              <p>Tap any group of 2 or more touching same-colored grubs to clear them. Grubs above fall to fill the gaps and empty columns slide together. Bigger clumps score exponentially, and popping quickly chains a combo multiplier.</p>
+              <p>Tap any group of 2 or more matching cave collectibles. Pieces above drop and empty columns slide together. Larger groups score exponentially; quick clears raise the combo multiplier. Crystals, coins, and golden grubs always enter as playable pairs.</p>
               <p><strong>Goal:</strong> keep clearing until no group of 2+ is left. Clear the whole board for a bonus, then pick your reward box.</p>
             </div>
           </aside>
@@ -409,8 +462,8 @@
             <div class="floating-panel card slim gameHeader">
               <div>
                 <div class="eyebrow">Tap puzzle</div>
-                <h3 id="grubBanner">Pop the grub clumps</h3>
-                <p id="grubSub">Tap 2+ matching grubs — bigger clumps and fast combos pay more.</p>
+                <h3 id="grubBanner">Build a cave-clearing combo</h3>
+                <p id="grubSub">Match 2+ collectibles. Hunt rare pairs and clear quickly to keep the multiplier alive.</p>
               </div>
               <div class="headerActions">
                 <button id="grubStartTop" class="btn primary">Start / Resume</button>
@@ -420,9 +473,9 @@
               </div>
             </div>
             <canvas id="grubDropCanvas" width="900" height="1280"></canvas>
-            <div class="touch-callout">Tap a clump of 2+ matching grubs to pop them. Works with touch or mouse.</div>
+            <div class="touch-callout">Tap 2+ matching collectibles. Hover on desktop to preview the whole group before popping it.</div>
             <div class="hud-strip card slim">
-              <div id="grubHint">Tap a clump of 2+ matching grubs to pop them. Chain fast for combo bonuses!</div>
+              <div id="grubHint">Match 2+ collectibles. Larger groups and quick follow-up clears score much more.</div>
             </div>
           </section>
         </div>
@@ -489,6 +542,44 @@
         </div>
       </section>
 
+      <section id="molespadesView" class="view hidden">
+        <div class="game-shell mole-spades-shell">
+          <aside class="sidebar card">
+            <div class="panelTitle"><div>Mole Spades</div><div class="muted" style="font-size:13px;">Web / Strategy Cards</div></div>
+            <p class="muted">A production overhaul of GeoHackers CryptoSpades: bid contracts, follow faction, break Deep Spades, and outplay three mole rivals.</p>
+            <div id="moleSpadesStats" class="stats-grid"></div>
+            <div class="stack compact">
+              <button id="moleSpadesStartBtn" class="btn primary">Take Your Seat</button>
+              <button id="moleSpadesResetBtn" class="btn ghost">Leave Match</button>
+            </div>
+            <div class="howto">
+              <h4>How it works</h4>
+              <p>Bid 0–7 tricks and choose 1×–3× risk. You must follow the led faction when possible. Deep Spades are trump and cannot lead until broken unless your hand contains only trump.</p>
+              <p><strong>Scoring:</strong> every trick scores 1. Exact contracts add 3× risk; missing by one is safe; missing by two or more loses the risk. Three consecutive tricks and dominant rounds earn Tunnel Drops.</p>
+              <p><strong>Reward:</strong> complete the match to reveal a WinLEW reward box. XL1 support is planned for a future payout adapter and is not active.</p>
+            </div>
+          </aside>
+          <section class="play-area mole-spades-play">
+            <div class="floating-panel card slim gameHeader">
+              <div><div class="eyebrow">Proof-of-Trick</div><h3>The Deep Table</h3><p>First to 25 with the strongest contract game wins.</p></div>
+              <div class="headerActions">
+                <button id="moleSpadesStartTop" class="btn primary">Start / Resume</button>
+                <button id="moleSpadesResetTop" class="btn ghost">Leave Match</button>
+                <button id="moleSpadesHomeTop" class="btn ghost">Back to Hub</button>
+                <div class="turn-pill" id="moleSpadesStatus">Ready</div>
+              </div>
+            </div>
+            <div id="moleSpadesBoard" class="mole-spades-board" aria-live="polite"></div>
+          </section>
+          <aside class="rightbar card">
+            <h3>Table Log</h3><div id="moleSpadesLog" class="log"></div>
+            <h3>Currency Rail</h3>
+            <div class="ms-currency active"><span>WINLEW</span><strong>LIVE</strong><small>Current reward currency</small></div>
+            <div class="ms-currency planned"><span>XL1</span><strong>PLANNED</strong><small>Future adapter; no payout yet</small></div>
+          </aside>
+        </div>
+      </section>
+
       <div id="rewardOverlay" class="rewardOverlay hidden" aria-hidden="true">
         <div class="rewardModal card">
           <div class="panelTitle">
@@ -528,13 +619,15 @@
 
   <script defer src="/assets/wallet-auth.js"></script>
   <script type="module" src="./js/discord-activity.js?v=2026-07-20-activity-auth"></script>
-  <script defer src="./js/games/diglew.js?v=v51-instant-reward"></script>
+  <script defer src="./js/games/diglew.js?v=v53-animated-runner"></script>
   <script defer src="./js/games/pac-mole.js?v=v51-instant-reward"></script>
   <script defer src="./js/games/root-glide.js?v=v51-instant-reward"></script>
   <script defer src="./js/games/burrow-blaster.js?v=v51-instant-reward"></script>
-  <script defer src="./js/games/grub-drop.js?v=v51-instant-reward"></script>
+  <script defer src="./js/games/grub-drop.js?v=v52-arcade-art"></script>
   <script defer src="./js/games/mole-ice.js?v=v1-hub-launch"></script>
-  <script defer src="./js/app.js?v=v51-wallet-reward-sync"></script>
+  <script defer src="./js/games/tunnel-tap.js?v=v2-directional-avatar"></script>
+  <script defer src="./js/games/mole-spades.js?v=v1-production-table"></script>
+  <script defer src="./js/app.js?v=v53-mole-spades-live"></script>
   <script defer src="/assets/nav.js"></script>
 </body>
 </html>

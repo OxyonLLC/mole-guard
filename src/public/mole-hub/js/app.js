@@ -147,18 +147,18 @@ const catalogGames = [
   {
     id: 'tunneltap',
     title: 'Tunnel Tap',
-    launch: '',
+    launch: 'tunneltap',
     platform: 'mobile',
     subtitle: 'Mobile / Tap Survival',
     description: 'Tap to dodge spikes and falling rocks. Survive as long as you can while racing toward the next safe burrow pocket.',
-    stats: [['Difficulty', '1/5'], ['Time', '30 sec'], ['Payout', 'Planned']],
-    tags: ['mobile', 'planned'],
-    status: 'planned',
+    stats: [['Difficulty', '2/5'], ['Time', '30 sec'], ['Payout', '5–450 LEW']],
+    tags: ['mobile', 'new', 'live'],
+    status: 'live',
     featuredOrder: 5,
     thumb: './assets/tunneltap-card-600.jpg',
-    badge: 'SOON',
-    pill: 'Prototype',
-    shareText: 'Tunnel Tap is a planned WinLEW mobile survival lane concept.',
+    badge: 'NEW',
+    pill: 'Tap survival',
+    shareText: 'Tunnel Tap is the WinLEW three-lane survival sprint — dodge cave hazards, collect W coins, and reach the next safe burrow.',
     primary: false,
   },
   {
@@ -167,7 +167,7 @@ const catalogGames = [
     launch: 'grubdrop',
     platform: 'mobile',
     subtitle: 'Mobile / Puzzle Tap',
-    description: 'Tap groups to drop grubs, clear the board, and chain bigger combos for quick-score sessions built for thumb play.',
+    description: 'Match richly illustrated cave collectibles, hunt guaranteed rare pairs, collapse the board, and chain quick clears for escalating combo scores.',
     stats: [['Difficulty', '2/5'], ['Round', 'Quick'], ['Payout', '2–160 LEW']],
     tags: ['mobile', 'new', 'live'],
     status: 'live',
@@ -179,8 +179,25 @@ const catalogGames = [
     thumb: './assets/grubdrop-card-600.jpg',
     badge: 'NEW',
     pill: 'Puzzle lane',
-    shareText: 'Grub Drop is the WinLEW mole-themed tap puzzle — pop grub clumps, chain combos, and bank a reward box.',
+    shareText: 'Grub Drop is the WinLEW cave-collecting tap puzzle — match illustrated treasures, chain combos, and bank a reward box.',
     primary: false,
+  },
+  {
+    id: 'molespades',
+    title: 'Mole Spades',
+    launch: 'molespades',
+    platform: 'web',
+    subtitle: 'Web / Strategy Cards',
+    description: 'Bid contracts, follow faction, break Deep Spades, and outplay three mole rivals in a polished trick-taking campaign.',
+    stats: [['Difficulty', '3/5'], ['Match', 'Strategic'], ['Payout', 'WinLEW']],
+    tags: ['web', 'new', 'popular', 'live'],
+    status: 'live',
+    featuredOrder: 2,
+    thumb: './assets/mole-spades-card-v1.png',
+    badge: 'NEW',
+    pill: 'Proof-of-Trick',
+    shareText: 'Mole Spades brings contract-driven trick taking, distinct mole rivals, and WinLEW match rewards to the Mole Hub.',
+    primary: true,
   },
 ];
 
@@ -401,6 +418,9 @@ const Storage = {
   grubState: 'winlew.grub.state',
   moleiceBoard: 'winlew.moleice.board',
   moleiceState: 'winlew.moleice.state',
+  tunnelTapBoard: 'winlew.tunneltap.board',
+  tunnelTapState: 'winlew.tunneltap.state',
+  moleSpadesState: 'winlew.molespades.state',
   wallet: 'winlew.wallet'
 };
 
@@ -411,7 +431,9 @@ const views = {
   rootglide: document.getElementById('rootglideView'),
   blaster: document.getElementById('burrowblasterView'),
   grubdrop: document.getElementById('grubdropView'),
-  moleice: document.getElementById('moleiceView')
+  moleice: document.getElementById('moleiceView'),
+  tunneltap: document.getElementById('tunneltapView'),
+  molespades: document.getElementById('molespadesView')
 };
 const soundToggle = document.getElementById('soundToggle');
 const homeBtn = document.getElementById('homeBtn');
@@ -943,10 +965,12 @@ function buildRewardBoxes() {
 // without drifting into a much faster token faucet than the others.
 const GAME_REWARD_SCALES = Object.freeze({
   grubdrop: 0.08,
+  tunneltap: 0.25,
   pacmole: 0.20,
   burrowblaster: 0.35,
   rootglide: 0.60,
   diglew: 0.75,
+  molespades: 0.50,
 });
 
 function balanceGameReward(game, rawBaseReward) {
@@ -1013,6 +1037,12 @@ function updateRouteForView(key) {
   } else if (key === 'moleice') {
     url.searchParams.set('game', 'moleice');
     url.hash = 'moleice';
+  } else if (key === 'tunneltap') {
+    url.searchParams.set('game', 'tunneltap');
+    url.hash = 'tunneltap';
+  } else if (key === 'molespades') {
+    url.searchParams.set('game', 'molespades');
+    url.hash = 'molespades';
   } else {
     url.searchParams.delete('game');
     url.hash = '';
@@ -1029,6 +1059,8 @@ function routeToInitialView() {
   if (game === 'burrowblaster' || game === 'blaster') return 'blaster';
   if (game === 'grubdrop' || game === 'grub') return 'grubdrop';
   if (game === 'moleice' || game === 'mole-ice') return 'moleice';
+  if (game === 'tunneltap' || game === 'tunnel-tap') return 'tunneltap';
+  if (game === 'molespades' || game === 'mole-spades' || game === 'cryptospades') return 'molespades';
   return 'hub';
 }
 
@@ -1041,7 +1073,7 @@ function showView(key) {
 // After a game actually starts, bring its play area to the top of the screen so
 // players don't have to scroll down past the view header to see the canvas.
 function scrollGameIntoView(key) {
-  const viewIdMap = { diglew: 'diglewView', pac: 'pacmoleView', rootglide: 'rootglideView', blaster: 'burrowblasterView', grubdrop: 'grubdropView', moleice: 'moleiceView' };
+  const viewIdMap = { diglew: 'diglewView', pac: 'pacmoleView', rootglide: 'rootglideView', blaster: 'burrowblasterView', grubdrop: 'grubdropView', moleice: 'moleiceView', tunneltap: 'tunneltapView', molespades: 'molespadesView' };
   const view = document.getElementById(viewIdMap[key]);
   if (!view) return;
   const target = view.querySelector('.play-area') || view;
@@ -1086,6 +1118,16 @@ document.querySelectorAll('[data-launch]').forEach((btn) => btn.addEventListener
   if (game === 'moleice') {
     showView('moleice');
     showLaunchModal('moleice');
+    window.scrollTo({ top: 0, behavior: 'auto' });
+  }
+  if (game === 'tunneltap') {
+    showView('tunneltap');
+    showLaunchModal('tunneltap');
+    window.scrollTo({ top: 0, behavior: 'auto' });
+  }
+  if (game === 'molespades') {
+    showView('molespades');
+    showLaunchModal('molespades');
     window.scrollTo({ top: 0, behavior: 'auto' });
   }
 }));
@@ -1182,6 +1224,35 @@ const gameLaunchCopy = {
       '📱 On mobile, use the on-screen D-pad and PUSH button below the board',
       '🧪 Early prototype — payouts and new enemy types are still in the lab'
     ]
+  },
+  tunneltap: {
+    eyebrow: 'Mobile / Tap survival',
+    title: 'Tunnel Tap',
+    desc: 'A fast three-lane cave sprint. Tap either side to dodge falling boulders, wall spikes, and crystal beds while racing toward a safe burrow checkpoint.',
+    image: './assets/tunneltap-card-600.jpg',
+    tips: [
+      'Tap the left or right side of the game to move one lane in that direction',
+      'Red warning shadows show where the next hazard is going to land',
+      'Falling rocks, steel wall spikes, and crystal beds cost one heart',
+      'Collect glowing W coins for score and a stronger checkpoint payout',
+      'Survive 30 seconds to reach the safe burrow and open a reward box',
+      'Each new tunnel is faster; reaching safety restores one heart'
+    ]
+  },
+  molespades: {
+    eyebrow: 'Web / Strategy cards',
+    title: 'Mole Spades',
+    desc: 'A production overhaul of GeoHackers CryptoSpades. Set contracts, obey follow-faction rules, use Deep Spades as trump, and race three distinct mole rivals to 25.',
+    image: './assets/mole-spades-card-v1.png',
+    tips: [
+      'Bid 0–7 tricks and select 1×–3× risk before each round',
+      'You must follow the led faction whenever your hand can do so',
+      'Deep Spades are trump and cannot lead until broken unless you hold only trump',
+      'Exact contracts earn 3× risk; missing by one is safe; larger misses lose risk',
+      'Three consecutive tricks and dominant rounds earn Tunnel Drop bonuses',
+      'Reach 25 with a unique lead to finish the match and reveal a WinLEW box',
+      'XL1 is represented only as a planned future payout rail'
+    ]
   }
 };
 
@@ -1194,6 +1265,8 @@ const launchChunkConfig = {
   blaster: { instance: 'blaster', factory: 'blaster', script: './js/games/burrow-blaster.js' },
   grubdrop: { instance: 'grubdrop', factory: 'grubdrop', script: './js/games/grub-drop.js' },
   moleice: { instance: 'moleice', factory: 'moleice', script: './js/games/mole-ice.js' },
+  tunneltap: { instance: 'tunneltap', factory: 'tunneltap', script: './js/games/tunnel-tap.js' },
+  molespades: { instance: 'molespades', factory: 'molespades', script: './js/games/mole-spades.js' },
 };
 function getLaunchModalParts() {
   return {
@@ -1234,6 +1307,8 @@ function getGameInstanceForLaunch(key) {
   if (key === 'blaster') return blaster;
   if (key === 'grubdrop') return grubdrop;
   if (key === 'moleice') return moleice;
+  if (key === 'tunneltap') return tunneltap;
+  if (key === 'molespades') return molespades;
   return null;
 }
 function setGameInstanceForLaunch(key, instance) {
@@ -1243,6 +1318,8 @@ function setGameInstanceForLaunch(key, instance) {
   if (key === 'blaster') blaster = instance;
   if (key === 'grubdrop') grubdrop = instance;
   if (key === 'moleice') moleice = instance;
+  if (key === 'tunneltap') tunneltap = instance;
+  if (key === 'molespades') molespades = instance;
 }
 function setLaunchStatus(message, { keepTips = true } = {}) {
   const ui = getLaunchModalParts();
@@ -1321,7 +1398,7 @@ async function startGameFromLaunchKey(key) {
   }
 
   const game = await ensureGameInstanceForLaunch(key);
-  const launchViewMap = { diglew: 'diglew', pac: 'pac', rootglide: 'rootglide', blaster: 'blaster', grubdrop: 'grubdrop', moleice: 'moleice' };
+  const launchViewMap = { diglew: 'diglew', pac: 'pac', rootglide: 'rootglide', blaster: 'blaster', grubdrop: 'grubdrop', moleice: 'moleice', tunneltap: 'tunneltap', molespades: 'molespades' };
   const targetView = launchViewMap[key];
   if (targetView && views?.[targetView]?.classList?.contains('hidden')) {
     showView(targetView);
@@ -1457,6 +1534,8 @@ function renderBoardList(el, items, type) {
       li.innerHTML = `<strong>${item.score}</strong> pts — R${item.round || 1}, W${item.wave}, ${item.kills} kills, ${item.shards} shards${item.payout ? ` • ${Number(item.payout).toFixed(2)} WinLEW` : ''}`;
     } else if (type === 'moleice') {
       li.innerHTML = `<strong>${item.score}</strong> pts — Round ${item.round || 1}, ${item.crushes || 0} crushes`;
+    } else if (type === 'tunneltap') {
+      li.innerHTML = `<strong>${item.score}</strong> pts — Tunnel ${item.round || 1}, ${item.coins || 0} W coins`;
     } else {
       li.innerHTML = `<strong>${item.score}</strong> pts — L${item.level}, ${item.worms} worms, ${item.beetles} beetles, ${item.dashes || 0} dashes${item.reward ? ` • ${item.reward} WinLEW` : ''}`;
     }
@@ -1592,6 +1671,8 @@ let glide = createGameInstance('rootglide', 'glide');
 let blaster = createGameInstance('burrowblaster', 'blaster');
 let grubdrop = createGameInstance('grubdrop', 'grubdrop');
 let moleice = createGameInstance('moleice');
+let tunneltap = createGameInstance('tunneltap');
+let molespades = createGameInstance('molespades');
 
 
 renderHubBoards();
@@ -1608,3 +1689,5 @@ if (initialView === 'pac') { showLaunchModal('pac'); }
 if (initialView === 'rootglide') { showLaunchModal('rootglide'); }
 if (initialView === 'blaster') { showLaunchModal('blaster'); }
 if (initialView === 'moleice') { showLaunchModal('moleice'); }
+if (initialView === 'tunneltap') { showLaunchModal('tunneltap'); }
+if (initialView === 'molespades') { showLaunchModal('molespades'); }

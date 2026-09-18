@@ -76,10 +76,12 @@ function nearestAllowed(allowed, value) {
 
 export const GAME_REWARD_SCALES = Object.freeze({
   grubdrop: 0.08,
+  tunneltap: 0.25,
   pacmole: 0.20,
   burrowblaster: 0.35,
   rootglide: 0.60,
   diglew: 0.75,
+  molespades: 0.50,
 });
 
 export function getRewardRulesConfig(env = process.env) {
