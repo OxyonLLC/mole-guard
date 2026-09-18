@@ -188,7 +188,7 @@ const catalogGames = [
     launch: 'molespades',
     platform: 'web',
     subtitle: 'Web / Strategy Cards',
-    description: 'Bid contracts, follow faction, break Deep Spades, and outplay three mole rivals in a polished trick-taking campaign.',
+    description: 'Study your hand, bid a contract, and partner with Dirt Digger in a polished team trick-taking match.',
     stats: [['Difficulty', '3/5'], ['Match', 'Strategic'], ['Payout', 'WinLEW']],
     tags: ['web', 'new', 'popular', 'live'],
     status: 'live',
@@ -196,7 +196,7 @@ const catalogGames = [
     thumb: './assets/mole-spades-card-v1.png',
     badge: 'NEW',
     pill: 'Proof-of-Trick',
-    shareText: 'Mole Spades brings contract-driven trick taking, distinct mole rivals, and WinLEW match rewards to the Mole Hub.',
+    shareText: 'Mole Spades brings team trick-taking, the WinLEW Wild, distinct mole rivals, and WinLEW match rewards to the Mole Hub.',
     primary: true,
   },
 ];
@@ -421,6 +421,7 @@ const Storage = {
   tunnelTapBoard: 'winlew.tunneltap.board',
   tunnelTapState: 'winlew.tunneltap.state',
   moleSpadesState: 'winlew.molespades.state',
+  moleSpadesSession: 'winlew.molespades.session.v2',
   wallet: 'winlew.wallet'
 };
 
@@ -1242,15 +1243,16 @@ const gameLaunchCopy = {
   molespades: {
     eyebrow: 'Web / Strategy cards',
     title: 'Mole Spades',
-    desc: 'A production overhaul of GeoHackers CryptoSpades. Set contracts, obey follow-faction rules, use Deep Spades as trump, and race three distinct mole rivals to 25.',
+    desc: 'Study all 13 cards, set a contract, and team with Dirt Digger against Molegan and Lady Burrow. Deep Spades are trump and the WinLEW Wild is their highest card.',
     image: './assets/mole-spades-card-v1.png',
     tips: [
-      'Bid 0–7 tricks and select 1×–3× risk before each round',
+      'Study your full hand, then bid 0–7 tricks and select 1×–3× risk',
+      'Dirt Digger sits across from you as your partner; team scores are combined',
       'You must follow the led faction whenever your hand can do so',
-      'Deep Spades are trump and cannot lead until broken unless you hold only trump',
+      'Deep Spades are trump; the WinLEW Wild is highest, and trump cannot lead until broken unless it is all you hold',
       'Exact contracts earn 3× risk; missing by one is safe; larger misses lose risk',
       'Three consecutive tricks and dominant rounds earn Tunnel Drop bonuses',
-      'Reach 25 with a unique lead to finish the match and reveal a WinLEW box',
+      'Reach 25 with a unique team lead to finish the match and reveal a WinLEW box',
       'XL1 is represented only as a planned future payout rail'
     ]
   }
