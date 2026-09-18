@@ -29,7 +29,10 @@ export async function getMongoClient() {
   if (!clientPromise) {
     const client = new MongoClient(uri, {
       maxPoolSize: 10,
-      serverSelectionTimeoutMS: 10000,
+      // Overridable for tests that deliberately point at an unreachable URI
+      // to exercise failure handling hermetically — production keeps the
+      // 10s default unless someone sets this on purpose.
+      serverSelectionTimeoutMS: Number(process.env.MONGO_SERVER_SELECTION_TIMEOUT_MS) || 10000,
     });
 
     clientPromise = client.connect().catch((error) => {

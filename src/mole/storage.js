@@ -91,6 +91,12 @@ const MANAGED_JSON = {
     collection: () => String(process.env.MOLE_ACCOUNT_MERGES_COLLECTION || 'mole_account_merges').trim(),
     fallback: () => ({}),
   },
+  // Append-only administrative/accounting evidence for completed and blocked
+  // identity merges. Kept private; no public route exposes this mapping.
+  'account_merge_audit.json': {
+    collection: () => String(process.env.MOLE_ACCOUNT_MERGE_AUDIT_COLLECTION || 'mole_account_merge_audit').trim(),
+    fallback: () => ({}),
+  },
   'wallet_challenges.json': {
     collection: () => String(process.env.MOLE_WALLET_CHALLENGES_COLLECTION || 'mole_wallet_challenges').trim(),
     fallback: () => ({}),
@@ -141,6 +147,34 @@ const MANAGED_JSON = {
 const caches = new Map();
 const persistChains = new Map();
 let bootPromise = null;
+
+// Stores that decide WHO OWNS an identity or a balance. A silent Mongo-write
+// failure here is the same "points differ depending on how you access the
+// platform" bug the reward ledger already fails loudly for (see
+// rewardHistory.js's authoritativeDb()) — just one layer down, in the maps
+// that resolve identities before a single reward row is ever read.
+//
+// Deliberately NOT every managed file: sessions/oauth tokens/handoffs/hodl/
+// merch/governance stores don't decide ownership, and making every write here
+// throw on a Mongo hiccup would turn a transient network blip into an outage
+// across unrelated features — a worse regression than the bug this fixes.
+const CRITICAL_STORES = new Set([
+  'account_merges.json',
+  'account_merge_audit.json',
+  'linked_wallets.json',
+  'synced_identities.json',
+]);
+
+// name -> { since, lastError, lastAttemptAt }. Present only while that
+// store's last known Mongo persist has not yet been confirmed. Cleared the
+// moment a persist for that name succeeds.
+const degradedStores = new Map();
+
+/** Read-only snapshot of which critical stores have an unconfirmed Mongo
+ *  write right now, for health checks and the reconciliation report. */
+export function getStorageSyncHealth() {
+  return Array.from(degradedStores, ([name, info]) => ({ name, ...info }));
+}
 
 function clone(value) {
   if (value === undefined) return undefined;
@@ -277,9 +311,26 @@ function queuePersist(name) {
         },
         { upsert: true },
       );
+      // Confirmed in Mongo: any earlier failure for this store no longer
+      // reflects reality.
+      degradedStores.delete(name);
     })
     .catch((error) => {
       console.warn(`[mongo-storage] persist failed for ${name}:`, error?.message || error);
+      if (CRITICAL_STORES.has(name)) {
+        // Loud and grep/alert-able on purpose: this store decides who owns an
+        // identity, and the local write it just made is now ahead of Mongo
+        // with nothing to say so out loud.
+        console.error(
+          `[mongo-storage][CRITICAL-PERSIST-FAILED] ${name}: local write is unconfirmed in Mongo`,
+          error?.message || error,
+        );
+        degradedStores.set(name, {
+          since: degradedStores.get(name)?.since ?? Date.now(),
+          lastError: String(error?.message || error),
+          lastAttemptAt: Date.now(),
+        });
+      }
     });
   persistChains.set(name, next);
 }
@@ -307,6 +358,18 @@ function queuePersist(name) {
 export async function refreshManagedFile(name) {
   const spec = getManagedSpec(name);
   if (!spec) return false;
+
+  // A critical store with an unconfirmed local write must not be clobbered by
+  // a Mongo read that is, by definition, older than what's on disk right now
+  // — that is exactly the silent-regression half of the 2026-08-02 bug this
+  // function otherwise fixes: the READ side already treats Mongo as
+  // authoritative, so a failed WRITE must be able to say "not yet, don't ask".
+  if (CRITICAL_STORES.has(name) && degradedStores.has(name)) {
+    console.warn(
+      `[mongo-storage] refresh skipped for ${name}: unconfirmed pending write, refusing a possibly-stale Mongo read`,
+    );
+    return false;
+  }
 
   const collection = await getManagedCollection(name);
   if (collection) {

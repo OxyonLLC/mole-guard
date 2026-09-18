@@ -46,10 +46,14 @@ export function buildPayoutPlan(rows = [], resolveWallet = () => null, opts = {}
   // can't silently drain the treasury in one run. 0/unset disables the check.
   // Rows are left unpaid (not lost) so a release is just a later re-run.
   const maxPayoutPerUser = Number(opts.maxPayoutPerUser) > 0 ? Number(opts.maxPayoutPerUser) : 0;
+  const resolveIdentity = typeof opts.resolveAccountId === "function"
+    ? opts.resolveAccountId
+    : (id) => id;
 
   const byUser = new Map();
   for (const row of rows) {
-    const id = String(row.discordUserId || "");
+    const originalId = String(row.discordUserId || "");
+    const id = String(resolveIdentity(originalId) || originalId);
     if (!id) continue;
     if (!byUser.has(id)) byUser.set(id, { discordUserId: id, amount: 0, rowKeys: [], claimCount: 0 });
     const u = byUser.get(id);

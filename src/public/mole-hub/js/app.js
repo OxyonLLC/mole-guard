@@ -663,7 +663,9 @@ async function reconcileGuest() {
   if (!auth.session) return;
   const guestId = localStorage.getItem(HubGuestKey);
   if (!guestId) return;
-  if (localStorage.getItem(HubReconciledKey) === guestId) return; // already merged
+  // Always ask the idempotent server reconciliation endpoint. The same durable
+  // guest can earn again after a logout; a local "already merged" marker must
+  // never strand those later events.
   try {
     const res = await hubApiFetch('/api/rewards/reconcile', {
       method: 'POST',

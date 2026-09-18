@@ -42,6 +42,7 @@
     "hodl:pay": "node src/scripts/hodl-pay.js",
     "hodl:epoch": "node src/scripts/hodl-epoch.js",
     "identity": "node src/scripts/identity.js",
+    "identity:reconcile-report": "node src/scripts/identity-reconciliation-report.js",
     "quiz:cadence": "node src/scripts/quiz-cadence.js",
     "test": "node --test test/**/*.test.cjs test/**/*.test.mjs src/faucet/test/**/*.test.mjs",
     "mobile:publish": "node src/scripts/publish-mobile-beta.mjs",

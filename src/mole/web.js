@@ -45,9 +45,9 @@ import { getIdentityHoldings, meetsThreshold } from "./identityHoldings.js";
 import { getSplBalance, computeLewcrewFlags, getOwnerTokenSnapshot, getTokenAccountSnapshot, getProgramAccountSnapshot, getMintSnapshot, resolveWalletSnsName } from "./solana.js";
 import { syncGuildRolesForUser, fetchGuildMemberFacts } from "./guildRoles.js";
 import { evaluateIdentityAge, explainIdentityRefusal, identityGateConfig, IDENTITY_REASONS } from "./identityAge.js";
-import { refreshManagedFile } from "./storage.js";
+import { refreshManagedFile, getStorageSyncHealth } from "./storage.js";
 import { syncIdentity, listSyncedIdentities, canBePaid, unsyncIdentity, accountForIdentity, discordUserIdForAccount, IDENTITY_PROVIDERS } from "./syncedIdentities.js";
-import { mergeAccounts, accountsForUser } from "./accountMerge.js";
+import { mergeAccountsWithRewardGuard, accountsForUser } from "./accountMerge.js";
 import { resolveAccountId } from "./userAccounts.js";
 import { isXOAuthConfigured, createPkcePair, buildXAuthorizeUrl, exchangeXCode, fetchXUser } from "./xOAuth.js";
 import { recordRewardClaim, listRewardClaims, getRewardSummary, getRecentClaimStats, reassignClaims, getGameLeaderboard, getGamePopularity } from "./rewardHistory.js";
@@ -2694,7 +2694,7 @@ export async function startWeb() {
         // lives, so a genuine collision keeps the recovery hint it had.
         if (error?.code === "identity_already_synced" && error.linkedTo) {
           try {
-            const merged = mergeAccounts({ a: syncTarget, b: error.linkedTo, reason: "discord-oauth" });
+            const merged = await mergeAccountsWithRewardGuard({ a: syncTarget, b: error.linkedTo, reason: "discord-oauth" });
             void logSiteEvent({
               type: "accounts_merged", icon: "🧩", source: SITE_LOG_SOURCES.WALLET,
               title: merged.changed ? "Accounts merged (Discord proved both)" : "Discord sync — already one account",
@@ -3349,7 +3349,7 @@ export async function startWeb() {
       if (hit && heldAccountId && canBePaid(heldAccountId)
           && resolveAccountId(hit.discordUserId) !== resolveAccountId(heldAccountId)) {
         try {
-          const merged = mergeAccounts({ a: heldAccountId, b: hit.discordUserId, reason: "wallet-signature" });
+          const merged = await mergeAccountsWithRewardGuard({ a: heldAccountId, b: hit.discordUserId, reason: "wallet-signature" });
           if (merged.changed) {
             mergedInto = merged;
             void logSiteEvent({
@@ -3367,6 +3367,12 @@ export async function startWeb() {
           }
         } catch (error) {
           console.warn("[wallet-login] account merge failed:", error?.message || error);
+          if (error?.code === "account_merge_review_required") {
+            return res.status(409).json({
+              error: "account_merge_review_required",
+              message: "Both verified identities already contain reward activity. Nothing was merged; this account needs reconciliation review.",
+            });
+          }
         }
       }
 
@@ -5136,7 +5142,7 @@ app.post("/api/profile/update", simpleRateLimit({ windowMs: 10_000, max: 30 }), 
       // why two of their wallets both claimed inside 24 hours.
       if (error?.code === "identity_already_synced" && error.linkedTo) {
         try {
-          const merged = mergeAccounts({ a: decoded.accountId, b: error.linkedTo, reason: "x-oauth" });
+          const merged = await mergeAccountsWithRewardGuard({ a: decoded.accountId, b: error.linkedTo, reason: "x-oauth" });
           void logSiteEvent({
             type: "accounts_merged", icon: "🧩", source: SITE_LOG_SOURCES.WALLET,
             title: merged.changed ? "Accounts merged (X proved both)" : "X sync — already one account",
@@ -5807,12 +5813,17 @@ app.post("/api/profile/update", simpleRateLimit({ windowMs: 10_000, max: 30 }), 
           }
         })
       );
+      // Store names and "how long" only — no error text. This route is
+      // public and unauthenticated; a Mongo error message is an internals
+      // leak this endpoint has no business carrying.
+      const storageSyncHealth = getStorageSyncHealth().map(({ name, since }) => ({ name, degradedSinceMs: Date.now() - since }));
       return res.json({
         ok: true,
         checkedAt: new Date().toISOString(),
         routes,
         reachableCount: routes.filter((r) => r.ok).length,
         totalCount: routes.length,
+        storageSyncHealth,
       });
     } catch (error) {
       return res.status(500).json({ ok: false, error: error?.message || "health_status_failed" });

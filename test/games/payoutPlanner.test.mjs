@@ -67,3 +67,19 @@ describe("buildPayoutPlan: per-user payout ceiling", () => {
     assert.equal(plan.held.length, 0);
   });
 });
+
+describe("buildPayoutPlan: canonical identities", () => {
+  test("combines unpaid rows from merged aliases into one payout", () => {
+    const canonical = (id) => id === "wallet:old" ? "discord:person" : id;
+    const plan = buildPayoutPlan(
+      [row("wallet:old", "old-1", 700), row("discord:person", "new-1", 900)],
+      (id) => id === "discord:person" ? "wallet-address" : null,
+      { minPayout: 100, isBlocked: allow, resolveAccountId: canonical },
+    );
+    assert.equal(plan.entries.length, 1);
+    assert.equal(plan.entries[0].discordUserId, "discord:person");
+    assert.equal(plan.entries[0].amount, 1600);
+    assert.equal(plan.entries[0].claimCount, 2);
+    assert.equal(plan.entries[0].rowKeys.length, 2);
+  });
+});

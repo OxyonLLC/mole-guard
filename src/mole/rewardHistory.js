@@ -1,7 +1,9 @@
 import fs from "fs";
 import path from "path";
-import { getMongoDb } from "../lib/mongo.js";
+import crypto from "node:crypto";
+import { getMongoDb, isMongoEnabled } from "../lib/mongo.js";
 import { getConfig } from "./config.js";
+import { listAccountIdsForUser, resolveAccountId } from "./userAccounts.js";
 
 // Bug fixed 2026-07-18: this used to be a hardcoded `path.resolve(__dirname,
 // "..", "data")` computed once at module load, ignoring the DATA_DIR env var
@@ -45,12 +47,35 @@ function collName() {
   return process.env.MOLE_GAME_REWARD_HISTORY_COLLECTION || "mole_game_reward_history";
 }
 
+async function authoritativeDb() {
+  try {
+    return await getMongoDb();
+  } catch (error) {
+    if (isMongoEnabled()) throw error;
+    return null;
+  }
+}
+
 function normalize(input = {}) {
+  const sourceIdentity = String(input.sourceIdentity || input.discordUserId || "");
+  const canonicalAccountId = resolveAccountId(sourceIdentity);
+  const app = String(input.app || "mole");
+  const game = String(input.game || "");
+  const roundKey = String(input.roundKey || "");
+  const idempotencyKey = String(input.idempotencyKey || `${app}:${game}:${roundKey}`);
   return {
-    discordUserId: String(input.discordUserId || ""),
-    app: String(input.app || "mole"),
-    game: String(input.game || ""),
-    roundKey: String(input.roundKey || ""),
+    // New events always land on the canonical USER, never whichever login
+    // door happened to mint the current session.
+    discordUserId: canonicalAccountId,
+    canonicalAccountId,
+    sourceIdentity,
+    eventId: String(input.eventId || crypto.createHash("sha256").update(`${sourceIdentity}:${idempotencyKey}`).digest("hex")),
+    eventType: String(input.eventType || "game_reward"),
+    idempotencyKey,
+    migrationStatus: String(input.migrationStatus || (sourceIdentity === canonicalAccountId ? "native" : "canonicalized")),
+    app,
+    game,
+    roundKey,
     roundLabel: String(input.roundLabel || ""),
     baseReward: Number(input.baseReward || 0),
     multiplier: Number(input.multiplier || 1),
@@ -70,23 +95,30 @@ export async function recordRewardClaim(input) {
   // Mongo path (only when enabled + reachable). Falls back to the JSON file when
   // Mongo is disabled (db === null) or a query fails — and logs real failures
   // instead of silently masking them.
-  const db = await getMongoDb().catch((e) => {
-    console.warn("[rewardHistory] mongo unavailable, using file:", e?.message || e);
-    return null;
-  });
+  const db = await authoritativeDb();
   if (db) {
     try {
       const coll = db.collection(collName());
-      const existing = await coll.findOne({
+      await coll.createIndex(
+        { discordUserId: 1, app: 1, game: 1, roundKey: 1 },
+        { unique: true, name: "reward_event_identity_unique" },
+      );
+      const key = {
         discordUserId: row.discordUserId,
         app: row.app,
         game: row.game,
         roundKey: row.roundKey,
-      });
-      if (existing) return { ok: true, duplicate: true, row: existing };
-      await coll.insertOne(row);
-      return { ok: true, row };
+      };
+      const result = await coll.updateOne(key, { $setOnInsert: row }, { upsert: true });
+      if (result.upsertedCount === 1) return { ok: true, row };
+      const existing = await coll.findOne(key);
+      return { ok: true, duplicate: true, row: existing };
     } catch (e) {
+      // A configured MongoDB is authoritative. Falling back to a process-local
+      // JSON file here creates a second invisible ledger and is exactly how
+      // balances become stranded. Local fallback is only for Mongo-disabled
+      // development/test environments.
+      if (isMongoEnabled()) throw e;
       console.warn("[rewardHistory] mongo write failed, using file:", e?.message || e);
     }
   }
@@ -111,20 +143,23 @@ export async function listRewardClaims(discordUserId, limit = 25) {
   // sqrt(100/300) ≈ 58 forever — the exact trap docs/proof-of-value.md
   // warned about when the cap was 50.
   const safeLimit = Math.max(1, Math.min(1000, Number(limit || 25)));
-  const db = await getMongoDb().catch(() => null);
+  const accountIds = listAccountIdsForUser(String(discordUserId || ""));
+  if (!accountIds.length) return [];
+  const db = await authoritativeDb();
   if (db) {
     try {
       const coll = db.collection(collName());
-      return await coll.find({ discordUserId: String(discordUserId) })
+      return await coll.find({ discordUserId: { $in: accountIds } })
         .sort({ claimedAt: -1 })
         .limit(safeLimit)
         .toArray();
     } catch (e) {
+      if (isMongoEnabled()) throw e;
       console.warn("[rewardHistory] mongo read failed, using file:", e?.message || e);
     }
   }
   return readFileDb()
-    .filter((r) => String(r.discordUserId) === String(discordUserId))
+    .filter((r) => accountIds.includes(String(r.discordUserId)))
     .sort((a, b) => String(b.claimedAt).localeCompare(String(a.claimedAt)))
     .slice(0, safeLimit);
 }
@@ -138,23 +173,25 @@ export async function listRewardClaims(discordUserId, limit = 25) {
 export async function getRecentClaimStats(discordUserId, now = Date.now()) {
   const dayAgo = new Date(now - 24 * 60 * 60 * 1000).toISOString();
   const hourAgo = new Date(now - 60 * 60 * 1000).toISOString();
-  const userId = String(discordUserId);
+  const accountIds = listAccountIdsForUser(String(discordUserId || ""));
+  if (!accountIds.length) return { dailyPayout: 0, hourlyClaims: 0 };
 
-  const db = await getMongoDb().catch(() => null);
+  const db = await authoritativeDb();
   if (db) {
     try {
       const coll = db.collection(collName());
       const rows = await coll
-        .find({ discordUserId: userId, claimedAt: { $gte: dayAgo } })
+        .find({ discordUserId: { $in: accountIds }, claimedAt: { $gte: dayAgo } })
         .project({ payout: 1, claimedAt: 1 })
         .toArray();
       return tallyStats(rows, hourAgo);
     } catch (e) {
+      if (isMongoEnabled()) throw e;
       console.warn("[rewardHistory] mongo stats read failed, using file:", e?.message || e);
     }
   }
   const rows = readFileDb().filter(
-    (r) => String(r.discordUserId) === userId && String(r.claimedAt) >= dayAgo,
+    (r) => accountIds.includes(String(r.discordUserId)) && String(r.claimedAt) >= dayAgo,
   );
   return tallyStats(rows, hourAgo);
 }
@@ -219,7 +256,7 @@ export async function getGameLeaderboard({ game, limit = 50 } = {}) {
   if (!gameKey) return [];
   const safeLimit = Math.max(1, Math.min(100, Number(limit) || 50));
 
-  const db = await getMongoDb().catch(() => null);
+  const db = await authoritativeDb();
   if (db) {
     try {
       const coll = db.collection(collName());
@@ -243,6 +280,7 @@ export async function getGameLeaderboard({ game, limit = 50 } = {}) {
         topScore: Number.isFinite(r.topScore) ? r.topScore : null,
       }));
     } catch (e) {
+      if (isMongoEnabled()) throw e;
       console.warn("[rewardHistory] mongo game-leaderboard read failed, using file:", e?.message || e);
     }
   }
@@ -271,7 +309,7 @@ export async function getGameLeaderboard({ game, limit = 50 } = {}) {
 // round/session (the only server-recorded signal that exists today), not
 // raw button clicks or launches, which nothing currently tracks.
 export async function getGamePopularity() {
-  const db = await getMongoDb().catch(() => null);
+  const db = await authoritativeDb();
   if (db) {
     try {
       const coll = db.collection(collName());
@@ -284,6 +322,7 @@ export async function getGamePopularity() {
         .filter((r) => r.game)
         .sort((a, b) => b.claims - a.claims);
     } catch (e) {
+      if (isMongoEnabled()) throw e;
       console.warn("[rewardHistory] mongo popularity read failed, using file:", e?.message || e);
     }
   }
@@ -322,7 +361,7 @@ function parseRowKey(key) {
 
 export async function listUnpaidClaims(limit = 5000) {
   const safeLimit = Math.max(1, Math.min(50000, Number(limit || 5000)));
-  const db = await getMongoDb().catch(() => null);
+  const db = await authoritativeDb();
   if (db) {
     try {
       const coll = db.collection(collName());
@@ -331,6 +370,7 @@ export async function listUnpaidClaims(limit = 5000) {
       // requeueing itself every night.
       return await coll.find({ paid: { $ne: true }, withheld: { $ne: true } }).limit(safeLimit).toArray();
     } catch (e) {
+      if (isMongoEnabled()) throw e;
       console.warn("[rewardHistory] mongo unpaid read failed, using file:", e?.message || e);
     }
   }
@@ -342,17 +382,18 @@ export async function listUnpaidClaims(limit = 5000) {
 // random tokens so guest/user collisions are effectively impossible.
 export async function reassignClaims(fromId, toId) {
   const from = String(fromId || "");
-  const to = String(toId || "");
+  const to = resolveAccountId(String(toId || ""));
   if (!from || !to || from === to) return { ok: true, moved: 0 };
   const set = { discordUserId: to, reassignedFrom: from, reassignedAt: new Date().toISOString() };
 
-  const db = await getMongoDb().catch(() => null);
+  const db = await authoritativeDb();
   if (db) {
     try {
       const coll = db.collection(collName());
       const res = await coll.updateMany({ discordUserId: from }, { $set: set });
       return { ok: true, moved: res.modifiedCount || 0 };
     } catch (e) {
+      if (isMongoEnabled()) throw e;
       console.warn("[rewardHistory] mongo reassign failed, using file:", e?.message || e);
     }
   }
@@ -401,7 +442,7 @@ export async function markClaimsWithheld(rowKeys = [], meta = {}) {
     withheldBatch: meta.batchId || null,
   };
 
-  const db = await getMongoDb().catch(() => null);
+  const db = await authoritativeDb();
   if (db) {
     try {
       const coll = db.collection(collName());
@@ -409,6 +450,7 @@ export async function markClaimsWithheld(rowKeys = [], meta = {}) {
       const res = await coll.updateMany({ $or: or, paid: { $ne: true } }, { $set: set });
       return { ok: true, updated: res.modifiedCount || 0 };
     } catch (e) {
+      if (isMongoEnabled()) throw e;
       console.warn("[rewardHistory] mongo markWithheld failed, using file:", e?.message || e);
     }
   }
@@ -432,13 +474,14 @@ export async function releaseWithheldClaims(discordUserId) {
   if (!id) return { ok: false, error: "discord_user_id_required", updated: 0 };
   const unset = { withheld: "", withheldAt: "", withheldReason: "", withheldBatch: "" };
 
-  const db = await getMongoDb().catch(() => null);
+  const db = await authoritativeDb();
   if (db) {
     try {
       const coll = db.collection(collName());
       const res = await coll.updateMany({ discordUserId: id, withheld: true }, { $unset: unset });
       return { ok: true, updated: res.modifiedCount || 0 };
     } catch (e) {
+      if (isMongoEnabled()) throw e;
       console.warn("[rewardHistory] mongo release failed, using file:", e?.message || e);
     }
   }
@@ -468,7 +511,7 @@ export async function markClaimsPaid(rowKeys = [], meta = {}) {
     paidBatch: meta.batchId || null,
   };
 
-  const db = await getMongoDb().catch(() => null);
+  const db = await authoritativeDb();
   if (db) {
     try {
       const coll = db.collection(collName());
@@ -476,6 +519,7 @@ export async function markClaimsPaid(rowKeys = [], meta = {}) {
       const res = await coll.updateMany({ $or: or, paid: { $ne: true } }, { $set: set });
       return { ok: true, updated: res.modifiedCount || 0 };
     } catch (e) {
+      if (isMongoEnabled()) throw e;
       console.warn("[rewardHistory] mongo markPaid failed, using file:", e?.message || e);
     }
   }

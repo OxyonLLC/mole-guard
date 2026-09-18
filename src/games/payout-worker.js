@@ -36,6 +36,7 @@ import { getLinkedWalletRecord } from "../mole/walletLink.js";
 import { refreshManagedFile } from "../mole/storage.js";
 import { initMoleStorage } from "../mole/storage.js";
 import { buildPayoutPlan, chunkBundles } from "./payoutPlanner.js";
+import { resolveAccountId } from "../mole/userAccounts.js";
 import { loadPayoutBlocklist, checkPayoutEligibility, describePayoutBlock, PAYOUT_BLOCK_REASONS } from "../services/payoutGate.js";
 import solanaConfirmPkg from "../shared/solanaConfirm.cjs";
 
@@ -276,6 +277,7 @@ export async function runPayoutBatch() {
     minPayout: config.minPayout,
     maxPayoutPerUser: config.maxPayoutPerUser,
     isBlocked: (who) => checkPayoutEligibility(who, blocklist),
+    resolveAccountId,
   });
 
   console.log(

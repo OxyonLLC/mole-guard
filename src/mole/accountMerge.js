@@ -32,6 +32,34 @@ import { linkAccounts, resolveAccountId, listAccountIdsForUser } from "./userAcc
 import { applyRecordMerge, getPayoutWallet, getLinkedWalletRecord, listVerifiedWallets } from "./walletLink.js";
 import { reassignSyncedIdentities, listSyncedIdentities } from "./syncedIdentities.js";
 import { getProfilePrefsByUser, saveProfilePrefs } from "./profilePrefs.js";
+import { getRewardSummary } from "./rewardHistory.js";
+import { readJson, writeJson, getStorageSyncHealth } from "./storage.js";
+import crypto from "node:crypto";
+
+const MERGE_AUDIT_FILE = "account_merge_audit.json";
+const MERGE_ALIAS_FILE = "account_merges.json";
+
+function auditMerge(entry) {
+  const rows = readJson(MERGE_AUDIT_FILE, {});
+  const eventId = crypto.randomUUID();
+  rows[eventId] = { eventId, at: new Date().toISOString(), ...entry };
+  writeJson(MERGE_AUDIT_FILE, rows);
+  return eventId;
+}
+
+/**
+ * Best-effort visibility only — never awaited, never blocks a merge or a
+ * conflict response. `writeJson` is fire-and-forget to Mongo by design
+ * (storage.js), so a merge call site cannot synchronously know whether its
+ * own write landed; this just surfaces what storage.js already knows about
+ * the two stores a merge touches, for logging/response metadata.
+ */
+function degradedPersistInfo() {
+  const degraded = getStorageSyncHealth().filter(
+    (entry) => entry.name === MERGE_AUDIT_FILE || entry.name === MERGE_ALIAS_FILE,
+  );
+  return degraded.length ? degraded : null;
+}
 
 /**
  * Join two accounts. Idempotent: merging accounts that are already one person
@@ -75,7 +103,7 @@ export function mergeAccounts({ a, b, reason = "proved-both" }) {
     console.warn("[account-merge] profile prefs merge failed:", error?.message || error);
   }
 
-  return {
+  const result = {
     userId,
     absorbed,
     changed: true,
@@ -84,6 +112,53 @@ export function mergeAccounts({ a, b, reason = "proved-both" }) {
     identities: listSyncedIdentities(userId).map((entry) => entry.provider),
     wallets: walletSummary(userId),
   };
+  result.auditEventId = auditMerge({
+    status: "merged", reason, userId, absorbed,
+    identitiesMoved, walletCount: result.wallets.verifiedCount,
+  });
+  const degraded = degradedPersistInfo();
+  if (degraded) {
+    result.degradedPersist = degraded;
+    console.error("[account-merge] merge recorded locally but not yet confirmed in Mongo:", degraded);
+  }
+  return result;
+}
+
+/**
+ * Merge only when doing so cannot silently combine two independently active
+ * reward accounts. Proof of both identities establishes ownership, but it does
+ * not establish that two existing ledgers contain no duplicates. Those cases
+ * are preserved for deterministic/admin reconciliation instead.
+ */
+export async function mergeAccountsWithRewardGuard({ a, b, reason = "proved-both" }) {
+  const left = resolveAccountId(String(a || "").trim());
+  const right = resolveAccountId(String(b || "").trim());
+  if (!left || !right) throw new Error("account_id_required");
+  if (left === right) return mergeAccounts({ a: left, b: right, reason });
+
+  const [leftRewards, rightRewards] = await Promise.all([
+    getRewardSummary(left),
+    getRewardSummary(right),
+  ]);
+  if (leftRewards.totalClaims > 0 && rightRewards.totalClaims > 0) {
+    const auditEventId = auditMerge({
+      status: "conflict", reason, left, right,
+      leftClaims: leftRewards.totalClaims,
+      rightClaims: rightRewards.totalClaims,
+      leftTotal: leftRewards.totalPayout,
+      rightTotal: rightRewards.totalPayout,
+    });
+    const error = new Error("account_merge_review_required");
+    error.code = "account_merge_review_required";
+    error.auditEventId = auditEventId;
+    const degraded = degradedPersistInfo();
+    if (degraded) {
+      error.degradedPersist = degraded;
+      console.error("[account-merge] conflict recorded locally but not yet confirmed in Mongo:", degraded);
+    }
+    throw error;
+  }
+  return mergeAccounts({ a: left, b: right, reason });
 }
 
 /** Wallets and the single payout address, after the merge. */
