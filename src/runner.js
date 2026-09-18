@@ -56,6 +56,20 @@ function spawnService(key) {
   const absEnvFile = svc.envFile ? path.resolve(projectRoot, svc.envFile) : null;
   const fileEnv = loadEnvFile(absEnvFile);
   const childEnv = { ...process.env, ...rootEnv, ...fileEnv };
+  // rootEnv/fileEnv come straight off disk, so on Docker they carry the
+  // values meant for local (non-Docker) dev and just clobbered whatever
+  // docker-compose.yml's environment: block set for this same key. Put
+  // those back. Keep this list in sync with dev-all.js's
+  // DOCKER_ENV_OVERRIDE_KEYS -- same problem, two places it happens.
+  if (process.env.RUNNING_IN_DOCKER === 'true') {
+    const dockerEnvOverrideKeys = [
+      'HOST', 'WEB_HOST', 'PUBLIC_HOST', 'WATCHDOG_HOST',
+      'GEOHACKERS_API_LOCAL_URL', 'GEOHACKERS_VERIFY_LOCAL_URL',
+    ];
+    for (const key of dockerEnvOverrideKeys) {
+      if (process.env[key] !== undefined) childEnv[key] = process.env[key];
+    }
+  }
 
   const child = spawn(process.execPath, [relEntry], {
     cwd,

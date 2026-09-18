@@ -5,14 +5,20 @@ services:
       dockerfile: Dockerfile
     image: moleguard-winlew:dev
     container_name: moleguard-winlew-dev
+    restart: unless-stopped
     working_dir: /app
-    command: yarn dev:all
+    command: npm run dev:all
     env_file:
       - .env
       - ./src/faucet/.env
       - ./src/quiz/.env
     environment:
       NODE_ENV: development
+      # dev-all.js reloads the mounted .env with override:true at startup,
+      # which would otherwise clobber these with .env's 127.0.0.1 values
+      # meant for local (non-Docker) dev. RUNNING_IN_DOCKER tells it to
+      # restore them after that reload instead.
+      RUNNING_IN_DOCKER: "true"
       # Docker must bind servers to all container interfaces so host port mapping works.
       HOST: 0.0.0.0
       WEB_HOST: 0.0.0.0
@@ -21,7 +27,7 @@ services:
       PORT: ${PORT:-8787}
       PUBLIC_PORT: ${PUBLIC_PORT:-8788}
       WATCHDOG_PORT: ${WATCHDOG_PORT:-8790}
-      # Keep ngrok on by default because yarn dev:all currently expects it.
+      # Keep ngrok on by default because dev:all currently expects it.
       # Run with NGROK_ENABLED=false docker compose up --build for local-only mode.
       NGROK_ENABLED: ${NGROK_ENABLED:-true}
       # GeoHackers is its own docker-compose project on this same PC, publishing
@@ -55,6 +61,13 @@ services:
       - "host.docker.internal:host-gateway"
     stdin_open: true
     tty: true
+    networks:
+      default: {}
+      geo-mole-net: {}
 
 volumes:
   moleguard_node_modules:
+
+networks:
+  geo-mole-net:
+    external: true

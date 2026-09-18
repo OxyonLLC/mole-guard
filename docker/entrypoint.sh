@@ -11,8 +11,8 @@ mkdir -p \
   /app/src/watchdog/data-watchdog
 
 if [ ! -d /app/node_modules ] || [ -z "$(ls -A /app/node_modules 2>/dev/null || true)" ]; then
-  echo "[docker] node_modules is empty; installing dependencies with yarn..."
-  yarn install --immutable
+  echo "[docker] node_modules is empty; installing dependencies with npm..."
+  npm install
 fi
 
 exec "$@"
