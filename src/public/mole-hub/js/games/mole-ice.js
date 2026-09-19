@@ -2,11 +2,19 @@
 // An original, Pengo-inspired grid arcade prototype: push ice blocks down a
 // frozen mine corridor to slide, shatter, and crush Glitch Bugs. Ported from
 // the standalone Phase 1 prototype (src/Mole-Ice-AI-Handoff) into the hub's
-// canvas/dependency-injection pattern. This is a Phase 1 port, not a Phase 2
-// rebuild — no wallets, accounts, or reward-box payouts yet (see that
-// prototype's own AGENTS.md), so this module never touches postRewardClaim,
-// showRewardOverlay, or GAME_REWARD_SCALES. Best runs are tracked locally
-// only, same as every other game's board before its reward wiring landed.
+// canvas/dependency-injection pattern.
+//
+// REWARD WIRING (added after the Phase 1 port). Clearing a mine (every
+// Glitch Bug crushed) is this game's checkpoint, the same role DigLEW's
+// road checkpoint and Pac-Mole's level clear play — so it's the point a
+// reward box opens. The claim's roundKey is minted once per round, when the
+// round is cleared, and reused across every box pick for that round (same
+// pattern as diglew.js), so a retried pick cannot dodge the server's
+// duplicate-claim index. Base reward is the score earned DURING that round
+// (shatters + crushes + the clear bonus), not lifetime score, so repeatedly
+// retrying a round after a hit cannot inflate the reward for finally
+// clearing it. See GAME_REWARD_SCALES in this file's app.js/rewardRules.js
+// counterparts for the economy scale — proposed, not yet owner-confirmed.
 (function () {
   window.WinLEWGameFactories = window.WinLEWGameFactories || {};
   window.WinLEWGameFactories.moleice = function create_moleice(deps) {
@@ -62,6 +70,16 @@
 
         let board, player, bugs, particles;
         let score = 0, round = 1, lives = 3, crushes = 0;
+        // The score at the moment the CURRENT round's play began (set on
+        // every start(), including a post-hit restart of the same round —
+        // resetLevel() respawns the round's bugs from scratch either way, so
+        // the reward for eventually clearing it should only reflect that
+        // clean attempt, not score piled up across earlier failed tries.
+        let roundStartScore = 0;
+        // Run-scoped, reset only on a genuinely new run — this run's total
+        // banked WinLEW, shown on the leaderboard the same way root-glide.js
+        // and burrow-blaster.js show their own totalPayout.
+        let totalPayout = 0;
         let running = false, paused = false;
         // Drives which on-canvas overlay draw() shows — kept as an explicit
         // state rather than inferred from score/lives/bugs so the overlay
@@ -111,7 +129,7 @@
 
         function pushBoardEntry() {
           const list = load(Storage.moleiceBoard, []);
-          list.push({ score, round, crushes });
+          list.push({ score, round, crushes, payout: totalPayout });
           list.sort((a, b) => b.score - a.score);
           save(Storage.moleiceBoard, list.slice(0, 12));
           renderBoard();
@@ -123,8 +141,9 @@
 
         function start() {
           if (rewardOverlay && !rewardOverlay.classList.contains('hidden')) return;
-          if (lives <= 0) { score = 0; round = 1; lives = 3; crushes = 0; }
+          if (lives <= 0) { score = 0; round = 1; lives = 3; crushes = 0; totalPayout = 0; }
           resetLevel();
+          roundStartScore = score;
           running = true;
           paused = false;
           uiPhase = 'playing';
@@ -146,7 +165,7 @@
         }
 
         function reset() {
-          score = 0; round = 1; lives = 3; crushes = 0;
+          score = 0; round = 1; lives = 3; crushes = 0; totalPayout = 0; roundStartScore = 0;
           running = false; paused = false;
           uiPhase = 'ready';
           resetLevel();
@@ -277,16 +296,60 @@
 
         function roundClear() {
           running = false;
+          const clearedRound = round;
           score += 500 * round;
+          const roundScoreDelta = score - roundStartScore;
           Sound.win();
           renderHud();
           setTimeout(() => {
-            round++;
             uiPhase = 'roundclear';
             if (bannerEl) bannerEl.textContent = 'Mine cleared!';
-            if (subEl) subEl.textContent = `Round bonus: ${500 * (round - 1)} points. The next mine has more Glitch Bugs.`;
+            if (subEl) subEl.textContent = `Round bonus: ${500 * clearedRound} points. The next mine has more Glitch Bugs.`;
             renderHud();
+            offerRoundReward(clearedRound, roundScoreDelta);
           }, 450);
+        }
+
+        function offerRoundReward(clearedRound, roundScoreDelta) {
+          // Pre-scale range matches tunnel-tap.js's clamp(40, 900) — a
+          // similar real-time positioning/timing skill tier. The economy
+          // scale itself (GAME_REWARD_SCALES.moleice) is a proposed starting
+          // value, not a confirmed final balance.
+          const rawBaseReward = clamp(Math.round(roundScoreDelta / 15), 40, 900);
+          const baseReward = balanceGameReward('moleice', rawBaseReward);
+          const claimToken = `${Date.now()}-${Math.random().toString(16).slice(2)}`;
+          const boxes = buildRewardBoxes();
+          showRewardOverlay({
+            title: `Mole Ice — Mine ${clearedRound} Cleared`,
+            badge: `Round ${clearedRound} reward box`,
+            text: `You crushed every Glitch Bug and cleared Mine ${clearedRound}.<br><br>Round score: <strong>${roundScoreDelta}</strong><br>Base reward: <strong>${baseReward.toFixed(2)} WinLEW</strong>. Pick one reward box to reveal your bonus multiplier.`,
+            boxes,
+            continueLabel: `Continue to Mine ${clearedRound + 1}`,
+            onPick: (box) => {
+              const payout = Number((baseReward * Number(box.multiplier || 1)).toFixed(2));
+              const walletTotal = addWallet(payout);
+              totalPayout = Number((totalPayout + payout).toFixed(2));
+              const claimPromise = postRewardClaim({
+                game: 'moleice',
+                roundKey: `mine-${clearedRound}-${claimToken}`,
+                roundLabel: `Mole Ice mine ${clearedRound} cleared`,
+                baseReward: rawBaseReward,
+                multiplier: box.multiplier,
+                payout,
+                meta: { round: clearedRound, roundScore: roundScoreDelta, crushes, lives, rawBaseReward },
+              });
+              // Corrects this optimistic credit to the server-authoritative
+              // amount (up, down, or rolled back entirely) the moment the
+              // claim response lands, instead of leaving it to eventually
+              // self-heal — which for a guest only ever heals upward.
+              const sync = reconcileClaimResult(payout, claimPromise);
+              return {
+                immediate: `Multiplier revealed: <strong>${box.multiplier}x</strong><br>You earned <strong>${payout.toFixed(2)} WinLEW</strong>.<br>Stored total: <strong>${walletTotal.toFixed(2)} WinLEW</strong>.`,
+                sync,
+              };
+            },
+            onContinue: () => { round = clearedRound + 1; start(); },
+          });
         }
 
         function burst(x, y, color) {

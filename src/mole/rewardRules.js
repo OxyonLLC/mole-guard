@@ -82,6 +82,9 @@ export const GAME_REWARD_SCALES = Object.freeze({
   rootglide: 0.60,
   diglew: 0.75,
   molespades: 0.50,
+  // Proposed starting value, not a confirmed final balance — see
+  // src/public/mole-hub/js/games/mole-ice.js's offerRoundReward().
+  moleice: 0.30,
 });
 
 export function getRewardRulesConfig(env = process.env) {

@@ -110,6 +110,19 @@ describe('server-authoritative claim pricing', () => {
     // scale 0.75 * base 100 = 75, nearest allowed multiplier to 7 is 2 -> 150.
     assert.equal(body.payout, 150);
   });
+
+  test('mole-ice claims price through the real GAME_REWARD_SCALES.moleice entry', async () => {
+    const guest = guestId('moleice');
+    // moleice scale is 0.30 (rewardRules.js) -> base 200 * 0.30 = 60, * 1x multiplier = 60.
+    const { status, body } = await claim({
+      guestId: guest, game: 'moleice', roundKey: `r-${guest}`,
+      baseReward: 200, multiplier: 1, payout: 60,
+    });
+    assert.equal(status, 200);
+    assert.equal(body.ok, true);
+    assert.equal(body.payout, 60);
+    assert.equal(await historyTotal(guest), 60);
+  });
 });
 
 describe('duplicate-claim protection', () => {

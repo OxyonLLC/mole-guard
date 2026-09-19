@@ -134,7 +134,7 @@ const catalogGames = [
     platform: 'web',
     subtitle: 'Web / Arcade Grid Puzzle',
     description: 'Push, slide, and shatter ice blocks through a frozen mine to crush every Glitch Bug. Chain multi-kill slides for big combo scores.',
-    stats: [['Difficulty', '2/5'], ['Round', 'Quick'], ['Payout', 'Coming soon']],
+    stats: [['Difficulty', '2/5'], ['Round', 'Quick'], ['Payout', 'Live']],
     tags: ['web', 'new', 'live'],
     status: 'live',
     featuredOrder: 5,
@@ -1018,6 +1018,9 @@ const GAME_REWARD_SCALES = Object.freeze({
   rootglide: 0.60,
   diglew: 0.75,
   molespades: 0.50,
+  // Proposed starting value, not a confirmed final balance — see
+  // js/games/mole-ice.js's offerRoundReward() for the pre-scale formula.
+  moleice: 0.30,
 });
 
 function balanceGameReward(game, rawBaseReward) {
@@ -1269,7 +1272,7 @@ const gameLaunchCopy = {
       '❤️ 3 lives per run — a Glitch Bug catching you costs a life',
       '⏸️ P (or the Pause button) pauses mid-round',
       '📱 On mobile, use the on-screen D-pad and PUSH button below the board',
-      '🧪 Early prototype — payouts and new enemy types are still in the lab'
+      '🎁 Clearing a mine opens a reward box; new enemy types are still in the lab'
     ]
   },
   tunneltap: {
@@ -1581,7 +1584,7 @@ function renderBoardList(el, items, type) {
     } else if (type === 'blaster') {
       li.innerHTML = `<strong>${item.score}</strong> pts — R${item.round || 1}, W${item.wave}, ${item.kills} kills, ${item.shards} shards${item.payout ? ` • ${Number(item.payout).toFixed(2)} WinLEW` : ''}`;
     } else if (type === 'moleice') {
-      li.innerHTML = `<strong>${item.score}</strong> pts — Round ${item.round || 1}, ${item.crushes || 0} crushes`;
+      li.innerHTML = `<strong>${item.score}</strong> pts — Round ${item.round || 1}, ${item.crushes || 0} crushes${item.payout ? ` • ${Number(item.payout).toFixed(2)} WinLEW` : ''}`;
     } else if (type === 'tunneltap') {
       li.innerHTML = `<strong>${item.score}</strong> pts — Tunnel ${item.round || 1}, ${item.coins || 0} W coins`;
     } else {
