@@ -251,7 +251,12 @@
               persistGame();
               const payout = Number((baseReward * box.multiplier).toFixed(2));
               const total = addWallet(payout); meta.winlew = Number((meta.winlew + payout).toFixed(2)); save(metaKey, meta);
-              const sync = postRewardClaim({ game: 'molespades', roundKey: `match-${matchToken}`, roundLabel: `Mole Spades match ${game.round + 1}`, baseReward: rawBase, multiplier: box.multiplier, payout, meta: { won, score: game.teamScores[0], rounds: game.round + 1, payoutCurrency: 'WINLEW', futureCurrencies: ['XL1'] } });
+              const claimPromise = postRewardClaim({ game: 'molespades', roundKey: `match-${matchToken}`, roundLabel: `Mole Spades match ${game.round + 1}`, baseReward: rawBase, multiplier: box.multiplier, payout, meta: { won, score: game.teamScores[0], rounds: game.round + 1, payoutCurrency: 'WINLEW', futureCurrencies: ['XL1'] } });
+              // Corrects this optimistic credit to the server-authoritative
+              // amount (up, down, or rolled back entirely) the moment the
+              // claim response lands, instead of leaving it to eventually
+              // self-heal — which for a guest only ever heals upward.
+              const sync = reconcileClaimResult(payout, claimPromise);
               return { immediate: `You earned <strong>${payout.toFixed(2)} WinLEW</strong>.<br>Stored total: <strong>${total.toFixed(2)} WinLEW</strong>.`, sync };
             },
             onContinue: () => { game = null; matchToken = ''; persistGame(); render(); },

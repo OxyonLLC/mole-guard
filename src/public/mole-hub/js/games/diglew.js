@@ -516,11 +516,16 @@
               progress.bestDistance = Math.max(progress.bestDistance, distance); progress.bestScore = Math.max(progress.bestScore, score);
               board.push({ score, distance, checkpoint: run.checkpoint, round: run.stage, coins: run.stats.coins, worms: run.stats.worms, gems: run.stats.gems, hits: run.stats.hits, dashes: run.stats.dashes, rocks: run.stats.rocksBroken, payout, multiplier: box.multiplier });
               board.sort((a, b) => b.score - a.score); board = board.slice(0, 12); saveAll(); renderHubBoards(); renderAll(); draw();
-              const sync = postRewardClaim({
+              const claimPromise = postRewardClaim({
                 game: 'diglew', roundKey: `road-${claimToken}`, roundLabel: `DigLEW road ${run.stage} ${run.checkpoint}m checkpoint ${progress.totalRuns}`,
                 baseReward: rawBaseReward, multiplier: box.multiplier, payout,
                 meta: { round: run.stage, distance, checkpoint: run.checkpoint, coins: run.stats.coins, worms: run.stats.worms, gems: run.stats.gems, hits: run.stats.hits, dashes: run.stats.dashes, rocksBroken: run.stats.rocksBroken, score, rawBaseReward },
               });
+              // Corrects this optimistic credit to the server-authoritative
+              // amount (up, down, or rolled back entirely) the moment the
+              // claim response lands, instead of leaving it to eventually
+              // self-heal — which for a guest only ever heals upward.
+              const sync = reconcileClaimResult(payout, claimPromise);
               return {
                 immediate: `Multiplier revealed: <strong>${box.multiplier}x</strong><br>You earned <strong>${payout.toFixed(2)} WinLEW</strong> in-app.<br>Stored total: <strong>${walletTotal.toFixed(2)} WinLEW</strong>.`,
                 sync,

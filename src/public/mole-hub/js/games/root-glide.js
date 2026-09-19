@@ -431,6 +431,10 @@
     const rankInfo = glideRoundRank();
     const rawBaseReward = (state.config.baseReward + state.checkpoints * 2 + Math.floor(state.distance / 120)) * (1 + rankInfo.bonus);
     const baseReward = balanceGameReward('rootglide', rawBaseReward);
+    // Minted once, here, for the round itself — not inside onPick — so the
+    // claim's dedup key is stable no matter how the box-pick handler is
+    // invoked, matching diglew.js's pattern.
+    const claimToken = `${Date.now()}-${Math.random().toString(16).slice(2)}`;
     const boxes = buildRewardBoxes();
     showRewardOverlay({
       title: `Root Glide — Round ${state.round} Clear`,
@@ -444,11 +448,11 @@
         state.totalPayout = Number((state.totalPayout + payout).toFixed(2));
         const walletTotal = addWallet(payout);
         renderAll();
-        const sync = postRewardClaim({
+        const claimPromise = postRewardClaim({
           game: 'rootglide',
           // Server-validated claim shape (recomputes payout = baseReward * multiplier);
           // without roundKey/baseReward/multiplier the claim was rejected + never saved.
-          roundKey: `round-${state.round}-${Date.now()}-${Math.random().toString(16).slice(2)}`,
+          roundKey: `round-${state.round}-${claimToken}`,
           roundLabel: `Root Glide round ${state.round} beacon`,
           baseReward: rawBaseReward,
           multiplier: box.multiplier,
@@ -463,6 +467,11 @@
             rawBaseReward,
           },
         });
+        // Corrects this optimistic credit to the server-authoritative amount
+        // (up, down, or rolled back entirely) the moment the claim response
+        // lands, instead of leaving it to eventually self-heal — which for a
+        // guest only ever heals upward.
+        const sync = reconcileClaimResult(payout, claimPromise);
         return {
           immediate: `Multiplier revealed: <strong>${box.multiplier}x</strong><br>You earned <strong>${payout.toFixed(2)} WinLEW</strong> for clearing Round ${state.round}.<br>Stored total: <strong>${walletTotal.toFixed(2)} WinLEW</strong>.`,
           sync,

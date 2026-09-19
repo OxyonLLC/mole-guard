@@ -148,12 +148,17 @@
             onPick: (box) => {
               const payout = Number((baseReward * Number(box.multiplier || 1)).toFixed(2));
               const walletTotal = addWallet(payout);
-              const sync = postRewardClaim({
+              const claimPromise = postRewardClaim({
                 game: 'tunneltap', roundKey: `burrow-${completedRound}-${token}`,
                 roundLabel: `Tunnel Tap burrow ${completedRound}`,
                 baseReward: rawBaseReward, multiplier: box.multiplier, payout,
                 meta: { score: state.score, round: completedRound, coins: state.coins, dodges: state.dodges, rawBaseReward },
               });
+              // Corrects this optimistic credit to the server-authoritative
+              // amount (up, down, or rolled back entirely) the moment the
+              // claim response lands, instead of leaving it to eventually
+              // self-heal — which for a guest only ever heals upward.
+              const sync = reconcileClaimResult(payout, claimPromise);
               return { immediate: `You earned <strong>${payout.toFixed(2)} WinLEW</strong>.<br>Stored total: <strong>${walletTotal.toFixed(2)} WinLEW</strong>.`, sync };
             },
             onContinue: () => {

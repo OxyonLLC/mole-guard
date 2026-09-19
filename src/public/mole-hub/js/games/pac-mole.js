@@ -1038,7 +1038,7 @@ function normalizeTemplate(rows) {
         renderHubBoards();
         renderAll();
 
-        const sync = postRewardClaim({
+        const claimPromise = postRewardClaim({
           game: 'pacmole',
           roundKey: `level-${state.num}-${claimToken}`,
           roundLabel: `Pac-Mole Level ${state.num}`,
@@ -1054,6 +1054,11 @@ function normalizeTemplate(rows) {
             rawBaseReward,
           },
         });
+        // Corrects this optimistic credit to the server-authoritative amount
+        // (up, down, or rolled back entirely) the moment the claim response
+        // lands, instead of leaving it to eventually self-heal — which for a
+        // guest only ever heals upward.
+        const sync = reconcileClaimResult(payout, claimPromise);
 
         return {
           immediate: `Multiplier revealed: <strong>${box.multiplier}x</strong><br>You earned <strong>${payout.toFixed(2)} WinLEW</strong> in-app.<br>Stored total: <strong>${walletTotal.toFixed(2)} WinLEW</strong>.`,

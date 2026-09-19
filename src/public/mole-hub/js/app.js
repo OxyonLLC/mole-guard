@@ -656,6 +656,50 @@ async function postRewardClaim(payload) {
   }
 }
 
+/**
+ * Reconciles an optimistic local credit against the server's authoritative
+ * claim result, in both directions.
+ *
+ * Every game credits the wallet immediately with its OWN computed payout for
+ * a responsive UI, then posts the claim. The server may bank a smaller
+ * amount (a flagged/clamped claim), reject it outright, or confirm it as
+ * submitted — and syncServerWallet()'s guest branch only ever bumps the
+ * displayed total UP, never down (see its own comment), so a clamped or
+ * rejected claim could otherwise leave a guest's local balance permanently
+ * overstating what is actually stored and payable. This corrects THIS
+ * claim's optimistic credit to match reality the moment the response
+ * arrives, for guests and authenticated players alike, instead of relying
+ * on the one-directional background sync to eventually paper over it.
+ *
+ * Returns the same result shape postRewardClaim() does, so callers already
+ * passing that promise into showRewardOverlay()'s `{ immediate, sync }`
+ * contract (which reads only `.ok` for its own status text) keep working
+ * unchanged.
+ *
+ * Does not call syncServerWallet() itself: postRewardClaim() already fires
+ * it on a successful claim, and a failed/rejected claim changed nothing
+ * server-side to resync.
+ */
+async function reconcileClaimResult(optimisticPayout, claimPromise) {
+  let result;
+  try {
+    result = await claimPromise;
+  } catch (error) {
+    result = { ok: false, error: error?.message || 'claim_failed' };
+  }
+  const optimistic = Number(optimisticPayout || 0);
+  if (result && result.ok) {
+    const authoritative = Number(result.payout || 0);
+    const delta = Number((authoritative - optimistic).toFixed(2));
+    if (delta) addWallet(delta);
+  } else if (optimistic) {
+    // Rejected/failed outright: the optimistic credit never happened server-side.
+    addWallet(-optimistic);
+  }
+  renderWalletDisplays();
+  return result;
+}
+
 /** On connect: merge this browser's guest winnings into the Discord account and
  *  credit any pre-guest-id local total (capped, server-side). Runs once per guest. */
 async function reconcileGuest() {

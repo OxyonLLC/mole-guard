@@ -333,7 +333,7 @@
             onPick: (box) => {
               const payout = Number((baseReward * Number(box.multiplier || 1)).toFixed(2));
               const walletTotal = addWallet(payout);
-              const sync = postRewardClaim({
+              const claimPromise = postRewardClaim({
                 game: 'grubdrop',
                 roundKey: `session-${token}`,
                 roundLabel: `Grub Drop session — ${state.score} pts`,
@@ -342,6 +342,11 @@
                 payout,
                 meta: { score: state.score, bestCombo: state.bestCombo, moves: state.moves, cleared, rawBaseReward },
               });
+              // Corrects this optimistic credit to the server-authoritative
+              // amount (up, down, or rolled back entirely) the moment the
+              // claim response lands, instead of leaving it to eventually
+              // self-heal — which for a guest only ever heals upward.
+              const sync = reconcileClaimResult(payout, claimPromise);
               return {
                 immediate: `Multiplier revealed: <strong>${box.multiplier}x</strong><br>You earned <strong>${payout.toFixed(2)} WinLEW</strong>.<br>Stored total: <strong>${walletTotal.toFixed(2)} WinLEW</strong>.`,
                 sync,

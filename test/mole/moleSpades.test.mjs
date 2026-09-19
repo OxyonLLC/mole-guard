@@ -40,6 +40,7 @@ function loadRules() {
     hideRewardOverlay() {}, showRewardOverlay() {}, showView() {},
     balanceGameReward: (_game, value) => value,
     buildRewardBoxes: () => [], addWallet: () => 0, postRewardClaim: () => Promise.resolve(),
+    reconcileClaimResult: (_optimisticPayout, claimPromise) => claimPromise,
     Sound: { blip() {}, coin() {} },
     setTimeout: () => 0, clearTimeout() {}, Math, Date,
   };
