@@ -135,6 +135,11 @@
   }
 
   function start(round = 1, carry = {}) {
+    // Also fires on a round-to-round continue (continueToNextRound), not
+    // just the Start/Resume button — startOrResume()'s own scrollIntoView
+    // below never runs for that path, so without this a new round could
+    // already be live before the player has scrolled to see it.
+    canvas.scrollIntoView({ block: 'start', behavior: 'auto' });
     cancelAnimationFrame(raf);
     const freshRun = !carry || !carry.keepMeta;
     if (freshRun) {

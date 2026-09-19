@@ -379,6 +379,13 @@
 
         function startRun() {
           blurActiveControl();
+          // Bring the canvas into view, not the top of the whole site —
+          // scrolling to page-top jumps away from the game itself, and every
+          // entry into active play (fresh start, resume, checkpoint
+          // continue) funnels through here, so hazards can't already be
+          // moving before the player can even see the board. Instant, not
+          // smooth — a fast game can't afford the animation's real time.
+          canvas.scrollIntoView({ block: 'start', behavior: 'auto' });
           ensureTouchControls();
           const pauseBtn = ensurePauseButton();
           if (run && run.won && pendingDiglewReward) { rewardOverlay.classList.remove('hidden'); rewardOverlay.setAttribute('aria-hidden', 'false'); return; }

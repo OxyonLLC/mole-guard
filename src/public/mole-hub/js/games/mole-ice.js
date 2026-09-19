@@ -141,6 +141,13 @@
 
         function start() {
           if (rewardOverlay && !rewardOverlay.classList.contains('hidden')) return;
+          // Bring the canvas into view, not the top of the whole site —
+          // scrolling to page-top jumps away from the game itself, and every
+          // entry into active play (fresh start, resume, mine continue)
+          // funnels through here, so Glitch Bugs can't already be moving
+          // before the player can even see the mine. Instant, not smooth —
+          // this real-time game can't afford the animation's real time.
+          canvas.scrollIntoView({ block: 'start', behavior: 'auto' });
           if (lives <= 0) { score = 0; round = 1; lives = 3; crushes = 0; totalPayout = 0; }
           resetLevel();
           roundStartScore = score;

@@ -884,6 +884,12 @@
         function ensureLoop() { if (!raf) { lastTs = 0; raf = requestAnimationFrame(loop); } }
 
         function start() {
+          // Bring the canvas into view, not the top of the whole site —
+          // scrolling to page-top jumps away from the game itself, and every
+          // entry into active play (fresh start, resume, session continue)
+          // funnels through here. Instant, not smooth — a fast game can't
+          // afford the animation's real time.
+          canvas.scrollIntoView({ block: 'start', behavior: 'auto' });
           newSession();
           renderAll();
           ensureLoop();

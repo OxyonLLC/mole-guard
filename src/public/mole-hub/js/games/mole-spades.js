@@ -92,6 +92,11 @@
         }
         function startOrResume() {
           hideRewardOverlay();
+          // Bring the table into view, not the top of the whole site —
+          // scrolling to page-top jumps away from the game itself. This is
+          // the single entry point for a new match, a resume, and starting
+          // the next round, so one call here covers all three.
+          board.scrollIntoView({ block: 'start', behavior: 'auto' });
           if (!game) {
             matchToken = `${Date.now()}-${Math.random().toString(36).slice(2)}`;
             newRound();

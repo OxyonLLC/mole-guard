@@ -654,6 +654,13 @@ function normalizeTemplate(rows) {
   function start(level = saveState.unlocked) {
     pacPendingReward = null;
     hideRewardOverlay();
+    // Bring the canvas into view, not the top of the whole site — scrolling
+    // to page-top jumps away from the game itself, and every entry into
+    // active play (fresh start, resume, level continue) funnels through
+    // here, so ghosts can't already be moving before the player can even see
+    // the maze. Instant, not smooth — a fast game can't afford the
+    // animation's real time.
+    canvas.scrollIntoView({ block: 'start', behavior: 'auto' });
     cancelAnimationFrame(raf);
     if (document.activeElement && typeof document.activeElement.blur === 'function') document.activeElement.blur();
     state = makeLevel(level);

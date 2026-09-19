@@ -51,6 +51,13 @@
         let last = 0;
 
         function newRun() {
+          // Bring the canvas into view, not the top of the whole site —
+          // scrolling to page-top jumps away from the game itself. Instant,
+          // not smooth — this game's own timer/hazards can't afford the
+          // animation's real time. See also startOrResume()'s resume branch
+          // and the round-clear onContinue below, which set state.running
+          // directly without going through this function.
+          canvas.scrollIntoView({ block: 'start', behavior: 'auto' });
           state = {
             lane: 1, x: lanes[1], targetX: lanes[1], moveDirection: 0,
             score: 0, round: 1, time: ROUND_SECONDS, hearts: 3,
@@ -68,7 +75,10 @@
         function startOrResume() {
           if (rewardOverlay && !rewardOverlay.classList.contains('hidden')) return;
           if (!state || state.over) newRun();
-          else { state.paused = false; state.running = true; last = performance.now(); renderAll(); ensureLoop(); }
+          else {
+            canvas.scrollIntoView({ block: 'start', behavior: 'auto' });
+            state.paused = false; state.running = true; last = performance.now(); renderAll(); ensureLoop();
+          }
         }
 
         function reset() { newRun(); }
@@ -162,6 +172,10 @@
               return { immediate: `You earned <strong>${payout.toFixed(2)} WinLEW</strong>.<br>Stored total: <strong>${walletTotal.toFixed(2)} WinLEW</strong>.`, sync };
             },
             onContinue: () => {
+              // Round-clear continue never went through newRun() or
+              // startOrResume() — the next round's hazards were live the
+              // instant this fired, with no scroll to bring them into view.
+              canvas.scrollIntoView({ block: 'start', behavior: 'auto' });
               state.round++;
               state.time = ROUND_SECONDS;
               state.hearts = Math.min(3, state.hearts + 1);
