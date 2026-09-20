@@ -22,6 +22,10 @@
 # snapshot while both producers were healthy. Publishing a JSON file should not
 # rebuild a website.
 
+# Never allow Apache to turn a missing index into a public file inventory.
+# Individual, explicitly named data files remain directly fetchable.
+Options -Indexes
+
 # The pages are small and change rarely, but when one does change a visitor
 # holding a cached copy would keep polling with the old data URL. Revalidate.
 <IfModule mod_headers.c>
