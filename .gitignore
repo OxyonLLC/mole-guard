@@ -46,6 +46,12 @@ build/
 # ─── Runtime data (regenerable; large; may hold sensitive content) ───────────
 data/
 src/data/
+# Keep the XL1 directory guard deployable while continuing to ignore runtime
+# payloads placed beside it.
+!src/public/xl1/data/
+src/public/xl1/data/*
+!src/public/xl1/data/index.html
+!src/public/xl1/data/.htaccess
 data-watchdog/
 **/snapshots/
 backups/
