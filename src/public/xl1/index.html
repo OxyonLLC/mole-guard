@@ -2,17 +2,22 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>XL1 — WinLEW</title>
-<meta name="description" content="Independent XL1 block producers, live chain statistics, and the GeoHackers proof tooling built on XYO's XL1.">
+<meta name="description" content="An independent XL1 (XYO Layer One) observatory: two live block producers, real network telemetry, and the GeoHackers proof tooling built on top — evidence over assumption.">
+<meta property="og:title" content="XL1 — WinLEW">
+<meta property="og:description" content="Independent XL1 block producers, live chain telemetry, and proof-based tools built on XYO's Layer One.">
+<meta property="og:type" content="website">
+<meta name="twitter:card" content="summary">
 <link rel="stylesheet" href="/xl1/shared/atmosphere.css">
 <header class="site"><div class="wrap">
   <a class="brand" href="/"><span class="mark">◆</span> WinLEW · XL1</a>
   <span class="tag live">producers live</span>
   <span class="tag alpha">platform alpha</span>
   <nav class="site">
+    <a href="#observatory">Observatory</a>
     <a href="/xl1/windows/">Windows node</a>
     <a href="/xl1/rbpi3/">Pi node</a>
+    <a href="/xl1/compare/">Compare</a>
     <a href="/xl1/geohackers/">GeoHackers</a>
-    <a href="/xl1/crypto-spades/">CryptoSpades</a>
     <a href="/xl1/verify/">Verify</a>
   </nav>
 </div></header>
@@ -23,64 +28,166 @@
     <p><strong>Evidence over assumption.</strong> Verified wallets, games that settle as proofs,
        and two block producers publishing what they actually measure — every claim here is one you
        can check rather than one you are asked to accept.</p>
-    <p><a href="/xl1/geohackers/"><strong>What GeoHackers is →</strong></a></p>
-    <p>Everything on the node pages is measured from the chain and published by the node itself.
-       Nothing is hand-entered.</p>
+    <p><a href="/xl1/geohackers/"><strong>What GeoHackers is →</strong></a> ·
+       <a href="#observatory">See the network right now ↓</a></p>
   </section>
 
-  <div class="section-title">The producers · live</div>
+  <!-- ================================================== live observatory -->
+  <div class="section-title" id="observatory">⛓️ XL1 — Live from the Network</div>
+  <section class="obs">
+    <div class="obs-head">
+      <h2>Our observation of XL1</h2>
+      <span class="status-dot unk" id="obs-overall">checking…</span>
+    </div>
+    <p class="obs-sub">Live observations from independent WinLEW XL1 infrastructure. Not the whole
+      network's word on itself — <em style="font-style:normal">our two producers'</em> view of it,
+      refreshed every 30 seconds. <span id="obs-updated">—</span></p>
+    <div class="obs-grid" id="obs-grid">
+      <div class="obs-tile"><span class="k">Windows producer</span><span class="v" id="obs-win-status">—</span></div>
+      <div class="obs-tile"><span class="k">Raspberry Pi producer</span><span class="v" id="obs-pi-status">—</span></div>
+      <div class="obs-tile"><span class="k">Latest observed block</span><span class="v" id="obs-block">—</span></div>
+      <div class="obs-tile"><span class="k">Average block time</span><span class="v" id="obs-blocktime">—</span></div>
+      <div class="obs-tile"><span class="k">Blocks observed</span><span class="v" id="obs-observed">—</span></div>
+      <div class="obs-tile"><span class="k">Blocks we've produced</span><span class="v" id="obs-produced">—</span></div>
+    </div>
+  </section>
+
+  <!-- ========================================================= what is xl1 -->
+  <div class="section-title">◆ What is XL1?</div>
+  <p style="color:var(--muted);max-width:70ch;margin:0 0 16px">
+    XL1 is XYO's Layer One blockchain infrastructure for decentralized applications and verifiable
+    data. It isn't ours — we run infrastructure on it and build tools around it. For the protocol
+    itself, <a href="https://xyo.network" target="_blank" rel="noopener">xyo.network</a> and the
+    <a href="https://explore.xyo.network/xl1/sequence" target="_blank" rel="noopener">XL1 explorer</a>
+    are the source of truth, not this page.
+  </p>
   <div class="grid">
-    <a class="card live" href="/xl1/windows/">
-      <h2>🖥️ Windows node</h2>
-      <p>A desktop-class producer on Sequence. Publishes its own standings, block-time
-         distribution and race statistics every five minutes.</p>
-      <div class="pillrow"><span class="pill">live</span><span class="pill blue">producer-rest</span></div>
-      <span class="cta">Open the node page →</span>
-    </a>
-    <a class="card live" href="/xl1/rbpi3/">
-      <h2>🍓 Raspberry Pi node</h2>
-      <p>A Pi 3 B+ producing on the same chain, from the same codebase. The two pages are
-         directly comparable because they measure the same things the same way.</p>
-      <div class="pillrow"><span class="pill">live</span><span class="pill blue">producer-rest</span></div>
-      <span class="cta">Open the node page →</span>
-    </a>
+    <div class="card">
+      <h2>⛓️ Blockchain</h2>
+      <p>Transactions and records can be independently verified rather than taken on trust.</p>
+    </div>
+    <div class="card">
+      <h2>📍 Proof</h2>
+      <p>Real-world and digital observations can become verifiable evidence, anchored on chain.</p>
+    </div>
+    <div class="card">
+      <h2>🧱 Producers</h2>
+      <p>Block producers — like the two below — participate in building the chain itself.</p>
+    </div>
   </div>
 
-  <div class="section-title">GeoHackers</div>
+  <!-- ========================================================== producers -->
+  <div class="section-title">The producers · live</div>
+  <div class="pipeline">
+    <span>XYO producer</span><em>→</em><span>Lightweight telemetry</span><em>→</em>
+    <span>WinLEW dashboard</span><em>→</em><span>Public observation</span>
+  </div>
+  <div class="grid">
+    <a class="card live" href="/xl1/windows/">
+      <h2>🖥️ Windows Producer <span class="status-dot unk" id="card-win-status" style="margin-left:auto"></span></h2>
+      <p>A desktop-class producer on Sequence. Publishes its own standings, block-time
+         distribution and race statistics every five minutes.</p>
+      <div class="pillrow"><span class="pill">live</span><span class="pill blue">producer-rest</span>
+        <span class="pill" id="card-win-metric"></span></div>
+      <span class="cta">View Windows dashboard →</span>
+    </a>
+    <a class="card live" href="/xl1/rbpi3/">
+      <h2>🍓 Raspberry Pi 3 B+ Producer <span class="status-dot unk" id="card-pi-status" style="margin-left:auto"></span></h2>
+      <p>A Pi 3 B+ producing on the same chain, from the same codebase. The two pages are
+         directly comparable because they measure the same things the same way.</p>
+      <div class="pillrow"><span class="pill">live</span><span class="pill blue">producer-rest</span>
+        <span class="pill" id="card-pi-metric"></span></div>
+      <span class="cta">View Pi dashboard →</span>
+    </a>
+  </div>
+  <div class="note" style="border-color:rgba(45,212,191,.35);background:var(--accent-soft)">
+    <strong>Built around the official XL1 producer.</strong> Both producers run XYO's own
+    <code>xl1-docker-images</code> unmodified. WinLEW's monitoring, telemetry collection,
+    dashboards and this page operate entirely <em style="font-style:normal">around</em> the
+    producer — never inside its hot path. Full comparison: <a href="/xl1/compare/">/xl1/compare/</a>.
+  </div>
+
+  <!-- ================================================== windows vs pi -->
+  <div class="section-title">Windows vs Raspberry Pi — Observatory Comparison</div>
+  <p class="obs-sub" style="margin-bottom:14px">Both feeds are read at the same time, but each
+    producer publishes on its own five-minute cycle — treat this as "as of each one's own last
+    publish," not a single synchronized instant.</p>
+  <table class="cmp-table" id="cmp-table">
+    <thead><tr><th>Metric</th><th>🖥️ Windows</th><th>🍓 Pi 3 B+</th></tr></thead>
+    <tbody id="cmp-table-body"><tr><td colspan="3" style="color:var(--muted)">Loading…</td></tr></tbody>
+  </table>
+  <div class="cmp-cards" id="cmp-cards"></div>
+
+  <!-- ===================================================== building on xl1 -->
+  <div class="section-title">Building on XL1</div>
   <div class="grid">
     <a class="card live" href="/xl1/geohackers/">
-      <h2>◆ The bot</h2>
-      <p>Verify a wallet, receive XL1, check a balance, co-sign an observation. What it does, and
-         why receiving XL1 starts in Discord rather than here.</p>
+      <h2>🟢 ◆ The bot</h2>
+      <p><strong>What is it?</strong> A Discord bot: verify a wallet, receive XL1, check a balance,
+         co-sign an observation. <strong>What does XL1 do for it?</strong> Every payout and
+         verification is a real on-chain action. <strong>Try it / verify it:</strong> in Discord —
+         see what it does before you use it.</p>
       <div class="pillrow"><span class="pill amber">alpha</span></div>
       <span class="cta">Read more →</span>
     </a>
     <a class="card soon" href="/xl1/crypto-spades/">
-      <h2>🎴 CryptoSpades</h2>
-      <p>Card play whose outcomes settle as signed, on-chain proofs — a shareable link anyone
-         can check without trusting the person who made the claim.</p>
-      <div class="pillrow"><span class="pill amber">alpha</span></div>
+      <h2>🔵 🎴 CryptoSpades</h2>
+      <p><strong>What is it?</strong> Card play whose outcomes settle as signed proofs.
+         <strong>What does XL1 do for it?</strong> Every result becomes a shareable, checkable
+         record instead of a claim. <strong>Try it / verify it:</strong> not yet — building.</p>
+      <div class="pillrow"><span class="pill amber">building</span></div>
       <span class="cta">Read more →</span>
     </a>
     <a class="card soon" href="/xl1/verify/">
-      <h2>🔐 Verify</h2>
-      <p>Prove ownership of a wallet with a signed challenge, and check a proof someone else
-         has shared with you. Works with the official XYO wallet and with GeoWallet.</p>
-      <div class="pillrow"><span class="pill amber">alpha</span><span class="pill pink">wallets</span></div>
+      <h2>🔵 🔐 Verify</h2>
+      <p><strong>What is it?</strong> Prove wallet ownership with a signed challenge, and check a
+         proof someone shared with you. <strong>What does XL1 do for it?</strong> The signature
+         itself is the proof — nothing to trust beyond the chain. <strong>Try it / verify it:</strong>
+         works with the official XYO wallet and GeoWallet.</p>
+      <div class="pillrow"><span class="pill amber">building</span><span class="pill pink">wallets</span></div>
       <span class="cta">Open verify →</span>
     </a>
   </div>
 
-  <div class="section-title">On the way</div>
+  <!-- ================================================== latest proofs -->
+  <div class="section-title">🔎 Latest XL1 Proofs</div>
+  <p class="obs-sub" style="margin-bottom:0">Only real, independently verifiable events appear
+    here — each links to the actual XL1 explorer record. When more of what's above settles as
+    on-chain proofs, they'll appear in this same list.</p>
+  <div class="proof-list" id="proof-list">
+    <div class="proof-item"><span class="ico">⏳</span><div class="body">Loading recent activity…</div></div>
+  </div>
+
+  <!-- ======================================================= learn/explore -->
+  <div class="section-title">Learn / Explore</div>
+  <div class="grid">
+    <a class="card" href="https://xyo.network" target="_blank" rel="noopener">
+      <h2>🌐 XYO Network</h2>
+      <p>The organization building XL1 and the wider XYO protocol. The authority on what XL1 is —
+         not us.</p>
+    </a>
+    <a class="card" href="https://explore.xyo.network/xl1/sequence" target="_blank" rel="noopener">
+      <h2>🔍 XL1 Explorer</h2>
+      <p>Every block, every producer, every proof this page links to — verify it directly, not
+         through us.</p>
+    </a>
+    <a class="card" href="/xl1/data/README.md" target="_blank" rel="noopener">
+      <h2>📄 What our data promises</h2>
+      <p>The exact allow-list our producers publish from, and what's deliberately withheld.</p>
+    </a>
+  </div>
+
+  <!-- ===================================================== roadmap -->
+  <div class="section-title">Roadmap / What's Next</div>
   <div class="grid">
     <div class="card soon">
-      <h2>🕳️ Mole Hub</h2>
+      <h2>⚪ 🕳️ Mole Hub</h2>
       <p>Recording game outcomes on XL1, so a result is checkable rather than asserted —
          the same idea as the producers and CryptoSpades, applied to play.</p>
       <div class="pillrow"><span class="pill amber">planned</span></div>
     </div>
     <div class="card soon">
-      <h2>🎮 The game, on Layer One</h2>
+      <h2>⚪ 🎮 The game, on Layer One</h2>
       <p>Moving more of what GeoHackers does onto XYO's Layer One a piece at a time,
          starting with what already works rather than rewriting it all at once.</p>
       <div class="pillrow"><span class="pill amber">planned</span></div>
@@ -99,3 +206,201 @@
   The producers run XYO's own <span style="color:var(--text)">xl1-docker-images</span> unmodified;
   everything around them is ours.
 </div></footer>
+
+<script>
+"use strict"
+// ------------------------------------------------------------- telemetry
+//
+// One fetch per producer feed, shared by every section on this page (Observatory,
+// producer cards, comparison table). Nothing here is a new endpoint or a new
+// producer-side workload -- both URLs are the same JSON the node dashboards at
+// /xl1/windows/ and /xl1/rbpi3/ already poll every 30 seconds. This page reads
+// what already exists rather than asking the producers for anything new.
+const FEEDS = [
+  { key: 'windows', label: 'Windows', url: 'https://raw.githubusercontent.com/LewSales/xl1-status-data/main/windows.json' },
+  { key: 'rbpi3',   label: 'Raspberry Pi 3 B+', url: 'https://raw.githubusercontent.com/LewSales/xl1-status-data/main/rbpi3.json' },
+]
+const STALE_MS = 90 * 1000        // matches the node dashboards' own header-pill threshold
+const OFFLINE_MS = 30 * 60 * 1000 // matches the node dashboards' own 30-minute banner threshold
+
+const $ = (id) => document.getElementById(id)
+const num = (n) => (n === null || n === undefined) ? '—' : Number(n).toLocaleString()
+const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[c]))
+
+function ageText(ms) {
+  const s = Math.max(0, Math.round(ms / 1000))
+  if (s < 60) return `${s}s ago`
+  const m = Math.round(s / 60)
+  if (m < 60) return `${m}m ago`
+  return `${Math.round(m / 60)}h ago`
+}
+
+// A fetch that fails proves nothing either way -- treat it as unknown, never as
+// "offline". Only a successful read of an old timestamp earns "stale"/"offline".
+function freshness(generatedAt) {
+  const age = Date.now() - new Date(generatedAt).getTime()
+  if (age < STALE_MS) return { state: 'on', label: 'online', age }
+  if (age < OFFLINE_MS) return { state: 'stale', label: 'stale', age }
+  return { state: 'off', label: 'offline', age }
+}
+
+async function fetchFeed(feed) {
+  const res = await fetch(feed.url + '?t=' + Date.now(), { cache: 'no-store' })
+  if (!res.ok) throw new Error(`HTTP ${res.status}`)
+  const d = await res.json()
+  if (!d.schema) throw new Error('no schema field')
+  return d
+}
+
+function setDot(el, state, label) {
+  if (!el) return
+  el.className = 'status-dot ' + state
+  el.textContent = label
+}
+
+// --------------------------------------------------------------- rendering
+// Each render function takes the already-fetched results; none of them fetch
+// anything themselves, so adding a section here never means another request.
+
+function renderObservatory(results) {
+  const [win, pi] = results
+  const ok = results.filter((r) => r.ok)
+
+  if (win.ok) {
+    const f = freshness(win.data.generatedAt)
+    setDot($('obs-win-status'), f.state, f.label)
+    setDot($('card-win-status'), f.state, f.state === 'on' ? '' : f.label)
+  } else {
+    setDot($('obs-win-status'), 'unk', 'unknown')
+    setDot($('card-win-status'), 'unk', '')
+  }
+  if (pi.ok) {
+    const f = freshness(pi.data.generatedAt)
+    setDot($('obs-pi-status'), f.state, f.label)
+    setDot($('card-pi-status'), f.state, f.state === 'on' ? '' : f.label)
+  } else {
+    setDot($('obs-pi-status'), 'unk', 'unknown')
+    setDot($('card-pi-status'), 'unk', '')
+  }
+
+  const overall = $('obs-overall')
+  if (!ok.length) setDot(overall, 'unk', 'no telemetry reachable')
+  else if (ok.some((r) => freshness(r.data.generatedAt).state === 'on')) setDot(overall, 'on', 'live')
+  else setDot(overall, 'stale', 'stale')
+
+  // Network-wide numbers (current block, block-time distribution, blocks
+  // observed) already live inside `network.*` in this same document -- both
+  // producers publish an allow-listed view of the whole chain they watch, not
+  // just themselves. Prefer whichever feed answered; they should agree.
+  const primary = ok.find((r) => r.data.network) ?? ok[0]
+  if (primary) {
+    const d = primary.data
+    $('obs-block').textContent = num(d.network?.observed?.toBlock ?? d.chain?.currentBlock)
+    const mean = d.network?.blockTime?.meanSeconds
+    $('obs-blocktime').innerHTML = mean ? `${mean.toFixed(1)}s <small>mean</small>` : '—'
+    $('obs-observed').textContent = num(d.network?.observed?.blocks)
+  } else {
+    // No source answered -- leave nothing stale on screen from a prior render.
+    $('obs-block').textContent = '—'
+    $('obs-blocktime').textContent = '—'
+    $('obs-observed').textContent = '—'
+  }
+
+  const produced = ok.reduce((sum, r) => sum + (r.data.producer?.blocks?.total ?? 0), 0)
+  $('obs-produced').textContent = ok.length ? num(produced) : '—'
+
+  if (ok.length) {
+    const newest = Math.max(...ok.map((r) => new Date(r.data.generatedAt).getTime()))
+    $('obs-updated').textContent = `Last telemetry update: ${ageText(Date.now() - newest)}`
+  } else {
+    $('obs-updated').textContent = 'No telemetry reachable right now.'
+  }
+
+  const winMetric = win.ok ? `${win.data.producer?.sharePercent ?? '—'}% share` : ''
+  const piMetric = pi.ok ? `${pi.data.producer?.sharePercent ?? '—'}% share` : ''
+  if ($('card-win-metric')) $('card-win-metric').textContent = winMetric
+  if ($('card-pi-metric')) $('card-pi-metric').textContent = piMetric
+}
+
+function cmpRow(label, winVal, piVal) {
+  return { label, winVal, piVal }
+}
+
+function renderComparison(results) {
+  const [win, pi] = results
+  const w = win.ok ? win.data : null
+  const p = pi.ok ? pi.data : null
+  const dash = (v) => (v === null || v === undefined || v === '') ? '—' : v
+  const pct = (v) => (v === null || v === undefined) ? '—' : `${v}%`
+  const secs = (v) => (v === null || v === undefined) ? '—' : `${v.toFixed(1)}s`
+  const ms = (v) => (v === null || v === undefined) ? '—' : `${Math.round(v)}ms`
+
+  const rows = [
+    cmpRow('Status',
+      w ? freshness(w.generatedAt).label : 'unknown',
+      p ? freshness(p.generatedAt).label : 'unknown'),
+    cmpRow('Blocks observed', dash(w?.network?.observed?.blocks && num(w.network.observed.blocks)), dash(p?.network?.observed?.blocks && num(p.network.observed.blocks))),
+    cmpRow('Blocks produced', dash(w?.producer?.blocks?.total && num(w.producer.blocks.total)), dash(p?.producer?.blocks?.total && num(p.producer.blocks.total))),
+    cmpRow('Production %', pct(w?.producer?.sharePercent), pct(p?.producer?.sharePercent)),
+    cmpRow('Average block time', secs(w?.network?.blockTime?.meanSeconds), secs(p?.network?.blockTime?.meanSeconds)),
+    cmpRow('Build-cycle P50', ms(w?.latency?.cycleP50Ms), ms(p?.latency?.cycleP50Ms)),
+    cmpRow('Build-cycle P95', ms(w?.latency?.cycleP95Ms), ms(p?.latency?.cycleP95Ms)),
+    cmpRow('Race candidates built', dash(w?.race?.built && num(w.race.built)), dash(p?.race?.built && num(p.race.built))),
+    cmpRow('Latest block', w?.producer?.lastBlock ? num(w.producer.lastBlock) : 'N/A', p?.producer?.lastBlock ? num(p.producer.lastBlock) : 'N/A'),
+    cmpRow('Telemetry age', w ? ageText(Date.now() - new Date(w.generatedAt).getTime()) : '—', p ? ageText(Date.now() - new Date(p.generatedAt).getTime()) : '—'),
+  ]
+
+  $('cmp-table-body').innerHTML = rows.map((r) =>
+    `<tr><td>${esc(r.label)}</td><td class="num">${esc(r.winVal)}</td><td class="num">${esc(r.piVal)}</td></tr>`
+  ).join('')
+
+  $('cmp-cards').innerHTML = ['🖥️ Windows', '🍓 Pi 3 B+'].map((name, i) => `
+    <div class="cmp-card"><h3>${name}</h3>
+      ${rows.map((r) => `<div class="row"><span class="k">${esc(r.label)}</span><span>${esc(i === 0 ? r.winVal : r.piVal)}</span></div>`).join('')}
+    </div>`).join('')
+}
+
+function renderProofs(results) {
+  const events = []
+  for (const r of results) {
+    if (!r.ok || !r.data.producer?.lastBlockUrl) continue
+    events.push({
+      icon: '🧱', type: 'BLOCK', source: r.feed.label,
+      text: `Produced/observed block #${num(r.data.producer.lastBlock)}`,
+      url: r.data.producer.lastBlockUrl,
+    })
+  }
+  const list = $('proof-list')
+  if (!events.length) {
+    list.innerHTML = `<div class="proof-item"><span class="ico">◆</span><div class="body">No recent verifiable activity available.</div></div>`
+    return
+  }
+  list.innerHTML = events.map((e) => `
+    <div class="proof-item">
+      <span class="ico">${e.icon}</span>
+      <div class="body">${esc(e.text)}<div class="src">${esc(e.type)} · ${esc(e.source)}</div></div>
+      <a class="verify" href="${esc(e.url)}" target="_blank" rel="noopener">Verify →</a>
+    </div>`).join('')
+}
+
+// ------------------------------------------------------------------ driver
+
+async function tick(force) {
+  // Same reasoning as every other page in /xl1/: a tab can load hidden a moment
+  // before becoming the foreground tab, and the very first load must not be the
+  // one skipped by that check.
+  if (document.hidden && !force) return
+  const settled = await Promise.allSettled(FEEDS.map(fetchFeed))
+  const results = settled.map((s, i) => s.status === 'fulfilled'
+    ? { ok: true, feed: FEEDS[i], data: s.value }
+    : { ok: false, feed: FEEDS[i], error: s.reason })
+
+  renderObservatory(results)
+  renderComparison(results)
+  renderProofs(results)
+}
+
+tick(true)
+setInterval(tick, 30000)
+document.addEventListener('visibilitychange', () => { if (!document.hidden) tick() })
+</script>
