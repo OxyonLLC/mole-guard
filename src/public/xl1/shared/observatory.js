@@ -59,9 +59,6 @@
     const overall = liveCount ? ['online', `${liveCount} source${liveCount === 1 ? '' : 's'} live`]
       : knownCount ? ['stale', 'telemetry not current'] : ['unknown', 'telemetry unavailable']
     setState($('obs-overall'), ...overall)
-    const header = $('header-observation')
-    header.textContent = overall[1]
-    header.className = `tag${overall[0] === 'online' ? ' live' : ''}`
 
     const available = results.filter((result) => result.ok)
     const primary = available.find((result) => result.data.network) || available[0]

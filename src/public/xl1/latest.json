@@ -2,10 +2,10 @@
   "version": "1.0.3",
   "build": 103,
   "tag": "v1.0.3",
-  "cli": "5.3.3",
+  "cli": "5.4.0",
   "sdk": "5.5.4",
-  "released": "2026-09-20T17:00:00Z",
-  "notes": "xl1-cli 5.3.3 and SDK 5.5.4",
+  "released": "2026-09-23T01:00:00Z",
+  "notes": "xl1-cli 5.4.0",
   "pi": "LewSales/xl1-block-producer-pi",
   "windows": "LewSales/xl1-block-producer-windows",
   "minCliToSkip": null
