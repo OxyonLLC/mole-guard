@@ -38,6 +38,16 @@
     element.textContent = label
   }
 
+  // This module is shared across pages that don't all carry the same tiles
+  // (index has the full observatory grid, compare/crypto-spades/geohackers/
+  // verify don't) -- every DOM write here must tolerate a missing element
+  // the same way setState already does, or one page's markup crashes the
+  // render for every page that includes this file.
+  function setText(element, text) {
+    if (!element) return
+    element.textContent = text
+  }
+
   function resultState(result) {
     return result.ok ? T.sourceState(result.data) : { state: 'unknown', label: 'unknown', age: null }
   }
@@ -49,9 +59,9 @@
       const state = states[index]
       setState($(`obs-${prefix}-status`), state.state, state.label)
       setState($(`card-${prefix}-status`), state.state, state.state === 'online' ? '' : state.label)
-      $(`card-${prefix}-pill`).textContent = state.label
-      $(`card-${prefix}-metric`).textContent = result.ok && result.data.producer?.sharePercent != null
-        ? `${result.data.producer.sharePercent}% observed share` : ''
+      setText($(`card-${prefix}-pill`), state.label)
+      setText($(`card-${prefix}-metric`), result.ok && result.data.producer?.sharePercent != null
+        ? `${result.data.producer.sharePercent}% observed share` : '')
     })
 
     const liveCount = states.filter((state) => state.state === 'online').length
@@ -63,17 +73,17 @@
     const available = results.filter((result) => result.ok)
     const primary = available.find((result) => result.data.network) || available[0]
     const network = primary?.data.network
-    $('obs-block').textContent = num(network?.observed?.toBlock ?? primary?.data.chain?.currentBlock)
-    $('obs-blocktime').textContent = network?.blockTime?.meanSeconds != null
-      ? `${Number(network.blockTime.meanSeconds).toFixed(1)}s mean` : '—'
-    $('obs-observed').textContent = num(network?.observed?.blocks)
-    $('obs-produced').textContent = available.length
-      ? num(available.reduce((sum, result) => sum + Number(result.data.producer?.blocks?.total || 0), 0)) : '—'
+    setText($('obs-block'), num(network?.observed?.toBlock ?? primary?.data.chain?.currentBlock))
+    setText($('obs-blocktime'), network?.blockTime?.meanSeconds != null
+      ? `${Number(network.blockTime.meanSeconds).toFixed(1)}s mean` : '—')
+    setText($('obs-observed'), num(network?.observed?.blocks))
+    setText($('obs-produced'), available.length
+      ? num(available.reduce((sum, result) => sum + Number(result.data.producer?.blocks?.total || 0), 0)) : '—')
 
     const times = available.map((result) => T.timestampMs(result.data.generatedAt)).filter(Number.isFinite)
-    $('obs-updated').textContent = times.length
+    setText($('obs-updated'), times.length
       ? `Last telemetry update: ${T.ageText(Date.now() - Math.max(...times))}`
-      : 'No telemetry reachable right now.'
+      : 'No telemetry reachable right now.')
   }
 
   function comparisonRows(results) {
@@ -113,6 +123,7 @@
   }
 
   function renderProofs(results) {
+    if (!$('proof-list')) return
     const events = results.filter((result) => result.ok && result.data.producer?.lastBlockUrl && result.data.producer?.lastBlock != null)
       .map((result) => ({
         source: result.feed.label,
