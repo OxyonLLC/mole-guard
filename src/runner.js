@@ -1,6 +1,7 @@
 import { spawn } from 'child_process';
 import path from 'path';
 import fs from 'fs';
+import dotenv from 'dotenv';
 import { createRequire } from 'node:module';
 
 const require = createRequire(import.meta.url);
@@ -16,28 +17,11 @@ const SERVICES = {
   watchdog: { label: 'watchdog', entry: 'src/watchdog/index.js', envFile: '.env' },
   public: { label: 'public', entry: 'src/public-server.js', envFile: '.env' },
 };
-function parseDotEnv(contents) {
-  const out = {};
-  for (const line of contents.split(/\r?\n/)) {
-    const trimmed = line.trim();
-    if (!trimmed || trimmed.startsWith('#')) continue;
-    const eq = trimmed.indexOf('=');
-    if (eq === -1) continue;
-    const key = trimmed.slice(0, eq).trim();
-    let val = trimmed.slice(eq + 1).trim();
-    if ((val.startsWith('"') && val.endsWith('"')) || (val.startsWith("'") && val.endsWith("'"))) {
-      val = val.slice(1, -1);
-    }
-    out[key] = val;
-  }
-  return out;
-}
-
 function loadEnvFile(absPath) {
   if (!absPath) return {};
   if (!fs.existsSync(absPath)) return {};
   const txt = fs.readFileSync(absPath, 'utf-8');
-  return parseDotEnv(txt);
+  return dotenv.parse(txt);
 }
 
 function spawnService(key) {
@@ -102,7 +86,7 @@ function spawnService(key) {
  * would fight the first for the reserved domain (the free tier allows one).
  */
 function spawnNgrok(rootEnv) {
-  const { enabled, port, desiredUrl, args } = resolveNgrokLaunch({ ...process.env, ...rootEnv });
+  const { enabled, command, port, desiredUrl, args } = resolveNgrokLaunch({ ...process.env, ...rootEnv });
 
   if (!enabled) {
     console.log('[runner] ngrok disabled by NGROK_ENABLED=false.');
@@ -112,7 +96,7 @@ function spawnNgrok(rootEnv) {
   // Brief delay so the local port is listening before the tunnel attaches —
   // otherwise the first requests through it 502 for no useful reason.
   setTimeout(() => {
-    const child = spawn('ngrok', args, { cwd: process.cwd(), stdio: 'inherit', env: process.env });
+    const child = spawn(command, args, { cwd: process.cwd(), stdio: 'inherit', env: process.env });
 
     child.on('error', (err) => {
       console.error(`[runner] failed to start ngrok: ${err.message}`);

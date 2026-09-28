@@ -1,3 +1,6 @@
+const fs = require('node:fs');
+const path = require('node:path');
+
 // How to launch ngrok, in one place.
 //
 // This existed twice — in src/scripts/dev-all.js and in ecosystem.config.cjs —
@@ -41,6 +44,9 @@ function parseDesiredNgrokUrl(value) {
  * `DEV_ALL_NGROK` is still honoured as the legacy name dev-all.js used.
  */
 function resolveNgrokLaunch(env = process.env) {
+  const localBinary = path.resolve(__dirname, '../../.tools/ngrok');
+  const command = String(env.NGROK_BIN || '').trim() ||
+    (fs.existsSync(localBinary) ? localBinary : 'ngrok');
   const port = Number(env.PORT || 8787);
   const desiredUrl = parseDesiredNgrokUrl(String(env.PUBLIC_BASE_URL || '').trim());
   const authtoken = String(env.NGROK_AUTHTOKEN || '').trim();
@@ -50,7 +56,7 @@ function resolveNgrokLaunch(env = process.env) {
   if (desiredUrl) args.push('--url', desiredUrl);
   if (authtoken) args.push('--authtoken', authtoken);
 
-  return { enabled, port, desiredUrl, args };
+  return { enabled, command, port, desiredUrl, args };
 }
 
 module.exports = { resolveNgrokLaunch, parseDesiredNgrokUrl };

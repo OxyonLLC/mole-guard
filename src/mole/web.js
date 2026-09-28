@@ -107,6 +107,7 @@ import {
 } from "./governanceSubmissions.js";
 import { validateRewardClaim, getRewardRulesConfig, resolveRewardMode } from "./rewardRules.js";
 import { registerXL1ArcadeRoutes } from "../xl1-arcade/routes.js";
+import { getVerifiedXl1Wallet } from "../xl1-arcade/verified-wallet.js";
 import { getCombinedRewardMultiplier } from "../shared/rewardMultipliers.js";
 import { normalizeForgeRequest, routeForgePrompt } from "../winlew-forge/ai-router.js";
 import { getProfilePrefsByUser, saveProfilePrefs } from "./profilePrefs.js";
@@ -2380,10 +2381,7 @@ export async function startWeb() {
       const session = getSession(sessionFromRequest(req));
       return session ? { id: String(session.discordUserId) } : null;
     },
-    getVerifiedWallet: async (identityId) => {
-      const status = getWalletVerificationStatus(getLinkedWalletRecord(identityId));
-      return status.verified ? status.wallet : null;
-    },
+    getVerifiedWallet: getVerifiedXl1Wallet,
     rateLimit: simpleRateLimit({ windowMs: 10_000, max: 30 }),
   });
 

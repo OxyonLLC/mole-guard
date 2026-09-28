@@ -249,6 +249,22 @@ export function buildHeldAlert(batchId, held = [], withheld = []) {
   );
 }
 
+export function describeEmptyPayoutPlan(plan, minPayout) {
+  const reasons = new Map();
+  for (const row of [...(plan.skipped || []), ...(plan.held || [])]) {
+    reasons.set(row.reason, (reasons.get(row.reason) || 0) + 1);
+  }
+  const labels = {
+    no_wallet: "missing payout wallet",
+    below_min: `below ${minPayout} WinLEW minimum`,
+    over_max: "held above per-user cap",
+  };
+  const details = [...reasons].map(([reason, count]) =>
+    `${count} ${labels[reason] || describePayoutBlock(reason)}`);
+  return "No eligible winnings to pay out this run. " +
+    (details.length ? details.join("; ") + "." : "No unpaid claims found.");
+}
+
 export async function runPayoutBatch() {
   await initMoleStorage();
   // initMoleStorage() only bootstraps ONCE per process (cached bootPromise), so
@@ -334,15 +350,15 @@ export async function runPayoutBatch() {
   }
 
   if (config.dryRun || plan.userCount === 0) {
-    writeLedger({ batchId, at: new Date().toISOString(), dryRun: config.dryRun, total: plan.totalToPay, userCount: plan.userCount, entries: plan.entries, skipped: plan.skipped, results: [] });
+    writeLedger({ batchId, at: new Date().toISOString(), dryRun: config.dryRun, total: plan.totalToPay, userCount: plan.userCount, entries: plan.entries, skipped: plan.skipped, held: plan.held, results: [] });
     await postLog(
       `${config.dryRun ? "🧪 **Game payouts — DRY RUN**" : "ℹ️ **Game payouts**"} \`${batchId}\`\n` +
       (plan.userCount === 0
-        ? "No eligible winnings to pay out this run."
+        ? describeEmptyPayoutPlan(plan, config.minPayout)
         : `Would pay **${plan.userCount}** player(s), total **${plan.totalToPay} WinLEW** (${plan.skipped.length} skipped). ` +
           `${config.dryRun ? "No funds sent — set `GAME_PAYOUTS_DRY_RUN=false` to go live." : ""}`),
     );
-    return { batchId, dryRun: true, plan, results: [] };
+    return { batchId, dryRun: config.dryRun, plan, results: [] };
   }
 
   const decimals = await getDecimals();
@@ -362,7 +378,7 @@ export async function runPayoutBatch() {
       console.error(`[game-payout]   ✗ bundle ${i + 1}/${bundles.length} failed:`, err?.message || err);
     }
   }
-  writeLedger({ batchId, at: new Date().toISOString(), dryRun: false, total: plan.totalToPay, userCount: plan.userCount, entries: plan.entries, skipped: plan.skipped, results });
+  writeLedger({ batchId, at: new Date().toISOString(), dryRun: false, total: plan.totalToPay, userCount: plan.userCount, entries: plan.entries, skipped: plan.skipped, held: plan.held, results });
 
   const okBundles = results.filter((r) => r.ok);
   const paidUsers = okBundles.reduce((n, r) => n + (r.users?.length || 0), 0);

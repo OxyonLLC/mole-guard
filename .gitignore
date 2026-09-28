@@ -112,3 +112,7 @@ src/faucet/user_bans.json
 # clone pays for it forever. Nothing references it from the repo; the launcher in
 # tools/launchers/ does not. Binaries belong on the machine, not in the history.
 .tools/
+
+# XL1 distributor recovery material (server-only external file)
+**/sender.js
+!src/xl1-arcade/sender.js
