@@ -81,7 +81,7 @@ const ngrok = resolveNgrokLaunch({ ...process.env, ...rootEnv });
 if (ngrok.enabled) {
   apps.push({
     name: 'winlew-ngrok',
-    script: 'ngrok',
+    script: ngrok.command,
     interpreter: 'none',
     args: ngrok.args,
     cwd: ROOT,

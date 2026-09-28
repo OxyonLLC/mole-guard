@@ -9,3 +9,29 @@ test('kill switch records paused zero reward',async()=>{let now=new Date('2026-0
 test('live mode refuses to boot without an explicit signer adapter',()=>assert.throws(()=>getArcadeConfig({XL1_REWARD_MODE:'live'}),/requires_XL1_REWARD_SIGNER_ADAPTER/));
 test('historical entries retain the rate used when earned',async()=>{const h=harness();const first=await earn(h,10);const changed=new ArcadeRewardService({store:h.service.store,config:getArcadeConfig({XL1_REWARD_MODE:'dry-run',XL1_REWARD_PER_POINT:'0.01',XL1_DAILY_REWARD_CAP:'10'}),now:h.service.now,id:()=> 'changed-rate'});const session=await changed.start({identityId:'u1',wallet:'1111111111111111111111111111111111111111',game:'diglew'});h.advance(40000);const second=await changed.complete({identityId:'u1',sessionId:session._id,nonce:session.nonce,rawScore:2500});assert.equal(first.rewardRate,'0.05');assert.equal(second.rewardRate,'0.01')});
 test('UTC date change creates a fresh daily allowance',async()=>{let now=new Date('2026-09-19T23:55:00Z');let id=0;const service=new ArcadeRewardService({store:new MemoryArcadeStore(),config:getArcadeConfig({XL1_REWARD_MODE:'dry-run'}),now:()=>now,id:()=>`reset-${++id}`});let s=await service.start({identityId:'u1',wallet:'1111111111111111111111111111111111111111',game:'diglew'});now=new Date('2026-09-19T23:59:00Z');await service.complete({identityId:'u1',sessionId:s._id,nonce:s.nonce,rawScore:50000});s=await service.start({identityId:'u1',wallet:'1111111111111111111111111111111111111111',game:'diglew'});now=new Date('2026-09-20T00:00:20Z');const next=await service.complete({identityId:'u1',sessionId:s._id,nonce:s.nonce,rawScore:250});assert.equal(next.rewardDay,'2026-09-20');assert.equal(next.actualXl1,'0.05')});
+
+test('expired sessions cannot earn', async () => {
+  const h = harness();
+  const s = await h.service.start({ identityId: 'u1', wallet: '1'.repeat(40), game: 'diglew' });
+  h.advance(7200000);
+  await assert.rejects(() => h.service.complete({ identityId: 'u1', sessionId: s._id, nonce: s.nonce, rawScore: 250 }), /session_expired/);
+});
+
+test('replaced sessions are rejected and completed retries still require the nonce', async () => {
+  const h = harness();
+  const s = await h.service.start({ identityId: 'u1', wallet: '1'.repeat(40), game: 'diglew' });
+  const current = await h.service.start({ identityId: 'u1', wallet: '1'.repeat(40), game: 'diglew' });
+  h.advance(40000);
+  await assert.rejects(() => h.service.complete({ identityId: 'u1', sessionId: s._id, nonce: s.nonce, rawScore: 250 }), /session_not_active/);
+  await h.service.complete({ identityId: 'u1', sessionId: current._id, nonce: current.nonce, rawScore: 250 });
+  await assert.rejects(() => h.service.complete({ identityId: 'u1', sessionId: current._id, nonce: 'wrong', rawScore: 250 }), /session_nonce_invalid/);
+});
+
+test('an arbitrary adapter string cannot enable live payouts', () => {
+  assert.throws(() => getArcadeConfig({ XL1_REWARD_MODE: 'live', XL1_REWARD_SIGNER_ADAPTER: 'anything' }), /supported_signer_adapter/);
+});
+
+test('ledger configuration rejects unsafe integer amounts', () => {
+  assert.throws(() => getArcadeConfig({ XL1_DAILY_REWARD_CAP: '9007199254.740992' }), /out_of_range/);
+  assert.throws(() => getArcadeConfig({ XL1_REWARD_PER_POINT: '9007199254.740992' }), /out_of_range/);
+});

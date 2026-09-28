@@ -1,0 +1,109 @@
+(function () {
+  'use strict';
+  const allowed = {
+    diglew: ['DigLEW', 'diglew'], pacmole: ['Pac-Mole', 'pac'],
+    rootglide: ['Root Glide', 'rootglide'], burrowblaster: ['Burrow Blaster', 'blaster'],
+    grubdrop: ['Grub Drop', 'grubdrop'],
+  };
+  const game = new URLSearchParams(location.search).get('game');
+  const frame = document.getElementById('game');
+  const badge = document.getElementById('reward-state');
+  if (!Object.hasOwn(allowed, game)) { location.replace('/xl1/arcade/'); return; }
+  document.getElementById('game-name').textContent = allowed[game][0];
+  document.title = `${allowed[game][0]} — XL1 Arcade`;
+
+  frame.addEventListener('load', async () => {
+    const win = frame.contentWindow;
+    const originalFetch = win.fetch.bind(win);
+    let rewardSession;
+    let pendingStart;
+    const claims = new Map();
+
+    async function startSession() {
+      if (game === 'grubdrop') { badge.textContent = 'Rewards: not enabled'; return null; }
+      if (pendingStart) return pendingStart;
+      pendingStart = (async () => {
+        try {
+          const response = await win.WinLEWAuth.hubApiFetch('/api/xl1-arcade/sessions', {
+            method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ game }),
+          });
+          const data = await response.json();
+          if (!response.ok) throw new Error(data.error || 'unavailable');
+          rewardSession = data;
+          return data;
+        } catch (error) {
+          badge.textContent = ['authentication_required', 'verified_xl1_wallet_required'].includes(error.message)
+            ? 'Rewards: connect a verified XL1 wallet' : 'Rewards: unavailable';
+          return null;
+        }
+      })();
+      try { return await pendingStart; } finally { pendingStart = null; }
+    }
+
+    async function complete(session, rawScore) {
+      // Retrying uses the exact same session/nonce/score, never a new award.
+      for (let attempt = 0; attempt < 2; attempt += 1) {
+        try {
+          const response = await win.WinLEWAuth.hubApiFetch(`/api/xl1-arcade/sessions/${encodeURIComponent(session.sessionId)}/complete`, {
+            method: 'POST', headers: { 'content-type': 'application/json' },
+            body: JSON.stringify({ nonce: session.nonce, rawScore }),
+          });
+          const result = await response.json();
+          if (!response.ok || !result.reward) {
+            badge.textContent = 'Reward rejected';
+            return { ok: false, error: result.error || 'reward_rejected', payout: 0 };
+          }
+          const reward = result.reward;
+          badge.textContent = `${reward.status === 'SIMULATED' ? 'Simulated' : reward.status}: +${reward.actualXl1} XL1`;
+          return { ok: true, payout: 0, xl1Reward: reward };
+        } catch {
+          if (attempt === 0) await new Promise(resolve => setTimeout(resolve, 500));
+        }
+      }
+      badge.textContent = 'Reward status unknown; check activity';
+      return { ok: false, error: 'reward_status_unknown', payout: 0 };
+    }
+
+    // Intercept BEFORE sending: embedded play must never also create a WINLEW
+    // claim in the canonical hub ledger. Other hub requests keep their behavior.
+    win.fetch = async function (input, init) {
+      const url = new URL(typeof input === 'string' ? input : input?.url || String(input), win.location.href);
+      const requestPath = url.pathname.endsWith('/api-proxy.php') ? url.searchParams.get('path') : url.pathname;
+      if (requestPath !== '/api/rewards/claim') return originalFetch(input, init);
+      let claim;
+      try {
+        claim = JSON.parse(init?.body ?? await input.clone().text());
+      } catch { return new win.Response(JSON.stringify({ ok: false, error: 'claim_invalid', payout: 0 }), { status: 400 }); }
+      const respond = result => new win.Response(JSON.stringify(result), { headers: { 'content-type': 'application/json' } });
+      if (game === 'grubdrop' || claim.game !== game) return respond({ ok: false, skipped: true, payout: 0 });
+      if (!Number.isSafeInteger(claim.meta?.score) || claim.meta.score < 0 || !claim.roundKey) {
+        return respond({ ok: false, error: 'claim_invalid', payout: 0 });
+      }
+      const key = String(claim.roundKey);
+      if (!claims.has(key)) {
+        const session = rewardSession;
+        if (!session) return respond({ ok: false, error: 'reward_session_unavailable', payout: 0 });
+        rewardSession = null;
+        const pending = complete(session, claim.meta.score).then(async result => {
+          await startSession();
+          return result;
+        });
+        claims.set(key, pending);
+      }
+      return respond(await claims.get(key));
+    };
+
+    // The hub dynamically imports its launcher; wait for both auth and launcher.
+    for (let attempt = 0; attempt < 100; attempt += 1) {
+      if (win.WinLEWAuth?.hubApiFetch && win.WinLEWLaunchDebug?.startGameFromLaunchKey) {
+        const session = await startSession();
+        if (session) badge.textContent = `Rewards: ${session.mode || 'dry-run'}`;
+        await win.WinLEWLaunchDebug.startGameFromLaunchKey(allowed[game][1]);
+        return;
+      }
+      await new Promise(resolve => setTimeout(resolve, 100));
+    }
+    badge.textContent = 'Game launch unavailable';
+  });
+  frame.src = '/mole-hub/?xl1arcade=1';
+})();

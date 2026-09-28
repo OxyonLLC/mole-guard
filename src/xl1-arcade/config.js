@@ -1,6 +1,47 @@
+import { getPayoutConfig } from './payout-config.js';
 const UNITS_PER_XL1 = 1_000_000n;
-function bool(value, fallback) { if (value == null || value === '') return fallback; return ['1','true','yes','on'].includes(String(value).trim().toLowerCase()); }
-export function decimalToUnits(value, name) { const raw=String(value??'').trim(); if(!/^\d+(?:\.\d{1,6})?$/.test(raw)) throw new Error(`${name}_invalid`); const [whole,fraction='']=raw.split('.'); return BigInt(whole)*UNITS_PER_XL1+BigInt((fraction+'000000').slice(0,6)); }
-export function unitsToDecimal(units) { const value=BigInt(units||0); const whole=value/UNITS_PER_XL1; const fraction=String(value%UNITS_PER_XL1).padStart(6,'0').replace(/0+$/,''); return fraction?`${whole}.${fraction}`:String(whole); }
-export function getArcadeConfig(env=process.env) { const rewardPerPoint=decimalToUnits(env.XL1_REWARD_PER_POINT||'0.05','XL1_REWARD_PER_POINT'); const dailyCap=decimalToUnits(env.XL1_DAILY_REWARD_CAP||'10','XL1_DAILY_REWARD_CAP'); const mode=String(env.XL1_REWARD_MODE||'dry-run').trim().toLowerCase(); if(!['dry-run','live'].includes(mode)) throw new Error('XL1_REWARD_MODE_invalid'); const enabled=bool(env.XL1_GAME_REWARDS_ENABLED,true); const signerAdapter=String(env.XL1_REWARD_SIGNER_ADAPTER||'').trim(); if(mode==='live'&&!signerAdapter) throw new Error('live_mode_requires_XL1_REWARD_SIGNER_ADAPTER'); return Object.freeze({enabled,mode,rewardPerPoint,dailyCap,distributor:'e5f3f3349cc84d730e7f3332939f98da24639002',rewardDayTimezone:'UTC',signerAdapter,lowBalanceWarning:String(env.DISTRIBUTOR_LOW_BALANCE_WARNING||'').trim(),payoutPausedThreshold:String(env.DISTRIBUTOR_PAYOUT_PAUSED_THRESHOLD||'').trim()}); }
+const MAX_UNITS = BigInt(Number.MAX_SAFE_INTEGER);
+
+function bool(value, fallback) {
+  if (value == null || value === '') return fallback;
+  return ['1', 'true', 'yes', 'on'].includes(String(value).trim().toLowerCase());
+}
+
+export function decimalToUnits(value, name) {
+  const raw = String(value ?? '').trim();
+  if (!/^\d+(?:\.\d{1,6})?$/.test(raw)) throw new Error(`${name}_invalid`);
+  const [whole, fraction = ''] = raw.split('.');
+  const units = BigInt(whole) * UNITS_PER_XL1 + BigInt((fraction + '000000').slice(0, 6));
+  if (units > MAX_UNITS) throw new Error(`${name}_out_of_range`);
+  return units;
+}
+
+export function unitsToDecimal(units) {
+  const value = BigInt(units || 0);
+  const whole = value / UNITS_PER_XL1;
+  const fraction = String(value % UNITS_PER_XL1).padStart(6, '0').replace(/0+$/, '');
+  return fraction ? `${whole}.${fraction}` : String(whole);
+}
+
+export function getArcadeConfig(env = process.env) {
+  const rewardPerPoint = decimalToUnits(env.XL1_REWARD_PER_POINT || '0.05', 'XL1_REWARD_PER_POINT');
+  const dailyCap = decimalToUnits(env.XL1_DAILY_REWARD_CAP || '10', 'XL1_DAILY_REWARD_CAP');
+  const mode = String(env.XL1_REWARD_MODE || 'dry-run').trim().toLowerCase();
+  if (!['dry-run', 'live'].includes(mode)) throw new Error('XL1_REWARD_MODE_invalid');
+  const signerAdapter = String(env.XL1_REWARD_SIGNER_ADAPTER || '').trim();
+  if (mode === 'live' && !signerAdapter) throw new Error('live_mode_requires_XL1_REWARD_SIGNER_ADAPTER');
+  if (mode === 'live' && signerAdapter !== 'xl1-sdk') throw new Error('live_mode_requires_supported_signer_adapter');
+  const payout = mode === 'live' ? getPayoutConfig(env) : null;
+  if (mode === 'live' && !env.XL1_VERIFICATION_FILE) throw new Error('XL1_VERIFICATION_FILE_required');
+  const distributor = String(env.XL1_DISTRIBUTOR_ADDRESS || 'e5f3f3349cc84d730e7f3332939f98da24639002').trim().replace(/^0x/i, '').toLowerCase();
+  if (!/^[a-f0-9]{40}$/.test(distributor)) throw new Error('XL1_DISTRIBUTOR_ADDRESS_invalid');
+  const lowBalanceWarning = String(env.DISTRIBUTOR_LOW_BALANCE_WARNING || '').trim();
+  const payoutPausedThreshold = String(env.DISTRIBUTOR_PAYOUT_PAUSED_THRESHOLD || '').trim();
+  if (lowBalanceWarning) decimalToUnits(lowBalanceWarning, 'DISTRIBUTOR_LOW_BALANCE_WARNING');
+  if (payoutPausedThreshold) decimalToUnits(payoutPausedThreshold, 'DISTRIBUTOR_PAYOUT_PAUSED_THRESHOLD');
+  return Object.freeze({ enabled: bool(env.XL1_GAME_REWARDS_ENABLED, true), mode,
+    rewardPerPoint, dailyCap, distributor, network: payout?.network || null, chainId: payout?.chainId || null, rewardDayTimezone: 'UTC', signerAdapter,
+    lowBalanceWarning, payoutPausedThreshold });
+}
+
 export { UNITS_PER_XL1 };
