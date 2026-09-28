@@ -3,7 +3,9 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>GeoHackers — WinLEW · XL1</title>
 <meta name="description" content="GeoHackers on XYO's XL1: verified wallets, proofs anyone can check, and XL1 you can actually receive.">
-<link rel="stylesheet" href="/xl1/shared/atmosphere.css?v=2bc0ba7">
+<script>document.documentElement.classList.add('xl1-js')</script>
+<link rel="stylesheet" href="/xl1/shared/atmosphere.css?v=cc0927"><link rel="stylesheet" href="/xl1/shared/shell.css?v=cc0927">
+<body class="xl1-shell">
 <a class="skip" href="#main">Skip to content</a><header class="site"><div class="wrap"><a class="brand" href="/xl1/"><span class="mark">◆</span> XL1 <small>by WinLEW</small></a><span class="tag alpha">alpha</span><button class="nav-toggle" type="button" aria-expanded="false" aria-controls="xl1-nav">Menu</button><nav class="site" id="xl1-nav" aria-label="XL1"><a href="/xl1/">Overview</a><a href="/xl1/#producers">Producers</a><a href="/xl1/#projects" aria-current="page">Projects</a><a href="/xl1/#proofs">Proofs</a><a href="/xl1/#learn">Learn</a></nav></div></header>
 
 <main class="wrap" id="main"><div class="breadcrumbs"><a href="/">WinLEW</a><span>/</span><a href="/xl1/">XL1</a><span>/</span>GeoHackers</div>
@@ -13,6 +15,7 @@
        a signed, on-chain record anyone can check without trusting the person making the claim.</p>
     <p>GeoHackers is a Discord bot on XYO's XL1. It verifies wallets, hands out XL1, runs games,
        and turns what happens into proofs rather than into someone's word for it.</p>
+    <div class="hero-actions"><a class="button" href="https://discord.gg/dJ7rPhy333" target="_blank" rel="noopener">Use it in Discord ↗</a><a class="button secondary" href="#faucet">Getting XL1</a></div>
   </section>
 
   <div class="section-title">What the bot does</div>
@@ -49,7 +52,7 @@
     </div>
   </div>
 
-  <div class="section-title">Getting XL1</div>
+  <div class="section-title" id="faucet">Getting XL1</div>
   <div class="note">
     <strong>It starts in Discord, and that is deliberate.</strong>
     A faucet you can reach with a URL is a faucet that gets drained by a script, and verifying a
@@ -58,7 +61,7 @@
     <br><br>
     A Discord account is not perfect either, but it has history and it has cost. So the bot issues
     the link, this page only explains it. Run <code>/verify</code> in Discord, sign with your
-    wallet, then <code>/faucet</code>.
+    wallet, then <code>/faucet</code>. The bot lives in the <a href="https://discord.gg/dJ7rPhy333" target="_blank" rel="noopener">WinLEW Discord ↗</a>.
   </div>
 
   <div class="section-title">The wallets</div>
@@ -200,7 +203,7 @@ fetch(GH_DATA + '?t=' + Date.now(), { cache: 'no-store' })
       'them, not a statement about the bot \u2014 which is why nothing above shows a zero.'
   })
 </script>
-<script src="/xl1/shared/navigation.js?v=2bc0ba7" defer></script>
+<script src="/xl1/shared/shell.js?v=cc0927" defer></script><script src="/xl1/shared/navigation.js?v=cc0927" defer></script>
 
 <footer class="site"><div class="wrap">
   Independent community project — <strong>not affiliated with, endorsed by, or supported by XYO Network</strong>.

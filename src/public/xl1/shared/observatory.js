@@ -1,11 +1,18 @@
 (function () {
   'use strict'
 
+  // Control Center telemetry. Reads only the public status feeds the producers and publishers
+  // already push to xl1-status-data -- never XL1 RPC, never a producer. Producer feeds refresh
+  // every 30 s while the tab is visible; the GeoHackers and race feeds are read once per load.
+  // Loaded by /xl1/ (index.html). Every DOM write tolerates a missing element, so a page can
+  // carry any subset of the ids below.
   const T = window.XL1Telemetry
+  const RAW = 'https://raw.githubusercontent.com/LewSales/xl1-status-data/main/'
   const FEEDS = [
-    { key: 'windows', label: 'Windows', url: 'https://raw.githubusercontent.com/LewSales/xl1-status-data/main/windows.json' },
-    { key: 'rbpi3', label: 'Raspberry Pi 3 B+', url: 'https://raw.githubusercontent.com/LewSales/xl1-status-data/main/rbpi3.json' },
+    { key: 'windows', prefix: 'win', label: 'Windows', url: RAW + 'windows.json' },
+    { key: 'rbpi3', prefix: 'pi', label: 'Raspberry Pi 3 B+', url: RAW + 'rbpi3.json' },
   ]
+  const EXTRA = { geohackers: RAW + 'geohackers.json', race: RAW + 'race.json' }
   const REFRESH_MS = 30 * 1000
   const REQUEST_TIMEOUT_MS = 8 * 1000
   const $ = (id) => document.getElementById(id)
@@ -14,17 +21,15 @@
   }[character]))
   const num = (number) => T.value(number, (v) => Number(v).toLocaleString())
 
-  async function fetchFeed(feed) {
+  async function fetchJson(url, requireSchema = true) {
     const controller = new AbortController()
     const timeout = setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS)
     try {
-      const separator = feed.url.includes('?') ? '&' : '?'
-      const response = await fetch(`${feed.url}${separator}t=${Date.now()}`, {
-        cache: 'no-store', signal: controller.signal,
-      })
+      const separator = url.includes('?') ? '&' : '?'
+      const response = await fetch(`${url}${separator}t=${Date.now()}`, { cache: 'no-store', signal: controller.signal })
       if (!response.ok) throw new Error(`HTTP ${response.status}`)
       const data = await response.json()
-      if (data.schema !== 1) throw new Error('unsupported telemetry schema')
+      if (requireSchema && data.schema !== 1) throw new Error('unsupported telemetry schema')
       return data
     } finally {
       clearTimeout(timeout)
@@ -37,31 +42,46 @@
     element.className = `status-dot ${cssState}`
     element.textContent = label
   }
-
-  // This module is shared across pages that don't all carry the same tiles
-  // (index has the full observatory grid, compare/crypto-spades/geohackers/
-  // verify don't) -- every DOM write here must tolerate a missing element
-  // the same way setState already does, or one page's markup crashes the
-  // render for every page that includes this file.
   function setText(element, text) {
     if (!element) return
     element.textContent = text
+  }
+  function setHtml(element, html) {
+    if (!element) return
+    element.innerHTML = html
+  }
+  // A status tile: data-state drives its colour; the value and sub-line are plain text.
+  function setTile(key, state, value, sub) {
+    const tile = $(`stat-${key}`)
+    if (tile) tile.dataset.state = state
+    setText($(`stat-${key}-v`), value)
+    setText($(`stat-${key}-sub`), sub)
   }
 
   function resultState(result) {
     return result.ok ? T.sourceState(result.data) : { state: 'unknown', label: 'unknown', age: null }
   }
+  const TILE_LABEL = { online: 'Online', stale: 'Stale', offline: 'No recent telemetry', unknown: 'No telemetry' }
 
   function renderObservatory(results) {
     const states = results.map(resultState)
     results.forEach((result, index) => {
-      const prefix = index === 0 ? 'win' : 'pi'
+      const prefix = result.feed?.prefix || (index === 0 ? 'win' : 'pi')
       const state = states[index]
+      const d = result.ok ? result.data : null
       setState($(`obs-${prefix}-status`), state.state, state.label)
       setState($(`card-${prefix}-status`), state.state, state.state === 'online' ? '' : state.label)
       setText($(`card-${prefix}-pill`), state.label)
-      setText($(`card-${prefix}-metric`), result.ok && result.data.producer?.sharePercent != null
-        ? `${result.data.producer.sharePercent}% observed share` : '')
+      setText($(`card-${prefix}-metric`), d?.producer?.sharePercent != null ? `${d.producer.sharePercent}% observed share` : '')
+      // Control Center producer card and status tile.
+      setText($(`${prefix}-last`), num(d?.producer?.lastBlock))
+      setText($(`${prefix}-total`), num(d?.producer?.blocks?.total))
+      setText($(`${prefix}-24h`), num(d?.producer?.blocks?.day24h))
+      setText($(`${prefix}-share`), d?.producer?.sharePercent != null ? `${d.producer.sharePercent}%` : '—')
+      setText($(`${prefix}-rank`), d?.producer?.rank != null ? `#${d.producer.rank} of ${d.producer.producers ?? '—'}` : '—')
+      setText($(`${prefix}-age`), state.age == null ? 'no telemetry' : `updated ${T.ageText(state.age)}`)
+      setTile(prefix, state.state, TILE_LABEL[state.state] || 'No telemetry',
+        d ? `${d.producer?.sharePercent != null ? `${d.producer.sharePercent}% share · ` : ''}${state.age == null ? '' : T.ageText(state.age)}` : 'feed unreachable')
     })
 
     const liveCount = states.filter((state) => state.state === 'online').length
@@ -73,7 +93,8 @@
     const available = results.filter((result) => result.ok)
     const primary = available.find((result) => result.data.network) || available[0]
     const network = primary?.data.network
-    setText($('obs-block'), num(network?.observed?.toBlock ?? primary?.data.chain?.currentBlock))
+    const head = network?.observed?.toBlock ?? primary?.data.chain?.currentBlock
+    setText($('obs-block'), num(head))
     setText($('obs-blocktime'), network?.blockTime?.meanSeconds != null
       ? `${Number(network.blockTime.meanSeconds).toFixed(1)}s mean` : '—')
     setText($('obs-observed'), num(network?.observed?.blocks))
@@ -81,45 +102,18 @@
       ? num(available.reduce((sum, result) => sum + Number(result.data.producer?.blocks?.total || 0), 0)) : '—')
 
     const times = available.map((result) => T.timestampMs(result.data.generatedAt)).filter(Number.isFinite)
-    setText($('obs-updated'), times.length
-      ? `Last telemetry update: ${T.ageText(Date.now() - Math.max(...times))}`
-      : 'No telemetry reachable right now.')
-  }
+    const freshest = times.length ? Date.now() - Math.max(...times) : null
+    setText($('obs-updated'), freshest != null ? `Last telemetry update: ${T.ageText(freshest)}` : 'No telemetry reachable right now.')
 
-  function comparisonRows(results) {
-    const data = results.map((result) => result.ok ? result.data : null)
-    const display = (item, getter, formatter) => item ? T.value(getter(item), formatter) : '—'
-    const percent = (v) => `${v}%`
-    const seconds = (v) => `${Number(v).toFixed(1)}s`
-    const milliseconds = (v) => `${Math.round(v)}ms`
-    const row = (label, getter, formatter) => ({ label, values: data.map((item) => display(item, getter, formatter)) })
-    return [
-      { label: 'Status', values: results.map((result) => resultState(result).label) },
-      row('Blocks observed', (d) => d.network?.observed?.blocks, num),
-      row('Blocks produced', (d) => d.producer?.blocks?.total, num),
-      row('Production %', (d) => d.producer?.sharePercent, percent),
-      row('Average block time', (d) => d.network?.blockTime?.meanSeconds, seconds),
-      row('Build-cycle P50', (d) => d.latency?.cycleP50Ms, milliseconds),
-      row('Build-cycle P95', (d) => d.latency?.cycleP95Ms, milliseconds),
-      row('Candidates built', (d) => d.race?.built, num),
-      row('Latest produced block', (d) => d.producer?.lastBlock, num),
-      { label: 'Telemetry age', values: results.map((result) => {
-        const state = resultState(result)
-        return state.age == null ? '—' : T.ageText(state.age)
-      }) },
-    ]
-  }
-
-  function renderComparison(results) {
-    if (!$('cmp-table-body') || !$('cmp-cards')) return
-    const rows = comparisonRows(results)
-    $('cmp-table-body').innerHTML = rows.map((row) =>
-      `<tr><td>${esc(row.label)}</td><td class="num">${esc(row.values[0])}</td><td class="num">${esc(row.values[1])}</td></tr>`
-    ).join('')
-    $('cmp-cards').innerHTML = ['🖥️ Windows', '🍓 Pi 3 B+'].map((name, index) => `
-      <div class="cmp-card"><h3>${name}</h3>${rows.map((row) =>
-        `<div class="row"><span class="k">${esc(row.label)}</span><span>${esc(row.values[index])}</span></div>`
-      ).join('')}</div>`).join('')
+    // Network tile: what our producers observe of the chain. It is only "online" when at least one
+    // producer's view is current; otherwise it says so instead of guessing.
+    const netState = liveCount ? 'online' : knownCount ? (states.some((s) => s.state === 'stale') ? 'stale' : 'offline') : 'unknown'
+    setTile('network', netState, head != null ? `Block #${num(head)}` : 'No telemetry',
+      freshest != null ? `seen by our producers · ${T.ageText(freshest)}` : 'no producer telemetry reachable')
+    try {
+      window.dispatchEvent(new CustomEvent('xl1:network', { detail: { state: netState,
+        note: head != null ? `Block #${num(head)} · ${T.ageText(freshest)}` : 'No producer telemetry reachable.' } }))
+    } catch { /* old browsers: the sidebar keeps its neutral label */ }
   }
 
   function renderProofs(results) {
@@ -137,21 +131,57 @@
       </div>`).join('') : '<div class="proof-item"><span class="ico" aria-hidden="true">◆</span><div class="body">No recent verifiable activity available.</div></div>'
   }
 
+  // GeoHackers runs the XL1 faucet (/faucet, /drip in Discord). Its public feed says whether the
+  // bot's proof pipeline has reported recently; a stale feed is shown as stale, never as live.
+  function renderGeoHackers(result) {
+    const state = result.ok ? T.sourceState(result.data) : { state: 'unknown', age: null }
+    const d = result.ok ? result.data : null
+    const faucetSent = d?.byKind?.faucet
+    const label = { online: 'Reporting', stale: 'Stale feed', offline: 'No recent telemetry', unknown: 'No telemetry' }[state.state]
+    setTile('faucet', state.state, label, d ? `${state.age == null ? '' : `feed ${T.ageText(state.age)}`}${faucetSent != null ? ` · ${num(faucetSent)} faucet sends` : ''}` : 'feed unreachable')
+    for (const id of ['gh-status', 'faucet-status']) {
+      const el = $(id)
+      if (!el) continue
+      el.textContent = label
+      el.className = `pill ${state.state === 'online' ? 'live' : state.state === 'unknown' ? 'planned' : 'amber'}`
+    }
+    setText($('gh-proofs'), d?.proofs?.total != null ? `${num(d.proofs.total)} proofs recorded` : '')
+  }
+
+  // Block race summary from race.json (built off-box by the read-only race observer).
+  function renderRace(result) {
+    const d = result.ok ? result.data : null
+    const board = d?.board?.last1000
+    if (!board) { setText($('race-leader'), '—'); setText($('race-age'), 'race feed unreachable'); return }
+    const ranked = Object.entries(board).sort((a, b) => b[1] - a[1])
+    const place = (name) => ranked.findIndex(([n]) => n === name) + 1
+    setText($('race-leader'), `${ranked[0][0]} · ${ranked[0][1]} wins`)
+    setText($('race-ours'), `LewSales-2 #${place('LewSales-2') || '—'} · LewSales-pi3 #${place('LewSales-pi3') || '—'}`)
+    const rd = d.rankDist, n = rd ? Object.values(rd).reduce((a, b) => a + b, 0) : 0
+    setText($('race-rule'), n ? `2nd valid candidate won ${Math.round(100 * rd[2] / n)}% of ${num(d.heightsAnalysed)} races` : '')
+    const age = d.generatedAt ? Date.now() - d.generatedAt : null
+    setText($('race-age'), age == null ? '' : `updated ${T.ageText(age)}`)
+  }
+
   async function refresh(force) {
     if (document.hidden && !force) return
-    const settled = await Promise.allSettled(FEEDS.map(fetchFeed))
+    const settled = await Promise.allSettled(FEEDS.map((feed) => fetchJson(feed.url)))
     const results = settled.map((result, index) => result.status === 'fulfilled'
       ? { ok: true, feed: FEEDS[index], data: result.value }
       : { ok: false, feed: FEEDS[index], error: result.reason })
     renderObservatory(results)
-    renderComparison(results)
     renderProofs(results)
+  }
+  async function loadOnce(url, render, requireSchema) {
+    try { render({ ok: true, data: await fetchJson(url, requireSchema) }) } catch (error) { render({ ok: false, error }) }
   }
 
   // Small public surface for focused state/render tests; it performs no work.
-  window.XL1Observatory = { resultState, renderObservatory, renderComparison, renderProofs }
+  window.XL1Observatory = { resultState, renderObservatory, renderProofs, renderGeoHackers, renderRace }
 
   refresh(true)
+  if ($('stat-faucet') || $('gh-status')) loadOnce(EXTRA.geohackers, renderGeoHackers, true)
+  if ($('race-leader')) loadOnce(EXTRA.race, renderRace, false)
   setInterval(refresh, REFRESH_MS)
   document.addEventListener('visibilitychange', () => { if (!document.hidden) refresh() })
 })()

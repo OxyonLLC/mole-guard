@@ -33,3 +33,15 @@ Options -Indexes
     Header set Cache-Control "public, max-age=0, must-revalidate"
   </FilesMatch>
 </IfModule>
+
+# The shared/*.test.js files are Node tests kept beside the code they test.
+# They are not part of any page, so do not serve them.
+<FilesMatch "\.test\.js$">
+  <IfModule mod_authz_core.c>
+    Require all denied
+  </IfModule>
+  <IfModule !mod_authz_core.c>
+    Order allow,deny
+    Deny from all
+  </IfModule>
+</FilesMatch>

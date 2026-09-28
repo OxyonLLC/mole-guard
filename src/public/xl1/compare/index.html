@@ -16,6 +16,7 @@
   own row's error, never breaks the rest of the table.
 -->
 <style>
+  /* Table and status styles for this page; layout, type and chrome come from atmosphere.css. */
   :root {
     color-scheme: light dark;
     --bg:#f6f7f9; --panel:#fff; --line:#e3e6ea; --fg:#12151a; --muted:#5a6472;
@@ -25,12 +26,6 @@
     :root { --bg:#0e1013; --panel:#171a1f; --line:#262b33; --fg:#e6e9ee; --muted:#9aa4b2;
             --ok:#4ec97f; --warn:#e0a341; --bad:#ff8a7a; --accent:#5fc9c0; }
   }
-  * { box-sizing:border-box }
-  body { margin:0; background:var(--bg); color:var(--fg);
-    font:14px/1.5 ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif; }
-  header { padding:18px 20px; border-bottom:1px solid var(--line); background:var(--panel);
-    display:flex; align-items:center; gap:12px; flex-wrap:wrap }
-  h1 { font-size:16px; margin:0; letter-spacing:.2px }
   .pill { font-size:11px; padding:2px 9px; border-radius:999px; border:1px solid var(--line); color:var(--muted) }
   .status-pill { display:inline-flex; align-items:center; gap:6px; padding:2px 9px 2px 7px; border-radius:999px;
     font-size:11px; font-weight:700; letter-spacing:.03em; border:1px solid transparent }
@@ -50,12 +45,12 @@
   tbody tr:hover { background:color-mix(in srgb, var(--accent) 6%, transparent) }
   td.num, th.num { text-align:right; font-variant-numeric:tabular-nums }
   td.name { font-weight:600 }
-  a { color:var(--accent) }
   .sub { color:var(--muted); font-size:12px }
   .error-row td { color:var(--bad) }
-  footer { max-width:1100px; margin:16px auto 40px; padding:0 20px; color:var(--muted); font-size:12px }
 </style>
-<link rel="stylesheet" href="/xl1/shared/atmosphere.css?v=2bc0ba7"><style>.compare-page{padding-top:22px}.compare-page .panel{overflow:auto}.compare-page table{min-width:900px}.compare-page .hero{padding-bottom:30px}.compare-page .hero h1{font-size:clamp(38px,6vw,68px)}@media(max-width:660px){.compare-page{padding-top:12px}}</style>
+<script>document.documentElement.classList.add('xl1-js')</script>
+<link rel="stylesheet" href="/xl1/shared/atmosphere.css?v=cc0927"><link rel="stylesheet" href="/xl1/shared/shell.css?v=cc0927"><style>.compare-page{padding-top:22px}.compare-page .panel{overflow:auto}.compare-page table{min-width:900px}.compare-page .hero{padding-bottom:30px}.compare-page .hero h1{font-size:clamp(38px,6vw,68px)}@media(max-width:660px){.compare-page{padding-top:12px}}</style>
+<body class="xl1-shell">
 <a class="skip" href="#main">Skip to content</a><header class="site"><div class="wrap"><a class="brand" href="/xl1/"><span class="mark">◆</span> XL1 <small>by WinLEW</small></a><button class="nav-toggle" type="button" aria-expanded="false" aria-controls="xl1-nav">Menu</button><nav class="site" id="xl1-nav" aria-label="XL1"><a href="/xl1/">Overview</a><a href="/xl1/#producers" aria-current="page">Producers</a><a href="/xl1/#projects">Projects</a><a href="/xl1/#proofs">Proofs</a><a href="/xl1/#learn">Learn</a></nav></div></header>
 <main class="wrap compare-page" id="main"><div class="breadcrumbs"><a href="/">WinLEW</a><span>/</span><a href="/xl1/">XL1</a><span>/</span>Producer comparison</div><section class="hero"><div class="hero-kicker">Public telemetry</div><h1>Producer comparison.</h1><p>Two independent feeds, viewed side by side. A stale or unreachable source is labeled instead of being silently treated as current.</p><div class="pillrow"><span class="status-pill online" id="overall"><span class="dot" aria-hidden="true"></span>checking</span><span class="sub" id="updated">—</span></div></section>
   <div class="panel" tabindex="0" aria-label="Scrollable producer comparison">
@@ -163,4 +158,4 @@ tick(true)
 setInterval(tick, 30000)
 document.addEventListener('visibilitychange', () => { if (!document.hidden) tick() })
 </script>
-<script src="/xl1/shared/navigation.js?v=2bc0ba7" defer></script>
+<script src="/xl1/shared/shell.js?v=cc0927" defer></script><script src="/xl1/shared/navigation.js?v=cc0927" defer></script>

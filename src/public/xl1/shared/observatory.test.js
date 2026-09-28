@@ -5,11 +5,14 @@ await import('./telemetry-core.js')
 
 const elements = new Map()
 globalThis.window = globalThis
+const events = []
+globalThis.dispatchEvent = (e) => events.push(e)
+globalThis.CustomEvent = class { constructor(type, init) { this.type = type; this.detail = init?.detail } }
 globalThis.document = {
   hidden: false,
   addEventListener() {},
   getElementById(id) {
-    if (!elements.has(id)) elements.set(id, { className: '', textContent: '', innerHTML: '' })
+    if (!elements.has(id)) elements.set(id, { className: '', textContent: '', innerHTML: '', dataset: {} })
     return elements.get(id)
   },
 }
@@ -22,12 +25,16 @@ const feeds = [{ label: 'Windows' }, { label: 'Raspberry Pi 3 B+' }]
 const failed = feeds.map((feed) => ({ ok: false, feed }))
 
 O.renderObservatory(failed)
-O.renderComparison(failed)
 O.renderProofs(failed)
 assert.equal(elements.get('obs-win-status').textContent, 'unknown')
 assert.equal(elements.get('obs-pi-status').textContent, 'unknown')
 assert.equal(elements.get('obs-block').textContent, '—')
 assert.match(elements.get('proof-list').innerHTML, /No recent verifiable activity/)
+// Unreachable feeds are never shown as online.
+assert.equal(elements.get('stat-network').dataset.state, 'unknown')
+assert.equal(elements.get('stat-network-v').textContent, 'No telemetry')
+assert.equal(elements.get('stat-win-v').textContent, 'No telemetry')
+assert.equal(events.at(-1).detail.state, 'unknown')
 
 const stale = {
   schema: 1,
@@ -40,10 +47,25 @@ const stale = {
   latency: { cycleP50Ms: 0, cycleP95Ms: 0 },
 }
 O.renderObservatory([{ ok: true, feed: feeds[0], data: stale }, failed[1]])
-O.renderComparison([{ ok: true, feed: feeds[0], data: stale }, failed[1]])
 assert.equal(elements.get('obs-win-status').textContent, 'stale')
 assert.equal(elements.get('obs-pi-status').textContent, 'unknown')
 assert.equal(elements.get('obs-block').textContent, '0')
-assert.match(elements.get('cmp-table-body').innerHTML, />0</)
+assert.equal(elements.get('stat-win-v').textContent, 'Stale')
+assert.equal(events.at(-1).detail.state, 'stale')
 
-console.log('observatory failure-state tests passed')
+// GeoHackers / faucet: an old feed reads as stale, a missing one as no telemetry.
+O.renderGeoHackers({ ok: true, data: { schema: 1, generatedAt: new Date(Date.now() - 20 * 3600e3).toISOString(), proofs: { total: 3 }, byKind: { faucet: 2 } } })
+assert.equal(elements.get('stat-faucet-v').textContent, 'No recent telemetry')
+O.renderGeoHackers({ ok: false })
+assert.equal(elements.get('stat-faucet-v').textContent, 'No telemetry')
+
+// Race card.
+O.renderRace({ ok: true, data: { generatedAt: Date.now(), heightsAnalysed: 10, rankDist: { 1: 4, 2: 6 },
+  board: { last1000: { FreeCryptoA: 5, 'LewSales-2': 9, 'LewSales-pi3': 2 } } } })
+assert.equal(elements.get('race-leader').textContent, 'LewSales-2 · 9 wins')
+assert.equal(elements.get('race-ours').textContent, 'LewSales-2 #1 · LewSales-pi3 #3')
+assert.match(elements.get('race-rule').textContent, /60% of 10/)
+O.renderRace({ ok: false })
+assert.equal(elements.get('race-age').textContent, 'race feed unreachable')
+
+console.log('observatory failure-state, faucet and race tests passed')

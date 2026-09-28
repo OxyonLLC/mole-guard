@@ -3,12 +3,13 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>XL1 Block Producer</title>
 <!--
-  Reads status.json beside it and renders. No build step, no dependencies, no
-  external requests: it is one file that a static host serves and a browser
-  runs, which is the whole reason it can live anywhere.
+  Reads windows.json from the public xl1-status-data repository (DATA_URL below) and
+  renders. No build step, no dependencies: it is one file that a static host
+  serves and a browser runs, which is the whole reason it can live anywhere.
 
-  Everything it shows comes from /api/public on the node -- an allow-list
-  projection, so this page cannot display something private even by mistake.
+  Everything it shows is what the node's publisher pushed from /api/public -- an
+  allow-list projection, so this page cannot display something private even by
+  mistake. The slim bar above the header links back to the XL1 Control Center.
   DATA_URL, REFRESH_MS and the schema>1 guard below are that boundary and the
   versioning contract; a redesign changes how this looks, never what it reads.
 -->
@@ -152,6 +153,7 @@
     border:1px solid var(--line); border-radius:999px; padding:3px 10px; margin-right:4px }
   header .home:hover { color:var(--fg); border-color:var(--muted) }
 </style>
+<nav class="xl1-return" aria-label="XL1"><style>.xl1-return{display:flex;flex-wrap:wrap;align-items:center;gap:4px 14px;padding:7px 20px;background:#050a0d;border-bottom:1px solid rgba(111,224,205,.16);font:600 12px/1.6 ui-sans-serif,system-ui,sans-serif}.xl1-return a{color:#91aaa9;text-decoration:none;padding:4px 0}.xl1-return a:hover,.xl1-return a:focus-visible{color:#eaf7f5}.xl1-return a:first-child{color:#eaf7f5;font-weight:800}.xl1-return a:first-child span{color:#e1ae68}</style><a href="/xl1/"><span aria-hidden="true">◆</span> XL1 Control Center</a><a href="/xl1/#producers">Producers</a><a href="/xl1/compare/">Compare</a><a href="/xl1/race/">Block Race</a></nav>
 <header>
   <a class="home" href="/xl1/">&larr; WinLEW &middot; XL1</a>
   <h1>⛏️ XL1 Block Producer</h1>
