@@ -60,7 +60,9 @@ describe("known-dead links stay gone", () => {
     test(`no live link to ${dead}`, () => {
       const offenders = files
         .filter((f) => withoutComments(readFileSync(f, "utf8")).includes(dead))
-        .map((f) => f.replace(publicRoot, ""))
+        // Normalise to URL-style "/" separators: on Windows the walked paths use
+        // "\", so the archive exemption below never matched and this failed there.
+        .map((f) => f.replace(publicRoot, "").replace(/\\/g, "/"))
         // The legacy artifact at /images/old-index.htm is a preserved historical
         // copy, noindex and unlinked; it is tracked in the QA report rather than
         // edited, because rewriting an archived page falsifies the archive.

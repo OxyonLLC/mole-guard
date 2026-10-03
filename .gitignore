@@ -116,3 +116,8 @@ src/faucet/user_bans.json
 # XL1 distributor recovery material (server-only external file)
 **/sender.js
 !src/xl1-arcade/sender.js
+
+# The GeoHackers verify proxy upstream names the bot machine's Tailscale Funnel
+# address. Like verify/api-proxy-secret.php it stays on disk and on the host, but
+# never in git. Template: src/public/xl1/verify/api-proxy-upstream.example.php
+src/public/xl1/verify/api-proxy-upstream.php

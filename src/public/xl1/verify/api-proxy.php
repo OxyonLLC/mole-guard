@@ -22,23 +22,24 @@
 //   1. GEOHACKERS_API_BASE in the environment, if the host allows setting one
 //   2. api-proxy-upstream.php beside this file returning the string -- the same
 //      shape as api-proxy-secret.php next to the WinLEW proxy, because shared
-//      hosting frequently cannot set per-directory environment variables
-//   3. the Tailscale Funnel address of the machine running the bot
+//      hosting frequently cannot set per-directory environment variables.
+//      That file is git-ignored (it names the bot machine's Tailscale Funnel
+//      address); copy api-proxy-upstream.example.php to create it.
 //
-// The default is a funnel URL rather than a tunnel hostname on purpose. The
-// previous value here was a free ngrok address, and free ngrok hostnames are
-// regenerated on every restart -- when that one died it took verification with
-// it, silently, for weeks. A funnel address is tied to the machine and the
-// tailnet, so it survives restarts.
+// There is deliberately no hard-coded fallback. It used to be the funnel
+// address of the developer's own laptop, tracked in git; a missing config now
+// fails loudly with a generic 503 instead of quietly pointing somewhere.
 $WINLEW_API_BASE = getenv('GEOHACKERS_API_BASE') ?: getenv('WINLEW_API_BASE') ?: '';
 if ($WINLEW_API_BASE === '' && is_readable(__DIR__ . '/api-proxy-upstream.php')) {
     $loadedUpstream = include __DIR__ . '/api-proxy-upstream.php';
     if (is_string($loadedUpstream)) { $WINLEW_API_BASE = trim($loadedUpstream); }
 }
 if ($WINLEW_API_BASE === '') {
-    // "-1" is a Tailscale name-collision suffix, not a version marker --
-    // another device already held "lewsales-laptop". Don't drop it.
-    $WINLEW_API_BASE = 'https://lewsales-laptop-1.tailc3695.ts.net';
+    http_response_code(503);
+    header('Content-Type: application/json');
+    header('Cache-Control: no-store');
+    echo json_encode(['ok' => false, 'error' => 'verification_upstream_not_configured']);
+    exit;
 }
 
 $pathInfo = $_SERVER['PATH_INFO'] ?? '';
