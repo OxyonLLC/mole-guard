@@ -343,9 +343,11 @@ export function buildWebsiteLinks({ baseUrl = (process.env.WEBSITE_BASE_URL || '
     // page, so it appears — as the one route into that group.
     `• All external links — ${u('/links/')}`,
     '',
-    '**🚀 Beyond WinLEW**',
+    // Mirrors nav.js's OXYON group (renamed from BEYOND WINLEW on 2026-10-03).
+    '**🚀 Oxyon**',
+    '• Oxyon — <https://oxyon.io/>',
+    `• Oxyon Wallet (Beta) — ${u('/ecosystem/geowallet/')}`,
     `• In the XYO Ecosystem — ${u('/xyo/')}`,
-    `• GeoWallet (Beta) — ${u('/ecosystem/geowallet/')}`,
     `• GeoAgora (Soon) — ${u('/ecosystem/geoagora/')}`,
     `• GeoJustice (Soon) — ${u('/ecosystem/geojustice/')}`,
     `• GeoHackers (Soon) — ${u('/ecosystem/geohackers/')}`,

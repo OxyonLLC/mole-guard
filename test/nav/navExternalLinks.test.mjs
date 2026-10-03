@@ -85,8 +85,10 @@ test("group order is what was last decided", () => {
   assert.deepEqual(groupTitles.slice(0, 4),
     ["PLAY & EARN", "LEARN & CONNECT", "TRUST & TRANSPARENCY", "BUILD & CONTRIBUTE"],
     "The first four group names/order changed. Change it deliberately or not at all.");
-  assert.ok(groupTitles.indexOf("THIRD-PARTY LINKS") < groupTitles.indexOf("BEYOND WINLEW"),
-    "THIRD-PARTY LINKS should sit above BEYOND WINLEW.");
+  // 2026-10-03: BEYOND WINLEW renamed OXYON by the owner (same group, same
+  // place, same items); the ordering rule is unchanged.
+  assert.ok(groupTitles.indexOf("THIRD-PARTY LINKS") < groupTitles.indexOf("OXYON"),
+    "THIRD-PARTY LINKS should sit above OXYON.");
 });
 
 test("Contact comes before Who We Are", () => {

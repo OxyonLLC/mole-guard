@@ -71,7 +71,7 @@
       <nav aria-label="XL1">${groups}</nav>
       <div class="side-foot"><div class="net" id="xl1-net" data-state="unknown" role="status" aria-live="polite"><span class="net-dot" aria-hidden="true"></span><span id="xl1-net-label">XL1 network</span></div>
         <div class="side-note" id="xl1-net-note">Status appears on pages that read producer telemetry.</div>
-        <div class="side-note">Independent community work, not affiliated with XYO Network.</div></div>`
+        <div class="side-note">Built by the team behind WinLEW and <a href="https://oxyon.io/" target="_blank" rel="noopener">Oxyon</a>. Independent community work, not affiliated with XYO Network.</div></div>`
   }
 
   let mounted = false

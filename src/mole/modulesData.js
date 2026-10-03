@@ -375,7 +375,7 @@ export const MODULES = [
     id: "wallet-verification",
     title: "Wallet Verification",
     shortDescription: "Mobile-first wallet linking and signature verification, with Discord role sync.",
-    fullDescription: "Links and verifies a Solana wallet (GeoWallet, Phantom, Solflare, Jupiter) via a signed, one-time challenge — never a transaction. Syncs Discord role-connection metadata once verified.",
+    fullDescription: "Links and verifies a Solana wallet (Oxyon Wallet, Phantom, Solflare, Jupiter) via a signed, one-time challenge — never a transaction. Syncs Discord role-connection metadata once verified.",
     category: C.COMMUNITY_PARTICIPATION,
     status: S.LIVE,
     progress: 100,

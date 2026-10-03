@@ -960,7 +960,11 @@
       ],
     },
     {
-      title: 'BEYOND WINLEW',
+      // Renamed from BEYOND WINLEW on 2026-10-03 (owner decision): these are
+      // Oxyon projects. Oxyon is the technology side, built by the team behind
+      // WinLEW; WinLEW stays the community. Wording rule: "built by the team
+      // behind Oxyon", never "parent" (there is no ownership structure to claim).
+      title: 'OXYON',
       // Sister projects from the same team, not WinLEW itself — kept in
       // their own group so "is this an official WinLEW page?" is never
       // ambiguous. GeoAgora/GeoHackers/GeoJustice/GeoPresence/GeoProof/
@@ -977,15 +981,17 @@
       // project it's built for) rather than its own top-level item, and
       // links straight to its own live site rather than a WinLEW page.
       items: [
+        // Oxyon's own site first, so the group heading has somewhere to go.
+        { label: 'Oxyon', path: 'https://oxyon.io/', external: true },
+        // Formerly GeoWallet. The /ecosystem/geowallet/ path is kept on purpose
+        // (bookmarks and search history); only the product name changed.
+        { label: 'Oxyon Wallet', path: '/ecosystem/geowallet/', tag: 'Beta' },
         // Moved out of GOVERNANCE (2026-07-31) — it sits with the other
         // outside-of-WinLEW entries rather than with our own voting pages.
         // Never "Partnership": /xyo/'s own FAQ explicitly disclaims any
         // official partnership or endorsement, and "Ecosystem" matches its
         // H1 ("Supporting the XYO Ecosystem") without implying one.
         { label: 'In the XYO Ecosystem', path: '/xyo/' },
-        // Formerly GeoWallet. The /ecosystem/geowallet/ path is kept on purpose
-        // (bookmarks and search history); only the product name changed.
-        { label: 'Oxyon Wallet', path: '/ecosystem/geowallet/', tag: 'Beta' },
         { label: 'GeoAgora', path: '/ecosystem/geoagora/', tag: 'Soon' },
         { label: 'GeoJustice', path: '/ecosystem/geojustice/', tag: 'Soon' },
         // GeoHackers and CryptoSpades must stay adjacent, in this order —
@@ -1817,7 +1823,18 @@
     home.textContent = 'WinLEW';
     const copy = document.createElement('span');
     copy.textContent = `© ${new Date().getFullYear()} WinLEW • #LetsEveryOneWin`;
-    bottom.append(home, copy);
+    // One honest line on where the technology comes from (owner decision
+    // 2026-10-03): built by the team behind Oxyon. Not "parent", not "owned by".
+    const credit = document.createElement('span');
+    credit.className = 'wlSiteFooterCredit';
+    credit.append('Built with technology from ');
+    const oxyon = document.createElement('a');
+    oxyon.href = 'https://oxyon.io/';
+    oxyon.target = '_blank';
+    oxyon.rel = 'noopener noreferrer';
+    oxyon.textContent = 'Oxyon ↗';
+    credit.appendChild(oxyon);
+    bottom.append(home, credit, copy);
     footer.appendChild(bottom);
 
     document.body.appendChild(footer);

@@ -90,6 +90,96 @@ export function readingTimeMinutes(html) {
  */
 export const NEWS_ARTICLES = Object.freeze([
   {
+    // Introduces Oxyon to WinLEW readers. ANNOUNCEMENT, published 2026-10-03.
+    //
+    // WORDING RULES (owner decisions, 2026-10-03), because this is the article
+    // other pages will link to as the explanation:
+    //   - "built by the team behind" / "the same team". Never "parent", "owned
+    //     by" or "acquired": there is no legal ownership structure to claim.
+    //   - No XYO partnership is implied. The /xyo/ disclaimer is repeated.
+    //   - History stays history: the wallet LAUNCHED as GeoWallet.
+    //
+    // FACTS, AND WHERE EACH ONE WAS CHECKED:
+    //   - Oxyon Wallet 1.2.0 was submitted to the Chrome Web Store as an update
+    //     to the existing GeoWallet listing (same extension id, so installed
+    //     users keep their wallets). Submitted, not yet approved, so the text
+    //     says "submitted", not "live in the store".
+    //   - The web wallet at wallet.oxyon.io serves the extension's own screens
+    //     (OxyonWallet repo, apps/web). The mobile app runs in testing and is
+    //     not published, so it is "in development".
+    //   - Wallets created in the old web app on winlew.co live in that browser's
+    //     storage for winlew.co only; they do not appear on wallet.oxyon.io.
+    //     Recovery-phrase import is the move path. This warning goes out BEFORE
+    //     the old app is retired (see the sprint plan, item F1).
+    //   - Module statuses are the ones oxyon.io itself publishes.
+    //   - Nothing about $WinLEW changes in this announcement. The article does
+    //     not promise anything about future tokens either way.
+    slug: "winlew-isnt-going-away",
+    status: NEWS_STATUSES.PUBLISHED,
+    featured: false,
+    category: "announcements",
+    image: "/images/news/generated/winlew-isnt-going-away.png",
+    imageAlt:
+      "Generated cover for the Oxyon announcement: the category label and headline set on the WinLEW dark gradient.",
+    title: "WinLEW Isn't Going Away — We're Building Around It",
+    subtitle:
+      "Some of what we build turned out to be useful beyond WinLEW. That technology now has its own name — Oxyon — and the wallet you know as GeoWallet is now Oxyon Wallet. Here is what changes, and what does not.",
+    date: "2026-10-03",
+    body: `
+<p>WinLEW started in 2024 as a community, a token and a simple idea: participation should be provable. Along the way we built the tools that idea needed: a wallet, verification, block producers on XYO's XL1, proof systems. Some of them turned out to be useful to people who have never held $WinLEW.</p>
+
+<p>That technology now has its own name: <strong><a href="https://oxyon.io/" target="_blank" rel="noopener">Oxyon</a></strong>.</p>
+
+<h2>The short version</h2>
+<p><strong>WinLEW is the community, token and participation ecosystem. Oxyon is the technology, built by the same team.</strong> WinLEW is not being replaced, renamed or absorbed. It is where a lot of Oxyon's technology gets used first, and where it is proven.</p>
+
+<h2>What stays WinLEW</h2>
+<ul>
+  <li><strong>$WinLEW</strong>: same token, same contract. Nothing about it changes in this announcement.</li>
+  <li><a href="/proof-of-value/">Proof of Value</a>, <a href="/hodl/">HODL Rewards</a>, the <a href="/faucet/">faucet</a>, the quiz, the arcade and the games.</li>
+  <li><a href="/governance/">Governance</a>, <a href="/transparency/">transparency</a>, <a href="/burn/">burns</a> and the community itself.</li>
+</ul>
+
+<h2>What is Oxyon</h2>
+<p>Oxyon builds the general-purpose pieces: the wallet, the proof and verification systems, and the XL1 infrastructure we run. Its principle is <em>every decision deserves evidence</em>. Its projects, with the status oxyon.io itself publishes, are:</p>
+<ul>
+  <li><strong>Oxyon Wallet</strong>: live, in beta (below).</li>
+  <li><strong>GeoProof</strong>: the proof protocol, an open specification.</li>
+  <li><strong>GeoJustice</strong>, <strong>GeoPresence</strong>, <strong>GeoAgora</strong> and <strong>GeoForge</strong>: at different stages, from active to early design. None of them is presented as finished.</li>
+</ul>
+<p>The rules Oxyon builds by are public too: <a href="https://oxyon.io/#principles" target="_blank" rel="noopener">the Seven Laws</a>.</p>
+
+<h2>GeoWallet is now Oxyon Wallet</h2>
+<p>The wallet launched as GeoWallet, and <a href="/news/geowallet-winlew-pieces-connect/">its first milestone</a> is part of WinLEW's history. It now carries the Oxyon name.</p>
+<ul>
+  <li><strong>Same wallet, same keys.</strong> Your recovery phrase and addresses do not change.</li>
+  <li><strong>Browser extension:</strong> version 1.2.0 has been submitted to the Chrome Web Store as an update to the existing GeoWallet listing. Once approved it updates in place, and you keep your wallet without re-importing anything.</li>
+  <li><strong>Web wallet:</strong> now at <a href="https://wallet.oxyon.io/" target="_blank" rel="noopener">wallet.oxyon.io</a>, with the same screens as the extension, including wallet-to-wallet messages on XL1.</li>
+  <li><strong>Mobile app:</strong> in development.</li>
+</ul>
+
+<h2>One thing to do if you used the old web wallet on winlew.co</h2>
+<p>A wallet created in the old web app on winlew.co is stored in your browser for winlew.co only. It will not appear on wallet.oxyon.io. To move it, open <a href="https://wallet.oxyon.io/" target="_blank" rel="noopener">wallet.oxyon.io</a> and import your recovery phrase. The old app on winlew.co will be retired later. Make sure you have your phrase before then.</p>
+<p>Nobody from WinLEW or Oxyon will ever ask you for your recovery phrase. Anyone who does is trying to steal your wallet.</p>
+
+<h2>What this is not</h2>
+<p>Neither WinLEW nor Oxyon is affiliated with, sponsored by or endorsed by XYO Network. We build on XYO's XL1 as an independent team. The <a href="/xyo/">XYO page</a> says the same, and that has not changed.</p>
+`,
+    sources: [
+      { label: "Oxyon", url: "https://oxyon.io/" },
+      { label: "Oxyon Wallet", url: "https://oxyon.io/products/oxyon-wallet" },
+      { label: "The web wallet — wallet.oxyon.io", url: "https://wallet.oxyon.io/" },
+      { label: "The Seven Laws of Oxyon", url: "https://oxyon.io/#principles" },
+      { label: "WinLEW and XYO — independence disclaimer", url: "/xyo/" },
+    ],
+    related: [
+      { label: "Oxyon Wallet (formerly GeoWallet)", path: "/ecosystem/geowallet/" },
+      { label: "The Pieces Are Starting to Connect", path: "/news/geowallet-winlew-pieces-connect/" },
+      { label: "In the XYO Ecosystem", path: "/xyo/" },
+    ],
+  },
+
+  {
     // GeoWallet × WinLEW. A MILESTONE record, published 2026-08-21.
     //
     // EVERY TECHNICAL CLAIM HERE WAS READ OUT OF SOURCE, not from the owner's

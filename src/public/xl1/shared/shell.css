@@ -27,6 +27,7 @@
 .xl1-side .net[data-state="stale"] .net-dot { background: var(--amber); }
 .xl1-side .net[data-state="offline"] .net-dot { background: var(--bad); }
 .xl1-side .side-note { color: var(--dim); font-size: 11px; line-height: 1.45; }
+.xl1-side .side-note a { color: inherit; text-decoration: underline; }
 
 .xl1-top { display: none; }
 .xl1-scrim { display: none; }
