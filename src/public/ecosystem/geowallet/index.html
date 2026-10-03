@@ -2,11 +2,11 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
-  <title>GeoWallet — A Multichain Wallet Built for the XYO Ecosystem</title>
+  <title>Oxyon Wallet (formerly GeoWallet) — A Multichain Wallet Built for the XYO Ecosystem</title>
   <meta name="viewport" content="width=device-width, initial-scale=1.0,viewport-fit=cover" />
-  <meta name="description" content="GeoWallet is a non-custodial wallet for Ethereum, Polygon, Optimism, Base, Solana, and XL1, with a built-in transaction-safety engine called GeoShield." />
+  <meta name="description" content="Oxyon Wallet, formerly GeoWallet, is a non-custodial wallet for Ethereum, Polygon, Optimism, Base, Solana, and XL1, with a built-in transaction-safety engine called GeoShield and wallet-to-wallet messages on XL1." />
   <link rel="canonical" href="https://winlew.co/ecosystem/geowallet/" />
-  <meta property="og:title" content="GeoWallet — Beyond WinLEW" />
+  <meta property="og:title" content="Oxyon Wallet (formerly GeoWallet)" />
   <meta property="og:description" content="A non-custodial, multi-chain wallet built by the same team as WinLEW, with GeoShield transaction-safety built in." />
   <meta property="og:type" content="website" />
   <meta property="og:url" content="https://winlew.co/ecosystem/geowallet/" />
@@ -73,15 +73,15 @@
 <header class="wlHero" id="about">
   <div class="wlHeroMain">
     <span class="wlKicker">🔐 Beyond WinLEW · Beta · Live today</span>
-    <h1 class="wlHeroTitle">GeoWallet<br><span class="wlHeroTitleAccent">One wallet, every chain that matters here.</span></h1>
-    <p class="wlHeroSub">A non-custodial wallet for Ethereum, Polygon, Optimism, Base, Solana, and XL1 — built by the same team behind WinLEW. It ships as a web app, a browser extension, and a native mobile app, all sharing one codebase.</p>
+    <h1 class="wlHeroTitle">Oxyon Wallet<br><span class="wlHeroTitleAccent">One wallet, every chain that matters here.</span></h1>
+    <p class="wlHeroSub">A non-custodial wallet for Ethereum, Polygon, Optimism, Base, Solana, and XL1 — built by the team behind WinLEW and Oxyon. Formerly GeoWallet: same wallet, same keys, new name. It ships today as a browser extension and a web app, with a native mobile app in development, all sharing one codebase.</p>
     <div class="wlChipRow">
       <span class="wlChip">🔓 Non-custodial</span>
       <span class="wlChip">🛡️ GeoShield built in</span>
       <span class="wlChip">📱 Web · Extension · Mobile</span>
     </div>
     <div class="ctaRow" style="justify-content:flex-start;margin-top:16px;">
-      <a class="btn primary" href="/wallet/">Launch GeoWallet (Beta) →</a>
+      <a class="btn primary" href="https://wallet.oxyon.io/">Launch Oxyon Wallet (Beta) →</a>
       <a class="btn" href="#geoshield">What is GeoShield? ↓</a>
     </div>
   </div>
@@ -91,28 +91,28 @@
       <div class="wlStat"><div class="n">6</div><div class="l">Chains supported</div></div>
       <div class="wlStat"><div class="n"><span class="statusPill beta">Beta</span></div><div class="l">Current status</div></div>
     </div>
-    <div class="wlHeroNote">The web app is the most proven surface today. The browser extension and native mobile app are newer and still catching up.</div>
+    <div class="wlHeroNote">The browser extension is the most proven surface today; the web app at wallet.oxyon.io runs the same screens. The native mobile app is still in development.</div>
   </div>
 </header>
 
 <div class="box wlIn">
   <div class="wlEyebrow">What is it</div>
   <h2>A wallet built around one identity, not six separate apps</h2>
-  <p>GeoWallet is a non-custodial, multi-chain wallet: your keys stay with you, and one wallet covers Ethereum, Polygon, Optimism, Base, Solana, and XL1 (the XYO Layer One chain) instead of juggling a different app per chain. It's built for the XYO ecosystem first, but works as a general-purpose EVM + Solana wallet for anyone.</p>
-  <p class="muted">The exact same app ships three ways — as a browser-based PWA, a Chrome extension with a MetaMask-compatible provider, and a native iOS/Android app via Capacitor — so you pick whichever fits how you actually use a wallet.</p>
+  <p>Oxyon Wallet (formerly GeoWallet) is a non-custodial, multi-chain wallet: your keys stay with you, and one wallet covers Ethereum, Polygon, Optimism, Base, Solana, and XL1 (the XYO Layer One chain) instead of juggling a different app per chain. It's built for the XYO ecosystem first, but works as a general-purpose EVM + Solana wallet for anyone.</p>
+  <p class="muted">The exact same app ships three ways — as a browser-based PWA, a Chrome extension with a MetaMask-compatible provider, and a native iOS/Android app via Capacitor (in development) — so you pick whichever fits how you actually use a wallet.</p>
 </div>
 
 <div class="box wlIn" id="geoshield">
   <div class="wlEyebrow">The reason to trust it</div>
   <h2>GeoShield: it would rather say "I don't know" than say "safe" wrongly</h2>
-  <p>GeoShield is GeoWallet's built-in transaction-safety engine. Before you sign anything — a swap, a token approval, a signature request — it decodes exactly what that transaction actually does, on-device, and shows you a plain verdict:</p>
+  <p>GeoShield is Oxyon Wallet's built-in transaction-safety engine. Before you sign anything — a swap, a token approval, a signature request — it decodes exactly what that transaction actually does, on-device, and shows you a plain verdict:</p>
   <div class="featureGrid">
     <div class="featureCard"><div class="featureTitle">🔴 Red</div><p>A known-dangerous pattern — like an unlimited token approval — decoded and flagged clearly.</p></div>
     <div class="featureCard"><div class="featureTitle">🟠 Orange</div><p>"Cannot verify." GeoShield's own rule is to confess when it doesn't recognize something, never guess that it's safe.</p></div>
     <div class="featureCard"><div class="featureTitle">🟡 Yellow</div><p>Understood, but worth a second look before signing.</p></div>
     <div class="featureCard"><div class="featureTitle">🟢 Green</div><p>Fully decoded and recognized as an expected, low-risk action.</p></div>
   </div>
-  <p class="quoteBlock">"Decode-or-confess" is architectural law inside GeoWallet: unknown calldata is never shown as safe just because it's unfamiliar — the exact opposite of how most wallet-drainer scams get people to sign away their tokens.</p>
+  <p class="quoteBlock">"Decode-or-confess" is architectural law inside Oxyon Wallet: unknown calldata is never shown as safe just because it's unfamiliar — the exact opposite of how most wallet-drainer scams get people to sign away their tokens.</p>
 </div>
 
 <div class="box wlIn">
@@ -129,9 +129,9 @@
 </div>
 
 <div class="box wlIn">
-  <div class="wlEyebrow">GeoWallet & WinLEW</div>
+  <div class="wlEyebrow">Oxyon Wallet & WinLEW</div>
   <h2>Built by the same people, not the same product</h2>
-  <p>GeoWallet isn't a WinLEW feature — it's a separate, sister project from the same builder. WinLEW links to it here because it's a genuinely useful wallet for anyone holding $WinLEW or interacting with the XYO/XL1 ecosystem, not because WinLEW built it.</p>
+  <p>Oxyon Wallet isn't a WinLEW feature — it's an <a href="https://oxyon.io/products/oxyon-wallet" target="_blank" rel="noopener">Oxyon</a> product, built by the team behind WinLEW. It launched as GeoWallet and took the Oxyon name when Oxyon became the home for the technology we build; your recovery phrase and addresses did not change. WinLEW links to it here because it's a genuinely useful wallet for anyone holding $WinLEW or interacting with the XYO/XL1 ecosystem, not because WinLEW built it.</p>
 </div>
 
 <footer>

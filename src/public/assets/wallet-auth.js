@@ -533,7 +533,7 @@
   function walletProviderHelp() {
     const geo = window.geowallet;
     if (geo && !geo.solana) {
-      return 'GeoWallet is installed, but this version does not include Solana website connections. Update GeoWallet to version 1.1.4 or newer, then reload this page.';
+      return 'Oxyon Wallet (formerly GeoWallet) is installed, but this version does not include Solana website connections. Update it to the latest version, then reload this page.';
     }
     const seen = describeWalletDetection();
     if (seen.length) {
@@ -544,7 +544,7 @@
     }
     return 'No Solana wallet answered. Reload the page and try again — an extension that is still '
       + 'starting up can miss the first click. If it keeps happening: check the wallet is enabled for '
-      + 'this site, install Phantom, Solflare or GeoWallet, and in Incognito enable "Allow in Incognito" '
+      + 'this site, install Phantom, Solflare or Oxyon Wallet, and in Incognito enable "Allow in Incognito" '
       + 'for the extension.';
   }
 
@@ -590,10 +590,10 @@
     return `https://solflare.com/ul/v1/browse/${encodeURIComponent(target)}?ref=${encodeURIComponent(window.location.origin)}`;
   }
   function buildGeoWalletBrowseUrl(url) {
-    // Custom scheme registered by the GeoWallet mobile app; opens the URL
-    // inside GeoWallet's own in-app browser, which injects window.geowallet.
+    // Custom scheme (oxyon://) registered by the Oxyon Wallet mobile app; opens the URL
+    // inside Oxyon Wallet's own in-app browser, which injects window.geowallet.
     const target = url || window.location.href;
-    return `geowallet://browse?url=${encodeURIComponent(target)}`;
+    return `oxyon://browse?url=${encodeURIComponent(target)}`;
   }
   // ── Native-wrapper session hand-off ──────────────────────────────────────
   // Signing happens inside the wallet app's own in-app browser, which is a
@@ -914,7 +914,7 @@
     menu.innerHTML = `
       <button type="button" data-wallet="phantom">\u{1F47B} Open in Phantom</button>
       <button type="button" data-wallet="solflare">☀️ Open in Solflare</button>
-      <button type="button" data-wallet="geowallet">\u{1F30D} Open in GeoWallet</button>
+      <button type="button" data-wallet="geowallet">\u{1F30D} Open in Oxyon Wallet</button>
     `;
     document.body.appendChild(menu);
 
@@ -1048,7 +1048,7 @@
       console.warn('[wallet-auth] wallet-login failed:', error);
       if (btn && restore) btn.textContent = restore;
       const message = /unsupported method:\s*sol_connect/i.test(String((error && error.message) || error))
-        ? "GeoWallet's Solana connector is not available in this browser. Open the page with Phantom or Solflare, then connect the wallet you verified on Discord."
+        ? "Oxyon Wallet's Solana connector is not available in this browser. Open the page with Phantom or Solflare, then connect the wallet you verified on Discord."
         : ((error && error.message) || error);
       if (onError) onError({ reason: 'error', message, error });
       else alert('Wallet connect failed: ' + message);

@@ -863,7 +863,7 @@ async function walletLogin(triggerBtn) {
     console.warn('[wallet-login] failed:', error);
     if (btn && restore) btn.textContent = restore;
     const message = /unsupported method:\s*sol_connect/i.test(String(error?.message || error))
-      ? 'GeoWallet\'s Solana connector is not available in this browser. Open the page with Phantom or Solflare, then connect the wallet you verified on Discord.'
+      ? 'Oxyon Wallet\'s Solana connector is not available in this browser. Open the page with Phantom or Solflare, then connect the wallet you verified on Discord.'
       : (error?.message || error);
     alert('Wallet connect failed: ' + message);
   } finally {

@@ -983,7 +983,9 @@
         // official partnership or endorsement, and "Ecosystem" matches its
         // H1 ("Supporting the XYO Ecosystem") without implying one.
         { label: 'In the XYO Ecosystem', path: '/xyo/' },
-        { label: 'GeoWallet', path: '/ecosystem/geowallet/', tag: 'Beta' },
+        // Formerly GeoWallet. The /ecosystem/geowallet/ path is kept on purpose
+        // (bookmarks and search history); only the product name changed.
+        { label: 'Oxyon Wallet', path: '/ecosystem/geowallet/', tag: 'Beta' },
         { label: 'GeoAgora', path: '/ecosystem/geoagora/', tag: 'Soon' },
         { label: 'GeoJustice', path: '/ecosystem/geojustice/', tag: 'Soon' },
         // GeoHackers and CryptoSpades must stay adjacent, in this order —

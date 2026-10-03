@@ -338,7 +338,7 @@ const { connectHubWalletProvider, clearSession: clearSharedSession, walletLogin:
 
 function providerLabel(provider) {
   if (!provider) return "wallet";
-  if (provider.isGeoWallet) return "GeoWallet";
+  if (provider.isGeoWallet) return "Oxyon Wallet";
   if (provider.isPhantom) return "Phantom";
   if (provider.isSolflare) return "Solflare";
   return "wallet";

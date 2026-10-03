@@ -324,7 +324,7 @@ function getProviderByKey(key) {
 
 function providerLabel(provider) {
   if (!provider) return "Wallet";
-  if (provider.isGeoWallet) return "GeoWallet";
+  if (provider.isGeoWallet) return "Oxyon Wallet";
   if (provider.isPhantom) return "Phantom";
   if (provider.isSolflare) return "Solflare";
   if (provider.isJupiter) return "Jupiter";
@@ -368,9 +368,9 @@ function buildSolflareBrowseUrl(url) {
 }
 
 function buildGeoWalletBrowseUrl(url) {
-  // Custom scheme registered by the GeoWallet mobile app; opens the URL inside
-  // GeoWallet's own in-app browser, which injects window.geowallet there.
-  return `geowallet://browse?url=${encodeURIComponent(url)}`;
+  // Custom scheme (oxyon://) registered by the Oxyon Wallet mobile app; opens the URL inside
+  // Oxyon Wallet's own in-app browser, which injects window.geowallet there.
+  return `oxyon://browse?url=${encodeURIComponent(url)}`;
 }
 
 async function copyText(value) {
@@ -483,7 +483,7 @@ async function mobileWalletTarget() {
 function revealWalletPicker(explicitReason) {
   const wrap = $("mobileWalletActions");
   if (!wrap) {
-    alert("Wallet not detected. Install Phantom/Solflare/GeoWallet, or use the Jupiter handoff path, then refresh.");
+    alert("Wallet not detected. Install Phantom/Solflare/Oxyon Wallet, or use the Jupiter handoff path, then refresh.");
     return;
   }
   wrap.style.display = "block";
@@ -514,7 +514,7 @@ function wireMobileButtons() {
   if (isMobileDevice()) {
     wrap.style.display = "block";
     if (!getAutoProvider()) {
-      setStatus("📱 Mobile detected. Open this page inside GeoWallet, Phantom, or Solflare, or copy it into Jupiter Mobile.", "warn");
+      setStatus("📱 Mobile detected. Open this page inside Oxyon Wallet, Phantom, or Solflare, or copy it into Jupiter Mobile.", "warn");
     }
   } else {
     wrap.style.display = "none";
@@ -526,7 +526,7 @@ let SELECTED_WALLET = "auto"; // default path favors the active wallet on this d
 
 function getInstructionHtml(key) {
   const k = String(key || "phantom").toLowerCase();
-  if (k === "geowallet") return "<strong>GeoWallet</strong><br/>Desktop: use the GeoWallet extension if installed.<br/>Mobile: tap <em>Open in GeoWallet</em> so this verify page opens in GeoWallet's in-app browser.";
+  if (k === "geowallet") return "<strong>Oxyon Wallet</strong><br/>Desktop: use the Oxyon Wallet extension if installed.<br/>Mobile: tap <em>Open in Oxyon Wallet</em> so this verify page opens in Oxyon Wallet's in-app browser.";
   if (k === "solflare") return "<strong>Solflare</strong><br/>Desktop: use the Solflare extension if installed.<br/>Mobile: tap <em>Open in Solflare</em> so this verify page opens in Solflare's in-app browser.";
   if (k === "jupiter") return "<strong>Jupiter Mobile</strong><br/>Use the desktop-to-phone QR or copy the verify link into Jupiter Mobile's browser/search, then connect and sign there.";
   if (k === "auto") return "<strong>Auto-detect</strong><br/>Best when you already have one wallet extension/browser provider active on this device.";
