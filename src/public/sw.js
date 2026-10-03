@@ -1,1 +1,19 @@
-if(!self.define){let e,i={};const n=(n,r)=>(n=new URL(n+".js",r).href,i[n]||new Promise(i=>{if("document"in self){const e=document.createElement("script");e.src=n,e.onload=i,document.head.appendChild(e)}else e=n,importScripts(n),i()}).then(()=>{let e=i[n];if(!e)throw new Error(`Module ${n} didn’t register its module`);return e}));self.define=(r,s)=>{const d=e||("document"in self?document.currentScript.src:"")||location.href;if(i[d])return;let o={};const f=e=>n(e,d),l={module:{uri:d},exports:o,require:f};i[d]=Promise.all(r.map(e=>l[e]||f(e))).then(e=>(s(...e),o))}}define(["./workbox-9c191d2f"],function(e){"use strict";self.skipWaiting(),e.clientsClaim(),e.precacheAndRoute([{url:"pwa-512.png",revision:"ee799e8fe1bf3de1b3fed3bfe255c057"},{url:"pwa-512-maskable.png",revision:"fff4746cd6b86aee07516aa5b034c655"},{url:"pwa-192.png",revision:"a49d81db0e71477dc7bfc046efbf945b"},{url:"logo-128.png",revision:"e4772a3bf0573ec8322898010e8af484"},{url:"index.html",revision:"3be5e56a22cfb7a1955c37d16476d4f0"},{url:"favicon.png",revision:"0be8f93d4dc6386ef7f9f2e2ab744b86"},{url:"apple-touch-icon.png",revision:"aab7bb0433820b8d4df68d9d3d0ecddf"},{url:"GeoWallet.png",revision:"d3787b5da9dbae6e67d08ba6a62af786"},{url:"assets/workbox-window.prod.es5-BBnX5xw4.js",revision:null},{url:"assets/index-CTXMJTPO.css",revision:null},{url:"assets/index-BR4urr-Y.js",revision:null},{url:"assets/ccip-cKDehk5Q.js",revision:null},{url:"apple-touch-icon.png",revision:"aab7bb0433820b8d4df68d9d3d0ecddf"},{url:"favicon.png",revision:"0be8f93d4dc6386ef7f9f2e2ab744b86"},{url:"pwa-192.png",revision:"a49d81db0e71477dc7bfc046efbf945b"},{url:"pwa-512-maskable.png",revision:"fff4746cd6b86aee07516aa5b034c655"},{url:"pwa-512.png",revision:"ee799e8fe1bf3de1b3fed3bfe255c057"},{url:"manifest.webmanifest",revision:"15b4213e58a85ed06e223ee91000904e"}],{}),e.cleanupOutdatedCaches(),e.registerRoute(new e.NavigationRoute(e.createHandlerBoundToURL("/index.html")))});
+// Retires the old GeoWallet web app's service worker (now Oxyon Wallet, at
+// https://wallet.oxyon.io/). That app registered this file (Workbox) and cached
+// its own pages with a navigation fallback, so a returning visitor could keep
+// being served stale cached pages here. Browsers re-check this file on each
+// visit; this version deletes those caches, unregisters itself, and reloads any
+// open tab once, onto the current page. Nothing on winlew.co registers a
+// service worker any more, so this runs once per affected browser and is gone.
+//
+// It does NOT touch wallet data: a wallet created in the old app stays in this
+// browser's site storage. The move path is importing the recovery phrase at
+// https://wallet.oxyon.io/ (see /news/winlew-isnt-going-away/).
+self.addEventListener('install', () => self.skipWaiting());
+self.addEventListener('activate', (event) => {
+  event.waitUntil((async () => {
+    for (const key of await caches.keys()) await caches.delete(key);
+    await self.registration.unregister();
+    for (const client of await self.clients.matchAll({ type: 'window' })) client.navigate(client.url);
+  })());
+});
