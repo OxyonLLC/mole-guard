@@ -121,3 +121,8 @@ src/faucet/user_bans.json
 # address. Like verify/api-proxy-secret.php it stays on disk and on the host, but
 # never in git. Template: src/public/xl1/verify/api-proxy-upstream.example.php
 src/public/xl1/verify/api-proxy-upstream.php
+
+# Built Android packages never go in git (16 MB binaries; debug builds must not be
+# published either: they are debuggable and debug-signed).
+*.apk
+*.aab
