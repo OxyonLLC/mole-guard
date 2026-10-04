@@ -14,11 +14,13 @@
   const DISCORD = 'https://discord.gg/dJ7rPhy333'
   const NAV = [
     { group: null, items: [{ icon: '⌂', label: 'Overview', href: '/xl1/' }] },
-    { group: 'Infrastructure', items: [
-      { icon: '🖥️', label: 'Windows Producer', href: '/xl1/windows/' },
-      { icon: '🍓', label: 'Pi Producer', href: '/xl1/rbpi3/' },
-      { icon: '⚔️', label: 'Compare', href: '/xl1/compare/' },
-      { icon: '🏁', label: 'Block Race', href: '/xl1/race/' },
+    // The producers and their dashboards are Oxyon's, and live on oxyon.io now.
+    { group: 'Infrastructure · Oxyon', items: [
+      { icon: '◆', label: 'Oxyon on XL1', href: 'https://oxyon.io/xl1/', external: true },
+      { icon: '🖥️', label: 'Windows Producer', href: 'https://oxyon.io/xl1/windows/', external: true },
+      { icon: '🍓', label: 'Pi Producer', href: 'https://oxyon.io/xl1/rbpi3/', external: true },
+      { icon: '⚔️', label: 'Compare', href: 'https://oxyon.io/xl1/compare/', external: true },
+      { icon: '🏁', label: 'Block Race', href: 'https://oxyon.io/xl1/race/', external: true },
     ] },
     { group: 'Build', items: [
       { icon: '🌎', label: 'GeoHackers', href: '/xl1/geohackers/' },

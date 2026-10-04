@@ -19,7 +19,7 @@ for (const group of S.NAV) for (const item of group.items) {
 // Current-page matching: each page highlights exactly its own entry.
 const expect = {
   '/xl1/': 'Overview', '/xl1': 'Overview', '/xl1/index.html': null,
-  '/xl1/windows/': 'Windows Producer', '/xl1/rbpi3/': 'Pi Producer', '/xl1/compare/': 'Compare', '/xl1/race/': 'Block Race',
+  // The producer pages moved to oxyon.io/xl1 (external links now), so no local page highlights them.
   '/xl1/geohackers/': 'GeoHackers', '/xl1/crypto-spades/': 'CryptoSpades', '/xl1/arcade/': 'Arcade', '/xl1/arcade/play/': 'Arcade',
   '/xl1/verify/': 'Verify', '/mole-hub/': 'Mole Spades',
 }
@@ -30,9 +30,10 @@ for (const [p, label] of Object.entries(expect)) {
 }
 
 // Rendered sidebar marks one item current and labels external links.
-const html = S.sideHtml('/xl1/race/')
+const html = S.sideHtml('/xl1/geohackers/')
 assert.equal((html.match(/aria-current="page"/g) || []).length, 1)
-assert.match(html, /Block Race<\/span><\/a>/)
+assert.match(html, /GeoHackers<\/span><\/a>/)
+assert.match(html, /href="https:\/\/oxyon\.io\/xl1\/race\/"/)
 assert.match(html, /target="_blank" rel="noopener"/)
 assert.ok(!/undefined/.test(html))
 

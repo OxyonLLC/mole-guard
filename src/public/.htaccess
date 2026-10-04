@@ -71,4 +71,22 @@ RewriteRule ^treasury(?:\.html)?/?$ /transparency/ [R=301,L,NC]
 RewriteCond %{THE_REQUEST} \s/+geoagora(?:\.html)?[\s?] [NC]
 RewriteRule ^geoagora(?:\.html)?$ /geoagora/ [R=302,L,NC]
 
+# --- Oxyon: the technology moved home (2026-10-04) -------------------------
+# oxyon.io is now the canonical home of Oxyon and of the XL1 producers and
+# their dashboards. "Oxyon builds. WinLEW rewards." -- WinLEW keeps its own
+# XL1 Control Center, GeoHackers, CryptoSpades and the faucet.
+#
+# 301 where the move is permanent: /oxyon/ was only a mirror of oxyon.io, and
+# the four producer pages now live at oxyon.io/xl1/. Paths are kept, so
+# /oxyon/wallet/privacy/ lands on oxyon.io/wallet/privacy/ (the Chrome store
+# listing still links the old address). /future/ was a teaser, not a mirror,
+# so it stays 302 -- it may come back as something else.
+#
+# /xl1/latest.json is NOT redirected: the producers' auto-updaters read it.
+RewriteRule ^oxyon/?$ https://oxyon.io/ [R=301,L,NC]
+RewriteRule ^oxyon/(.+)$ https://oxyon.io/$1 [R=301,L,NC]
+RewriteRule ^future/lab(/.*)?$ https://oxyon.io/labs/ [R=302,L,NC]
+RewriteRule ^future(/.*)?$ https://oxyon.io/ [R=302,L,NC]
+RewriteRule ^xl1/(rbpi3|windows|compare|race)/?(index\.html)?$ https://oxyon.io/xl1/$1/ [R=301,L,NC]
+
 </IfModule>

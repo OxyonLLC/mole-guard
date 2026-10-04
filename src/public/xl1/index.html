@@ -5,30 +5,30 @@
 <script>document.documentElement.classList.add('xl1-js')</script>
 <link rel="stylesheet" href="/xl1/shared/atmosphere.css?v=cc0927"><link rel="stylesheet" href="/xl1/shared/shell.css?v=cc0927"></head><body class="xl1-shell">
 <a class="skip" href="#main">Skip to content</a>
-<header class="site"><div class="wrap"><a class="brand" href="/xl1/" aria-label="XL1 overview"><span class="mark">◆</span> XL1 <small>by WinLEW</small></a><button class="nav-toggle" type="button" aria-expanded="false" aria-controls="xl1-nav">Menu</button><nav class="site" id="xl1-nav" aria-label="XL1"><a href="#producers">Producers</a><a href="/xl1/race/">Race</a><a href="#projects">Build</a><a href="#proofs">Proofs</a><a href="#learn">Learn</a></nav></div></header>
+<header class="site"><div class="wrap"><a class="brand" href="/xl1/" aria-label="XL1 overview"><span class="mark">◆</span> XL1 <small>by WinLEW</small></a><button class="nav-toggle" type="button" aria-expanded="false" aria-controls="xl1-nav">Menu</button><nav class="site" id="xl1-nav" aria-label="XL1"><a href="#producers">Producers</a><a href="https://oxyon.io/xl1/race/">Race</a><a href="#projects">Build</a><a href="#proofs">Proofs</a><a href="#learn">Learn</a></nav></div></header>
 <main id="main">
 <div class="wrap">
 <section class="cc-hero" aria-labelledby="cc-title"><div class="hero-kicker">◆ XYO Layer One · independent community infrastructure</div><h1 id="cc-title">XL1 Control Center</h1><p>Building on XYO Layer One: infrastructure, applications, experiments and verifiable activity.</p></section>
 
 <section id="status" aria-label="Current status"><div class="cc-strip">
 <a class="cc-tile" id="stat-network" data-state="unknown" href="#observatory"><span class="k">🟢 XL1 network</span><span class="v" id="stat-network-v">Checking…</span><span class="sub" id="stat-network-sub">reading producer telemetry</span></a>
-<a class="cc-tile" id="stat-win" data-state="unknown" href="/xl1/windows/"><span class="k">🖥️ Windows producer</span><span class="v" id="stat-win-v">Checking…</span><span class="sub" id="stat-win-sub">&nbsp;</span></a>
-<a class="cc-tile" id="stat-pi" data-state="unknown" href="/xl1/rbpi3/"><span class="k">🍓 Pi producer</span><span class="v" id="stat-pi-v">Checking…</span><span class="sub" id="stat-pi-sub">&nbsp;</span></a>
+<a class="cc-tile" id="stat-win" data-state="unknown" href="https://oxyon.io/xl1/windows/"><span class="k">🖥️ Windows producer</span><span class="v" id="stat-win-v">Checking…</span><span class="sub" id="stat-win-sub">&nbsp;</span></a>
+<a class="cc-tile" id="stat-pi" data-state="unknown" href="https://oxyon.io/xl1/rbpi3/"><span class="k">🍓 Pi producer</span><span class="v" id="stat-pi-v">Checking…</span><span class="sub" id="stat-pi-sub">&nbsp;</span></a>
 <a class="cc-tile" id="stat-faucet" data-state="unknown" href="/xl1/geohackers/#faucet"><span class="k">🚰 GeoHackers · faucet</span><span class="v" id="stat-faucet-v">Checking…</span><span class="sub" id="stat-faucet-sub">&nbsp;</span></a>
 </div><p class="cc-legend" role="status" aria-live="polite"><span id="obs-updated">Waiting for telemetry</span>. States come from public feeds: online under 10 min old, stale under 30 min; anything older or unreachable is labelled as such, never guessed.</p></section>
 </div>
 
-<section class="cc-sec" id="producers"><div class="wrap" id="observatory"><h2 class="cc-h">Live infrastructure <small>Two producers, one public view · <span class="status-dot unk" id="obs-overall">checking</span></small></h2>
+<section class="cc-sec" id="producers"><div class="wrap" id="observatory"><h2 class="cc-h">Live infrastructure <small>Two Oxyon producers, one public view · <span class="status-dot unk" id="obs-overall">checking</span></small></h2>
 <div class="cc-grid">
 <article class="cc-card"><div class="top"><h3>🖥️ Windows producer</h3><span class="status-dot unk" id="obs-win-status">—</span></div><p>Desktop-class XL1 producer publishing an allow-listed telemetry snapshot.</p>
 <dl class="cc-kv"><dt>Last block</dt><dd id="win-last">—</dd><dt>Blocks produced</dt><dd id="win-total">—</dd><dt>Last 24 h</dt><dd id="win-24h">—</dd><dt>Observed share</dt><dd id="win-share">—</dd><dt>Rank</dt><dd id="win-rank">—</dd></dl>
-<span class="cc-meta" id="win-age">no telemetry yet</span><div class="acts"><a class="primary" href="/xl1/windows/">Open dashboard →</a></div></article>
+<span class="cc-meta" id="win-age">no telemetry yet</span><div class="acts"><a class="primary" href="https://oxyon.io/xl1/windows/">Open dashboard →</a></div></article>
 <article class="cc-card"><div class="top"><h3>🍓 Raspberry Pi 3 B+</h3><span class="status-dot unk" id="obs-pi-status">—</span></div><p>Small-form-factor producer on the same software and measurement model.</p>
 <dl class="cc-kv"><dt>Last block</dt><dd id="pi-last">—</dd><dt>Blocks produced</dt><dd id="pi-total">—</dd><dt>Last 24 h</dt><dd id="pi-24h">—</dd><dt>Observed share</dt><dd id="pi-share">—</dd><dt>Rank</dt><dd id="pi-rank">—</dd></dl>
-<span class="cc-meta" id="pi-age">no telemetry yet</span><div class="acts"><a class="primary" href="/xl1/rbpi3/">Open dashboard →</a></div></article>
+<span class="cc-meta" id="pi-age">no telemetry yet</span><div class="acts"><a class="primary" href="https://oxyon.io/xl1/rbpi3/">Open dashboard →</a></div></article>
 <article class="cc-card"><div class="top"><h3>🏁 Block race</h3><span class="pill blue">15 min feed</span></div><p>Who wins each height, and why being first to arrive is not enough.</p>
 <dl class="cc-kv"><dt>Leader (last 1000)</dt><dd id="race-leader">—</dd><dt>Our producers</dt><dd id="race-ours">—</dd></dl>
-<span class="cc-meta" id="race-rule"></span><span class="cc-meta" id="race-age"></span><div class="acts"><a class="primary" href="/xl1/race/">Open race board →</a><a href="/xl1/compare/">Compare producers</a></div></article>
+<span class="cc-meta" id="race-rule"></span><span class="cc-meta" id="race-age"></span><div class="acts"><a class="primary" href="https://oxyon.io/xl1/race/">Open race board →</a><a href="https://oxyon.io/xl1/compare/">Compare producers</a></div></article>
 </div>
 <div class="cc-stats" aria-label="Network observation"><div><span class="k">Latest block</span><span class="v" id="obs-block">—</span></div><div><span class="k">Mean block time</span><span class="v" id="obs-blocktime">—</span></div><div><span class="k">Blocks observed</span><span class="v" id="obs-observed">—</span></div><div><span class="k">Our blocks</span><span class="v" id="obs-produced">—</span></div></div>
 </div></section>
