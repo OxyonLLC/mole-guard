@@ -29,12 +29,21 @@ for (const [p, label] of Object.entries(expect)) {
   assert.equal(hit?.label, label, `${p} should highlight ${label}, got ${hit?.label}`)
 }
 
-// Rendered sidebar marks one item current and labels external links.
-const html = S.sideHtml('/xl1/geohackers/')
-assert.equal((html.match(/aria-current="page"/g) || []).length, 1)
-assert.match(html, /GeoHackers<\/span><\/a>/)
-assert.match(html, /href="https:\/\/oxyon\.io\/xl1\/race\/"/)
-assert.match(html, /target="_blank" rel="noopener"/)
-assert.ok(!/undefined/.test(html))
+// Rendered header marks one item current; the footer plate carries every destination.
+const nav = S.navHtml('/xl1/geohackers/')
+assert.equal((nav.match(/aria-current="page"/g) || []).length, 1)
+assert.match(nav, /aria-current="page">GeoHackers<\/a>/)
+assert.match(nav, /OXYON<span class="brand-sub">XL1<\/span>/)
+assert.match(nav, /href="https:\/\/oxyon\.io\/xl1\/" rel="noopener">Producers/)
+const plate = S.plateHtml('/xl1/geohackers/')
+for (const g of S.NAV) for (const it of g.items) if (g.group) assert.ok(plate.includes(`href="${it.href}"`), `plate is missing ${it.label}`)
+assert.ok(!/undefined/.test(nav + plate))
+
+// Every page ships the same frame statically, so nothing depends on JavaScript.
+for (const page of ['', 'geohackers/', 'crypto-spades/', 'verify/', 'arcade/']) {
+  const html = fs.readFileSync(path.join(publicDir, 'xl1', page, 'index.html'), 'utf8')
+  assert.ok(html.includes(S.navHtml('/xl1/' + page)), `/xl1/${page} header differs from shell.js`)
+  assert.match(html, /\/xl1\/shared\/oxyon\.css/, `/xl1/${page} must load oxyon.css`)
+}
 
 console.log('shell navigation tests passed')
