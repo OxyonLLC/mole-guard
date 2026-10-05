@@ -1,15 +1,104 @@
-<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>XL1 Arcade — Play, Earn, Verify</title><meta name="description" content="WinLEW games connected to XL1 testnet rewards in safe dry-run mode."><script>document.documentElement.classList.add('xl1-js')</script>
-<link rel="stylesheet" href="/xl1/shared/atmosphere.css?v=cc0927"><link rel="stylesheet" href="/xl1/shared/shell.css?v=cc0927"><link rel="stylesheet" href="/xl1/arcade/arcade.css?v=2bc0ba7"></head><body class="xl1-shell">
-<a class="skip" href="#main">Skip to content</a><header class="site"><div class="wrap"><a class="brand" href="/xl1/"><span class="mark">◆</span> XL1 <small>by WinLEW</small></a><span class="tag alpha" id="mode-tag">dry run</span><button class="nav-toggle" type="button" aria-expanded="false" aria-controls="xl1-nav">Menu</button><nav class="site" id="xl1-nav" aria-label="XL1"><a href="/xl1/">Overview</a><a href="/xl1/#producers">Producers</a><a href="/xl1/#projects">Projects</a><a href="/xl1/arcade/" aria-current="page">Arcade</a><a href="/xl1/#proofs">Proofs</a></nav></div></header>
-<main class="wrap" id="main"><div class="breadcrumbs"><a href="/">WinLEW</a><span>/</span><a href="/xl1/">XL1</a><span>/</span>Arcade</div>
-<section class="hero arcade-hero"><div class="hero-kicker">◆ XL1 testnet rewards</div><h1>Play → Earn → <span class="muted-line">Verify.</span></h1><p>WinLEW arcade experiments connected to a server-authoritative XL1 reward ledger. Gameplay is live. The reward status below shows whether XL1 rewards are simulated or queued for payment.</p><div class="hero-actions"><a class="button" href="#games">Choose a game</a><a class="button secondary" href="#activity">Reward activity</a></div></section>
-<section class="reward-console" aria-labelledby="reward-heading"><div><div class="section-title">Current reward rules</div><h2 id="reward-heading"><span id="rate">—</span> XL1 per eligible point</h2><p>Daily maximum: <strong><span id="cap">—</span> XL1</strong> across every game · resets at 00:00 UTC.</p></div><div class="mode-callout" id="mode-callout"><strong>Simulation active</strong><span>No transaction will be signed or submitted.</span></div></section>
-<section class="section" id="games"><div class="section-head"><div><div class="section-title">The arcade</div><h2>Choose your run.</h2></div><p>Raw game scores are normalized into eligible points. Each game has its own server-side timing and score envelope.</p></div><div class="arcade-grid">
-<a class="game-card" href="/xl1/arcade/play/?game=diglew"><img src="/mole-hub/assets/diglew-card-600.webp" alt="" width="600" height="338"><div><span class="pill live">Live</span><h3>DigLEW</h3><p>Endless tunnel runner · reward simulation enabled</p><strong>Play →</strong></div></a>
-<a class="game-card" href="/xl1/arcade/play/?game=pacmole"><img src="/mole-hub/assets/pacmole-card-600.webp" alt="" width="600" height="338"><div><span class="pill live">Live</span><h3>Pac-Mole</h3><p>Arcade maze · reward simulation enabled</p><strong>Play →</strong></div></a>
-<a class="game-card" href="/xl1/arcade/play/?game=rootglide"><img src="/mole-hub/assets/rootglide-card-600.webp" alt="" width="600" height="338"><div><span class="pill live">Live</span><h3>Root Glide</h3><p>Touch-first tunnel runner · reward simulation enabled</p><strong>Play →</strong></div></a>
-<a class="game-card" href="/xl1/arcade/play/?game=burrowblaster"><img src="/mole-hub/assets/burrowblaster-card-600.webp" alt="" width="600" height="338"><div><span class="pill live">Live</span><h3>Burrow Blaster</h3><p>Arcade shooter · reward simulation enabled</p><strong>Play →</strong></div></a>
-<a class="game-card" href="/xl1/arcade/play/?game=grubdrop"><img src="/mole-hub/assets/grubdrop-card-600.webp" alt="" width="600" height="338"><div><span class="pill live">Live</span><h3>Grub Drop</h3><p>Playable now · XL1 rewards disabled pending validator approval.</p><strong>Play →</strong></div></a></div></section>
-<section class="section" id="activity"><div class="section-head"><div><div class="section-title">Public transparency</div><h2>Reward system activity.</h2></div><p>Aggregate data only. No account IDs, IP addresses, security signals, or session details are published.</p></div><div class="stats" id="public-stats"><div><span>Simulated today</span><strong>—</strong></div><div><span>Simulated lifetime</span><strong>—</strong></div><div><span>Rewards</span><strong>—</strong></div><div><span>Wallets</span><strong>—</strong></div></div><div class="note"><strong>Distributor:</strong> <code id="distributor">e5f3…9002</code><br>This account will be manually funded by the treasury. The arcade has no treasury key and cannot withdraw from it.</div><div class="proof-list" id="recent-rewards"><div class="proof-item"><div class="body">No simulated activity loaded yet.</div></div></div></section>
-<section class="section"><div class="section-head"><div><div class="section-title">Before rewards</div><h2>Connect a verified XL1 wallet.</h2></div><p>A typed address is not ownership proof. Reward identity must come from the existing signed wallet-verification flow.</p></div><div class="hero-actions"><a class="button secondary" href="/xl1/verify/">How wallet verification works →</a></div></section>
-</main><footer class="site"><div class="wrap">XL1 test tokens have no promised monetary value. Evidence over assumption.</div></footer><script src="/xl1/shared/shell.js?v=cc0927" defer></script><script src="/xl1/shared/navigation.js?v=cc0927" defer></script><script src="/xl1/arcade/arcade.js?v=2bc0ba7" defer></script></body></html>
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>XL1 Arcade · Oxyon XL1</title>
+<meta name="description" content="Play WinLEW arcade games connected to a server-authoritative XL1 test-token reward ledger, with public, aggregate reward activity.">
+<meta name="theme-color" content="#0a0a0c">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Oxyon · XL1">
+<meta property="og:title" content="XL1 Arcade · Oxyon XL1">
+<meta property="og:description" content="Play WinLEW arcade games connected to a server-authoritative XL1 test-token reward ledger, with public, aggregate reward activity.">
+<meta name="twitter:card" content="summary">
+<link rel="icon" type="image/png" href="/xl1/shared/assets/logo-mark.png">
+<link rel="stylesheet" href="/xl1/shared/oxyon.css?v=ox1004b">
+<link rel="stylesheet" href="/xl1/shared/xl1.css?v=ox1004b">
+</head>
+<body class="xl1-shell">
+<a class="skip" href="#main">Skip to content</a>
+<header class="nav">
+<a class="brand" href="/xl1/" aria-label="Oxyon XL1 overview">
+      <img class="brand-mark" src="/xl1/shared/assets/logo-mark.png" srcset="/xl1/shared/assets/logo-mark.png 1x, /xl1/shared/assets/logo-mark@2x.png 2x" alt="" aria-hidden="true" width="28" height="28">
+      OXYON<span class="brand-sub">XL1</span>
+    </a>
+    <nav aria-label="XL1"><a href="/xl1/">Overview</a><a href="https://oxyon.io/xl1/" rel="noopener">Producers<span class="ext" aria-hidden="true">↗</span></a><a href="/xl1/geohackers/">GeoHackers</a><a href="/xl1/arcade/" aria-current="page">Arcade</a><a href="/xl1/crypto-spades/">CryptoSpades</a><a href="/xl1/verify/">Verify</a></nav>
+</header>
+
+<main id="main">
+    <section class="product-hero">
+      <p class="crumb"><a href="/xl1/">XL1</a> · Arcade</p>
+      <h1>Play. Earn. Verify.</h1>
+      <p class="role">Arcade games wired to a server-authoritative XL1 reward ledger.</p>
+      <div class="hero-status"><span class="chip chip-experimental">Dry run</span><span class="card-kind" id="mode-tag">simulation</span></div>
+      <p class="lede">
+        Gameplay is live. The reward status below says whether XL1 test-token rewards are simulated
+        or queued for payment, and the ledger is public.
+      </p>
+      <div class="cta-row">
+        <a class="btn primary" href="#games">Choose a game</a>
+        <a class="btn ghost" href="#activity">Reward activity</a>
+      </div>
+      <div class="figures" aria-labelledby="reward-heading">
+        <div><span class="k" id="reward-heading">XL1 per eligible point</span><span class="v" id="rate">—</span></div>
+        <div><span class="k">Daily maximum, all games</span><span class="v"><span id="cap">—</span> XL1</span><p>Resets at 00:00 UTC.</p></div>
+        <div id="mode-callout"><strong>Simulation active</strong><span>No transaction will be signed or submitted.</span></div>
+      </div>
+    </section>
+
+    <section id="games" class="section reveal" aria-labelledby="a-games">
+      <p class="eyebrow">The arcade</p>
+      <h2 id="a-games">Choose your run.</h2>
+      <p class="lede">Raw scores are normalised into eligible points. Each game has its own server-side timing and score envelope.</p>
+      <div class="game-cards">
+        <a class="card game-card" href="/xl1/arcade/play/?game=diglew"><img src="/mole-hub/assets/diglew-card-600.webp" alt="" width="600" height="338" loading="lazy"><div class="in-card"><header><span class="card-kind">Tunnel runner</span><span class="chip chip-live">Live</span></header><h3>DigLEW</h3><p>Endless tunnel runner · reward simulation enabled</p><span class="card-action">Play →</span></div></a>
+        <a class="card game-card" href="/xl1/arcade/play/?game=pacmole"><img src="/mole-hub/assets/pacmole-card-600.webp" alt="" width="600" height="338" loading="lazy"><div class="in-card"><header><span class="card-kind">Maze</span><span class="chip chip-live">Live</span></header><h3>Pac-Mole</h3><p>Arcade maze · reward simulation enabled</p><span class="card-action">Play →</span></div></a>
+        <a class="card game-card" href="/xl1/arcade/play/?game=rootglide"><img src="/mole-hub/assets/rootglide-card-600.webp" alt="" width="600" height="338" loading="lazy"><div class="in-card"><header><span class="card-kind">Touch runner</span><span class="chip chip-live">Live</span></header><h3>Root Glide</h3><p>Touch-first tunnel runner · reward simulation enabled</p><span class="card-action">Play →</span></div></a>
+        <a class="card game-card" href="/xl1/arcade/play/?game=burrowblaster"><img src="/mole-hub/assets/burrowblaster-card-600.webp" alt="" width="600" height="338" loading="lazy"><div class="in-card"><header><span class="card-kind">Shooter</span><span class="chip chip-live">Live</span></header><h3>Burrow Blaster</h3><p>Arcade shooter · reward simulation enabled</p><span class="card-action">Play →</span></div></a>
+        <a class="card game-card" href="/xl1/arcade/play/?game=grubdrop"><img src="/mole-hub/assets/grubdrop-card-600.webp" alt="" width="600" height="338" loading="lazy"><div class="in-card"><header><span class="card-kind">Drop</span><span class="chip chip-live">Live</span></header><h3>Grub Drop</h3><p>Playable now · XL1 rewards disabled pending validator approval.</p><span class="card-action">Play →</span></div></a>
+      </div>
+    </section>
+
+    <section id="activity" class="section reveal" aria-labelledby="a-activity">
+      <p class="eyebrow">Public transparency</p>
+      <h2 id="a-activity">Reward system activity.</h2>
+      <p class="lede">Aggregate data only. No account IDs, IP addresses, security signals or session details are published.</p>
+      <div class="figures" id="public-stats">
+        <div><strong>—</strong><span>Simulated today</span></div>
+        <div><strong>—</strong><span>Simulated lifetime</span></div>
+        <div><strong>—</strong><span>Rewards</span></div>
+        <div><strong>—</strong><span>Wallets</span></div>
+      </div>
+      <p class="doc-note"><strong>Distributor:</strong> <code id="distributor">e5f3…9002</code><br>This account is funded manually by the treasury. The arcade holds no treasury key and cannot withdraw from it.</p>
+      <div class="proof-list" id="recent-rewards">
+        <div class="proof-item"><div class="body">No simulated activity loaded yet.</div></div>
+      </div>
+    </section>
+
+    <section class="section reveal" aria-labelledby="a-wallet">
+      <p class="eyebrow">Before rewards</p>
+      <h2 id="a-wallet">Connect a verified XL1 wallet.</h2>
+      <p class="lede">A typed address is not proof of ownership. Reward identity comes from the signed wallet-verification flow.</p>
+      <div class="cta-row"><a class="btn ghost" href="/xl1/verify/">How wallet verification works</a></div>
+      <p class="disclaimer">XL1 test tokens have no promised monetary value.</p>
+    </section>
+</main>
+
+<footer>
+<div class="plate">
+      <img class="plate-mark" src="/xl1/shared/assets/logo-mark.png" alt="" aria-hidden="true" width="26" height="26">
+      <p class="plate-name">OXYON</p>
+      <p class="plate-role">XL1 CONTROL CENTER&nbsp;&nbsp;·&nbsp;&nbsp;HOSTED ON WINLEW</p>
+      <hr>
+      <p class="plate-line">TRUTH IS ENGINEERED.</p>
+      <p class="plate-line">EVERY DECISION DESERVES EVIDENCE.</p>
+      <p class="plate-pillars">OBSERVE&nbsp;&nbsp;•&nbsp;&nbsp;LOCATE&nbsp;&nbsp;•&nbsp;&nbsp;VERIFY&nbsp;&nbsp;•&nbsp;&nbsp;CONNECT</p>
+      <nav class="plate-groups" aria-label="All XL1 pages"><div><p class="plate-h">Infrastructure</p><a href="https://oxyon.io/xl1/" rel="noopener">Producers<span class="ext" aria-hidden="true">↗</span></a><a href="https://oxyon.io/xl1/windows/" rel="noopener">Windows producer<span class="ext" aria-hidden="true">↗</span></a><a href="https://oxyon.io/xl1/rbpi3/" rel="noopener">Pi producer<span class="ext" aria-hidden="true">↗</span></a><a href="https://oxyon.io/xl1/compare/" rel="noopener">Compare<span class="ext" aria-hidden="true">↗</span></a><a href="https://oxyon.io/xl1/race/" rel="noopener">Block race<span class="ext" aria-hidden="true">↗</span></a></div><div><p class="plate-h">Build</p><a href="/xl1/geohackers/">GeoHackers</a><a href="/xl1/arcade/" aria-current="page">Arcade</a><a href="/xl1/crypto-spades/">CryptoSpades</a><a href="/xl1/verify/">Verify</a><a href="/mole-hub/">Mole Spades</a></div><div><p class="plate-h">Tools</p><a href="/xl1/geohackers/#faucet">XL1 faucet</a><a href="https://explore.xyo.network/xl1/sequence" rel="noopener">XL1 Explorer<span class="ext" aria-hidden="true">↗</span></a><a href="https://github.com/LewSales/xl1-status-data" rel="noopener">Data feeds<span class="ext" aria-hidden="true">↗</span></a><a href="/xl1/#proofs">Proofs</a></div><div><p class="plate-h">Learn</p><a href="/xl1/#about">What is XL1?</a><a href="/xl1/#run">Run a producer</a><a href="https://discord.gg/dJ7rPhy333" rel="noopener">Community<span class="ext" aria-hidden="true">↗</span></a><a href="https://oxyon.io/" rel="noopener">oxyon.io<span class="ext" aria-hidden="true">↗</span></a></div></nav>
+      <p class="plate-net" id="xl1-net" data-state="unknown" role="status" aria-live="polite"><span class="net-dot" aria-hidden="true"></span><span id="xl1-net-label">XL1 network</span></p>
+      <p class="plate-copy">Independent community work, not affiliated with XYO Network. © <span id="year">2026</span> Oxyon</p>
+    </div>
+</footer>
+<script src="/xl1/shared/shell.js?v=ox1004b" defer></script>
+<script src="/xl1/arcade/arcade.js?v=ox1004b" defer></script>
+</body>
+</html>
