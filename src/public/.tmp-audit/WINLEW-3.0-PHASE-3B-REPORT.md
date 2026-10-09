@@ -316,8 +316,8 @@ Implemented in the local candidate:
   errors and timestamp metadata.
 - `GET /api/homepage/summary` in `src/mole/web.js`: nine narrow public
   summaries composed from existing in-process reads, never internal HTTP.
-- Health status now reuses a 90-second cached snapshot rather than starting a
-  19-route probe for every request.
+- Health summary status now consumes only an already completed, fresh
+  90-second cached snapshot and never starts the 19-route probe.
 - The response is capped at 16 KiB and remains partial when individual sources
   fail.
 - `.tmp-audit/phase3b-homepage/summary-adapter.js`: a one-request adapter
@@ -361,9 +361,10 @@ The top-level response is:
 | `items` | object | Exactly the nine named public source summaries |
 
 Every available or stale item contains `state`, `sourceAt`, `cachedAt`,
-`expiresAt`, `servedAt`, and `evidence`. An unavailable item contains only
-`state: "unavailable"`, a sanitized `error`, and `evidence`. No raw
-upstream error is returned.
+`expiresAt`, `servedAt`, and `evidence`. A stale item produced after a failed
+refresh also contains `retryAt`. An unavailable item contains
+`state: "unavailable"`, a sanitized `error`, `cachedAt`, `retryAt`,
+`expiresAt`, `servedAt`, and `evidence`. No raw upstream error is returned.
 
 ### Nine-source field mapping
 
@@ -377,7 +378,7 @@ upstream error is returned.
 | `faucet` | `cachedFaucetStats` | `totalConfirmedCount` | 60 s |
 | `governance` | public `PROPOSALS` records | `proposalCount`, `activeCount` | 60 s |
 | `events` | `groupEventsByBucket(EVENTS)` | `liveCount`, `upcomingCount` | 300 s |
-| `health` | `cachedHealthSnapshot` | `reachableCount`, `totalCount` | 90 s |
+| `health` | existing fresh `_healthCache` entry only (no probe initiation) | `reachableCount`, `totalCount` | 90 s |
 
 ### Deterministic local measurements
 
@@ -487,3 +488,58 @@ Stop here. The Phase 3B package has not been uploaded. Any protected preview
 upload requires explicit approval, must use a new directory such as
 `/winlew-3b-review/`, and must not alter or replace the existing protected
 Phase 3A preview.
+
+## 16. Runtime-verification defects and corrective implementation
+
+The first controlled live runtime verification did not pass acceptance. The
+original run established the following failure measurements/observations, but
+did not retain more precise wall-clock values; none are reconstructed here:
+
+| Check | Failed live result | Relevant configured bound |
+|---|---|---|
+| Repeated unavailable source | A nominally warm summary request paid the full source wait again instead of returning promptly | 10 s default source deadline |
+| Cold Health summary item | The summary invoked `cachedHealthSnapshot()`, which initiated the 19-route Health probe and blocked summary completion | 20 s Health source deadline in the rejected implementation; 25 s outer PHP proxy timeout |
+| Cold Transparency overlap | Summary and Health-side Transparency reads could both observe an empty cache and start separate builds | Transparency build is approximately 10 RPC reads; exact duplicate-call count was not instrumented in the failed run |
+
+These are failed controlled-live observations, not load-test results. The
+earlier 58.230 ms cold and 0.096 ms warm figures remain explicitly synthetic,
+in-process harness measurements and did not expose these integration paths.
+
+### Root cause
+
+- The composer cached only successful normalized values. With no last-known-
+  good value, every request retried an unavailable source immediately and paid
+  its deadline again.
+- The Health summary provider called the same read-through function as the
+  `/api/health/status` endpoint. On an empty/expired Health cache, that function
+  owns and starts the 19-route fan-out.
+- `cachedTransparencySnapshot()` checked the cache and then awaited a build
+  without retaining the build promise. Two cold callers could pass the check
+  before either stored the result.
+
+### Corrective behavior
+
+- Unavailable results now receive a bounded 15-second negative cache by
+  default (source-overridable, clamped to 1–60 seconds). They remain truthfully
+  `state: "unavailable"` and expose `cachedAt`, `retryAt`, `expiresAt`, and
+  `servedAt`. Expired last-known-good values remain `stale` and also expose the
+  next retry time.
+- The summary Health provider can only read an already completed, still-fresh
+  Health cache entry. With no such entry it returns unavailable and has no code
+  path that can initiate the Health builder or route probes.
+- The underlying Transparency build is protected by one shared in-flight
+  promise. Summary, Health, supply, and Transparency route callers coalesce on
+  the same cold build.
+- Source failures remain isolated and there is still no automatic nine-route
+  browser or server fallback.
+
+Focused verification command:
+
+```text
+node --test test/mole/homepageSummary.test.mjs
+```
+
+Result: 8 tests passed, 0 failed. Coverage includes negative caching, prompt
+warm failure responses, Health non-probing behavior, concurrent Transparency
+coalescing, partial-failure isolation, deadline handling, and absence of an
+automatic nine-endpoint fallback.

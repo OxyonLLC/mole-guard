@@ -111,7 +111,7 @@ import { getVerifiedXl1Wallet } from "../xl1-arcade/verified-wallet.js";
 import { getCombinedRewardMultiplier } from "../shared/rewardMultipliers.js";
 import { normalizeForgeRequest, routeForgePrompt } from "../winlew-forge/ai-router.js";
 import { getProfilePrefsByUser, saveProfilePrefs } from "./profilePrefs.js";
-import { createHomepageSummary } from "./homepageSummary.js";
+import { createHomepageSummary, createSingleFlightReader, readFreshCachedSnapshot } from "./homepageSummary.js";
 
 /** Robust paths (Windows-safe, cwd-agnostic) */
 const __filename = fileURLToPath(import.meta.url);
@@ -4895,6 +4895,7 @@ app.post("/api/profile/update", simpleRateLimit({ windowMs: 10_000, max: 30 }), 
 
   let _transparencyCache = null; // { at, data } — avoid hammering the RPC on every page load
   const TRANSPARENCY_CACHE_MS = 60_000;
+  const buildTransparencyOnce = createSingleFlightReader(buildTransparencySnapshot);
 
   // Reads the last locally-run `npm run faucet:scan` checkpoint. NEVER
   // triggers a scan from a public route — walking ~1,000 transactions per
@@ -4985,7 +4986,7 @@ app.post("/api/profile/update", simpleRateLimit({ windowMs: 10_000, max: 30 }), 
     if (_transparencyCache && Date.now() - _transparencyCache.at < TRANSPARENCY_CACHE_MS) {
       return _transparencyCache.data;
     }
-    const snapshot = await buildTransparencySnapshot();
+    const snapshot = await buildTransparencyOnce();
     _transparencyCache = { at: Date.now(), data: snapshot };
     return snapshot;
   }
@@ -6974,7 +6975,10 @@ app.post("/api/profile/update", simpleRateLimit({ windowMs: 10_000, max: 30 }), 
         sourceAt: (data) => data.generatedAt,
       },
       health: {
-        ttlMs: HEALTH_CACHE_MS, timeoutMs: 20_000, evidence: "/health/", read: cachedHealthSnapshot,
+        ttlMs: HEALTH_CACHE_MS, evidence: "/health/",
+        // Summary traffic may observe a completed Health snapshot, but must
+        // never initiate Health's 19-route probe fan-out.
+        read: async () => readFreshCachedSnapshot(_healthCache, { ttlMs: HEALTH_CACHE_MS }),
         normalize: (data) => ({ reachableCount: data.reachableCount, totalCount: data.totalCount }),
         sourceAt: (data) => data.checkedAt,
       },

@@ -1,4 +1,5 @@
 const DEFAULT_TIMEOUT_MS = 10_000;
+const DEFAULT_NEGATIVE_TTL_MS = 15_000;
 
 function iso(ms) {
   return new Date(ms).toISOString();
@@ -19,8 +20,30 @@ function publicError(error) {
  * RPC or health work. A failed refresh may serve the last known value, but it
  * is always marked stale and retains the original source timestamp.
  */
-export function createHomepageSummary({ sources, now = () => Date.now(), timeoutMs = DEFAULT_TIMEOUT_MS }) {
+export function createSingleFlightReader(read) {
+  let inFlight = null;
+  return async (...args) => {
+    if (inFlight) return inFlight;
+    inFlight = Promise.resolve().then(() => read(...args)).finally(() => { inFlight = null; });
+    return inFlight;
+  };
+}
+
+export function readFreshCachedSnapshot(entry, { now = () => Date.now(), ttlMs } = {}) {
+  if (!entry || !Number.isFinite(entry.at) || now() - entry.at >= ttlMs) {
+    throw new Error("cached_snapshot_unavailable");
+  }
+  return entry.data;
+}
+
+export function createHomepageSummary({
+  sources,
+  now = () => Date.now(),
+  timeoutMs = DEFAULT_TIMEOUT_MS,
+  negativeTtlMs = DEFAULT_NEGATIVE_TTL_MS,
+}) {
   const cache = new Map();
+  const failures = new Map();
   const inFlight = new Map();
 
   async function refresh(name, source) {
@@ -47,6 +70,7 @@ export function createHomepageSummary({ sources, now = () => Date.now(), timeout
           expiresAtMs: cachedAtMs + ttlMs,
         };
         cache.set(name, entry);
+        failures.delete(name);
         return { ...entry, state: "live" };
       } finally {
         clearTimeout(timer);
@@ -60,11 +84,20 @@ export function createHomepageSummary({ sources, now = () => Date.now(), timeout
     const existing = cache.get(name);
     const at = now();
     if (existing && at < existing.expiresAtMs) return { ...existing, state: "live" };
+    const failure = failures.get(name);
+    if (failure && at < failure.expiresAtMs) {
+      if (existing) return { ...existing, state: "stale", error: failure.error, retryAtMs: failure.expiresAtMs };
+      return { state: "unavailable", ...failure, retryAtMs: failure.expiresAtMs };
+    }
     try {
       return await refresh(name, source);
     } catch (error) {
-      if (existing) return { ...existing, state: "stale", error: publicError(error) };
-      return { state: "unavailable", error: publicError(error) };
+      const cachedAtMs = now();
+      const boundedNegativeTtlMs = Math.min(60_000, Math.max(1_000, Number(source.negativeTtlMs) || Number(negativeTtlMs) || DEFAULT_NEGATIVE_TTL_MS));
+      const failed = { error: publicError(error), cachedAtMs, expiresAtMs: cachedAtMs + boundedNegativeTtlMs };
+      failures.set(name, failed);
+      if (existing) return { ...existing, state: "stale", error: failed.error, retryAtMs: failed.expiresAtMs };
+      return { state: "unavailable", ...failed, retryAtMs: failed.expiresAtMs };
     }
   }
 
@@ -73,7 +106,15 @@ export function createHomepageSummary({ sources, now = () => Date.now(), timeout
     const servedAtMs = now();
     const items = Object.fromEntries(entries.map(([name, entry]) => {
       if (entry.state === "unavailable") {
-        return [name, { state: entry.state, error: entry.error, evidence: sources[name].evidence }];
+        return [name, {
+          state: entry.state,
+          error: entry.error,
+          cachedAt: iso(entry.cachedAtMs),
+          retryAt: iso(entry.retryAtMs),
+          expiresAt: iso(entry.expiresAtMs),
+          servedAt: iso(servedAtMs),
+          evidence: sources[name].evidence,
+        }];
       }
       return [name, {
         state: entry.state,
@@ -84,6 +125,7 @@ export function createHomepageSummary({ sources, now = () => Date.now(), timeout
         servedAt: iso(servedAtMs),
         evidence: sources[name].evidence,
         ...(entry.error ? { error: entry.error } : {}),
+        ...(entry.retryAtMs ? { retryAt: iso(entry.retryAtMs) } : {}),
       }];
     }));
     return { ok: true, schemaVersion: 1, generatedAt: iso(servedAtMs), items };
