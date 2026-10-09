@@ -1,57 +1,212 @@
-<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>XL1 Control Center — Infrastructure, Apps & Proofs | WinLEW</title>
-<meta name="description" content="WinLEW's XL1 Control Center: live block producer status, the block race, GeoHackers and the XL1 faucet, games, verification and proofs you can check yourself.">
-<meta property="og:title" content="XL1 Control Center | WinLEW"><meta property="og:description" content="Building on XYO Layer One: infrastructure, applications, experiments and verifiable activity."><meta property="og:type" content="website"><meta name="twitter:card" content="summary">
-<script>document.documentElement.classList.add('xl1-js')</script>
-<link rel="stylesheet" href="/xl1/shared/atmosphere.css?v=cc0927"><link rel="stylesheet" href="/xl1/shared/shell.css?v=cc0927"></head><body class="xl1-shell">
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>XL1 Control Center · Oxyon</title>
+<meta name="description" content="Oxyon's XL1 Control Center: live block producer status, the block race, GeoHackers and the XL1 faucet, games, verification and proofs you can check yourself.">
+<meta name="theme-color" content="#0a0a0c">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Oxyon · XL1">
+<meta property="og:title" content="XL1 Control Center · Oxyon">
+<meta property="og:description" content="Oxyon's XL1 Control Center: live block producer status, the block race, GeoHackers and the XL1 faucet, games, verification and proofs you can check yourself.">
+<meta name="twitter:card" content="summary">
+<link rel="icon" type="image/png" href="/xl1/shared/assets/logo-mark.png">
+<link rel="stylesheet" href="/xl1/shared/oxyon.css?v=ox1004b">
+<link rel="stylesheet" href="/xl1/shared/xl1.css?v=ox1004b">
+</head>
+<body class="xl1-shell">
 <a class="skip" href="#main">Skip to content</a>
-<header class="site"><div class="wrap"><a class="brand" href="/xl1/" aria-label="XL1 overview"><span class="mark">◆</span> XL1 <small>by WinLEW</small></a><button class="nav-toggle" type="button" aria-expanded="false" aria-controls="xl1-nav">Menu</button><nav class="site" id="xl1-nav" aria-label="XL1"><a href="#producers">Producers</a><a href="https://oxyon.io/xl1/race/">Race</a><a href="#projects">Build</a><a href="#proofs">Proofs</a><a href="#learn">Learn</a></nav></div></header>
+<header class="nav">
+<a class="brand" href="/xl1/" aria-label="Oxyon XL1 overview">
+      <img class="brand-mark" src="/xl1/shared/assets/logo-mark.png" srcset="/xl1/shared/assets/logo-mark.png 1x, /xl1/shared/assets/logo-mark@2x.png 2x" alt="" aria-hidden="true" width="28" height="28">
+      OXYON<span class="brand-sub">XL1</span>
+    </a>
+    <nav aria-label="XL1"><a href="/xl1/" aria-current="page">Overview</a><a href="https://oxyon.io/xl1/" rel="noopener">Producers<span class="ext" aria-hidden="true">↗</span></a><a href="/xl1/geohackers/">GeoHackers</a><a href="/xl1/arcade/">Arcade</a><a href="/xl1/crypto-spades/">CryptoSpades</a><a href="/xl1/verify/">Verify</a></nav>
+</header>
+
 <main id="main">
-<div class="wrap">
-<section class="cc-hero" aria-labelledby="cc-title"><div class="hero-kicker">◆ XYO Layer One · independent community infrastructure</div><h1 id="cc-title">XL1 Control Center</h1><p>Building on XYO Layer One: infrastructure, applications, experiments and verifiable activity.</p></section>
+    <section class="product-hero">
+      <p class="crumb">XL1 · Control Center</p>
+      <h1>Infrastructure, applications<br>and proofs on XL1.</h1>
+      <p class="role">Everything Oxyon runs and builds on XYO Layer One, in one place.</p>
+      <p class="lede">
+        Two block producers, a Discord bot that turns claims into on-chain records, games that pay
+        in test tokens, and the evidence behind all of it. Every figure on this page is read live
+        from public feeds in your browser.
+      </p>
 
-<section id="status" aria-label="Current status"><div class="cc-strip">
-<a class="cc-tile" id="stat-network" data-state="unknown" href="#observatory"><span class="k">🟢 XL1 network</span><span class="v" id="stat-network-v">Checking…</span><span class="sub" id="stat-network-sub">reading producer telemetry</span></a>
-<a class="cc-tile" id="stat-win" data-state="unknown" href="https://oxyon.io/xl1/windows/"><span class="k">🖥️ Windows producer</span><span class="v" id="stat-win-v">Checking…</span><span class="sub" id="stat-win-sub">&nbsp;</span></a>
-<a class="cc-tile" id="stat-pi" data-state="unknown" href="https://oxyon.io/xl1/rbpi3/"><span class="k">🍓 Pi producer</span><span class="v" id="stat-pi-v">Checking…</span><span class="sub" id="stat-pi-sub">&nbsp;</span></a>
-<a class="cc-tile" id="stat-faucet" data-state="unknown" href="/xl1/geohackers/#faucet"><span class="k">🚰 GeoHackers · faucet</span><span class="v" id="stat-faucet-v">Checking…</span><span class="sub" id="stat-faucet-sub">&nbsp;</span></a>
-</div><p class="cc-legend" role="status" aria-live="polite"><span id="obs-updated">Waiting for telemetry</span>. States come from public feeds: online under 10 min old, stale under 30 min; anything older or unreachable is labelled as such, never guessed.</p></section>
-</div>
+      <div class="tiles" id="status" aria-label="Current status">
+        <a class="tile" id="stat-network" data-state="unknown" href="#producers">
+          <span class="k">XL1 network</span><span class="v" id="stat-network-v">Checking…</span><span class="sub" id="stat-network-sub">reading producer telemetry</span>
+        </a>
+        <a class="tile" id="stat-win" data-state="unknown" href="https://oxyon.io/xl1/windows/" rel="noopener">
+          <span class="k">Windows producer</span><span class="v" id="stat-win-v">Checking…</span><span class="sub" id="stat-win-sub">&nbsp;</span>
+        </a>
+        <a class="tile" id="stat-pi" data-state="unknown" href="https://oxyon.io/xl1/rbpi3/" rel="noopener">
+          <span class="k">Pi producer</span><span class="v" id="stat-pi-v">Checking…</span><span class="sub" id="stat-pi-sub">&nbsp;</span>
+        </a>
+        <a class="tile" id="stat-faucet" data-state="unknown" href="/xl1/geohackers/#faucet">
+          <span class="k">GeoHackers · faucet</span><span class="v" id="stat-faucet-v">Checking…</span><span class="sub" id="stat-faucet-sub">&nbsp;</span>
+        </a>
+      </div>
+      <p class="legend-note" role="status" aria-live="polite"><span id="obs-updated">Waiting for telemetry</span>. Online means under 10 minutes old, stale under 30; anything older or unreachable is labelled as such, never guessed.</p>
+    </section>
 
-<section class="cc-sec" id="producers"><div class="wrap" id="observatory"><h2 class="cc-h">Live infrastructure <small>Two Oxyon producers, one public view · <span class="status-dot unk" id="obs-overall">checking</span></small></h2>
-<div class="cc-grid">
-<article class="cc-card"><div class="top"><h3>🖥️ Windows producer</h3><span class="status-dot unk" id="obs-win-status">—</span></div><p>Desktop-class XL1 producer publishing an allow-listed telemetry snapshot.</p>
-<dl class="cc-kv"><dt>Last block</dt><dd id="win-last">—</dd><dt>Blocks produced</dt><dd id="win-total">—</dd><dt>Last 24 h</dt><dd id="win-24h">—</dd><dt>Observed share</dt><dd id="win-share">—</dd><dt>Rank</dt><dd id="win-rank">—</dd></dl>
-<span class="cc-meta" id="win-age">no telemetry yet</span><div class="acts"><a class="primary" href="https://oxyon.io/xl1/windows/">Open dashboard →</a></div></article>
-<article class="cc-card"><div class="top"><h3>🍓 Raspberry Pi 3 B+</h3><span class="status-dot unk" id="obs-pi-status">—</span></div><p>Small-form-factor producer on the same software and measurement model.</p>
-<dl class="cc-kv"><dt>Last block</dt><dd id="pi-last">—</dd><dt>Blocks produced</dt><dd id="pi-total">—</dd><dt>Last 24 h</dt><dd id="pi-24h">—</dd><dt>Observed share</dt><dd id="pi-share">—</dd><dt>Rank</dt><dd id="pi-rank">—</dd></dl>
-<span class="cc-meta" id="pi-age">no telemetry yet</span><div class="acts"><a class="primary" href="https://oxyon.io/xl1/rbpi3/">Open dashboard →</a></div></article>
-<article class="cc-card"><div class="top"><h3>🏁 Block race</h3><span class="pill blue">15 min feed</span></div><p>Who wins each height, and why being first to arrive is not enough.</p>
-<dl class="cc-kv"><dt>Leader (last 1000)</dt><dd id="race-leader">—</dd><dt>Our producers</dt><dd id="race-ours">—</dd></dl>
-<span class="cc-meta" id="race-rule"></span><span class="cc-meta" id="race-age"></span><div class="acts"><a class="primary" href="https://oxyon.io/xl1/race/">Open race board →</a><a href="https://oxyon.io/xl1/compare/">Compare producers</a></div></article>
-</div>
-<div class="cc-stats" aria-label="Network observation"><div><span class="k">Latest block</span><span class="v" id="obs-block">—</span></div><div><span class="k">Mean block time</span><span class="v" id="obs-blocktime">—</span></div><div><span class="k">Blocks observed</span><span class="v" id="obs-observed">—</span></div><div><span class="k">Our blocks</span><span class="v" id="obs-produced">—</span></div></div>
-</div></section>
+    <section id="producers" class="section reveal" aria-labelledby="x-live">
+      <p class="eyebrow">Live infrastructure</p>
+      <h2 id="x-live">The producers, right now.</h2>
+      <p class="lede">Two Oxyon producers on the Sequence network, one public view. <span class="status-dot unk" id="obs-overall">checking</span></p>
+      <div class="cards">
+        <article class="card">
+          <header><span class="card-kind">Windows host</span><span class="status-dot unk" id="obs-win-status">—</span></header>
+          <h3><a href="https://oxyon.io/xl1/windows/" rel="noopener">Windows producer</a></h3>
+          <p>Desktop-class producer publishing an allow-listed telemetry snapshot.</p>
+          <dl class="readout">
+            <div><dt>Last block</dt><dd id="win-last">—</dd></div>
+            <div><dt>Blocks produced</dt><dd id="win-total">—</dd></div>
+            <div><dt>Last 24 h</dt><dd id="win-24h">—</dd></div>
+            <div><dt>Observed share</dt><dd id="win-share">—</dd></div>
+            <div><dt>Rank</dt><dd id="win-rank">—</dd></div>
+          </dl>
+          <span class="meta" id="win-age">no telemetry yet</span>
+          <footer><a class="card-action" href="https://oxyon.io/xl1/windows/" rel="noopener">Open dashboard →</a></footer>
+        </article>
+        <article class="card">
+          <header><span class="card-kind">Raspberry Pi 3 B+</span><span class="status-dot unk" id="obs-pi-status">—</span></header>
+          <h3><a href="https://oxyon.io/xl1/rbpi3/" rel="noopener">Pi producer</a></h3>
+          <p>Small-form-factor producer on the same software and measurement model.</p>
+          <dl class="readout">
+            <div><dt>Last block</dt><dd id="pi-last">—</dd></div>
+            <div><dt>Blocks produced</dt><dd id="pi-total">—</dd></div>
+            <div><dt>Last 24 h</dt><dd id="pi-24h">—</dd></div>
+            <div><dt>Observed share</dt><dd id="pi-share">—</dd></div>
+            <div><dt>Rank</dt><dd id="pi-rank">—</dd></div>
+          </dl>
+          <span class="meta" id="pi-age">no telemetry yet</span>
+          <footer><a class="card-action" href="https://oxyon.io/xl1/rbpi3/" rel="noopener">Open dashboard →</a></footer>
+        </article>
+        <article class="card">
+          <header><span class="card-kind">Every height</span><span class="chip chip-in-development">15 min feed</span></header>
+          <h3><a href="https://oxyon.io/xl1/race/" rel="noopener">Block race</a></h3>
+          <p>Who wins each height, and why being first to arrive is not enough.</p>
+          <dl class="readout">
+            <div><dt>Leader (last 1000)</dt><dd id="race-leader">—</dd></div>
+            <div><dt>Our producers</dt><dd id="race-ours">—</dd></div>
+          </dl>
+          <span class="meta" id="race-rule"></span>
+          <span class="meta" id="race-age"></span>
+          <footer class="acts"><a class="card-action" href="https://oxyon.io/xl1/race/" rel="noopener">Race board →</a><a class="card-action" href="https://oxyon.io/xl1/compare/" rel="noopener">Compare →</a></footer>
+        </article>
+      </div>
+      <div class="figures" aria-label="Network observation">
+        <div><span class="k">Latest block</span><span class="v" id="obs-block">—</span></div>
+        <div><span class="k">Mean block time</span><span class="v" id="obs-blocktime">—</span></div>
+        <div><span class="k">Blocks observed</span><span class="v" id="obs-observed">—</span></div>
+        <div><span class="k">Our blocks</span><span class="v" id="obs-produced">—</span></div>
+      </div>
+      <div class="cta-row">
+        <a class="btn primary" href="https://oxyon.io/xl1/" rel="noopener">The producers on oxyon.io</a>
+        <a class="btn ghost" href="https://github.com/LewSales/xl1-status-data" rel="noopener">The open data</a>
+      </div>
+    </section>
 
-<section class="cc-sec" id="projects"><div class="wrap"><h2 class="cc-h">What we're building <small>Experiments turning claims into records you can check</small></h2>
-<div class="cc-grid">
-<article class="cc-card"><div class="top"><h3>🌎 GeoHackers</h3><span class="pill alpha">Alpha</span></div><p>Discord bot for wallet verification, XL1 distribution, games and co-signed observations.</p><span class="cc-meta" id="gh-proofs"></span><div class="acts"><a class="primary" href="https://discord.gg/dJ7rPhy333" target="_blank" rel="noopener">Use it in Discord ↗</a><a href="/xl1/geohackers/">Details</a></div></article>
-<article class="cc-card" id="faucet"><div class="top"><h3>🚰 XL1 faucet</h3><span class="pill alpha">Discord only</span></div><p>Claim XL1 through GeoHackers with <code>/faucet</code> or <code>/drip</code> in the WinLEW Discord. There is no web claim form.</p><div class="acts"><a class="primary" href="https://discord.gg/dJ7rPhy333" target="_blank" rel="noopener">Join Discord ↗</a><a href="/xl1/geohackers/#faucet">How it works</a></div></article>
-<article class="cc-card"><div class="top"><h3>♠️ CryptoSpades</h3><span class="pill alpha">Alpha</span></div><p>A playable card game where outcomes are becoming shareable, signed proofs.</p><div class="acts"><a class="primary" href="/xl1/crypto-spades/">Explore →</a></div></article>
-<article class="cc-card"><div class="top"><h3>🐹 Mole Spades</h3><span class="pill live">Playable</span></div><p>WinLEW's mole-themed spades table, part of the wider WinLEW hub.</p><div class="acts"><a class="primary" href="/mole-hub/">Play →</a></div></article>
-<article class="cc-card"><div class="top"><h3>🎮 XL1 Arcade</h3><span class="pill alpha">Dry run</span></div><p>Play WinLEW games and see simulated XL1 test-token rewards in a public ledger.</p><div class="acts"><a class="primary" href="/xl1/arcade/">Enter arcade →</a></div></article>
-<article class="cc-card"><div class="top"><h3>🔐 Verify</h3><span class="pill building">Building</span></div><p>Prove wallet ownership with a one-time signed challenge, without sharing keys.</p><div class="acts"><a class="primary" href="/xl1/verify/">Understand verification →</a></div></article>
-</div></div></section>
+    <section id="projects" class="section reveal" aria-labelledby="x-build">
+      <p class="eyebrow">What we're building</p>
+      <h2 id="x-build">Claims, turned into records you can check.</h2>
+      <div class="cards">
+        <article class="card">
+          <header><span class="card-kind">Product</span><span class="chip chip-alpha">Alpha</span></header>
+          <h3><a href="/xl1/geohackers/">GeoHackers</a></h3>
+          <p class="card-role">Evidence over assumption.</p>
+          <p>Discord bot for wallet verification, XL1 distribution, games and co-signed observations.</p>
+          <span class="meta" id="gh-proofs"></span>
+          <footer class="acts"><a class="card-action" href="https://discord.gg/dJ7rPhy333" rel="noopener">Use it in Discord →</a><a class="card-action" href="https://oxyon.io/products/geohackers" rel="noopener">On oxyon.io →</a></footer>
+        </article>
+        <article class="card" id="faucet">
+          <header><span class="card-kind">Tool</span><span class="chip chip-alpha">Discord only</span></header>
+          <h3><a href="/xl1/geohackers/#faucet">XL1 faucet</a></h3>
+          <p>Claim XL1 through GeoHackers with <code>/faucet</code> or <code>/drip</code> in Discord. There is no web claim form, on purpose.</p>
+          <footer><a class="card-action" href="/xl1/geohackers/#faucet">How it works →</a></footer>
+        </article>
+        <article class="card">
+          <header><span class="card-kind">Game</span><span class="chip chip-alpha">Alpha</span></header>
+          <h3><a href="/xl1/crypto-spades/">CryptoSpades</a></h3>
+          <p>A playable card game whose outcomes are becoming shareable, signed proofs.</p>
+          <footer><a class="card-action" href="/xl1/crypto-spades/">Explore →</a></footer>
+        </article>
+        <article class="card">
+          <header><span class="card-kind">Games</span><span class="chip chip-experimental">Dry run</span></header>
+          <h3><a href="/xl1/arcade/">XL1 Arcade</a></h3>
+          <p>Play WinLEW games and watch simulated XL1 test-token rewards land in a public ledger.</p>
+          <footer><a class="card-action" href="/xl1/arcade/">Enter the arcade →</a></footer>
+        </article>
+        <article class="card">
+          <header><span class="card-kind">Capability</span><span class="chip chip-in-development">In development</span></header>
+          <h3><a href="/xl1/verify/">Verify</a></h3>
+          <p>Prove you control a wallet with a one-time signed challenge, without sharing a key.</p>
+          <footer><a class="card-action" href="/xl1/verify/">How verification works →</a></footer>
+        </article>
+        <article class="card">
+          <header><span class="card-kind">Game</span><span class="chip chip-live">Playable</span></header>
+          <h3><a href="/mole-hub/">Mole Spades</a></h3>
+          <p>The mole-themed spades table in the wider WinLEW hub.</p>
+          <footer><a class="card-action" href="/mole-hub/">Play →</a></footer>
+        </article>
+      </div>
+    </section>
 
-<section class="cc-sec" id="proofs"><div class="wrap"><h2 class="cc-h">🧾 Proofs <small>Open the underlying record, not our interpretation of it</small></h2>
-<div class="proof-list" id="proof-list"><div class="proof-item"><span aria-hidden="true">◇</span><div class="body">Reading recent verifiable activity…</div></div></div>
-<div class="note"><strong>What “proof” means here:</strong> a record, signature, or transaction with enough information for another person to inspect it independently. A button marked “Verify” always leads toward that evidence.</div></div></section>
+    <section id="proofs" class="section reveal" aria-labelledby="x-proofs">
+      <p class="eyebrow">Proofs</p>
+      <h2 id="x-proofs">Open the record, not our reading of it.</h2>
+      <p class="lede">A proof here is a record, signature or transaction with enough in it for someone else to inspect independently. Every “Verify” leads to that evidence.</p>
+      <div class="proof-list" id="proof-list">
+        <div class="proof-item"><div class="body">Reading recent verifiable activity…</div></div>
+      </div>
+    </section>
 
-<section class="cc-sec" id="learn"><div class="wrap"><h2 class="cc-h">Learn <small>Start simple, go deeper when you want to</small></h2>
-<div class="cc-grid" id="about">
-<article class="cc-card"><div class="top"><h3>📖 What is XL1?</h3></div><p>XYO's Layer One blockchain. It records blocks, transactions and proofs so results can be inspected independently. WinLEW runs producers on it and builds tools on top.</p><div class="acts"><a href="https://xyo.network" target="_blank" rel="noopener">XYO Network ↗</a><a href="https://explore.xyo.network/xl1/sequence" target="_blank" rel="noopener">XL1 Explorer ↗</a></div></article>
-<article class="cc-card" id="run"><div class="top"><h3>⚙️ Run a producer</h3></div><p>Our producer setups are public: a Windows (Docker) build and a Raspberry Pi build, with the scripts we use to run and monitor them.</p><div class="acts"><a href="https://github.com/LewSales/xl1-block-producer-windows" target="_blank" rel="noopener">Windows repo ↗</a><a href="https://github.com/LewSales/xl1-block-producer-pi" target="_blank" rel="noopener">Pi repo ↗</a></div></article>
-<article class="cc-card"><div class="top"><h3>📡 What we publish</h3></div><p>Every number on this site comes from small allow-listed JSON feeds. Nothing here calls the chain from your browser.</p><div class="acts"><a href="https://github.com/LewSales/xl1-status-data" target="_blank" rel="noopener">Data feeds ↗</a><a href="/xl1/data/README.md">Data contract</a></div></article>
-</div></div></section>
-</main><footer class="site"><div class="wrap">◆ WinLEW · XL1 — independent community work, not affiliated with, endorsed by, or supported by XYO Network.</div></footer>
-<script src="/xl1/shared/shell.js?v=cc0927" defer></script><script src="/xl1/shared/telemetry-core.js?v=cc0927" defer></script><script src="/xl1/shared/observatory.js?v=cc0927" defer></script><script src="/xl1/shared/navigation.js?v=cc0927" defer></script></body></html>
+    <section id="learn" class="section reveal" aria-labelledby="x-learn">
+      <p class="eyebrow">Learn</p>
+      <h2 id="x-learn">Start simple. Go deeper when you want to.</h2>
+      <div class="cards">
+        <article class="card" id="about">
+          <header><span class="card-kind">Background</span></header>
+          <h3>What is XL1?</h3>
+          <p>XYO's Layer One blockchain. It records blocks, transactions and proofs so results can be inspected independently. Oxyon runs producers on it and builds tools on top.</p>
+          <footer class="acts"><a class="card-action" href="https://xyo.network" rel="noopener">XYO Network →</a><a class="card-action" href="https://explore.xyo.network/xl1/sequence" rel="noopener">Explorer →</a></footer>
+        </article>
+        <article class="card" id="run">
+          <header><span class="card-kind">Open source</span></header>
+          <h3>Run a producer</h3>
+          <p>Our producer bundles are public: a Windows (Docker) build and a Raspberry Pi build, with the scripts we use to run and watch them.</p>
+          <footer class="acts"><a class="card-action" href="https://github.com/LewSales/xl1-block-producer-windows" rel="noopener">Windows →</a><a class="card-action" href="https://github.com/LewSales/xl1-block-producer-pi" rel="noopener">Pi →</a></footer>
+        </article>
+        <article class="card">
+          <header><span class="card-kind">Open data</span></header>
+          <h3>What we publish</h3>
+          <p>Every number here comes from small allow-listed JSON feeds the producers push themselves. Nothing on this page calls the chain from your browser.</p>
+          <footer><a class="card-action" href="https://github.com/LewSales/xl1-status-data" rel="noopener">Data feeds →</a></footer>
+        </article>
+      </div>
+    </section>
+</main>
+
+<footer>
+<div class="plate">
+      <img class="plate-mark" src="/xl1/shared/assets/logo-mark.png" alt="" aria-hidden="true" width="26" height="26">
+      <p class="plate-name">OXYON</p>
+      <p class="plate-role">XL1 CONTROL CENTER&nbsp;&nbsp;·&nbsp;&nbsp;HOSTED ON WINLEW</p>
+      <hr>
+      <p class="plate-line">TRUTH IS ENGINEERED.</p>
+      <p class="plate-line">EVERY DECISION DESERVES EVIDENCE.</p>
+      <p class="plate-pillars">OBSERVE&nbsp;&nbsp;•&nbsp;&nbsp;LOCATE&nbsp;&nbsp;•&nbsp;&nbsp;VERIFY&nbsp;&nbsp;•&nbsp;&nbsp;CONNECT</p>
+      <nav class="plate-groups" aria-label="All XL1 pages"><div><p class="plate-h">Infrastructure</p><a href="https://oxyon.io/xl1/" rel="noopener">Producers<span class="ext" aria-hidden="true">↗</span></a><a href="https://oxyon.io/xl1/windows/" rel="noopener">Windows producer<span class="ext" aria-hidden="true">↗</span></a><a href="https://oxyon.io/xl1/rbpi3/" rel="noopener">Pi producer<span class="ext" aria-hidden="true">↗</span></a><a href="https://oxyon.io/xl1/compare/" rel="noopener">Compare<span class="ext" aria-hidden="true">↗</span></a><a href="https://oxyon.io/xl1/race/" rel="noopener">Block race<span class="ext" aria-hidden="true">↗</span></a></div><div><p class="plate-h">Build</p><a href="/xl1/geohackers/">GeoHackers</a><a href="/xl1/arcade/">Arcade</a><a href="/xl1/crypto-spades/">CryptoSpades</a><a href="/xl1/verify/">Verify</a><a href="/mole-hub/">Mole Spades</a></div><div><p class="plate-h">Tools</p><a href="/xl1/geohackers/#faucet">XL1 faucet</a><a href="https://explore.xyo.network/xl1/sequence" rel="noopener">XL1 Explorer<span class="ext" aria-hidden="true">↗</span></a><a href="https://github.com/LewSales/xl1-status-data" rel="noopener">Data feeds<span class="ext" aria-hidden="true">↗</span></a><a href="/xl1/#proofs">Proofs</a></div><div><p class="plate-h">Learn</p><a href="/xl1/#about">What is XL1?</a><a href="/xl1/#run">Run a producer</a><a href="https://discord.gg/dJ7rPhy333" rel="noopener">Community<span class="ext" aria-hidden="true">↗</span></a><a href="https://oxyon.io/" rel="noopener">oxyon.io<span class="ext" aria-hidden="true">↗</span></a></div></nav>
+      <p class="plate-net" id="xl1-net" data-state="unknown" role="status" aria-live="polite"><span class="net-dot" aria-hidden="true"></span><span id="xl1-net-label">XL1 network</span></p>
+      <p class="plate-copy">Independent community work, not affiliated with XYO Network. © <span id="year">2026</span> Oxyon</p>
+    </div>
+</footer>
+<script src="/xl1/shared/shell.js?v=ox1004b" defer></script>
+<script src="/xl1/shared/telemetry-core.js?v=ox1004b" defer></script>
+<script src="/xl1/shared/observatory.js?v=ox1004b" defer></script>
+</body>
+</html>

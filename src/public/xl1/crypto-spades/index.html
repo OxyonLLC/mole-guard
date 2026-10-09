@@ -1,52 +1,88 @@
 <!doctype html>
+<html lang="en">
+<head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
-<title>CryptoSpades — WinLEW · XL1</title>
-<meta name="description" content="Proof of Trick — a card game whose hands settle as signed proofs on XYO's XL1.">
-<script>document.documentElement.classList.add('xl1-js')</script>
-<link rel="stylesheet" href="/xl1/shared/atmosphere.css?v=cc0927"><link rel="stylesheet" href="/xl1/shared/shell.css?v=cc0927">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CryptoSpades · Oxyon XL1</title>
+<meta name="description" content="CryptoSpades — Proof of Trick: a card game whose hands settle as signed proofs on XYO's Layer One.">
+<meta name="theme-color" content="#0a0a0c">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Oxyon · XL1">
+<meta property="og:title" content="CryptoSpades · Oxyon XL1">
+<meta property="og:description" content="CryptoSpades — Proof of Trick: a card game whose hands settle as signed proofs on XYO's Layer One.">
+<meta name="twitter:card" content="summary">
+<link rel="icon" type="image/png" href="/xl1/shared/assets/logo-mark.png">
+<link rel="stylesheet" href="/xl1/shared/oxyon.css?v=ox1004b">
+<link rel="stylesheet" href="/xl1/shared/xl1.css?v=ox1004b">
+</head>
 <body class="xl1-shell">
-<a class="skip" href="#main">Skip to content</a><header class="site"><div class="wrap"><a class="brand" href="/xl1/"><span class="mark">◆</span> XL1 <small>by WinLEW</small></a><span class="tag alpha">alpha</span><button class="nav-toggle" type="button" aria-expanded="false" aria-controls="xl1-nav">Menu</button><nav class="site" id="xl1-nav" aria-label="XL1"><a href="/xl1/">Overview</a><a href="/xl1/#producers">Producers</a><a href="/xl1/#projects" aria-current="page">Projects</a><a href="/xl1/#proofs">Proofs</a><a href="/xl1/#learn">Learn</a></nav></div></header>
+<a class="skip" href="#main">Skip to content</a>
+<header class="nav">
+<a class="brand" href="/xl1/" aria-label="Oxyon XL1 overview">
+      <img class="brand-mark" src="/xl1/shared/assets/logo-mark.png" srcset="/xl1/shared/assets/logo-mark.png 1x, /xl1/shared/assets/logo-mark@2x.png 2x" alt="" aria-hidden="true" width="28" height="28">
+      OXYON<span class="brand-sub">XL1</span>
+    </a>
+    <nav aria-label="XL1"><a href="/xl1/">Overview</a><a href="https://oxyon.io/xl1/" rel="noopener">Producers<span class="ext" aria-hidden="true">↗</span></a><a href="/xl1/geohackers/">GeoHackers</a><a href="/xl1/arcade/">Arcade</a><a href="/xl1/crypto-spades/" aria-current="page">CryptoSpades</a><a href="/xl1/verify/">Verify</a></nav>
+</header>
 
-<main class="wrap" id="main"><div class="breadcrumbs"><a href="/">WinLEW</a><span>/</span><a href="/xl1/">XL1</a><span>/</span>CryptoSpades</div>
-  <section class="hero">
-    <h1>🎴 CryptoSpades</h1>
-    <p><em>Proof of Trick</em> — a card game whose hands settle as signed proofs on XYO's Layer One,
-       so the result of a trick is something anyone can check rather than something you have to be
-       told.</p>
-    <p><a href="https://cryptospades.netlify.app/" target="_blank" rel="noopener"><strong>Play it →</strong></a></p>
-  </section>
+<main id="main">
+    <section class="product-hero">
+      <p class="crumb"><a href="/xl1/">XL1</a> · CryptoSpades</p>
+      <h1>CryptoSpades</h1>
+      <p class="role">Proof of Trick.</p>
+      <div class="hero-status"><span class="chip chip-alpha">Alpha</span><span class="card-kind">A card game on XL1</span></div>
+      <p class="lede">
+        A card game whose hands settle as signed proofs on XYO's Layer One, so the result of a trick
+        is something anyone can check rather than something you have to be told.
+      </p>
+      <div class="cta-row">
+        <a class="btn primary" href="https://cryptospades.netlify.app/" rel="noopener">Play it</a>
+        <a class="btn ghost" href="/xl1/geohackers/">Played through GeoHackers</a>
+      </div>
+    </section>
 
-  <div class="grid">
-    <div class="card">
-      <h2>♠️ What it is</h2>
-      <p>Spades, with the outcome of each trick committed as a proof. The game is playable now;
-         the proofs are what make a result reviewable after the fact.</p>
-    </div>
-    <div class="card">
-      <h2>🔗 Why on XL1</h2>
-      <p>A hand that settles on-chain does not need a referee. The same reason the producer
-         pages on this site publish what they measure: a claim you can check beats a claim you
-         are asked to accept.</p>
-    </div>
-    <div class="card">
-      <h2>🤖 With the bot</h2>
-      <p>CryptoSpades is one of the things the GeoHackers Discord bot hosts. Payouts go to a
-         wallet you have proven you control — which is what
-         <a href="/xl1/verify/">Verify</a> is for.</p>
-    </div>
-  </div>
-
-  <div class="note">
-    <strong>The game lives at
-    <a href="https://cryptospades.netlify.app/" target="_blank" rel="noopener">cryptospades.netlify.app</a></strong>
-    and is in alpha. This page describes it and links to it; it does not host it. When the game
-    moves under <span style="color:var(--text)">winlew.co/xl1</span> this page becomes the game
-    rather than a pointer to it.
-  </div>
+    <section class="section reveal" aria-labelledby="c-why">
+      <p class="eyebrow">How it fits</p>
+      <h2 id="c-why">A hand that settles on-chain needs no referee.</h2>
+      <div class="cards">
+        <article class="card">
+          <header><span class="card-kind">The game</span></header>
+          <h3>What it is</h3>
+          <p>Spades, with the outcome of each trick committed as a proof. The game is playable now; the proofs are what make a result reviewable after the fact.</p>
+        </article>
+        <article class="card">
+          <header><span class="card-kind">The chain</span></header>
+          <h3>Why on XL1</h3>
+          <p>The same reason the producers publish what they measure: a claim you can check beats a claim you are asked to accept.</p>
+        </article>
+        <article class="card">
+          <header><span class="card-kind">The bot</span></header>
+          <h3>With GeoHackers</h3>
+          <p>CryptoSpades is one of the things the GeoHackers bot hosts. Payouts go to a wallet you have proven you control, which is what <a href="/xl1/verify/">Verify</a> is for.</p>
+        </article>
+      </div>
+      <p class="doc-note">
+        <strong>The game lives at <a href="https://cryptospades.netlify.app/" rel="noopener">cryptospades.netlify.app</a></strong>
+        and is in alpha. This page describes it and links to it; it does not host it. When the game
+        moves here, this page becomes the game rather than a pointer to it.
+      </p>
+    </section>
 </main>
-<script src="/xl1/shared/shell.js?v=cc0927" defer></script><script src="/xl1/shared/navigation.js?v=cc0927" defer></script>
 
-<footer class="site"><div class="wrap">
-  Independent community project — <strong>not affiliated with, endorsed by, or supported by XYO Network</strong>.
-</div></footer>
+<footer>
+<div class="plate">
+      <img class="plate-mark" src="/xl1/shared/assets/logo-mark.png" alt="" aria-hidden="true" width="26" height="26">
+      <p class="plate-name">OXYON</p>
+      <p class="plate-role">XL1 CONTROL CENTER&nbsp;&nbsp;·&nbsp;&nbsp;HOSTED ON WINLEW</p>
+      <hr>
+      <p class="plate-line">TRUTH IS ENGINEERED.</p>
+      <p class="plate-line">EVERY DECISION DESERVES EVIDENCE.</p>
+      <p class="plate-pillars">OBSERVE&nbsp;&nbsp;•&nbsp;&nbsp;LOCATE&nbsp;&nbsp;•&nbsp;&nbsp;VERIFY&nbsp;&nbsp;•&nbsp;&nbsp;CONNECT</p>
+      <nav class="plate-groups" aria-label="All XL1 pages"><div><p class="plate-h">Infrastructure</p><a href="https://oxyon.io/xl1/" rel="noopener">Producers<span class="ext" aria-hidden="true">↗</span></a><a href="https://oxyon.io/xl1/windows/" rel="noopener">Windows producer<span class="ext" aria-hidden="true">↗</span></a><a href="https://oxyon.io/xl1/rbpi3/" rel="noopener">Pi producer<span class="ext" aria-hidden="true">↗</span></a><a href="https://oxyon.io/xl1/compare/" rel="noopener">Compare<span class="ext" aria-hidden="true">↗</span></a><a href="https://oxyon.io/xl1/race/" rel="noopener">Block race<span class="ext" aria-hidden="true">↗</span></a></div><div><p class="plate-h">Build</p><a href="/xl1/geohackers/">GeoHackers</a><a href="/xl1/arcade/">Arcade</a><a href="/xl1/crypto-spades/" aria-current="page">CryptoSpades</a><a href="/xl1/verify/">Verify</a><a href="/mole-hub/">Mole Spades</a></div><div><p class="plate-h">Tools</p><a href="/xl1/geohackers/#faucet">XL1 faucet</a><a href="https://explore.xyo.network/xl1/sequence" rel="noopener">XL1 Explorer<span class="ext" aria-hidden="true">↗</span></a><a href="https://github.com/LewSales/xl1-status-data" rel="noopener">Data feeds<span class="ext" aria-hidden="true">↗</span></a><a href="/xl1/#proofs">Proofs</a></div><div><p class="plate-h">Learn</p><a href="/xl1/#about">What is XL1?</a><a href="/xl1/#run">Run a producer</a><a href="https://discord.gg/dJ7rPhy333" rel="noopener">Community<span class="ext" aria-hidden="true">↗</span></a><a href="https://oxyon.io/" rel="noopener">oxyon.io<span class="ext" aria-hidden="true">↗</span></a></div></nav>
+      <p class="plate-net" id="xl1-net" data-state="unknown" role="status" aria-live="polite"><span class="net-dot" aria-hidden="true"></span><span id="xl1-net-label">XL1 network</span></p>
+      <p class="plate-copy">Independent community work, not affiliated with XYO Network. © <span id="year">2026</span> Oxyon</p>
+    </div>
+</footer>
+<script src="/xl1/shared/shell.js?v=ox1004b" defer></script>
+</body>
+</html>
