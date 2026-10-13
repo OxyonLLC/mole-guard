@@ -1,4 +1,5 @@
 import express from "express";
+import { isPublicRequestPath } from "./publicFiles.js";
 import fs from "fs";
 import path from "path";
 import helmet from "helmet";
@@ -50,7 +51,7 @@ import { syncIdentity, listSyncedIdentities, canBePaid, unsyncIdentity, accountF
 import { mergeAccountsWithRewardGuard, accountsForUser } from "./accountMerge.js";
 import { resolveAccountId } from "./userAccounts.js";
 import { isXOAuthConfigured, createPkcePair, buildXAuthorizeUrl, exchangeXCode, fetchXUser } from "./xOAuth.js";
-import { recordRewardClaim, listRewardClaims, getRewardSummary, getRecentClaimStats, reassignClaims, getGameLeaderboard, getGamePopularity } from "./rewardHistory.js";
+import { recordRewardClaim, listRewardClaims, getRewardSummary, getGuestReconciliationTotal, getRecentClaimStats, reassignClaims, getGameLeaderboard, getGamePopularity } from "./rewardHistory.js";
 import {
   CONTRIBUTION_CAUSES,
   buildContributionTransaction,
@@ -329,7 +330,12 @@ function quizShuffle(raw) {
 
 const PROJECT_ROOT = path.resolve(__dirname, "..", "..");
 const SRC_DATA_DIR = path.resolve(PROJECT_ROOT, "src", "data");
-const FAUCET_DIR = path.resolve(PROJECT_ROOT, "src", "faucet");
+// The faucet bot owns these files in production, so the default remains its
+// existing src/faucet directory. Isolated integration tests may explicitly
+// redirect the read-only profile snapshot into their disposable data root.
+const FAUCET_DIR = path.resolve(
+  String(process.env.FAUCET_DATA_DIR || path.resolve(PROJECT_ROOT, "src", "faucet")),
+);
 
 const FAUCET_WALLET_LINKS_PATH = path.join(FAUCET_DIR, "wallet_links.json");
 const FAUCET_REGISTRATIONS_PATH = path.join(FAUCET_DIR, "registrations.json");
@@ -2333,6 +2339,10 @@ export async function startWeb() {
     });
   }
 
+  app.use((req, res, next) => {
+    if (!isPublicRequestPath(req.path)) return res.status(404).end();
+    return next();
+  });
   app.use(
     express.static(PUBLIC_DIR, {
       // link.js changes a lot during dev
@@ -4139,7 +4149,7 @@ app.post("/api/profile/update", simpleRateLimit({ windowMs: 10_000, max: 30 }), 
         },
       });
       if (!result.ok) return res.status(400).json({ error: result.error || "claim_failed" });
-      return res.json({ ok: true, duplicate: !!result.duplicate, payout: verdict.bankedPayout, flags: verdict.flags, row: result.row });
+      return res.json({ ok: true, duplicate: !!result.duplicate, payout: Number(result.row?.payout ?? verdict.bankedPayout), flags: verdict.flags, row: result.row });
     } catch (error) {
       return res.status(500).json({ error: error?.message || "claim_failed" });
     }
@@ -4157,7 +4167,7 @@ app.post("/api/profile/update", simpleRateLimit({ windowMs: 10_000, max: 30 }), 
       const guestId = `guest:${guest}`;
 
       // What the guest already has server-side (validated claims).
-      const guestServerTotal = Number((await getRewardSummary(guestId)).totalPayout || 0);
+      const guestServerTotal = await getGuestReconciliationTotal(guestId, userId);
       const moved = await reassignClaims(guestId, userId);
 
       // One-time migration credit for local winnings that predate guest-id
@@ -5588,8 +5598,12 @@ app.post("/api/profile/update", simpleRateLimit({ windowMs: 10_000, max: 30 }), 
       console.warn("[governance] price sample failed, will retry next interval:", error?.message || error);
     }
   }
-  sampleGovernanceVotePrice();
-  setInterval(sampleGovernanceVotePrice, 30 * 60 * 1000);
+  // The isolated harness blocks external sockets. Avoid scheduling a known
+  // three-provider startup probe there; production startup is unchanged.
+  if (process.env.WINLEW_TEST_ISOLATED !== "1") {
+    sampleGovernanceVotePrice();
+    setInterval(sampleGovernanceVotePrice, 30 * 60 * 1000);
+  }
 
   // ── Burn Program ────────────────────────────────────────────────────────
   // Reuses getOwnerTokenSnapshot() — the exact same live-wallet-balance

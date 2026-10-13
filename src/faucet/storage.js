@@ -7,6 +7,14 @@ const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 const DOC_ID = 'global';
 
+// Production keeps the faucet bot's files beside this module. FAUCET_DATA_DIR
+// (the same override mole/web.js and mole/walletLink.js honour) lets an
+// isolated process keep them in a disposable directory. Read per call.
+function faucetDataDir() {
+  const override = String(process.env.FAUCET_DATA_DIR || '').trim();
+  return override ? path.resolve(override) : __dirname;
+}
+
 const MANAGED_FILES = {
   'faucet_claims.json': {
     collection: () => String(process.env.FAUCET_CLAIMS_COLLECTION || 'faucet_claims').trim(),
@@ -82,11 +90,11 @@ function clone(value) {
 }
 
 export function ensureFaucetDataDir() {
-  fs.mkdirSync(__dirname, { recursive: true });
+  fs.mkdirSync(faucetDataDir(), { recursive: true });
 }
 
 function filePath(name) {
-  return path.resolve(__dirname, name);
+  return path.resolve(faucetDataDir(), name);
 }
 
 function readJsonFile(name, fallback) {

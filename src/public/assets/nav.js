@@ -7,6 +7,21 @@
   const ABOUT_PATH = '/about/';
   // The signed-in home of the site. / is the storefront for arrivals only.
   const HUB_PATH = '/home/';
+  const JOURNEYS = Object.freeze([
+    { label: 'Home', path: '/' }, { label: 'Play', path: '/play/' },
+    { label: 'Earn', path: '/earn/' }, { label: 'Community', path: '/community-hub/' },
+    { label: '$WinLEW', path: '/token/' }, { label: 'Proof', path: '/proof/' },
+    { label: 'Build', path: '/build/' },
+  ]);
+  function journeyFor(here) {
+    if (/^\/(play|mole-hub|quiz|leaderboards)(\/|$)/.test(here)) return '/play/';
+    if (/^\/(earn|faucet|hodl|contribute|bounties)(\/|$)/.test(here)) return '/earn/';
+    if (/^\/(community-hub|community|events|governance|news|partners|contact|who-we-are)(\/|$)/.test(here)) return '/community-hub/';
+    if (/^\/(token|whitepaper|links)(\/|$)/.test(here)) return '/token/';
+    if (/^\/(proof|proof-of-value|transparency|burn|health|policies|verify|profile|giveaways)(\/|$)/.test(here)) return '/proof/';
+    if (/^\/(build|modules|roadmap|xl1|ecosystem|xyo|discord-bots)(\/|$)/.test(here)) return '/build/';
+    return '/';
+  }
   const ROADMAP_PATH = '/roadmap/';
   const GOVERNANCE_PROPOSALS_PATH = '/governance/#proposals';
   const GOVERNANCE_VOTE_PATH = '/governance/#eligibility';
@@ -1693,8 +1708,25 @@
   function buildGroupedPanel(here, id) {
     const panel = document.createElement('div');
     panel.className = 'navLinks navFullMenuPanel';
-    panel.setAttribute('role', 'menu');
+    panel.setAttribute('role', 'navigation');
+    panel.setAttribute('aria-label', 'WinLEW journeys and records');
     if (id) panel.id = id;
+    const journeys = document.createElement('div');
+    journeys.className = 'navGroup navJourneys';
+    for (const item of JOURNEYS) {
+      const link = document.createElement('a');
+      link.className = 'pill';
+      link.href = item.path;
+      link.textContent = item.label;
+      if (item.path === journeyFor(here)) link.setAttribute('aria-current', 'page');
+      journeys.appendChild(link);
+    }
+    panel.appendChild(journeys);
+    const records = document.createElement('details');
+    records.className = 'navRecords';
+    const summary = document.createElement('summary');
+    summary.textContent = 'More & records';
+    records.appendChild(summary);
     let hasActiveMenuItem = false;
     for (const group of NAV_GROUPS) {
       const section = document.createElement('div');
@@ -1705,12 +1737,12 @@
       section.appendChild(heading);
       for (const item of group.items) {
         const { node, isActive } = buildNavItemNode(item, { anchorClassName: 'pill', here });
-        node.setAttribute('role', 'menuitem');
         if (isActive && !hasActiveMenuItem) hasActiveMenuItem = true;
         section.appendChild(node);
       }
-      panel.appendChild(section);
+      records.appendChild(section);
     }
+    panel.appendChild(records);
     document.body.appendChild(panel);
     return panel;
   }
@@ -1728,6 +1760,7 @@
     applyAccent(nav, config);
     ensureAccountChips(nav, config);
     buildBrandIdentity(brand, config);
+    if (brand) brand.href = '/';
 
     // Arcade pages (Mole Hub, Quiz, Faucet — marked by .arcadeLinks) keep
     // their own hand-curated link row exactly as-authored (How to Play,
@@ -1740,10 +1773,34 @@
     // width, and pushing the header taller in place at mobile width instead
     // of floating), which read as either a dead button or a layout jump.
     if (links.classList.contains('arcadeLinks')) {
+      // Keep the page-owned product controls in place; the seven journeys are
+      // always the first navigation level in the same shared menu.
       // A fresh id, not the arcade row's own id (still present, unchanged,
       // on that row) — two elements can't share one id, and aria-controls
       // must point at whatever the toggle actually opens.
       const panel = buildGroupedPanel(here, 'navFullMenuPanel');
+      const primary = document.createElement('div');
+      primary.className = 'navPrimary';
+      primary.setAttribute('role', 'navigation');
+      primary.setAttribute('aria-label', 'Primary navigation');
+      for (const item of JOURNEYS) {
+        const link = document.createElement('a');
+        link.className = 'pill';
+        link.href = item.path;
+        link.textContent = item.label;
+        if (item.path === journeyFor(here)) {
+          link.classList.add('active');
+          link.setAttribute('aria-current', 'page');
+        }
+        primary.appendChild(link);
+      }
+      navInner.insertBefore(primary, links);
+      const contextual = document.createElement('div');
+      contextual.className = 'navGroup';
+      for (const item of links.querySelectorAll('a')) contextual.appendChild(item.cloneNode(true));
+      panel.querySelector('.navRecords').appendChild(contextual);
+      links.hidden = true;
+      links.classList.add('navProductLinks');
       const toggle = nav.querySelector('.navToggle');
       if (toggle) {
         toggle.setAttribute('aria-controls', panel.id);
@@ -1755,12 +1812,17 @@
 
     const primary = document.createElement('div');
     primary.className = 'navPrimary';
-    for (const item of config.nav) {
+    primary.setAttribute('role', 'navigation');
+    primary.setAttribute('aria-label', 'Primary navigation');
+    for (const item of JOURNEYS) {
       const a = document.createElement('a');
       a.className = 'pill';
       a.href = item.path;
       a.textContent = item.label;
-      if (item.id === config.active) a.classList.add('active');
+      if (item.path === journeyFor(here)) {
+        a.classList.add('active');
+        a.setAttribute('aria-current', 'page');
+      }
       primary.appendChild(a);
     }
     navInner.insertBefore(primary, links);
@@ -1793,6 +1855,7 @@
   // button in the first place. One function, one data source, injected on
   // every page that loads nav.js (no per-page HTML to keep in sync).
   function buildSiteFooter() {
+    if (document.body.dataset.experience === '3') return;
     if (document.querySelector('.wlSiteFooter')) return;
 
     const footer = document.createElement('footer');

@@ -59,7 +59,7 @@ describe('service.js: structural key-isolation guarantee', () => {
     `;
     const out = execFileSync(process.execPath, ['--input-type=module', '-e', script], {
       cwd: REPO_ROOT,
-      env: { ...process.env, WINLEW_MINT: '' },
+      env: { ...process.env, WINLEW_MINT: '', WINLEW_TEST_CHILD: 'module-import-probe' },
       encoding: 'utf8',
       timeout: IMPORT_PROBE_TIMEOUT_MS,
     });
@@ -75,7 +75,7 @@ describe('service.js: structural key-isolation guarantee', () => {
     `;
     const out = execFileSync(process.execPath, ['--input-type=module', '-e', script], {
       cwd: REPO_ROOT,
-      env: { ...process.env, WINLEW_MINT: '' },
+      env: { ...process.env, WINLEW_MINT: '', WINLEW_TEST_CHILD: 'module-import-probe' },
       encoding: 'utf8',
       timeout: IMPORT_PROBE_TIMEOUT_MS,
     });

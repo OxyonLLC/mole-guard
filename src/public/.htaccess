@@ -1,8 +1,30 @@
-Options -MultiViews
+Options -Indexes -MultiViews
 DirectoryIndex index.html index.htm
+
+# APK distribution stays explicit; never sniff the package as page content.
+<IfModule mod_mime.c>
+AddType application/vnd.android.package-archive .apk
+</IfModule>
+<IfModule mod_headers.c>
+<FilesMatch "\.(html|js|css)$">
+Header set Cache-Control "no-cache, must-revalidate"
+</FilesMatch>
+<FilesMatch "^latest\.json$">
+Header set Cache-Control "no-store"
+</FilesMatch>
+<FilesMatch "\.apk$">
+Header set X-Content-Type-Options "nosniff"
+</FilesMatch>
+</IfModule>
 
 <IfModule mod_rewrite.c>
 RewriteEngine On
+
+# Historical development evidence and credential include files never belong
+# to the public response surface. PHP includes still work server-side.
+RewriteRule (^|/)\.tmp-audit(?:\.zip)?(/|$) - [F,L,NC]
+RewriteRule (^|/)log(/|$) - [F,L,NC]
+RewriteRule (^|/)(api-proxy-secret\.php|api-proxy-upstream\.php|\.env[^/]*|[^/]+\.(bak|before|patch))$ - [F,L,NC]
 
 # --- Never serve server logs -------------------------------------------
 # The web host writes its OWN access logs into /log/, inside the document

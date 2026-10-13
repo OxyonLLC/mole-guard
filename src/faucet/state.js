@@ -6,7 +6,8 @@ const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
 export function resolveDataPath(name) {
-  return path.resolve(__dirname, name);
+  const override = String(process.env.FAUCET_DATA_DIR || '').trim();
+  return path.resolve(override || __dirname, name);
 }
 
 export function readJson(name, fallback) {

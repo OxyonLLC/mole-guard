@@ -1,22 +1,26 @@
 import fs from "fs";
 import path from "path";
-import { fileURLToPath } from "url";
+import { getConfig } from "./config.js";
 import { resolveAccountId, listAccountIdsForUser } from "./userAccounts.js";
 
-const __filename = fileURLToPath(import.meta.url);
-const __dirname = path.dirname(__filename);
-const DATA_DIR = path.resolve(__dirname, "..", "data");
-const FILE_PATH = path.join(DATA_DIR, "profile_prefs.json");
+function dataDir() {
+  return getConfig().DATA_DIR;
+}
+
+function filePath() {
+  return path.join(dataDir(), "profile_prefs.json");
+}
 
 function ensureDir() {
-  fs.mkdirSync(DATA_DIR, { recursive: true });
+  fs.mkdirSync(dataDir(), { recursive: true });
 }
 
 function readDb() {
   ensureDir();
-  if (!fs.existsSync(FILE_PATH)) return {};
+  const file = filePath();
+  if (!fs.existsSync(file)) return {};
   try {
-    return JSON.parse(fs.readFileSync(FILE_PATH, "utf8")) || {};
+    return JSON.parse(fs.readFileSync(file, "utf8")) || {};
   } catch {
     return {};
   }
@@ -24,7 +28,7 @@ function readDb() {
 
 function writeDb(db) {
   ensureDir();
-  fs.writeFileSync(FILE_PATH, JSON.stringify(db, null, 2));
+  fs.writeFileSync(filePath(), JSON.stringify(db, null, 2));
 }
 
 /**

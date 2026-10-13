@@ -124,3 +124,91 @@ export const catalogGames = [
     primary: false,
   },
 ];
+
+// Phase 4A presentation catalog. This replaces discovery metadata only;
+// gameplay, scoring, storage, verification and claims stay in the existing runtime.
+const phase4aCatalog = [
+  {
+    id: 'rootglide', title: 'Root Glide', launch: 'rootglide', platform: 'mobile',
+    subtitle: 'Touch-first survival', description: 'Tap through the open tunnel, avoid roots and equipment, collect risky worms, and reach the beacon.',
+    stats: [['Difficulty', '1/5'], ['Session', 'Quick'], ['Controls', 'Tap / Space']],
+    tags: ['mobile', 'popular', 'live'], status: 'live', maturity: 'Live', featuredOrder: 1,
+    thumb: './assets/rootglide-card-600.webp', badge: 'LIVE', pill: 'Touch-first',
+    rewardNote: 'Completed rounds use the existing server-authoritative reward claim flow.',
+    shareText: 'Root Glide is WinLEW’s touch-first tunnel survival game.', primary: true,
+  },
+  {
+    id: 'burrowblaster', title: 'Burrow Blaster', launch: 'burrowblaster', platform: 'mobile',
+    subtitle: 'Touch-first arcade shooter', description: 'Pilot Lew’s drill-ship through tunnel waves, dodge hazards, collect shards, and break boss rounds.',
+    stats: [['Difficulty', '2/5'], ['Session', 'Quick'], ['Controls', 'Touch / Keys']],
+    tags: ['mobile', 'popular', 'live'], status: 'live', maturity: 'Live', featuredOrder: 2,
+    thumb: './assets/burrowblaster-card-600.webp', badge: 'LIVE', pill: 'Arcade shooter',
+    rewardNote: 'The server—not the victory animation—decides whether a claim is accepted.',
+    shareText: 'Burrow Blaster is WinLEW’s mobile-first tunnel shooter.', primary: true,
+  },
+  {
+    id: 'diglew', title: 'DigLEW', launch: 'diglew', platform: 'web',
+    subtitle: 'Three-road tunnel runner', description: 'Read the route, switch roads, collect dash charges, break cracked gates, and reach the checkpoint.',
+    stats: [['Difficulty', '2/5'], ['Session', 'Medium'], ['Controls', 'Keys / Swipe']],
+    tags: ['web', 'mobile', 'popular', 'live'], status: 'live', maturity: 'Live', featuredOrder: 3,
+    thumb: './assets/diglew-card-600.webp', badge: 'LIVE', pill: 'Score chase',
+    rewardNote: 'Guest runs persist locally and submit through the existing validated claim path.',
+    shareText: 'DigLEW is WinLEW’s three-road tunnel runner.', primary: true,
+  },
+  {
+    id: 'pacmole', title: 'Pac-Mole', launch: 'pacmole', platform: 'web',
+    subtitle: 'Twenty-level arcade maze', description: 'Clear every worm, trigger power mode, use burrow shortcuts, and stay ahead of the beetles.',
+    stats: [['Difficulty', '2/5'], ['Campaign', '20 levels'], ['Controls', 'Keys']],
+    tags: ['web', 'popular', 'live'], status: 'live', maturity: 'Live', featuredOrder: 4,
+    thumb: './assets/pacmole-card-600.webp', badge: 'LIVE', pill: 'Arcade maze',
+    rewardNote: 'Level completion uses the existing reward reveal and authoritative claim result.',
+    shareText: 'Pac-Mole brings a twenty-level maze campaign to WinLEW.', primary: false,
+  },
+  {
+    id: 'tunneltap', title: 'Tunnel Tap', launch: 'tunneltap', platform: 'mobile',
+    subtitle: 'Three-lane survival run', description: 'Tap either side to switch lanes, dodge hazards, collect coins, and reach the safe burrow.',
+    stats: [['Difficulty', '2/5'], ['Session', 'Quick'], ['Controls', 'Tap / Keys']],
+    tags: ['mobile', 'live'], status: 'live', maturity: 'Live', featuredOrder: 5,
+    thumb: './assets/tunneltap-card-600.webp', badge: 'LIVE', pill: 'Fast retry',
+    rewardNote: 'Recorded completion remains subject to the existing server claim response.',
+    shareText: 'Tunnel Tap is WinLEW’s three-lane touch-first survival run.', primary: false,
+  },
+  {
+    id: 'grubdrop', title: 'Grub Drop', launch: 'grubdrop', platform: 'mobile',
+    subtitle: 'Tap-to-clear puzzle', description: 'Pop connected grub groups, collapse the board, chain quick clears, and finish with the best board you can.',
+    stats: [['Difficulty', '2/5'], ['Session', 'Quick'], ['Controls', 'Tap']],
+    tags: ['mobile', 'live'], status: 'live', maturity: 'Live', featuredOrder: 6,
+    thumb: './assets/grubdrop-card-600.webp', badge: 'LIVE', pill: 'Puzzle',
+    rewardNote: 'The existing claim flow reconciles the displayed result with the server response.',
+    shareText: 'Grub Drop is WinLEW’s touch-first group-clearing puzzle.', primary: false,
+  },
+  {
+    id: 'molespades', title: 'Mole Spades', launch: 'molespades', platform: 'web',
+    subtitle: 'Mole-themed card table', description: 'Play the production Mole Hub adaptation of CryptoSpades with persistent table state and familiar trick-taking rules.',
+    stats: [['Difficulty', '3/5'], ['Session', 'Long'], ['Controls', 'Cards']],
+    tags: ['web', 'live'], status: 'live', maturity: 'Live', featuredOrder: 7,
+    thumb: './assets/mole-spades-card-v1.png', badge: 'LIVE', pill: 'Card table',
+    rewardNote: 'Game state and claims remain governed by the existing Mole Spades runtime.',
+    shareText: 'Mole Spades brings trick-taking play into the WinLEW Mole Hub.', primary: false,
+  },
+  {
+    id: 'moleice', title: 'Mole Ice', launch: 'moleice', platform: 'web',
+    subtitle: 'Grid arcade experiment', description: 'Push and shatter ice blocks through a frozen mine to crush Glitch Bugs and clear the round.',
+    stats: [['Difficulty', '3/5'], ['Session', 'Medium'], ['Controls', 'Keys / Touch']],
+    tags: ['web', 'mobile', 'new', 'live', 'experimental'], status: 'live', maturity: 'Experimental', featuredOrder: 8,
+    thumb: './assets/moleice-card-600.webp', badge: 'EXPERIMENTAL', pill: 'Playable experiment',
+    rewardNote: 'Playable now; its source identifies the reward scale as proposed rather than final.',
+    shareText: 'Mole Ice is WinLEW’s playable frozen-mine arcade experiment.', primary: false,
+  },
+  {
+    id: 'molemarketrush', title: 'Mole Market Rush', launch: '', platform: 'mobile',
+    subtitle: 'Casual market concept', description: 'A planned casual market game. It is shown as coming—not presented as playable.',
+    stats: [['Maturity', 'Planned'], ['Session', 'Unknown'], ['Controls', 'Not set']],
+    tags: ['mobile', 'planned'], status: 'planned', maturity: 'Coming', featuredOrder: 9,
+    thumb: './assets/molemarketrush-card-600.webp', badge: 'COMING', pill: 'Future concept',
+    rewardNote: 'No availability or reward behavior is claimed.',
+    shareText: 'Mole Market Rush is a planned WinLEW game concept.', primary: false,
+  },
+];
+
+catalogGames.splice(0, catalogGames.length, ...phase4aCatalog);

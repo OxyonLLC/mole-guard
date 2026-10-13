@@ -1,507 +1,121 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="en">
 <head>
-  <meta charset="UTF-8" />
-  <title>WinLEW — Utility Over Hype</title>
-  <meta name="viewport" content="width=device-width, initial-scale=1.0,viewport-fit=cover" />
-  <meta name="description" content="WinLEW is a community participation ecosystem on Solana: learn, verify, play, claim, contribute, and build a visible Proof of Value record." />
-  <link rel="canonical" href="https://winlew.co/" />
-  <meta property="og:title" content="WinLEW — Utility Over Hype" />
-  <meta property="og:description" content="A community participation ecosystem on Solana: learn, verify, play, claim, contribute, and build a visible Proof of Value record." />
-  <meta property="og:type" content="website" />
-  <meta property="og:url" content="https://winlew.co/" />
-  <meta property="og:image" content="https://winlew.co/images/Landing-Page.png" />
-  <link rel="icon" type="image/x-icon" href="/images/favicon.ico" />
-  <link rel="stylesheet" href="/assets/nav.css" />
-  <link rel="stylesheet" href="/assets/premium.css" />
-  <style>
-    html { overflow-x: hidden; }
-    body {
-      margin: 0;
-      padding: 0;
-      font-family: system-ui, -apple-system, Segoe UI, Roboto, Arial, sans-serif;
-      background: radial-gradient(circle at top, #20120c, #130b08 70%);
-      color: #f6efe8;
-      line-height: 1.7;
-    }
-    .wlPageShell { max-width: 1120px; margin: 0 auto; padding: 32px; }
-    h1, h2, h3 { color: #e7c18f; margin: 0 0 10px; }
-    h2 { font-size: clamp(20px, 2.8vw, 28px); }
-    a { color: #d6a866; text-decoration: none; }
-    a:hover { text-decoration: underline; }
-    .box {
-      background: linear-gradient(180deg, rgba(27,18,14,.94), rgba(19,12,9,.98));
-      border: 1px solid #4e3624;
-      border-radius: 20px;
-      padding: 26px;
-      margin: 18px 0;
-      box-shadow: 0 18px 54px rgba(0,0,0,.32);
-    }
-    .muted { opacity: 0.85; }
-    .btn {
-      display: inline-flex;
-      align-items: center;
-      gap: 8px;
-      padding: 10px 14px;
-      border-radius: 14px;
-      background: rgba(255,255,255,.06);
-      border: 1px solid #4e3624;
-      font-weight: 850;
-      text-decoration: none;
-      color: inherit;
-      cursor: pointer;
-      font-family: inherit;
-      font-size: 14px;
-    }
-    .btn.primary { background: linear-gradient(90deg, rgba(214,168,102,.20), rgba(125,88,55,.22)); }
-    .btn.ghost { background: transparent; }
-    .btn:hover { text-decoration: none; filter: brightness(1.08); }
-
-    /* Hero: art + copy side by side, art never carries the page title —
-       the real <h1> below is what a screen reader/SEO crawler sees. */
-    .landHero { display: grid; grid-template-columns: 1.1fr .9fr; gap: 24px; align-items: center; margin: 4px 0 24px; }
-    @media (max-width: 900px) { .landHero { grid-template-columns: 1fr; } }
-    .landHero img { width: 100%; height: auto; display: block; border-radius: 20px; border: 1px solid #4e3624; box-shadow: 0 18px 54px rgba(0,0,0,.32); }
-    .landHeroCopy h1 { font-size: clamp(32px, 5vw, 52px); line-height: 1.05; }
-    .landHeroCopy .sub { color: rgba(246,239,232,.82); font-size: 16px; max-width: 52ch; }
-    .heroCtaRow { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 18px; }
-
-    .directionGrid { display: grid; grid-template-columns: repeat(3, minmax(0,1fr)); gap: 14px; }
-    @media (max-width: 900px) { .directionGrid { grid-template-columns: repeat(2, minmax(0,1fr)); } }
-    @media (max-width: 600px) { .directionGrid { grid-template-columns: 1fr; } }
-    .directionCard {
-      display: flex; flex-direction: column; gap: 10px;
-      padding: 18px; border-radius: 18px;
-      border: 1px solid rgba(255,255,255,.10);
-      background: rgba(255,255,255,.04);
-      text-decoration: none; color: inherit;
-    }
-    .directionCard:hover { background: rgba(255,255,255,.07); text-decoration: none; border-color: rgba(214,168,102,.38); }
-    .directionCard h3 { font-size: 17px; margin: 0; }
-    .directionCard p { margin: 0; color: rgba(246,239,232,.78); font-size: 14px; }
-    .directionCard .head { display: flex; align-items: center; gap: 12px; }
-
-    /* Each card carries the SAME concept art nav.js already shows for that
-       destination, so the tile a visitor clicks here matches the icon they
-       then see in the header. Eight of the nine have art; /who-we-are/ has
-       only a glyph in nav.js (no icon was ever drawn for it), so .art is
-       sized and framed to hold either an <img> or a character without the
-       row jumping. Do not substitute another page's art to fill that gap —
-       partners.png is the Partners icon and would misname the destination. */
-    .directionCard .art {
-      flex: none; width: 54px; height: 54px; border-radius: 14px;
-      display: grid; place-items: center; overflow: hidden;
-      background: rgba(214,168,102,.10);
-      border: 1px solid rgba(214,168,102,.22);
-      font-size: 25px; line-height: 1;
-    }
-    .directionCard .art img { width: 100%; height: 100%; object-fit: cover; display: block; }
-
-    .trustStrip { display: flex; flex-wrap: wrap; gap: 10px; }
-    .trustStrip a.wlChip:hover { background: rgba(214,168,102,.16); text-decoration: none; }
-
-    /* Contract address + buy block */
-    .caBox {
-      display: flex; align-items: center; gap: 10px; flex-wrap: wrap;
-      padding: 14px 16px; border-radius: 14px;
-      background: rgba(255,255,255,.05); border: 1px solid #4e3624;
-    }
-    .caBox code {
-      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
-      font-size: 13px; word-break: break-all; color: #f6efe8;
-    }
-    .buyRowLabel { font-size: 11px; text-transform: uppercase; letter-spacing: .06em; color: rgba(246,239,232,.72); margin: 16px 0 8px; }
-
-    /* Live snapshot stats. Promoted out of the buy box (2026-08-16) to sit
-       directly under the hero: these six are the only genuinely live figures
-       above the fold, and inside the buy card they read as fine print about a
-       purchase rather than as evidence the ecosystem is actually running. */
-    .landStats {
-      display: grid; grid-template-columns: repeat(auto-fit, minmax(126px, 1fr));
-      gap: 18px 14px; margin: 0 0 10px; padding: 20px 22px;
-      border-radius: 20px; border: 1px solid #4e3624;
-      background: linear-gradient(180deg, rgba(214,168,102,.08), rgba(19,12,9,.55));
-    }
-    .landStats .n {
-      font-size: clamp(21px, 3vw, 29px); font-weight: 950; color: #f6efe8;
-      line-height: 1.05; font-variant-numeric: tabular-nums;
-    }
-    .landStats .l { font-size: 11px; text-transform: uppercase; letter-spacing: .05em; color: rgba(246,239,232,.72); margin-top: 5px; }
-    /* Each value arrives from its own fetch, so fade them in individually as
-       they resolve — the row settles instead of snapping. wlFadeUp and the
-       reduced-motion guard both come from premium.css (.wlIn uses the same
-       pair); this deliberately does NOT use .wlIn itself, which would replay
-       the animation on a repaint. */
-    @media (prefers-reduced-motion: no-preference) {
-      .landStats .n.isLive { animation: wlFadeUp .45s ease both; }
-    }
-    .statsNote { font-size: 12px; margin: 0 0 26px; opacity: .78; }
-
-    /* The one paragraph that explains the project was the lowest-contrast
-       text on the page (.muted at 85%). It leads now. */
-    .lead { font-size: 17px; color: #f6efe8; margin: 0 0 14px; }
-    /* 290px floor keeps this at three columns on the 1120px shell — at four,
-       every entry wrapped onto a second line and the list read as a block of
-       text again, which is the thing it exists to stop being. */
-    .surfaceList { list-style: none; margin: 0 0 14px; padding: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(290px, 1fr)); gap: 9px 20px; }
-    .surfaceList li { color: rgba(246,239,232,.86); font-size: 14px; }
-    .surfaceList b { color: #e7c18f; font-weight: 800; }
-
-    footer { margin-top: 40px; font-size: 12px; opacity: 0.75; text-align: center; }
-  </style>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>WinLEW — Let's EveryOne Win</title>
+  <meta name="description" content="Play, learn, participate and verify. WinLEW brings its community economy, eight browser games, rewards and public proof together.">
+  <meta property="og:title" content="WinLEW — Let's EveryOne Win">
+  <meta property="og:description" content="Play. Earn. Participate. Prove.">
+  <link rel="stylesheet" href="/assets/experience.css">
+  <link rel="stylesheet" href="/assets/nav.css">
+  <link rel="canonical" href="https://winlew.co/">
+  <meta property="og:url" content="https://winlew.co/">
+  <meta property="og:type" content="website">
+  <meta property="og:image" content="https://winlew.co/images/building-mole.png">
+  <link rel="icon" href="/images/favicon.ico">
+  <link rel="stylesheet" href="/assets/homepage.css">
+  <link rel="stylesheet" href="/assets/journeys.css">
 </head>
-<body>
-<div class="nav">
-  <div class="navInner">
-    <a class="navBrand" href="/">WinLEW</a>
-    <div class="navLinks" id="siteNavLinks">
-        <!-- Intentionally empty. nav.js removes and rebuilds this row from
-             NAV_GROUPS on every page, so any <a> written here never renders —
-             it can only appear in the instant nav.js fails to load, which is
-             precisely when showing a stale menu is worst. The ELEMENT must
-             stay: nav.js bails out entirely if .navLinks is absent. -->
+<body class="experience" data-experience="3">
+  <a class="skip-link" href="#main">Skip to content</a>
+<header class="nav"><div class="navInner">
+<a class="navBrand" href="/" aria-label="WinLEW home"><span class="brandCopy"><span class="brandTitle">WinLEW</span><span class="brandSub">LET'S EVERYONE WIN</span></span></a>
+<nav class="navLinks" id="siteNavLinks" aria-label="Primary navigation"><a class="pill" href="/">Home</a><a class="pill" href="/play/">Play</a><a class="pill" href="/earn/">Earn</a><a class="pill" href="/community-hub/">Community</a><a class="pill" href="/token/">$WinLEW</a><a class="pill" href="/proof/">Proof</a><a class="pill" href="/build/">Build</a></nav>
+<div class="navRight"><a class="pill navProfile" href="/verify/profile.html">Profile</a><button class="pill" id="navWalletConnect" type="button">Connect</button><button class="navToggle" type="button" aria-expanded="false" aria-controls="siteNavLinks" aria-label="Open navigation">Menu</button></div>
+</div></header>
+
+  <main id="main">
+    <section class="hero section" id="top">
+      <div class="hero-glow" aria-hidden="true"></div>
+      <div class="hero-copy">
+        <p class="eyebrow"><span></span> COMMUNITY ECONOMY · PARTICIPATION PLATFORM</p>
+        <h1>Let's EveryOne <em>Win.</em></h1>
+        <p class="hero-line">Play. Earn. Participate. Prove.</p>
+        <p class="hero-description">WinLEW is a community economy where showing up counts. Play, learn, claim, contribute, and build a participation record you can actually inspect.</p>
+        <div class="hero-actions"><a class="button primary" href="#start">Choose your next move <span aria-hidden="true">↓</span></a><a class="button secondary" href="/proof-of-value/">Why participation matters</a></div>
+        <div class="principles"><span>Utility &gt; Hype</span><span>Proof of Value — not Proof of Wealth</span><span>Let's EveryOne Win</span></div>
       </div>
-    <div class="navRight">
-      <a class="pill navProfile" href="/verify/profile.html">📊 Dashboard</a>
-      <div class="navBalanceChip" aria-label="Your WinLEW balance"><span class="navBalanceIcon">◎</span><span id="navWalletAmount">—</span><span class="navBalanceTicker">LEW</span></div>
-      <button id="navWalletConnect" class="pill" type="button" title="Connect your wallet">Connect wallet</button>
-      <button class="navToggle" type="button" aria-expanded="false" aria-controls="siteNavLinks" aria-label="Toggle navigation">☰</button>
-    </div>
-  </div>
-</div>
+      <figure class="hero-visual hero-visual-warm"><img src="/images/building-mole.png" alt="The WinLEW Mole building inside a warmly lit tunnel" width="1024" height="1536"><figcaption><span class="pulse" aria-hidden="true"></span> Built by participation. Proven in public.</figcaption></figure>
+    </section>
 
-<div class="wlPageShell">
+    <section class="section start-section" id="start" aria-labelledby="start-title">
+      <div class="section-heading start-heading"><p class="eyebrow">START HERE · FIVE WORKING DOORS</p><h2 id="start-title">Do something now.</h2><p>No scavenger hunt. Every action below opens an existing WinLEW experience.</p></div>
+      <nav class="quick-actions" aria-label="Start participating">
+        <a class="quick-action play" href="/mole-hub/"><span aria-hidden="true">🎮</span><b>Play</b><small>Eight browser games<br>Guest play available</small><strong>Open Mole Hub →</strong></a>
+        <a class="quick-action" href="/quiz/"><span aria-hidden="true">?</span><b>Quiz</b><small>Current community cycle<br>Existing scoring applies</small><strong>Take the quiz →</strong></a>
+        <a class="quick-action" href="/faucet/"><span aria-hidden="true">↧</span><b>Faucet</b><small>Check eligibility first<br>Existing cooldowns apply</small><strong>Open faucet →</strong></a>
+        <a class="quick-action" href="/verify/"><span aria-hidden="true">✓</span><b>Verify</b><small>Link wallet and Discord<br>Never share a recovery phrase</small><strong>Check verification →</strong></a>
+        <a class="quick-action profile" href="/verify/profile.html"><span aria-hidden="true">●</span><b>Profile</b><small>View available activity<br>Proof of Value lives here</small><strong>Open profile →</strong></a>
+      </nav>
+    </section>
 
-  <!-- HERO -->
-  <section class="landHero">
-    <div class="landHeroCopy">
-      <span class="wlKicker">WINLEW • UTILITY OVER HYPE</span>
-      <h1>Participation becomes proof.</h1>
-      <p class="sub">WinLEW is a community participation ecosystem on Solana. Learn, verify, play, claim, contribute, and build a visible <strong>Proof of Value</strong> record — no financial promises, no guaranteed returns, just real activity that's checkable on-chain.</p>
-      <div class="heroCtaRow">
-        <a class="btn primary" href="#buy">💰 Buy $WinLEW</a>
-        <a class="btn" href="/about/">🚀 Start Here</a>
-        <a class="btn" href="/home/">🏠 Enter the Ecosystem Hub</a>
-        <a class="btn ghost" href="/transparency/">🔍 Verify the Proof</a>
+    <section class="section compact-top" id="live" aria-labelledby="live-title">
+      <div class="section-heading split-heading"><div><p class="eyebrow">ACT · LIVE RIGHT NOW</p><h2 id="live-title">Choose your next move.</h2></div><p class="data-note">Each status resolves independently from an existing read-only source. A failed request stays unavailable—it never becomes a guess.</p></div>
+      <div class="live-grid">
+        <a class="live-card game" href="/mole-hub/"><img src="/mole-hub/assets/diglew-card-600.webp" alt="DigLEW running game artwork" loading="lazy"><span class="status live">Live</span><div><small>PLAY NOW</small><h3>Enter the Mole Hub</h3><p>Eight browser games. Guest play available.</p><b>Choose a game →</b></div></a>
+        <a class="live-card" href="/quiz/" data-source-card="quiz"><span class="card-symbol">?</span><span class="status unknown" data-state>Checking</span><div><small>QUIZ</small><h3 data-title>Current cycle</h3><p data-summary>Checking the existing quiz-cycle source.</p><b>Take the quiz →</b></div><footer data-freshness>Source: Quiz cycle API</footer></a>
+        <a class="live-card" href="/faucet/" data-source-card="faucet"><span class="card-symbol">↧</span><span class="status unknown" data-state>Checking</span><div><small>FAUCET</small><h3 data-title>Claim status</h3><p data-summary>Checking the public distribution record.</p><b>Open faucet →</b></div><footer data-freshness>Source: Faucet global stats</footer></a>
+        <a class="live-card" href="/governance/" data-source-card="governance"><span class="card-symbol">🏛</span><span class="status unknown" data-state>Checking</span><div><small>GOVERNANCE</small><h3 data-title>Community voice</h3><p data-summary>Checking existing proposal records.</p><b>View governance →</b></div><footer data-freshness>Source: Governance proposals API</footer></a>
+        <a class="live-card" href="/events/" data-source-card="events"><span class="card-symbol">◉</span><span class="status unknown" data-state>Checking</span><div><small>COMMUNITY</small><h3 data-title>Events</h3><p data-summary>Checking server-classified event records.</p><b>See community activity →</b></div><footer data-freshness>Source: Events status API</footer></a>
       </div>
-    </div>
-    <img src="/images/Landing-Page.png" alt="A WinLEW mole character welcoming visitors into the ecosystem, with Quiz, Faucet, Arcade, Governance, and Transparency areas visible behind them" loading="eager" width="1254" height="1254" />
-  </section>
+    </section>
 
-  <!-- LIVE SNAPSHOT -->
-  <section class="landStats" aria-label="Live WinLEW figures">
-    <div><div class="n" id="statPrice">—</div><div class="l">Price</div></div>
-    <div><div class="n" id="statMcap">—</div><div class="l">Market Cap</div></div>
-    <div><div class="n" id="statVol">—</div><div class="l">24h Volume</div></div>
-    <div><div class="n" id="statLiq">—</div><div class="l">Liquidity</div></div>
-    <div><div class="n" id="statBurn">—</div><div class="l">Burn Progress</div></div>
-    <div><div class="n" id="statSupply">—</div><div class="l">Circulating Supply</div></div>
-  </section>
-  <p class="muted statsNote">Live figures sourced from DexScreener/GeckoTerminal (whichever responds) plus this site's own <a href="/burn/">Burn</a>/<a href="/transparency/">Transparency</a> data — refresh the page for the latest. Not financial advice.</p>
+    <section class="section" id="play" aria-labelledby="do-title">
+      <div class="section-heading split-heading"><div><p class="eyebrow">PARTICIPATE</p><h2 id="do-title">One ecosystem. Four ways to matter.</h2></div><p>Start anywhere. Play, earn, join in, or inspect the proof—the existing products keep their routes and rules.</p></div>
+      <div class="path-grid">
+        <article><span class="path-number">01</span><div class="path-icon">🎮</div><p class="eyebrow">PLAY</p><h3>Games with personality.</h3><p>Mole Hub brings eight browser games together with guest play, score history, and eligible reward paths.</p><a href="/play/">Explore Play →</a><small>Also: <a href="/quiz/">Quiz</a> · <a href="/leaderboards/">Leaderboards</a> · <a href="/xl1/arcade/">XL1 Arcade</a></small></article>
+        <article id="earn"><span class="path-number">02</span><div class="path-icon">↧</div><p class="eyebrow">EARN</p><h3>Participation, recognized.</h3><p>Faucet claims, quiz redemption, HODL rewards, contributions, giveaways, and bounties remain distinct and honest.</p><a href="/earn/">Explore Earn →</a><small>Also: <a href="/hodl/">HODL</a> · <a href="/contribute/">Contribute</a> · <a href="/giveaways/">Records</a></small></article>
+        <article id="community"><span class="path-number">03</span><div class="path-icon">🤝</div><p class="eyebrow">COMMUNITY</p><h3>People are the utility.</h3><p>Discord, events, governance, proposals, news, bots, partners, and the people behind the work.</p><a href="/community-hub/">Explore Community →</a><small>Also: <a href="/governance/">Governance</a> · <a href="/news/">News</a> · <a href="/who-we-are/">Who we are</a></small></article>
+        <article><span class="path-number">04</span><div class="path-icon">✓</div><p class="eyebrow">PROVE</p><h3>Claims lead to evidence.</h3><p>Identity, Proof of Value, transparency, burns, status, policies, and public records belong in one trust journey.</p><a href="/proof/">Explore Proof →</a><small>Also: <a href="/verify/">Verify</a> · <a href="/transparency/">Transparency</a> · <a href="/health/">Status</a></small></article>
+      </div>
+    </section>
 
-  <!-- CONTRACT ADDRESS & BUY -->
-  <div class="box wlGlow wlIn" id="buy">
-    <h2>Official Contract Address &amp; How to Buy</h2>
-    <p class="muted">Always verify this address yourself before swapping — never trust a link from an unsolicited DM.</p>
-    <div class="caBox">
-      <code id="mintAddress">DnrcdQVH7fdbmm4EyD7LjT9mNNozF5HuWMeKcpvjpump</code>
-      <button class="btn" type="button" data-copy="DnrcdQVH7fdbmm4EyD7LjT9mNNozF5HuWMeKcpvjpump">📋 Copy</button>
-      <a class="btn" href="https://solscan.io/token/DnrcdQVH7fdbmm4EyD7LjT9mNNozF5HuWMeKcpvjpump" target="_blank" rel="noreferrer noopener">Solscan ↗</a>
-    </div>
+    <section class="identity-section" id="member" aria-labelledby="identity-title">
+      <div class="identity-layout">
+        <div class="identity-copy"><p class="eyebrow">YOUR WINLEW IDENTITY</p><h2 id="identity-title">Know where you stand—and what to do next.</h2><p>WinLEW already connects wallet ownership, Discord identity, participation records, and Proof of Value through its existing verification and profile experiences. Guest activity can remain on this device. Profile shows the records linked to your authenticated account.</p><div class="identity-path" aria-label="Participation path"><span>Connect</span><span>Verify</span><span>Participate</span><b>Review profile</b><strong>Build proof</strong></div><div class="hero-actions"><a class="button primary" href="/verify/">Check connection</a><a class="button secondary" href="/verify/profile.html">View my profile</a></div></div>
+        <article class="participation-status" aria-labelledby="status-title"><header><img src="/images/avatars/mole-guard-128.png" alt="" width="48" height="48"><div><small>PARTICIPATION STATUS</small><h3 id="status-title">Your next useful step</h3></div><span class="status unknown">Private by default</span></header><ul><li><span class="status-icon">1</span><div><b>Connect or verify</b><small>Use the existing verification flow to check wallet and Discord status.</small></div><a href="/verify/">Check →</a></li><li><span class="status-icon">2</span><div><b>Participate</b><small>Games, Quiz and Faucet keep their own rules, eligibility and records.</small></div><a href="#start">Choose →</a></li><li><span class="status-icon">3</span><div><b>Review your record</b><small>Profile shows only participation information the existing backend authorizes.</small></div><a href="/verify/profile.html">Profile →</a></li></ul><footer>No wallet address, Discord identity, score or balance is requested by this homepage.</footer></article>
+      </div>
+    </section>
 
-    <div class="buyRowLabel">Buy / Swap</div>
-    <div class="trustStrip">
-      <a class="wlChip" href="https://pump.fun/coin/DnrcdQVH7fdbmm4EyD7LjT9mNNozF5HuWMeKcpvjpump" target="_blank" rel="noreferrer noopener">🏁 pump.fun</a>
-      <a class="wlChip" href="https://raydium.io/swap/?inputMint=sol&outputMint=DnrcdQVH7fdbmm4EyD7LjT9mNNozF5HuWMeKcpvjpump" target="_blank" rel="noreferrer noopener">🔁 Raydium</a>
-    </div>
+    <section class="section token-section" id="token" aria-labelledby="token-title">
+      <div class="section-heading split-heading"><div><p class="eyebrow">$WINLEW ECONOMY</p><h2 id="token-title">Numbers should show their work.</h2></div><p>Every value identifies its source and freshness. Missing data is labeled missing.</p></div>
+      <div class="economy-grid">
+        <article data-metric="price"><small>PRICE</small><b data-value>Unavailable</b><span data-meta>Awaiting price source</span></article>
+        <article data-metric="liquidity"><small>LIQUIDITY</small><b data-value>Unavailable</b><span data-meta>Awaiting market source</span></article>
+        <article data-metric="burn"><small>BURN PROGRESS</small><b data-value>Unavailable</b><span data-meta>Awaiting burn source</span></article>
+        <article data-metric="supply"><small>CIRCULATING SUPPLY</small><b data-value>Unavailable</b><span data-meta>Never substituted with total supply</span></article>
+        <article data-metric="modules"><small>LIVE MODULES</small><b data-value>Unavailable</b><span data-meta>Awaiting canonical registry</span></article>
+      </div>
+      <div class="economy-links"><a href="/transparency/">Transparency Center</a><a href="/burn/">Burn evidence</a><a href="/whitepaper/">Whitepaper</a><a href="/links/">Official market links</a><a href="/news/the-fake-winlew/">Fake-token warning</a></div>
+    </section>
 
-    <div class="buyRowLabel">Charts &amp; Verification</div>
-    <div class="trustStrip">
-      <!-- DexScreener points at the RAYDIUM pool (5nTz…), not the primary
-           PumpSwap pool (Hmif58…), and that is deliberate. DexScreener hides a
-           pair once it has no volume — with 24h volume at $0 across every
-           WinLEW pool (verified 2026-08-12: its token-pairs, tokens and search
-           endpoints all return zero pairs for the mint), the PumpSwap page
-           renders "no pair found". The Raydium page still draws. The active
-           market is still Hmif58 and every page that NAMES a market says so;
-           this is a chart link, and a chart link that renders beats one that
-           does not. GeckoTerminal beside it covers the primary pool. -->
-      <a class="wlChip" href="https://dexscreener.com/solana/5nTz6Cq7U54TArLEFMgFUatcZXh5NG9BVrecqMrJ92Lx" target="_blank" rel="noreferrer noopener">📈 DexScreener</a>
-      <a class="wlChip" href="https://www.geckoterminal.com/solana/pools/Hmif58VXfzzjHmWnX7dDcRh6MKwoz5cTw676HbvSgFtL" target="_blank" rel="noreferrer noopener">🦎 GeckoTerminal</a>
-      <a class="wlChip" href="https://dex.coinmarketcap.com/token/solana/DnrcdQVH7fdbmm4EyD7LjT9mNNozF5HuWMeKcpvjpump/" target="_blank" rel="noreferrer noopener">📊 CoinMarketCap</a>
-    </div>
+    <section class="proof-section" id="proof" aria-labelledby="proof-title">
+      <div class="section-heading centered narrow"><p class="eyebrow">PROVE · DON'T TRUST, VERIFY</p><h2 id="proof-title">A claim is only the beginning.</h2><p>WinLEW earns confidence by making the source easier to reach than the slogan.</p></div>
+      <div class="evidence-grid">
+        <article><header><span class="status live">Live system</span><b>Token burns</b></header><dl><div><dt>Claim</dt><dd>Confirmed burns permanently remove tokens.</dd></div><div><dt>State</dt><dd data-evidence-state="burn">Checking source</dd></div><div><dt>Evidence</dt><dd><a href="/burn/">Burn Center ledger and transaction links</a></dd></div><div><dt>Timestamp</dt><dd data-evidence-time="burn">Provided only by source</dd></div></dl></article>
+        <article><header><span class="status beta">Current score</span><b>Proof of Value</b></header><dl><div><dt>Claim</dt><dd>Participation should matter more than wallet size.</dd></div><div><dt>State</dt><dd>Current server-produced participation score displayed in Profile. Additional signals remain subject to the published roadmap.</dd></div><div><dt>Evidence</dt><dd><a href="/proof-of-value/">Philosophy</a> · <a href="/verify/profile.html">Profile implementation</a></dd></div><div><dt>Timestamp</dt><dd>Per-profile calculation freshness must come from backend.</dd></div></dl></article>
+        <article><header><span class="status unknown" data-health-state>Checking</span><b>Platform status</b></header><dl><div><dt>Claim</dt><dd>First-party routes can report their current reachability.</dd></div><div><dt>State</dt><dd data-health-summary>Checking health source.</dd></div><div><dt>Evidence</dt><dd><a href="/health/">Health Center checks</a></dd></div><div><dt>Timestamp</dt><dd data-health-time>Awaiting source</dd></div></dl></article>
+      </div>
+    </section>
 
-  </div>
+    <section class="section community-record compact-record" aria-labelledby="record-title">
+      <div class="section-heading split-heading"><div><p class="eyebrow">COMMUNITY RECORD</p><h2 id="record-title">Activity that does not disappear.</h2></div><p>Events and governance are records, not engagement theater.</p></div>
+      <div class="record-grid"><article data-record="events"><span>EVENTS</span><b data-value>Unavailable</b><p data-summary>No event count is inferred.</p><a href="/events/">Open event records →</a></article><article data-record="governance"><span>GOVERNANCE</span><b data-value>Unavailable</b><p data-summary>No proposal count is inferred.</p><a href="/governance/">Open governance →</a></article><article><span>NEWS</span><b>Permanent record</b><p>Official updates stay linkable, dated, and reviewable.</p><a href="/news/">Read latest news →</a></article></div>
+    </section>
 
-  <!-- PLAIN-LANGUAGE EXPLANATION -->
-  <div class="box wlGlow wlIn">
-    <h2>What is WinLEW?</h2>
-    <p class="lead">WinLEW is a token <em>and</em> a participation platform, built around one idea: showing up and contributing should count for something visible.</p>
-    <!-- Same six surfaces the original run-on sentence listed, unchanged in
-         substance — only broken out so they can be scanned. Do not let this
-         list grow past what actually exists; it reads as a feature promise. -->
-    <ul class="surfaceList">
-      <li><b>Quiz</b> — pays out in WinLEW each cycle</li>
-      <li><b>Faucet</b> — daily claims</li>
-      <li><b>Arcade</b> — a small set of browser games</li>
-      <li><b>Wallet verification</b> — unlocks the rest</li>
-      <li><b>Transparency records</b> — checkable on-chain</li>
-      <li><b>Governance</b> — the community actually votes</li>
-    </ul>
-    <p class="muted">We exist because participation should be provable, not just claimed — that's why almost everything on this site links to something you can independently verify on-chain rather than take our word for.</p>
-    <!-- Counts come from /api/modules/status (the same registry /modules/ and
-         /roadmap/ render) rather than being typed in here. A hardcoded count
-         is the RELEASE_VERSION bug again: correct on the day it ships, wrong
-         and unnoticed a month later. The row stays hidden if the fetch fails
-         — no number beats a stale one. -->
-    <p class="muted" id="moduleCountLine" hidden>
-      <b id="statModulesLive">—</b> of <b id="statModulesTotal">—</b> registered modules are live today — <a href="/modules/">see the registry</a> or the <a href="/roadmap/">roadmap</a>.
-    </p>
-    <p class="muted"><strong>Proof of Value</strong> is the score that ties it together — a running record of real participation (quiz answers, faucet claims, games played, wallet verified), not wallet size. It is not an investment metric and does not imply future value.</p>
-  </div>
+    <section class="bridge-section" id="build" aria-labelledby="bridge-title">
+      <div class="bridge-warm"><p class="eyebrow">BUILT HERE</p><h2 id="bridge-title">WinLEW proves utility through people.</h2><p>Community, games, identity, rewards, governance, and public proof make the technology useful now.</p><div class="bridge-links"><a href="/modules/">Modules</a><a href="/roadmap/">Roadmap</a><a href="/xl1/">XL1 Control Center</a></div></div><div class="bridge-line" aria-hidden="true"><i></i><span>→</span></div><div class="bridge-cool"><span class="bridge-wordmark" aria-label="Oxyon">OXYON</span><p class="eyebrow">GROWING BEYOND HERE</p><h3>Oxyon develops independent infrastructure.</h3><p>Technology explored through WinLEW can serve broader systems without replacing the WinLEW community or economy.</p><a href="https://oxyon.io/" rel="noopener noreferrer">Explore Oxyon <span>↗</span></a></div>
+    </section>
 
-  <!-- PICK A DIRECTION -->
-  <h2 style="margin-top:36px;">Pick a direction</h2>
-  <div class="directionGrid">
-    <a class="directionCard wlLift" href="/faucet/">
-      <div class="head"><span class="art"><img src="/images/page-icons/faucet.png" alt="" loading="lazy" width="54" height="54" /></span><h3>Earn &amp; participate</h3></div>
-      <p>Claim the daily faucet and see what else is active right now.</p>
-    </a>
-    <a class="directionCard wlLift" href="/quiz/">
-      <div class="head"><span class="art"><img src="/images/page-icons/quiz.png" alt="" loading="lazy" width="54" height="54" /></span><h3>Learn &amp; test knowledge</h3></div>
-      <p>Answer quiz questions in Discord or here — points pay out in WinLEW each cycle.</p>
-    </a>
-    <a class="directionCard wlLift" href="/mole-hub/">
-      <div class="head"><span class="art"><img src="/images/page-icons/mole-hub.png" alt="" loading="lazy" width="54" height="54" /></span><h3>Play</h3></div>
-      <p>Five browser games in the Mole Hub arcade — no download, no wallet required to try them.</p>
-    </a>
-    <a class="directionCard wlLift" href="/verify/">
-      <div class="head"><span class="art"><img src="/images/page-icons/verify.png" alt="" loading="lazy" width="54" height="54" /></span><h3>Verify your wallet</h3></div>
-      <p>Link your wallet to Discord to unlock roles and the rest of the ecosystem.</p>
-    </a>
-    <a class="directionCard wlLift" href="/verify/profile.html">
-      <div class="head"><span class="art"><img src="/images/page-icons/dashboard.png" alt="" loading="lazy" width="54" height="54" /></span><h3>Track your progress</h3></div>
-      <p>Your dashboard — Proof of Value, holdings, milestones, and activity in one place.</p>
-    </a>
-    <a class="directionCard wlLift" href="/transparency/">
-      <div class="head"><span class="art"><img src="/images/page-icons/transparency.png" alt="" loading="lazy" width="54" height="54" /></span><h3>Verify &amp; inspect proof</h3></div>
-      <p>Every reserve wallet, lock, and burn — read live from Solana, not self-reported.</p>
-    </a>
-    <a class="directionCard wlLift" href="/governance/">
-      <div class="head"><span class="art"><img src="/images/page-icons/governance.png" alt="" loading="lazy" width="54" height="54" /></span><h3>Join governance</h3></div>
-      <p>Vote on proposals, or submit your own idea for the ecosystem.</p>
-    </a>
-    <a class="directionCard wlLift" href="/who-we-are/">
-      <!-- Glyph, not art: no who-we-are icon was ever drawn. See the .art
-           comment above. Deliberately NOT nav.js's 🧑‍🤝‍🧑 for this page — that
-           is a three-codepoint ZWJ sequence, and any platform missing the
-           composed form falls back to tofu, which at this tile size is a
-           56px empty box. This single-codepoint glyph is the one the card
-           already used and renders everywhere. -->
-      <div class="head"><span class="art" aria-hidden="true">📖</span><h3>Who we are</h3></div>
-      <p>A real project, run in the open — the people and the history behind it.</p>
-    </a>
-    <a class="directionCard wlLift" href="/winlew-forge/">
-      <div class="head"><span class="art"><img src="/images/page-icons/winlew-forge.png" alt="" loading="lazy" width="54" height="54" /></span><h3>Build &amp; explore</h3></div>
-      <p>Modules, the roadmap, and the tools behind WinLEW — for the curious and the builders.</p>
-    </a>
-  </div>
+    <section class="final-cta"><img src="/images/avatars/mole-guard-128.png" alt="The Mole Guard" width="82" height="82"><p class="eyebrow">LET'S EVERYONE WIN</p><h2>Show up. Join in.<br>Leave proof behind.</h2><div><a class="button primary" href="#start">Choose an action</a><a class="button secondary" href="/verify/profile.html">View my profile</a></div><p>Utility &gt; Hype · Proof of Value — not Proof of Wealth</p></section>
+  </main>
 
-  <!-- LATEST NEWS — generated by `npm run news:build` from src/mole/newsData.js.
-       Everything between the markers is overwritten; do not hand-edit it. -->
-  <!-- NEWS:LATEST:START -->
+  <footer class="site-footer"><div class="brand footer-brand"><img src="/images/avatars/winlew-logo-128.png" alt="" width="42" height="42"><span><b>WINLEW</b><small>UTILITY &gt; HYPE</small></span></div><nav aria-label="Footer"><a href="/app/">Android app · Beta</a><a href="/news/">News</a><a href="/policies/">Policies</a><a href="/health/">Status</a><a href="/contact/">Contact</a><a href="/links/">Official links</a></nav><p class="prototype-footer">WinLEW · Community, participation and public proof</p></footer>
 
-  <div class="box wlGlow wlIn" style="margin-top:28px;">
-    <h2 style="margin-top:0;">Latest from WinLEW</h2>
-    <p class="muted" style="font-size:13px;margin-top:0;">Official updates, kept as a permanent record rather than scrolling away.</p>
-    <p style="margin:12px 0;">
-      <span class="wlChip" style="font-size:11px;"><span aria-hidden="true">📢</span> Announcements</span><br />
-      <a href="/news/winlew-isnt-going-away/" style="font-weight:800;">WinLEW Isn&#39;t Going Away — We&#39;re Building Around It</a>
-      <span class="muted" style="font-size:12px;"> — October 3, 2026</span>
-    </p>
-    <p style="margin:12px 0;">
-      <span class="wlChip" style="font-size:11px;"><span aria-hidden="true">🏆</span> Milestones</span><br />
-      <a href="/news/geowallet-winlew-pieces-connect/" style="font-weight:800;">The Pieces Are Starting to Connect</a>
-      <span class="muted" style="font-size:12px;"> — August 21, 2026</span>
-    </p>
-    <p style="margin:12px 0;">
-      <span class="wlChip" style="font-size:11px;"><span aria-hidden="true">📢</span> Announcements</span><br />
-      <a href="/news/liquidity-and-hodl-campaign/" style="font-weight:800;">The Liquidity Call Nobody Answered — So We Rebuilt It</a>
-      <span class="muted" style="font-size:12px;"> — August 20, 2026</span>
-    </p>
-    <p style="margin-bottom:0;"><a class="btn" href="/news/">View All News →</a></p>
-  </div>
-  <!-- NEWS:LATEST:END -->
-
-  <!-- PROOF / TRUST STRIP -->
-  <div class="box wlGlow wlIn" style="margin-top:28px;">
-    <h2>Where the claims get checked</h2>
-    <p class="muted">Nothing here is decorative — every link below goes to a page that reads real, live, or independently-verified on-chain data.</p>
-    <div class="trustStrip">
-      <a class="wlChip" href="/transparency/">🛡️ Transparency Center</a>
-      <a class="wlChip" href="/burn/">🔥 Burn progress</a>
-      <a class="wlChip" href="/verify/">✅ Wallet verification</a>
-      <a class="wlChip" href="/governance/">🏛️ Community governed</a>
-      <a class="wlChip" href="/health/">🩺 System status</a>
-      <a class="wlChip" href="/whitepaper/">📜 Whitepaper</a>
-      <a class="wlChip" href="/roadmap/">📈 Roadmap</a>
-    </div>
-  </div>
-
-  <!-- COMMUNITY INVITATION -->
-  <div class="box wlGlow wlIn" style="text-align:center;">
-    <h2>Join the community &amp; stay updated</h2>
-    <p class="muted">Announcements, quiz cycles, and events all run through these channels. Always verify links and mint addresses yourself — never trust an unsolicited DM.</p>
-    <div class="trustStrip" style="justify-content:center;">
-      <a class="btn primary" href="/community/">🤝 Discord</a>
-      <a class="btn" href="https://x.com/WinLewToken" target="_blank" rel="noreferrer noopener">𝕏 Twitter/X</a>
-      <a class="btn" href="https://t.me/LetsEveryOneWin" target="_blank" rel="noreferrer noopener">✈️ Telegram</a>
-      <a class="btn ghost" href="/events/">📅 Community Events</a>
-    </div>
-  </div>
-
-  <footer>
-    <a href="/home/">Ecosystem Hub</a> · <a href="/about/">About</a> · <a href="/who-we-are/">Who We Are</a> · <a href="/whitepaper/">Whitepaper</a> · <a href="/policies/">Policies</a> · <a href="/community/">Discord</a>
-    <p style="margin-top:10px;">$WinLEW • Utility over hype. Participation becomes proof.</p>
-  </footer>
-</div>
-
-<script src="/assets/wallet-auth.js"></script>
-<script defer src="/assets/nav.js"></script>
-<script>
-  document.querySelectorAll('button[data-copy]').forEach((btn) => {
-    btn.addEventListener('click', async () => {
-      try {
-        await navigator.clipboard.writeText(btn.dataset.copy);
-        const original = btn.textContent;
-        btn.textContent = '✅ Copied';
-        setTimeout(() => { btn.textContent = original; }, 1400);
-      } catch (err) {
-        console.warn('[landing] clipboard write failed', err);
-      }
-    });
-  });
-
-  (async function loadLiveStats() {
-    // isLive drives the per-value fade (see .landStats .n.isLive). It is added
-    // only when a real value lands, so a stat whose fetch failed keeps its "—"
-    // and stays visually inert rather than animating in as if it had data.
-    const set = (id, text) => {
-      const el = document.getElementById(id);
-      if (el && text != null) { el.textContent = text; el.classList.add('isLive'); }
-    };
-    const fmtUsd = (n) => Number.isFinite(n) ? `$${n.toLocaleString('en-US', { maximumFractionDigits: n < 1 ? 6 : 2 })}` : null;
-    const fmtCompact = (n) => Number.isFinite(n) ? Number(n).toLocaleString('en-US', { maximumFractionDigits: 0 }) : null;
-
-    // Fixed 2026-08-08. All three fetches below called /api/... directly.
-    // Apache 404s every /api/* path on winlew.co — only /verify/api-proxy.php
-    // reaches the Node backend — so PRICE, MARKET CAP, 24H VOLUME, LIQUIDITY,
-    // BURN PROGRESS and CIRCULATING SUPPLY were ALL blank in production for
-    // one single reason. It works in local testing, where Node serves /api
-    // itself, which is why it shipped and stayed broken. hubApiUrl()
-    // (assets/wallet-auth.js, loaded above this block) rewrites the path on
-    // the shared host and is a no-op locally.
-    const api = (path) => window.WinLEWAuth?.hubApiUrl ? window.WinLEWAuth.hubApiUrl(path) : path;
-
-    // Fetched via this site's own /api/price/status (src/mole/web.js), not
-    // DexScreener/GeckoTerminal directly — GeckoTerminal's API sends no
-    // CORS header at all (a browser can't read the response even though
-    // the request succeeds), and DexScreener's own API proved flaky for
-    // this token in testing (real data one request, {pairs:null} the very
-    // next, no code change in between). The server tries both plus
-    // pump.fun and picks whichever actually returns a price.
-    // Fixed 2026-08-08: this called '/api/price/status' directly, which
-    // Apache 404s on winlew.co — only /verify/api-proxy.php reaches Node. It
-    // worked in local testing (Node serves /api there), so the card silently
-    // showed "—" for every stat in production only. hubApiUrl() rewrites the
-    // path on the shared host and is a no-op locally.
-    try {
-      const res = await fetch(api('/api/price/status?market=primary'));
-      const data = await res.json();
-      if (data?.ok) {
-        set('statPrice', fmtUsd(Number(data.priceUsd)));
-        const mcap = fmtCompact(Number(data.marketCapUsd));
-        const vol = fmtCompact(Number(data.volume24hUsd));
-        const liq = fmtCompact(Number(data.liquidityUsd));
-        if (mcap) set('statMcap', `$${mcap}`);
-        if (vol) set('statVol', `$${vol}`);
-        if (liq) set('statLiq', `$${liq}`);
-      } else {
-        console.warn('[landing] price status unavailable', data?.error);
-      }
-    } catch (err) {
-      console.warn('[landing] price status fetch failed', err);
-    }
-
-    try {
-      const res = await fetch(api('/api/burn/status'));
-      const data = await res.json();
-      if (data?.ok && data.progress) {
-        const target = Number(data.progress.targetBaseUnits);
-        const burned = Number(data.progress.confirmedBurnedBaseUnits);
-        const pct = target > 0 ? (burned / target) * 100 : NaN;
-        set('statBurn', Number.isFinite(pct) ? `${pct.toFixed(1)}%` : (data.progress.confirmedBurnedDisplay || null));
-      }
-    } catch (err) {
-      console.warn('[landing] burn status fetch failed', err);
-    }
-
-    try {
-      const res = await fetch(api('/api/transparency/status'));
-      const data = await res.json();
-      // This tile is labelled "Circulating Supply" and used to be fed
-      // data.mint.supply — which is TOTAL supply. Once /transparency/ began
-      // publishing a real circulating figure (2026-08-13) the two disagreed by
-      // the whole 138M of locked supply, on the most prominent supply number on
-      // the site. Prefer the computed figure; if it could not be computed, show
-      // total supply and RELABEL the tile rather than passing one off as the
-      // other.
-      const cs = data?.circulatingSupply;
-      if (cs && cs.ok === true) {
-        const circulating = fmtCompact(Number(cs.circulatingDisplay));
-        if (circulating) set('statSupply', circulating);
-      } else {
-        const supply = fmtCompact(Number(data?.mint?.supply));
-        if (supply) {
-          set('statSupply', supply);
-          const label = document.getElementById('statSupply')?.nextElementSibling;
-          if (label) label.textContent = 'Total Supply';
-        }
-      }
-    } catch (err) {
-      console.warn('[landing] transparency status fetch failed', err);
-    }
-
-    // Module counts, from the same registry /modules/ and /roadmap/ render.
-    //
-    // Derived from data.modules with the SAME visibility filter modules/js/app.js
-    // applies (publicVisibility !== false, status !== 'internal'), NOT from the
-    // payload's countsByStatus. countsByStatus tallies the whole registry, so
-    // using it would print a denominator larger than the list a visitor sees
-    // after clicking through — the two pages would contradict each other on a
-    // number, by construction. If app.js's filter ever changes, change it here
-    // too; they are one claim rendered twice.
-    //
-    // Only LIVE counts as live: beta, partial and planned are deliberately not
-    // rolled in to make the figure look bigger. The line stays hidden unless
-    // both figures resolve — no number beats a wrong one.
-    try {
-      const res = await fetch(api('/api/modules/status'));
-      const data = await res.json();
-      const all = data?.ok && Array.isArray(data.modules) ? data.modules : null;
-      if (all) {
-        const visible = all.filter((m) => m.publicVisibility !== false && m.status !== 'internal');
-        const live = visible.filter((m) => m.status === 'live').length;
-        if (live > 0 && visible.length > 0) {
-          document.getElementById('statModulesLive').textContent = String(live);
-          document.getElementById('statModulesTotal').textContent = String(visible.length);
-          document.getElementById('moduleCountLine').hidden = false;
-        }
-      }
-    } catch (err) {
-      console.warn('[landing] modules status fetch failed', err);
-    }
-  })();
-</script>
+  <script src="/assets/wallet-auth.js"></script>
+  <script src="/assets/nav.js"></script>
+  <script src="/assets/homepage-data.js"></script>
+  <script src="/assets/homepage.js"></script>
 </body>
 </html>

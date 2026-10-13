@@ -64,7 +64,8 @@ function statTemplate([label, value]) {
 function cardTemplate(game) {
   const stats = game.stats.map(statTemplate).join('');
   const live = game.status === 'live';
-  const flag = game.badge ? `<span class="catalog-flag ${live ? '' : 'soon'}">${escapeHtml(game.badge)}</span>` : '';
+  const experimental = String(game.maturity || '').toLowerCase() === 'experimental';
+  const flag = game.badge ? `<span class="catalog-flag ${live && !experimental ? '' : 'soon'}">${escapeHtml(game.badge)}</span>` : '';
   const shareBtn = `<button type="button" class="catalog-icon-btn" aria-label="Share ${escapeHtml(game.title)}" data-share="${escapeHtml(game.id)}">${shareIcon()}</button>`;
   const cta = live
     ? `<button data-launch="${escapeHtml(game.launch)}" class="btn ${game.primary ? 'primary' : ''} catalog-play-btn">▶ Start</button>`
@@ -96,6 +97,10 @@ function cardTemplate(game) {
         </div>
         <p class="catalog-desc">${escapeHtml(game.description)}</p>
         <div class="catalog-stats">${stats}</div>
+        <div class="catalog-trust">
+          <span><b>${escapeHtml(game.maturity || (live ? 'Live' : 'Coming'))}</b> product state</span>
+          <small>${escapeHtml(game.rewardNote || 'No reward behavior is claimed.')}</small>
+        </div>
         <div class="catalog-actions-row">
           ${cta}
           <div class="catalog-side-actions">
@@ -148,7 +153,6 @@ export function initCatalogUi({ games, loadWallet }) {
     const sorted = [...cards];
     sorted.sort((a, b) => {
       if (mode === 'az') return String(a.dataset.title || '').localeCompare(String(b.dataset.title || ''));
-      if (mode === 'reward') return rewardRank(b) - rewardRank(a) || featuredRank(a) - featuredRank(b);
       if (mode === 'mobile' || mode === 'web') {
         const aBias = a.dataset.platform === mode ? 0 : 1;
         const bBias = b.dataset.platform === mode ? 0 : 1;
