@@ -63,6 +63,41 @@ export class MongoArcadeStore {
     return row;
   }
   async summary(identityId,day,cap){const{days}=await this.collections();const doc=await days.findOne({_id:`${identityId}:${day}`});const used=BigInt(doc?.totalUnits||0);return{rewardDay:day,eligiblePoints:(doc?.rewards||[]).reduce((n,r)=>n+Number(r.eligiblePoints||0),0),earnedXl1:unitsToDecimal(used),remainingXl1:unitsToDecimal(BigInt(cap)-used>0n?BigInt(cap)-used:0n),recent:(doc?.rewards||[]).slice(-10).reverse().map(r=>({...r,actualXl1:unitsToDecimal(BigInt(r.actualUnits||0))}))};}
+  // Every reward row that could count toward one day's recap (earned, cashed out or paid that day).
+  async rewardsForRecap(day) {
+    const { days } = await this.collections();
+    const start = new Date(`${day}T00:00:00Z`), end = new Date(start.getTime() + 86400000);
+    const docs = await days.aggregate([{ $unwind: '$rewards' }, { $match: { $or: [
+      { 'rewards.rewardDay': day }, { 'rewards.cashedAt': { $gte: start, $lt: end } }, { 'rewards.paidAt': { $gte: start, $lt: end } },
+    ] } }]).toArray();
+    return docs.map(d => d.rewards);
+  }
+  // Held rewards (not yet cashed out), oldest first. Dry-run holds SIMULATED rows, live holds HELD.
+  async listHeld(identityId, mode) {
+    const { days } = await this.collections();
+    const status = mode === 'dry-run' ? 'SIMULATED' : 'HELD';
+    const docs = await days.aggregate([
+      { $match: { identityId, 'rewards.status': status } }, { $unwind: '$rewards' },
+      { $match: { 'rewards.status': status, 'rewards.cashedAt': { $exists: false } } },
+      { $sort: { 'rewards.createdAt': 1 } },
+    ]).toArray();
+    return docs.map(d => d.rewards);
+  }
+  // Conditional per row: a row already cashed out (a double click, a second tab) is skipped, never paid twice.
+  async markCashedOut(rows, { now, mode }) {
+    const { days } = await this.collections();
+    const from = mode === 'dry-run' ? 'SIMULATED' : 'HELD';
+    const to = mode === 'dry-run' ? 'SIMULATED' : 'QUEUED';
+    const done = [];
+    for (const r of rows) {
+      const result = await days.updateOne(
+        { _id: `${r.identityId}:${r.rewardDay}`, rewards: { $elemMatch: { sessionId: r.sessionId, status: from, cashedAt: { $exists: false } } } },
+        { $set: { 'rewards.$.status': to, 'rewards.$.multiplier': r.multiplier, 'rewards.$.payoutUnits': String(r.payoutUnits),
+          'rewards.$.payoutXl1': unitsToDecimal(BigInt(r.payoutUnits)), 'rewards.$.cashedAt': now, updatedAt: now } });
+      if (result.modifiedCount) done.push(r);
+    }
+    return done;
+  }
   async publicStats(day, capUnits, mode = 'dry-run') {
     const { days, health } = await this.collections();
     const docs = await days.find({}).toArray();
@@ -70,7 +105,8 @@ export class MongoArcadeStore {
     const paid = all.filter(r => r.status === 'PAID');
     const simulated = all.filter(r => r.status === 'SIMULATED');
     const rewards = mode === 'dry-run' ? simulated : paid;
-    const sum = rows => rows.reduce((n, r) => n + BigInt(r.actualUnits || 0), 0n);
+    // Paid and cashed-out rows count what was (or would be) sent: the base reward times its hold multiplier.
+    const sum = rows => rows.reduce((n, r) => n + BigInt(r.payoutUnits ?? r.actualUnits ?? 0), 0n);
     const walletTotals = [...rewards.filter(r => BigInt(r.actualUnits || 0) > 0n)
       .reduce((map, r) => map.set(r.wallet, (map.get(r.wallet) || 0n) + BigInt(r.actualUnits)), new Map()).values()]
       .sort((a, b) => a < b ? -1 : a > b ? 1 : 0);

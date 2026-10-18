@@ -16,6 +16,18 @@ test('only native XL1 signature records are accepted for the authenticated ident
   assert.equal(verifiedXl1Wallet({ users: { '123': { ...record, xl1: { ...record.xl1, xl1Address: 'typed address' } } } }, '123'), null);
 });
 
+test('Oxyon Wallet sign-in records (xl1-jwt / xl1-boundwitness) are accepted only when ownership was proven', () => {
+  const record = { discordUserId: '123', updatedAt: '2026-10-17T12:00:00Z', verificationMethod: 'xl1-jwt',
+    xl1: { xl1Status: 'found', ownershipVerified: true, checked: true, found: true, xl1Address: address, source: 'xl1-jwt' } };
+  const db = r => ({ users: { '123': r } });
+  assert.equal(verifiedXl1Wallet(db(record), '123'), address);
+  assert.equal(verifiedXl1Wallet(db({ ...record, verificationMethod: 'xl1-boundwitness' }), '123'), address);
+  assert.equal(verifiedXl1Wallet(db({ ...record, xl1: { ...record.xl1, ownershipVerified: false } }), '123'), null);
+  assert.equal(verifiedXl1Wallet(db({ ...record, verificationMethod: undefined }), '123'), null);
+  assert.equal(verifiedXl1Wallet(db({ ...record, verificationMethod: 'discovery' }), '123'), null);
+  assert.equal(verifiedXl1Wallet(db({ ...record, discordUserId: '456' }), '123'), null);
+});
+
 test('sender assignment is parsed as data and never executed', () => {
   const phrase = Array(12).fill('test').join(' ');
   assert.equal(parseSenderCredential(`XL1_Sender="${phrase}"\n# address`), phrase);
@@ -45,8 +57,8 @@ async function bridgeHarness(proxy = false, game = 'diglew') {
   vm.runInNewContext(script, { URL, URLSearchParams, setTimeout, location: { search: `?game=${game}` },
     document: { getElementById: id => elements[id] } });
   await listeners.load();
-  const claim = (roundKey, claimGame = game) => win.WinLEWAuth.hubApiFetch('/api/rewards/claim', {
-    method: 'POST', body: JSON.stringify({ game: claimGame, roundKey, meta: { score: 250 } }),
+  const claim = (roundKey, claimGame = game, meta = { score: 250 }) => win.WinLEWAuth.hubApiFetch('/api/rewards/claim', {
+    method: 'POST', body: JSON.stringify({ game: claimGame, roundKey, meta }),
   });
   return { claim, requests, elements };
 }
@@ -70,4 +82,35 @@ test('Grub Drop remains playable without creating rewards on either ledger', asy
   const h = await bridgeHarness(true, 'grubdrop');
   await h.claim('round-1');
   assert.equal(h.requests.length, 0);
+});
+
+const completedScores = h => h.requests.filter(r => r.path.endsWith('/complete')).map(r => r.body.rawScore);
+
+test('running totals are scored per round, and a lower total starts a new run', async () => {
+  const h = await bridgeHarness(false, 'pacmole');
+  for (const [i, score] of [300, 900, 1500, 200, 650].entries()) await h.claim(`level-${i}`, 'pacmole', { score });
+  // 300, then +600, +600; 200 is a new run; then +450. Never the whole run again.
+  assert.deepEqual(completedScores(h), [300, 600, 600, 200, 450]);
+});
+
+test('Mole Ice is scored on each mine, Mole Spades on each match', async () => {
+  const ice = await bridgeHarness(false, 'moleice');
+  await ice.claim('mine-1', 'moleice', { round: 1, roundScore: 700 });
+  await ice.claim('mine-2', 'moleice', { round: 2, roundScore: 1250 });
+  const bad = await (await ice.claim('mine-3', 'moleice', { round: 3 })).json();
+  assert.deepEqual(completedScores(ice), [700, 1250]);
+  assert.equal(bad.error, 'claim_invalid');
+
+  const spades = await bridgeHarness(false, 'molespades');
+  await spades.claim('match-1', 'molespades', { won: true, score: 420 });
+  await spades.claim('match-2', 'molespades', { won: false, score: 380 });
+  assert.deepEqual(completedScores(spades), [420, 380]);
+});
+
+test('Tunnel Tap, Mole Ice and Mole Spades open in the arcade', async () => {
+  for (const game of ['tunneltap', 'moleice', 'molespades']) {
+    const h = await bridgeHarness(false, game);
+    assert.equal(h.elements['game-name'].textContent, { tunneltap: 'Tunnel Tap', moleice: 'Mole Ice', molespades: 'Mole Spades' }[game])
+    assert.equal(h.requests.filter(r => r.path.endsWith('/sessions')).length, 1)
+  }
 });

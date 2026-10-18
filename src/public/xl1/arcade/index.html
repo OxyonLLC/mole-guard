@@ -55,6 +55,9 @@
         <a class="card game-card" href="/xl1/arcade/play/?game=pacmole"><img src="/mole-hub/assets/pacmole-card-600.webp" alt="" width="600" height="338" loading="lazy"><div class="in-card"><header><span class="card-kind">Maze</span><span class="chip chip-live">Live</span></header><h3>Pac-Mole</h3><p>Arcade maze · reward simulation enabled</p><span class="card-action">Play →</span></div></a>
         <a class="card game-card" href="/xl1/arcade/play/?game=rootglide"><img src="/mole-hub/assets/rootglide-card-600.webp" alt="" width="600" height="338" loading="lazy"><div class="in-card"><header><span class="card-kind">Touch runner</span><span class="chip chip-live">Live</span></header><h3>Root Glide</h3><p>Touch-first tunnel runner · reward simulation enabled</p><span class="card-action">Play →</span></div></a>
         <a class="card game-card" href="/xl1/arcade/play/?game=burrowblaster"><img src="/mole-hub/assets/burrowblaster-card-600.webp" alt="" width="600" height="338" loading="lazy"><div class="in-card"><header><span class="card-kind">Shooter</span><span class="chip chip-live">Live</span></header><h3>Burrow Blaster</h3><p>Arcade shooter · reward simulation enabled</p><span class="card-action">Play →</span></div></a>
+        <a class="card game-card" href="/xl1/arcade/play/?game=tunneltap"><img src="/mole-hub/assets/tunneltap-card-600.webp" alt="" width="600" height="338" loading="lazy"><div class="in-card"><header><span class="card-kind">Dodger</span><span class="chip chip-live">Live</span></header><h3>Tunnel Tap</h3><p>Tap through the tunnel, dodge the falls · reward simulation enabled</p><span class="card-action">Play →</span></div></a>
+        <a class="card game-card" href="/xl1/arcade/play/?game=moleice"><img src="/mole-hub/assets/moleice-card-600.webp" alt="" width="600" height="338" loading="lazy"><div class="in-card"><header><span class="card-kind">Puzzle</span><span class="chip chip-live">Live</span></header><h3>Mole Ice</h3><p>Push ice blocks, crush the Glitch Bugs · reward simulation enabled</p><span class="card-action">Play →</span></div></a>
+        <a class="card game-card" href="/xl1/arcade/play/?game=molespades"><img src="/mole-hub/assets/molespades-card-600.webp" alt="" width="600" height="338" loading="lazy"><div class="in-card"><header><span class="card-kind">Cards</span><span class="chip chip-live">Live</span></header><h3>Mole Spades</h3><p>Spades at the burrow table · reward simulation enabled</p><span class="card-action">Play →</span></div></a>
         <a class="card game-card" href="/xl1/arcade/play/?game=grubdrop"><img src="/mole-hub/assets/grubdrop-card-600.webp" alt="" width="600" height="338" loading="lazy"><div class="in-card"><header><span class="card-kind">Drop</span><span class="chip chip-live">Live</span></header><h3>Grub Drop</h3><p>Playable now · XL1 rewards disabled pending validator approval.</p><span class="card-action">Play →</span></div></a>
       </div>
     </section>
@@ -73,6 +76,20 @@
       <div class="proof-list" id="recent-rewards">
         <div class="proof-item"><div class="body">No simulated activity loaded yet.</div></div>
       </div>
+    </section>
+
+    <section id="held" class="section reveal" aria-labelledby="a-held">
+      <p class="eyebrow">Your rewards</p>
+      <h2 id="a-held">Hold longer, cash out more.</h2>
+      <p class="lede">Rewards are held until you cash out. Each reward is multiplied by how long it was held: <span id="hold-tiers">24 h ×1 · 72 h ×2 · 7 days ×5 · 30 days ×5</span>. Rewards younger than 24 h stay held.</p>
+      <div class="figures" id="held-stats">
+        <div><strong>—</strong><span>Held</span></div>
+        <div><strong>—</strong><span>Cash out now</span></div>
+        <div><strong>—</strong><span>Not yet cashable</span></div>
+      </div>
+      <div class="cta-row"><button type="button" class="btn" id="cashout" disabled>Cash out</button></div>
+      <p class="doc-note" id="held-status" role="status" aria-live="polite">Sign in with a verified XL1 wallet to see your held rewards.</p>
+      <div class="proof-list" id="held-rewards"></div>
     </section>
 
     <section class="section reveal" aria-labelledby="a-wallet">

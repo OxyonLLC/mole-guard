@@ -49,7 +49,7 @@ export async function createSignerAdapter(config, distributor) {
     async prepare(reward) {
       await assertChain();
       const to = normalizeWallet(reward.wallet);
-      const amount = BigInt(reward.actualUnits) * ATTO_PER_REWARD_UNIT;
+      const amount = BigInt(reward.payoutUnits ?? reward.actualUnits) * ATTO_PER_REWARD_UNIT;
       if (!to || amount <= 0n) throw new Error('xl1_transfer_invalid');
       const { number: nbf } = await assertChain();
       return prepareTransfer({ sdk, signer, chainId: config.chainId, distributor, to, amount, nbf });

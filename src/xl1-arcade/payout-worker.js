@@ -19,7 +19,7 @@ export async function processPayout({ job, adapter, save, assertLease, config, e
   const balance = await adapter.balance();
   const reserve = config.pausedBalanceUnits * ATTO_PER_REWARD_UNIT;
   const warning = balance < config.lowBalanceUnits * ATTO_PER_REWARD_UNIT;
-  const required = current.prepared ? BigInt(current.prepared.requiredAtto) : BigInt(current.actualUnits) * ATTO_PER_REWARD_UNIT;
+  const required = current.prepared ? BigInt(current.prepared.requiredAtto) : BigInt(current.payoutUnits ?? current.actualUnits) * ATTO_PER_REWARD_UNIT;
   if (balance < reserve + required) return { state: 'LOW_BALANCE', warning, balanceAtto: String(balance) };
   if (!current.prepared) {
     const prepared = await adapter.prepare(current);
