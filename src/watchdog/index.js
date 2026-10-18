@@ -4,7 +4,7 @@ import path from 'path';
 import express from 'express';
 import helmet from 'helmet';
 import morgan from 'morgan';
-import { Client, GatewayIntentBits, PermissionFlagsBits } from 'discord.js';
+import { ActionRowBuilder, ApplicationCommandType, ButtonBuilder, ButtonStyle, Client, GatewayIntentBits, PermissionFlagsBits } from 'discord.js';
 import { Connection, PublicKey } from '@solana/web3.js';
 import { getAssociatedTokenAddressSync } from '@solana/spl-token';
 import { z } from 'zod';
@@ -1493,6 +1493,122 @@ When debugging logs, focus on likely cause, safest fix, and next command to run.
     }
   });
 
+  // ── Right-click a message → Apps → "Report Scam / Phishing" (moderators) ──
+  // Scores the message with the same heuristics as the automatic filter, asks
+  // Claude for a one-line verdict when it is available, and posts the report to
+  // the audit log with Delete / Timeout buttons. Nothing is removed until a
+  // moderator presses one of them.
+  const REPORT_SCAM_CMD = 'Report Scam / Phishing';
+  const REPORT_TIMEOUT_MS = 24 * 60 * 60 * 1000;
+  const REPORT_PROMPT = [
+    'You review Discord messages reported by moderators of the WinLEW crypto community.',
+    'Answer in ONE line: "SCAM", "LIKELY SCAM", "UNCLEAR" or "NOT A SCAM", then a short reason.',
+    'Common scams: fake support/ticket links, wallet drainers, seed-phrase requests, fake airdrops, buying "aged" wallets, impersonation.',
+  ].join('\n');
+
+  for (const guild of client.guilds.cache.values()) {
+    // Creating a command with an existing name updates it, so this is safe on every start.
+    await guild.commands.create({
+      name: REPORT_SCAM_CMD,
+      type: ApplicationCommandType.Message,
+      defaultMemberPermissions: PermissionFlagsBits.ManageMessages,
+    }).catch((err) => console.error(`[WATCHDOG][REPORT] could not register in ${guild.name}: ${err?.message || err}`));
+  }
+
+  async function aiScamVerdict(text) {
+    if (!text || !isClaudeAvailable()) return null;
+    try {
+      const reply = await askClaude(`Reported message:\n---\n${redactSecrets(text).slice(0, 1500)}\n---`, {
+        system: REPORT_PROMPT, max_tokens: 120, temperature: 0,
+      });
+      return cleanPreview(String(reply || ''), 220) || null;
+    } catch (err) {
+      console.error(`[WATCHDOG][REPORT][CLAUDE] ${err?.claudeSummary || err?.message || err}`);
+      return null;
+    }
+  }
+
+  async function handleScamReport(interaction) {
+    if (!interaction.memberPermissions?.has(PermissionFlagsBits.ManageMessages)) {
+      return interaction.reply({ ephemeral: true, content: '❌ Reporting is for moderators (Manage Messages).' });
+    }
+    await interaction.deferReply({ ephemeral: true });
+    const target = interaction.targetMessage;
+    const member = target.member || await target.guild?.members.fetch(target.author.id).catch(() => null);
+    const verdict = analyzeSecurityRisk(target, member, { isFirstObservedMessage: false }, allowedDomains);
+    const ai = await aiScamVerdict(target.content || '');
+    const link = `https://discord.com/channels/${target.guildId}/${target.channelId}/${target.id}`;
+    const preview = cleanPreview(redactSecrets(target.content || ''), 260) || '[no text]';
+    const ageDays = target.author?.createdTimestamp ? Math.floor((Date.now() - target.author.createdTimestamp) / 86_400_000) : null;
+    const joinedDays = member?.joinedTimestamp ? Math.floor((Date.now() - member.joinedTimestamp) / 86_400_000) : null;
+    const lines = [
+      `🚩 **SCAM REPORT** by <@${interaction.user.id}> — message from <@${target.author.id}> in <#${target.channelId}> · ${link}`,
+      `Author: account ${ageDays ?? '?'} day(s) old · joined ${joinedDays ?? '?'} day(s) ago${target.author?.bot ? ' · BOT' : ''}`,
+      `Heuristic score: **${verdict.score}**${verdict.flagged ? ' (would be auto-removed)' : ''} — ${verdict.reasons.join('; ') || 'no pattern matched'}`,
+      ...(ai ? [`AI: ${ai}`] : []),
+      `Preview: ${preview}`,
+      `Links: ${verdict.urls.map((url) => `<${url.href}>`).slice(0, 3).join(', ') || 'none'}`,
+    ];
+    const canTimeout = Boolean(member?.moderatable) && !member.permissions?.has(PermissionFlagsBits.Administrator);
+    const row = new ActionRowBuilder().addComponents(
+      new ButtonBuilder().setCustomId(`wdreport:delete:${target.channelId}:${target.id}`).setLabel('Delete message').setStyle(ButtonStyle.Danger),
+      new ButtonBuilder().setCustomId(`wdreport:timeout:${target.author.id}`).setLabel('Time out 24 h').setStyle(ButtonStyle.Secondary).setDisabled(!canTimeout),
+    );
+    await logAuditEvent('scam_report', [], {
+      reporterId: interaction.user.id, userId: target.author.id, channelId: target.channelId, messageId: target.id,
+      score: verdict.score, reasons: verdict.reasons, ai, preview, links: verdict.urls.map((url) => url.href),
+    });
+    const posted = await auditLogChannel?.send({ content: lines.join('\n').slice(0, 1990), components: [row], allowedMentions: { parse: [] } }).catch((err) => {
+      console.error(`[WATCHDOG][REPORT] audit post failed: ${err?.message || err}`);
+      return null;
+    });
+    return interaction.editReply([
+      posted ? `✅ Reported to <#${posted.channelId}>. Use its buttons to delete or time out.` : '⚠️ Recorded, but the audit channel could not be reached.',
+      `Score ${verdict.score}${ai ? ` · AI: ${ai}` : ''}`,
+    ].join('\n'));
+  }
+
+  async function handleScamReportButton(interaction) {
+    const [, action, a, b] = interaction.customId.split(':');
+    const need = action === 'delete' ? PermissionFlagsBits.ManageMessages : PermissionFlagsBits.ModerateMembers;
+    if (!interaction.memberPermissions?.has(need)) {
+      return interaction.reply({ ephemeral: true, content: `❌ You need ${action === 'delete' ? 'Manage Messages' : 'Timeout Members'} for that.` });
+    }
+    let result;
+    try {
+      if (action === 'delete') {
+        const channel = await client.channels.fetch(a);
+        const msg = await channel.messages.fetch(b).catch(() => null);
+        if (!msg) result = 'ℹ️ Message was already gone.';
+        else { await msg.delete(); result = `🗑️ Message deleted by <@${interaction.user.id}>.`; }
+      } else {
+        const member = await interaction.guild.members.fetch(a);
+        await member.timeout(REPORT_TIMEOUT_MS, `Scam report actioned by ${interaction.user.tag}`);
+        result = `⏳ <@${a}> timed out for 24 h by <@${interaction.user.id}>.`;
+      }
+    } catch (err) {
+      return interaction.reply({ ephemeral: true, content: `❌ Discord refused: ${err?.message || err}` });
+    }
+    // Keep the record; disable the button that was used.
+    const rows = interaction.message.components.map((r) => new ActionRowBuilder().addComponents(
+      r.components.map((c) => ButtonBuilder.from(c).setDisabled(c.disabled || c.customId === interaction.customId)),
+    ));
+    await interaction.update({ content: `${interaction.message.content}\n${result}`.slice(0, 1990), components: rows, allowedMentions: { parse: [] } });
+    await logAuditEvent(`scam_report_${action}`, [], { by: interaction.user.id, target: a, messageId: b || null });
+  }
+
+  client.on('interactionCreate', async (interaction) => {
+    try {
+      if (interaction.isMessageContextMenuCommand?.() && interaction.commandName === REPORT_SCAM_CMD) return await handleScamReport(interaction);
+      if (interaction.isButton?.() && interaction.customId.startsWith('wdreport:')) return await handleScamReportButton(interaction);
+    } catch (err) {
+      console.error(`[WATCHDOG][REPORT] ${err?.message || err}`);
+      const reply = { ephemeral: true, content: '❌ Report failed. Check the watchdog logs for [WATCHDOG][REPORT].' };
+      if (interaction.deferred || interaction.replied) await interaction.editReply(reply).catch(() => {});
+      else await interaction.reply(reply).catch(() => {});
+    }
+  });
+
   client.on('messageCreate', async (message) => {
     if (message.author?.bot) {
       await maybeAuditBotFailureMessage(message);
@@ -1554,6 +1670,7 @@ When debugging logs, focus on likely cause, safest fix, and next command to run.
         '`@Watchdog <question>` — mention the bot to chat directly (approved users only)',
         '`!debug <error/log>` — explains likely cause + safest fix',
         '`!scaminfo` — explains the "buying aged wallets" / seed-phrase scam and how to stay safe',
+        'Right-click a message → Apps → **Report Scam / Phishing** — moderators: scores it, asks the AI, posts to the audit log with Delete / Timeout buttons',
         '`!wd-ping` / `!watchdog-ping` — confirms watchdog can see the Claude config without spending tokens',
         '`!wd-test` / `!watchdog-test` — makes a tiny live Claude API call',
       ].join('\n'));
