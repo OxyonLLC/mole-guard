@@ -1,6 +1,6 @@
 {
   "name": "winlew-mobile-beta",
-  "version": "0.2.1",
+  "version": "1.0.0",
   "private": true,
   "description": "Capacitor native wrapper for the existing WinLEW web platform (winlew.co). No separate business logic \u2014 see docs/mobile-beta.md.",
   "scripts": {
