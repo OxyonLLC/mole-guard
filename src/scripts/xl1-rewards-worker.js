@@ -5,6 +5,7 @@ import { getArcadeConfig } from '../xl1-arcade/config.js';
 import { getPayoutConfig } from '../xl1-arcade/payout-config.js';
 import { createSignerAdapter } from '../xl1-arcade/signer-adapter.js';
 import { processPayout } from '../xl1-arcade/payout-worker.js';
+import { enqueueRewardTrail, evidenceConfig, OUTBOX_COLLECTION } from '../xl1-arcade/evidence-outbox.js';
 
 const once = process.argv.includes('--once');
 let stopped = false;
@@ -24,6 +25,9 @@ async function main() {
   const days = db.collection(process.env.XL1_ARCADE_LEDGER_COLLECTION || 'xl1_arcade_reward_days');
   const jobs = db.collection('xl1_arcade_payouts');
   const controls = db.collection('xl1_arcade_worker');
+  // Reward-trail evidence (off unless configured): written after a payout is final, never before.
+  const evidence = evidenceConfig();
+  const outbox = db.collection(OUTBOX_COLLECTION);
   const leaseId = `distributor:${arcade.distributor}`;
   const owner = crypto.randomUUID();
   await controls.updateOne({ _id: leaseId }, { $setOnInsert: { expiresAt: new Date(0) } }, { upsert: true });
@@ -51,6 +55,8 @@ async function main() {
         } });
         if (!synced.matchedCount) throw new Error('xl1_reward_ledger_missing');
         await jobs.updateOne({ _id: paid._id, revision: paid.revision }, { $set: { ledgerSynced: true } });
+        // Evidence can never hold up or undo a payment: a failure here is only logged.
+        if (paid.status === 'PAID') await enqueueRewardTrail(outbox, paid, evidence).catch(() => console.error('XL1 reward-trail outbox write failed; the payout is unaffected.'));
       }
       const balanceAtto = String(await adapter.balance());
       await controls.updateOne({ _id: 'health' }, { $set: { checkedAt: new Date(), balanceAtto,
