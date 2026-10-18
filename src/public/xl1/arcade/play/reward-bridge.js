@@ -3,6 +3,8 @@
   const allowed = {
     diglew: ['DigLEW', 'diglew'], pacmole: ['Pac-Mole', 'pac'],
     rootglide: ['Root Glide', 'rootglide'], burrowblaster: ['Burrow Blaster', 'blaster'],
+    tunneltap: ['Tunnel Tap', 'tunneltap'], moleice: ['Mole Ice', 'moleice'],
+    molespades: ['Mole Spades', 'molespades'],
     grubdrop: ['Grub Drop', 'grubdrop'],
   };
   const game = new URLSearchParams(location.search).get('game');
@@ -18,6 +20,22 @@
     let rewardSession;
     let pendingStart;
     const claims = new Map();
+    // One reward session covers one round, but most games report the running total of the whole
+    // run at each round end. Send only what this round added, or later rounds would be judged (and
+    // paid) on points already rewarded. A lower total means a new run started. Mole Ice reports
+    // each mine's own score, and Mole Spades each match's.
+    const PER_ROUND = { moleice: 'roundScore', molespades: 'score' };
+    let runTotal = 0;
+    function roundScore(claim) {
+      const field = PER_ROUND[game] ?? 'score';
+      const value = claim.meta?.[field];
+      if (!Number.isSafeInteger(value) || value < 0) return null;
+      if (Object.hasOwn(PER_ROUND, game)) return value;
+      if (value < runTotal) runTotal = 0;
+      const added = value - runTotal;
+      runTotal = value;
+      return added;
+    }
 
     async function startSession() {
       if (game === 'grubdrop') { badge.textContent = 'Rewards: not enabled'; return null; }
@@ -76,7 +94,8 @@
       } catch { return new win.Response(JSON.stringify({ ok: false, error: 'claim_invalid', payout: 0 }), { status: 400 }); }
       const respond = result => new win.Response(JSON.stringify(result), { headers: { 'content-type': 'application/json' } });
       if (game === 'grubdrop' || claim.game !== game) return respond({ ok: false, skipped: true, payout: 0 });
-      if (!Number.isSafeInteger(claim.meta?.score) || claim.meta.score < 0 || !claim.roundKey) {
+      const rawScore = roundScore(claim);
+      if (rawScore == null || !claim.roundKey) {
         return respond({ ok: false, error: 'claim_invalid', payout: 0 });
       }
       const key = String(claim.roundKey);
@@ -84,7 +103,7 @@
         const session = rewardSession;
         if (!session) return respond({ ok: false, error: 'reward_session_unavailable', payout: 0 });
         rewardSession = null;
-        const pending = complete(session, claim.meta.score).then(async result => {
+        const pending = complete(session, rawScore).then(async result => {
           await startSession();
           return result;
         });

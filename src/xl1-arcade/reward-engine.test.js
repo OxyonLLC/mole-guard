@@ -35,3 +35,14 @@ test('ledger configuration rejects unsafe integer amounts', () => {
   assert.throws(() => getArcadeConfig({ XL1_DAILY_REWARD_CAP: '9007199254.740992' }), /out_of_range/);
   assert.throws(() => getArcadeConfig({ XL1_REWARD_PER_POINT: '9007199254.740992' }), /out_of_range/);
 });
+
+test('the three new games have their own limits', async () => {
+  const h = harness();
+  const play = async (game, ms, score) => { const s = await h.service.start({ identityId: `u-${game}-${ms}-${score}`, wallet: '1'.repeat(40), game }); h.advance(ms); return h.service.complete({ identityId: `u-${game}-${ms}-${score}`, sessionId: s._id, nonce: s.nonce, rawScore: score }); };
+  assert.equal((await play('tunneltap', 30000, 3000)).eligiblePoints, 15);
+  await assert.rejects(() => play('tunneltap', 30000, 5000), /score_impossible/);
+  await assert.rejects(() => play('tunneltap', 10000, 100), /completion_too_fast/);
+  assert.equal((await play('moleice', 60000, 1500)).eligiblePoints, 5);
+  assert.equal((await play('molespades', 180000, 500)).eligiblePoints, 20);
+  await assert.rejects(() => play('molespades', 60000, 100), /completion_too_fast/);
+});

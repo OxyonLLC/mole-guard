@@ -1,6 +1,10 @@
 import crypto from 'node:crypto';
 import { getArcadeConfig, unitsToDecimal } from './config.js';
-export const GAME_RULES=Object.freeze({diglew:Object.freeze({label:'DigLEW',divisor:250,minMs:20000,maxScorePerSecond:250}),pacmole:Object.freeze({label:'Pac-Mole',divisor:500,minMs:25000,maxScorePerSecond:180}),rootglide:Object.freeze({label:'Root Glide',divisor:200,minMs:18000,maxScorePerSecond:160}),burrowblaster:Object.freeze({label:'Burrow Blaster',divisor:750,minMs:35000,maxScorePerSecond:300}),grubdrop:Object.freeze({label:'Grub Drop',divisor:300,minMs:20000,maxScorePerSecond:150,disabled:true})});
+// Each claim is one round / mine / match: the arcade bridge sends only the points scored since the
+// previous claim. tunneltap, moleice and molespades (added 2026-10-17) use starting limits read from
+// their code (30 s Tunnel Tap rounds; Mole Ice's 500 x mine bonus; Mole Spades team scores of a few
+// hundred over a multi-minute match); tighten them once real scores have been watched.
+export const GAME_RULES=Object.freeze({diglew:Object.freeze({label:'DigLEW',divisor:250,minMs:20000,maxScorePerSecond:250}),pacmole:Object.freeze({label:'Pac-Mole',divisor:500,minMs:25000,maxScorePerSecond:180}),rootglide:Object.freeze({label:'Root Glide',divisor:200,minMs:18000,maxScorePerSecond:160}),burrowblaster:Object.freeze({label:'Burrow Blaster',divisor:750,minMs:35000,maxScorePerSecond:300}),tunneltap:Object.freeze({label:'Tunnel Tap',divisor:200,minMs:25000,maxScorePerSecond:150}),moleice:Object.freeze({label:'Mole Ice',divisor:300,minMs:30000,maxScorePerSecond:120}),molespades:Object.freeze({label:'Mole Spades',divisor:25,minMs:120000,maxScorePerSecond:10}),grubdrop:Object.freeze({label:'Grub Drop',divisor:300,minMs:20000,maxScorePerSecond:150,disabled:true})});
 export function rewardDay(now=new Date()){return now.toISOString().slice(0,10)}
 export function normalizeWallet(value){const wallet=String(value||'').trim().toLowerCase().replace(/^0x/i,'');return /^[a-f0-9]{40}$/.test(wallet)?wallet:null}
 export function normalizeEligiblePoints(game,rawScore){const rule=GAME_RULES[game];if(!Object.hasOwn(GAME_RULES,game)||rule.disabled)return 0;const score=Number(rawScore);if(!Number.isSafeInteger(score)||score<0)return 0;return Math.max(0,Math.floor(score/rule.divisor))}
