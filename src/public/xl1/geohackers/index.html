@@ -151,7 +151,11 @@
 // honest; a zero meaning "could not load" is not, because it accuses a working
 // bot of having done nothing.
 const GH_DATA = 'https://raw.githubusercontent.com/LewSales/xl1-status-data/main/geohackers.json'
-const EXPLORER = 'https://explore.xyo.network/xl1/sequence/transaction/'
+// Each proof links to the network it was written to. A feed published before
+// items carried a network is all mainnet (GeoHackers' proofs moved there).
+const netOf = (r) => r.network === 'sequence' ? 'sequence' : 'mainnet'
+const proofLink = (r) => 'https://oxyon.io/xl1/tx/?h=' + encodeURIComponent(r.txHash) + '&net=' + netOf(r)
+const explorerLink = (r) => 'https://explore.xyo.network/xl1/' + netOf(r) + '/transaction/' + encodeURIComponent(r.txHash)
 
 const esc = (v) => String(v ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]))
 const num = (v) => typeof v === 'number' ? v.toLocaleString('en-US') : '\u2014'
@@ -196,7 +200,9 @@ function render (d) {
   const recent = (d.recent || []).slice(0, 8).map((r) => {
     const when = r.at ? ago(r.at) : null
     const tx = r.txHash
-      ? ' &middot; <a href="' + EXPLORER + encodeURIComponent(r.txHash) + '" target="_blank" rel="noopener">proof \u2197</a>'
+      ? ' &middot; <a href="' + proofLink(r) + '" target="_blank" rel="noopener">proof \u2197</a>' +
+        ' &middot; <a href="' + explorerLink(r) + '" target="_blank" rel="noopener">explorer \u2197</a>' +
+        (netOf(r) === 'sequence' ? ' &middot; Sequence' : '')
       : ''
     return '<li>' + esc(kindOne(r.kind)) + ' &middot; ' + esc(r.status) +
            (when ? ' &middot; ' + esc(when) : '') + tx + '</li>'
