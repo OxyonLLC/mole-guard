@@ -16,6 +16,18 @@ test('only native XL1 signature records are accepted for the authenticated ident
   assert.equal(verifiedXl1Wallet({ users: { '123': { ...record, xl1: { ...record.xl1, xl1Address: 'typed address' } } } }, '123'), null);
 });
 
+test('Oxyon Wallet sign-in records (xl1-jwt / xl1-boundwitness) are accepted only when ownership was proven', () => {
+  const record = { discordUserId: '123', updatedAt: '2026-10-17T12:00:00Z', verificationMethod: 'xl1-jwt',
+    xl1: { xl1Status: 'found', ownershipVerified: true, checked: true, found: true, xl1Address: address, source: 'xl1-jwt' } };
+  const db = r => ({ users: { '123': r } });
+  assert.equal(verifiedXl1Wallet(db(record), '123'), address);
+  assert.equal(verifiedXl1Wallet(db({ ...record, verificationMethod: 'xl1-boundwitness' }), '123'), address);
+  assert.equal(verifiedXl1Wallet(db({ ...record, xl1: { ...record.xl1, ownershipVerified: false } }), '123'), null);
+  assert.equal(verifiedXl1Wallet(db({ ...record, verificationMethod: undefined }), '123'), null);
+  assert.equal(verifiedXl1Wallet(db({ ...record, verificationMethod: 'discovery' }), '123'), null);
+  assert.equal(verifiedXl1Wallet(db({ ...record, discordUserId: '456' }), '123'), null);
+});
+
 test('sender assignment is parsed as data and never executed', () => {
   const phrase = Array(12).fill('test').join(' ');
   assert.equal(parseSenderCredential(`XL1_Sender="${phrase}"\n# address`), phrase);
