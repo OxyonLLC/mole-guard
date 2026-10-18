@@ -74,3 +74,37 @@ test('live cash-out moves HELD rows to QUEUED with the multiplied amount for the
   const row = h.service.store.rewards.get(r.sessionId);
   assert.equal(row.status, 'QUEUED'); assert.equal(row.payoutUnits, '5000000'); assert.equal(row.multiplier, 5);
 });
+
+test('blocked players cannot start a rewarded game or cash out; an unreadable list stops cash-out only', async () => {
+  let why = null;
+  const h = harness();
+  h.service.gate = async () => why;
+  await earn(h, 20);
+  h.advance(2 * 86400000);
+  why = 'xl1_blocked';
+  await assert.rejects(() => h.service.start({ identityId: 'u1', wallet: '1'.repeat(40), game: 'diglew' }), /xl1_rewards_blocked/);
+  await assert.rejects(() => h.service.cashout('u1'), /xl1_rewards_blocked/);
+  why = 'account_banned';
+  await assert.rejects(() => h.service.cashout('u1'), /xl1_rewards_blocked/);
+  why = 'blocklist_unavailable';
+  await h.service.start({ identityId: 'u1', wallet: '1'.repeat(40), game: 'diglew' });
+  await assert.rejects(() => h.service.cashout('u1'), /blocklist_unavailable/);
+  why = 'needs_identity_sync';
+  await assert.rejects(() => h.service.cashout('u1'), /needs_identity_sync/);
+  why = null;
+  assert.equal((await h.service.cashout('u1')).cashedOutXl1, '1');
+});
+
+test('day recap: earned, cashed out and paid on that UTC day, totals only', async () => {
+  const h = harness();
+  await earn(h, 20);
+  await earn(h, 10);
+  let r = await h.service.dayRecap('2026-09-19');
+  assert.deepEqual([r.simulated, r.players, r.rewards, r.earnedXl1, r.cashouts], [true, 1, 2, '1.5', 0]);
+  h.advance(4 * 86400000);
+  await h.service.cashout('u1');
+  r = await h.service.dayRecap(new Date(h.service.now()).toISOString().slice(0, 10));
+  assert.deepEqual([r.rewards, r.cashouts, r.cashedOutXl1], [0, 1, '3']);
+  assert.ok(!JSON.stringify(r).includes('1111'), 'no wallets in the recap');
+  await assert.rejects(() => h.service.dayRecap('yesterday'), /day_invalid/);
+});

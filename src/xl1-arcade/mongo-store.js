@@ -63,6 +63,15 @@ export class MongoArcadeStore {
     return row;
   }
   async summary(identityId,day,cap){const{days}=await this.collections();const doc=await days.findOne({_id:`${identityId}:${day}`});const used=BigInt(doc?.totalUnits||0);return{rewardDay:day,eligiblePoints:(doc?.rewards||[]).reduce((n,r)=>n+Number(r.eligiblePoints||0),0),earnedXl1:unitsToDecimal(used),remainingXl1:unitsToDecimal(BigInt(cap)-used>0n?BigInt(cap)-used:0n),recent:(doc?.rewards||[]).slice(-10).reverse().map(r=>({...r,actualXl1:unitsToDecimal(BigInt(r.actualUnits||0))}))};}
+  // Every reward row that could count toward one day's recap (earned, cashed out or paid that day).
+  async rewardsForRecap(day) {
+    const { days } = await this.collections();
+    const start = new Date(`${day}T00:00:00Z`), end = new Date(start.getTime() + 86400000);
+    const docs = await days.aggregate([{ $unwind: '$rewards' }, { $match: { $or: [
+      { 'rewards.rewardDay': day }, { 'rewards.cashedAt': { $gte: start, $lt: end } }, { 'rewards.paidAt': { $gte: start, $lt: end } },
+    ] } }]).toArray();
+    return docs.map(d => d.rewards);
+  }
   // Held rewards (not yet cashed out), oldest first. Dry-run holds SIMULATED rows, live holds HELD.
   async listHeld(identityId, mode) {
     const { days } = await this.collections();
