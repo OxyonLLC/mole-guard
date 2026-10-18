@@ -46,3 +46,31 @@ test('the three new games have their own limits', async () => {
   assert.equal((await play('molespades', 180000, 500)).eligiblePoints, 20);
   await assert.rejects(() => play('molespades', 60000, 100), /completion_too_fast/);
 });
+
+test('cash-out: nothing before 24 h, then each reward at its hold tier, never twice', async () => {
+  const h = harness();
+  await earn(h, 20); // 1 XL1
+  await assert.rejects(() => h.service.cashout('u1'), /nothing_to_cash_out/);
+  let b = await h.service.balance('u1');
+  assert.equal(b.heldXl1, '1'); assert.equal(b.cashableNowXl1, '0'); assert.equal(b.rewards[0].next.multiplier, 1);
+  h.advance(4 * 86400000); // 4 days: x2
+  b = await h.service.balance('u1');
+  assert.equal(b.cashableBaseXl1, '1'); assert.equal(b.cashableNowXl1, '2');
+  const [a, c] = await Promise.all([h.service.cashout('u1'), h.service.cashout('u1').catch(e => e)]);
+  assert.equal(a.cashedOutXl1, '2'); assert.equal(a.status, 'SIMULATED');
+  assert.match(String(c.message || c.cashedOutXl1), /nothing_to_cash_out|^0$/);
+  await assert.rejects(() => h.service.cashout('u1'), /nothing_to_cash_out/);
+  assert.equal((await h.service.balance('u1')).heldXl1, '0');
+});
+
+test('live cash-out moves HELD rows to QUEUED with the multiplied amount for the worker', async () => {
+  const h = harness();
+  h.service.config = { ...h.service.config, mode: 'live' };
+  const r = await earn(h, 20);
+  assert.equal(r.status, 'HELD');
+  h.advance(8 * 86400000); // x5
+  const out = await h.service.cashout('u1');
+  assert.equal(out.status, 'QUEUED'); assert.equal(out.cashedOutXl1, '5');
+  const row = h.service.store.rewards.get(r.sessionId);
+  assert.equal(row.status, 'QUEUED'); assert.equal(row.payoutUnits, '5000000'); assert.equal(row.multiplier, 5);
+});

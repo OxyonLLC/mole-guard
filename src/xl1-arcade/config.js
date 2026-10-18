@@ -1,4 +1,5 @@
 import { getPayoutConfig } from './payout-config.js';
+import { parseHoldTiers } from './hold.js';
 const UNITS_PER_XL1 = 1_000_000n;
 const MAX_UNITS = BigInt(Number.MAX_SAFE_INTEGER);
 
@@ -40,7 +41,7 @@ export function getArcadeConfig(env = process.env) {
   if (lowBalanceWarning) decimalToUnits(lowBalanceWarning, 'DISTRIBUTOR_LOW_BALANCE_WARNING');
   if (payoutPausedThreshold) decimalToUnits(payoutPausedThreshold, 'DISTRIBUTOR_PAYOUT_PAUSED_THRESHOLD');
   return Object.freeze({ enabled: bool(env.XL1_GAME_REWARDS_ENABLED, true), mode,
-    rewardPerPoint, dailyCap, distributor, network: payout?.network || null, chainId: payout?.chainId || null, rewardDayTimezone: 'UTC', signerAdapter,
+    rewardPerPoint, dailyCap, distributor, holdTiers: parseHoldTiers(env.XL1_HOLD_TIERS), network: payout?.network || null, chainId: payout?.chainId || null, rewardDayTimezone: 'UTC', signerAdapter,
     lowBalanceWarning, payoutPausedThreshold });
 }
 
