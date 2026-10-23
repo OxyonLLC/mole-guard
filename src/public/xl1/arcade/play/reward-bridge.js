@@ -35,7 +35,12 @@
     }, true);
     const originalFetch = win.fetch.bind(win);
     let rewardSession;
+    let rewardSessionAt = 0;
     let pendingStart;
+    // The server expires a session 10 minutes after the round cap. A player who waits on a menu
+    // longer would lose their next round, so a waiting session is renewed every 10 minutes (the
+    // renewal supersedes it; a round already under way is then paid from the renewal).
+    if (typeof setInterval === 'function') setInterval(() => { if (rewardSession && Date.now() - rewardSessionAt > 600000) void startSession(); }, 60000);
     const claims = new Map();
     // One reward session covers one round, but most games report the running total of the whole
     // run at each round end. Send only what this round added, or later rounds would be judged (and
@@ -68,6 +73,7 @@
           const data = await response.json();
           if (!response.ok) throw new Error(data.error || 'unavailable');
           rewardSession = data;
+          rewardSessionAt = Date.now();
           return data;
         } catch (error) {
           badge.textContent = ['authentication_required', 'verified_xl1_wallet_required'].includes(error.message)
