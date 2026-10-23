@@ -1,5 +1,6 @@
 import { getMongoDb, isMongoEnabled } from '../lib/mongo.js';
 import { unitsToDecimal } from './config.js';
+import { earnedTotals } from './ledger-totals.js';
 
 export class MongoArcadeStore {
   constructor() { this.ready = null; }
@@ -129,6 +130,7 @@ export class MongoArcadeStore {
       simulatedTodayXl1: unitsToDecimal(sum(simulated.filter(r => r.rewardDay === day))),
       simulatedLifetimeXl1: unitsToDecimal(sum(simulated)),
       rewardCount: rewards.length, uniqueRewardedWallets: walletTotals.length, byGame,
+      ...earnedTotals(all, mode, day),
       averagePerRewardedWalletXl1: unitsToDecimal(walletTotals.length ? sum(rewards) / BigInt(walletTotals.length) : 0n),
       medianPerRewardedWalletXl1: unitsToDecimal(walletTotals.length ? walletTotals[Math.floor((walletTotals.length - 1) / 2)] : 0n),
       percentRewardDaysAtCap: docs.length ? Math.round(capHits / docs.length * 1000) / 10 : 0,

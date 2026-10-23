@@ -3,66 +3,107 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>XL1 Arcade · Oxyon XL1</title>
-<meta name="description" content="Play WinLEW arcade games connected to a server-authoritative XL1 reward ledger, with public, aggregate reward activity.">
-<meta name="theme-color" content="#0a0a0c">
+<title>XL1 Arcade · WinLEW</title>
+<meta name="description" content="Play WinLEW's browser games and earn real XL1 for every minute of a finished round, the same in every game. Verified wallet, public reward ledger.">
+<link rel="canonical" href="https://winlew.co/xl1/arcade/">
+<meta name="theme-color" content="#0c0907">
 <meta property="og:type" content="website">
-<meta property="og:site_name" content="Oxyon · XL1">
-<meta property="og:title" content="XL1 Arcade · Oxyon XL1">
-<meta property="og:description" content="Play WinLEW arcade games connected to a server-authoritative XL1 reward ledger, with public, aggregate reward activity.">
-<meta name="twitter:card" content="summary">
-<link rel="icon" type="image/png" href="/xl1/shared/assets/logo-mark.png">
+<meta property="og:site_name" content="WinLEW">
+<meta property="og:title" content="XL1 Arcade · WinLEW">
+<meta property="og:description" content="Play WinLEW's browser games and earn real XL1 for every minute you play. Verified wallet, public reward ledger.">
+<meta property="og:url" content="https://winlew.co/xl1/arcade/">
+<meta property="og:image" content="https://winlew.co/mole-hub/assets/diglew-card-600.webp">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" type="image/png" href="/images/avatars/mole-guard-128.png">
 <link rel="stylesheet" href="/xl1/shared/oxyon.css?v=ox1004b">
 <link rel="stylesheet" href="/xl1/shared/xl1.css?v=ox1004b">
+<link rel="stylesheet" href="/xl1/shared/winlew-theme.css?v=wl1023">
 </head>
 <body class="xl1-shell">
 <a class="skip" href="#main">Skip to content</a>
 <header class="nav">
-<a class="brand" href="/xl1/" aria-label="Oxyon XL1 overview">
-      <img class="brand-mark" src="/xl1/shared/assets/logo-mark.png" srcset="/xl1/shared/assets/logo-mark.png 1x, /xl1/shared/assets/logo-mark@2x.png 2x" alt="" aria-hidden="true" width="28" height="28">
-      OXYON<span class="brand-sub">XL1</span>
+<a class="brand" href="/" aria-label="WinLEW home">
+      <img class="brand-mark" src="/images/avatars/mole-guard-128.png" alt="" aria-hidden="true" width="28" height="28">
+      <span class="brand-word">WinLEW</span><span class="brand-sub">XL1</span>
     </a>
-    <nav aria-label="XL1"><a href="/xl1/">Overview</a><a href="https://oxyon.io/xl1/" rel="noopener">Producers<span class="ext" aria-hidden="true">↗</span></a><a href="/xl1/geohackers/">GeoHackers</a><a href="/xl1/arcade/" aria-current="page">Arcade</a><a href="/xl1/crypto-spades/">CryptoSpades</a><a href="/xl1/verify/">Verify</a></nav>
+    <nav aria-label="XL1"><a href="/xl1/">XL1 hub</a><a href="/xl1/arcade/" aria-current="page">Arcade</a><a href="/xl1/crypto-spades/">CryptoSpades</a><a href="/xl1/geohackers/">GeoHackers</a><a href="/xl1/verify/">Verify</a><a href="https://oxyon.io/xl1/" rel="noopener">Network<span class="ext" aria-hidden="true">↗</span></a></nav>
 </header>
 
 <main id="main">
     <section class="product-hero">
       <p class="crumb"><a href="/xl1/">XL1</a> · Arcade</p>
-      <h1>Play. Earn. Verify.</h1>
-      <p class="role">Arcade games wired to a server-authoritative XL1 reward ledger.</p>
-      <div class="hero-status"><span class="chip chip-experimental" id="mode-chip">Dry run</span><span class="card-kind" id="mode-tag">simulation</span></div>
-      <p class="lede">
-        Gameplay is live. The reward status below says whether XL1 rewards are simulated
-        or queued for payment, and the ledger is public.
-      </p>
-      <div class="cta-row">
-        <a class="btn primary" href="#wallet">Sign in &amp; verify</a>
-        <a class="btn ghost" href="#games">Choose a game</a>
-      </div>
-      <div class="figures" aria-labelledby="reward-heading">
-        <div><span class="k" id="reward-heading">XL1 per minute played</span><span class="v" id="rate">—</span><p>Up to <span id="round-cap" class="round-cap-minutes">5</span> minutes per round.</p></div>
+      <h1>Play games. Earn real XL1.</h1>
+      <p class="role">Eight WinLEW browser games; seven pay XL1 for every minute of a finished round, the same in each, so play what you enjoy.</p>
+      <div class="hero-status"><span class="chip chip-in" id="mode-chip">Checking…</span><span class="card-kind" id="mode-tag">reward status</span></div>
+      <div class="figures" role="group" aria-labelledby="reward-heading">
+        <div><span class="k" id="reward-heading">XL1 per minute played</span><span class="v" id="rate">—</span><p>Up to <span id="round-cap" class="round-cap-minutes">—</span> minutes count per round.</p></div>
+        <div><span class="k">Most per round</span><span class="v"><span id="round-max">—</span> XL1</span><p>A full-length round.</p></div>
         <div><span class="k">Daily maximum, all games</span><span class="v"><span id="cap">—</span> XL1</span><p>Resets at 00:00 UTC.</p></div>
-        <div id="mode-callout"><strong>Simulation active</strong><span>No transaction will be signed or submitted.</span></div>
+      </div>
+      <p class="doc-note" id="mode-callout" role="status" aria-live="polite">Reading the reward status…</p>
+      <div class="account-strip" id="wallet" aria-label="Your account">
+        <p class="doc-note" id="wallet-status" role="status" aria-live="polite">Checking your account…</p>
+        <div class="cta-row">
+          <button type="button" class="btn primary" id="verify-wallet" hidden style="display:none">Verify XL1 wallet</button>
+          <a class="btn primary" id="wallet-signin" href="/" hidden style="display:none">Sign in with Discord</a>
+          <a class="btn ghost" href="#games">Choose a game</a>
+        </div>
       </div>
     </section>
 
-    <section id="wallet" class="section reveal" aria-labelledby="a-wallet">
-      <p class="eyebrow">Your account</p>
-      <h2 id="a-wallet">Sign in and verify your XL1 wallet.</h2>
-      <p class="lede">Rewards are paid only to an XL1 wallet you have proven is yours. Verifying is a sign-in with your wallet: nothing is sent and it costs nothing.</p>
-      <p class="doc-note" id="wallet-status" role="status" aria-live="polite">Checking your account…</p>
-      <div class="cta-row">
-        <button type="button" class="btn primary" id="verify-wallet" hidden style="display:none">Verify XL1 wallet</button>
-        <a class="btn primary" id="wallet-signin" href="/" hidden style="display:none">Sign in with Discord</a>
-        <a class="btn ghost" href="/xl1/verify/">How wallet verification works</a>
+    <section id="games" class="section reveal" aria-labelledby="a-games">
+      <p class="eyebrow">The arcade</p>
+      <h2 id="a-games">Choose a game.</h2>
+      <p class="lede">Every game pays the same for the same time played. Scores only have to be real: each game has its own server-side timing and score checks.</p>
+      <div class="game-cards">
+        <a class="card game-card" href="/xl1/arcade/play/?game=diglew"><img src="/mole-hub/assets/diglew-card-600.webp" alt="" width="600" height="338" loading="lazy"><div class="in-card"><header><span class="card-kind">Tunnel runner</span><span class="chip chip-earn">Earns XL1</span></header><h3>DigLEW</h3><p>An endless tunnel runner.</p><span class="card-action">Play →</span></div></a>
+        <a class="card game-card" href="/xl1/arcade/play/?game=pacmole"><img src="/mole-hub/assets/pacmole-card-600.webp" alt="" width="600" height="338" loading="lazy"><div class="in-card"><header><span class="card-kind">Maze</span><span class="chip chip-earn">Earns XL1</span></header><h3>Pac-Mole</h3><p>An arcade maze, mole-style.</p><span class="card-action">Play →</span></div></a>
+        <a class="card game-card" href="/xl1/arcade/play/?game=rootglide"><img src="/mole-hub/assets/rootglide-card-600.webp" alt="" width="600" height="338" loading="lazy"><div class="in-card"><header><span class="card-kind">Touch runner</span><span class="chip chip-earn">Earns XL1</span></header><h3>Root Glide</h3><p>A tunnel runner built for touch.</p><span class="card-action">Play →</span></div></a>
+        <a class="card game-card" href="/xl1/arcade/play/?game=burrowblaster"><img src="/mole-hub/assets/burrowblaster-card-600.webp" alt="" width="600" height="338" loading="lazy"><div class="in-card"><header><span class="card-kind">Shooter</span><span class="chip chip-earn">Earns XL1</span></header><h3>Burrow Blaster</h3><p>An arcade shooter.</p><span class="card-action">Play →</span></div></a>
+        <a class="card game-card" href="/xl1/arcade/play/?game=tunneltap"><img src="/mole-hub/assets/tunneltap-card-600.webp" alt="" width="600" height="338" loading="lazy"><div class="in-card"><header><span class="card-kind">Dodger</span><span class="chip chip-earn">Earns XL1</span></header><h3>Tunnel Tap</h3><p>Tap through the tunnel, dodge the falls.</p><span class="card-action">Play →</span></div></a>
+        <a class="card game-card" href="/xl1/arcade/play/?game=moleice"><img src="/mole-hub/assets/moleice-card-600.webp" alt="" width="600" height="338" loading="lazy"><div class="in-card"><header><span class="card-kind">Puzzle</span><span class="chip chip-earn">Earns XL1</span></header><h3>Mole Ice</h3><p>Push ice blocks, crush the Glitch Bugs.</p><span class="card-action">Play →</span></div></a>
+        <a class="card game-card" href="/xl1/arcade/play/?game=molespades"><img src="/mole-hub/assets/molespades-card-600.webp" alt="" width="600" height="338" loading="lazy"><div class="in-card"><header><span class="card-kind">Cards</span><span class="chip chip-earn">Earns XL1</span></header><h3>Mole Spades</h3><p>Spades at the burrow table.</p><span class="card-action">Play →</span></div></a>
+        <a class="card game-card" href="/xl1/arcade/play/?game=grubdrop"><img src="/mole-hub/assets/grubdrop-card-600.webp" alt="" width="600" height="338" loading="lazy"><div class="in-card"><header><span class="card-kind">Drop</span><span class="chip chip-play">Play only</span></header><h3>Grub Drop</h3><p>Playable now. XL1 rewards are off, pending validator approval.</p><span class="card-action">Play →</span></div></a>
       </div>
-      <p class="disclaimer">XL1 rewards are real tokens on the XL1 network, with no promised monetary value.</p>
+    </section>
+
+    <section id="rewards" class="section reveal" aria-labelledby="a-rewards">
+      <p class="eyebrow">How rewards work</p>
+      <h2 id="a-rewards">The rules, in plain words.</h2>
+      <ol class="steps" aria-label="How it works">
+        <li><strong>Sign in and verify</strong>Sign in with Discord, then prove your XL1 wallet is yours. A signature only: nothing is sent.</li>
+        <li><strong>Play</strong>Each minute of a finished round earns XL1, up to the round and daily limits.</li>
+        <li><strong>Hold</strong>Rewards wait 24 h before you can cash out. Holding longer multiplies them.</li>
+        <li><strong>Cash out</strong>Paid on-chain from the arcade's distributor wallet. Every payment can be checked.</li>
+      </ol>
+      <ul class="rules">
+        <li><strong>Paid for time, not score.</strong> <span id="rule-rate">Each minute of a finished round earns XL1</span>, in every game except Grub Drop.</li>
+        <li><strong>Limits.</strong> At most <span class="round-cap-minutes">—</span> minutes count per round, and <span class="cap-copy">—</span> XL1 a day across all games.</li>
+        <li><strong>Real play only.</strong> Time is paid only as far as the round's score backs it (each game has its own minimum score per second), a round with no score earns nothing, and you can play one round at a time.</li>
+        <li><strong>A verified wallet.</strong> Rewards go only to an XL1 wallet you have proven is yours, linked to your Discord account.</li>
+        <li><strong>Hold to multiply.</strong> Rewards can be cashed out 24 h after you earn them, multiplied by how long they were held: <span id="hold-tiers">—</span>.</li>
+        <li class="no"><strong>No promised value.</strong> XL1 rewards are real tokens on the XL1 network, with no promised monetary value.</li>
+      </ul>
+      <details class="more">
+        <summary>How a round is checked</summary>
+        <div class="more-body">
+          <p>The arcade's server starts a session when a round begins and times it itself. When the round ends, the game reports its score, and the server pays for the time it measured, up to the round limit, and only as far as the score backs it up (each game has its own minimum score per second).</p>
+          <p>Rewards are written to a server-side ledger and held. When you cash out, a separate payout worker sends the payment from the distributor wallet and records its transaction.</p>
+        </div>
+      </details>
+      <details class="more">
+        <summary>Live, held and paid: what each word means</summary>
+        <div class="more-body">
+          <p><strong>Earned / held:</strong> recorded in the ledger and waiting for you to cash out. Not on-chain yet.</p>
+          <p><strong>Paid:</strong> sent on-chain from the distributor wallet, with a transaction anyone can check in the XL1 explorer.</p>
+          <p><strong>Dry run:</strong> if the status above ever says dry run, rewards are simulated and nothing is sent.</p>
+        </div>
+      </details>
     </section>
 
     <section id="held" class="section reveal" aria-labelledby="a-held">
       <p class="eyebrow">Your rewards</p>
       <h2 id="a-held">Hold longer, cash out more.</h2>
-      <p class="lede">Rewards are held until you cash out. Each reward is multiplied by how long it was held: <span id="hold-tiers">24 h ×1 · 72 h ×2 · 7 days ×5 · 30 days ×5</span>. Rewards younger than 24 h stay held.</p>
       <div class="figures" id="held-stats">
         <div><strong>—</strong><span>Held</span></div>
         <div><strong>—</strong><span>Cash out now</span></div>
@@ -73,54 +114,50 @@
       <div class="proof-list" id="held-rewards"></div>
     </section>
 
-    <section id="games" class="section reveal" aria-labelledby="a-games">
-      <p class="eyebrow">The arcade</p>
-      <h2 id="a-games">Choose your run.</h2>
-      <p class="lede">Every game pays the same: XL1 for each minute of a finished round, up to <span class="round-cap-minutes">5</span> minutes a round. Play what you enjoy. Scores only have to be real; each game has its own server-side timing and score checks.</p>
-      <div class="game-cards">
-        <a class="card game-card" href="/xl1/arcade/play/?game=diglew"><img src="/mole-hub/assets/diglew-card-600.webp" alt="" width="600" height="338" loading="lazy"><div class="in-card"><header><span class="card-kind">Tunnel runner</span><span class="chip chip-live">Live</span></header><h3>DigLEW</h3><p>Endless tunnel runner</p><span class="card-action">Play →</span></div></a>
-        <a class="card game-card" href="/xl1/arcade/play/?game=pacmole"><img src="/mole-hub/assets/pacmole-card-600.webp" alt="" width="600" height="338" loading="lazy"><div class="in-card"><header><span class="card-kind">Maze</span><span class="chip chip-live">Live</span></header><h3>Pac-Mole</h3><p>Arcade maze</p><span class="card-action">Play →</span></div></a>
-        <a class="card game-card" href="/xl1/arcade/play/?game=rootglide"><img src="/mole-hub/assets/rootglide-card-600.webp" alt="" width="600" height="338" loading="lazy"><div class="in-card"><header><span class="card-kind">Touch runner</span><span class="chip chip-live">Live</span></header><h3>Root Glide</h3><p>Touch-first tunnel runner</p><span class="card-action">Play →</span></div></a>
-        <a class="card game-card" href="/xl1/arcade/play/?game=burrowblaster"><img src="/mole-hub/assets/burrowblaster-card-600.webp" alt="" width="600" height="338" loading="lazy"><div class="in-card"><header><span class="card-kind">Shooter</span><span class="chip chip-live">Live</span></header><h3>Burrow Blaster</h3><p>Arcade shooter</p><span class="card-action">Play →</span></div></a>
-        <a class="card game-card" href="/xl1/arcade/play/?game=tunneltap"><img src="/mole-hub/assets/tunneltap-card-600.webp" alt="" width="600" height="338" loading="lazy"><div class="in-card"><header><span class="card-kind">Dodger</span><span class="chip chip-live">Live</span></header><h3>Tunnel Tap</h3><p>Tap through the tunnel, dodge the falls</p><span class="card-action">Play →</span></div></a>
-        <a class="card game-card" href="/xl1/arcade/play/?game=moleice"><img src="/mole-hub/assets/moleice-card-600.webp" alt="" width="600" height="338" loading="lazy"><div class="in-card"><header><span class="card-kind">Puzzle</span><span class="chip chip-live">Live</span></header><h3>Mole Ice</h3><p>Push ice blocks, crush the Glitch Bugs</p><span class="card-action">Play →</span></div></a>
-        <a class="card game-card" href="/xl1/arcade/play/?game=molespades"><img src="/mole-hub/assets/molespades-card-600.webp" alt="" width="600" height="338" loading="lazy"><div class="in-card"><header><span class="card-kind">Cards</span><span class="chip chip-live">Live</span></header><h3>Mole Spades</h3><p>Spades at the burrow table</p><span class="card-action">Play →</span></div></a>
-        <a class="card game-card" href="/xl1/arcade/play/?game=grubdrop"><img src="/mole-hub/assets/grubdrop-card-600.webp" alt="" width="600" height="338" loading="lazy"><div class="in-card"><header><span class="card-kind">Drop</span><span class="chip chip-live">Live</span></header><h3>Grub Drop</h3><p>Playable now · XL1 rewards disabled pending validator approval.</p><span class="card-action">Play →</span></div></a>
+    <section id="activity" class="section reveal" aria-labelledby="a-activity">
+      <p class="eyebrow">Public ledger</p>
+      <h2 id="a-activity">Reward activity, for everyone to see.</h2>
+      <p class="lede">Totals only. No account IDs, wallets, IP addresses or session details are published.</p>
+      <div class="figures" id="public-stats">
+        <div><strong>—</strong><span>Earned today</span></div>
+        <div><strong>—</strong><span>Earned, all time</span></div>
+        <div><strong>—</strong><span>Paid on-chain, with hold bonuses</span></div>
+        <div><strong>—</strong><span>Players rewarded</span></div>
       </div>
+      <div class="proof-list" id="recent-rewards">
+        <div class="proof-item"><div class="body">Reading recent rewards…</div></div>
+      </div>
+      <details class="more">
+        <summary>Where the XL1 comes from</summary>
+        <div class="more-body">
+          <p>Payments come from the arcade's distributor wallet <code id="distributor">—</code>, funded by hand by the WinLEW treasury. The arcade holds no treasury key and cannot withdraw from it. <a href="https://explore.xyo.network/xl1/mainnet" id="explorer-link" rel="noopener">Open the XL1 explorer ↗</a></p>
+        </div>
+      </details>
     </section>
 
-    <section id="activity" class="section reveal" aria-labelledby="a-activity">
-      <p class="eyebrow">Public transparency</p>
-      <h2 id="a-activity">Reward system activity.</h2>
-      <p class="lede">Aggregate data only. No account IDs, IP addresses, security signals or session details are published.</p>
-      <div class="figures" id="public-stats">
-        <div><strong>—</strong><span>Simulated today</span></div>
-        <div><strong>—</strong><span>Simulated lifetime</span></div>
-        <div><strong>—</strong><span>Rewards</span></div>
-        <div><strong>—</strong><span>Wallets</span></div>
-      </div>
-      <p class="doc-note"><strong>Distributor:</strong> <code id="distributor">e5f3…9002</code><br>This account is funded manually by the treasury. The arcade holds no treasury key and cannot withdraw from it.</p>
-      <div class="proof-list" id="recent-rewards">
-        <div class="proof-item"><div class="body">No simulated activity loaded yet.</div></div>
+    <section class="section reveal" aria-labelledby="a-next">
+      <p class="eyebrow">Keep going</p>
+      <h2 id="a-next">More to do on XL1.</h2>
+      <div class="tiles">
+        <a class="tile" href="/xl1/geohackers/"><div class="tile-top"><h3>GeoHackers</h3><span class="chip chip-alpha">Alpha</span></div><p>The Discord bot behind wallet verification, the XL1 faucet and co-signed observations.</p><span class="card-action">Explore →</span></a>
+        <a class="tile" href="/xl1/verify/"><div class="tile-top"><h3>Verify a wallet</h3><span class="chip chip-live">Live</span></div><p>How wallet verification works, and why it never moves funds.</p><span class="card-action">Learn →</span></a>
+        <a class="tile" href="https://oxyon.io/xl1/" rel="noopener"><div class="tile-top"><h3>The XL1 network</h3><span class="card-kind">by Oxyon</span></div><p>Watch the chain live, and see the producers behind it, on Oxyon's Chain Viewer.</p><span class="card-action">Open ↗</span></a>
       </div>
     </section>
 </main>
 
 <footer>
 <div class="plate">
-      <img class="plate-mark" src="/xl1/shared/assets/logo-mark.png" alt="" aria-hidden="true" width="26" height="26">
-      <p class="plate-name">OXYON</p>
-      <p class="plate-role">XL1 CONTROL CENTER&nbsp;&nbsp;·&nbsp;&nbsp;HOSTED ON WINLEW</p>
+      <img class="plate-mark" src="/images/avatars/mole-guard-128.png" alt="" aria-hidden="true" width="26" height="26">
+      <p class="plate-name">WinLEW</p>
+      <p class="plate-role">XL1 · ARCADE&nbsp;&nbsp;·&nbsp;&nbsp;LET'S EVERYONE WIN</p>
       <hr>
-      <p class="plate-line">TRUTH IS ENGINEERED.</p>
-      <p class="plate-line">EVERY DECISION DESERVES EVIDENCE.</p>
-      <p class="plate-pillars">OBSERVE&nbsp;&nbsp;•&nbsp;&nbsp;LOCATE&nbsp;&nbsp;•&nbsp;&nbsp;VERIFY&nbsp;&nbsp;•&nbsp;&nbsp;CONNECT</p>
-      <nav class="plate-groups" aria-label="All XL1 pages"><div><p class="plate-h">Infrastructure</p><a href="https://oxyon.io/xl1/" rel="noopener">Producers<span class="ext" aria-hidden="true">↗</span></a><a href="https://oxyon.io/xl1/windows/" rel="noopener">Windows producer<span class="ext" aria-hidden="true">↗</span></a><a href="https://oxyon.io/xl1/rbpi3/" rel="noopener">Pi producer<span class="ext" aria-hidden="true">↗</span></a><a href="https://oxyon.io/xl1/compare/" rel="noopener">Compare<span class="ext" aria-hidden="true">↗</span></a><a href="https://oxyon.io/xl1/race/" rel="noopener">Block race<span class="ext" aria-hidden="true">↗</span></a></div><div><p class="plate-h">Build</p><a href="/xl1/geohackers/">GeoHackers</a><a href="/xl1/arcade/" aria-current="page">Arcade</a><a href="/xl1/crypto-spades/">CryptoSpades</a><a href="/xl1/verify/">Verify</a><a href="/mole-hub/">Mole Spades</a></div><div><p class="plate-h">Tools</p><a href="/xl1/geohackers/#faucet">XL1 faucet</a><a href="https://explore.xyo.network/xl1/sequence" rel="noopener">XL1 Explorer<span class="ext" aria-hidden="true">↗</span></a><a href="https://github.com/LewSales/xl1-status-data" rel="noopener">Data feeds<span class="ext" aria-hidden="true">↗</span></a><a href="/xl1/#proofs">Proofs</a></div><div><p class="plate-h">Learn</p><a href="/xl1/#about">What is XL1?</a><a href="/xl1/#run">Run a producer</a><a href="https://discord.gg/dJ7rPhy333" rel="noopener">Community<span class="ext" aria-hidden="true">↗</span></a><a href="https://oxyon.io/" rel="noopener">oxyon.io<span class="ext" aria-hidden="true">↗</span></a></div></nav>
+      <nav class="plate-groups" aria-label="All XL1 pages"><div><p class="plate-h">Play</p><a href="/xl1/arcade/" aria-current="page">Arcade</a><a href="/mole-hub/">Mole Hub</a><a href="/xl1/crypto-spades/">CryptoSpades</a></div><div><p class="plate-h">Take part</p><a href="/xl1/geohackers/">GeoHackers</a><a href="/xl1/geohackers/#faucet">XL1 faucet</a><a href="/xl1/verify/">Verify</a><a href="https://discord.gg/dJ7rPhy333" rel="noopener">Discord<span class="ext" aria-hidden="true">↗</span></a></div><div><p class="plate-h">Check it</p><a href="/xl1/arcade/#activity">Arcade ledger</a><a href="https://explore.xyo.network/xl1/mainnet" rel="noopener">XL1 explorer<span class="ext" aria-hidden="true">↗</span></a><a href="https://oxyon.io/xl1/" rel="noopener">Network<span class="ext" aria-hidden="true">↗</span></a><a href="https://oxyon.io/status/" rel="noopener">What's live<span class="ext" aria-hidden="true">↗</span></a></div><div><p class="plate-h">WinLEW</p><a href="/">winlew.co</a><a href="/xl1/#learn">Who does what</a></div></nav>
       <p class="plate-net" id="xl1-net" data-state="unknown" role="status" aria-live="polite"><span class="net-dot" aria-hidden="true"></span><span id="xl1-net-label">XL1 network</span></p>
-      <p class="plate-copy">Independent community work, not affiliated with XYO Network. © <span id="year">2026</span> Oxyon</p>
+      <p class="plate-copy">WinLEW is independent community work, not affiliated with, sponsored by or endorsed by XYO Network. XL1 is XYO Network's blockchain. © <span id="year">2026</span> WinLEW</p>
     </div>
 </footer>
-<script src="/xl1/shared/shell.js?v=ox1004b" defer></script>
-<script src="/xl1/arcade/arcade.js?v=ox1023c" defer></script>
+<script src="/xl1/shared/shell.js?v=wl1023" defer></script>
+<script src="/xl1/arcade/arcade.js?v=wl1023" defer></script>
 </body>
 </html>

@@ -18,11 +18,13 @@ for (const group of S.NAV) for (const item of group.items) {
 
 // Current-page matching: each page highlights exactly its own entry.
 const expect = {
-  '/xl1/': 'Overview', '/xl1': 'Overview', '/xl1/index.html': null,
+  '/xl1/': 'XL1 hub', '/xl1': 'XL1 hub', '/xl1/index.html': null, '/': 'winlew.co',
   // The producer pages moved to oxyon.io/xl1 (external links now), so no local page highlights them.
   '/xl1/geohackers/': 'GeoHackers', '/xl1/crypto-spades/': 'CryptoSpades', '/xl1/arcade/': 'Arcade', '/xl1/arcade/play/': 'Arcade',
-  '/xl1/verify/': 'Verify', '/mole-hub/': 'Mole Spades',
+  '/xl1/verify/': 'Verify', '/mole-hub/': 'Mole Hub',
 }
+// The site root and the hub match only themselves, never every page under them.
+assert.equal(S.currentItem('/xl1/windows/'), null)
 for (const [p, label] of Object.entries(expect)) {
   const hit = S.currentItem(p)
   if (label === null) continue
@@ -33,8 +35,11 @@ for (const [p, label] of Object.entries(expect)) {
 const nav = S.navHtml('/xl1/geohackers/')
 assert.equal((nav.match(/aria-current="page"/g) || []).length, 1)
 assert.match(nav, /aria-current="page">GeoHackers<\/a>/)
-assert.match(nav, /OXYON<span class="brand-sub">XL1<\/span>/)
-assert.match(nav, /href="https:\/\/oxyon\.io\/xl1\/" rel="noopener">Producers/)
+// WinLEW's participation pages: the WinLEW brand, and Oxyon's network one door away.
+assert.match(nav, /<span class="brand-word">WinLEW<\/span><span class="brand-sub">XL1<\/span>/)
+assert.match(nav, /href="https:\/\/oxyon\.io\/xl1\/" rel="noopener">Network/)
+assert.ok(!/OXYON|CONTROL CENTER|Control Center/.test(nav + S.plateHtml('/xl1/')), 'no Oxyon wordmark or Control Center on WinLEW pages')
+assert.match(S.plateHtml('/xl1/'), /not affiliated with, sponsored by or endorsed by XYO Network/)
 const plate = S.plateHtml('/xl1/geohackers/')
 for (const g of S.NAV) for (const it of g.items) if (g.group) assert.ok(plate.includes(`href="${it.href}"`), `plate is missing ${it.label}`)
 assert.ok(!/undefined/.test(nav + plate))

@@ -9,40 +9,36 @@
 })(typeof globalThis !== 'undefined' ? globalThis : this, function () {
   'use strict'
 
-  // The XL1 frame, in oxyon.io's shape: a quiet top bar (mark, name, a few doors) and the
-  // specification plate as the footer. Every page ships the same header and footer as static
-  // HTML, so nothing depends on this file; it re-renders both from this one config so they
-  // cannot drift, and marks the current page.
+  // The WinLEW XL1 frame (2026-10-23 XL1 experience sprint): a quiet top bar (the WinLEW mole, a
+  // few doors) and a footer plate with every destination. These are WinLEW's participation pages;
+  // the producers, chain and evidence are Oxyon's and live on oxyon.io (the "Network" door).
+  // Every page ships the same header and footer as static HTML, so nothing depends on this file;
+  // it re-renders both from this one config so they cannot drift, and marks the current page.
   // Only real destinations: if a thing has no page, it has no link. External links are marked ↗.
   const DISCORD = 'https://discord.gg/dJ7rPhy333'
   const NAV = [
-    { group: null, items: [{ label: 'Overview', href: '/xl1/' }] },
-    // The producers and their dashboards are Oxyon's, and live on oxyon.io.
-    { group: 'Infrastructure', items: [
-      { label: 'Producers', href: 'https://oxyon.io/xl1/', external: true, top: true },
-      { label: 'Windows producer', href: 'https://oxyon.io/xl1/windows/', external: true },
-      { label: 'Pi producer', href: 'https://oxyon.io/xl1/rbpi3/', external: true },
-      { label: 'Compare', href: 'https://oxyon.io/xl1/compare/', external: true },
-      { label: 'Block race', href: 'https://oxyon.io/xl1/race/', external: true },
-    ] },
-    { group: 'Build', items: [
-      { label: 'GeoHackers', href: '/xl1/geohackers/', top: true },
+    { group: null, items: [{ label: 'XL1 hub', href: '/xl1/', top: true }] },
+    { group: 'Play', items: [
       { label: 'Arcade', href: '/xl1/arcade/', top: true },
+      { label: 'Mole Hub', href: '/mole-hub/' },
       { label: 'CryptoSpades', href: '/xl1/crypto-spades/', top: true },
-      { label: 'Verify', href: '/xl1/verify/', top: true },
-      { label: 'Mole Spades', href: '/mole-hub/' },
     ] },
-    { group: 'Tools', items: [
+    { group: 'Take part', items: [
+      { label: 'GeoHackers', href: '/xl1/geohackers/', top: true },
       { label: 'XL1 faucet', href: '/xl1/geohackers/#faucet' },
-      { label: 'XL1 Explorer', href: 'https://explore.xyo.network/xl1/sequence', external: true },
-      { label: 'Data feeds', href: 'https://github.com/LewSales/xl1-status-data', external: true },
-      { label: 'Proofs', href: '/xl1/#proofs' },
+      { label: 'Verify', href: '/xl1/verify/', top: true },
+      { label: 'Discord', href: DISCORD, external: true },
     ] },
-    { group: 'Learn', items: [
-      { label: 'What is XL1?', href: '/xl1/#about' },
-      { label: 'Run a producer', href: '/xl1/#run' },
-      { label: 'Community', href: DISCORD, external: true },
-      { label: 'oxyon.io', href: 'https://oxyon.io/', external: true },
+    { group: 'Check it', items: [
+      { label: 'Arcade ledger', href: '/xl1/arcade/#activity' },
+      { label: 'XL1 explorer', href: 'https://explore.xyo.network/xl1/mainnet', external: true },
+      // The producers, chain viewer, block race and evidence are Oxyon's.
+      { label: 'Network', href: 'https://oxyon.io/xl1/', external: true, top: true },
+      { label: "What's live", href: 'https://oxyon.io/status/', external: true },
+    ] },
+    { group: 'WinLEW', items: [
+      { label: 'winlew.co', href: '/' },
+      { label: 'Who does what', href: '/xl1/#learn' },
     ] },
   ]
   const ALL = NAV.flatMap((g) => g.items)
@@ -60,7 +56,8 @@
     for (const it of ALL) {
       if (it.external || it.href.includes('#')) continue
       const p = normPath(it.href)
-      if ((here === p || (p !== '/xl1/' && here.startsWith(p))) && (!best || p.length > normPath(best.href).length)) best = it
+      // The hub and the site root match only themselves: every page sits under them.
+      if ((here === p || (p !== '/xl1/' && p !== '/' && here.startsWith(p))) && (!best || p.length > normPath(best.href).length)) best = it
     }
     return best
   }
@@ -71,10 +68,10 @@
   /** Inner HTML of <header class="nav">. */
   function navHtml(pathname) {
     const cur = currentItem(pathname)
-    const top = ALL.filter((it) => it.top || it.href === '/xl1/')
-    return `<a class="brand" href="/xl1/" aria-label="Oxyon XL1 overview">
-      <img class="brand-mark" src="/xl1/shared/assets/logo-mark.png" srcset="/xl1/shared/assets/logo-mark.png 1x, /xl1/shared/assets/logo-mark@2x.png 2x" alt="" aria-hidden="true" width="28" height="28">
-      OXYON<span class="brand-sub">XL1</span>
+    const top = ALL.filter((it) => it.top)
+    return `<a class="brand" href="/" aria-label="WinLEW home">
+      <img class="brand-mark" src="/images/avatars/mole-guard-128.png" alt="" aria-hidden="true" width="28" height="28">
+      <span class="brand-word">WinLEW</span><span class="brand-sub">XL1</span>
     </a>
     <nav aria-label="XL1">${top.map((it) => link(it, cur)).join('')}</nav>`
   }
@@ -83,17 +80,15 @@
   function plateHtml(pathname) {
     const cur = currentItem(pathname)
     const groups = NAV.filter((g) => g.group).map((g) => `<div><p class="plate-h">${esc(g.group)}</p>${g.items.map((it) => link(it, cur)).join('')}</div>`).join('')
+    const role = cur && cur.href !== '/xl1/' ? `XL1 · ${esc(cur.label.toUpperCase())}` : 'XL1 HUB'
     return `<div class="plate">
-      <img class="plate-mark" src="/xl1/shared/assets/logo-mark.png" alt="" aria-hidden="true" width="26" height="26">
-      <p class="plate-name">OXYON</p>
-      <p class="plate-role">XL1 CONTROL CENTER&nbsp;&nbsp;·&nbsp;&nbsp;HOSTED ON WINLEW</p>
+      <img class="plate-mark" src="/images/avatars/mole-guard-128.png" alt="" aria-hidden="true" width="26" height="26">
+      <p class="plate-name">WinLEW</p>
+      <p class="plate-role">${role}&nbsp;&nbsp;·&nbsp;&nbsp;LET'S EVERYONE WIN</p>
       <hr>
-      <p class="plate-line">TRUTH IS ENGINEERED.</p>
-      <p class="plate-line">EVERY DECISION DESERVES EVIDENCE.</p>
-      <p class="plate-pillars">OBSERVE&nbsp;&nbsp;•&nbsp;&nbsp;LOCATE&nbsp;&nbsp;•&nbsp;&nbsp;VERIFY&nbsp;&nbsp;•&nbsp;&nbsp;CONNECT</p>
       <nav class="plate-groups" aria-label="All XL1 pages">${groups}</nav>
       <p class="plate-net" id="xl1-net" data-state="unknown" role="status" aria-live="polite"><span class="net-dot" aria-hidden="true"></span><span id="xl1-net-label">XL1 network</span></p>
-      <p class="plate-copy">Independent community work, not affiliated with XYO Network. © <span id="year">2026</span> Oxyon</p>
+      <p class="plate-copy">WinLEW is independent community work, not affiliated with, sponsored by or endorsed by XYO Network. XL1 is XYO Network's blockchain. © <span id="year">2026</span> WinLEW</p>
     </div>`
   }
 
@@ -122,8 +117,8 @@
       targets.forEach((t) => { if (t.getBoundingClientRect().top < window.innerHeight) t.classList.add('in'); else io.observe(t) })
     }
 
-    // Network status comes only from telemetry the page already fetched (observatory.js
-    // dispatches it). The shell never fetches anything itself.
+    // Network status comes only from data the page already fetched (the hub's hub.js dispatches
+    // it). The shell never fetches anything itself.
     window.addEventListener('xl1:network', (e) => {
       const d = e.detail || {}
       const net = document.getElementById('xl1-net'), label = document.getElementById('xl1-net-label')
