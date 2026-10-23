@@ -16,18 +16,43 @@
 
   frame.addEventListener('load', async () => {
     const win = frame.contentWindow;
+    // Games scroll themselves into view when a round starts. scrollIntoView also scrolls every
+    // page around the frame, which on a phone pushed this page down to blank space. Inside the
+    // arcade a game may only scroll its own frame.
+    if (win.Element?.prototype) win.Element.prototype.scrollIntoView = function (options) {
+      const top = this.getBoundingClientRect().top + win.scrollY;
+      const block = typeof options === 'object' && options ? options.block : (options === false ? 'end' : 'start');
+      const y = block === 'end' ? top - win.innerHeight + this.getBoundingClientRect().height : top;
+      win.scrollTo({ top: Math.max(0, y), behavior: 'auto' });
+    };
+    // Each game's "Back to Hub" (#…HomeTop) leaves the arcade for the Mole Hub; here it returns
+    // to the arcade page.
+    win.document?.addEventListener?.('click', event => {
+      if (!event.target.closest?.('[id$="HomeTop"]')) return;
+      event.preventDefault();
+      event.stopImmediatePropagation();
+      location.assign('/xl1/arcade/');
+    }, true);
     const originalFetch = win.fetch.bind(win);
     let rewardSession;
+    let rewardSessionAt = 0;
     let pendingStart;
+    // The server expires a session 10 minutes after the round cap. A player who waits on a menu
+    // longer would lose their next round, so a waiting session is renewed every 10 minutes (the
+    // renewal supersedes it; a round already under way is then paid from the renewal).
+    if (typeof setInterval === 'function') setInterval(() => { if (rewardSession && Date.now() - rewardSessionAt > 600000) void startSession(); }, 60000);
     const claims = new Map();
     // One reward session covers one round, but most games report the running total of the whole
     // run at each round end. Send only what this round added, or later rounds would be judged (and
     // paid) on points already rewarded. A lower total means a new run started. Mole Ice reports
-    // each mine's own score, and Mole Spades each match's.
-    const PER_ROUND = { moleice: 'roundScore', molespades: 'score' };
+    // each mine's own score, Mole Spades each match's, and Root Glide each round's distance.
+    // Burrow Blaster reports no score at all: its kill count (a running total) shows the round was
+    // really played. Rewards are paid for time played; this only has to prove the round was real.
+    const PER_ROUND = { moleice: 'roundScore', molespades: 'score', rootglide: 'distance' };
+    const RUNNING = { burrowblaster: 'kills' };
     let runTotal = 0;
     function roundScore(claim) {
-      const field = PER_ROUND[game] ?? 'score';
+      const field = PER_ROUND[game] ?? RUNNING[game] ?? 'score';
       const value = claim.meta?.[field];
       if (!Number.isSafeInteger(value) || value < 0) return null;
       if (Object.hasOwn(PER_ROUND, game)) return value;
@@ -48,6 +73,7 @@
           const data = await response.json();
           if (!response.ok) throw new Error(data.error || 'unavailable');
           rewardSession = data;
+          rewardSessionAt = Date.now();
           return data;
         } catch (error) {
           badge.textContent = ['authentication_required', 'verified_xl1_wallet_required'].includes(error.message)

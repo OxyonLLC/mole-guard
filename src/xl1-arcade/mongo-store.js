@@ -12,7 +12,7 @@ export class MongoArcadeStore {
     if(!this.ready)this.ready=Promise.all([sessions.createIndex({identityId:1,state:1}),sessions.createIndex({expiresAt:1},{expireAfterSeconds:86400}),days.createIndex({identityId:1,rewardDay:1},{unique:true})]);
     await this.ready; return {sessions,days,health:db.collection('xl1_arcade_worker')};
   }
-  async createSession(session){const{sessions}=await this.collections();await sessions.updateMany({identityId:session.identityId,game:session.game,state:'ACTIVE'},{$set:{state:'REJECTED',rejectionReason:'superseded',updatedAt:session.createdAt}});await sessions.insertOne(session);return session;}
+  async createSession(session){const{sessions}=await this.collections();await sessions.updateMany({identityId:session.identityId,state:'ACTIVE'},{$set:{state:'REJECTED',rejectionReason:'superseded',updatedAt:session.createdAt}});await sessions.insertOne(session);return session;}
   async getSession(id){const{sessions}=await this.collections();return sessions.findOne({_id:String(id)});}
   async getRewardBySession(id){const{days}=await this.collections();const doc=await days.findOne({'rewards.sessionId':String(id)},{projection:{rewards:{$elemMatch:{sessionId:String(id)}}}});return doc?.rewards?.[0]||null;}
   async reserveReward(input){

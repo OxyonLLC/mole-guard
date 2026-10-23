@@ -36,28 +36,55 @@
         or queued for payment, and the ledger is public.
       </p>
       <div class="cta-row">
-        <a class="btn primary" href="#games">Choose a game</a>
-        <a class="btn ghost" href="#activity">Reward activity</a>
+        <a class="btn primary" href="#wallet">Sign in &amp; verify</a>
+        <a class="btn ghost" href="#games">Choose a game</a>
       </div>
       <div class="figures" aria-labelledby="reward-heading">
-        <div><span class="k" id="reward-heading">XL1 per eligible point</span><span class="v" id="rate">—</span></div>
+        <div><span class="k" id="reward-heading">XL1 per minute played</span><span class="v" id="rate">—</span><p>Up to <span id="round-cap" class="round-cap-minutes">5</span> minutes per round.</p></div>
         <div><span class="k">Daily maximum, all games</span><span class="v"><span id="cap">—</span> XL1</span><p>Resets at 00:00 UTC.</p></div>
         <div id="mode-callout"><strong>Simulation active</strong><span>No transaction will be signed or submitted.</span></div>
       </div>
     </section>
 
+    <section id="wallet" class="section reveal" aria-labelledby="a-wallet">
+      <p class="eyebrow">Your account</p>
+      <h2 id="a-wallet">Sign in and verify your XL1 wallet.</h2>
+      <p class="lede">Rewards are paid only to an XL1 wallet you have proven is yours. Verifying is a sign-in with your wallet: nothing is sent and it costs nothing.</p>
+      <p class="doc-note" id="wallet-status" role="status" aria-live="polite">Checking your account…</p>
+      <div class="cta-row">
+        <button type="button" class="btn primary" id="verify-wallet" hidden style="display:none">Verify XL1 wallet</button>
+        <a class="btn primary" id="wallet-signin" href="/" hidden style="display:none">Sign in with Discord</a>
+        <a class="btn ghost" href="/xl1/verify/">How wallet verification works</a>
+      </div>
+      <p class="disclaimer">XL1 rewards are real tokens on the XL1 network, with no promised monetary value.</p>
+    </section>
+
+    <section id="held" class="section reveal" aria-labelledby="a-held">
+      <p class="eyebrow">Your rewards</p>
+      <h2 id="a-held">Hold longer, cash out more.</h2>
+      <p class="lede">Rewards are held until you cash out. Each reward is multiplied by how long it was held: <span id="hold-tiers">24 h ×1 · 72 h ×2 · 7 days ×5 · 30 days ×5</span>. Rewards younger than 24 h stay held.</p>
+      <div class="figures" id="held-stats">
+        <div><strong>—</strong><span>Held</span></div>
+        <div><strong>—</strong><span>Cash out now</span></div>
+        <div><strong>—</strong><span>Not yet cashable</span></div>
+      </div>
+      <div class="cta-row"><button type="button" class="btn" id="cashout" disabled>Cash out</button></div>
+      <p class="doc-note" id="held-status" role="status" aria-live="polite">Sign in with a verified XL1 wallet to see your held rewards.</p>
+      <div class="proof-list" id="held-rewards"></div>
+    </section>
+
     <section id="games" class="section reveal" aria-labelledby="a-games">
       <p class="eyebrow">The arcade</p>
       <h2 id="a-games">Choose your run.</h2>
-      <p class="lede">Raw scores are normalised into eligible points. Each game has its own server-side timing and score envelope.</p>
+      <p class="lede">Every game pays the same: XL1 for each minute of a finished round, up to <span class="round-cap-minutes">5</span> minutes a round. Play what you enjoy. Scores only have to be real; each game has its own server-side timing and score checks.</p>
       <div class="game-cards">
-        <a class="card game-card" href="/xl1/arcade/play/?game=diglew"><img src="/mole-hub/assets/diglew-card-600.webp" alt="" width="600" height="338" loading="lazy"><div class="in-card"><header><span class="card-kind">Tunnel runner</span><span class="chip chip-live">Live</span></header><h3>DigLEW</h3><p>Endless tunnel runner · reward simulation enabled</p><span class="card-action">Play →</span></div></a>
-        <a class="card game-card" href="/xl1/arcade/play/?game=pacmole"><img src="/mole-hub/assets/pacmole-card-600.webp" alt="" width="600" height="338" loading="lazy"><div class="in-card"><header><span class="card-kind">Maze</span><span class="chip chip-live">Live</span></header><h3>Pac-Mole</h3><p>Arcade maze · reward simulation enabled</p><span class="card-action">Play →</span></div></a>
-        <a class="card game-card" href="/xl1/arcade/play/?game=rootglide"><img src="/mole-hub/assets/rootglide-card-600.webp" alt="" width="600" height="338" loading="lazy"><div class="in-card"><header><span class="card-kind">Touch runner</span><span class="chip chip-live">Live</span></header><h3>Root Glide</h3><p>Touch-first tunnel runner · reward simulation enabled</p><span class="card-action">Play →</span></div></a>
-        <a class="card game-card" href="/xl1/arcade/play/?game=burrowblaster"><img src="/mole-hub/assets/burrowblaster-card-600.webp" alt="" width="600" height="338" loading="lazy"><div class="in-card"><header><span class="card-kind">Shooter</span><span class="chip chip-live">Live</span></header><h3>Burrow Blaster</h3><p>Arcade shooter · reward simulation enabled</p><span class="card-action">Play →</span></div></a>
-        <a class="card game-card" href="/xl1/arcade/play/?game=tunneltap"><img src="/mole-hub/assets/tunneltap-card-600.webp" alt="" width="600" height="338" loading="lazy"><div class="in-card"><header><span class="card-kind">Dodger</span><span class="chip chip-live">Live</span></header><h3>Tunnel Tap</h3><p>Tap through the tunnel, dodge the falls · reward simulation enabled</p><span class="card-action">Play →</span></div></a>
-        <a class="card game-card" href="/xl1/arcade/play/?game=moleice"><img src="/mole-hub/assets/moleice-card-600.webp" alt="" width="600" height="338" loading="lazy"><div class="in-card"><header><span class="card-kind">Puzzle</span><span class="chip chip-live">Live</span></header><h3>Mole Ice</h3><p>Push ice blocks, crush the Glitch Bugs · reward simulation enabled</p><span class="card-action">Play →</span></div></a>
-        <a class="card game-card" href="/xl1/arcade/play/?game=molespades"><img src="/mole-hub/assets/molespades-card-600.webp" alt="" width="600" height="338" loading="lazy"><div class="in-card"><header><span class="card-kind">Cards</span><span class="chip chip-live">Live</span></header><h3>Mole Spades</h3><p>Spades at the burrow table · reward simulation enabled</p><span class="card-action">Play →</span></div></a>
+        <a class="card game-card" href="/xl1/arcade/play/?game=diglew"><img src="/mole-hub/assets/diglew-card-600.webp" alt="" width="600" height="338" loading="lazy"><div class="in-card"><header><span class="card-kind">Tunnel runner</span><span class="chip chip-live">Live</span></header><h3>DigLEW</h3><p>Endless tunnel runner</p><span class="card-action">Play →</span></div></a>
+        <a class="card game-card" href="/xl1/arcade/play/?game=pacmole"><img src="/mole-hub/assets/pacmole-card-600.webp" alt="" width="600" height="338" loading="lazy"><div class="in-card"><header><span class="card-kind">Maze</span><span class="chip chip-live">Live</span></header><h3>Pac-Mole</h3><p>Arcade maze</p><span class="card-action">Play →</span></div></a>
+        <a class="card game-card" href="/xl1/arcade/play/?game=rootglide"><img src="/mole-hub/assets/rootglide-card-600.webp" alt="" width="600" height="338" loading="lazy"><div class="in-card"><header><span class="card-kind">Touch runner</span><span class="chip chip-live">Live</span></header><h3>Root Glide</h3><p>Touch-first tunnel runner</p><span class="card-action">Play →</span></div></a>
+        <a class="card game-card" href="/xl1/arcade/play/?game=burrowblaster"><img src="/mole-hub/assets/burrowblaster-card-600.webp" alt="" width="600" height="338" loading="lazy"><div class="in-card"><header><span class="card-kind">Shooter</span><span class="chip chip-live">Live</span></header><h3>Burrow Blaster</h3><p>Arcade shooter</p><span class="card-action">Play →</span></div></a>
+        <a class="card game-card" href="/xl1/arcade/play/?game=tunneltap"><img src="/mole-hub/assets/tunneltap-card-600.webp" alt="" width="600" height="338" loading="lazy"><div class="in-card"><header><span class="card-kind">Dodger</span><span class="chip chip-live">Live</span></header><h3>Tunnel Tap</h3><p>Tap through the tunnel, dodge the falls</p><span class="card-action">Play →</span></div></a>
+        <a class="card game-card" href="/xl1/arcade/play/?game=moleice"><img src="/mole-hub/assets/moleice-card-600.webp" alt="" width="600" height="338" loading="lazy"><div class="in-card"><header><span class="card-kind">Puzzle</span><span class="chip chip-live">Live</span></header><h3>Mole Ice</h3><p>Push ice blocks, crush the Glitch Bugs</p><span class="card-action">Play →</span></div></a>
+        <a class="card game-card" href="/xl1/arcade/play/?game=molespades"><img src="/mole-hub/assets/molespades-card-600.webp" alt="" width="600" height="338" loading="lazy"><div class="in-card"><header><span class="card-kind">Cards</span><span class="chip chip-live">Live</span></header><h3>Mole Spades</h3><p>Spades at the burrow table</p><span class="card-action">Play →</span></div></a>
         <a class="card game-card" href="/xl1/arcade/play/?game=grubdrop"><img src="/mole-hub/assets/grubdrop-card-600.webp" alt="" width="600" height="338" loading="lazy"><div class="in-card"><header><span class="card-kind">Drop</span><span class="chip chip-live">Live</span></header><h3>Grub Drop</h3><p>Playable now · XL1 rewards disabled pending validator approval.</p><span class="card-action">Play →</span></div></a>
       </div>
     </section>
@@ -77,33 +104,6 @@
         <div class="proof-item"><div class="body">No simulated activity loaded yet.</div></div>
       </div>
     </section>
-
-    <section id="held" class="section reveal" aria-labelledby="a-held">
-      <p class="eyebrow">Your rewards</p>
-      <h2 id="a-held">Hold longer, cash out more.</h2>
-      <p class="lede">Rewards are held until you cash out. Each reward is multiplied by how long it was held: <span id="hold-tiers">24 h ×1 · 72 h ×2 · 7 days ×5 · 30 days ×5</span>. Rewards younger than 24 h stay held.</p>
-      <div class="figures" id="held-stats">
-        <div><strong>—</strong><span>Held</span></div>
-        <div><strong>—</strong><span>Cash out now</span></div>
-        <div><strong>—</strong><span>Not yet cashable</span></div>
-      </div>
-      <div class="cta-row"><button type="button" class="btn" id="cashout" disabled>Cash out</button></div>
-      <p class="doc-note" id="held-status" role="status" aria-live="polite">Sign in with a verified XL1 wallet to see your held rewards.</p>
-      <div class="proof-list" id="held-rewards"></div>
-    </section>
-
-    <section id="wallet" class="section reveal" aria-labelledby="a-wallet">
-      <p class="eyebrow">Before rewards</p>
-      <h2 id="a-wallet">Connect a verified XL1 wallet.</h2>
-      <p class="lede">Rewards are paid only to an XL1 wallet you have proven is yours. Verifying is a sign-in with your wallet: nothing is sent and it costs nothing.</p>
-      <p class="doc-note" id="wallet-status" role="status" aria-live="polite">Checking your account…</p>
-      <div class="cta-row">
-        <button type="button" class="btn primary" id="verify-wallet" hidden style="display:none">Verify XL1 wallet</button>
-        <a class="btn primary" id="wallet-signin" href="/" hidden style="display:none">Sign in with Discord</a>
-        <a class="btn ghost" href="/xl1/verify/">How wallet verification works</a>
-      </div>
-      <p class="disclaimer">XL1 rewards are real tokens on the XL1 network, with no promised monetary value.</p>
-    </section>
 </main>
 
 <footer>
@@ -121,6 +121,6 @@
     </div>
 </footer>
 <script src="/xl1/shared/shell.js?v=ox1004b" defer></script>
-<script src="/xl1/arcade/arcade.js?v=ox1023b" defer></script>
+<script src="/xl1/arcade/arcade.js?v=ox1023c" defer></script>
 </body>
 </html>

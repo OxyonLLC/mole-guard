@@ -25,7 +25,11 @@ export function unitsToDecimal(units) {
 }
 
 export function getArcadeConfig(env = process.env) {
-  const rewardPerPoint = decimalToUnits(env.XL1_REWARD_PER_POINT || '0.05', 'XL1_REWARD_PER_POINT');
+  // One point is one second of play (reward-engine.js): 0.0004 XL1 a second is 0.024 a minute,
+  // about 0.10 XL1 for a typical 4-minute round. At most XL1_ROUND_CAP_SECONDS count per round.
+  const rewardPerPoint = decimalToUnits(env.XL1_REWARD_PER_POINT || '0.0004', 'XL1_REWARD_PER_POINT');
+  const roundCapSeconds = Number(env.XL1_ROUND_CAP_SECONDS || 300);
+  if (!Number.isInteger(roundCapSeconds) || roundCapSeconds < 30 || roundCapSeconds > 3600) throw new Error('XL1_ROUND_CAP_SECONDS_invalid');
   const dailyCap = decimalToUnits(env.XL1_DAILY_REWARD_CAP || '10', 'XL1_DAILY_REWARD_CAP');
   const mode = String(env.XL1_REWARD_MODE || 'dry-run').trim().toLowerCase();
   if (!['dry-run', 'live'].includes(mode)) throw new Error('XL1_REWARD_MODE_invalid');
@@ -41,7 +45,7 @@ export function getArcadeConfig(env = process.env) {
   if (lowBalanceWarning) decimalToUnits(lowBalanceWarning, 'DISTRIBUTOR_LOW_BALANCE_WARNING');
   if (payoutPausedThreshold) decimalToUnits(payoutPausedThreshold, 'DISTRIBUTOR_PAYOUT_PAUSED_THRESHOLD');
   return Object.freeze({ enabled: bool(env.XL1_GAME_REWARDS_ENABLED, true), mode,
-    rewardPerPoint, dailyCap, distributor, holdTiers: parseHoldTiers(env.XL1_HOLD_TIERS), network: payout?.network || null, chainId: payout?.chainId || null, rewardDayTimezone: 'UTC', signerAdapter,
+    rewardPerPoint, roundCapSeconds, dailyCap, distributor, holdTiers: parseHoldTiers(env.XL1_HOLD_TIERS), network: payout?.network || null, chainId: payout?.chainId || null, rewardDayTimezone: 'UTC', signerAdapter,
     lowBalanceWarning, payoutPausedThreshold });
 }
 
