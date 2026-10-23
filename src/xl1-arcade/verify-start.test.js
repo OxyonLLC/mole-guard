@@ -25,7 +25,8 @@ test('the bot is asked with the secret, the Discord ID and the arcade as the ret
 });
 
 test('anything but a public verify link is refused, and failures read as unavailable', async () => {
-  for (const url of ['http://winlew.co/verify/AbCdEfGhIjKlMnOpQrStUvWx', 'https://evil.example/phish', 'javascript:alert(1)', 42]) {
+  for (const url of ['http://winlew.co/verify/AbCdEfGhIjKlMnOpQrStUvWx', 'https://evil.example/verify/AbCdEfGhIjKlMnOpQrStUvWx',
+    'https://winlew.co.evil.example/verify/AbCdEfGhIjKlMnOpQrStUvWx', 'https://evil.example/phish', 'javascript:alert(1)', 42]) {
     await assert.rejects(makeStartVerification({ token: 't', fetchFn: ok({ url }) })(ID), /xl1_verify_unavailable/, String(url));
   }
   await assert.rejects(makeStartVerification({ token: 't', fetchFn: ok({ error: 'unauthorized' }, 401) })(ID), /xl1_verify_unavailable/);
