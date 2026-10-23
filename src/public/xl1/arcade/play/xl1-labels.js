@@ -5,6 +5,7 @@
   if (!frame) return
 
   const translate = value => String(value || '')
+    .replace(/Back to Hub/g, 'Back to Arcade')
     .replace(/Stored WinLEW/gi, 'Stored game points')
     .replace(/WinLEW wallet/gi, 'game-point total')
     .replace(/WinLEW/gi, 'game points')

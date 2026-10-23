@@ -5,6 +5,16 @@ The launcher intercepts game claims before they reach the WINLEW ledger. XL1
 sessions, accounting, and payout records are separate. Grub Drop remains playable
 without rewards. The Windows and Raspberry Pi dashboards are unchanged.
 
+## How rewards are earned (2026-10-23)
+
+Rewards pay for **time played, the same in every game**: one eligible point per second
+of a finished round, at most `XL1_ROUND_CAP_SECONDS` (default 300) per round, at
+`XL1_REWARD_PER_POINT` (default 0.0004 XL1, i.e. 0.024 XL1 a minute, about 0.10 XL1 for
+a typical 4-minute round), up to `XL1_DAILY_REWARD_CAP` per player per UTC day. A round
+counts only if the game reports it finished with a real score (non-zero, and plausible
+for its length under each game's `GAME_RULES`). Paying by score let one game's numbers
+buy the whole daily cap in a single round.
+
 ## Current defaults
 
 `XL1_REWARD_MODE=dry-run`: rewards are recorded as `SIMULATED`. The payout worker

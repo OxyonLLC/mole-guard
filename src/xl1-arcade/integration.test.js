@@ -107,6 +107,19 @@ test('Mole Ice is scored on each mine, Mole Spades on each match', async () => {
   assert.deepEqual(completedScores(spades), [420, 380]);
 });
 
+test('Root Glide and Burrow Blaster rounds reach the server (they report no score field)', async () => {
+  // Before 2026-10-23 both were rejected in the browser: they send no meta.score.
+  const glide = await bridgeHarness(false, 'rootglide');
+  await glide.claim('round-1', 'rootglide', { round: 1, distance: 440, totalDistance: 440 });
+  await glide.claim('round-2', 'rootglide', { round: 2, distance: 320, totalDistance: 760 });
+  assert.deepEqual(completedScores(glide), [440, 320]);
+
+  const blaster = await bridgeHarness(false, 'burrowblaster');
+  await blaster.claim('round-1', 'burrowblaster', { round: 1, wave: 6, kills: 94 });
+  await blaster.claim('round-2', 'burrowblaster', { round: 2, wave: 6, kills: 190 });
+  assert.deepEqual(completedScores(blaster), [94, 96]);
+});
+
 test('Tunnel Tap, Mole Ice and Mole Spades open in the arcade', async () => {
   for (const game of ['tunneltap', 'moleice', 'molespades']) {
     const h = await bridgeHarness(false, game);
