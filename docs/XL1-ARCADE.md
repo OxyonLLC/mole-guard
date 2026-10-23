@@ -48,7 +48,8 @@ Only `mode=wallet-signature` and `source=xl1-wallet-signature` records are accep
 bot (`GEOHACKERS_VERIFY_LOCAL_URL`, default `http://127.0.0.1:8793`) for a verify session
 via `POST /api/web-verify-session`, authenticated with `GEOHACKERS_WEB_VERIFY_TOKEN`; set
 the same value in the bot's `.env`. The player is sent to the bot's public
-`https://winlew.co/verify/<session>` page and signs in their own wallet there (Oxyon
+verify page (`https://winlew.co/xl1/verify/api-proxy.php/verify/<session>`, the bot's
+`PUBLIC_BASE_URL`; `XL1_VERIFY_PUBLIC_BASE` if it changes) and signs in their own wallet there (Oxyon
 Wallet sign-in, nothing is sent). That page links back to the arcade. Wallet-backed
 WinLEW logins are asked to sign in with Discord first.
 A Solana verification, manually typed XL1 address, or discovered/anchored address
