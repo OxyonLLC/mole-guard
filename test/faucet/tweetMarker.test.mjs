@@ -90,17 +90,18 @@ describe("announceable", () => {
   test("a stale marker never re-announces old tweets", () => {
     const tweets = [
       { id: "3", created_at: at(1) },
-      { id: "2", created_at: at(30) },
+      { id: "2", created_at: at(24 * 3) },
       { id: "1", created_at: at(24 * 120) },
     ];
-    assert.deepEqual(announceable(tweets, now).map((t) => t.id), ["3"]);
+    assert.deepEqual(announceable(tweets, now).map((t) => t.id), ["3", "2"], "a two-day outage still announces");
   });
 
   test("a tweet without a readable date is not announced", () => {
     assert.deepEqual(announceable([{ id: "9" }, { id: "8", created_at: "nope" }], now), []);
   });
 
-  test("exactly a day old still counts", () => {
-    assert.equal(announceable([{ id: "7", created_at: at(24) }], now).length, 1);
+  test("exactly a week old still counts; a minute more does not", () => {
+    assert.equal(announceable([{ id: "7", created_at: at(24 * 7) }], now).length, 1);
+    assert.equal(announceable([{ id: "6", created_at: new Date(now - 7 * 86_400_000 - 60_000).toISOString() }], now).length, 0);
   });
 });

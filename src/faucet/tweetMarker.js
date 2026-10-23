@@ -47,7 +47,9 @@ export function nextTweetMarker({ lastDeliveredId = null, failed = false, newest
 // lastTweet.json with a months-old id, so every fresh install (a deploy, a test
 // copy) re-announced months of old tweets as "new". A tweet older than this is
 // never announced, whatever the marker says; the marker still moves past it.
-export const MAX_ANNOUNCE_AGE_MS = 24 * 60 * 60 * 1000;
+// A week, not a day: a Discord or X outage of a day or two must not swallow a
+// real announcement, while a months-old marker is still stopped.
+export const MAX_ANNOUNCE_AGE_MS = 7 * 24 * 60 * 60 * 1000;
 
 /** The tweets recent enough to announce. Without a readable created_at, a tweet
  *  is not announced: a missing date must not turn an old tweet into news. */

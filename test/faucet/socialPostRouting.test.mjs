@@ -88,7 +88,11 @@ test("a failed delivery stops the batch rather than skipping past it", () => {
 test("the batch is sorted oldest-first before delivery", () => {
   // The marker can only move past a tweet once everything before it has landed,
   // so the sequence has to be genuinely ascending.
-  assert.match(code, /const ordered = oldestFirst\(newTweets\)/, "ordering must be explicit, not inherited from the API");
+  assert.match(code, /const ordered = oldestFirst\(announceable\(newTweets\)\)/, "ordering must be explicit, not inherited from the API");
+});
+
+test("old tweets are filtered out before delivery (a stale marker must not re-announce them)", () => {
+  assert.match(code, /announceable\(newTweets\)/, "the relay must drop tweets too old to announce");
 });
 
 test("the channel id is documented with the bot-permission requirement", () => {

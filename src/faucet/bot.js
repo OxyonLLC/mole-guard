@@ -2499,7 +2499,7 @@ function loadLastTweetId() {
           // (tweetMarker.js, MAX_ANNOUNCE_AGE_MS). The marker still moves past them.
           const ordered = oldestFirst(announceable(newTweets));
           if (ordered.length < newTweets.length) {
-            console.warn(`[TWITTER] skipped ${newTweets.length - ordered.length} tweet(s) older than a day; not announcing them.`);
+            console.warn(`[TWITTER] skipped ${newTweets.length - ordered.length} tweet(s) older than a week; not announcing them.`);
           }
 
           for (const tweet of ordered) {
