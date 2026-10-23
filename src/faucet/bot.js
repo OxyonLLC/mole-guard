@@ -12,7 +12,7 @@ import cron from 'node-cron';
 import { Client, GatewayIntentBits, Partials, WebhookClient, ActionRowBuilder, ButtonBuilder, ButtonStyle } from 'discord.js';
 import { buildBuyWinlewButtonsRow, BUY_WINLEW_NOTE, WHY_HOLDER_ONLY } from './buyWinlewLinks.js';
 import { TwitterApi } from 'twitter-api-v2';
-import { nextTweetMarker, oldestFirst } from './tweetMarker.js';
+import { announceable, nextTweetMarker, oldestFirst } from './tweetMarker.js';
 import { isTwitterAvailable, noteTwitterFailure, noteTwitterSuccess } from '../services/twitterHealth.js';
 import { appealLineMarkdown } from '../services/appealContact.js';
 import { addIpBan, listIpBans, normalizeIpBanTarget, parseIpBanTtl, refreshIpDenylist, removeIpBan } from '../shared/ipDenylist.js';
@@ -2495,7 +2495,12 @@ function loadLastTweetId() {
           // tweet once every tweet before it has also been delivered, so the
           // sequence has to be genuinely ascending — otherwise a marker set
           // from the middle of the batch would skip whatever sat behind it.
-          const ordered = oldestFirst(newTweets);
+          // Only recent tweets: a stale marker must never re-announce old ones
+          // (tweetMarker.js, MAX_ANNOUNCE_AGE_MS). The marker still moves past them.
+          const ordered = oldestFirst(announceable(newTweets));
+          if (ordered.length < newTweets.length) {
+            console.warn(`[TWITTER] skipped ${newTweets.length - ordered.length} tweet(s) older than a day; not announcing them.`);
+          }
 
           for (const tweet of ordered) {
             const url = `https://x.com/${TWITTER_USERNAME}/status/${tweet.id}`;
