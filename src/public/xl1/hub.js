@@ -26,10 +26,10 @@
       const chip = $('arcade-chip');
       if (!c.enabled) { chip.className = 'chip chip-experimental'; chip.textContent = 'Paused'; $('arcade-terms').textContent = 'Rewards are paused right now; the games stay playable.'; return; }
       if (c.simulated) { chip.className = 'chip chip-experimental'; chip.textContent = 'Dry run'; $('arcade-terms').textContent = 'Rewards are simulated right now: nothing is sent.'; return; }
-      chip.className = 'chip chip-live'; chip.textContent = 'Live · real XL1';
+      chip.className = 'chip chip-live'; chip.textContent = c.network === 'mainnet' ? 'Live · real XL1' : 'Live · XL1 Sequence';
       $('arcade-terms').textContent = `${c.rewardPerMinute} XL1 for every minute of a finished round, up to ${c.dailyCap} XL1 a day.`;
     })
-    .catch(() => { $('arcade-terms').textContent = 'Eight games that pay XL1 for time played. (Reward terms could not be read just now.)'; });
+    .catch(() => { $('arcade-terms').textContent = 'Seven of the eight games pay XL1 for time played. (Reward terms could not be read just now.)'; });
 
   // The network right now: the last 24 h of XL1 mainnet, from Oxyon.
   fetch('https://oxyon.io/api/xl1/mainnet/producers?window=24h', { headers: { accept: 'application/json' } })

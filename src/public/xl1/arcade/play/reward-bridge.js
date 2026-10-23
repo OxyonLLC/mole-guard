@@ -43,15 +43,18 @@
     const doc = win.document;
     if (doc?.createElement && doc.head) {
       const style = doc.createElement('style');
-      style.textContent = 'html{overflow-anchor:none}#catalogFooter,.wlSiteFooter{display:none!important}@media (max-width:900px){.view .rightbar{display:none!important}}';
+      // Pac-Mole's rightbar holds its Level Select, so it stays. Mole Spades' currency rail still says
+      // XL1 is "planned", which is no longer true in the arcade.
+      style.textContent = 'html{overflow-anchor:none}#catalogFooter,.wlSiteFooter,#molespadesView .ms-currency.planned{display:none!important}@media (max-width:900px){.view:not(#pacmoleView) .rightbar{display:none!important}}';
       doc.head.appendChild(style);
     }
     if (typeof win.addEventListener === 'function' && typeof win.requestAnimationFrame === 'function') {
       let gestureAt = 0;
       let pending = 0;
-      for (const type of ['touchstart', 'touchmove', 'wheel', 'keydown', 'pointerdown']) win.addEventListener(type, () => { gestureAt = Date.now(); }, { passive: true, capture: true });
+      // Any sign the player is moving the page themselves, including a momentum fling still running.
+      for (const type of ['touchstart', 'touchmove', 'touchend', 'wheel', 'keydown', 'pointerdown', 'mousedown']) win.addEventListener(type, () => { gestureAt = Date.now(); }, { passive: true, capture: true });
       const keepGameInView = () => {
-        if (pending || Date.now() - gestureAt < 1500) return;
+        if (pending || Date.now() - gestureAt < 3000) return;
         pending = win.requestAnimationFrame(() => {
           pending = 0;
           const stage = doc.querySelector('.view:not(.hidden) canvas, .view:not(.hidden) .mole-spades-board');
@@ -61,7 +64,7 @@
           win.scrollTo({ top: Math.max(0, r.top + win.scrollY), behavior: 'auto' });
         });
       };
-      win.addEventListener('scroll', keepGameInView, { passive: true });
+      // Layout changes only (a scroll alone is the player's, or the game's own scrollIntoView).
       if (typeof win.ResizeObserver === 'function' && doc.body) new win.ResizeObserver(keepGameInView).observe(doc.body);
     }
     const originalFetch = win.fetch.bind(win);

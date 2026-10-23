@@ -5,6 +5,8 @@
   if (!frame) return
 
   const translate = value => String(value || '')
+    // Mole Spades predates the arcade's XL1 rewards.
+    .replace(/XL1 support is planned for a future payout adapter and is not active\./g, 'In the XL1 Arcade, a finished match earns XL1 for the time played.')
     .replace(/Back to Hub/g, 'Back to Arcade')
     .replace(/Stored WinLEW/gi, 'Stored game points')
     .replace(/WinLEW wallet/gi, 'game-point total')

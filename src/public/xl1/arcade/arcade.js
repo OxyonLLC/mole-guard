@@ -18,7 +18,9 @@
     $('rate').textContent=d.rewardPerMinute??d.rewardPerPoint
     $('rule-rate').textContent=`Each minute of a finished round earns ${d.rewardPerMinute??d.rewardPerPoint} XL1`
     if(d.roundCapMinutes)document.querySelectorAll('.round-cap-minutes').forEach(el=>{el.textContent=d.roundCapMinutes})
-    if(d.rewardPerMinute&&d.roundCapMinutes)$('round-max').textContent=times(d.rewardPerMinute,d.roundCapMinutes)
+    // From whole seconds (rewardPerPoint is per second): a 90 s cap is 1.5 minutes.
+    const capSeconds=Math.round(Number(d.roundCapMinutes)*60)
+    if(d.rewardPerPoint&&Number.isInteger(capSeconds)&&capSeconds>0)$('round-max').textContent=times(d.rewardPerPoint,capSeconds)
     $('cap').textContent=d.dailyCap;document.querySelectorAll('.cap-copy').forEach(el=>{el.textContent=d.dailyCap})
     if(Array.isArray(d.holdTiers)&&d.holdTiers.length)$('hold-tiers').textContent=tierText(d.holdTiers)
     $('distributor').textContent=short(d.distributor);$('distributor').title=d.distributor||''
@@ -35,7 +37,8 @@
     const hasEarned=d.earnedLifetimeXl1!=null
     const rows=d.simulated
       ?[['Simulated today',`${d.simulatedTodayXl1||'0'} XL1`],['Simulated, all time',`${d.simulatedLifetimeXl1||'0'} XL1`],['Rewards',d.rewardCount||0],['Players rewarded',d.uniqueRewardedWallets||0]]
-      :[['Earned today',hasEarned?`${d.earnedTodayXl1} XL1`:'—'],['Earned, all time',hasEarned?`${d.earnedLifetimeXl1} XL1`:'—'],['Paid on-chain',`${d.distributedLifetimeXl1||'0'} XL1`],['Players rewarded',hasEarned?d.earnedWallets:(d.uniqueRewardedWallets||0)]]
+      // Earned is the base reward; paid includes the hold multiplier, so paid can exceed earned.
+      :[['Earned today',hasEarned?`${d.earnedTodayXl1} XL1`:'—'],['Earned, all time',hasEarned?`${d.earnedLifetimeXl1} XL1`:'—'],['Paid on-chain, with hold bonuses',`${d.distributedLifetimeXl1||'0'} XL1`],['Players rewarded',hasEarned?d.earnedWallets:(d.uniqueRewardedWallets||0)]]
     rows.forEach(([k,v],i)=>{labels[i].textContent=k;values[i].textContent=v})
     const recent=d.recent||[]
     $('recent-rewards').innerHTML=recent.length?recent.map(r=>`<div class="proof-item"><div class="body"><strong>${esc(GAMES[r.game]||r.game)}</strong> · +${esc(r.actualXl1)} XL1<div class="src">${esc(STATES[r.status]||String(r.status||'').toLowerCase())} · ${esc(new Date(r.createdAt).toLocaleString())}</div></div>${r.transactionHash?`<a class="verify" href="https://explore.xyo.network/xl1/${explorerNet}/transaction/${encodeURIComponent(r.transactionHash)}" target="_blank" rel="noopener">Verify →</a>`:''}</div>`).join(''):'<div class="proof-item"><div class="body">No rewards yet. Be the first: <a href="#games">choose a game</a>.</div></div>'}

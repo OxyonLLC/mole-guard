@@ -33,9 +33,9 @@
     <section class="product-hero">
       <p class="crumb"><a href="/xl1/">XL1</a> · Arcade</p>
       <h1>Play games. Earn real XL1.</h1>
-      <p class="role">Eight WinLEW browser games. Every minute of a finished round earns XL1, the same in every game, so play what you enjoy.</p>
+      <p class="role">Eight WinLEW browser games; seven pay XL1 for every minute of a finished round, the same in each, so play what you enjoy.</p>
       <div class="hero-status"><span class="chip chip-in" id="mode-chip">Checking…</span><span class="card-kind" id="mode-tag">reward status</span></div>
-      <div class="figures" aria-labelledby="reward-heading">
+      <div class="figures" role="group" aria-labelledby="reward-heading">
         <div><span class="k" id="reward-heading">XL1 per minute played</span><span class="v" id="rate">—</span><p>Up to <span id="round-cap" class="round-cap-minutes">—</span> minutes count per round.</p></div>
         <div><span class="k">Most per round</span><span class="v"><span id="round-max">—</span> XL1</span><p>A full-length round.</p></div>
         <div><span class="k">Daily maximum, all games</span><span class="v"><span id="cap">—</span> XL1</span><p>Resets at 00:00 UTC.</p></div>
@@ -79,7 +79,7 @@
       <ul class="rules">
         <li><strong>Paid for time, not score.</strong> <span id="rule-rate">Each minute of a finished round earns XL1</span>, in every game except Grub Drop.</li>
         <li><strong>Limits.</strong> At most <span class="round-cap-minutes">—</span> minutes count per round, and <span class="cap-copy">—</span> XL1 a day across all games.</li>
-        <li><strong>Real play only.</strong> A round counts when its score is plausible for its length. Idle time and one-point rounds earn nothing, and you can play one round at a time.</li>
+        <li><strong>Real play only.</strong> Time is paid only as far as the round's score backs it (each game has its own minimum score per second), a round with no score earns nothing, and you can play one round at a time.</li>
         <li><strong>A verified wallet.</strong> Rewards go only to an XL1 wallet you have proven is yours, linked to your Discord account.</li>
         <li><strong>Hold to multiply.</strong> Rewards can be cashed out 24 h after you earn them, multiplied by how long they were held: <span id="hold-tiers">—</span>.</li>
         <li class="no"><strong>No promised value.</strong> XL1 rewards are real tokens on the XL1 network, with no promised monetary value.</li>
@@ -121,7 +121,7 @@
       <div class="figures" id="public-stats">
         <div><strong>—</strong><span>Earned today</span></div>
         <div><strong>—</strong><span>Earned, all time</span></div>
-        <div><strong>—</strong><span>Paid on-chain</span></div>
+        <div><strong>—</strong><span>Paid on-chain, with hold bonuses</span></div>
         <div><strong>—</strong><span>Players rewarded</span></div>
       </div>
       <div class="proof-list" id="recent-rewards">
@@ -157,7 +157,7 @@
       <p class="plate-copy">WinLEW is independent community work, not affiliated with, sponsored by or endorsed by XYO Network. XL1 is XYO Network's blockchain. © <span id="year">2026</span> WinLEW</p>
     </div>
 </footer>
-<script src="/xl1/shared/shell.js?v=ox1004b" defer></script>
+<script src="/xl1/shared/shell.js?v=wl1023" defer></script>
 <script src="/xl1/arcade/arcade.js?v=wl1023" defer></script>
 </body>
 </html>
