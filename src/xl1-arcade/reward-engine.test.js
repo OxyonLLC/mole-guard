@@ -105,6 +105,20 @@ test('blocked players cannot start a rewarded game or cash out; an unreadable li
   assert.equal((await h.service.cashout('u1')).cashedOutXl1, '1');
 });
 
+test('week recap: seconds, players, games and the longest play times, with no ids or wallets', async () => {
+  const h = harness();
+  await earn(h, 120, 'pacmole');
+  await earn(h, 60, 'diglew');
+  await earn(h, 30, 'pacmole');
+  const r = await h.service.weekRecap('2026-09-19');
+  assert.deepEqual([r.from, r.to, r.players, r.rounds, r.seconds, r.earnedXl1], ['2026-09-13', '2026-09-19', 1, 3, 210, '10'])
+  assert.deepEqual(r.games.map(g => [g.label, g.seconds, g.rounds, g.players]), [['Pac-Mole', 150, 2, 1], ['DigLEW', 60, 1, 1]]);
+  assert.deepEqual(r.topSeconds, [210]);
+  assert.ok(!/1111|u1/.test(JSON.stringify(r)), 'no wallets or player ids');
+  assert.equal((await h.service.weekRecap('2026-09-12')).rounds, 0, 'the week before is empty');
+  await assert.rejects(() => h.service.weekRecap('last-week'), /day_invalid/);
+});
+
 test('day recap: earned, cashed out and paid on that UTC day, totals only', async () => {
   const h = harness();
   await earn(h, 20);

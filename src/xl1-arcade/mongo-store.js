@@ -72,6 +72,12 @@ export class MongoArcadeStore {
     ] } }]).toArray();
     return docs.map(d => d.rewards);
   }
+  // Every reward row earned on the UTC days from..to (inclusive), for the weekly recap.
+  async rewardsForDays(from, to) {
+    const { days } = await this.collections();
+    const docs = await days.aggregate([{ $unwind: '$rewards' }, { $match: { 'rewards.rewardDay': { $gte: String(from), $lte: String(to) } } }]).toArray();
+    return docs.map(d => d.rewards);
+  }
   // Held rewards (not yet cashed out), oldest first. Dry-run holds SIMULATED rows, live holds HELD.
   async listHeld(identityId, mode) {
     const { days } = await this.collections();
