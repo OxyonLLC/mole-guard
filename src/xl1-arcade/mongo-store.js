@@ -9,7 +9,7 @@ export class MongoArcadeStore {
     if (!db) throw new Error('xl1_arcade_requires_mongodb');
     const sessions=db.collection(process.env.XL1_ARCADE_SESSIONS_COLLECTION||'xl1_arcade_sessions');
     const days=db.collection(process.env.XL1_ARCADE_LEDGER_COLLECTION||'xl1_arcade_reward_days');
-    if(!this.ready)this.ready=Promise.all([sessions.createIndex({identityId:1,state:1}),sessions.createIndex({expiresAt:1},{expireAfterSeconds:86400}),days.createIndex({identityId:1,rewardDay:1},{unique:true})]);
+    if(!this.ready)this.ready=Promise.all([sessions.createIndex({identityId:1,state:1}),sessions.createIndex({expiresAt:1},{expireAfterSeconds:86400}),days.createIndex({identityId:1,rewardDay:1},{unique:true}),days.createIndex({rewardDay:1})]);
     await this.ready; return {sessions,days,health:db.collection('xl1_arcade_worker')};
   }
   async createSession(session){const{sessions}=await this.collections();await sessions.updateMany({identityId:session.identityId,state:'ACTIVE'},{$set:{state:'REJECTED',rejectionReason:'superseded',updatedAt:session.createdAt}});await sessions.insertOne(session);return session;}
@@ -75,7 +75,10 @@ export class MongoArcadeStore {
   // Every reward row earned on the UTC days from..to (inclusive), for the weekly recap.
   async rewardsForDays(from, to) {
     const { days } = await this.collections();
-    const docs = await days.aggregate([{ $unwind: '$rewards' }, { $match: { 'rewards.rewardDay': { $gte: String(from), $lte: String(to) } } }]).toArray();
+    // Each day document is one player's UTC day, so the week is matched (on its index) before the
+    // rows are unwound: the endpoint is public, and must not scan the whole ledger per call.
+    const docs = await days.aggregate([{ $match: { rewardDay: { $gte: String(from), $lte: String(to) } } }, { $project: { rewards: 1 } },
+      { $unwind: '$rewards' }, { $match: { 'rewards.rewardDay': { $gte: String(from), $lte: String(to) } } }]).toArray();
     return docs.map(d => d.rewards);
   }
   // Held rewards (not yet cashed out), oldest first. Dry-run holds SIMULATED rows, live holds HELD.
