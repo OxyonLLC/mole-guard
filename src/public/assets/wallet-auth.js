@@ -1503,8 +1503,11 @@
   let walletLoginInFlight = null;
   function walletLoginOnce(options) {
     if (walletLoginInFlight) return walletLoginInFlight;
-    walletLoginInFlight = Promise.resolve(walletLogin(options)).finally(() => { walletLoginInFlight = null; });
-    return walletLoginInFlight;
+    const attempt = Promise.resolve(walletLogin(options)).finally(() => { if (walletLoginInFlight === attempt) walletLoginInFlight = null; });
+    walletLoginInFlight = attempt;
+    // A wallet prompt left open forever must not block the button for the rest of the visit.
+    setTimeout(() => { if (walletLoginInFlight === attempt) walletLoginInFlight = null; }, 120000);
+    return attempt;
   }
 
   // Every page's header has #navWalletConnect, but only some page scripts wired it: on the
@@ -1514,18 +1517,27 @@
   // still runs first (its listener is on the button) and keeps its own onSuccess; this click
   // then joins that sign-in. Started from here, a successful sign-in reloads the page so every
   // panel reflects it, as the page scripts do.
+  // The Mole Hub has its own sign-in (it also reconciles guest winnings), outside this module:
+  // it keeps sole charge of the button there. Elsewhere, wait one tick and leave the click alone
+  // if a page handler already took the button (disabled, or a sign-in under way).
+  const ownSignIn = /^\/mole-hub(\/|$)/.test(window.location.pathname || '');
   document.addEventListener('click', (event) => {
     const btn = event.target && event.target.closest ? event.target.closest('#navWalletConnect') : null;
-    if (!btn || event.defaultPrevented) return;
-    void walletLoginOnce({ triggerBtn: btn, onSuccess: () => { window.location.reload(); } });
+    if (!btn || event.defaultPrevented || ownSignIn || btn.dataset.walletWired) return;
+    setTimeout(() => {
+      if (walletLoginInFlight || btn.disabled) return;
+      void walletLoginOnce({ triggerBtn: btn, onSuccess: () => { window.location.reload(); } });
+    }, 0);
   });
   // Show a signed-in session on the button, as the page scripts do, where no page script does.
   const showSignedIn = () => {
     const btn = document.getElementById('navWalletConnect');
     if (btn && !btn.classList.contains('active') && getAuth().session) setConnectedUi(getCachedWallet() || 'connected');
   };
-  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', () => setTimeout(showSignedIn, 0));
-  else setTimeout(showSignedIn, 0);
+  // Again after a moment: nav.js may build or rebuild the header after DOMContentLoaded.
+  const showSignedInSoon = () => { setTimeout(showSignedIn, 0); setTimeout(showSignedIn, 1500); };
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', showSignedInSoon);
+  else showSignedInSoon();
 
   function discordSignInUrl(next) {
     const target = typeof next === 'string' && next.startsWith('/') ? next : returnPathHere();
