@@ -1501,8 +1501,10 @@
   // wires it on every page (below), so a single click can reach walletLogin twice; the second
   // call joins the first instead of opening a second wallet prompt.
   let walletLoginInFlight = null;
+  let walletLoginStartedAt = 0;
   function walletLoginOnce(options) {
     if (walletLoginInFlight) return walletLoginInFlight;
+    walletLoginStartedAt = Date.now();
     const attempt = Promise.resolve(walletLogin(options)).finally(() => { if (walletLoginInFlight === attempt) walletLoginInFlight = null; });
     walletLoginInFlight = attempt;
     // A wallet prompt left open forever must not block the button for the rest of the visit.
@@ -1518,14 +1520,16 @@
   // then joins that sign-in. Started from here, a successful sign-in reloads the page so every
   // panel reflects it, as the page scripts do.
   // The Mole Hub has its own sign-in (it also reconciles guest winnings), outside this module:
-  // it keeps sole charge of the button there. Elsewhere, wait one tick and leave the click alone
-  // if a page handler already took the button (disabled, or a sign-in under way).
+  // it keeps sole charge of the button there; any other page can opt out the same way with
+  // data-wallet-wired on the button. Elsewhere, wait one tick and leave the click alone if a page
+  // handler already took it: a sign-in under way, the button disabled, or one that started (and
+  // perhaps already failed) within the last second.
   const ownSignIn = /^\/mole-hub(\/|$)/.test(window.location.pathname || '');
   document.addEventListener('click', (event) => {
     const btn = event.target && event.target.closest ? event.target.closest('#navWalletConnect') : null;
     if (!btn || event.defaultPrevented || ownSignIn || btn.dataset.walletWired) return;
     setTimeout(() => {
-      if (walletLoginInFlight || btn.disabled) return;
+      if (walletLoginInFlight || btn.disabled || Date.now() - walletLoginStartedAt < 1000) return;
       void walletLoginOnce({ triggerBtn: btn, onSuccess: () => { window.location.reload(); } });
     }, 0);
   });
