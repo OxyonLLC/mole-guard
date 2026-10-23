@@ -108,6 +108,7 @@ import {
 import { validateRewardClaim, getRewardRulesConfig, resolveRewardMode } from "./rewardRules.js";
 import { registerXL1ArcadeRoutes } from "../xl1-arcade/routes.js";
 import { getVerifiedXl1Wallet } from "../xl1-arcade/verified-wallet.js";
+import { makeStartVerification } from "../xl1-arcade/verify-start.js";
 import { getCombinedRewardMultiplier } from "../shared/rewardMultipliers.js";
 import { normalizeForgeRequest, routeForgePrompt } from "../winlew-forge/ai-router.js";
 import { getProfilePrefsByUser, saveProfilePrefs } from "./profilePrefs.js";
@@ -2382,6 +2383,7 @@ export async function startWeb() {
       return session ? { id: String(session.discordUserId) } : null;
     },
     getVerifiedWallet: getVerifiedXl1Wallet,
+    startVerification: makeStartVerification({ base: geoHackersVerifyTarget }),
     rateLimit: simpleRateLimit({ windowMs: 10_000, max: 30 }),
   });
 
