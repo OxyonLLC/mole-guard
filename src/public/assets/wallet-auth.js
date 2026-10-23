@@ -1497,6 +1497,36 @@
     }
   }
 
+  // One wallet sign-in at a time. Some pages wire Connect wallet themselves and this module also
+  // wires it on every page (below), so a single click can reach walletLogin twice; the second
+  // call joins the first instead of opening a second wallet prompt.
+  let walletLoginInFlight = null;
+  function walletLoginOnce(options) {
+    if (walletLoginInFlight) return walletLoginInFlight;
+    walletLoginInFlight = Promise.resolve(walletLogin(options)).finally(() => { walletLoginInFlight = null; });
+    return walletLoginInFlight;
+  }
+
+  // Every page's header has #navWalletConnect, but only some page scripts wired it: on the
+  // homepage and the WinLEW 3.0 pages a click did nothing (2026-10-23, reproduced as a new
+  // visitor on desktop and phone). Wire it once here, for every page, through a document-level
+  // listener so it also covers a header rebuilt after load. A page that wires the button itself
+  // still runs first (its listener is on the button) and keeps its own onSuccess; this click
+  // then joins that sign-in. Started from here, a successful sign-in reloads the page so every
+  // panel reflects it, as the page scripts do.
+  document.addEventListener('click', (event) => {
+    const btn = event.target && event.target.closest ? event.target.closest('#navWalletConnect') : null;
+    if (!btn || event.defaultPrevented) return;
+    void walletLoginOnce({ triggerBtn: btn, onSuccess: () => { window.location.reload(); } });
+  });
+  // Show a signed-in session on the button, as the page scripts do, where no page script does.
+  const showSignedIn = () => {
+    const btn = document.getElementById('navWalletConnect');
+    if (btn && !btn.classList.contains('active') && getAuth().session) setConnectedUi(getCachedWallet() || 'connected');
+  };
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', () => setTimeout(showSignedIn, 0));
+  else setTimeout(showSignedIn, 0);
+
   function discordSignInUrl(next) {
     const target = typeof next === 'string' && next.startsWith('/') ? next : returnPathHere();
     return hubApiUrl(`/linked-role/mole?next=${encodeURIComponent(target)}`);
@@ -1531,7 +1561,7 @@
     showMobileWalletPicker,
     closeMobileWalletPicker,
     setConnectedUi,
-    walletLogin,
+    walletLogin: walletLoginOnce,
     refreshWalletBalance,
     isNativeWrapper,
     beginNativeHandoff,
