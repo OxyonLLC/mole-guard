@@ -42,6 +42,15 @@ verification sessions run; it is not part of a Git checkout.
 
 The authenticated Mole Guard Discord ID must match the stored GeoHackers user.
 Only `mode=wallet-signature` and `source=xl1-wallet-signature` records are accepted.
+
+**Verifying from the arcade page.** "Verify XL1 wallet" calls
+`POST /api/xl1-arcade/verify-wallet`. For a player signed in with Discord, it asks the
+bot (`GEOHACKERS_VERIFY_LOCAL_URL`, default `http://127.0.0.1:8793`) for a verify session
+via `POST /api/web-verify-session`, authenticated with `GEOHACKERS_WEB_VERIFY_TOKEN`; set
+the same value in the bot's `.env`. The player is sent to the bot's public
+`https://winlew.co/verify/<session>` page and signs in their own wallet there (Oxyon
+Wallet sign-in, nothing is sent). That page links back to the arcade. Wallet-backed
+WinLEW logins are asked to sign in with Discord first.
 A Solana verification, manually typed XL1 address, or discovered/anchored address
 alone does not authorize an XL1 reward destination. Missing/unreadable verification
 storage fails closed. This integration reads the bot store; it never modifies it.
