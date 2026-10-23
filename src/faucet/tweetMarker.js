@@ -43,6 +43,23 @@ export function nextTweetMarker({ lastDeliveredId = null, failed = false, newest
   return { marker: currentMarker == null ? null : String(currentMarker), changed: false };
 }
 
+// A THIRD FAILURE MODE, from a stale marker: the repository used to ship
+// lastTweet.json with a months-old id, so every fresh install (a deploy, a test
+// copy) re-announced months of old tweets as "new". A tweet older than this is
+// never announced, whatever the marker says; the marker still moves past it.
+// A week, not a day: a Discord or X outage of a day or two must not swallow a
+// real announcement, while a months-old marker is still stopped.
+export const MAX_ANNOUNCE_AGE_MS = 7 * 24 * 60 * 60 * 1000;
+
+/** The tweets recent enough to announce. Without a readable created_at, a tweet
+ *  is not announced: a missing date must not turn an old tweet into news. */
+export function announceable(tweets = [], now = Date.now(), maxAgeMs = MAX_ANNOUNCE_AGE_MS) {
+  return tweets.filter((t) => {
+    const at = Date.parse(t?.created_at ?? "");
+    return Number.isFinite(at) && now - at <= maxAgeMs;
+  });
+}
+
 /** Oldest first, by numeric id. Tweet ids exceed Number.MAX_SAFE_INTEGER, so
  *  they are compared as BigInt — a plain numeric sort silently misorders them. */
 export function oldestFirst(tweets = []) {

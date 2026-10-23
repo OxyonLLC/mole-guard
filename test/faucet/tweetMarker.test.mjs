@@ -15,7 +15,7 @@
 import test, { describe } from "node:test";
 import assert from "node:assert/strict";
 
-import { nextTweetMarker, oldestFirst } from "../../src/faucet/tweetMarker.js";
+import { announceable, nextTweetMarker, oldestFirst } from "../../src/faucet/tweetMarker.js";
 
 describe("nextTweetMarker", () => {
   test("everything delivered — the marker jumps to the newest tweet", () => {
@@ -80,5 +80,28 @@ describe("oldestFirst", () => {
     const input = [{ id: "105" }, { id: "101" }];
     oldestFirst(input);
     assert.equal(input[0].id, "105", "the caller still needs its own ordering");
+  });
+});
+
+describe("announceable", () => {
+  const now = Date.parse("2026-10-23T20:00:00Z");
+  const at = (h) => new Date(now - h * 3_600_000).toISOString();
+
+  test("a stale marker never re-announces old tweets", () => {
+    const tweets = [
+      { id: "3", created_at: at(1) },
+      { id: "2", created_at: at(24 * 3) },
+      { id: "1", created_at: at(24 * 120) },
+    ];
+    assert.deepEqual(announceable(tweets, now).map((t) => t.id), ["3", "2"], "a two-day outage still announces");
+  });
+
+  test("a tweet without a readable date is not announced", () => {
+    assert.deepEqual(announceable([{ id: "9" }, { id: "8", created_at: "nope" }], now), []);
+  });
+
+  test("exactly a week old still counts; a minute more does not", () => {
+    assert.equal(announceable([{ id: "7", created_at: at(24 * 7) }], now).length, 1);
+    assert.equal(announceable([{ id: "6", created_at: new Date(now - 7 * 86_400_000 - 60_000).toISOString() }], now).length, 0);
   });
 });

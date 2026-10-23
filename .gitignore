@@ -106,6 +106,9 @@ src/public/.tmp-shots/
 src/public/.tmp-audit/
 
 src/faucet/user_bans.json
+# Runtime marker of the last tweet relayed to Discord. Shipping it made every fresh
+# install re-announce months of old tweets; a missing file is a quiet first run.
+src/faucet/lastTweet.json
 
 # Downloaded tooling. The ngrok binary was committed on 2026-08-15 and is 31.4 MB
 # — larger than every other object in this repo's history combined-ish, and every
