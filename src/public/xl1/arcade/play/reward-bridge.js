@@ -33,6 +33,37 @@
       event.stopImmediatePropagation();
       location.assign('/xl1/arcade/');
     }, true);
+    // On phones the frame ended up at the bottom of the page when a round ended (owner, 2026-10-23).
+    // Games reveal their side panels then (DigLEW: resources, upgrades, notes, log), which stack
+    // ABOVE the game on a narrow screen and doubled the page; the browser's scroll anchoring then
+    // left the frame at the footer. So: no scroll anchoring, nothing below the game that the arcade
+    // doesn't need (the Best Runs list, the hub and site footers), and whenever the layout changes
+    // or the frame scrolls on its own while the player is not touching or scrolling, the game is
+    // brought back into view. The reward card is fixed on top of it, so nothing is hidden.
+    const doc = win.document;
+    if (doc?.createElement && doc.head) {
+      const style = doc.createElement('style');
+      style.textContent = 'html{overflow-anchor:none}#catalogFooter,.wlSiteFooter{display:none!important}@media (max-width:900px){.view .rightbar{display:none!important}}';
+      doc.head.appendChild(style);
+    }
+    if (typeof win.addEventListener === 'function' && typeof win.requestAnimationFrame === 'function') {
+      let gestureAt = 0;
+      let pending = 0;
+      for (const type of ['touchstart', 'touchmove', 'wheel', 'keydown', 'pointerdown']) win.addEventListener(type, () => { gestureAt = Date.now(); }, { passive: true, capture: true });
+      const keepGameInView = () => {
+        if (pending || Date.now() - gestureAt < 1500) return;
+        pending = win.requestAnimationFrame(() => {
+          pending = 0;
+          const stage = doc.querySelector('.view:not(.hidden) canvas, .view:not(.hidden) .mole-spades-board');
+          if (!stage) return;
+          const r = stage.getBoundingClientRect();
+          if (r.height === 0 || (r.bottom > 0 && r.top < win.innerHeight)) return;   // hidden, or still on screen
+          win.scrollTo({ top: Math.max(0, r.top + win.scrollY), behavior: 'auto' });
+        });
+      };
+      win.addEventListener('scroll', keepGameInView, { passive: true });
+      if (typeof win.ResizeObserver === 'function' && doc.body) new win.ResizeObserver(keepGameInView).observe(doc.body);
+    }
     const originalFetch = win.fetch.bind(win);
     let rewardSession;
     let rewardSessionAt = 0;

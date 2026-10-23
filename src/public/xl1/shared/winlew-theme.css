@@ -1,0 +1,91 @@
+/* WinLEW theme for the /xl1/ participation pages (2026-10-23 XL1 experience sprint).
+   Loaded after oxyon.css and xl1.css: it re-maps their tokens onto WinLEW 3.0's warm palette
+   (assets/experience.css) so these pages read as WinLEW, and adds the few pieces the hub and
+   arcade need. Oxyon's own pages stay on oxyon.io in Oxyon's colours. */
+:root {
+  --bg: #0c0907;
+  --graphite: #15100c;
+  --panel: #1b130d;
+  --plate-hi: #2a1d12;
+  --plate-lo: #1b130d;
+  --hairline: rgba(255, 226, 178, .10);
+  --hairline-strong: rgba(235, 177, 83, .26);
+  --text: #fff9ef;
+  --muted: #c9bca9;
+  --faint: #9c8f7c;
+  --gold: #f4bd59;
+  --gold-dim: #c87821;
+  --wl-amber: #ff9f32;
+  --wl-green: #78d9a0;
+  --wl-cool: #86b8e8;
+}
+body.xl1-shell { background: radial-gradient(1200px 600px at 50% -200px, rgba(244, 189, 89, .10), transparent 70%), var(--bg); }
+
+/* Brand: the WinLEW mole and wordmark in place of Oxyon's mark. */
+.brand .brand-mark { border-radius: 50%; }
+.brand-word { letter-spacing: .04em; font-weight: 700; }
+
+/* "How it works" steps. */
+.steps { list-style: none; margin: 18px 0 0; padding: 0; display: grid; gap: 10px; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); counter-reset: step; }
+.steps li { position: relative; padding: 14px 14px 14px 52px; border: 1px solid var(--hairline); border-radius: 14px; background: var(--panel); color: var(--muted); font-size: .95rem; line-height: 1.45; }
+.steps li strong { display: block; color: var(--text); margin-bottom: 2px; }
+.steps li::before { counter-increment: step; content: counter(step); position: absolute; left: 14px; top: 14px; width: 26px; height: 26px; border-radius: 50%; display: grid; place-items: center; background: rgba(244, 189, 89, .16); color: var(--gold); font-weight: 700; font-size: .85rem; }
+
+/* Account strip: who you are, and what's missing before rewards can be paid. */
+.account-strip { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px; margin-top: 18px; padding: 12px 14px; border: 1px solid var(--hairline-strong); border-radius: 14px; background: rgba(244, 189, 89, .06); }
+.account-strip .doc-note { margin: 0; flex: 1 1 260px; }
+.account-strip .cta-row { margin: 0; }
+
+/* Plain rules list (eligibility, what is and isn't true). */
+.rules { margin: 14px 0 0; padding: 0; list-style: none; display: grid; gap: 8px; }
+.rules li { padding-left: 26px; position: relative; color: var(--muted); line-height: 1.5; }
+.rules li::before { content: "✓"; position: absolute; left: 4px; color: var(--wl-green); font-weight: 700; }
+.rules li.no::before { content: "✕"; color: #ff887d; }
+.rules li strong { color: var(--text); }
+
+/* Collapsible technical detail. */
+details.more { margin-top: 14px; border: 1px solid var(--hairline); border-radius: 12px; background: var(--panel); }
+details.more > summary { cursor: pointer; padding: 12px 14px; color: var(--text); font-weight: 600; list-style: none; }
+details.more > summary::-webkit-details-marker { display: none; }
+details.more > summary::after { content: "+"; float: right; color: var(--gold); }
+details.more[open] > summary::after { content: "−"; }
+details.more > .more-body { padding: 0 14px 14px; color: var(--muted); line-height: 1.55; }
+details.more > .more-body p { margin: 8px 0; }
+
+/* Game card states: "earns XL1" vs "play only". */
+.chip.chip-earn { background: rgba(120, 217, 160, .14); color: var(--wl-green); border-color: rgba(120, 217, 160, .32); }
+.chip.chip-play { background: rgba(134, 184, 232, .12); color: var(--wl-cool); border-color: rgba(134, 184, 232, .3); }
+
+/* Hub: action tiles and the honest network strip. */
+.tiles { display: grid; gap: 12px; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); margin-top: 18px; }
+.tile { display: flex; flex-direction: column; gap: 6px; padding: 16px; border: 1px solid var(--hairline); border-radius: 16px; background: var(--panel); color: var(--text); text-decoration: none; transition: border-color .15s ease, transform .15s ease; }
+.tile:hover, .tile:focus-visible { border-color: var(--hairline-strong); transform: translateY(-1px); }
+.tile h3 { margin: 0; font-size: 1.1rem; }
+.tile p { margin: 0; color: var(--muted); line-height: 1.45; font-size: .95rem; }
+.tile .tile-top { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+.tile .card-action { margin-top: auto; color: var(--gold); font-weight: 600; }
+.tile.primary { border-color: var(--hairline-strong); background: linear-gradient(160deg, rgba(244, 189, 89, .12), var(--panel) 60%); }
+.net-strip { margin-top: 18px; padding: 14px; border: 1px solid var(--hairline); border-radius: 14px; background: var(--panel); }
+.net-strip ol { margin: 10px 0 0; padding: 0; list-style: none; display: grid; gap: 6px; }
+.net-strip li { display: flex; justify-content: space-between; gap: 10px; color: var(--muted); font-variant-numeric: tabular-nums; }
+.net-strip li strong { color: var(--text); font-weight: 600; }
+.net-strip li.ours strong { color: var(--gold); }
+.net-strip .src { margin-top: 10px; font-size: .85rem; color: var(--faint); }
+.built-by { display: flex; flex-wrap: wrap; gap: 6px 18px; align-items: baseline; }
+
+@media (prefers-reduced-motion: reduce) { .tile { transition: none; } .tile:hover { transform: none; } }
+
+/* xl1.css styles every span in .figures as a small uppercase label; a number nested in a value or
+   a sentence ("<span id=cap>20</span> XL1", "Up to <span>5</span> minutes") must stay inline. */
+.figures .v span:not(.v), .figures p span:not(.v) { display: inline; margin: 0; font: inherit; letter-spacing: inherit; text-transform: none; color: inherit; }
+.figures strong, .figures .v { color: var(--text); }
+/* Phones: the three reward figures side by side, so the games are one short scroll away. */
+@media (max-width: 560px) {
+  .product-hero .figures { gap: 8px; margin-top: 22px; }
+  .product-hero .figures > div { flex: 1 1 0; min-width: 0; padding: 12px 10px; }
+  .product-hero .figures .v { font-size: 1.25rem; }
+  .product-hero .figures .k { font-size: .58rem; letter-spacing: .1em; margin-bottom: 6px; }
+  .product-hero .figures p { font-size: .74rem; }
+  .product-hero h1 { font-size: clamp(1.9rem, 8vw, 2.4rem); }
+}
+.account-strip .doc-note { border: 0; background: none; padding: 0; box-shadow: none; }
