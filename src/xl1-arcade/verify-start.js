@@ -7,7 +7,8 @@
 // winlew.co relay, so it refuses requests without it.
 
 const ARCADE_RETURN = 'https://winlew.co/xl1/arcade/';
-const VERIFY_ORIGIN = 'https://winlew.co';
+// The bot's PUBLIC_BASE_URL: its verify pages are reached through winlew.co's PHP relay.
+const VERIFY_BASE = 'https://winlew.co/xl1/verify/api-proxy.php';
 
 /** True for a real Discord ID; wallet-backed WinLEW logins ("wallet:…") have no Discord account. */
 export const isDiscordIdentity = id => /^\d{17,20}$/.test(String(id ?? ''));
@@ -16,12 +17,12 @@ export function makeStartVerification({
   base = process.env.GEOHACKERS_VERIFY_LOCAL_URL || 'http://127.0.0.1:8793',
   token = process.env.GEOHACKERS_WEB_VERIFY_TOKEN || '',
   returnTo = process.env.XL1_ARCADE_RETURN_URL || ARCADE_RETURN,
-  verifyOrigin = process.env.XL1_VERIFY_PUBLIC_ORIGIN || VERIFY_ORIGIN,
+  verifyBase = process.env.XL1_VERIFY_PUBLIC_BASE || VERIFY_BASE,
   fetchFn = fetch,
 } = {}) {
   const url = `${String(base).trim().replace(/\/$/, '')}/api/web-verify-session`;
-  const origin = String(verifyOrigin).trim().replace(/\/$/, '').replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-  const verifyLink = new RegExp(`^${origin}/verify/[A-Za-z0-9_-]{16,64}$`);
+  const prefix = `${String(verifyBase).trim().replace(/\/$/, '')}/verify/`;
+  const verifyLink = link => link.startsWith(prefix) && /^[A-Za-z0-9_-]{16,64}$/.test(link.slice(prefix.length));
   return async function startVerification(identityId) {
     if (!isDiscordIdentity(identityId)) throw new Error('needs_identity_sync');
     if (!String(token).trim()) throw new Error('xl1_verify_unavailable');
@@ -38,8 +39,8 @@ export function makeStartVerification({
     }
     const body = await response.json().catch(() => ({}));
     if (!response.ok) throw new Error('xl1_verify_unavailable');
-    // Only a link to the public verify page on winlew.co is handed to the browser.
-    if (typeof body.url !== 'string' || !verifyLink.test(body.url)) {
+    // Only a link to the bot's public verify page (XL1_VERIFY_PUBLIC_BASE) is handed to the browser.
+    if (typeof body.url !== 'string' || !verifyLink(body.url)) {
       throw new Error('xl1_verify_unavailable');
     }
     return { url: body.url, expiresAt: body.expiresAt };
