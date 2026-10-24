@@ -299,6 +299,8 @@ export function buildWebsiteLinks({ baseUrl = (process.env.WEBSITE_BASE_URL || '
     `• Verify wallet — ${u('/verify/')}`,
     `• Link Wallet + Roles — ${u('/mole-link/')}`,
     `• The Mole Hub (games) — ${u('/mole-hub/')}`,
+    `• XL1 Arcade (earn real XL1) — ${u('/xl1/arcade/')}`,
+    `• XL1 Hub — ${u('/xl1/')}`,
     `• Claimable Quiz — ${u('/quiz/')}`,
     `• $WinLEW Faucet — ${u('/faucet/')}`,
     `• HODL Rewards — ${u('/hodl/')}`,
