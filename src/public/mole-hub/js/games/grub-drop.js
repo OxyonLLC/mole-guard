@@ -1,8 +1,10 @@
 // WinLEW Gaming Hub game chunk: Grub Drop
-// Mole-themed tap-to-clear puzzle (SameGame / Collapse). Tap a group of 2+ touching
-// same-colored grubs to pop them; grubs above fall, columns collapse to fill gaps.
-// Bigger groups score exponentially; rapid clears build a combo. Session ends when
-// no group of 2+ remains; clearing the whole board earns a bonus. Then a reward box.
+// Mole-themed tap-to-clear puzzle, "Rising Burrow" (2026-10-24). Tap a group of 2+ touching
+// same-colored grubs to pop them; grubs above fall. A new row pushes up from the bottom on a
+// timer that speeds up every 30 s survived, and a 4th then 5th colour joins. The run ends when
+// a row pushes into a full top row. Points grow steadily with the grubs you pop (not with luck),
+// so a round's score tracks how long and how well it was played. Then a reward box.
+// The old version ended when no pair was left, about 22 taps or 10 seconds.
 (function () {
   window.WinLEWGameFactories = window.WinLEWGameFactories || {};
   window.WinLEWGameFactories.grubdrop = function create_grubdrop(deps) {
@@ -36,9 +38,25 @@
         const BOARD_H = CELL * ROWS;
         const OX = Math.floor((W - BOARD_W) / 2);               // board origin x
         const OY = H - BOARD_H - PAD;                           // board sits at the bottom (thumb reach)
-        const SCORE_PER_LEW = 6;                                // score -> raw base divisor; hub economy scale applies below
-        const CLEAR_BONUS = 500;                                // full board clear bonus
+        // Rounds now last minutes, not seconds: the divisor keeps a typical round's payout where a
+        // typical old round's was (about 340 raw), so WinLEW paid per minute of play goes down.
+        const SCORE_PER_LEW = 22;                               // score -> raw base divisor; hub economy scale applies below
+        const CLEAR_BONUS = 300;                                // popping every grub on the board
+        const GOLDEN_BONUS = 200;                               // popping a Golden Grub pair
         const COMBO_WINDOW_MS = 2600;
+        // Rising Burrow tuning, settled with docs/marathon-2026-10/sprint-grubdrop/grubdrop-sim.mjs:
+        // casual and good bots both last about 2-4 minutes (median about 3), at 41-45 points/s.
+        const START_ROWS = 5;
+        const LEVEL_MS = 30000;                                 // a level every 30 s survived
+        const FIRST_RISE_MS = 5500, RISE_STEP_MS = 450, MIN_RISE_MS = 1800;
+        const GOLDEN_ROW_CHANCE = 1 / 12;
+        // A run has to be played to pay: the board now fills by itself, so without this an idle
+        // run ended after about 38 s and still took the minimum payout. About 15 s of real play.
+        const MIN_PAID_SCORE = 600;
+        const riseInterval = (level) => Math.max(MIN_RISE_MS, FIRST_RISE_MS - (level - 1) * RISE_STEP_MS);
+        const coloursAt = (level) => (level >= 6 ? 5 : level >= 3 ? 4 : 3);   // worm, grub, mushroom, then crystal, then coin
+        // Steady points: 10 a grub, +15 for each grub past 4 in one clump, x1.0-1.6 for a live combo.
+        const popScore = (n, combo) => Math.round((n * 10 + Math.max(0, n - 4) * 15) * (1 + Math.min(combo, 6) * 0.1));
 
         // WinLEW Underground collectible set (2026-07-19 visual rebrand,
         // spawn mechanic tuned 2026-07-19 after simulated playtesting). Six
@@ -118,6 +136,22 @@
           return arr;
         }
 
+        // One new row for the bottom: the colours open at this level, sometimes a Golden Grub pair.
+        function newRow(level) {
+          const colours = coloursAt(level);
+          const row = [];
+          for (let c = 0; c < COLS; c++) row.push(rand(colours));
+          if (Math.random() < GOLDEN_ROW_CHANCE) { const c = rand(COLS - 1); row[c] = 5; row[c + 1] = 5; }
+          return row;
+        }
+
+        function startGrid() {
+          const g = [];
+          for (let r = 0; r < ROWS; r++) g[r] = r >= ROWS - START_ROWS ? newRow(1) : new Array(COLS).fill(-1);
+          return g;
+        }
+
+        // The pre-2026-10-24 full board (kept for reference; Rising Burrow starts from startGrid()).
         function emptyGrid() {
           const g = [];
           for (let r = 0; r < ROWS; r++) { g[r] = []; for (let c = 0; c < COLS; c++) g[r][c] = -1; }
@@ -167,7 +201,12 @@
 
         function newSession() {
           state = {
-            grid: emptyGrid(),
+            grid: startGrid(),
+            level: 1,
+            elapsed: 0,                      // ms of play (paused while the view is hidden)
+            riseIn: riseInterval(1),         // ms until the next row pushes up
+            popped: 0,
+            rising: 0,                       // 0..1 while the board slides up a row
             score: 0,
             combo: 0,
             bestCombo: 0,
@@ -238,25 +277,29 @@
             for (let r = ROWS - 1; r >= 0; r--) if (grid[r][c] >= 0) stackCol.push(grid[r][c]);
             for (let r = ROWS - 1; r >= 0; r--) grid[r][c] = stackCol.length ? (r >= ROWS - stackCol.length ? stackCol[ROWS - 1 - r] : -1) : -1;
           }
-          // collapse: keep only non-empty columns, shift left
-          const nonEmpty = [];
-          for (let c = 0; c < COLS; c++) {
-            let has = false;
-            for (let r = 0; r < ROWS; r++) if (grid[r][c] >= 0) { has = true; break; }
-            if (has) nonEmpty.push(c);
-          }
-          if (nonEmpty.length < COLS) {
-            const next = [];
-            for (let r = 0; r < ROWS; r++) { next[r] = []; for (let c = 0; c < COLS; c++) next[r][c] = -1; }
-            nonEmpty.forEach((srcC, dstC) => { for (let r = 0; r < ROWS; r++) next[r][dstC] = grid[r][srcC]; });
-            state.grid = next;
-          }
+          // Columns no longer slide together: in Rising Burrow an empty column refills from below.
         }
+
+        // Push every column up one row and add a new bottom row. A full top row means the burrow
+        // is full: the run ends.
+        function riseRow() {
+          const grid = state.grid;
+          if (grid[0].some((v) => v >= 0)) { endSession(); return; }
+          grid.shift();
+          grid.push(newRow(state.level));
+          state.rising = 1;
+          hoverGroup = [];
+          state.riseIn = riseInterval(state.level);
+          if (Sound) Sound.blip(120, 0.05, 'triangle', 0.025);
+          renderHud();
+        }
+        // A column has reached the top row: the next row to rise ends the run unless it is cleared.
+        function inDanger() { return state && state.grid[0].some((v) => v >= 0); }
 
         function tapAt(px, py) {
           if (!state || state.over || inputLocked || anim) return;
           const c = Math.floor((px - OX) / CELL);
-          const r = Math.floor((py - OY) / CELL);
+          const r = Math.floor((py - OY - state.rising * CELL) / CELL);   // the board may be mid-slide
           if (!inBounds(r, c) || state.grid[r][c] < 0) return;
           const popType = state.grid[r][c];
           const group = groupAt(r, c);
@@ -269,15 +312,15 @@
             renderHud();
             return;
           }
-          // score: exponential in group size, scaled by the live combo
-          const base = group.length * (group.length - 1) * 5;
-          const comboMult = 1 + state.combo * 0.15;
-          state.score += Math.round(base * comboMult);
+          // score: steady per grub, a little extra for big clumps, scaled by the live combo
+          const golden = popType === 5;
+          const earned = popScore(group.length, state.combo) + (golden ? GOLDEN_BONUS : 0);
+          state.score += earned;
+          state.popped += group.length;
           state.combo += 1;
           state.bestCombo = Math.max(state.bestCombo, state.combo);
           state.comboTimer = COMBO_WINDOW_MS;
           state.moves += 1;
-          const earned = Math.round(base * comboMult);
           const center = group.reduce((p, cell) => ({ x: p.x + OX + cell[1] * CELL + CELL / 2, y: p.y + OY + cell[0] * CELL + CELL / 2 }), { x: 0, y: 0 });
           floaters.push({ x: center.x / group.length, y: center.y / group.length, text: `+${earned}`, life: 760, maxLife: 760, rare: (COLLECTIBLES[popType] || COLLECTIBLES[0]).tier !== 'common' });
           hoverGroup = [];
@@ -305,29 +348,49 @@
         function finishSettle() {
           anim = null;
           inputLocked = false;
-          if (!anyMovesLeft()) endSession();
+          // Every grub popped: a bonus, and the next row comes straight away.
+          if (boardEmpty()) {
+            state.score += CLEAR_BONUS;
+            floaters.push({ x: W / 2, y: OY + BOARD_H / 2, text: `Burrow clear! +${CLEAR_BONUS}`, life: 1200, maxLife: 1200, rare: true });
+            setMoleExpression('celebrate', 1600);
+            state.riseIn = 0;
+            renderHud();
+          }
         }
 
         function endSession() {
           if (!state || state.over) return;
           state.over = true;
           inputLocked = true;
-          const cleared = boardEmpty();
-          if (cleared) state.score += CLEAR_BONUS;
+          const cleared = false;
+          const survived = Math.round(state.elapsed / 1000);
+          const survivedText = `${Math.floor(survived / 60)}:${String(survived % 60).padStart(2, '0')}`;
           if (state.score > meta.best) { meta.best = state.score; save(Storage.grubState, meta); }
-          if (Sound) { cleared ? Sound.win() : Sound.coin(); }
-          setMoleExpression(cleared ? 'celebrate' : 'idle', cleared ? 2200 : 100);
+          if (Sound) Sound.coin();
+          setMoleExpression('idle', 100);
           renderHud();
 
-          const rawBaseReward = clamp(Math.round(state.score / SCORE_PER_LEW), 60, 1000);
+          const run = { score: state.score, bestCombo: state.bestCombo, moves: state.moves, level: state.level, survivedMs: Math.round(state.elapsed), popped: state.popped };
+          state.rewardOpen = true;
+          if (run.score < MIN_PAID_SCORE) {
+            showRewardOverlay({
+              title: 'Grub Drop — Burrow Full',
+              badge: `Level ${run.level} · ${survivedText}`,
+              text: `You scored <strong>${run.score}</strong> in ${survivedText}.<br><br>No payout this time: a run pays from <strong>${MIN_PAID_SCORE}</strong> points. Pop clumps before the rows fill the burrow.`,
+              boxes: [],
+              continueLabel: 'Play again',
+              onContinue: () => { start(); },
+            });
+            return;
+          }
+          const rawBaseReward = clamp(Math.round(run.score / SCORE_PER_LEW), 60, 1000);
           const baseReward = balanceGameReward('grubdrop', rawBaseReward);
           const token = Date.now() + '-' + Math.random().toString(16).slice(2);
           const boxes = buildRewardBoxes();
-          state.rewardOpen = true;
           showRewardOverlay({
-            title: 'Grub Drop — Session Complete',
-            badge: cleared ? 'Board cleared!' : 'No moves left',
-            text: `You scored <strong>${state.score}</strong>${cleared ? ` <span class="muted">(+${CLEAR_BONUS} clear bonus)</span>` : ''}.<br>Best combo: <strong>x${state.bestCombo}</strong> over ${state.moves} pops.<br><br>Base payout: <strong>${baseReward.toFixed(2)} WinLEW</strong>. Pick a reward box.`,
+            title: 'Grub Drop — Burrow Full',
+            badge: `Level ${state.level} · ${survivedText}`,
+            text: `You scored <strong>${state.score}</strong> and held the burrow for <strong>${survivedText}</strong>, reaching level <strong>${state.level}</strong>.<br>${state.popped} grubs popped · best combo <strong>x${state.bestCombo}</strong>.<br><br>Base payout: <strong>${baseReward.toFixed(2)} WinLEW</strong>. Pick a reward box.`,
             boxes,
             continueLabel: 'Play again',
             onPick: (box) => {
@@ -336,11 +399,11 @@
               const claimPromise = postRewardClaim({
                 game: 'grubdrop',
                 roundKey: `session-${token}`,
-                roundLabel: `Grub Drop session — ${state.score} pts`,
+                roundLabel: `Grub Drop session — ${run.score} pts`,
                 baseReward: rawBaseReward,
                 multiplier: box.multiplier,
                 payout,
-                meta: { score: state.score, bestCombo: state.bestCombo, moves: state.moves, cleared, rawBaseReward },
+                meta: { ...run, cleared, rawBaseReward, mode: 'rising-burrow' },
               });
               // Corrects this optimistic credit to the server-authoritative
               // amount (up, down, or rolled back entirely) the moment the
@@ -764,8 +827,24 @@
           ctx.fillText(state.combo > 1 ? `COMBO x${state.combo}` : 'GRUB DROP', OX + 145, OY - 82);
           ctx.fillStyle = 'rgba(255,238,202,.72)';
           ctx.font = '700 18px system-ui';
-          ctx.fillText(`${state.moves} pops  •  ${state.score} points`, OX + 147, OY - 50);
+          ctx.fillText(`Level ${state.level}  •  ${state.score} points`, OX + 147, OY - 50);
+          // Next-row meter: fills as the next row gets closer; red when the burrow is nearly full.
+          const meterX = OX + 147, meterY = OY - 34, meterW = BOARD_W - 162, meterH = 12;
+          const fill = state.over ? 0 : 1 - clamp(state.riseIn / riseInterval(state.level), 0, 1);
+          const danger = inDanger();
+          ctx.fillStyle = 'rgba(255,238,202,.16)';
+          roundRect(meterX, meterY, meterW, meterH, 6); ctx.fill();
+          ctx.fillStyle = danger ? '#ff6f61' : '#ffcc47';
+          roundRect(meterX, meterY, Math.max(meterH, meterW * fill), meterH, 6); ctx.fill();
           ctx.restore();
+          if (danger && !state.over) {
+            ctx.save();
+            ctx.globalAlpha = 0.35 + 0.25 * Math.sin(performance.now() / 160);
+            ctx.strokeStyle = '#ff6f61';
+            ctx.lineWidth = 6;
+            roundRect(OX - 4, OY - 4, BOARD_W + 8, CELL + 8, 10); ctx.stroke();
+            ctx.restore();
+          }
           const popping = anim && anim.kind === 'pop';
           const settling = anim && anim.kind === 'settle';
           const popK = popping ? (anim.t / anim.dur) : 0;       // 0..1
@@ -775,7 +854,7 @@
               const t = state.grid[r][c];
               if (t < 0) continue;
               const cx = OX + c * CELL + CELL / 2;
-              const cy = OY + r * CELL + CELL / 2;
+              const cy = OY + r * CELL + CELL / 2 + state.rising * CELL;   // slides up as a row arrives
               let scale = 1, alpha = 1;
               if (settling) scale = 0.86 + 0.14 * easeOut(settleK);
               const selected = hoverGroup.some(([hr, hc]) => hr === r && hc === c);
@@ -798,7 +877,7 @@
             for (const k of anim.cells) {
               const [pr, pc] = k.split(',').map(Number);
               const cx = OX + pc * CELL + CELL / 2;
-              const cy = OY + pr * CELL + CELL / 2;
+              const cy = OY + pr * CELL + CELL / 2 + state.rising * CELL;
               drawCollectible(cx, cy, CELL, anim.popType != null ? anim.popType : 0, 1 + popK * 0.55, 1 - popK);
             }
           }
@@ -832,7 +911,7 @@
           if (bestEl) bestEl.textContent = String(meta.best || 0);
           if (comboEl) comboEl.textContent = state && state.combo > 1 ? `x${state.combo}` : '—';
           if (movesEl) movesEl.textContent = state ? String(state.moves) : '0';
-          if (modeEl) modeEl.textContent = !state ? 'Ready' : state.over ? 'Session over' : 'Tapping';
+          if (modeEl) modeEl.textContent = !state ? 'Ready' : state.over ? 'Burrow full' : `Level ${state.level}`;
         }
 
         function renderAll() {
@@ -853,6 +932,23 @@
               state.comboTimer -= dt;
               if (state.comboTimer <= 0) { state.combo = 0; renderHud(); }
             }
+          }
+          // Rows rise and time counts only while the board is in play: not behind the how-to-play
+          // screen (the hub can open it over a live run) or any other overlay.
+          const launchModal = document.getElementById('gameLaunchModal');
+          const covered = (launchModal && !launchModal.classList.contains('hidden')) || (rewardOverlay && !rewardOverlay.classList.contains('hidden'));
+          if (state && !state.over && !covered) {
+            state.elapsed += dt;
+            const level = 1 + Math.floor(state.elapsed / LEVEL_MS);
+            if (level !== state.level) {
+              state.level = level;
+              floaters.push({ x: W / 2, y: OY + 60, text: `Level ${level}${coloursAt(level) > coloursAt(level - 1) ? ' · new colour!' : ''}`, life: 1400, maxLife: 1400, rare: true });
+              setMoleExpression('excited', 1100);
+              renderHud();
+            }
+            if (state.rising > 0) state.rising = Math.max(0, state.rising - dt / 160);
+            state.riseIn -= dt;
+            if (state.riseIn <= 0 && !anim) riseRow();
           }
           if (state?.particles?.length) {
             const dtSec = dt / 1000;
@@ -893,7 +989,7 @@
           newSession();
           renderAll();
           ensureLoop();
-          if (hintEl) hintEl.textContent = 'Tap a clump of 2+ matching grubs to pop them. Chain fast for combo bonuses!';
+          if (hintEl) hintEl.textContent = 'Pop clumps of 2+ before the burrow fills: a new row rises from below, faster every 30 seconds.';
         }
 
         function startOrResume() {
@@ -952,7 +1048,7 @@
           const p = pointerToCanvas(ev);
           if (!p.inside) { hoverGroup = []; return; }
           const c = Math.floor((p.x - OX) / CELL);
-          const r = Math.floor((p.y - OY) / CELL);
+          const r = Math.floor((p.y - OY - state.rising * CELL) / CELL);
           hoverGroup = inBounds(r, c) && state.grid[r][c] >= 0 ? groupAt(r, c) : [];
           if (hoverGroup.length < 2) hoverGroup = [];
         });

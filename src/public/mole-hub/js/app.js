@@ -167,8 +167,8 @@ const catalogGames = [
     launch: 'grubdrop',
     platform: 'mobile',
     subtitle: 'Mobile / Puzzle Tap',
-    description: 'Match richly illustrated cave collectibles, hunt guaranteed rare pairs, collapse the board, and chain quick clears for escalating combo scores.',
-    stats: [['Difficulty', '2/5'], ['Round', 'Quick'], ['Payout', '2–160 LEW']],
+    description: 'Hold the burrow: pop clumps of matching cave collectibles while new rows rise from below, faster every 30 seconds, with new colours joining as you go.',
+    stats: [['Difficulty', '3/5'], ['Round', '2–5 min'], ['Payout', '2–160 LEW']],
     tags: ['mobile', 'new', 'live'],
     status: 'live',
     featuredOrder: 3,
@@ -1405,15 +1405,15 @@ const gameLaunchCopy = {
   grubdrop: {
     eyebrow: 'Mobile / Puzzle Tap',
     title: 'Grub Drop',
-    desc: 'A mole-themed tap puzzle. Tap any clump of matching grubs to pop them, watch the rest tumble down, and chain fast clears for combo multipliers. Quick thumb-friendly sessions that pay out a reward box at the end.',
+    desc: 'Rising Burrow: a mole-themed tap puzzle against the clock. Pop clumps of matching grubs while new rows push up from below. Every 30 seconds the rows come faster, and new colours join. Hold out as long as you can, then pick a reward box.',
     image: './assets/grubdrop-card-600.jpg',
     tips: [
       '👆 Tap a group of 2 or more touching same-colored grubs to pop the whole clump',
-      '🧩 Bigger clumps score way more — hold out for 4, 5, 6+ matching grubs',
-      '🔥 Pop again quickly to build a combo multiplier before it cools down',
-      '⬇️ Grubs above fall to fill gaps and empty columns slide together',
-      '🏁 The session ends when no group of 2+ is left — clearing the whole board earns a bonus',
-      '🎁 Your final score sets the base payout, then you pick a reward box'
+      '⬆️ A new row rises from the bottom; the bar above the board shows when the next one comes',
+      '⏱️ Every 30 seconds rows rise faster, and at levels 3 and 6 a new colour joins',
+      '🟥 When the board glows red a column has reached the top: clear it, or the next row ends the run',
+      '🔥 Pop again quickly to build a combo, and leave as few lone grubs as you can',
+      '🎁 From 600 points your score sets the base payout, then you pick a reward box'
     ]
   },
   moleice: {
