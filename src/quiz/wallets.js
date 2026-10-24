@@ -1,11 +1,22 @@
 const fs = require('fs');
 const path = require('path');
 
-const SRC_DATA_LINKS = path.resolve(__dirname, '..', 'data', 'linked_wallets.json');
-const PROJECT_ROOT_DATA_LINKS = path.resolve(__dirname, '..', '..', 'data', 'linked_wallets.json');
-const FAUCET_WALLET_LINKS = path.resolve(__dirname, '..', 'faucet', 'wallet_links.json');
-const FAUCET_REGISTRATIONS = path.resolve(__dirname, '..', 'faucet', 'registrations.json');
-const FAUCET_AIRDROPS = path.resolve(__dirname, '..', 'faucet', 'airdrops.json');
+// Defaults are the production locations. FAUCET_DATA_DIR matches the override
+// already honoured by mole/web.js and mole/walletLink.js; LINKED_WALLETS_DIRS
+// (path-delimited, src first then root) lets an isolated process point the
+// mole mirrors at disposable copies. Both are read per call.
+function faucetFile(name) {
+  const dir = String(process.env.FAUCET_DATA_DIR || '').trim() || path.resolve(__dirname, '..', 'faucet');
+  return path.resolve(dir, name);
+}
+
+function linkedWalletFiles() {
+  const override = String(process.env.LINKED_WALLETS_DIRS || '').trim();
+  const dirs = override
+    ? override.split(path.delimiter).filter(Boolean)
+    : [path.resolve(__dirname, '..', 'data'), path.resolve(__dirname, '..', '..', 'data')];
+  return dirs.map((dir) => path.resolve(dir, 'linked_wallets.json'));
+}
 
 function readJson(filePath, fallback) {
   try {
@@ -56,7 +67,7 @@ function normalizeCandidate(record, source, intent) {
 }
 
 function getWalletLinks() {
-  const raw = readJson(FAUCET_WALLET_LINKS, {});
+  const raw = readJson(faucetFile('wallet_links.json'), {});
   if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return {};
   if (raw.links && typeof raw.links === 'object') return raw.links;
   return raw;
@@ -77,20 +88,21 @@ function pickPreferredWallet(candidates) {
 function getLinkedWallet(discordUserId, intent = 'payout') {
   const userId = String(discordUserId);
   const links = getWalletLinks();
-  const moleLinks = readWalletMap(SRC_DATA_LINKS);
-  const rootLinks = readWalletMap(PROJECT_ROOT_DATA_LINKS);
+  const [srcLinksFile, rootLinksFile] = linkedWalletFiles();
+  const moleLinks = srcLinksFile ? readWalletMap(srcLinksFile) : {};
+  const rootLinks = rootLinksFile ? readWalletMap(rootLinksFile) : {};
   const candidates = [
     normalizeCandidate(links[userId], 'faucet', intent),
     normalizeCandidate(moleLinks[userId], 'mole-src-data', intent),
     normalizeCandidate(rootLinks[userId], 'mole-root-data', intent),
   ];
 
-  const legacyRegistrations = readJson(FAUCET_REGISTRATIONS, {});
+  const legacyRegistrations = readJson(faucetFile('registrations.json'), {});
   if (legacyRegistrations && typeof legacyRegistrations === 'object' && !Array.isArray(legacyRegistrations)) {
     candidates.push(normalizeCandidate(legacyRegistrations[userId], 'legacy-registrations', intent));
   }
 
-  const legacyAirdrops = readJson(FAUCET_AIRDROPS, {});
+  const legacyAirdrops = readJson(faucetFile('airdrops.json'), {});
   if (legacyAirdrops && typeof legacyAirdrops === 'object' && !Array.isArray(legacyAirdrops)) {
     candidates.push(normalizeCandidate(legacyAirdrops[userId], 'legacy-airdrops', intent));
   }

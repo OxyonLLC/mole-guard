@@ -206,6 +206,28 @@ function tallyStats(rows, hourAgo) {
   return { dailyPayout: Number(dailyPayout.toFixed(2)), hourlyClaims };
 }
 
+// Reconciliation compares local lifetime winnings to validated guest claims,
+// including rows previously moved to THIS owner. A retry must not see an empty
+// guest ledger as a new legacy gap. No new credit or eligibility rule is added.
+export async function getGuestReconciliationTotal(fromId, toId) {
+  const from = String(fromId || ''), to = resolveAccountId(String(toId || ''));
+  if (!from.startsWith('guest:') || !to) throw new Error('invalid_reconciliation_identity');
+  const match = { $or: [{ discordUserId: from }, { discordUserId: to, reassignedFrom: from }] };
+  const db = await authoritativeDb();
+  if (db) {
+    try {
+      const rows = await db.collection(collName()).aggregate([
+        { $match: match }, { $group: { _id: null, total: { $sum: '$payout' } } },
+      ]).toArray();
+      return Number(Number(rows[0]?.total || 0).toFixed(2));
+    } catch (error) { if (isMongoEnabled()) throw error; }
+  }
+  const total = readFileDb().filter(row => String(row.discordUserId) === from
+    || (String(row.discordUserId) === to && String(row.reassignedFrom) === from))
+    .reduce((sum, row) => sum + Number(row.payout || 0), 0);
+  return Number(total.toFixed(2));
+}
+
 export async function getRewardSummary(discordUserId) {
   const rows = await listRewardClaims(discordUserId, 1000);
   const byGame = {};

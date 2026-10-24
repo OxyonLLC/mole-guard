@@ -201,6 +201,31 @@ const catalogGames = [
   },
 ];
 
+// Phase 4A presentation truth. Gameplay and reward logic remain in the
+// existing game modules; this catalog only explains what can be launched and
+// what the browser can (and cannot) prove.
+const phase4aCatalogTruth = {
+  rootglide: { maturity: 'Live', stats: [['Difficulty', '1/5'], ['Session', 'Quick'], ['Controls', 'Touch + keys']], rewardNote: 'Eligible results use the existing server claim flow; a local score alone is not a confirmed reward.' },
+  burrowblaster: { maturity: 'Live', stats: [['Difficulty', '2/5'], ['Session', 'Quick'], ['Controls', 'Touch + keys']], rewardNote: 'Eligible results use the existing server claim flow; payout is confirmed only by the server response.' },
+  pacmole: { maturity: 'Live', stats: [['Difficulty', '2/5'], ['Levels', '20'], ['Controls', 'Keyboard']], rewardNote: 'Eligible results use the existing server claim flow; local leaderboard entries remain on this device.' },
+  diglew: { maturity: 'Live', stats: [['Difficulty', '2/5'], ['Session', 'Longer'], ['Controls', 'Touch + keys']], rewardNote: 'Checkpoint claims use the existing server flow; the interface distinguishes local score from confirmed payout.' },
+  moleice: { maturity: 'Experimental', badge: 'EXPERIMENTAL', stats: [['Difficulty', '2/5'], ['Session', 'Quick'], ['Controls', 'Touch + keys']], rewardNote: 'Playable experimental build. Any eligible claim still requires the existing server confirmation.' },
+  tunneltap: { maturity: 'Live', stats: [['Difficulty', '2/5'], ['Session', 'Quick'], ['Controls', 'Touch + keys']], rewardNote: 'Eligible results use the existing server claim flow; the displayed run score is not itself payout proof.' },
+  grubdrop: { maturity: 'Live', stats: [['Difficulty', '2/5'], ['Session', 'Quick'], ['Controls', 'Touch']], rewardNote: 'Eligible results use the existing server claim flow; locally shown progress is not a confirmed reward.' },
+  molespades: { maturity: 'Live', stats: [['Difficulty', '3/5'], ['Session', 'Full match'], ['Controls', 'Touch + mouse']], rewardNote: 'Match completion uses the existing claim flow. Server confirmation—not the win animation—records a reward.' },
+};
+catalogGames.forEach((game) => Object.assign(game, phase4aCatalogTruth[game.id] || {}));
+catalogGames.push({
+  id: 'molemarketrush', title: 'Mole Market Rush', platform: 'mobile',
+  subtitle: 'Casual market concept',
+  description: 'A planned casual market game. It is shown as coming—not presented as playable.',
+  stats: [['State', 'Coming'], ['Session', 'Unknown'], ['Controls', 'Not final']],
+  tags: ['mobile', 'planned'], status: 'planned', maturity: 'Coming', featuredOrder: 9,
+  thumb: './assets/molemarketrush-card-600.jpg', badge: 'COMING', pill: 'In development',
+  rewardNote: 'No availability or reward behavior is claimed.',
+  shareText: 'Mole Market Rush is a planned WinLEW game concept.', primary: false,
+});
+
 function detectDeviceProfile() {
   const coarse = window.matchMedia?.('(pointer: coarse)').matches ?? false;
   const narrow = window.matchMedia?.('(max-width: 980px)').matches ?? window.innerWidth < 980;
@@ -277,6 +302,7 @@ function catalogCardTemplate(game) {
   const live = game.status === 'live';
   const featured = Number(game.featuredOrder || 99) <= 2;
   const flag = game.badge ? `<span class="catalog-flag ${live ? '' : 'soon'}">${escapeHtml(game.badge)}</span>` : '';
+  const maturity = game.maturity || (live ? 'Live' : 'Coming');
   const shareBtn = live ? `<button type="button" class="catalog-share-btn" data-share="${escapeHtml(game.id)}">↗ Share</button>` : '';
   const cta = live
     ? `<button data-launch="${escapeHtml(game.launch)}" class="btn ${game.primary ? 'primary' : ''} catalog-play-btn">▶ Start</button>`
@@ -308,6 +334,10 @@ function catalogCardTemplate(game) {
         </div>
         <p class="catalog-desc">${escapeHtml(game.description)}</p>
         <div class="catalog-stats">${stats}</div>
+        <div class="catalog-trust">
+          <span><strong>Product:</strong> ${escapeHtml(maturity)}</span>
+          <span><strong>Record:</strong> ${escapeHtml(game.rewardNote || 'See the game result and server response for status.')}</span>
+        </div>
         <div class="catalog-actions-row">
           ${cta}
           <div class="catalog-side-actions">
@@ -453,7 +483,25 @@ function load(key, fallback) {
 }
 
 
-function loadWallet() { return Number(load(Storage.wallet, 0)) || 0; }
+const WalletOwnerKey = 'winlew.wallet.owner';
+function walletOwner(auth = getAuthContext()) {
+  return auth.session ? `member:${auth.app}:${auth.session}` : 'guest';
+}
+function isCurrentHubAuth(auth) {
+  const current = getAuthContext();
+  return current.session === auth.session && current.app === auth.app;
+}
+function loadWallet() {
+  const owner = localStorage.getItem(WalletOwnerKey);
+  if (owner && owner !== 'guest' && owner !== walletOwner()) {
+    // A member mirror never follows the browser into another account or
+    // guest mode. Reset only the display cache, not any server records.
+    save(Storage.wallet, 0);
+    localStorage.setItem(WalletOwnerKey, walletOwner());
+    return 0;
+  }
+  return Number(load(Storage.wallet, 0)) || 0;
+}
 function setNavArcadeMetric(amount) {
   const formatted = Number(amount || 0).toFixed(2);
   const payload = {
@@ -470,6 +518,7 @@ function renderWalletDisplays() {
 }
 function saveWallet(value) {
   save(Storage.wallet, Number(value.toFixed(2)));
+  localStorage.setItem(WalletOwnerKey, walletOwner());
   renderWalletDisplays();
 }
 function addWallet(amount) {
@@ -516,6 +565,60 @@ function verificationDate(unixSeconds) {
   return new Date(value * 1000).toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: 'numeric' });
 }
 
+const yourPlayState = {
+  connection: getAuthContext().session ? 'remembered' : 'guest',
+  verification: getAuthContext().session ? 'checking' : 'guest',
+  history: 'checking',
+  historyCount: null,
+};
+
+function setYourPlayText(id, value) {
+  const el = document.getElementById(id);
+  if (el) el.textContent = value;
+}
+
+function renderYourPlay() {
+  const connected = yourPlayState.connection === 'confirmed';
+  const remembered = yourPlayState.connection === 'remembered';
+  setYourPlayText('yourPlayConnection', connected ? 'Account session confirmed' : (remembered ? 'Session found — confirming' : 'Guest play active'));
+  setYourPlayText('yourPlayConnectionHelp', connected
+    ? 'The server accepted the existing WinLEW session. No wallet address is displayed here.'
+    : (remembered ? 'A browser session exists, but it is not trusted until the server accepts it.' : 'No connection is required to browse or play supported games.'));
+  const verificationLabels = { current: 'Wallet verification current', expired: 'Verification expired', unavailable: 'Verification unavailable', guest: 'Not checked for guests', checking: 'Checking profile…' };
+  setYourPlayText('yourPlayVerification', verificationLabels[yourPlayState.verification] || 'Verification unavailable');
+  setYourPlayText('yourPlayVerificationHelp', yourPlayState.verification === 'current'
+    ? 'Confirmed by the existing private profile response.'
+    : (yourPlayState.verification === 'expired' ? 'Reconnect through Verify when an eligible action requires current verification.' : 'No verified state is inferred from browser storage.'));
+  const historyLabel = yourPlayState.history === 'available'
+    ? `${yourPlayState.historyCount} server-confirmed record${yourPlayState.historyCount === 1 ? '' : 's'}`
+    : (yourPlayState.history === 'empty' ? 'No server records yet' : (yourPlayState.history === 'unavailable' ? 'History unavailable' : 'Checking history…'));
+  setYourPlayText('yourPlayHistory', historyLabel);
+  setYourPlayText('yourPlayHistoryHelp', yourPlayState.history === 'unavailable'
+    ? 'The history service could not answer. This is not shown as zero activity.'
+    : 'Only accepted server history is counted here; local scoreboards remain local.');
+  setYourPlayText('yourPlayNext', connected
+    ? 'Next: play, then use Profile to inspect recorded participation and Proof of Value.'
+    : 'Next: play as a guest, or connect when you want eligible records linked to your profile.');
+}
+
+function updateYourPlayFromProfile(data) {
+  yourPlayState.connection = 'confirmed';
+  const verification = data?.verification || {};
+  const expired = Number(verification.expires_at || 0) > 0 && Number(verification.expires_at) <= Math.floor(Date.now() / 1000);
+  yourPlayState.verification = verification.verified && !expired ? 'current' : (expired ? 'expired' : 'unavailable');
+  renderYourPlay();
+}
+
+function updateYourPlayFromHistory(data) {
+  const history = Array.isArray(data?.history) ? data.history : null;
+  if (!history) yourPlayState.history = 'unavailable';
+  else {
+    yourPlayState.historyCount = history.length;
+    yourPlayState.history = history.length ? 'available' : 'empty';
+  }
+  renderYourPlay();
+}
+
 function setWalletVerificationUi(verification, warning = '') {
   const notice = document.getElementById('walletVerificationNotice');
   const text = document.getElementById('walletVerificationText');
@@ -547,18 +650,39 @@ async function refreshWalletVerification() {
   if (!auth.session) return;
   try {
     const res = await hubApiFetch(`/api/profile/me?app=${encodeURIComponent(auth.app)}`);
+    if (!isCurrentHubAuth(auth)) return;
     if (res.status === 401) {
       localStorage.removeItem(AuthKeys.session);
       localStorage.removeItem(AuthKeys.verification);
+      const currentUrl = new URL(window.location.href);
+      if (currentUrl.searchParams.get('session') === auth.session) {
+        currentUrl.searchParams.delete('session');
+        history.replaceState(null, '', currentUrl.toString());
+      }
       document.getElementById('walletVerificationNotice')?.classList.add('hidden');
       setWalletConnectedUi('');
       updateGuestNudge();
+      yourPlayState.connection = 'guest';
+      yourPlayState.verification = 'guest';
+      renderYourPlay();
+      renderWalletDisplays();
+      void syncServerWallet();
       return;
     }
-    if (!res.ok) return;
+    if (!res.ok) {
+      yourPlayState.verification = 'unavailable';
+      renderYourPlay();
+      return;
+    }
     const data = await readHubApiJson(res, 'profile_failed');
+    if (!isCurrentHubAuth(auth)) return;
+    updateYourPlayFromProfile(data);
     if (data?.verification) setWalletVerificationUi(data.verification);
-  } catch {}
+  } catch {
+    if (!isCurrentHubAuth(auth)) return;
+    yourPlayState.verification = 'unavailable';
+    renderYourPlay();
+  }
 }
 
 // ── Identity: Discord session OR anonymous guest ─────────────────────────────
@@ -607,11 +731,21 @@ async function getServerWalletTotal() {
     : `/api/rewards/history?guest=${encodeURIComponent(getGuestId())}`;
   try {
     const res = await hubApiFetch(url);
-    if (!res.ok) return null;
+    if (!isCurrentHubAuth(auth)) return null;
+    if (!res.ok) {
+      yourPlayState.history = 'unavailable';
+      renderYourPlay();
+      return null;
+    }
     const data = await readHubApiJson(res, 'history_failed');
+    if (!isCurrentHubAuth(auth)) return null;
+    updateYourPlayFromHistory(data);
     const total = Number(data?.summary?.totalPayout);
     return Number.isFinite(total) ? total : null;
   } catch {
+    if (!isCurrentHubAuth(auth)) return null;
+    yourPlayState.history = 'unavailable';
+    renderYourPlay();
     return null;
   }
 }
@@ -620,9 +754,10 @@ async function getServerWalletTotal() {
  *  the server is authoritative. For guests we only sync UP — never wipe local
  *  winnings that predate guest-id recording (they get credited on connect). */
 async function syncServerWallet() {
+  const auth = getAuthContext();
   const total = await getServerWalletTotal();
-  if (total === null) return false;
-  if (getAuthContext().session) {
+  if (total === null || !isCurrentHubAuth(auth)) return false;
+  if (auth.session) {
     saveWallet(total); // identified: server wins
   } else if (total > loadWallet()) {
     saveWallet(total); // guest: bump up only, preserve un-migrated local total
@@ -649,7 +784,7 @@ async function postRewardClaim(payload) {
     });
     const data = await readHubApiJson(res, 'claim_failed');
     // After a round is durably recorded, refresh the display from the server total.
-    if (data && data.ok) void syncServerWallet();
+    if (data && data.ok && isCurrentHubAuth(auth)) void syncServerWallet();
     return data;
   } catch (error) {
     return { ok: false, error: error?.message || 'claim_failed' };
@@ -681,12 +816,14 @@ async function postRewardClaim(payload) {
  * server-side to resync.
  */
 async function reconcileClaimResult(optimisticPayout, claimPromise) {
+  const auth = getAuthContext();
   let result;
   try {
     result = await claimPromise;
   } catch (error) {
     result = { ok: false, error: error?.message || 'claim_failed' };
   }
+  if (!isCurrentHubAuth(auth)) return result;
   const optimistic = Number(optimisticPayout || 0);
   if (result && result.ok) {
     const authoritative = Number(result.payout || 0);
@@ -707,6 +844,9 @@ async function reconcileGuest() {
   if (!auth.session) return;
   const guestId = localStorage.getItem(HubGuestKey);
   if (!guestId) return;
+  const mirrorOwner = localStorage.getItem(WalletOwnerKey);
+  // Retain unlabelled legacy guest migration, never a member-owned mirror.
+  const localTotal = !mirrorOwner || mirrorOwner === 'guest' ? loadWallet() : 0;
   // Always ask the idempotent server reconciliation endpoint. The same durable
   // guest can earn again after a logout; a local "already merged" marker must
   // never strand those later events.
@@ -714,10 +854,10 @@ async function reconcileGuest() {
     const res = await hubApiFetch('/api/rewards/reconcile', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ session: auth.session, guestId, localTotal: loadWallet() }),
+      body: JSON.stringify({ session: auth.session, guestId, localTotal }),
     });
     const data = await readHubApiJson(res, 'reconcile_failed');
-    if (res.ok && data && data.ok) {
+    if (res.ok && data && data.ok && isCurrentHubAuth(auth)) {
       localStorage.setItem(HubReconciledKey, guestId);
       await syncServerWallet();
     }
@@ -728,6 +868,7 @@ async function reconcileGuest() {
 
 function applyDiscordActivitySession(detail = {}) {
   if (!detail || !detail.session) return;
+  yourPlayState.connection = 'confirmed';
   localStorage.setItem(AuthKeys.session, detail.session);
   localStorage.setItem(AuthKeys.app, detail.app || 'mole');
   if (detail?.verification?.wallet) {
@@ -799,10 +940,12 @@ function setWalletConnectedUi(walletOrLabel) {
     btn.classList.add('active');
     btn.title = 'Wallet connected — your winnings are saving to your account';
   } else {
+    yourPlayState.connection = 'guest';
     btn.textContent = 'Connect wallet';
     btn.classList.remove('active');
     btn.title = 'Connect your wallet so your winnings save (links to your Discord-verified wallet)';
   }
+  renderYourPlay();
 }
 
 async function walletLogin(triggerBtn) {
@@ -854,6 +997,7 @@ async function walletLogin(triggerBtn) {
     localStorage.setItem(AuthKeys.app, li.app || 'mole');
     localStorage.setItem(AuthKeys.wallet, wallet);
     localStorage.setItem(HubWalletKey, wallet);
+    yourPlayState.connection = 'confirmed';
     setWalletConnectedUi(wallet);
     setWalletVerificationUi(li.verification, li.warning || '');
     await reconcileGuest();   // merge guest winnings + credit pre-existing local total
@@ -1033,12 +1177,17 @@ const Sound = {
   enabled: load(Storage.sound, true),
   ctx: null,
   ensure() {
-    if (!this.ctx) this.ctx = new (window.AudioContext || window.webkitAudioContext)();
-    if (this.ctx.state === 'suspended') this.ctx.resume();
+    const Audio = window.AudioContext || window.webkitAudioContext;
+    if (typeof Audio !== 'function') return false;
+    try {
+      if (!this.ctx) this.ctx = new Audio();
+      if (this.ctx.state === 'suspended') this.ctx.resume()?.catch(() => {});
+      return true;
+    } catch { return false; }
   },
   blip(freq = 440, time = 0.07, type = 'square', gainValue = 0.03) {
     if (!this.enabled) return;
-    this.ensure();
+    if (!this.ensure()) return;
     const o = this.ctx.createOscillator();
     const g = this.ctx.createGain();
     o.type = type; o.frequency.value = freq;
@@ -1140,6 +1289,7 @@ renderWalletDisplays();
 updateGatewayHint();
 document.querySelectorAll('[data-launch]').forEach((btn) => btn.addEventListener('click', () => {
   const game = btn.dataset.launch;
+  launchReturnFocus = btn;
   if (game === 'diglew') {
     showView('diglew');
     showLaunchModal('diglew');
@@ -1308,6 +1458,7 @@ const gameLaunchCopy = {
 };
 
 let pendingLaunchKey = null;
+let launchReturnFocus = null;
 let launchInProgress = false;
 const launchChunkConfig = {
   diglew: { instance: 'diglew', factory: 'diglew', script: './js/games/diglew.js' },
@@ -1334,6 +1485,9 @@ function showLaunchModal(key){
   const ui = getLaunchModalParts();
   const data = gameLaunchCopy[key];
   if (!ui.modal || !data) return;
+  if (ui.modal.classList.contains('hidden') && !launchReturnFocus?.isConnected) {
+    launchReturnFocus = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+  }
   pendingLaunchKey = key;
   ui.thumb.src = data.image;
   ui.thumb.alt = data.title + ' preview';
@@ -1343,13 +1497,16 @@ function showLaunchModal(key){
   ui.list.innerHTML = data.tips.map((tip) => `<li>${tip}</li>`).join('');
   ui.modal.classList.remove('hidden');
   ui.modal.setAttribute('aria-hidden', 'false');
+  document.getElementById('gameLaunchGo')?.focus();
 }
-function hideLaunchModal({ clearPending = true } = {}){
+function hideLaunchModal({ clearPending = true, restoreFocus = true } = {}){
   const ui = getLaunchModalParts();
   if (!ui.modal) return;
   ui.modal.classList.add('hidden');
   ui.modal.setAttribute('aria-hidden', 'true');
   if (clearPending) pendingLaunchKey = null;
+  if (restoreFocus && launchReturnFocus?.isConnected) launchReturnFocus.focus();
+  if (restoreFocus) launchReturnFocus = null;
 }
 function getGameInstanceForLaunch(key) {
   if (key === 'diglew') return diglew;
@@ -1486,8 +1643,11 @@ async function runPendingLaunch(){
   try {
     const ok = await startGameFromLaunchKey(key);
     if (ok) {
-      hideLaunchModal({ clearPending: true });
+      hideLaunchModal({ clearPending: true, restoreFocus: false });
       scrollGameIntoView(key); // bring the canvas into view instead of the view header
+      const activeView = views?.[{ diglew: 'diglew', pac: 'pac', rootglide: 'rootglide', blaster: 'blaster', grubdrop: 'grubdrop', moleice: 'moleice', tunneltap: 'tunneltap', molespades: 'molespades' }[key]];
+      activeView?.querySelector('button:not([disabled]), [tabindex="0"]')?.focus();
+      launchReturnFocus = null;
     } else if (key) {
       pendingLaunchKey = key;
     }
@@ -1516,8 +1676,8 @@ function wireLaunchModalEvents(){
     btn.addEventListener('click', (e) => {
       e.preventDefault();
       e.stopPropagation();
-      hideLaunchModal();
       showView('hub');
+      hideLaunchModal();
     });
   };
   wireBack(backBtn);
@@ -1537,15 +1697,15 @@ function wireLaunchModalEvents(){
     if (target.closest('#gameLaunchBack') || target.closest('#gameLaunchClose')) {
       e.preventDefault();
       e.stopPropagation();
-      hideLaunchModal();
       showView('hub');
+      hideLaunchModal();
       return;
     }
     if (target.closest('[data-close-launch-modal="true"]')) {
       e.preventDefault();
       e.stopPropagation();
-      hideLaunchModal();
       showView('hub');
+      hideLaunchModal();
       return;
     }
   }, true);
@@ -1559,11 +1719,20 @@ window.WinLEWLaunchDebug = {
 };
 wireLaunchModalEvents();
 window.addEventListener('keydown', (e) => {
+  const ui = getLaunchModalParts();
+  if (e.key === 'Tab' && ui.modal && !ui.modal.classList.contains('hidden')) {
+    const focusable = [...ui.modal.querySelectorAll('button:not([disabled]), a[href], [tabindex]:not([tabindex="-1"])')];
+    if (focusable.length) {
+      const first = focusable[0];
+      const last = focusable[focusable.length - 1];
+      if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last.focus(); }
+      else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); }
+    }
+  }
   if (e.key === 'Escape') {
-    const ui = getLaunchModalParts();
     if (ui.modal && !ui.modal.classList.contains('hidden')) {
-      hideLaunchModal();
       showView('hub');
+      hideLaunchModal();
     }
   }
 });
@@ -1728,6 +1897,7 @@ let molespades = createGameInstance('molespades');
 
 renderHubBoards();
 renderWalletDisplays();
+renderYourPlay();
 initDiscordModeNotice();
 initDiscordActivityAuth();
 // Wallet connect (web identity) + restore the durable winnings total from the server.
@@ -1739,6 +1909,7 @@ if (initialView === 'diglew') { showLaunchModal('diglew'); }
 if (initialView === 'pac') { showLaunchModal('pac'); }
 if (initialView === 'rootglide') { showLaunchModal('rootglide'); }
 if (initialView === 'blaster') { showLaunchModal('blaster'); }
+if (initialView === 'grubdrop') { showLaunchModal('grubdrop'); }
 if (initialView === 'moleice') { showLaunchModal('moleice'); }
 if (initialView === 'tunneltap') { showLaunchModal('tunneltap'); }
 if (initialView === 'molespades') { showLaunchModal('molespades'); }

@@ -12,24 +12,12 @@ process.env.MONGO_URI = '';
 // store the module reads, so these tests assert the graph logic rather than
 // Solana's availability. The "chain unreachable" path is exercised by seeding
 // nothing and letting the lookup fail.
-import { test, describe, beforeEach, after } from 'node:test';
+import { test, describe, beforeEach } from 'node:test';
 import assert from 'node:assert/strict';
-import fs from 'node:fs';
-import path from 'node:path';
-import { fileURLToPath } from 'node:url';
 
-const __dirname = path.dirname(fileURLToPath(import.meta.url));
-const FAUCET_DIR = path.resolve(__dirname, '..', '..', 'src', 'faucet');
-const BANS_PATH = path.join(FAUCET_DIR, 'wallet_bans.json');
-const LINKAGE_PATH = path.join(FAUCET_DIR, 'wallet_linkage.json');
 
-// These files live at fixed paths next to the module (src/faucet/storage.js is
-// not configurable), so back up anything real and restore it afterwards —
-// same discipline as test/faucet/claimStore.test.mjs.
-const backups = new Map();
-for (const p of [BANS_PATH, LINKAGE_PATH]) {
-  if (fs.existsSync(p)) backups.set(p, fs.readFileSync(p));
-}
+// The isolated runner points storage.js at a disposable FAUCET_DATA_DIR before
+// this module is imported. No production file is read, backed up, or restored.
 
 const { banWallet, unbanWallet, listBans, getBan, isDirectlyBanned, findBannedLink, describeCluster } =
   await import('../../src/faucet/walletBans.js');
@@ -74,13 +62,6 @@ beforeEach(() => {
     [RAYAN]: [UNRELATED],     // funded by something unconnected
     [PARENT]: [],
   });
-});
-
-after(() => {
-  for (const p of [BANS_PATH, LINKAGE_PATH]) {
-    if (backups.has(p)) fs.writeFileSync(p, backups.get(p));
-    else fs.rmSync(p, { force: true });
-  }
 });
 
 describe('the ban list itself', () => {

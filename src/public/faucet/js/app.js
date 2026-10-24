@@ -422,6 +422,7 @@ async function pollClaim(claimId, auth) {
   renderClaimState({ state: 'progress', html: '⏳ Still processing — this is taking longer than usual. Check <code>!faucetstatus</code> on Discord, or refresh this page shortly.', buttonEnabled: false });
 }
 
+let claimAttempt = null;
 async function submitClaim() {
   const auth = getAuth();
   if (!auth.session) { loadStatus(); return; }
@@ -429,18 +430,33 @@ async function submitClaim() {
   if (btn) btn.disabled = true;
   renderClaimState({ state: 'progress', html: '⏳ Reserving your claim…', buttonEnabled: false });
 
-  const { ok, status, data } = await getJson('/api/faucet/claim', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ session: auth.session, requestId: `web-${Date.now()}-${Math.random().toString(16).slice(2)}` }),
-  });
+  if (!claimAttempt || claimAttempt.session !== auth.session) {
+    claimAttempt = { session: auth.session, requestId: `web-${Date.now()}-${Math.random().toString(16).slice(2)}` };
+  }
+  let result;
+  try {
+    result = await getJson('/api/faucet/claim', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(claimAttempt),
+    });
+  } catch {
+    if (getAuth().session !== auth.session) { void loadStatus(); return; }
+    // A lost response is not evidence that the reservation failed. Keep the
+    // same request id and let the existing server reconcile/cooldown rules act.
+    renderClaimState({ state: 'error', html: 'Connection interrupted. Your claim may already be reserved. Retry to check the same request.',
+      buttonEnabled: true, buttonLabel: 'Retry / check claim' });
+    return;
+  }
+  if (getAuth().session !== auth.session) { void loadStatus(); return; }
+  const { ok, status, data } = result;
 
   if (status === 429) {
     renderClaimState({ state: 'error', html: '⏳ <span class="warn">Too many attempts.</span> Please wait a moment and try again.', buttonEnabled: true, buttonLabel: '💧 Claim $WinLEW' });
     return;
   }
   if (!ok || !data?.ok) {
-    if (data?.reason === 'cooldown') { await loadStatus(); return; }
+    if (data?.reason === 'cooldown') { claimAttempt = null; await loadStatus(); return; }
     // Sent, but the confirmation call timed out — the tokens are on their way
     // and the signature proves it, so link it rather than reporting a failure.
     if (data?.reason === 'reconciling') {
@@ -467,6 +483,7 @@ async function submitClaim() {
     return;
   }
 
+  claimAttempt = null;
   if (data.claim?.status === 'confirmed') {
     const sig = data.claim.signature;
     renderClaimState({
@@ -480,7 +497,7 @@ async function submitClaim() {
     return;
   }
 
-  renderClaimState({ state: 'progress', html: '⏳ Claim reserved — sending your tokens…', buttonEnabled: false });
+  renderClaimState({ state: 'progress', html: '⏳ Claim reserved — waiting for processing…', buttonEnabled: false });
   await pollClaim(data.claim.id, auth);
 }
 

@@ -432,6 +432,7 @@ async function loadTransparencyStatus() {
     if (grid) {
       grid.innerHTML = '';
       (data.components || []).forEach((component) => grid.appendChild(renderComponent(component)));
+      if (!(data.components || []).length) grid.innerHTML = '<p class="muted">No component evidence returned by this source.</p>';
       wireCopyButtons(grid);
     }
     const heroCount = document.getElementById('heroComponentCount');
