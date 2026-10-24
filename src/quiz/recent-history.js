@@ -1,15 +1,12 @@
 const fs = require('fs');
 const path = require('path');
-const { ensureQuizDataDir, readManagedQuizJson, writeManagedQuizJson } = require('./storage');
-
-const DATA_DIR = path.join(__dirname, 'data');
-const FILE = path.join(DATA_DIR, 'recent_questions.json');
+const { quizDataDir, ensureQuizDataDir, readManagedQuizJson, writeManagedQuizJson } = require('./storage');
 
 let cache = null;
 
 function ensureFile() {
   ensureQuizDataDir();
-  if (!fs.existsSync(FILE)) {
+  if (!fs.existsSync(path.join(quizDataDir(), 'recent_questions.json'))) {
     writeManagedQuizJson('recent_questions.json', { channels: {} });
   }
 }

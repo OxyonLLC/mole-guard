@@ -10,7 +10,13 @@
     <loc>https://winlew.co/bounties/</loc>
   </url>
   <url>
+    <loc>https://winlew.co/build/</loc>
+  </url>
+  <url>
     <loc>https://winlew.co/burn/</loc>
+  </url>
+  <url>
+    <loc>https://winlew.co/community-hub/</loc>
   </url>
   <url>
     <loc>https://winlew.co/community/</loc>
@@ -59,6 +65,9 @@
   </url>
   <url>
     <loc>https://winlew.co/discord-bots/terms.html</loc>
+  </url>
+  <url>
+    <loc>https://winlew.co/earn/</loc>
   </url>
   <url>
     <loc>https://winlew.co/ecosystem/geoagora/</loc>
@@ -190,6 +199,9 @@
     <loc>https://winlew.co/partners/</loc>
   </url>
   <url>
+    <loc>https://winlew.co/play/</loc>
+  </url>
+  <url>
     <loc>https://winlew.co/policies/</loc>
   </url>
   <url>
@@ -199,10 +211,16 @@
     <loc>https://winlew.co/proof-of-value/</loc>
   </url>
   <url>
+    <loc>https://winlew.co/proof/</loc>
+  </url>
+  <url>
     <loc>https://winlew.co/quiz/</loc>
   </url>
   <url>
     <loc>https://winlew.co/roadmap/</loc>
+  </url>
+  <url>
+    <loc>https://winlew.co/token/</loc>
   </url>
   <url>
     <loc>https://winlew.co/transparency/</loc>

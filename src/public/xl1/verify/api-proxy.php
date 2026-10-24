@@ -70,7 +70,10 @@ $pathInfo = '/' . ltrim(parse_url($pathInfo, PHP_URL_PATH) ?: '', '/');
 // "/b" when it builds the request line, so "/api/../../admin" would satisfy
 // the allowlist below and still reach "/admin" on the backend — the prefix
 // restriction has to be enforced on the path curl will actually send.
-if (preg_match('#(?:^|/)\.\.?(?:/|$)#', $pathInfo)) {
+$decodedPath = rawurldecode($pathInfo);
+if (preg_match('#(?:^|/)\.\.?(?:/|$)#', $decodedPath)
+    || strpos($decodedPath, '\\') !== false
+    || preg_match('#%(?:25|2e|2f|5c)#i', $decodedPath)) {
     http_response_code(400);
     header('Content-Type: application/json');
     echo json_encode(['ok' => false, 'error' => 'invalid_proxy_path']);

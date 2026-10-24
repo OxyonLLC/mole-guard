@@ -22,9 +22,24 @@ export const WALLET_VERIFICATION_TTL_SEC = WALLET_VERIFICATION_CYCLE_DAYS * 24 *
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 const PROJECT_ROOT = path.resolve(__dirname, '..', '..');
-const ROOT_LINKED_WALLETS_PATH = path.resolve(PROJECT_ROOT, 'data', 'linked_wallets.json');
-const SRC_LINKED_WALLETS_PATH = path.resolve(PROJECT_ROOT, 'src', 'data', 'linked_wallets.json');
-const FAUCET_WALLET_LINKS_PATH = path.resolve(PROJECT_ROOT, 'src', 'faucet', 'wallet_links.json');
+// Legacy mirrors read by the faucet bot and the quiz. Defaults are the
+// production locations; LINKED_WALLETS_DIRS (path-delimited, src first then
+// root, same contract as quiz/wallets.js) redirects them for an isolated
+// process. Resolved per call.
+function linkedWalletMirrorPaths() {
+  const override = String(process.env.LINKED_WALLETS_DIRS || '').trim();
+  const dirs = override
+    ? override.split(path.delimiter).filter(Boolean)
+    : [path.resolve(PROJECT_ROOT, 'src', 'data'), path.resolve(PROJECT_ROOT, 'data')];
+  return dirs.map((dir) => path.resolve(dir, 'linked_wallets.json'));
+}
+// Preserve the faucet bot's production path by default while allowing an
+// explicitly isolated server process to keep every mirror inside its own
+// disposable directory.
+const FAUCET_WALLET_LINKS_PATH = path.resolve(
+  String(process.env.FAUCET_DATA_DIR || path.resolve(PROJECT_ROOT, 'src', 'faucet')),
+  'wallet_links.json',
+);
 
 function normalizeMsg(s) {
   return String(s || "").replace(/\r\n/g, "\n").trim();
@@ -232,7 +247,7 @@ function writeJsonFile(filePath, value) {
 
 function syncLinkedWalletMirrors(discordUserId, record) {
   const userId = String(discordUserId);
-  for (const filePath of [ROOT_LINKED_WALLETS_PATH, SRC_LINKED_WALLETS_PATH]) {
+  for (const filePath of linkedWalletMirrorPaths()) {
     const db = readJsonFile(filePath, {});
     db[userId] = record;
     writeJsonFile(filePath, db);
@@ -824,7 +839,7 @@ export function applyRecordMerge({ userId, absorbedId }) {
 function removeMirroredRecord(absorbedId) {
   const key = String(absorbedId || "").trim();
   if (!key) return;
-  for (const filePath of [ROOT_LINKED_WALLETS_PATH, SRC_LINKED_WALLETS_PATH]) {
+  for (const filePath of linkedWalletMirrorPaths()) {
     const db = readJsonFile(filePath, {});
     if (!Object.prototype.hasOwnProperty.call(db, key)) continue;
     delete db[key];
@@ -880,8 +895,7 @@ export function syncAllLinkedWalletMirrors() {
   }
 
   saveLinks(normalizedDb);
-  writeJsonFile(ROOT_LINKED_WALLETS_PATH, normalizedDb);
-  writeJsonFile(SRC_LINKED_WALLETS_PATH, normalizedDb);
+  for (const filePath of linkedWalletMirrorPaths()) writeJsonFile(filePath, normalizedDb);
 
   // MERGE, NEVER CLOBBER. This ran on every boot (src/index.js) and wrote
   // faucetDb over the faucet's file wholesale. But that file has a SECOND

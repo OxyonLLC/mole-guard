@@ -28,7 +28,10 @@ import { fileURLToPath } from 'node:url';
 import { isMongoEnabled, getMongoDb } from '../lib/mongo.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
-const DATA_DIR = path.join(__dirname, 'data');
+// FAUCET_DATA_DIR keeps the same <faucet>/data layout under an isolated root;
+// production (unset) is unchanged. Captured at import because FILE_STORE_PATH
+// is exported as a constant.
+const DATA_DIR = path.join(String(process.env.FAUCET_DATA_DIR || '').trim() || __dirname, 'data');
 const STORE_FILE = path.join(DATA_DIR, 'claims_v3.json');
 const LOCK_FILE = `${STORE_FILE}.lock`;
 

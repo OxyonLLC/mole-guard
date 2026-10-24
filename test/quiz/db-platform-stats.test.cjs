@@ -1,56 +1,48 @@
 'use strict';
 
-// Integration test against the REAL src/quiz/db.js — its data directory is not
-// configurable (hardcoded path.join(__dirname, 'data')), so this test MOVES
-// the real db.json aside for the duration of the run and restores it
-// afterward, no matter what happens, so nothing in this file — including the
-// switchCycleCadence() tests below, which mutate GLOBAL cycle state, not just
-// per-user records — ever touches real user data, even transiently.
+// Integration test against the REAL src/quiz/db.js, pointed at a disposable
+// QUIZ_DATA_DIR (plus FAUCET_DATA_DIR / LINKED_WALLETS_DIRS for the wallet
+// lookups redemption.js performs) so it never reads, moves or writes the real
+// src/quiz/data/db.json. It used to move that file aside and restore it,
+// which corrupted real data twice when another file raced the swap.
 //
-// This file is the ONLY thing in the repo allowed to move/restore db.json.
-// Do NOT add a second test file that also backs up/moves/restores db.json —
-// node --test runs test files concurrently by default, and two files racing
-// to swap the same real, shared, non-configurable path has corrupted this
-// exact file twice already this project (see the getUserRank and
-// redeemQuizPoints comments further down, and the 2026-07 switchCycleCadence
-// merge — a separate db-cycle-cadence.test.cjs raced this file's before/after
-// and left `db.json.test-backup` missing when this file's after() ran). If a
-// new area of db.js needs integration coverage, add it as a new `describe`
-// block in THIS file, sharing this one before/after lifecycle.
+// switchCycleCadence() tests below mutate GLOBAL cycle state; that is safe
+// here only because the whole store is a fresh temp directory.
 
 const { test, before, after, describe } = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 
-const DB_PATH = path.join(__dirname, '..', '..', 'src', 'quiz', 'data', 'db.json');
-const LOCK_PATH = `${DB_PATH}.lock`;
-const MOVED_ASIDE_PATH = `${DB_PATH}.real-db-moved-aside-for-test`;
+const os = require('node:os');
+
+// Protected db.json integrity belongs to the external pre/post audit wrapper.
+assert.equal(process.env.WINLEW_TEST_ISOLATED, '1', 'run through the isolated audit wrapper');
+const TEMP_ROOT = fs.mkdtempSync(path.join(os.tmpdir(), 'winlew-quiz-db-test-'));
+process.env.QUIZ_DATA_DIR = path.join(TEMP_ROOT, 'quiz');
+process.env.FAUCET_DATA_DIR = path.join(TEMP_ROOT, 'faucet');
+process.env.LINKED_WALLETS_DIRS = [path.join(TEMP_ROOT, 'src-data'), path.join(TEMP_ROOT, 'root-data')].join(path.delimiter);
+process.env.MONGO_ENABLED = 'false';
+process.env.MONGO_URI = '';
+const DB_PATH = path.join(process.env.QUIZ_DATA_DIR, 'db.json');
+
 
 let db;
 let redemption;
-let realDbWasMovedAside = false;
 const TEST_USER = `__test_platform_stats_${Date.now()}_${Math.random().toString(16).slice(2)}__`;
 
 before(() => {
-  if (fs.existsSync(DB_PATH)) {
-    fs.renameSync(DB_PATH, MOVED_ASIDE_PATH);
-    realDbWasMovedAside = true;
-  }
-  if (fs.existsSync(LOCK_PATH)) fs.unlinkSync(LOCK_PATH); // a stale lock must never block the fresh file
-  // Fresh require each run so module-level state (none currently, but future-proof).
   delete require.cache[require.resolve(path.join('..', '..', 'src', 'quiz', 'db.js'))];
   delete require.cache[require.resolve(path.join('..', '..', 'src', 'quiz', 'redemption.js'))];
   db = require(path.join('..', '..', 'src', 'quiz', 'db.js'));
   redemption = require(path.join('..', '..', 'src', 'quiz', 'redemption.js'));
-  // db.js's own init() creates a fresh default db.json the first time
-  // anything reads/writes, since DB_PATH doesn't exist right now.
+  // db.js's own init() creates a fresh default db.json in QUIZ_DATA_DIR the
+  // first time anything reads/writes.
 });
 
 after(() => {
-  if (fs.existsSync(DB_PATH)) fs.unlinkSync(DB_PATH); // the synthetic file this suite created
-  if (fs.existsSync(LOCK_PATH)) fs.unlinkSync(LOCK_PATH);
-  if (realDbWasMovedAside) fs.renameSync(MOVED_ASIDE_PATH, DB_PATH);
+  assert.ok(TEMP_ROOT.startsWith(os.tmpdir()), 'cleanup target must stay inside the OS temp directory');
+  fs.rmSync(TEMP_ROOT, { recursive: true, force: true });
 });
 
 test('recordPlatformAnswer persists and accumulates correctly for one platform', () => {
@@ -146,11 +138,8 @@ test('addSponsorPoints still credits the same payout-eligible points pool as add
   assert.equal(after1.sponsor.xyo, 125, 'and also keep the per-sponsor breakdown');
 });
 
-test('the real db.json file is moved aside (untouched) while this suite runs', () => {
-  // Sanity check that the move-aside mechanism itself is wired correctly —
-  // the actual restore happens in the after() hook above.
-  assert.equal(realDbWasMovedAside, true, 'a real db.json must have existed and been moved aside for this run');
-  assert.ok(fs.existsSync(MOVED_ASIDE_PATH), 'the real file must still be sitting aside while the suite runs');
+test('the suite writes only to the temp QUIZ_DATA_DIR, never the real db.json', () => {
+  assert.ok(fs.existsSync(DB_PATH), 'the synthetic store must live in the temp directory');
 });
 
 // getUserRank (Version 2.2 dashboard) — kept in THIS file rather than a

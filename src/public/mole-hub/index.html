@@ -6,28 +6,28 @@
   <title>WinLEW Mole Hub</title>
   <meta name="description" content="WinLEW Mole Hub — browser-based games built in the same Proof of Value direction as the main WinLEW website." />
   <meta property="og:title" content="WinLEW Mole Hub" />
-  <meta property="og:description" content="Play DigLEW, Pac-Mole, Root Glide, Burrow Blaster, and Grub Drop inside the WinLEW Mole Hub." />
+  <meta property="og:description" content="Eight browser games in the WinLEW Mole Hub: DigLEW, Pac-Mole, Root Glide, Burrow Blaster, Tunnel Tap, Grub Drop, Mole Spades, and experimental Mole Ice." />
   <meta property="og:type" content="website" />
   <meta property="og:url" content="https://winlew.co/mole-hub/" />
   <link rel="canonical" href="https://winlew.co/mole-hub/" />
   <meta property="og:image" content="https://winlew.co/images/mole-dirt-hero.png" />
-  <link rel="icon" type="image/x-icon" href="https://winlew.co/images/favicon.ico" />
-  <link rel="stylesheet" href="./css/styles.css?v=v54-mole-spades-polish" />
+  <link rel="icon" type="image/x-icon" href="/images/favicon.ico" />
+  <link rel="stylesheet" href="./css/styles.css?v=v55-phase4a-play-hub" />
   <link rel="stylesheet" href="/assets/nav.css" />
 </head>
 <body>
   <div class="nav">
     <div class="navInner navArcade">
       <a class="brandMark arcadeBrand" href="/">
-        <img class="brandAvatar" src="/images/avatars/arcade-128.png" alt="WinLEW Arcade" />
+        <img class="brandAvatar" src="/images/avatars/mole-guard-128.png" alt="The WinLEW Mole" />
         <span class="brandCopy">
           <span class="brandTitle">WinLEW</span>
-          <span class="brandSub">ARCADE • PLAY • WIN</span>
+          <span class="brandSub">MOLE HUB • PLAY • PARTICIPATE</span>
         </span>
       </a>
       <div class="navLinks arcadeLinks" id="siteNavLinks">
-        <a class="pill" href="/home/">🏠 Hub</a>
-        <a class="pill active" href="/mole-hub/">Home</a>
+        <a class="pill" href="/">🏠 WinLEW</a>
+        <a class="pill active" href="/mole-hub/">Play</a>
         <a class="pill" href="/quiz/">Quiz</a>
         <a class="pill" href="/faucet/">Faucet</a>
         <a class="pill" href="/about/">About</a>
@@ -52,7 +52,7 @@
       <a id="walletVerificationLink" class="pill" href="/verify/api-proxy.php/linked-role/mole">Verify on Discord</a>
     </div>
     <div id="guestNudge" class="hidden" style="display:flex;gap:12px;align-items:center;justify-content:center;flex-wrap:wrap;margin:12px auto 0;max-width:1100px;padding:10px 16px;border:1px solid var(--line,#2a2a44);border-radius:14px;background:rgba(124,92,255,.14);font-weight:700">
-      <span>🎮 Playing as guest — your winnings are <strong>saved</strong>. Connect your wallet to link them to your account &amp; cash out.</span>
+      <span>🎮 Playing as guest — keep playing, then connect to review account-linked participation. A local score does not guarantee a reward; server eligibility and claim confirmation apply.</span>
       <button id="guestNudgeBtn" class="pill" type="button">Connect wallet</button>
     </div>
     <div id="discordModeNotice" class="wallet-verification-notice hidden" role="status" aria-live="polite">
@@ -61,18 +61,22 @@
     <main>
       <section id="hubView" class="view active">
         <section class="catalog-shell">
-          <div class="hub-banner"><img src="/images/page-headers/mole-hub.png" alt="The Mole Hub — your command center for everything WinLEW" loading="lazy" /></div>
+          <div class="hub-banner phase4a-hero-art"><img src="./assets/hub-banner-600.webp" alt="WinLEW moles exploring the Gaming Hub arcade" /></div>
           <div class="catalog-top">
             <div class="catalog-copy">
-              <div class="catalog-kicker">Multi-platform gaming hub • web + mobile lanes • proof of value</div>
-              <h1 class="catalog-title">Choose your lane. Chase the next best run.</h1>
-              <p class="catalog-sub">A high-conversion arcade gateway built for WinLEW: instant desktop sessions on one side, touch-first mobile play on the other, all inside a single premium catalog that feels closer to a real arcade shelf than a prototype page.</p>
+              <div class="catalog-kicker">WINLEW PLAY • EIGHT PLAYABLE EXPERIENCES • ONE MOLE HUB</div>
+              <h1 class="catalog-title">Pick a game.<br />Start digging.</h1>
+              <p class="catalog-sub">Play immediately as a guest, or connect your existing WinLEW identity when you want eligible participation and reward records tied to your profile. Every game keeps its own controls, state and rules.</p>
+              <div class="phase4a-hero-actions">
+                <a class="btn primary" href="#catalogGrid">Choose a game</a>
+                <a class="btn ghost" href="/verify/profile.html">View participation</a>
+              </div>
             </div>
             <div class="catalog-utility card">
               <div class="catalog-utility-row">
                 <div>
-                  <div class="catalog-utility-label">Hub Controls</div>
-                  <div class="catalog-utility-copy">Quick access to sound, wallet state, and the recommended lane for this device.</div>
+                  <div class="catalog-utility-label">Your play setup</div>
+                  <div class="catalog-utility-copy">Sound and device guidance live here. Wallet connection remains optional for trying the games.</div>
                 </div>
                 <div class="catalog-utility-actions">
                   <button id="soundToggle" class="copyBtn">Sound: On</button>
@@ -80,17 +84,44 @@
                 </div>
               </div>
               <div class="catalog-mini-row">
-                <span>🏆 Local leaderboards</span>
-                <span>⚡ Low-friction starts</span>
-                <span>📱 Touch-first sessions</span>
+                <span>🎮 Guest play available</span>
+                <span>💾 Local progress varies by game</span>
+                <span>📱 Touch and keyboard options</span>
                 <span id="gatewayHint">📱 Mobile users: touch-first lane recommended</span>
               </div>
               <div class="catalog-cta-row">
-                <a class="btn ghost" href="/modules/games-trivia.html">Gaming Hub overview</a>
-                <a class="btn" href="/verify/">Verify</a>
+                <a class="btn ghost" href="/">WinLEW home</a>
+                <a class="btn" href="/verify/">Connect / Verify</a>
               </div>
             </div>
           </div>
+
+          <section class="phase4a-trust-grid" aria-label="How Play works">
+            <article class="card"><span>01</span><div><b>Play first</b><p>Every live card launches an existing game runtime. No wallet is required just to try a game.</p></div></article>
+            <article class="card"><span>02</span><div><b>Know what is recorded</b><p>Some progress and leaderboards are local to this browser. Reward claims use the existing server path.</p></div></article>
+            <article class="card"><span>03</span><div><b>Connect when useful</b><p>Use the existing Verify and Profile experiences to link eligible participation—never a new Play-only account.</p></div></article>
+          </section>
+
+          <section id="yourPlay" class="your-play card" aria-labelledby="yourPlayTitle">
+            <div class="your-play-heading">
+              <div>
+                <span class="eyebrow">YOUR PLAY</span>
+                <h2 id="yourPlayTitle">Know what this browser can prove.</h2>
+                <p>Connection, verification, and recorded participation are separate states. This panel uses the existing WinLEW session and history services—never a Play-only identity.</p>
+              </div>
+              <img src="/images/avatars/mole-guard-128.png" alt="Mole Guard" width="82" height="82" loading="lazy" />
+            </div>
+            <div class="your-play-states" role="list" aria-live="polite">
+              <div class="your-play-state" role="listitem"><span>Connection</span><strong id="yourPlayConnection">Checking…</strong><small id="yourPlayConnectionHelp">Reading this browser's existing WinLEW session.</small></div>
+              <div class="your-play-state" role="listitem"><span>Verification</span><strong id="yourPlayVerification">Checking…</strong><small id="yourPlayVerificationHelp">Verification is confirmed only by the profile service.</small></div>
+              <div class="your-play-state" role="listitem"><span>Recorded play</span><strong id="yourPlayHistory">Checking…</strong><small id="yourPlayHistoryHelp">A local score and a server record are different states.</small></div>
+            </div>
+            <div class="your-play-actions">
+              <a class="btn primary" href="/verify/profile.html">Open full profile</a>
+              <a class="btn ghost" href="/verify/">Verify or reconnect</a>
+              <span id="yourPlayNext" class="your-play-next">You can play as a guest while these checks finish.</span>
+            </div>
+          </section>
 
           <section class="gateway-row">
             <button id="laneWeb" type="button" class="catalog-lane card" data-jump-filter="web">
@@ -124,7 +155,7 @@
             </button>
           </section>
 
-          <div class="games-banner"><img src="/images/page-headers/games.png" alt="Games — play games, earn points, and climb the leaderboards" loading="lazy" /></div>
+          <div class="phase4a-section-heading"><span>THE ARCADE FLOOR</span><h2>Eight ways to play right now.</h2><p>Product state and reward boundaries are shown on every card. “Live” means the game launches—not that every score guarantees a payout.</p></div>
 
           <section class="catalog-controls card">
             <div class="catalog-filters" id="catalogFilters">
@@ -141,7 +172,6 @@
                 <option value="featured">Featured</option>
                 <option value="mobile">Mobile first</option>
                 <option value="web">Web first</option>
-                <option value="reward">Highest reward</option>
                 <option value="az">A–Z</option>
               </select>
             </label>
@@ -170,23 +200,23 @@
 
           <footer id="catalogFooter" class="catalog-footer card">
             <div class="catalog-footer-item">
-              <strong>🏆 Compete & Win</strong>
-              <span>Climb the leaderboards, push your best runs higher, and keep the hub feeling alive.</span>
+              <strong>🏆 Scores need context</strong>
+              <span>Hub leaderboards are browser-local today unless a game explicitly confirms a server record.</span>
             </div>
             <div class="catalog-footer-item">
-              <strong>🎁 Daily Hook Loops</strong>
-              <span>Short sessions, replay rewards, and quick retries designed to reduce bounce and drive return visits.</span>
+              <strong>🎁 Claims remain authoritative</strong>
+              <span>A reward reveal is immediate feedback. The existing server response determines what was actually recorded.</span>
             </div>
             <div class="catalog-footer-item">
-              <strong>🛡️ Unified WinLEW Style</strong>
-              <span>One gateway, two lanes, and one consistent visual language across web-first and mobile-first play.</span>
+              <strong>🛡️ One WinLEW identity</strong>
+              <span>Verify and Profile remain the trusted connection points. Mole Hub does not create another account system.</span>
             </div>
             <div class="catalog-footer-actions">
-              <a class="btn primary" href="/modules/games-trivia.html">Learn More</a>
-              <a class="btn ghost" href="/">Main Site</a>
+              <a class="btn primary" href="/verify/profile.html">View participation</a>
+              <a class="btn ghost" href="/">WinLEW home</a>
             </div>
             <div style="grid-column:1 / -1;text-align:center;font-size:13px;opacity:.82;border-top:1px solid rgba(255,255,255,.12);padding-top:14px;margin-top:4px;">
-              🔜 <strong>Coming soon:</strong> game actions will be recorded on the XYO Layer One Network — <strong>XL1</strong> (<code>$XL1</code>).
+              <strong>Proof before promises:</strong> local scores, submitted claims, and profile records are different states. Mole Hub labels the boundary instead of treating them as interchangeable.
             </div>
           </footer>
         </section>
@@ -628,7 +658,7 @@
   <script defer src="./js/games/mole-ice.js?v=v1-hub-launch"></script>
   <script defer src="./js/games/tunnel-tap.js?v=v2-directional-avatar"></script>
   <script defer src="./js/games/mole-spades.js?v=v2-teams-wild-polish"></script>
-  <script defer src="./js/app.js?v=v54-mole-spades-teams"></script>
+  <script defer src="./js/app.js?v=v57-account-session-recovery"></script>
   <script defer src="/assets/nav.js"></script>
 </body>
 </html>
