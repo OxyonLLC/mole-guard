@@ -1411,9 +1411,9 @@ const gameLaunchCopy = {
       '👆 Tap a group of 2 or more touching same-colored grubs to pop the whole clump',
       '⬆️ A new row rises from the bottom; the bar above the board shows when the next one comes',
       '⏱️ Every 30 seconds rows rise faster, and at levels 3 and 6 a new colour joins',
-      '🟥 When the board glows red the burrow is one row from full; a row pushing into a full top row ends the run',
+      '🟥 When the board glows red a column has reached the top: clear it, or the next row ends the run',
       '🔥 Pop again quickly to build a combo, and leave as few lone grubs as you can',
-      '🎁 Your score sets the base payout, then you pick a reward box'
+      '🎁 From 600 points your score sets the base payout, then you pick a reward box'
     ]
   },
   moleice: {
