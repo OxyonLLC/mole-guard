@@ -6,7 +6,7 @@ import { unitsToDecimal } from './config.js';
 // base amount (before the hold multiplier). "Paid" alone stays at 0 until someone cashes out, which
 // read as "nobody has earned anything". Dry run earns nothing real, so it has no earned totals.
 export function earnedTotals(rows, mode, day) {
-  const earned = mode === 'dry-run' ? [] : rows.filter(r => r.mode === mode && r.status !== 'PAUSED' && r.status !== 'SIMULATED' && BigInt(r.actualUnits || 0) > 0n);
+  const earned = mode === 'dry-run' ? [] : rows.filter(r => r.mode === mode && !['PAUSED', 'SIMULATED', 'DECLINED'].includes(r.status) && BigInt(r.actualUnits || 0) > 0n);
   const base = list => list.reduce((n, r) => n + BigInt(r.actualUnits || 0), 0n);
   return {
     earnedTodayXl1: unitsToDecimal(base(earned.filter(r => r.rewardDay === day))),
