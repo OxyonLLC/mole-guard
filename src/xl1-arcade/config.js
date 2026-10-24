@@ -29,6 +29,11 @@ export function getArcadeConfig(env = process.env) {
   // about 0.10 XL1 for a typical 4-minute round. At most XL1_ROUND_CAP_SECONDS count per round.
   const rewardPerPoint = decimalToUnits(env.XL1_REWARD_PER_POINT || '0.0004', 'XL1_REWARD_PER_POINT');
   const roundCapSeconds = Number(env.XL1_ROUND_CAP_SECONDS || 300);
+  // How old a Discord account must be to earn (days; 0 turns the check off). Play is open to all.
+  // A blank line in .env means the default, never "off": only an explicit 0 turns it off.
+  const ageSetting = String(env.XL1_MIN_DISCORD_AGE_DAYS ?? '').trim();
+  const minDiscordAgeDays = ageSetting === '' ? 30 : Number(ageSetting);
+  if (!Number.isInteger(minDiscordAgeDays) || minDiscordAgeDays < 0 || minDiscordAgeDays > 3650) throw new Error('XL1_MIN_DISCORD_AGE_DAYS_invalid');
   if (!Number.isInteger(roundCapSeconds) || roundCapSeconds < 30 || roundCapSeconds > 3600) throw new Error('XL1_ROUND_CAP_SECONDS_invalid');
   const dailyCap = decimalToUnits(env.XL1_DAILY_REWARD_CAP || '10', 'XL1_DAILY_REWARD_CAP');
   const mode = String(env.XL1_REWARD_MODE || 'dry-run').trim().toLowerCase();
@@ -45,7 +50,7 @@ export function getArcadeConfig(env = process.env) {
   if (lowBalanceWarning) decimalToUnits(lowBalanceWarning, 'DISTRIBUTOR_LOW_BALANCE_WARNING');
   if (payoutPausedThreshold) decimalToUnits(payoutPausedThreshold, 'DISTRIBUTOR_PAYOUT_PAUSED_THRESHOLD');
   return Object.freeze({ enabled: bool(env.XL1_GAME_REWARDS_ENABLED, true), mode,
-    rewardPerPoint, roundCapSeconds, dailyCap, distributor, holdTiers: parseHoldTiers(env.XL1_HOLD_TIERS), network: payout?.network || null, chainId: payout?.chainId || null, rewardDayTimezone: 'UTC', signerAdapter,
+    rewardPerPoint, roundCapSeconds, minDiscordAgeDays, dailyCap, distributor, holdTiers: parseHoldTiers(env.XL1_HOLD_TIERS), network: payout?.network || null, chainId: payout?.chainId || null, rewardDayTimezone: 'UTC', signerAdapter,
     lowBalanceWarning, payoutPausedThreshold });
 }
 

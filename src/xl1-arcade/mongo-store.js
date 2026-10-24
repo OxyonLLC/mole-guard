@@ -10,8 +10,9 @@ export class MongoArcadeStore {
     if (!db) throw new Error('xl1_arcade_requires_mongodb');
     const sessions=db.collection(process.env.XL1_ARCADE_SESSIONS_COLLECTION||'xl1_arcade_sessions');
     const days=db.collection(process.env.XL1_ARCADE_LEDGER_COLLECTION||'xl1_arcade_reward_days');
+    const walletDays=db.collection(process.env.XL1_ARCADE_WALLET_LEDGER_COLLECTION||'xl1_arcade_wallet_days');
     if(!this.ready)this.ready=Promise.all([sessions.createIndex({identityId:1,state:1}),sessions.createIndex({expiresAt:1},{expireAfterSeconds:86400}),days.createIndex({identityId:1,rewardDay:1},{unique:true}),days.createIndex({rewardDay:1})]);
-    await this.ready; return {sessions,days,health:db.collection('xl1_arcade_worker')};
+    await this.ready; return {sessions,days,walletDays,health:db.collection('xl1_arcade_worker')};
   }
   async createSession(session){const{sessions}=await this.collections();await sessions.updateMany({identityId:session.identityId,state:'ACTIVE'},{$set:{state:'REJECTED',rejectionReason:'superseded',updatedAt:session.createdAt}});await sessions.insertOne(session);return session;}
   async getSession(id){const{sessions}=await this.collections();return sessions.findOne({_id:String(id)});}
@@ -42,9 +43,16 @@ export class MongoArcadeStore {
       capUnits: BigInt(claimed.reservation.capUnits), rateUnits: BigInt(claimed.reservation.rateUnits) };
     const requested=Number(input.requestedUnits<input.capUnits?input.requestedUnits:input.capUnits);const cap=Number(input.capUnits);const paused=input.status==='PAUSED';
     const base={sessionId:input.session._id,identityId:input.session.identityId,wallet:input.session.wallet,game:input.session.game,rawScore:input.rawScore,eligiblePoints:input.eligiblePoints,rateUnits:String(input.rateUnits),calculatedUnits:String(input.requestedUnits),rewardRate:unitsToDecimal(input.rateUnits),calculatedXl1:unitsToDecimal(input.requestedUnits),status:input.status,mode:input.mode,network:input.network,chainId:input.chainId,rewardDay:input.day,createdAt:input.now,paidAt:null,transactionHash:null};
+    // The daily cap holds per WALLET as well as per account (owner, 2026-10-24): one wallet
+    // verified on several Discord accounts must not collect the cap on each. The wallet's own
+    // ledger is reserved first, atomically and once per session; the account reservation then
+    // asks only for what the wallet allowed, and the wallet is settled down to what was actually
+    // awarded. Every step is keyed by the session, so a retry never counts a round twice.
+    const walletAllowed = paused ? 0 : await this.reserveWallet({ wallet: input.session.wallet, day: input.day, sessionId: input.session._id, requested, cap, now: input.now });
+    const accountAsk = Math.min(requested, walletAllowed);
     const key=`${input.session.identityId}:${input.day}`;
     const reserve = () => days.findOneAndUpdate({_id:key,'rewards.sessionId':{$ne:input.session._id}},[
-      {$set:{identityId:input.session.identityId,rewardDay:input.day,totalUnits:{$ifNull:['$totalUnits',0]},rewards:{$ifNull:['$rewards',[]]},__award:paused?0:{$min:[requested,{$max:[0,{$subtract:[cap,{$ifNull:['$totalUnits',0]}]}]}]}}},
+      {$set:{identityId:input.session.identityId,rewardDay:input.day,totalUnits:{$ifNull:['$totalUnits',0]},rewards:{$ifNull:['$rewards',[]]},__award:paused?0:{$min:[accountAsk,{$max:[0,{$subtract:[cap,{$ifNull:['$totalUnits',0]}]}]}]}}},
       {$set:{totalUnits:{$add:['$totalUnits','$__award']},rewards:{$concatArrays:['$rewards',[{$mergeObjects:[{$literal:base},{actualUnits:{$toString:{$toLong:'$__award'}},actualXl1:{$let:{vars:{whole:{$floor:{$divide:['$__award',1000000]}},fraction:{$mod:['$__award',1000000]}},in:{$toString:{$divide:['$__award',1000000]}}}}}]}]]},updatedAt:input.now}},{$unset:'__award'}
     ],{upsert:true,returnDocument:'after'});
     let result;
@@ -60,6 +68,7 @@ export class MongoArcadeStore {
     if(!row)throw new Error('reward_reservation_failed');
     // Normalize the display string from authoritative integer units rather than Mongo floating formatting.
     row={...row,actualXl1:unitsToDecimal(BigInt(row.actualUnits))};
+    if (!paused) await this.settleWallet({ wallet: input.session.wallet, day: input.day, sessionId: input.session._id, awarded: Number(row.actualUnits) });
     await sessions.updateOne({_id:input.session._id,state:'VALIDATING'},{$set:{state:row.status,completedAt:input.now,rawScore:input.rawScore,eligiblePoints:input.eligiblePoints}});
     return row;
   }
@@ -72,6 +81,70 @@ export class MongoArcadeStore {
       { 'rewards.rewardDay': day }, { 'rewards.cashedAt': { $gte: start, $lt: end } }, { 'rewards.paidAt': { $gte: start, $lt: end } },
     ] } }]).toArray();
     return docs.map(d => d.rewards);
+  }
+  // A wallet's share of the daily cap for one session: reserved once, and later settled to what the
+  // account reservation actually awarded (it may be less, if the account's own cap was nearer).
+  async reserveWallet({ wallet, day, sessionId, requested, cap, now }) {
+    const { walletDays } = await this.collections();
+    const _id = `${wallet}:${day}`;
+    const field = `awards.${sessionId}`;
+    const take = () => walletDays.findOneAndUpdate({ _id, [field]: { $exists: false } }, [
+      { $set: { wallet, rewardDay: day, totalUnits: { $ifNull: ['$totalUnits', 0] }, awards: { $ifNull: ['$awards', {}] } } },
+      { $set: { __take: { $min: [requested, { $max: [0, { $subtract: [cap, '$totalUnits'] }] }] } } },
+      { $set: { totalUnits: { $add: ['$totalUnits', '$__take'] }, [field]: '$__take', updatedAt: now } },
+      { $unset: '__take' },
+    ], { upsert: true, returnDocument: 'after' });
+    // E11000 means another round created the day's document first (or this session's share already
+    // exists, on a retry): read the share back, or take it from the document that now exists.
+    const attempt = async () => {
+      try { return await take(); }
+      catch (error) {
+        if (error?.code !== 11000) throw error;
+        return await walletDays.findOne({ _id, [field]: { $exists: true } }) || await take().catch(e => { if (e?.code === 11000) return walletDays.findOne({ _id }); throw e; });
+      }
+    };
+    let doc = await attempt() || await walletDays.findOne({ _id });
+    let share = doc?.awards?.[sessionId];
+    // Short of the full ask: a round that stalled after taking its share (the server died, nobody
+    // retried) would otherwise hold that allowance for the rest of the day. Release stale shares,
+    // then take again. Only this session's own fresh share is never touched.
+    if (Number.isFinite(share) && share < requested && share === doc.awards[sessionId] && !doc.settled?.[sessionId]) {
+      if (await this.releaseStaleWalletShares({ wallet, day, keep: sessionId, now })) {
+        await walletDays.updateOne({ _id, [`settled.${sessionId}`]: { $exists: false } }, [
+          { $set: { __more: { $min: [requested - share, { $max: [0, { $subtract: [cap, '$totalUnits'] }] }] } } },
+          { $set: { totalUnits: { $add: ['$totalUnits', '$__more'] }, [field]: { $add: [`$${field}`, '$__more'] } } },
+          { $unset: '__more' },
+        ]);
+        share = (await walletDays.findOne({ _id }))?.awards?.[sessionId];
+      }
+    }
+    if (!Number.isFinite(share)) throw new Error('reward_reservation_failed');
+    return share;
+  }
+  // Unsettled shares whose round has not moved for 15 minutes are settled to what the round really
+  // earned (its ledger row, else nothing). A live round settles within seconds, so this only ever
+  // touches rounds that died between their two steps. True if any allowance came back.
+  async releaseStaleWalletShares({ wallet, day, keep, now }) {
+    const { walletDays, sessions } = await this.collections();
+    const doc = await walletDays.findOne({ _id: `${wallet}:${day}` });
+    let released = false;
+    for (const sid of Object.keys(doc?.awards || {})) {
+      if (sid === keep || doc.settled?.[sid]) continue;
+      const s = await sessions.findOne({ _id: sid });
+      const movedAt = new Date(s?.completedAt || s?.reservation?.now || s?.createdAt || 0).getTime();
+      if (s?.state === 'VALIDATING' && now.getTime() - movedAt < 15 * 60_000) continue;
+      const row = await this.getRewardBySession(sid);
+      await this.settleWallet({ wallet, day, sessionId: sid, awarded: Number(row?.actualUnits || 0) });
+      released = true;
+    }
+    return released;
+  }
+  async settleWallet({ wallet, day, sessionId, awarded }) {
+    const { walletDays } = await this.collections();
+    const field = `awards.${sessionId}`;
+    await walletDays.updateOne({ _id: `${wallet}:${day}`, [`settled.${sessionId}`]: { $exists: false } }, [
+      { $set: { totalUnits: { $subtract: ['$totalUnits', { $subtract: [`$${field}`, awarded] }] }, [field]: awarded, [`settled.${sessionId}`]: true } },
+    ]);
   }
   // Every reward row earned on the UTC days from..to (inclusive), for the weekly recap.
   async rewardsForDays(from, to) {
