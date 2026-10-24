@@ -113,12 +113,12 @@ details.more > .more-body p { margin: 8px 0; }
 .start-help { margin: 6px 16px 14px; color: var(--muted); font-size: .93rem; }
 .start-help a { color: var(--gold); font-weight: 600; }
 .platform-tabs { display: flex; flex-wrap: wrap; gap: 6px; margin: 0 0 10px; }
-.platform-tabs button { min-height: 40px; padding: 6px 12px; border-radius: 999px; border: 1px solid var(--hairline-strong); background: transparent; color: var(--muted); font: inherit; font-size: .88rem; cursor: pointer; }
+.platform-tabs button { min-height: 44px; padding: 6px 12px; border-radius: 999px; border: 1px solid var(--hairline-strong); background: transparent; color: var(--muted); font: inherit; font-size: .88rem; cursor: pointer; }
 .platform-tabs button[aria-selected="true"] { background: var(--gold); border-color: var(--gold); color: #17130a; font-weight: 700; }
 .platform-tabs button:focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; }
 .wallet-list { list-style: none; margin: 0 0 8px; padding: 0; display: grid; gap: 8px; }
 .wallet-list li { display: grid; gap: 2px; padding: 10px 12px; border: 1px solid var(--hairline); border-radius: 12px; }
-.wallet-list li > a { font-size: 1rem; min-height: 28px; }
+.wallet-list li > a { font-size: 1rem; display: inline-block; padding: 4px 0; }
 .wallet-list span { font-size: .86rem; }
 
 /* The hub's four ways in: two across on a phone, four on a wide screen. */

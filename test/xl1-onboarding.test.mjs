@@ -19,11 +19,20 @@ test('the wallet options shown first follow the device', () => {
 })
 
 test('open for newcomers, closed once verified, and a visitor\'s own choice wins', () => {
-  assert.equal(O.initialOpen({ stored: null, account: null }), true)
+  assert.equal(O.initialOpen({ stored: null, account: null }), false, 'waits for the account: no jump for returning players')
+  assert.equal(O.initialOpen({ stored: null, account: 'signed-out' }), true)
   assert.equal(O.initialOpen({ stored: null, account: 'needs-wallet' }), true)
+  assert.equal(O.initialOpen({ stored: null, account: 'unknown' }), true, 'opens when no answer comes')
   assert.equal(O.initialOpen({ stored: null, account: 'ready' }), false)
-  assert.equal(O.initialOpen({ stored: 'closed', account: null }), false)
+  assert.equal(O.initialOpen({ stored: null, account: 'unavailable', knownVerified: true }), false, 'a verified player stays shut when the check fails')
+  assert.equal(O.initialOpen({ stored: 'closed', account: 'signed-out' }), false)
   assert.equal(O.initialOpen({ stored: 'open', account: 'ready' }), true)
+})
+
+test('arcade.js fills the guide from the live config and tells it the account state', () => {
+  const js = page('xl1/arcade/arcade.js')
+  for (const c of ['.hold-tiers-copy', '.rate-copy', '.age-copy', '.age-rule', '.cap-copy', '.round-cap-minutes']) assert.ok(js.includes(c), `arcade.js fills ${c}`)
+  assert.match(js, /CustomEvent\('wl:account'/)
 })
 
 test('the step follows the account', () => {
@@ -62,7 +71,7 @@ test('one Discord invite everywhere on the XL1 pages, and not the old one', () =
     assert.ok(!s.includes('dJ7rPhy333'), `${p} still has the old invite`)
     for (const [, code] of s.matchAll(/discord\.gg\/([A-Za-z0-9]+)/g)) assert.equal(code, 'PSCrBzqdbE', `${p} links another invite`)
   }
-  assert.ok(page('xl1/arcade/index.html').includes('class="section reveal community-band"'))
+  assert.ok(page('xl1/arcade/index.html').includes('<div class="community-band">'))
   assert.ok(page('xl1/index.html').includes(`href="${INVITE}"`))
 })
 

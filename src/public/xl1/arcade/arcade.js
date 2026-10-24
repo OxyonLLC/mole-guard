@@ -29,7 +29,7 @@
     $('cap').textContent=d.dailyCap;document.querySelectorAll('.cap-copy').forEach(el=>{el.textContent=d.dailyCap})
     if(Array.isArray(d.holdTiers)&&d.holdTiers.length)document.querySelectorAll('#hold-tiers,.hold-tiers-copy').forEach(el=>{el.textContent=tierText(d.holdTiers)})
     if(d.rewardPerMinute)document.querySelectorAll('.rate-copy').forEach(el=>{el.textContent=d.rewardPerMinute})
-    if(Number.isInteger(d.minDiscordAgeDays)&&d.minDiscordAgeDays>0)document.querySelectorAll('.age-copy').forEach(el=>{el.textContent=d.minDiscordAgeDays})
+    if(Number.isInteger(d.minDiscordAgeDays)){document.querySelectorAll('.age-copy').forEach(el=>{el.textContent=d.minDiscordAgeDays});document.querySelectorAll('.age-rule').forEach(el=>{el.hidden=d.minDiscordAgeDays<=0})}
     if(Number.isInteger(d.minDiscordAgeDays))$('rule-age').textContent=d.minDiscordAgeDays>0?`, and the Discord account must be at least ${d.minDiscordAgeDays} days old to earn`:''
     $('distributor').textContent=short(d.distributor);$('distributor').title=d.distributor||''
     $('explorer-link').href=`https://explore.xyo.network/xl1/${explorerNet}${d.distributor?`/address/${encodeURIComponent(d.distributor)}`:''}`

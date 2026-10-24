@@ -56,16 +56,16 @@
           <li data-step="1">
             <h3><span class="start-n">1</span>Get an XL1 wallet</h3>
             <div class="platform-tabs" role="tablist" aria-label="Your device">
-              <button type="button" role="tab" data-platform-tab="android" aria-selected="false">Android</button>
-              <button type="button" role="tab" data-platform-tab="desktop" aria-selected="false">Computer</button>
-              <button type="button" role="tab" data-platform-tab="iphone" aria-selected="false">iPhone</button>
+              <button type="button" role="tab" id="tab-android" aria-controls="panel-android" data-platform-tab="android" aria-selected="true">Android</button>
+              <button type="button" role="tab" id="tab-desktop" aria-controls="panel-desktop" data-platform-tab="desktop" aria-selected="false" tabindex="-1">Computer</button>
+              <button type="button" role="tab" id="tab-iphone" aria-controls="panel-iphone" data-platform-tab="iphone" aria-selected="false" tabindex="-1">iPhone</button>
             </div>
-            <div class="platform-panel" data-platform-panel="android" role="tabpanel">
+            <div class="platform-panel" id="panel-android" aria-labelledby="tab-android" data-platform-panel="android" role="tabpanel">
               <p><strong>Oxyon Wallet for Android</strong> has its own browser, so you can verify and play right inside it. It's a direct download from oxyon.io while its Google Play listing is on the way.</p>
               <p class="cta-row"><a class="btn primary" href="https://oxyon.io/wallet/android/" rel="noopener">Get Oxyon Wallet ↗</a></p>
               <p class="start-fine">By Oxyon, not XYO Network. Opened this from Discord or X? Their built-in browsers can't reach a wallet: open winlew.co in Oxyon Wallet's browser to verify.</p>
             </div>
-            <div class="platform-panel" data-platform-panel="desktop" role="tabpanel" hidden>
+            <div class="platform-panel" id="panel-desktop" aria-labelledby="tab-desktop" data-platform-panel="desktop" role="tabpanel" hidden>
               <p>Use Chrome (or another Chromium browser such as Edge or Brave) and add <strong>one</strong> wallet extension:</p>
               <ul class="wallet-list">
                 <li><a href="https://chromewebstore.google.com/detail/xl1-wallet/fblbagcjeigmhakkfgjpdlcapcgmcfbm" rel="noopener"><strong>XL1 Wallet</strong> ↗</a><span>By XYO Network: the official XL1 wallet. Not sure? Pick this one.</span></li>
@@ -73,20 +73,20 @@
               </ul>
               <p class="start-fine">The <a href="https://wallet.oxyon.io/" rel="noopener">Oxyon Web Wallet</a> works in any browser for holding XL1, but it can't sign on this site: to verify for the arcade, use an extension or the Android app.</p>
             </div>
-            <div class="platform-panel" data-platform-panel="iphone" role="tabpanel" hidden>
+            <div class="platform-panel" id="panel-iphone" aria-labelledby="tab-iphone" data-platform-panel="iphone" role="tabpanel" hidden>
               <p>We haven't tested an XL1 wallet on iPhone yet. You can play right now, just for fun, and verify a wallet later from a computer with Chrome or an Android phone. Rounds earn from then on.</p>
               <p class="start-fine">The <a href="https://wallet.oxyon.io/" rel="noopener">Oxyon Web Wallet</a> opens on iPhone for holding XL1, but it can't sign on this site.</p>
             </div>
           </li>
           <li data-step="2">
             <h3><span class="start-n">2</span>Sign in and verify</h3>
-            <p><strong>Sign in with Discord</strong> (accounts at least <span class="age-copy">30</span> days old earn), then <strong>prove the wallet is yours</strong>: tap <em>Verify XL1 wallet</em> above, or run <code>/verify</code> with the GeoHackers bot in our Discord. You sign a one-time message that costs and sends nothing.</p>
+            <p><strong>Sign in with Discord</strong><span class="age-rule"> (accounts at least <span class="age-copy">30</span> days old earn)</span>, then <strong>prove the wallet is yours</strong>: tap <em>Verify XL1 wallet</em> above, or run <code>/verify</code> with the GeoHackers bot in our Discord. You sign a one-time message that costs and sends nothing.</p>
             <p>A connected wallet isn't verified yet: you're set when the box above says <em>Ready to earn</em>.</p>
             <p class="start-fine">On Android, if Discord opens the verify link in its own browser, tap <em>Open in Oxyon Wallet</em> there. We will never ask for your recovery phrase or private key.</p>
           </li>
           <li data-step="3">
             <h3><span class="start-n">3</span>Play and earn</h3>
-            <p>Once verified, each minute of a finished round earns <span class="rate-copy">0.24</span> XL1 (up to <span class="round-cap-minutes">5</span> minutes a round, <span class="cap-copy">20</span> XL1 a day).</p>
+            <p>Once verified, each minute of a finished round earns <span class="rate-copy">0.24</span> XL1, as far as your score backs it (up to <span class="round-cap-minutes">5</span> minutes a round, <span class="cap-copy">20</span> XL1 a day).</p>
             <p><strong>Hold to multiply:</strong> cash out any reward after 24 h, or wait and it's multiplied when you cash out: <span class="hold-tiers-copy">24 h ×1 · 72 h ×2 · 7 days ×5 · 30 days ×7</span>.</p>
             <p class="start-fine">Under consideration, not available today: a higher top tier (up to ×10). <a href="#rewards">All the rules</a></p>
             <p class="cta-row"><a class="btn primary" href="#games">Choose a game</a></p>
@@ -147,13 +147,15 @@
       </details>
     </section>
 
-    <section class="section reveal community-band" aria-labelledby="a-community">
+    <section class="section reveal" aria-labelledby="a-community">
+      <div class="community-band">
       <div>
         <p class="eyebrow">Community</p>
         <h2 id="a-community">💙 Questions? You're not alone.</h2>
         <p class="lede">New to XL1, wallets or blockchain? The WinLEW Discord is where players ask questions, share scores and get help getting started. It's also where the GeoHackers bot runs <code>/verify</code> and the daily faucet.</p>
       </div>
       <p class="cta-row"><a class="btn primary" href="https://discord.gg/PSCrBzqdbE" rel="noopener">Join the WinLEW Discord ↗</a></p>
+      </div>
     </section>
 
     <section id="held" class="section reveal" aria-labelledby="a-held">
