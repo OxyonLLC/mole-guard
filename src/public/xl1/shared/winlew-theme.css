@@ -89,3 +89,61 @@ details.more > .more-body p { margin: 8px 0; }
   .product-hero h1 { font-size: clamp(1.9rem, 8vw, 2.4rem); }
 }
 .account-strip .doc-note { border: 0; background: none; padding: 0; box-shadow: none; }
+
+/* "New to XL1? Start here" (2026-10-24 onboarding sprint). The arcade's guide is one <details>:
+   a single line when closed, so a returning player goes straight to the games. */
+.start-guide { margin-top: 14px; border: 1px solid var(--hairline-strong); border-radius: 16px; background: linear-gradient(160deg, rgba(244, 189, 89, .10), var(--panel) 55%); }
+.start-guide > summary { cursor: pointer; list-style: none; padding: 14px 16px; display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 12px; }
+.start-guide > summary::-webkit-details-marker { display: none; }
+.start-guide > summary::after { content: "+"; margin-left: auto; color: var(--gold); font-weight: 700; }
+.start-guide[open] > summary::after { content: "−"; }
+.start-title { color: var(--text); font-weight: 700; font-size: 1.05rem; }
+.start-sub { color: var(--muted); font-size: .9rem; }
+.start-steps { list-style: none; margin: 0; padding: 0 16px 4px; display: grid; gap: 10px; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); }
+.start-steps > li { padding: 14px; border: 1px solid var(--hairline); border-radius: 14px; background: var(--panel); color: var(--muted); font-size: .93rem; line-height: 1.5; }
+.start-steps > li[data-state="current"] { border-color: var(--gold-dim); }
+.start-steps > li[data-state="done"] .start-n { background: var(--wl-green); color: #0c1a12; }
+.start-steps h3 { margin: 0 0 8px; color: var(--text); font-size: 1rem; display: flex; align-items: center; gap: 10px; }
+.start-n { flex: none; width: 26px; height: 26px; border-radius: 50%; display: grid; place-items: center; background: var(--gold); color: #17130a; font-size: .85rem; font-weight: 800; }
+.start-steps p { margin: 0 0 8px; }
+.start-steps strong, .start-steps em { color: var(--text); }
+.start-steps .cta-row { margin: 10px 0 0; display: flex; flex-wrap: wrap; gap: 8px; }
+.start-fine { font-size: .84rem; color: var(--faint); }
+.start-fine a, .start-steps p a, .wallet-list a { color: var(--gold); }
+.start-help { margin: 6px 16px 14px; color: var(--muted); font-size: .93rem; }
+.start-help a { color: var(--gold); font-weight: 600; }
+.platform-tabs { display: flex; flex-wrap: wrap; gap: 6px; margin: 0 0 10px; }
+.platform-tabs button { min-height: 44px; padding: 6px 12px; border-radius: 999px; border: 1px solid var(--hairline-strong); background: transparent; color: var(--muted); font: inherit; font-size: .88rem; cursor: pointer; }
+.platform-tabs button[aria-selected="true"] { background: var(--gold); border-color: var(--gold); color: #17130a; font-weight: 700; }
+.platform-tabs button:focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; }
+.wallet-list { list-style: none; margin: 0 0 8px; padding: 0; display: grid; gap: 8px; }
+.wallet-list li { display: grid; gap: 2px; padding: 10px 12px; border: 1px solid var(--hairline); border-radius: 12px; }
+.wallet-list li > a { font-size: 1rem; display: inline-block; padding: 4px 0; }
+.wallet-list span { font-size: .86rem; }
+
+/* The hub's four ways in: two across on a phone, four on a wide screen. */
+.start-band h2 { margin: 0 0 4px; }
+.start-links { display: grid; gap: 10px; grid-template-columns: repeat(4, minmax(0, 1fr)); margin-top: 14px; }
+.start-links a { display: grid; gap: 2px; padding: 14px; border: 1px solid var(--hairline); border-radius: 14px; background: var(--panel); color: var(--text); text-decoration: none; transition: border-color .15s, transform .15s; }
+.start-links a:hover, .start-links a:focus-visible { border-color: var(--hairline-strong); transform: translateY(-1px); }
+.start-links span { font-size: 1.4rem; line-height: 1; margin-bottom: 4px; }
+.start-links small { color: var(--muted); font-size: .84rem; }
+@media (max-width: 760px) { .start-links { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+
+/* Community: one invitation where questions come up, not on every block. */
+.community-band { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 24px; padding: 20px; border: 1px solid var(--hairline-strong); border-radius: 18px; background: linear-gradient(160deg, rgba(134, 184, 232, .10), var(--panel) 60%); }
+.community-band > div { flex: 1 1 420px; }
+.community-band h2 { margin: 0 0 6px; }
+.community-band .lede { margin: 0; }
+.community-band .cta-row { margin: 0; }
+@media (prefers-reduced-motion: reduce) { .start-links a { transition: none; } .start-links a:hover { transform: none; } }
+.start-swipe { display: none; margin: 0 14px 6px; color: var(--faint); font-size: .8rem; }
+/* On a phone the three steps sit side by side and swipe (the next one peeks in), so the open
+   guide costs about one card's height rather than three. */
+@media (max-width: 560px) {
+  .start-guide > summary { padding: 12px 14px; }
+  .start-steps { grid-template-columns: none; grid-auto-flow: column; grid-auto-columns: 86%; overflow-x: auto; overscroll-behavior-x: contain; scroll-snap-type: x mandatory; padding: 0 14px 8px; gap: 8px; scroll-padding: 0 14px; }
+  .start-steps > li { padding: 12px; scroll-snap-align: start; }
+  .start-swipe { display: block; }
+  .start-help { margin: 4px 14px 12px; }
+}

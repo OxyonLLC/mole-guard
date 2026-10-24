@@ -1237,3 +1237,7 @@ select option{background-color:#1a1208;color:#f6efe8}
 @media(max-width:900px){.catalog-controls{position:static}}
 @media(max-width:620px){.catalog-copy{padding:22px 18px}.catalog-title{font-size:clamp(43px,14vw,60px)}.catalog-sub{font-size:15px}.catalog-controls{padding:14px}.catalog-desc{min-height:0;font-size:13px}}
 .catalog-actions-row [data-share]{min-height:44px}
+/* Play for WinLEW / Play for XL1, side by side; stacked on a phone. */
+.catalog-play-pair{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+.catalog-xl1-btn{text-decoration:none}
+@media (max-width:760px){.catalog-play-pair{flex-direction:column;align-items:stretch;width:100%}}

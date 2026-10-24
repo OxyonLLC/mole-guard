@@ -178,9 +178,33 @@
     // The hub dynamically imports its launcher; wait for both auth and launcher.
     for (let attempt = 0; attempt < 100; attempt += 1) {
       if (win.WinLEWAuth?.hubApiFetch && win.WinLEWLaunchDebug?.startGameFromLaunchKey) {
-        const session = await startSession();
-        if (session) badge.textContent = `Rewards: ${session.mode || 'dry-run'}`;
-        await win.WinLEWLaunchDebug.startGameFromLaunchKey(allowed[game][1]);
+        const key = allowed[game][1];
+        const go = async () => {
+          const session = await startSession();
+          if (session) badge.textContent = `Rewards: ${session.mode || 'dry-run'}`;
+        };
+        // The Mole Hub's pre-game screen (how to play, then Go), as on /mole-hub/ (2026-10-24).
+        // The reward session starts when the player presses Go, not while they read, so the
+        // round's time is play time. Back and Close return to the arcade's games, not the hub's.
+        if (typeof win.showLaunchModal === 'function' && typeof win.showView === 'function' && win.WinLEWLaunchDebug.runPendingLaunch) {
+          doc.addEventListener('click', (e) => {
+            const target = e.target instanceof win.Element ? e.target : null;
+            if (!target) return;
+            if (target.closest('#gameLaunchGo')) {
+              e.preventDefault(); e.stopPropagation();
+              void go().then(() => win.WinLEWLaunchDebug.runPendingLaunch());
+            } else if (target.closest('#gameLaunchBack, #gameLaunchClose, [data-close-launch-modal="true"]')) {
+              e.preventDefault(); e.stopPropagation();
+              location.assign('/xl1/arcade/#games');
+            }
+          }, true);
+          if (game !== 'grubdrop') badge.textContent = 'Rewards: start with Go';
+          win.showView(key);
+          win.showLaunchModal(key);
+          return;
+        }
+        await go();
+        await win.WinLEWLaunchDebug.startGameFromLaunchKey(key);
         return;
       }
       await new Promise(resolve => setTimeout(resolve, 100));

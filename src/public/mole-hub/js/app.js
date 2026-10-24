@@ -297,6 +297,8 @@ function buildCatalogStat(label, value) {
     </div>
   `;
 }
+// The games the XL1 Arcade pays XL1 for (its play page takes these ids as ?game=).
+const XL1_ARCADE_GAMES = new Set(['diglew', 'pacmole', 'rootglide', 'burrowblaster', 'tunneltap', 'moleice', 'molespades']);
 function catalogCardTemplate(game) {
   const stats = game.stats.map(([label, value]) => buildCatalogStat(label, value)).join('');
   const live = game.status === 'live';
@@ -304,8 +306,13 @@ function catalogCardTemplate(game) {
   const flag = game.badge ? `<span class="catalog-flag ${live ? '' : 'soon'}">${escapeHtml(game.badge)}</span>` : '';
   const maturity = game.maturity || (live ? 'Live' : 'Coming');
   const shareBtn = live ? `<button type="button" class="catalog-share-btn" data-share="${escapeHtml(game.id)}">↗ Share</button>` : '';
+  // Two ways to play (2026-10-24): here in the Mole Hub for WinLEW, or in the XL1 Arcade, which
+  // pays XL1 for the same game (Grub Drop doesn't earn XL1 yet, so it has only the first).
+  const xl1 = live && XL1_ARCADE_GAMES.has(game.id)
+    ? `<a class="btn ghost catalog-play-btn catalog-xl1-btn" href="/xl1/arcade/play/?game=${encodeURIComponent(game.id)}">▶ Play for XL1</a>`
+    : '';
   const cta = live
-    ? `<button data-launch="${escapeHtml(game.launch)}" class="btn ${game.primary ? 'primary' : ''} catalog-play-btn">▶ Start</button>`
+    ? `<div class="catalog-play-pair"><button data-launch="${escapeHtml(game.launch)}" class="btn ${game.primary ? 'primary' : ''} catalog-play-btn">▶ Play for WinLEW</button>${xl1}</div>`
     : `<button type="button" class="btn ghost catalog-play-btn" disabled>Coming Soon</button>`;
   return `
     <article class="catalog-card card ${live ? 'is-live' : 'planned'} ${featured ? 'is-featured' : ''}"
