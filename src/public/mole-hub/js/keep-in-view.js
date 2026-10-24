@@ -3,8 +3,10 @@
 // 1,450 px, ABOVE the canvas on a phone). The page doubles in height and the browser's scroll
 // anchoring leaves the player at the footer. So: no scroll anchoring, and when the page changes
 // size while the game is off screen, scroll back to it, unless the player was just scrolling.
-// Touches on the game itself are play, not scrolling, so they don't hold this back.
+// A touch that moves the page counts as scrolling; touches that only play the game don't.
+// Inside the arcade frame, xl1/arcade/play/reward-bridge.js does this job, so this steps aside.
 (() => {
+  if (window !== window.top) return;
   const STAGE = '.view:not(.hidden):not(#hubView) canvas, .view:not(.hidden):not(#hubView) .mole-spades-board';
   const style = document.createElement('style');
   style.textContent = 'html{overflow-anchor:none}';
@@ -12,11 +14,15 @@
 
   let scrolledAt = 0;
   let pending = 0;
-  const onPlayer = (e) => {
-    if (e.target instanceof Element && e.target.closest('.play-area, #rewardOverlay')) return;
-    scrolledAt = Date.now();
-  };
-  for (const type of ['touchstart', 'touchmove', 'wheel']) window.addEventListener(type, onPlayer, { passive: true, capture: true });
+  let touchY = null;
+  window.addEventListener('touchstart', () => { touchY = window.scrollY; }, { passive: true, capture: true });
+  const onTouch = () => { if (touchY !== null && Math.abs(window.scrollY - touchY) > 8) scrolledAt = Date.now(); };
+  window.addEventListener('touchmove', onTouch, { passive: true, capture: true });
+  let liftedAt = 0;
+  window.addEventListener('touchend', () => { onTouch(); if (Date.now() - scrolledAt < 100) liftedAt = Date.now(); touchY = null; }, { passive: true, capture: true });
+  // A flick keeps scrolling after the finger lifts.
+  window.addEventListener('scroll', () => { if (Date.now() - liftedAt < 2000) scrolledAt = Date.now(); }, { passive: true });
+  window.addEventListener('wheel', () => { scrolledAt = Date.now(); }, { passive: true, capture: true });
   window.addEventListener('keydown', (e) => { if (/^(PageUp|PageDown|Home|End)$/.test(e.key)) scrolledAt = Date.now(); }, { capture: true });
 
   const keepGameInView = () => {
