@@ -5,30 +5,45 @@ The launcher intercepts game claims before they reach the WINLEW ledger. XL1
 sessions, accounting, and payout records are separate. Grub Drop remains playable
 without rewards. The Windows and Raspberry Pi dashboards are unchanged.
 
-## How rewards are earned (2026-10-23)
+## How rewards are earned (updated 2026-10-24)
 
-Rewards pay for **time played, the same in every game**: one eligible point per second
-of a finished round, at most `XL1_ROUND_CAP_SECONDS` (default 300) per round, at
-`XL1_REWARD_PER_POINT` (default 0.0004 XL1, i.e. 0.024 XL1 a minute, about 0.10 XL1 for
-a typical 4-minute round), up to `XL1_DAILY_REWARD_CAP` per player per UTC day. A round
-counts only if the game reports it finished with a real score (non-zero, and plausible
-for its length under each game's `GAME_RULES`). Paid seconds are also limited to
-`score / minScorePerSecond`, a lenient per-game rate, so time on game-over screens and reward
-overlays, an idle tab, or a scripted 1-point round earns almost nothing. One player has one
-active round across all games (a new start supersedes the old), and a session expires 10
-minutes after the round cap. Paying by score let one game's numbers buy the whole daily cap in
-a single round.
+Rewards pay for **time played, the same in every game**: one eligible point per second of a
+finished round, at most `XL1_ROUND_CAP_SECONDS` (default 300) per round, at
+`XL1_REWARD_PER_POINT` XL1 a point. The code default is 0.0004; live runs 0.004, which is
+0.24 XL1 a minute, set in `mole-redirects.config.cjs`.
 
-## Current defaults
+- **Daily cap:** at most `XL1_DAILY_REWARD_CAP` (live: 20) per UTC day, **per account and per
+  wallet**, whichever is reached first. One wallet verified on several Discord accounts shares
+  one cap (`xl1_arcade_wallet_days`).
+- **Discord account age:** earning needs a Discord account at least `XL1_MIN_DISCORD_AGE_DAYS`
+  old (default 30; 0 turns it off; blank means 30). This is read from the Discord ID itself.
+  Play is open to everyone.
+- **A round has to be real:** it counts only if the game reports it finished with a non-zero
+  score that is plausible for its length under each game's `GAME_RULES`. Paid seconds are also
+  limited to `score / minScorePerSecond`, so idle time and scripted 1-point rounds earn almost
+  nothing.
+- **One round at a time:** a player has one active round across all games, and a session
+  expires 10 minutes after the round cap.
+- **Hold multipliers:** rewards are held, then multiplied at cash-out by `XL1_HOLD_TIERS` (live:
+  24h ×1, 72h ×2, 7d ×5, 30d ×7).
 
-`XL1_REWARD_MODE=dry-run`: rewards are recorded as `SIMULATED`. The payout worker
-exits without opening the signer or submitting anything in this mode. Simulated
-entries are never promoted to live payments. Accounting uses integer millionths
-of XL1; the signer converts each accounting unit into exactly 10^12 attoXL1.
+## Current mode
 
-The timing and score limits are heuristic checks on a client-reported score,
-not a cryptographic replay of gameplay. Consider that limitation before funding
-automatic game payouts. Grub Drop has no approved score rule.
+**Live, on XL1 Mainnet** (`XL1_REWARD_MODE=live` in `mole-redirects.config.cjs`). Earned rewards
+are `HELD`. A cash-out moves them to `QUEUED`, and the payout worker (`winlew-arcade-payouts`)
+sends them from the distributor wallet. With `XL1_REWARD_MODE=dry-run`, rewards are
+`SIMULATED`, the worker never opens the signer, and simulated entries are never promoted to live
+payments.
+
+**Accounting** uses integer millionths of XL1. The signer converts each accounting unit into
+exactly 10^12 attoXL1.
+
+**Limits of these checks:** they are heuristic checks on a client-reported score, not a
+cryptographic replay of gameplay (see `docs/marathon-2026-10/sprint-arcade-integrity/` in the
+owner's workspace for the layered plan).
+
+**Grub Drop** has no approved score rule: its score is exponential in group size and combos, so
+a per-second score bound does not fit it.
 
 ## Sender credential
 

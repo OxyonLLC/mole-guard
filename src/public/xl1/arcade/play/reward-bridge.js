@@ -111,7 +111,10 @@
           return data;
         } catch (error) {
           badge.textContent = ['authentication_required', 'verified_xl1_wallet_required'].includes(error.message)
-            ? 'Rewards: connect a verified XL1 wallet' : 'Rewards: unavailable';
+            ? 'Rewards: connect a verified XL1 wallet'
+            // Earning needs a Discord account of a minimum age; play stays open (reward-engine.js).
+            : error.message === 'discord_account_too_new' ? 'Rewards: your Discord account is too new to earn yet'
+            : 'Rewards: unavailable';
           return null;
         }
       })();
