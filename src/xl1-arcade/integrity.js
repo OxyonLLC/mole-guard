@@ -28,8 +28,9 @@ const seconds = r => Number(r.eligiblePoints) || 0;
  * @param {Array}  p.walletRows   reward rows on the same wallet(s) by any account, last 14 days
  * @param {Date}   p.now
  * @param {bigint} p.capUnits     the daily cap
+ * @param {number} p.roundCapSeconds  rounds at the cap all count the same length by design
  */
-export function cashoutFlags({ identityId, pay, history, walletRows, now, capUnits, rules = REVIEW_DEFAULTS }) {
+export function cashoutFlags({ identityId, pay, history, walletRows, now, capUnits, roundCapSeconds = 300, rules = REVIEW_DEFAULTS }) {
   const flags = [];
   const others = new Set(walletRows.filter(r => r.identityId !== identityId).map(r => r.identityId));
   if (others.size) flags.push(`The wallet also earned under ${others.size} other account${others.size === 1 ? '' : 's'} in the last 14 days.`);
@@ -42,10 +43,14 @@ export function cashoutFlags({ identityId, pay, history, walletRows, now, capUni
 
   const rounds = history.filter(r => seconds(r) > 0).sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt)).slice(0, 50);
   if (rounds.length >= rules.minRounds) {
-    const lengths = rounds.map(seconds);
-    const mean = lengths.reduce((a, b) => a + b, 0) / lengths.length;
-    const spread = Math.max(...lengths.map(l => Math.abs(l - mean))) / mean;
-    if (spread <= rules.uniformSpread) flags.push(`The last ${rounds.length} rounds all lasted about ${Math.round(mean)} s (within ${Math.round(spread * 100)}%).`);
+    // Every round of the full length counts exactly the round cap, so a player who always plays
+    // full rounds would look "uniform": only rounds shorter than the cap say anything here.
+    const lengths = rounds.map(seconds).filter(l => l < roundCapSeconds);
+    if (lengths.length >= rules.minRounds) {
+      const mean = lengths.reduce((a, b) => a + b, 0) / lengths.length;
+      const spread = Math.max(...lengths.map(l => Math.abs(l - mean))) / mean;
+      if (spread <= rules.uniformSpread) flags.push(`The last ${lengths.length} shorter-than-full rounds all lasted about ${Math.round(mean)} s (within ${Math.round(spread * 100)}%).`);
+    }
     const barely = rounds.filter(r => {
       const min = GAME_RULES[r.game]?.minScorePerSecond;
       return min && Number(r.rawScore) / seconds(r) < min * rules.minRateMargin;

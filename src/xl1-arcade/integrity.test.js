@@ -10,6 +10,10 @@ const snowflakeAt = d => String((BigInt(d.getTime()) - 1420070400000n) << 22n);
 const row = (o = {}) => ({ identityId: OLD, wallet: 'w', game: 'diglew', eligiblePoints: 60 + (o.i || 0) * 7 % 200, rawScore: 20000, actualUnits: '240000', rewardDay: '2026-10-23', createdAt: new Date(now.getTime() - (o.i || 0) * 600000), ...o });
 const base = { identityId: OLD, pay: [{ payoutUnits: '1000000' }], walletRows: [], now, capUnits: 20_000_000n };
 
+test('a player who always plays full-length rounds is not "uniform"', () => {
+  assert.deepEqual(cashoutFlags({ ...base, history: Array.from({ length: 30 }, (_, i) => row({ i, eligiblePoints: 300 })) }), []);
+});
+
 test('an ordinary player is not flagged', () => {
   const history = Array.from({ length: 30 }, (_, i) => row({ i }));
   assert.deepEqual(cashoutFlags({ ...base, history, walletRows: history }), []);
@@ -19,7 +23,7 @@ test('each pattern is flagged on its own', () => {
   const at = (flags, re) => assert.ok(flags.some(f => re.test(f)), `expected ${re} in ${JSON.stringify(flags)}`);
   at(cashoutFlags({ ...base, history: [], walletRows: [row({ identityId: '1200000000000000000' })] }), /also earned under 1 other account/);
   at(cashoutFlags({ ...base, identityId: snowflakeAt(new Date('2026-09-10T00:00:00Z')), history: [] }), /Discord account is 44 days old/);
-  at(cashoutFlags({ ...base, history: Array.from({ length: 12 }, (_, i) => row({ i, eligiblePoints: 300 })) }), /last 12 rounds all lasted about 300 s/);
+  at(cashoutFlags({ ...base, history: Array.from({ length: 12 }, (_, i) => row({ i, eligiblePoints: 240 })) }), /last 12 shorter-than-full rounds all lasted about 240 s/);
   // DigLEW's minimum is 15 points a second: 15.5 a second, round after round, is "barely".
   at(cashoutFlags({ ...base, history: Array.from({ length: 12 }, (_, i) => row({ i, eligiblePoints: 100 + i * 20, rawScore: Math.round((100 + i * 20) * 15.5) })) }), /12 of the last 12 rounds scored just above the minimum/);
   const capped = ['2026-10-24', '2026-10-23', '2026-10-22', '2026-10-21', '2026-10-20'].map((d, i) => row({ i, rewardDay: d, actualUnits: '20000000' }));
