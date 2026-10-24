@@ -147,3 +147,38 @@ details.more > .more-body p { margin: 8px 0; }
   .start-swipe { display: block; }
   .start-help { margin: 4px 14px 12px; }
 }
+
+/* Arcade layout (2026-10-24): your rewards right under your account; the rules and the ledger
+   list fold; games two across on a phone. */
+.my-rewards { margin-top: 14px; padding: 16px; border: 1px solid var(--hairline-strong); border-radius: 16px; background: linear-gradient(160deg, rgba(120, 217, 160, .08), var(--panel) 60%); }
+.my-rewards-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; }
+.my-rewards-head h2 { margin: 0; font-size: 1.25rem; }
+.my-rewards .figures { margin-top: 12px; gap: 8px; }
+.my-rewards .figures > div { flex: 1 1 0; min-width: 0; padding: 12px 10px; }
+.my-rewards .figures strong { font-size: 1.3rem; }
+.my-rewards .cta-row { margin: 12px 0 0; }
+.my-rewards .doc-note { margin: 10px 0 0; }
+.my-rewards details.more { margin-top: 10px; }
+/* Signed out (or signed in with a wallet only): one line, not empty boxes. */
+.my-rewards[data-account="signed-out"] #held-stats, .my-rewards[data-account="signed-out"] .cta-row, .my-rewards[data-account="signed-out"] #held-more,
+.my-rewards[data-account="wallet-login"] #held-stats, .my-rewards[data-account="wallet-login"] .cta-row, .my-rewards[data-account="wallet-login"] #held-more { display: none; }
+
+.section-fold > summary { cursor: pointer; list-style: none; display: block; padding: 18px 48px 18px 18px; border: 1px solid var(--hairline); border-radius: 16px; background: var(--panel); position: relative; }
+.section-fold > summary::-webkit-details-marker { display: none; }
+.section-fold > summary::after { content: "+" / ""; position: absolute; right: 18px; top: 18px; color: var(--gold); font-size: 1.4rem; font-weight: 700; }
+.section-fold[open] > summary::after { content: "\2212" / ""; }
+.section-fold > summary:focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; }
+.section-fold > summary h2 { margin: 4px 0 6px; }
+.section-fold .fold-sub { display: block; color: var(--muted); font-size: .95rem; line-height: 1.45; }
+.section-fold[open] > summary { border-bottom-left-radius: 0; border-bottom-right-radius: 0; }
+.section-fold .fold-body { padding: 4px 2px 0; }
+
+@media (max-width: 560px) {
+  #games .game-cards { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; margin-top: 22px; }
+  #games .game-card .in-card { padding: 10px 11px 12px; }
+  #games .game-card h3 { font-size: 1rem; margin: 6px 0 0; }
+  #games .game-card .in-card > header { flex-wrap: wrap; gap: 4px; }
+  #games .game-card .in-card p, #games .game-card .card-action { display: none; }
+  #games .game-card .card-kind { font-size: .6rem; }
+  #games .game-card .chip { font-size: .6rem; padding: 2px 6px; }
+}
