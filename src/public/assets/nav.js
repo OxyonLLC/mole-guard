@@ -14,12 +14,13 @@
     { label: 'Build', path: '/build/' },
   ]);
   function journeyFor(here) {
-    if (/^\/(play|mole-hub|quiz|leaderboards)(\/|$)/.test(here)) return '/play/';
+    // The XL1 hub and arcade are places to take part (2026-10-24), so they sit under Play.
+    if (/^\/(play|mole-hub|quiz|leaderboards|xl1)(\/|$)/.test(here)) return '/play/';
     if (/^\/(earn|faucet|hodl|contribute|bounties)(\/|$)/.test(here)) return '/earn/';
     if (/^\/(community-hub|community|events|governance|news|partners|contact|who-we-are)(\/|$)/.test(here)) return '/community-hub/';
     if (/^\/(token|whitepaper|links)(\/|$)/.test(here)) return '/token/';
     if (/^\/(proof|proof-of-value|transparency|burn|health|policies|verify|profile|giveaways)(\/|$)/.test(here)) return '/proof/';
-    if (/^\/(build|modules|roadmap|xl1|ecosystem|xyo|discord-bots)(\/|$)/.test(here)) return '/build/';
+    if (/^\/(build|modules|roadmap|ecosystem|xyo|discord-bots)(\/|$)/.test(here)) return '/build/';
     return '/';
   }
   const ROADMAP_PATH = '/roadmap/';
@@ -359,6 +360,20 @@
       accentRgb: '214,168,102',
       accentText: '#ffcf7a',
       icon: { type: 'image', src: '/images/avatars/arcade-128.png', alt: 'WinLEW Mole Hub icon' },
+      arcade: true,
+    },
+    {
+      // The XL1 hub and arcade (2026-10-24). They render their own WinLEW XL1 frame
+      // (/xl1/shared/shell.js) rather than this nav, but every menu route needs an identity.
+      match: ['/xl1/', '/xl1/arcade/'],
+      nav: NAV_SETS.moleHub,
+      active: 'mole-hub',
+      metric: 'wallet',
+      platformMetric: PLATFORM_METRICS.moleHub,
+      subtitle: 'XL1 • PLAY • EARN',
+      accentRgb: '214,168,102',
+      accentText: '#ffcf7a',
+      icon: { type: 'image', src: '/images/avatars/arcade-128.png', alt: 'WinLEW XL1 Arcade icon' },
       arcade: true,
     },
     {
@@ -831,6 +846,10 @@
         // — it has no business sitting below the legal fine print.
         { label: 'Link Wallet + Roles', path: '/mole-link/' },
         { label: 'The Mole Hub', path: '/mole-hub/' },
+        // 2026-10-24: the XL1 Arcade pays real XL1 for play, and the XL1 hub is where
+        // GeoHackers, the faucet and wallet verification on XL1 live. Neither was in the menu.
+        { label: 'XL1 Arcade', path: '/xl1/arcade/' },
+        { label: 'XL1 Hub', path: '/xl1/' },
         { label: 'Claimable Quiz', path: '/quiz/' },
         { label: '$WinLEW Faucet', path: '/faucet/' },
         // Both moved out of LEARN & CONNECT: a weekly reward allocation and an
