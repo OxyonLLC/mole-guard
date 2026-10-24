@@ -23,6 +23,7 @@
     if(d.rewardPerPoint&&Number.isInteger(capSeconds)&&capSeconds>0)$('round-max').textContent=times(d.rewardPerPoint,capSeconds)
     $('cap').textContent=d.dailyCap;document.querySelectorAll('.cap-copy').forEach(el=>{el.textContent=d.dailyCap})
     if(Array.isArray(d.holdTiers)&&d.holdTiers.length)$('hold-tiers').textContent=tierText(d.holdTiers)
+    if(Number.isInteger(d.minDiscordAgeDays))$('rule-age').textContent=d.minDiscordAgeDays>0?`, and the Discord account must be at least ${d.minDiscordAgeDays} days old to earn`:''
     $('distributor').textContent=short(d.distributor);$('distributor').title=d.distributor||''
     $('explorer-link').href=`https://explore.xyo.network/xl1/${explorerNet}${d.distributor?`/address/${encodeURIComponent(d.distributor)}`:''}`
     const chip=$('mode-chip')
