@@ -17,7 +17,7 @@
 <link rel="icon" type="image/png" href="/images/avatars/mole-guard-128.png">
 <link rel="stylesheet" href="/xl1/shared/oxyon.css?v=ox1004b">
 <link rel="stylesheet" href="/xl1/shared/xl1.css?v=ox1004b">
-<link rel="stylesheet" href="/xl1/shared/winlew-theme.css?v=wl1024-start">
+<link rel="stylesheet" href="/xl1/shared/winlew-theme.css?v=wl1024-layout">
 </head>
 <body class="xl1-shell">
 <a class="skip" href="#main">Skip to content</a>
@@ -49,6 +49,17 @@
           <a class="btn ghost" href="#games">Choose a game</a>
         </div>
       </div>
+      <section id="held" class="my-rewards" aria-labelledby="a-held" data-account="unknown">
+        <div class="my-rewards-head"><h2 id="a-held">Your rewards</h2><span class="muted">Hold longer, cash out more.</span></div>
+        <div class="figures" id="held-stats">
+          <div><strong>—</strong><span>Held</span></div>
+          <div><strong>—</strong><span>Cash out now</span></div>
+          <div><strong>—</strong><span>Not yet cashable</span></div>
+        </div>
+        <div class="cta-row"><button type="button" class="btn" id="cashout" disabled>Cash out</button></div>
+        <p class="doc-note" id="held-status" role="status" aria-live="polite">Sign in and verify an XL1 wallet, and your held rewards and cash-out appear here.</p>
+        <details class="more" id="held-more"><summary>Each reward, and when it multiplies</summary><div class="more-body"><div class="proof-list" id="held-rewards"></div></div></details>
+      </section>
       <details class="start-guide" id="start">
         <summary><span class="start-title">🎮 New to XL1? Start here.</span><span class="start-sub">Get a wallet, verify it, play. Three steps, no fees.</span></summary>
         <p class="start-swipe" aria-hidden="true">Swipe for the next step →</p>
@@ -115,34 +126,63 @@
     <section id="rewards" class="section reveal" aria-labelledby="a-rewards">
       <p class="eyebrow">How rewards work</p>
       <h2 id="a-rewards">The rules, in plain words.</h2>
-      <ol class="steps" aria-label="How it works">
-        <li><strong>Sign in and verify</strong>Sign in with Discord, then prove your XL1 wallet is yours. A signature only: nothing is sent.</li>
-        <li><strong>Play</strong>Each minute of a finished round earns XL1, up to the round and daily limits.</li>
-        <li><strong>Hold</strong>Rewards wait 24 h before you can cash out. Holding longer multiplies them.</li>
-        <li><strong>Cash out</strong>Paid on-chain from the arcade's distributor wallet. Every payment can be checked.</li>
-      </ol>
-      <ul class="rules">
-        <li><strong>Paid for time, not score.</strong> <span id="rule-rate">Each minute of a finished round earns XL1</span>, in every game except Grub Drop.</li>
-        <li><strong>Limits.</strong> At most <span class="round-cap-minutes">—</span> minutes count per round, and <span class="cap-copy">—</span> XL1 a day across all games, per account and per wallet.</li>
-        <li><strong>Real play only.</strong> Time is paid only as far as the round's score backs it (each game has its own minimum score per second), a round with no score earns nothing, and you can play one round at a time.</li>
-        <li><strong>A verified wallet.</strong> Rewards go only to an XL1 wallet you have proven is yours, linked to your Discord account<span id="rule-age">, and the Discord account must be old enough to earn</span>.</li>
-        <li><strong>Hold to multiply.</strong> Rewards can be cashed out 24 h after you earn them, multiplied by how long they were held: <span id="hold-tiers">—</span>. Each reward's multiplier is set by its age when you cash out, and the daily maximum counts the amount before the multiplier.</li>
-        <li><strong>Some cash-outs are checked.</strong> A moderator looks at unusually large or unusual cash-outs before they are paid. Everything else is paid automatically.</li>
-        <li class="no"><strong>No promised value.</strong> XL1 rewards are real tokens on the XL1 network, with no promised monetary value.</li>
-      </ul>
-      <details class="more">
-        <summary>How a round is checked</summary>
-        <div class="more-body">
-          <p>The arcade's server starts a session when a round begins and times it itself. When the round ends, the game reports its score, and the server pays for the time it measured, up to the round limit, and only as far as the score backs it up (each game has its own minimum score per second).</p>
-          <p>Rewards are written to a server-side ledger and held. When you cash out, a separate payout worker sends the payment from the distributor wallet and records its transaction.</p>
+      <details class="section-fold" id="rules-fold">
+        <summary><span class="fold-sub">XL1 for every minute of a finished round, held 24 h, then multiplied the longer you hold.</span><span class="fold-open">Show every rule</span></summary>
+        <div class="fold-body">
+        <ol class="steps" aria-label="How it works">
+          <li><strong>Sign in and verify</strong>Sign in with Discord, then prove your XL1 wallet is yours. A signature only: nothing is sent.</li>
+          <li><strong>Play</strong>Each minute of a finished round earns XL1, up to the round and daily limits.</li>
+          <li><strong>Hold</strong>Rewards wait 24 h before you can cash out. Holding longer multiplies them.</li>
+          <li><strong>Cash out</strong>Paid on-chain from the arcade's distributor wallet. Every payment can be checked.</li>
+        </ol>
+        <ul class="rules">
+          <li><strong>Paid for time, not score.</strong> <span id="rule-rate">Each minute of a finished round earns XL1</span>, in every game except Grub Drop.</li>
+          <li><strong>Limits.</strong> At most <span class="round-cap-minutes">—</span> minutes count per round, and <span class="cap-copy">—</span> XL1 a day across all games, per account and per wallet.</li>
+          <li><strong>Real play only.</strong> Time is paid only as far as the round's score backs it (each game has its own minimum score per second), a round with no score earns nothing, and you can play one round at a time.</li>
+          <li><strong>A verified wallet.</strong> Rewards go only to an XL1 wallet you have proven is yours, linked to your Discord account<span id="rule-age">, and the Discord account must be old enough to earn</span>.</li>
+          <li><strong>Hold to multiply.</strong> Rewards can be cashed out 24 h after you earn them, multiplied by how long they were held: <span id="hold-tiers">—</span>. Each reward's multiplier is set by its age when you cash out, and the daily maximum counts the amount before the multiplier.</li>
+          <li><strong>Some cash-outs are checked.</strong> A moderator looks at unusually large or unusual cash-outs before they are paid. Everything else is paid automatically.</li>
+          <li class="no"><strong>No promised value.</strong> XL1 rewards are real tokens on the XL1 network, with no promised monetary value.</li>
+        </ul>
+        <details class="more">
+          <summary>How a round is checked</summary>
+          <div class="more-body">
+            <p>The arcade's server starts a session when a round begins and times it itself. When the round ends, the game reports its score, and the server pays for the time it measured, up to the round limit, and only as far as the score backs it up (each game has its own minimum score per second).</p>
+            <p>Rewards are written to a server-side ledger and held. When you cash out, a separate payout worker sends the payment from the distributor wallet and records its transaction.</p>
+          </div>
+        </details>
+        <details class="more">
+          <summary>Live, held and paid: what each word means</summary>
+          <div class="more-body">
+            <p><strong>Earned / held:</strong> recorded in the ledger and waiting for you to cash out. Not on-chain yet.</p>
+            <p><strong>Paid:</strong> sent on-chain from the distributor wallet, with a transaction anyone can check in the XL1 explorer.</p>
+            <p><strong>Dry run:</strong> if the status above ever says dry run, rewards are simulated and nothing is sent.</p>
+          </div>
+        </details>
         </div>
       </details>
+    </section>
+
+    <section id="activity" class="section reveal" aria-labelledby="a-activity">
+      <p class="eyebrow">Public ledger</p>
+      <h2 id="a-activity">Reward activity, for everyone to see.</h2>
+      <p class="lede">Totals only. No account IDs, wallets, IP addresses or session details are published.</p>
+      <div class="figures" id="public-stats">
+        <div><strong>—</strong><span>Earned today</span></div>
+        <div><strong>—</strong><span>Earned, all time</span></div>
+        <div><strong>—</strong><span>Paid on-chain, with hold bonuses</span></div>
+        <div><strong>—</strong><span>Players rewarded</span></div>
+      </div>
+      <details class="more" id="recent-more">
+        <summary>Recent rewards</summary>
+        <div class="more-body"><div class="proof-list" id="recent-rewards">
+          <div class="proof-item"><div class="body">Reading recent rewards…</div></div>
+        </div></div>
+      </details>
       <details class="more">
-        <summary>Live, held and paid: what each word means</summary>
+        <summary>Where the XL1 comes from</summary>
         <div class="more-body">
-          <p><strong>Earned / held:</strong> recorded in the ledger and waiting for you to cash out. Not on-chain yet.</p>
-          <p><strong>Paid:</strong> sent on-chain from the distributor wallet, with a transaction anyone can check in the XL1 explorer.</p>
-          <p><strong>Dry run:</strong> if the status above ever says dry run, rewards are simulated and nothing is sent.</p>
+          <p>Payments come from the arcade's distributor wallet <code id="distributor">—</code>, funded by hand by the WinLEW treasury. The arcade holds no treasury key and cannot withdraw from it. <a href="https://explore.xyo.network/xl1/mainnet" id="explorer-link" rel="noopener">Open the XL1 explorer ↗</a></p>
         </div>
       </details>
     </section>
@@ -156,40 +196,6 @@
       </div>
       <p class="cta-row"><a class="btn primary" href="https://discord.gg/PSCrBzqdbE" rel="noopener">Join the WinLEW Discord ↗</a></p>
       </div>
-    </section>
-
-    <section id="held" class="section reveal" aria-labelledby="a-held">
-      <p class="eyebrow">Your rewards</p>
-      <h2 id="a-held">Hold longer, cash out more.</h2>
-      <div class="figures" id="held-stats">
-        <div><strong>—</strong><span>Held</span></div>
-        <div><strong>—</strong><span>Cash out now</span></div>
-        <div><strong>—</strong><span>Not yet cashable</span></div>
-      </div>
-      <div class="cta-row"><button type="button" class="btn" id="cashout" disabled>Cash out</button></div>
-      <p class="doc-note" id="held-status" role="status" aria-live="polite">Sign in with a verified XL1 wallet to see your held rewards.</p>
-      <div class="proof-list" id="held-rewards"></div>
-    </section>
-
-    <section id="activity" class="section reveal" aria-labelledby="a-activity">
-      <p class="eyebrow">Public ledger</p>
-      <h2 id="a-activity">Reward activity, for everyone to see.</h2>
-      <p class="lede">Totals only. No account IDs, wallets, IP addresses or session details are published.</p>
-      <div class="figures" id="public-stats">
-        <div><strong>—</strong><span>Earned today</span></div>
-        <div><strong>—</strong><span>Earned, all time</span></div>
-        <div><strong>—</strong><span>Paid on-chain, with hold bonuses</span></div>
-        <div><strong>—</strong><span>Players rewarded</span></div>
-      </div>
-      <div class="proof-list" id="recent-rewards">
-        <div class="proof-item"><div class="body">Reading recent rewards…</div></div>
-      </div>
-      <details class="more">
-        <summary>Where the XL1 comes from</summary>
-        <div class="more-body">
-          <p>Payments come from the arcade's distributor wallet <code id="distributor">—</code>, funded by hand by the WinLEW treasury. The arcade holds no treasury key and cannot withdraw from it. <a href="https://explore.xyo.network/xl1/mainnet" id="explorer-link" rel="noopener">Open the XL1 explorer ↗</a></p>
-        </div>
-      </details>
     </section>
 
     <section class="section reveal" aria-labelledby="a-next">
@@ -216,6 +222,6 @@
 </footer>
 <script src="/xl1/shared/shell.js?v=wl1024-start" defer></script>
 <script src="/xl1/shared/onboarding.js?v=wl1024-start" defer></script>
-<script src="/xl1/arcade/arcade.js?v=wl1024-start" defer></script>
+<script src="/xl1/arcade/arcade.js?v=wl1024-layout" defer></script>
 </body>
 </html>

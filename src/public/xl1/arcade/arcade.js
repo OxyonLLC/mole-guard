@@ -59,7 +59,8 @@
   // .btn sets display, which beats the hidden attribute, so hide with display itself.
   const show=(el,on)=>{el.hidden=!on;el.style.display=on?'':'none'}
   function walletState(state,me){const status=$('wallet-status'),verify=$('verify-wallet'),signin=$('wallet-signin');show(verify,false);verify.disabled=false;show(signin,false)
-    announce(state!=='ok'?state:!me.discord?'wallet-login':me.wallet?'ready':'needs-wallet')
+    const named=state!=='ok'?state:!me.discord?'wallet-login':me.wallet?'ready':'needs-wallet'
+    announce(named);const held=$('held');if(held)held.dataset.account=named
     if(state==='signed-out'){status.textContent='Sign in with Discord to earn and cash out XL1. You can play without signing in, but earn nothing.';show(signin,true);loadAuth().then(a=>{signin.href=a.discordSignInUrl(a.returnPathHere?a.returnPathHere():location.pathname)}).catch(()=>{});return}
     if(state==='unavailable'){status.innerHTML='Your account status is unavailable right now. Games remain playable.'+helpLink('Ask in Discord if it lasts.');return}
     if(!me.discord){status.textContent='This account signed in with a wallet. Sign in with Discord to verify an XL1 wallet for rewards.';show(signin,true);loadAuth().then(a=>{signin.href=a.discordSignInUrl(a.returnPathHere?a.returnPathHere():location.pathname)}).catch(()=>{});return}
@@ -69,6 +70,10 @@
   $('verify-wallet').addEventListener('click',async()=>{const button=$('verify-wallet');button.disabled=true;$('wallet-status').textContent='Opening wallet verification…';try{const r=await post('/api/xl1-arcade/verify-wallet');location.assign(r.url)}catch(error){const why={needs_identity_sync:'Sign in with Discord first, then verify your XL1 wallet.',authentication_required:'Sign in first, then verify your XL1 wallet.'};if(why[error.message])$('wallet-status').textContent=why[error.message];else $('wallet-status').innerHTML='Wallet verification is unavailable right now. Please try again later.'+helpLink('Ask in Discord for help.');button.disabled=false}})
   // Back from the verify page in the same tab: show the new wallet without a reload.
   addEventListener('pageshow',e=>{if(e.persisted)loadMe()})
+  // A link to #rewards (or anything inside a folded section) opens that fold.
+  // Only the fold the link is in (or a section's own fold): "Skip to content" (#main) opens nothing.
+  const openTarget=()=>{let id='';try{id=decodeURIComponent(location.hash.slice(1))}catch{return}const t=id&&document.getElementById(id);if(!t)return;const fold=t.matches('details')?t:t.querySelector(':scope > details.section-fold')||t.closest('details');if(fold&&!fold.open){fold.open=true;t.scrollIntoView({block:'start'})}}
+  addEventListener('hashchange',openTarget);openTarget()
   loadMe()
   loadBalance()
   json('/api/xl1-arcade/config').then(renderConfig).catch(configUnavailable)
