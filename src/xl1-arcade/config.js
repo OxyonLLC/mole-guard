@@ -36,7 +36,9 @@ export function getArcadeConfig(env = process.env) {
   // (GeoHackers) authenticates with the XL1_ARCADE_REVIEW_TOKEN secret.
   const review = String(env.XL1_REVIEW ?? '').trim().toLowerCase() !== 'off';
   const reviewCashoutUnits = decimalToUnits(String(env.XL1_REVIEW_CASHOUT_XL1 ?? '').trim() || '200', 'XL1_REVIEW_CASHOUT_XL1');
-  const reviewToken = String(env.XL1_ARCADE_REVIEW_TOKEN ?? '').trim();
+  // A short token is as good as none: the review routes stay closed unless it is at least 32 characters.
+  const reviewTokenRaw = String(env.XL1_ARCADE_REVIEW_TOKEN ?? '').trim();
+  const reviewToken = reviewTokenRaw.length >= 32 ? reviewTokenRaw : '';
   const ageSetting = String(env.XL1_MIN_DISCORD_AGE_DAYS ?? '').trim();
   const minDiscordAgeDays = ageSetting === '' ? 30 : Number(ageSetting);
   if (!Number.isInteger(minDiscordAgeDays) || minDiscordAgeDays < 0 || minDiscordAgeDays > 3650) throw new Error('XL1_MIN_DISCORD_AGE_DAYS_invalid');

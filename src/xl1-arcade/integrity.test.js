@@ -10,8 +10,12 @@ const snowflakeAt = d => String((BigInt(d.getTime()) - 1420070400000n) << 22n);
 const row = (o = {}) => ({ identityId: OLD, wallet: 'w', game: 'diglew', eligiblePoints: 60 + (o.i || 0) * 7 % 200, rawScore: 20000, actualUnits: '240000', rewardDay: '2026-10-23', createdAt: new Date(now.getTime() - (o.i || 0) * 600000), ...o });
 const base = { identityId: OLD, pay: [{ payoutUnits: '1000000' }], walletRows: [], now, capUnits: 20_000_000n };
 
-test('a player who always plays full-length rounds is not "uniform"', () => {
-  assert.deepEqual(cashoutFlags({ ...base, history: Array.from({ length: 30 }, (_, i) => row({ i, eligiblePoints: 300 })) }), []);
+test('no flag for full-length rounds, fixed-length games, new-but-eligible accounts, or rows without a real duration', () => {
+  assert.deepEqual(cashoutFlags({ ...base, history: Array.from({ length: 30 }, (_, i) => row({ i, eligiblePoints: 300, elapsedMs: 330000 })) }), []);
+  assert.deepEqual(cashoutFlags({ ...base, history: Array.from({ length: 30 }, (_, i) => row({ i, game: 'tunneltap', eligiblePoints: 31, elapsedMs: 31000, rawScore: 2000 })) }), [], 'Tunnel Tap rounds are 30 s for everyone');
+  assert.deepEqual(cashoutFlags({ ...base, identityId: snowflakeAt(new Date('2026-09-10T00:00:00Z')), history: [] }), [], 'the 30-day earning gate handles new accounts');
+  // Paid seconds are bounded by the score, so without elapsedMs the "barely" rule would always fire.
+  assert.deepEqual(cashoutFlags({ ...base, history: Array.from({ length: 12 }, (_, i) => row({ i, eligiblePoints: 100, rawScore: 1500 })) }), []);
 });
 
 test('an ordinary player is not flagged', () => {
@@ -22,10 +26,8 @@ test('an ordinary player is not flagged', () => {
 test('each pattern is flagged on its own', () => {
   const at = (flags, re) => assert.ok(flags.some(f => re.test(f)), `expected ${re} in ${JSON.stringify(flags)}`);
   at(cashoutFlags({ ...base, history: [], walletRows: [row({ identityId: '1200000000000000000' })] }), /also earned under 1 other account/);
-  at(cashoutFlags({ ...base, identityId: snowflakeAt(new Date('2026-09-10T00:00:00Z')), history: [] }), /Discord account is 44 days old/);
-  at(cashoutFlags({ ...base, history: Array.from({ length: 12 }, (_, i) => row({ i, eligiblePoints: 240 })) }), /last 12 shorter-than-full rounds all lasted about 240 s/);
-  // DigLEW's minimum is 15 points a second: 15.5 a second, round after round, is "barely".
-  at(cashoutFlags({ ...base, history: Array.from({ length: 12 }, (_, i) => row({ i, eligiblePoints: 100 + i * 20, rawScore: Math.round((100 + i * 20) * 15.5) })) }), /12 of the last 12 rounds scored just above the minimum/);
+  // DigLEW's minimum is 15 points a second of real round time: 15.5 a second, round after round, is "barely".
+  at(cashoutFlags({ ...base, history: Array.from({ length: 12 }, (_, i) => row({ i, eligiblePoints: 100 + i * 20, elapsedMs: (100 + i * 20) * 1000, rawScore: Math.round((100 + i * 20) * 15.5) })) }), /12 of the last 12 rounds scored just above the minimum the game accepts for their length/);
   const capped = ['2026-10-24', '2026-10-23', '2026-10-22', '2026-10-21', '2026-10-20'].map((d, i) => row({ i, rewardDay: d, actualUnits: '20000000' }));
   at(cashoutFlags({ ...base, history: capped }), /Reached the daily cap on 5 of the last 7 days/);
   at(cashoutFlags({ ...base, history: [], pay: [{ payoutUnits: String(REVIEW_DEFAULTS.bigCashoutUnits) }] }), /A large cash-out: 200 XL1/);
@@ -57,16 +59,17 @@ test('a flagged live cash-out waits for a moderator; approve queues it, decline 
   const reviews = await service.reviews();
   assert.equal(reviews.length, 2);
   const mine = reviews.find(r => r.identityId === young);
-  assert.ok(mine.flags.some(f => /days old/.test(f)) && mine.flags.some(f => /other account/.test(f)), JSON.stringify(mine.flags));
+  assert.ok(mine.flags.some(f => /other account/.test(f)), JSON.stringify(mine.flags));
   assert.equal(mine.payoutXl1, a.cashedOutXl1);
 
   const MOD = '876543210987654321';
   await assert.rejects(() => service.decide(mine.id, 'approve', 'not-a-mod'), /moderator_required/);
   await assert.rejects(() => service.decide(mine.id, 'maybe', MOD), /decision_invalid/);
   assert.equal((await service.decide(mine.id, 'approve', MOD)).rewards, 1);
+  await assert.rejects(() => service.decide(mine.id, 'approve', MOD), /review_not_found/, 'approving again finds nothing left to approve');
   assert.equal(store.rewards.get('r1').status, 'QUEUED');
   assert.equal(store.rewards.get('r1').review.decidedBy, MOD);
-  await assert.rejects(() => service.decide(mine.id, 'decline', MOD), /review_not_found/, 'a decided cash-out cannot be decided again');
+  await assert.rejects(() => service.decide(mine.id, 'decline', MOD), /review_already_decided/, 'the other decision is refused: no split cash-outs');
   const other = reviews.find(r => r.identityId === OLD);
   await service.decide(other.id, 'decline', MOD);
   assert.equal(store.rewards.get('r2').status, 'DECLINED');
@@ -86,4 +89,25 @@ test('review is off in dry run and when XL1_REVIEW=off', async () => {
     t = new Date('2026-10-22T12:00:00Z');
     assert.notEqual((await service.cashout(id)).status, 'REVIEW', mode);
   }
+});
+
+test('approving re-checks the payout gate: a player blocked since the cash-out is not paid', async () => {
+  let t = new Date('2026-10-20T12:00:00Z'); let n = 0; let blocked = false;
+  const config = { ...getArcadeConfig({ XL1_MIN_DISCORD_AGE_DAYS: '0', XL1_REWARD_MODE: 'dry-run', XL1_REVIEW_CASHOUT_XL1: '0.01' }), mode: 'live' };
+  const store = new MemoryArcadeStore();
+  const service = new ArcadeRewardService({ store, config, now: () => t, id: () => `g${++n}`, gate: async () => (blocked ? 'xl1_blocked' : null) });
+  const s = await service.start({ identityId: OLD, wallet: '7'.repeat(40), game: 'diglew' });
+  t = new Date(t.getTime() + 60000);
+  await service.complete({ identityId: OLD, sessionId: s._id, nonce: s.nonce, rawScore: 9000 });
+  t = new Date('2026-10-22T12:00:00Z');
+  assert.equal((await service.cashout(OLD)).status, 'REVIEW', 'a big-enough cash-out is reviewed');
+  const [r] = await service.reviews();
+  blocked = true;
+  await assert.rejects(() => service.decide(r.id, 'approve', '876543210987654321'), /xl1_rewards_blocked/);
+  assert.equal(store.rewards.get('g1').status, 'FLAGGED', 'still held, never queued');
+});
+
+test('a review token under 32 characters keeps the review routes closed', () => {
+  assert.equal(getArcadeConfig({ XL1_ARCADE_REVIEW_TOKEN: 'short' }).reviewToken, '');
+  assert.equal(getArcadeConfig({ XL1_ARCADE_REVIEW_TOKEN: 'x'.repeat(32) }).reviewToken.length, 32);
 });

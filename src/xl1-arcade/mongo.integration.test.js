@@ -20,9 +20,10 @@ test('Mongo ledger: account and wallet caps under concurrency, crash recovery, s
       const sessions = db.collection('sessions');
       const days = db.collection('days');
       const walletDays = db.collection('wallet_days');
+      const decisions = db.collection('decisions');
       await days.createIndex({ identityId: 1, rewardDay: 1 }, { unique: true });
       const store = new MongoArcadeStore();
-      store.collections = async () => ({ sessions, days, walletDays });
+      store.collections = async () => ({ sessions, days, walletDays, decisions });
       let now = new Date('2026-09-20T12:00:00Z');
       // 1 XL1 a second, a 10 XL1 cap: a 40 s round asks for 40 and the cap decides.
       const service = new ArcadeRewardService({ store, now: () => now,
@@ -102,6 +103,28 @@ test('Mongo ledger: account and wallet caps under concurrency, crash recovery, s
       const lr = await service.complete({ identityId: 'live-user', sessionId: live._id, nonce: live.nonce, rawScore: 2000 });
       assert.equal(lr.actualXl1, '10', 'the stalled share came back');
       assert.equal(await units(`${W4}:2026-09-24`), 10_000_000n, 'and the wallet still holds only one cap');
+
+      // Layer 2 on Mongo: a flagged cash-out is FLAGGED, listed once, approved once (QUEUED), and the
+      // other decision is refused. The shared wallet below flags both accounts.
+      const reviewSvc = new ArcadeRewardService({ store, now: () => now,
+        config: { ...getArcadeConfig({ XL1_MIN_DISCORD_AGE_DAYS: '0', XL1_REWARD_PER_POINT: '1', XL1_DAILY_REWARD_CAP: '10' }), mode: 'live' } });
+      const W5 = '7'.repeat(40);
+      now = new Date('2026-09-25T10:00:00Z');
+      for (const who of ['rev-a', 'rev-b']) {
+        const s = await reviewSvc.start({ identityId: who, wallet: W5, game: 'diglew' });
+        now = new Date(now.getTime() + 25000);
+        await reviewSvc.complete({ identityId: who, sessionId: s._id, nonce: s.nonce, rawScore: 60 });
+      }
+      now = new Date('2026-09-27T10:00:00Z');
+      assert.equal((await reviewSvc.cashout('rev-a')).status, 'REVIEW');
+      const [rev] = await reviewSvc.reviews();
+      assert.equal(rev.identityId, 'rev-a');
+      assert.ok(rev.flags.some(f => /other account/.test(f)));
+      assert.equal((await days.findOne({ identityId: 'rev-a' })).rewards[0].status, 'FLAGGED');
+      assert.equal((await reviewSvc.decide(rev.id, 'approve', '876543210987654321')).rewards, 1);
+      assert.equal((await days.findOne({ identityId: 'rev-a' })).rewards[0].status, 'QUEUED', 'arrayFilters matched the cash-out by its exact moment');
+      await assert.rejects(() => reviewSvc.decide(rev.id, 'decline', '876543210987654321'), /review_already_decided/);
+      assert.equal((await days.findOne({ identityId: 'rev-a' })).rewards[0].elapsedMs, 25000, 'the real round length is recorded');
 
       // A superseded session cannot reserve anything.
       const old = await service.start({ identityId: 'stale-user', wallet: 'e'.repeat(40), game: 'diglew' });

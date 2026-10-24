@@ -23,7 +23,10 @@ export function registerXL1ArcadeRoutes(app,{getIdentity,getVerifiedWallet,start
   // Layer 2 review (GeoHackers' moderator buttons). A secret in its own header: winlew.co's relay
   // forwards only an allow-list of headers, so it can't arrive from outside, and without a
   // configured token these routes don't exist.
-  const reviewAllowed=req=>{const want=config.reviewToken,got=String(req.get('x-arcade-review-token')||'');if(!want||got.length!==want.length)return false;return crypto.timingSafeEqual(Buffer.from(got),Buffer.from(want))};
+  // Digests, so any header bytes compare in constant time without throwing (a latin1 header that
+  // matches the token's length in characters but not in bytes made timingSafeEqual throw).
+  const digest=v=>crypto.createHash('sha256').update(String(v),'utf8').digest();
+  const reviewAllowed=req=>{try{const want=config.reviewToken;if(!want)return false;return crypto.timingSafeEqual(digest(req.get('x-arcade-review-token')||''),digest(want))}catch{return false}};
   app.get('/api/xl1-arcade/admin/reviews',limited,async(req,res)=>{if(!reviewAllowed(req))return res.status(404).json({error:'not_found'});try{res.setHeader('cache-control','no-store');res.json({reviews:await service.reviews()})}catch(error){res.status(errorStatus(error.message)).json({error:error.message})}});
   app.post('/api/xl1-arcade/admin/reviews/:id/:decision',limited,async(req,res)=>{if(!reviewAllowed(req))return res.status(404).json({error:'not_found'});try{res.json(await service.decide(req.params.id,req.params.decision,req.body?.by))}catch(error){res.status(/review_not_found/.test(error.message)?404:/invalid|required/.test(error.message)?400:errorStatus(error.message)).json({error:error.message})}});
   app.get('/api/xl1-arcade/recap',limited,async(req,res)=>{try{res.json(await service.dayRecap(String(req.query.day||'')))}catch(error){res.status(errorStatus(error.message)).json({error:error.message})}});

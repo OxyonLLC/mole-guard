@@ -5,12 +5,14 @@
 // The thresholds are deliberately loose. A dedicated human player should almost never trip one:
 // each looks for a pattern that a script produces and people do not, or for money concentrated
 // enough that a second pair of eyes is cheap insurance.
-import { GAME_RULES, discordCreatedAt } from './reward-engine.js';
+import { GAME_RULES } from './reward-engine.js';
 
+// Round-length uniformity and account youth were tried and dropped (review, 2026-10-24): every
+// full round counts exactly the cap and Tunnel Tap rounds are 30 s for everyone, so uniform
+// lengths flagged honest players while a script evades it with jitter; and the 30-day earning
+// gate already handles new accounts, so "under 60 days" would have flagged every new player.
 export const REVIEW_DEFAULTS = Object.freeze({
-  youngAccountDays: 60,       // older than the 30-day earning gate, still new
   minRounds: 10,              // pattern flags need at least this many recent rounds
-  uniformSpread: 0.05,        // round lengths within ±5% of each other
   minRateShare: 0.8,          // this share of rounds barely clears the game's minimum score rate
   minRateMargin: 1.15,        // "barely" = score per paid second under 115% of the minimum
   capDays: 5,                 // reached the daily cap on this many of the last 7 days
@@ -28,34 +30,23 @@ const seconds = r => Number(r.eligiblePoints) || 0;
  * @param {Array}  p.walletRows   reward rows on the same wallet(s) by any account, last 14 days
  * @param {Date}   p.now
  * @param {bigint} p.capUnits     the daily cap
- * @param {number} p.roundCapSeconds  rounds at the cap all count the same length by design
  */
-export function cashoutFlags({ identityId, pay, history, walletRows, now, capUnits, roundCapSeconds = 300, rules = REVIEW_DEFAULTS }) {
+export function cashoutFlags({ identityId, pay, history, walletRows, now, capUnits, rules = REVIEW_DEFAULTS }) {
   const flags = [];
   const others = new Set(walletRows.filter(r => r.identityId !== identityId).map(r => r.identityId));
   if (others.size) flags.push(`The wallet also earned under ${others.size} other account${others.size === 1 ? '' : 's'} in the last 14 days.`);
 
-  const created = discordCreatedAt(identityId);
-  if (created) {
-    const days = Math.floor((now.getTime() - created.getTime()) / 86400000);
-    if (days < rules.youngAccountDays) flags.push(`The Discord account is ${days} days old.`);
-  }
-
-  const rounds = history.filter(r => seconds(r) > 0).sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt)).slice(0, 50);
+  // "Just enough" scoring, against the round's real length (paid seconds are themselves bounded by
+  // the score, so dividing by them always gives about the minimum). Rows from before elapsedMs was
+  // recorded say nothing either way.
+  const rounds = history.filter(r => seconds(r) > 0 && Number(r.elapsedMs) > 0)
+    .sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt)).slice(0, 50);
   if (rounds.length >= rules.minRounds) {
-    // Every round of the full length counts exactly the round cap, so a player who always plays
-    // full rounds would look "uniform": only rounds shorter than the cap say anything here.
-    const lengths = rounds.map(seconds).filter(l => l < roundCapSeconds);
-    if (lengths.length >= rules.minRounds) {
-      const mean = lengths.reduce((a, b) => a + b, 0) / lengths.length;
-      const spread = Math.max(...lengths.map(l => Math.abs(l - mean))) / mean;
-      if (spread <= rules.uniformSpread) flags.push(`The last ${lengths.length} shorter-than-full rounds all lasted about ${Math.round(mean)} s (within ${Math.round(spread * 100)}%).`);
-    }
     const barely = rounds.filter(r => {
       const min = GAME_RULES[r.game]?.minScorePerSecond;
-      return min && Number(r.rawScore) / seconds(r) < min * rules.minRateMargin;
+      return min && Number(r.rawScore) / (Number(r.elapsedMs) / 1000) < min * rules.minRateMargin;
     }).length;
-    if (barely / rounds.length >= rules.minRateShare) flags.push(`${barely} of the last ${rounds.length} rounds scored just above the minimum the game accepts.`);
+    if (barely / rounds.length >= rules.minRateShare) flags.push(`${barely} of the last ${rounds.length} rounds scored just above the minimum the game accepts for their length.`);
   }
 
   const byDay = new Map();

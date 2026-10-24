@@ -11,8 +11,9 @@ export class MongoArcadeStore {
     const sessions=db.collection(process.env.XL1_ARCADE_SESSIONS_COLLECTION||'xl1_arcade_sessions');
     const days=db.collection(process.env.XL1_ARCADE_LEDGER_COLLECTION||'xl1_arcade_reward_days');
     const walletDays=db.collection(process.env.XL1_ARCADE_WALLET_LEDGER_COLLECTION||'xl1_arcade_wallet_days');
-    if(!this.ready)this.ready=Promise.all([sessions.createIndex({identityId:1,state:1}),sessions.createIndex({expiresAt:1},{expireAfterSeconds:86400}),days.createIndex({identityId:1,rewardDay:1},{unique:true}),days.createIndex({rewardDay:1})]);
-    await this.ready; return {sessions,days,walletDays,health:db.collection('xl1_arcade_worker')};
+    const decisions=db.collection(process.env.XL1_ARCADE_REVIEW_DECISIONS_COLLECTION||'xl1_arcade_review_decisions');
+    if(!this.ready)this.ready=Promise.all([sessions.createIndex({identityId:1,state:1}),sessions.createIndex({expiresAt:1},{expireAfterSeconds:86400}),days.createIndex({identityId:1,rewardDay:1},{unique:true}),days.createIndex({rewardDay:1}),days.createIndex({'rewards.status':1})]);
+    await this.ready; return {sessions,days,walletDays,decisions,health:db.collection('xl1_arcade_worker')};
   }
   async createSession(session){const{sessions}=await this.collections();await sessions.updateMany({identityId:session.identityId,state:'ACTIVE'},{$set:{state:'REJECTED',rejectionReason:'superseded',updatedAt:session.createdAt}});await sessions.insertOne(session);return session;}
   async getSession(id){const{sessions}=await this.collections();return sessions.findOne({_id:String(id)});}
@@ -22,7 +23,7 @@ export class MongoArcadeStore {
     // Persist the first completion before touching the day ledger. Retries,
     // including ones crossing UTC midnight or a config change, reuse this input.
     const reservation = input.requestedUnits == null ? null : {
-      rawScore: input.rawScore, eligiblePoints: input.eligiblePoints,
+      rawScore: input.rawScore, eligiblePoints: input.eligiblePoints, elapsedMs: input.elapsedMs ?? null,
       requestedUnits: String(input.requestedUnits), capUnits: String(input.capUnits),
       rateUnits: String(input.rateUnits), day: input.day, status: input.status,
       mode: input.mode, network: input.network, chainId: input.chainId, now: input.now,
@@ -42,7 +43,7 @@ export class MongoArcadeStore {
       requestedUnits: BigInt(claimed.reservation.requestedUnits),
       capUnits: BigInt(claimed.reservation.capUnits), rateUnits: BigInt(claimed.reservation.rateUnits) };
     const requested=Number(input.requestedUnits<input.capUnits?input.requestedUnits:input.capUnits);const cap=Number(input.capUnits);const paused=input.status==='PAUSED';
-    const base={sessionId:input.session._id,identityId:input.session.identityId,wallet:input.session.wallet,game:input.session.game,rawScore:input.rawScore,eligiblePoints:input.eligiblePoints,rateUnits:String(input.rateUnits),calculatedUnits:String(input.requestedUnits),rewardRate:unitsToDecimal(input.rateUnits),calculatedXl1:unitsToDecimal(input.requestedUnits),status:input.status,mode:input.mode,network:input.network,chainId:input.chainId,rewardDay:input.day,createdAt:input.now,paidAt:null,transactionHash:null};
+    const base={sessionId:input.session._id,identityId:input.session.identityId,wallet:input.session.wallet,game:input.session.game,rawScore:input.rawScore,eligiblePoints:input.eligiblePoints,elapsedMs:input.elapsedMs??null,rateUnits:String(input.rateUnits),calculatedUnits:String(input.requestedUnits),rewardRate:unitsToDecimal(input.rateUnits),calculatedXl1:unitsToDecimal(input.requestedUnits),status:input.status,mode:input.mode,network:input.network,chainId:input.chainId,rewardDay:input.day,createdAt:input.now,paidAt:null,transactionHash:null};
     // The daily cap holds per WALLET as well as per account (owner, 2026-10-24): one wallet
     // verified on several Discord accounts must not collect the cap on each. The wallet's own
     // ledger is reserved first, atomically and once per session; the account reservation then
@@ -158,6 +159,13 @@ export class MongoArcadeStore {
     const docs = await days.aggregate([{ $match: { 'rewards.status': status, ...(identityId ? { identityId: String(identityId) } : {}) } },
       { $unwind: '$rewards' }, { $match: { 'rewards.status': status } }]).toArray();
     return docs.map(d => d.rewards);
+  }
+  // The first decision on a review wins, in one insert; a later click (the same decision retried, or
+  // the other one) reads it back. decideReview then applies it, idempotently.
+  async claimDecision({ id, to, by, now }) {
+    const { decisions } = await this.collections();
+    try { await decisions.insertOne({ _id: id, to, by: String(by), at: now }); return { to, by: String(by), at: now }; }
+    catch (error) { if (error?.code !== 11000) throw error; const had = await decisions.findOne({ _id: id }); return { ...had, again: true }; }
   }
   // A moderator's decision on one flagged cash-out: FLAGGED -> QUEUED (paid) or DECLINED (never paid).
   async decideReview({ identityId, cashedAt, to, by, now }) {
