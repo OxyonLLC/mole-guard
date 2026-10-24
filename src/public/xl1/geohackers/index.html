@@ -24,7 +24,7 @@
       <img class="brand-mark" src="/images/avatars/mole-guard-128.png" alt="" aria-hidden="true" width="28" height="28">
       <span class="brand-word">WinLEW</span><span class="brand-sub">XL1</span>
     </a>
-    <nav aria-label="XL1"><a href="/xl1/">XL1 hub</a><a href="/xl1/arcade/">Arcade</a><a href="/xl1/crypto-spades/">CryptoSpades</a><a href="/xl1/geohackers/" aria-current="page">GeoHackers</a><a href="/xl1/verify/">Verify</a><a href="https://oxyon.io/xl1/" rel="noopener">Network<span class="ext" aria-hidden="true">↗</span></a></nav>
+    <nav aria-label="XL1"><a href="/xl1/">XL1 hub</a><a href="/xl1/arcade/">Arcade</a><a href="/xl1/arcade/play/?game=molespades">Mole Spades</a><a href="/xl1/geohackers/" aria-current="page">GeoHackers</a><a href="/xl1/verify/">Verify</a><a href="https://oxyon.io/xl1/" rel="noopener">Network<span class="ext" aria-hidden="true">↗</span></a></nav>
 </header>
 
 <main id="main">
@@ -56,7 +56,7 @@
         <li><b>Faucet &amp; drip</b><span>XL1 sent to a wallet you have verified. <code>/faucet</code> for a one-off, <code>/drip</code> on a schedule.</span></li>
         <li><b>Balance &amp; explorer</b><span><code>/balance</code> reads your address on-chain; <code>/explorer</code> hands you the link to check it yourself.</span></li>
         <li><b>Cowitness</b><span>Two parties co-sign an observation, producing a record neither can alter alone.</span></li>
-        <li><b>CryptoSpades</b><span>Card play whose hands settle as proofs. <a href="/xl1/crypto-spades/">About the game</a></span></li>
+        <li><b>Mole Spades</b><span>The card game formerly CryptoSpades, now in the XL1 Arcade: finished rounds earn XL1 to your verified wallet. <a href="/xl1/arcade/play/?game=molespades">Play</a></span></li>
         <li><b>Health &amp; docs</b><span><code>/health</code> reports what the bot can actually reach. <code>/docs</code> points at the rest.</span></li>
       </ul>
     </section>
@@ -139,7 +139,7 @@
       <p class="plate-name">WinLEW</p>
       <p class="plate-role">XL1 · GEOHACKERS&nbsp;&nbsp;·&nbsp;&nbsp;LET'S EVERYONE WIN</p>
       <hr>
-      <nav class="plate-groups" aria-label="All XL1 pages"><div><p class="plate-h">Play</p><a href="/xl1/arcade/">Arcade</a><a href="/mole-hub/">Mole Hub</a><a href="/xl1/crypto-spades/">CryptoSpades</a></div><div><p class="plate-h">Take part</p><a href="/xl1/geohackers/" aria-current="page">GeoHackers</a><a href="/xl1/geohackers/#faucet">XL1 faucet</a><a href="/xl1/verify/">Verify</a><a href="https://discord.gg/dJ7rPhy333" rel="noopener">Discord<span class="ext" aria-hidden="true">↗</span></a></div><div><p class="plate-h">Check it</p><a href="/xl1/arcade/#activity">Arcade ledger</a><a href="https://explore.xyo.network/xl1/mainnet" rel="noopener">XL1 explorer<span class="ext" aria-hidden="true">↗</span></a><a href="https://oxyon.io/xl1/" rel="noopener">Network<span class="ext" aria-hidden="true">↗</span></a><a href="https://oxyon.io/status/" rel="noopener">What's live<span class="ext" aria-hidden="true">↗</span></a></div><div><p class="plate-h">WinLEW</p><a href="/">winlew.co</a><a href="/xl1/#learn">Who does what</a></div></nav>
+      <nav class="plate-groups" aria-label="All XL1 pages"><div><p class="plate-h">Play</p><a href="/xl1/arcade/">Arcade</a><a href="/mole-hub/">Mole Hub</a><a href="/xl1/arcade/play/?game=molespades">Mole Spades</a></div><div><p class="plate-h">Take part</p><a href="/xl1/geohackers/" aria-current="page">GeoHackers</a><a href="/xl1/geohackers/#faucet">XL1 faucet</a><a href="/xl1/verify/">Verify</a><a href="https://discord.gg/dJ7rPhy333" rel="noopener">Discord<span class="ext" aria-hidden="true">↗</span></a></div><div><p class="plate-h">Check it</p><a href="/xl1/arcade/#activity">Arcade ledger</a><a href="https://explore.xyo.network/xl1/mainnet" rel="noopener">XL1 explorer<span class="ext" aria-hidden="true">↗</span></a><a href="https://oxyon.io/xl1/" rel="noopener">Network<span class="ext" aria-hidden="true">↗</span></a><a href="https://oxyon.io/status/" rel="noopener">What's live<span class="ext" aria-hidden="true">↗</span></a></div><div><p class="plate-h">WinLEW</p><a href="/">winlew.co</a><a href="/xl1/#learn">Who does what</a></div></nav>
       <p class="plate-net" id="xl1-net" data-state="unknown" role="status" aria-live="polite"><span class="net-dot" aria-hidden="true"></span><span id="xl1-net-label">XL1 network</span></p>
       <p class="plate-copy">WinLEW is independent community work, not affiliated with, sponsored by or endorsed by XYO Network. XL1 is XYO Network's blockchain. © <span id="year">2026</span> WinLEW</p>
     </div>
@@ -247,6 +247,6 @@ fetch(GH_DATA + '?t=' + Date.now(), { cache: 'no-store' })
       'them, not a statement about the bot \u2014 which is why nothing above shows a zero.'
   })
 </script>
-<script src="/xl1/shared/shell.js?v=wl1023" defer></script>
+<script src="/xl1/shared/shell.js?v=wl1024-molespades" defer></script>
 </body>
 </html>

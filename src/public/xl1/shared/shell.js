@@ -21,7 +21,8 @@
     { group: 'Play', items: [
       { label: 'Arcade', href: '/xl1/arcade/', top: true },
       { label: 'Mole Hub', href: '/mole-hub/' },
-      { label: 'CryptoSpades', href: '/xl1/crypto-spades/', top: true },
+      // CryptoSpades became Mole Spades (2026-10-24); /xl1/crypto-spades/ now forwards here.
+      { label: 'Mole Spades', href: '/xl1/arcade/play/?game=molespades', top: true },
     ] },
     { group: 'Take part', items: [
       { label: 'GeoHackers', href: '/xl1/geohackers/', top: true },
@@ -54,7 +55,7 @@
     const here = normPath(pathname)
     let best = null
     for (const it of ALL) {
-      if (it.external || it.href.includes('#')) continue
+      if (it.external || it.href.includes('#') || it.href.includes('?')) continue
       const p = normPath(it.href)
       // The hub and the site root match only themselves: every page sits under them.
       if ((here === p || (p !== '/xl1/' && p !== '/' && here.startsWith(p))) && (!best || p.length > normPath(best.href).length)) best = it
