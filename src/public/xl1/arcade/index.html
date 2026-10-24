@@ -17,7 +17,7 @@
 <link rel="icon" type="image/png" href="/images/avatars/mole-guard-128.png">
 <link rel="stylesheet" href="/xl1/shared/oxyon.css?v=ox1004b">
 <link rel="stylesheet" href="/xl1/shared/xl1.css?v=ox1004b">
-<link rel="stylesheet" href="/xl1/shared/winlew-theme.css?v=wl1023">
+<link rel="stylesheet" href="/xl1/shared/winlew-theme.css?v=wl1024-start">
 </head>
 <body class="xl1-shell">
 <a class="skip" href="#main">Skip to content</a>
@@ -49,6 +49,51 @@
           <a class="btn ghost" href="#games">Choose a game</a>
         </div>
       </div>
+      <details class="start-guide" id="start">
+        <summary><span class="start-title">🎮 New to XL1? Start here.</span><span class="start-sub">Get a wallet, verify it, play. Three steps, no fees.</span></summary>
+        <p class="start-swipe" aria-hidden="true">Swipe for the next step →</p>
+        <ol class="start-steps">
+          <li data-step="1">
+            <h3><span class="start-n">1</span>Get an XL1 wallet</h3>
+            <div class="platform-tabs" role="tablist" aria-label="Your device">
+              <button type="button" role="tab" data-platform-tab="android" aria-selected="false">Android</button>
+              <button type="button" role="tab" data-platform-tab="desktop" aria-selected="false">Computer</button>
+              <button type="button" role="tab" data-platform-tab="iphone" aria-selected="false">iPhone</button>
+            </div>
+            <div class="platform-panel" data-platform-panel="android" role="tabpanel">
+              <p><strong>Oxyon Wallet for Android</strong> has its own browser, so you can verify and play right inside it. It's a direct download from oxyon.io while its Google Play listing is on the way.</p>
+              <p class="cta-row"><a class="btn primary" href="https://oxyon.io/wallet/android/" rel="noopener">Get Oxyon Wallet ↗</a></p>
+              <p class="start-fine">By Oxyon, not XYO Network. Opened this from Discord or X? Their built-in browsers can't reach a wallet: open winlew.co in Oxyon Wallet's browser to verify.</p>
+            </div>
+            <div class="platform-panel" data-platform-panel="desktop" role="tabpanel" hidden>
+              <p>Use Chrome (or another Chromium browser such as Edge or Brave) and add <strong>one</strong> wallet extension:</p>
+              <ul class="wallet-list">
+                <li><a href="https://chromewebstore.google.com/detail/xl1-wallet/fblbagcjeigmhakkfgjpdlcapcgmcfbm" rel="noopener"><strong>XL1 Wallet</strong> ↗</a><span>By XYO Network: the official XL1 wallet. Not sure? Pick this one.</span></li>
+                <li><a href="https://chromewebstore.google.com/detail/dmppahjigfpdddppjhnekgealjbkbljn" rel="noopener"><strong>Oxyon Wallet</strong> ↗</a><span>By Oxyon. It has a <a href="https://chromewebstore.google.com/detail/lbkakkiebconkjonncikmaaefldkaggh" rel="noopener">second Chrome Web Store listing</a> for the same wallet: install one, not both.</span></li>
+              </ul>
+              <p class="start-fine">The <a href="https://wallet.oxyon.io/" rel="noopener">Oxyon Web Wallet</a> works in any browser for holding XL1, but it can't sign on this site: to verify for the arcade, use an extension or the Android app.</p>
+            </div>
+            <div class="platform-panel" data-platform-panel="iphone" role="tabpanel" hidden>
+              <p>We haven't tested an XL1 wallet on iPhone yet. You can play right now, just for fun, and verify a wallet later from a computer with Chrome or an Android phone. Rounds earn from then on.</p>
+              <p class="start-fine">The <a href="https://wallet.oxyon.io/" rel="noopener">Oxyon Web Wallet</a> opens on iPhone for holding XL1, but it can't sign on this site.</p>
+            </div>
+          </li>
+          <li data-step="2">
+            <h3><span class="start-n">2</span>Sign in and verify</h3>
+            <p><strong>Sign in with Discord</strong> (accounts at least <span class="age-copy">30</span> days old earn), then <strong>prove the wallet is yours</strong>: tap <em>Verify XL1 wallet</em> above, or run <code>/verify</code> with the GeoHackers bot in our Discord. You sign a one-time message that costs and sends nothing.</p>
+            <p>A connected wallet isn't verified yet: you're set when the box above says <em>Ready to earn</em>.</p>
+            <p class="start-fine">On Android, if Discord opens the verify link in its own browser, tap <em>Open in Oxyon Wallet</em> there. We will never ask for your recovery phrase or private key.</p>
+          </li>
+          <li data-step="3">
+            <h3><span class="start-n">3</span>Play and earn</h3>
+            <p>Once verified, each minute of a finished round earns <span class="rate-copy">0.24</span> XL1 (up to <span class="round-cap-minutes">5</span> minutes a round, <span class="cap-copy">20</span> XL1 a day).</p>
+            <p><strong>Hold to multiply:</strong> cash out any reward after 24 h, or wait and it's multiplied when you cash out: <span class="hold-tiers-copy">24 h ×1 · 72 h ×2 · 7 days ×5 · 30 days ×7</span>.</p>
+            <p class="start-fine">Under consideration, not available today: a higher top tier (up to ×10). <a href="#rewards">All the rules</a></p>
+            <p class="cta-row"><a class="btn primary" href="#games">Choose a game</a></p>
+          </li>
+        </ol>
+        <p class="start-help">💙 Stuck on a step? <a href="https://discord.gg/PSCrBzqdbE" rel="noopener">Ask in the WinLEW Discord</a>: real people, happy to help.</p>
+      </details>
     </section>
 
     <section id="games" class="section reveal" aria-labelledby="a-games">
@@ -81,7 +126,8 @@
         <li><strong>Limits.</strong> At most <span class="round-cap-minutes">—</span> minutes count per round, and <span class="cap-copy">—</span> XL1 a day across all games, per account and per wallet.</li>
         <li><strong>Real play only.</strong> Time is paid only as far as the round's score backs it (each game has its own minimum score per second), a round with no score earns nothing, and you can play one round at a time.</li>
         <li><strong>A verified wallet.</strong> Rewards go only to an XL1 wallet you have proven is yours, linked to your Discord account<span id="rule-age">, and the Discord account must be old enough to earn</span>.</li>
-        <li><strong>Hold to multiply.</strong> Rewards can be cashed out 24 h after you earn them, multiplied by how long they were held: <span id="hold-tiers">—</span>.</li>
+        <li><strong>Hold to multiply.</strong> Rewards can be cashed out 24 h after you earn them, multiplied by how long they were held: <span id="hold-tiers">—</span>. Each reward's multiplier is set by its age when you cash out, and the daily maximum counts the amount before the multiplier.</li>
+        <li><strong>Some cash-outs are checked.</strong> A moderator looks at unusually large or unusual cash-outs before they are paid. Everything else is paid automatically.</li>
         <li class="no"><strong>No promised value.</strong> XL1 rewards are real tokens on the XL1 network, with no promised monetary value.</li>
       </ul>
       <details class="more">
@@ -99,6 +145,15 @@
           <p><strong>Dry run:</strong> if the status above ever says dry run, rewards are simulated and nothing is sent.</p>
         </div>
       </details>
+    </section>
+
+    <section class="section reveal community-band" aria-labelledby="a-community">
+      <div>
+        <p class="eyebrow">Community</p>
+        <h2 id="a-community">💙 Questions? You're not alone.</h2>
+        <p class="lede">New to XL1, wallets or blockchain? The WinLEW Discord is where players ask questions, share scores and get help getting started. It's also where the GeoHackers bot runs <code>/verify</code> and the daily faucet.</p>
+      </div>
+      <p class="cta-row"><a class="btn primary" href="https://discord.gg/PSCrBzqdbE" rel="noopener">Join the WinLEW Discord ↗</a></p>
     </section>
 
     <section id="held" class="section reveal" aria-labelledby="a-held">
@@ -152,12 +207,13 @@
       <p class="plate-name">WinLEW</p>
       <p class="plate-role">XL1 · ARCADE&nbsp;&nbsp;·&nbsp;&nbsp;LET'S EVERYONE WIN</p>
       <hr>
-      <nav class="plate-groups" aria-label="All XL1 pages"><div><p class="plate-h">Play</p><a href="/xl1/arcade/" aria-current="page">Arcade</a><a href="/mole-hub/">Mole Hub</a><a href="/xl1/arcade/play/?game=molespades">Mole Spades</a></div><div><p class="plate-h">Take part</p><a href="/xl1/geohackers/">GeoHackers</a><a href="/xl1/geohackers/#faucet">XL1 faucet</a><a href="/xl1/verify/">Verify</a><a href="https://discord.gg/dJ7rPhy333" rel="noopener">Discord<span class="ext" aria-hidden="true">↗</span></a></div><div><p class="plate-h">Check it</p><a href="/xl1/arcade/#activity">Arcade ledger</a><a href="https://explore.xyo.network/xl1/mainnet" rel="noopener">XL1 explorer<span class="ext" aria-hidden="true">↗</span></a><a href="https://oxyon.io/xl1/" rel="noopener">Network<span class="ext" aria-hidden="true">↗</span></a><a href="https://oxyon.io/status/" rel="noopener">What's live<span class="ext" aria-hidden="true">↗</span></a></div><div><p class="plate-h">WinLEW</p><a href="/">winlew.co</a><a href="/xl1/#learn">Who does what</a></div></nav>
+      <nav class="plate-groups" aria-label="All XL1 pages"><div><p class="plate-h">Play</p><a href="/xl1/arcade/" aria-current="page">Arcade</a><a href="/mole-hub/">Mole Hub</a><a href="/xl1/arcade/play/?game=molespades">Mole Spades</a></div><div><p class="plate-h">Take part</p><a href="/xl1/geohackers/">GeoHackers</a><a href="/xl1/geohackers/#faucet">XL1 faucet</a><a href="/xl1/verify/">Verify</a><a href="https://discord.gg/PSCrBzqdbE" rel="noopener">Discord<span class="ext" aria-hidden="true">↗</span></a></div><div><p class="plate-h">Check it</p><a href="/xl1/arcade/#activity">Arcade ledger</a><a href="https://explore.xyo.network/xl1/mainnet" rel="noopener">XL1 explorer<span class="ext" aria-hidden="true">↗</span></a><a href="https://oxyon.io/xl1/" rel="noopener">Network<span class="ext" aria-hidden="true">↗</span></a><a href="https://oxyon.io/status/" rel="noopener">What's live<span class="ext" aria-hidden="true">↗</span></a></div><div><p class="plate-h">WinLEW</p><a href="/">winlew.co</a><a href="/xl1/#learn">Who does what</a></div></nav>
       <p class="plate-net" id="xl1-net" data-state="unknown" role="status" aria-live="polite"><span class="net-dot" aria-hidden="true"></span><span id="xl1-net-label">XL1 network</span></p>
       <p class="plate-copy">WinLEW is independent community work, not affiliated with, sponsored by or endorsed by XYO Network. XL1 is XYO Network's blockchain. © <span id="year">2026</span> WinLEW</p>
     </div>
 </footer>
-<script src="/xl1/shared/shell.js?v=wl1024-molespades" defer></script>
-<script src="/xl1/arcade/arcade.js?v=wl1024" defer></script>
+<script src="/xl1/shared/shell.js?v=wl1024-start" defer></script>
+<script src="/xl1/shared/onboarding.js?v=wl1024-start" defer></script>
+<script src="/xl1/arcade/arcade.js?v=wl1024-start" defer></script>
 </body>
 </html>

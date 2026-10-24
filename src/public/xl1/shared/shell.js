@@ -15,7 +15,7 @@
   // Every page ships the same header and footer as static HTML, so nothing depends on this file;
   // it re-renders both from this one config so they cannot drift, and marks the current page.
   // Only real destinations: if a thing has no page, it has no link. External links are marked ↗.
-  const DISCORD = 'https://discord.gg/dJ7rPhy333'
+  const DISCORD = 'https://discord.gg/PSCrBzqdbE'
   const NAV = [
     { group: null, items: [{ label: 'XL1 hub', href: '/xl1/', top: true }] },
     { group: 'Play', items: [
