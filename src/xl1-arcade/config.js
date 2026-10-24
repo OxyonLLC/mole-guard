@@ -30,7 +30,9 @@ export function getArcadeConfig(env = process.env) {
   const rewardPerPoint = decimalToUnits(env.XL1_REWARD_PER_POINT || '0.0004', 'XL1_REWARD_PER_POINT');
   const roundCapSeconds = Number(env.XL1_ROUND_CAP_SECONDS || 300);
   // How old a Discord account must be to earn (days; 0 turns the check off). Play is open to all.
-  const minDiscordAgeDays = Number(env.XL1_MIN_DISCORD_AGE_DAYS ?? 30);
+  // A blank line in .env means the default, never "off": only an explicit 0 turns it off.
+  const ageSetting = String(env.XL1_MIN_DISCORD_AGE_DAYS ?? '').trim();
+  const minDiscordAgeDays = ageSetting === '' ? 30 : Number(ageSetting);
   if (!Number.isInteger(minDiscordAgeDays) || minDiscordAgeDays < 0 || minDiscordAgeDays > 3650) throw new Error('XL1_MIN_DISCORD_AGE_DAYS_invalid');
   if (!Number.isInteger(roundCapSeconds) || roundCapSeconds < 30 || roundCapSeconds > 3600) throw new Error('XL1_ROUND_CAP_SECONDS_invalid');
   const dailyCap = decimalToUnits(env.XL1_DAILY_REWARD_CAP || '10', 'XL1_DAILY_REWARD_CAP');

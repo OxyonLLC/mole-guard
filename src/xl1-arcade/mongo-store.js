@@ -94,14 +94,50 @@ export class MongoArcadeStore {
       { $set: { totalUnits: { $add: ['$totalUnits', '$__take'] }, [field]: '$__take', updatedAt: now } },
       { $unset: '__take' },
     ], { upsert: true, returnDocument: 'after' });
-    let doc;
-    try { doc = await take(); }
-    catch (error) { if (error?.code !== 11000) throw error; doc = await walletDays.findOne({ _id, [field]: { $exists: true } }) || await take(); }
-    // A retry finds its earlier share untouched by the filter: read it back.
-    doc = doc || await walletDays.findOne({ _id });
-    const share = doc?.awards?.[sessionId];
+    // E11000 means another round created the day's document first (or this session's share already
+    // exists, on a retry): read the share back, or take it from the document that now exists.
+    const attempt = async () => {
+      try { return await take(); }
+      catch (error) {
+        if (error?.code !== 11000) throw error;
+        return await walletDays.findOne({ _id, [field]: { $exists: true } }) || await take().catch(e => { if (e?.code === 11000) return walletDays.findOne({ _id }); throw e; });
+      }
+    };
+    let doc = await attempt() || await walletDays.findOne({ _id });
+    let share = doc?.awards?.[sessionId];
+    // Short of the full ask: a round that stalled after taking its share (the server died, nobody
+    // retried) would otherwise hold that allowance for the rest of the day. Release stale shares,
+    // then take again. Only this session's own fresh share is never touched.
+    if (Number.isFinite(share) && share < requested && share === doc.awards[sessionId] && !doc.settled?.[sessionId]) {
+      if (await this.releaseStaleWalletShares({ wallet, day, keep: sessionId, now })) {
+        await walletDays.updateOne({ _id, [`settled.${sessionId}`]: { $exists: false } }, [
+          { $set: { __more: { $min: [requested - share, { $max: [0, { $subtract: [cap, '$totalUnits'] }] }] } } },
+          { $set: { totalUnits: { $add: ['$totalUnits', '$__more'] }, [field]: { $add: [`$${field}`, '$__more'] } } },
+          { $unset: '__more' },
+        ]);
+        share = (await walletDays.findOne({ _id }))?.awards?.[sessionId];
+      }
+    }
     if (!Number.isFinite(share)) throw new Error('reward_reservation_failed');
     return share;
+  }
+  // Unsettled shares whose round has not moved for 15 minutes are settled to what the round really
+  // earned (its ledger row, else nothing). A live round settles within seconds, so this only ever
+  // touches rounds that died between their two steps. True if any allowance came back.
+  async releaseStaleWalletShares({ wallet, day, keep, now }) {
+    const { walletDays, sessions } = await this.collections();
+    const doc = await walletDays.findOne({ _id: `${wallet}:${day}` });
+    let released = false;
+    for (const sid of Object.keys(doc?.awards || {})) {
+      if (sid === keep || doc.settled?.[sid]) continue;
+      const s = await sessions.findOne({ _id: sid });
+      const movedAt = new Date(s?.completedAt || s?.reservation?.now || s?.createdAt || 0).getTime();
+      if (s?.state === 'VALIDATING' && now.getTime() - movedAt < 15 * 60_000) continue;
+      const row = await this.getRewardBySession(sid);
+      await this.settleWallet({ wallet, day, sessionId: sid, awarded: Number(row?.actualUnits || 0) });
+      released = true;
+    }
+    return released;
   }
   async settleWallet({ wallet, day, sessionId, awarded }) {
     const { walletDays } = await this.collections();

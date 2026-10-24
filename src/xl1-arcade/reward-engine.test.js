@@ -160,3 +160,14 @@ test('the daily cap holds per wallet: two accounts on one wallet share one cap',
   assert.equal((await play('alt-3', W, 160)).actualXl1, '0');
   assert.equal((await play('alt-3', '3'.repeat(40), 160)).actualXl1, '8', 'another wallet has its own cap');
 });
+
+test('a 30-day-old Discord account earns through a whole round; a blank setting means 30, not off', async () => {
+  let now = new Date('2026-10-24T12:00:00Z');
+  const service = new ArcadeRewardService({ store: new MemoryArcadeStore(), config: getArcadeConfig({ XL1_MIN_DISCORD_AGE_DAYS: '', XL1_REWARD_MODE: 'dry-run', XL1_REWARD_PER_POINT: '0.05', XL1_DAILY_REWARD_CAP: '10' }), now: () => now, id: () => 'whole' });
+  assert.equal(getArcadeConfig({ XL1_MIN_DISCORD_AGE_DAYS: '  ' }).minDiscordAgeDays, 30);
+  assert.equal(getArcadeConfig({}).minDiscordAgeDays, 30);
+  assert.equal(getArcadeConfig({ XL1_MIN_DISCORD_AGE_DAYS: '0' }).minDiscordAgeDays, 0);
+  const s = await service.start({ identityId: OLD, wallet: '4'.repeat(40), game: 'diglew' });
+  now = new Date(now.getTime() + 60000);
+  assert.equal((await service.complete({ identityId: OLD, sessionId: s._id, nonce: s.nonce, rawScore: 2000 })).actualXl1, '3');
+});

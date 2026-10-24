@@ -76,6 +76,33 @@ test('Mongo ledger: account and wallet caps under concurrency, crash recovery, s
       assert.equal(r2.actualXl1, '1', 'the account had 1 XL1 of its cap left');
       assert.equal(await units(`${'d'.repeat(40)}:2026-09-22`), 1_000_000n, 'the wallet was settled down to the 1 XL1 awarded');
 
+      // A crash after the account row is written but before the wallet is settled: the retry settles it.
+      const W3 = 'f'.repeat(40);
+      now = new Date('2026-09-23T10:00:00Z');
+      const c1 = await service.start({ identityId: 'crash-user', wallet: W3, game: 'diglew' });
+      now = new Date(now.getTime() + 25000);
+      const realSettle = store.settleWallet.bind(store);
+      store.settleWallet = async () => { throw new Error('injected_settle_failure'); };
+      await assert.rejects(() => service.complete({ identityId: 'crash-user', sessionId: c1._id, nonce: c1.nonce, rawScore: 60 }), /injected_settle_failure/);
+      store.settleWallet = realSettle;
+      const c1r = await service.complete({ identityId: 'crash-user', sessionId: c1._id, nonce: c1.nonce, rawScore: 60 });
+      assert.equal(c1r.actualXl1, '4', '60 points back 4 s (DigLEW: 15 points a second)');
+      assert.equal(await units(`${W3}:2026-09-23`), 4_000_000n, 'the retry settled the wallet down to the 4 XL1 awarded');
+
+      // A round that died between its two steps and was never retried: after 15 minutes its share is
+      // released when another round on the wallet needs it.
+      const W4 = '9'.repeat(40);
+      now = new Date('2026-09-24T10:00:00Z');
+      const dead = await service.start({ identityId: 'dead-user', wallet: W4, game: 'diglew' });
+      await sessions.updateOne({ _id: dead._id }, { $set: { state: 'VALIDATING', reservation: { now } } });
+      assert.equal(await store.reserveWallet({ wallet: W4, day: '2026-09-24', sessionId: dead._id, requested: 10_000_000, cap: 10_000_000, now }), 10_000_000);
+      now = new Date('2026-09-24T10:20:00Z');
+      const live = await service.start({ identityId: 'live-user', wallet: W4, game: 'diglew' });
+      now = new Date(now.getTime() + 40000);
+      const lr = await service.complete({ identityId: 'live-user', sessionId: live._id, nonce: live.nonce, rawScore: 2000 });
+      assert.equal(lr.actualXl1, '10', 'the stalled share came back');
+      assert.equal(await units(`${W4}:2026-09-24`), 10_000_000n, 'and the wallet still holds only one cap');
+
       // A superseded session cannot reserve anything.
       const old = await service.start({ identityId: 'stale-user', wallet: 'e'.repeat(40), game: 'diglew' });
       await service.start({ identityId: 'stale-user', wallet: 'e'.repeat(40), game: 'diglew' });
