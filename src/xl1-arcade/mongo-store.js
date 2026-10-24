@@ -146,6 +146,27 @@ export class MongoArcadeStore {
       { $set: { totalUnits: { $subtract: ['$totalUnits', { $subtract: [`$${field}`, awarded] }] }, [field]: awarded, [`settled.${sessionId}`]: true } },
     ]);
   }
+  // Layer 2: a player's rows, and any account's rows on their wallet(s), since a UTC day.
+  async listForIntegrity(identityId, wallets, sinceDay) {
+    const { days } = await this.collections();
+    const who = { $or: [{ 'rewards.identityId': String(identityId) }, { 'rewards.wallet': { $in: wallets } }] };
+    const docs = await days.aggregate([{ $match: { rewardDay: { $gte: sinceDay } } }, { $unwind: '$rewards' }, { $match: who }]).toArray();
+    return docs.map(d => d.rewards);
+  }
+  async listByStatus(status, identityId = null) {
+    const { days } = await this.collections();
+    const docs = await days.aggregate([{ $match: { 'rewards.status': status, ...(identityId ? { identityId: String(identityId) } : {}) } },
+      { $unwind: '$rewards' }, { $match: { 'rewards.status': status } }]).toArray();
+    return docs.map(d => d.rewards);
+  }
+  // A moderator's decision on one flagged cash-out: FLAGGED -> QUEUED (paid) or DECLINED (never paid).
+  async decideReview({ identityId, cashedAt, to, by, now }) {
+    const { days } = await this.collections();
+    const r = await days.updateMany({ identityId: String(identityId), rewards: { $elemMatch: { status: 'FLAGGED', cashedAt } } },
+      { $set: { 'rewards.$[r].status': to, 'rewards.$[r].review.decidedBy': String(by), 'rewards.$[r].review.decidedAt': now, updatedAt: now } },
+      { arrayFilters: [{ 'r.status': 'FLAGGED', 'r.cashedAt': cashedAt }] });
+    return r.modifiedCount;
+  }
   // Every reward row earned on the UTC days from..to (inclusive), for the weekly recap.
   async rewardsForDays(from, to) {
     const { days } = await this.collections();
@@ -167,16 +188,18 @@ export class MongoArcadeStore {
     return docs.map(d => d.rewards);
   }
   // Conditional per row: a row already cashed out (a double click, a second tab) is skipped, never paid twice.
-  async markCashedOut(rows, { now, mode }) {
+  // `to` FLAGGED (layer 2) holds a cash-out for a moderator: the payout worker pays QUEUED only.
+  async markCashedOut(rows, { now, mode, to: toStatus = null, review = null }) {
     const { days } = await this.collections();
     const from = mode === 'dry-run' ? 'SIMULATED' : 'HELD';
-    const to = mode === 'dry-run' ? 'SIMULATED' : 'QUEUED';
+    const to = mode === 'dry-run' ? 'SIMULATED' : (toStatus || 'QUEUED');
     const done = [];
     for (const r of rows) {
       const result = await days.updateOne(
         { _id: `${r.identityId}:${r.rewardDay}`, rewards: { $elemMatch: { sessionId: r.sessionId, status: from, cashedAt: { $exists: false } } } },
         { $set: { 'rewards.$.status': to, 'rewards.$.multiplier': r.multiplier, 'rewards.$.payoutUnits': String(r.payoutUnits),
-          'rewards.$.payoutXl1': unitsToDecimal(BigInt(r.payoutUnits)), 'rewards.$.cashedAt': now, updatedAt: now } });
+          'rewards.$.payoutXl1': unitsToDecimal(BigInt(r.payoutUnits)), 'rewards.$.cashedAt': now, updatedAt: now,
+          ...(review ? { 'rewards.$.review': review } : {}) } });
       if (result.modifiedCount) done.push(r);
     }
     return done;

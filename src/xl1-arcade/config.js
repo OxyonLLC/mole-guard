@@ -31,6 +31,12 @@ export function getArcadeConfig(env = process.env) {
   const roundCapSeconds = Number(env.XL1_ROUND_CAP_SECONDS || 300);
   // How old a Discord account must be to earn (days; 0 turns the check off). Play is open to all.
   // A blank line in .env means the default, never "off": only an explicit 0 turns it off.
+  // Layer 2: flagged live cash-outs wait for a moderator (XL1_REVIEW=off disables it), and any
+  // cash-out of at least XL1_REVIEW_CASHOUT_XL1 (default 200) is reviewed. The moderators' tool
+  // (GeoHackers) authenticates with the XL1_ARCADE_REVIEW_TOKEN secret.
+  const review = String(env.XL1_REVIEW ?? '').trim().toLowerCase() !== 'off';
+  const reviewCashoutUnits = decimalToUnits(String(env.XL1_REVIEW_CASHOUT_XL1 ?? '').trim() || '200', 'XL1_REVIEW_CASHOUT_XL1');
+  const reviewToken = String(env.XL1_ARCADE_REVIEW_TOKEN ?? '').trim();
   const ageSetting = String(env.XL1_MIN_DISCORD_AGE_DAYS ?? '').trim();
   const minDiscordAgeDays = ageSetting === '' ? 30 : Number(ageSetting);
   if (!Number.isInteger(minDiscordAgeDays) || minDiscordAgeDays < 0 || minDiscordAgeDays > 3650) throw new Error('XL1_MIN_DISCORD_AGE_DAYS_invalid');
@@ -50,7 +56,7 @@ export function getArcadeConfig(env = process.env) {
   if (lowBalanceWarning) decimalToUnits(lowBalanceWarning, 'DISTRIBUTOR_LOW_BALANCE_WARNING');
   if (payoutPausedThreshold) decimalToUnits(payoutPausedThreshold, 'DISTRIBUTOR_PAYOUT_PAUSED_THRESHOLD');
   return Object.freeze({ enabled: bool(env.XL1_GAME_REWARDS_ENABLED, true), mode,
-    rewardPerPoint, roundCapSeconds, minDiscordAgeDays, dailyCap, distributor, holdTiers: parseHoldTiers(env.XL1_HOLD_TIERS), network: payout?.network || null, chainId: payout?.chainId || null, rewardDayTimezone: 'UTC', signerAdapter,
+    rewardPerPoint, roundCapSeconds, minDiscordAgeDays, review, reviewCashoutUnits, reviewToken, dailyCap, distributor, holdTiers: parseHoldTiers(env.XL1_HOLD_TIERS), network: payout?.network || null, chainId: payout?.chainId || null, rewardDayTimezone: 'UTC', signerAdapter,
     lowBalanceWarning, payoutPausedThreshold });
 }
 
