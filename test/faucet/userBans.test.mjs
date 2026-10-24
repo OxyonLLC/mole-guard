@@ -15,20 +15,15 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 
 const DIR = path.dirname(fileURLToPath(import.meta.url));
-const FILE = path.resolve(DIR, "../../src/faucet/user_bans.json");
 
-// This file owns user_bans.json's lifecycle, per the same rule the quiz db
-// tests follow — two test files writing one managed file race.
+// The isolated runner owns user_bans.json's disposable FAUCET_DATA_DIR.
 const { banUser, unbanUser, getUserBan, listUserBans, isUserBanned, normalizeUserId, checkUserBan } =
   await import("../../src/faucet/userBans.js");
 
-// Reset through the module's own API, NOT by deleting the file.
-// loadManagedJson() keeps an in-memory cache (see storage.js `caches`), so
-// unlinking the file leaves every previous ban still live in this process —
-// which is exactly what made this suite see five bans where it wrote two.
+// Reset through the module's own API so storage.js's in-memory cache and the
+// disposable file remain consistent.
 function reset() {
   for (const b of listUserBans()) unbanUser(b.userId);
-  try { fs.unlinkSync(FILE); } catch { /* may not exist */ }
 }
 beforeEach(reset);
 

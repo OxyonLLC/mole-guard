@@ -57,6 +57,8 @@ const DEFAULT_ROUTES = [
   '/links/',
   '/merch/',
   '/mole-link/',
+  '/xl1/',
+  '/xl1/arcade/',
   '/community/',
   '/hodl/',
   '/no-thank-you/promotions/',

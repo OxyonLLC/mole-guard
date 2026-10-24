@@ -498,6 +498,17 @@ body{overflow-x:hidden}
    Escape, removes this class). */
 body.navMenuLock{overflow:hidden}
 
+/* Journeys lead; the established complete directory remains a disclosure. */
+.navLinks.navFullMenuPanel.navOpen{display:block}
+.navJourneys{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:8px}
+.nav .navProductLinks{display:none!important}
+.navRecords{margin-top:16px;border-top:1px solid var(--wl-line,#654a30);padding-top:12px}
+.navRecords > summary{cursor:pointer;min-height:44px;display:flex;align-items:center;color:inherit;font-weight:700}
+.navRecords[open]{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:16px}
+.navRecords[open] > summary{grid-column:1/-1}
+.navRecords > summary:focus-visible{outline:3px solid #f4bd59;outline-offset:4px}
+@media(max-width:860px){.navJourneys{grid-template-columns:1fr}.navRecords[open]{grid-template-columns:1fr}}
+
 /* ── WinLEW mobile app native bridge (Version 2.4 Mobile Beta) ────────────
    Safe-area padding is inert (env() resolves to 0px) unless a page's
    viewport meta tag includes viewport-fit=cover — as of 2026-08-01 that's

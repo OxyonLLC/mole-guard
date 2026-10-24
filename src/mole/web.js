@@ -1,4 +1,5 @@
 import express from "express";
+import { isPublicRequestPath } from "./publicFiles.js";
 import fs from "fs";
 import path from "path";
 import helmet from "helmet";
@@ -50,7 +51,7 @@ import { syncIdentity, listSyncedIdentities, canBePaid, unsyncIdentity, accountF
 import { mergeAccountsWithRewardGuard, accountsForUser } from "./accountMerge.js";
 import { resolveAccountId } from "./userAccounts.js";
 import { isXOAuthConfigured, createPkcePair, buildXAuthorizeUrl, exchangeXCode, fetchXUser } from "./xOAuth.js";
-import { recordRewardClaim, listRewardClaims, getRewardSummary, getRecentClaimStats, reassignClaims, getGameLeaderboard, getGamePopularity } from "./rewardHistory.js";
+import { recordRewardClaim, listRewardClaims, getRewardSummary, getGuestReconciliationTotal, getRecentClaimStats, reassignClaims, getGameLeaderboard, getGamePopularity } from "./rewardHistory.js";
 import {
   CONTRIBUTION_CAUSES,
   buildContributionTransaction,
@@ -112,6 +113,7 @@ import { makeStartVerification } from "../xl1-arcade/verify-start.js";
 import { getCombinedRewardMultiplier } from "../shared/rewardMultipliers.js";
 import { normalizeForgeRequest, routeForgePrompt } from "../winlew-forge/ai-router.js";
 import { getProfilePrefsByUser, saveProfilePrefs } from "./profilePrefs.js";
+import { createHomepageSummary, createSingleFlightReader, readFreshCachedSnapshot } from "./homepageSummary.js";
 
 /** Robust paths (Windows-safe, cwd-agnostic) */
 const __filename = fileURLToPath(import.meta.url);
@@ -329,7 +331,12 @@ function quizShuffle(raw) {
 
 const PROJECT_ROOT = path.resolve(__dirname, "..", "..");
 const SRC_DATA_DIR = path.resolve(PROJECT_ROOT, "src", "data");
-const FAUCET_DIR = path.resolve(PROJECT_ROOT, "src", "faucet");
+// The faucet bot owns these files in production, so the default remains its
+// existing src/faucet directory. Isolated integration tests may explicitly
+// redirect the read-only profile snapshot into their disposable data root.
+const FAUCET_DIR = path.resolve(
+  String(process.env.FAUCET_DATA_DIR || path.resolve(PROJECT_ROOT, "src", "faucet")),
+);
 
 const FAUCET_WALLET_LINKS_PATH = path.join(FAUCET_DIR, "wallet_links.json");
 const FAUCET_REGISTRATIONS_PATH = path.join(FAUCET_DIR, "registrations.json");
@@ -2333,6 +2340,10 @@ export async function startWeb() {
     });
   }
 
+  app.use((req, res, next) => {
+    if (!isPublicRequestPath(req.path)) return res.status(404).end();
+    return next();
+  });
   app.use(
     express.static(PUBLIC_DIR, {
       // link.js changes a lot during dev
@@ -4140,7 +4151,7 @@ app.post("/api/profile/update", simpleRateLimit({ windowMs: 10_000, max: 30 }), 
         },
       });
       if (!result.ok) return res.status(400).json({ error: result.error || "claim_failed" });
-      return res.json({ ok: true, duplicate: !!result.duplicate, payout: verdict.bankedPayout, flags: verdict.flags, row: result.row });
+      return res.json({ ok: true, duplicate: !!result.duplicate, payout: Number(result.row?.payout ?? verdict.bankedPayout), flags: verdict.flags, row: result.row });
     } catch (error) {
       return res.status(500).json({ error: error?.message || "claim_failed" });
     }
@@ -4158,7 +4169,7 @@ app.post("/api/profile/update", simpleRateLimit({ windowMs: 10_000, max: 30 }), 
       const guestId = `guest:${guest}`;
 
       // What the guest already has server-side (validated claims).
-      const guestServerTotal = Number((await getRewardSummary(guestId)).totalPayout || 0);
+      const guestServerTotal = await getGuestReconciliationTotal(guestId, userId);
       const moved = await reassignClaims(guestId, userId);
 
       // One-time migration credit for local winnings that predate guest-id
@@ -4896,6 +4907,7 @@ app.post("/api/profile/update", simpleRateLimit({ windowMs: 10_000, max: 30 }), 
 
   let _transparencyCache = null; // { at, data } — avoid hammering the RPC on every page load
   const TRANSPARENCY_CACHE_MS = 60_000;
+  const buildTransparencyOnce = createSingleFlightReader(buildTransparencySnapshot);
 
   // Reads the last locally-run `npm run faucet:scan` checkpoint. NEVER
   // triggers a scan from a public route — walking ~1,000 transactions per
@@ -4986,7 +4998,7 @@ app.post("/api/profile/update", simpleRateLimit({ windowMs: 10_000, max: 30 }), 
     if (_transparencyCache && Date.now() - _transparencyCache.at < TRANSPARENCY_CACHE_MS) {
       return _transparencyCache.data;
     }
-    const snapshot = await buildTransparencySnapshot();
+    const snapshot = await buildTransparencyOnce();
     _transparencyCache = { at: Date.now(), data: snapshot };
     return snapshot;
   }
@@ -5588,8 +5600,12 @@ app.post("/api/profile/update", simpleRateLimit({ windowMs: 10_000, max: 30 }), 
       console.warn("[governance] price sample failed, will retry next interval:", error?.message || error);
     }
   }
-  sampleGovernanceVotePrice();
-  setInterval(sampleGovernanceVotePrice, 30 * 60 * 1000);
+  // The isolated harness blocks external sockets. Avoid scheduling a known
+  // three-provider startup probe there; production startup is unchanged.
+  if (process.env.WINLEW_TEST_ISOLATED !== "1") {
+    sampleGovernanceVotePrice();
+    setInterval(sampleGovernanceVotePrice, 30 * 60 * 1000);
+  }
 
   // ── Burn Program ────────────────────────────────────────────────────────
   // Reuses getOwnerTokenSnapshot() — the exact same live-wallet-balance
@@ -5793,8 +5809,10 @@ app.post("/api/profile/update", simpleRateLimit({ windowMs: 10_000, max: 30 }), 
     // reachability results the way the price and faucet-stats routes do.
   ];
 
-  app.get("/api/health/status", simpleRateLimit({ windowMs: 10_000, max: 30 }), async (_req, res) => {
-    try {
+  let _healthCache = null;
+  const HEALTH_CACHE_MS = 90_000;
+
+  async function buildHealthSnapshot() {
       const host = process.env.WEB_HOST || process.env.HOST || "127.0.0.1";
       const routes = await Promise.all(
         FIRST_PARTY_ROUTES.map(async (route) => {
@@ -5829,14 +5847,25 @@ app.post("/api/profile/update", simpleRateLimit({ windowMs: 10_000, max: 30 }), 
       // public and unauthenticated; a Mongo error message is an internals
       // leak this endpoint has no business carrying.
       const storageSyncHealth = getStorageSyncHealth().map(({ name, since }) => ({ name, degradedSinceMs: Date.now() - since }));
-      return res.json({
-        ok: true,
+      return {
         checkedAt: new Date().toISOString(),
         routes,
         reachableCount: routes.filter((r) => r.ok).length,
         totalCount: routes.length,
         storageSyncHealth,
-      });
+      };
+  }
+
+  async function cachedHealthSnapshot() {
+    if (_healthCache && Date.now() - _healthCache.at < HEALTH_CACHE_MS) return _healthCache.data;
+    const data = await buildHealthSnapshot();
+    _healthCache = { at: Date.now(), data };
+    return data;
+  }
+
+  app.get("/api/health/status", simpleRateLimit({ windowMs: 10_000, max: 30 }), async (_req, res) => {
+    try {
+      return res.json({ ok: true, ...(await cachedHealthSnapshot()) });
     } catch (error) {
       return res.status(500).json({ ok: false, error: error?.message || "health_status_failed" });
     }
@@ -6851,11 +6880,8 @@ app.post("/api/profile/update", simpleRateLimit({ windowMs: 10_000, max: 30 }), 
   // every page load.
   let _faucetStatsCache = null;
   const FAUCET_STATS_CACHE_MS = 60_000;
-  app.get("/api/faucet/global-stats", simpleRateLimit({ windowMs: 10_000, max: 30 }), async (_req, res) => {
-    try {
-      if (_faucetStatsCache && Date.now() - _faucetStatsCache.at < FAUCET_STATS_CACHE_MS) {
-        return res.json({ ok: true, ..._faucetStatsCache.data });
-      }
+  async function cachedFaucetStats() {
+      if (_faucetStatsCache && Date.now() - _faucetStatsCache.at < FAUCET_STATS_CACHE_MS) return _faucetStatsCache.data;
       const stats = await getGlobalFaucetStats();
       const faucetCfg = getFaucetConfig();
       const data = {
@@ -6892,9 +6918,96 @@ app.post("/api/profile/update", simpleRateLimit({ windowMs: 10_000, max: 30 }), 
         },
       };
       _faucetStatsCache = { at: Date.now(), data };
-      return res.json({ ok: true, ...data });
+      return data;
+  }
+
+  app.get("/api/faucet/global-stats", simpleRateLimit({ windowMs: 10_000, max: 30 }), async (_req, res) => {
+    try {
+      return res.json({ ok: true, ...(await cachedFaucetStats()) });
     } catch (error) {
       return res.status(500).json({ ok: false, error: error?.message || "faucet_global_stats_failed" });
+    }
+  });
+
+  // Homepage 3.0 summary: public, read-only, independently cached facts.
+  // Keep this next to the final source it composes so every provider below is
+  // already defined. No provider performs an internal HTTP request.
+  const buildHomepageSummary = createHomepageSummary({
+    sources: {
+      price: {
+        ttlMs: 60_000, evidence: "/links/",
+        read: async () => {
+          const cached = _priceCache.primary;
+          if (cached && Date.now() - cached.at < PRICE_CACHE_MS) return cached.data;
+          const data = await buildPriceSnapshot("primary");
+          _priceCache.primary = { at: Date.now(), data };
+          return data;
+        },
+        normalize: (data) => ({ priceUsd: data.priceUsd, liquidityUsd: data.liquidityUsd }),
+        sourceAt: (data) => data.fetchedAt,
+      },
+      burn: {
+        ttlMs: 300_000, evidence: "/burn/",
+        read: async () => {
+          if (_burnCache && Date.now() - _burnCache.at < BURN_CACHE_MS) return _burnCache.data;
+          const data = await buildBurnSnapshot();
+          _burnCache = { at: Date.now(), data };
+          return data;
+        },
+        normalize: (data) => ({ percentOfTarget: data.progress?.percentOfTarget ?? null }),
+        sourceAt: (data) => data.generatedAt,
+      },
+      transparency: {
+        ttlMs: 300_000, evidence: "/transparency/", read: cachedTransparencySnapshot,
+        normalize: (data) => ({ circulatingSupplyOk: data.circulatingSupply?.ok === true, circulatingDisplay: data.circulatingSupply?.circulatingDisplay ?? null }),
+        sourceAt: (data) => data.circulatingSupply?.computedAtIso,
+      },
+      modules: {
+        ttlMs: 900_000, evidence: "/modules/", read: async () => getModulesStatusPayload(),
+        normalize: (data) => {
+          const visible = Array.isArray(data.modules) ? data.modules.filter((item) => item.publicVisibility !== false && item.status !== "internal") : [];
+          return { visibleCount: visible.length, liveCount: visible.filter((item) => item.status === "live").length };
+        },
+        sourceAt: (data) => data.generatedAt,
+      },
+      quiz: {
+        ttlMs: 60_000, evidence: "/quiz/", read: async () => quizDb.getCurrentCycle() || {},
+        normalize: (cycle) => ({ cycleEndMs: Number(cycle.endMs || 0) }),
+        sourceAt: (cycle) => Number(cycle.startMs) ? new Date(Number(cycle.startMs)).toISOString() : null,
+      },
+      faucet: {
+        ttlMs: 60_000, evidence: "/faucet/", read: cachedFaucetStats,
+        normalize: (data) => ({ totalConfirmedCount: Number(data.totalConfirmedCount || 0) }),
+        sourceAt: (data) => data.generatedAt,
+      },
+      governance: {
+        ttlMs: 60_000, evidence: "/governance/", read: async () => ({ generatedAt: new Date().toISOString(), proposals: PROPOSALS }),
+        normalize: (data) => ({ proposalCount: data.proposals.length, activeCount: data.proposals.filter((item) => item.status === "active").length }),
+        sourceAt: (data) => data.generatedAt,
+      },
+      events: {
+        ttlMs: 300_000, evidence: "/events/", read: async () => ({ generatedAt: new Date().toISOString(), groups: groupEventsByBucket(EVENTS) }),
+        normalize: (data) => ({ liveCount: data.groups.live?.length || 0, upcomingCount: data.groups.upcoming?.length || 0 }),
+        sourceAt: (data) => data.generatedAt,
+      },
+      health: {
+        ttlMs: HEALTH_CACHE_MS, evidence: "/health/",
+        // Summary traffic may observe a completed Health snapshot, but must
+        // never initiate Health's 19-route probe fan-out.
+        read: async () => readFreshCachedSnapshot(_healthCache, { ttlMs: HEALTH_CACHE_MS }),
+        normalize: (data) => ({ reachableCount: data.reachableCount, totalCount: data.totalCount }),
+        sourceAt: (data) => data.checkedAt,
+      },
+    },
+  });
+
+  app.get("/api/homepage/summary", simpleRateLimit({ windowMs: 10_000, max: 60 }), async (_req, res) => {
+    try {
+      const payload = await buildHomepageSummary();
+      if (Buffer.byteLength(JSON.stringify(payload), "utf8") > 16_384) throw new Error("summary_response_too_large");
+      return res.json(payload);
+    } catch (error) {
+      return res.status(500).json({ ok: false, error: error?.message === "summary_response_too_large" ? error.message : "homepage_summary_failed" });
     }
   });
 

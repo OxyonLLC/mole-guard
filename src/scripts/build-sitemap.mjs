@@ -27,7 +27,7 @@ export const PUBLIC_ROOT = resolve(repoRoot, "src/public");
 export const SITEMAP_PATH = resolve(PUBLIC_ROOT, "sitemap.xml");
 export const ORIGIN = "https://winlew.co";
 
-const IGNORED_DIRS = new Set([".tmp-shots", "node_modules"]);
+const IGNORED_DIRS = new Set([".tmp-shots", ".tmp-audit", "node_modules"]);
 
 // Same threshold and signature as test/nav/redirectStubHygiene.test.mjs, which
 // already governs the ~50 thin "redirecting…" pages. Kept in step deliberately:

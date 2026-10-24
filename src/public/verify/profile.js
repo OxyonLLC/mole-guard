@@ -230,26 +230,41 @@ function fmtIso(value) {
 }
 
 function saveDraft(draft) {
-  localStorage.setItem(ProfileStore.draft, JSON.stringify(draft || {}));
+  localStorage.setItem(ProfileStore.draft, JSON.stringify({ version: 1, scope: profileDraftScope(), draft: draft || {} }));
+}
+
+function profileDraftScope() {
+  return profileCacheScope() || JSON.stringify([getAuth().app, 'guest-draft']);
 }
 
 function loadDraft() {
   try {
-    return JSON.parse(localStorage.getItem(ProfileStore.draft) || "{}");
+    const cached = JSON.parse(localStorage.getItem(ProfileStore.draft) || "null");
+    return cached?.version === 1 && cached.scope === profileDraftScope() ? cached.draft || {} : {};
   } catch {
     return {};
   }
 }
 
+function profileCacheScope() {
+  const auth = getAuth();
+  if (isPublicView()) return auth.wallet ? JSON.stringify([auth.app, 'public', auth.wallet]) : null;
+  return auth.session ? JSON.stringify([auth.app, 'private', auth.session]) : null;
+}
+
 function saveProfileCache(payload) {
   try {
-    localStorage.setItem(ProfileStore.cache, JSON.stringify(payload || null));
+    const scope = profileCacheScope();
+    if (!scope) { localStorage.removeItem(ProfileStore.cache); return; }
+    localStorage.setItem(ProfileStore.cache, JSON.stringify({ version: 1, scope, payload: payload || null }));
   } catch {}
 }
 
 function loadProfileCache() {
   try {
-    return JSON.parse(localStorage.getItem(ProfileStore.cache) || "null");
+    const scope = profileCacheScope();
+    const cached = JSON.parse(localStorage.getItem(ProfileStore.cache) || "null");
+    return scope && cached?.version === 1 && cached.scope === scope ? cached.payload : null;
   } catch {
     return null;
   }
@@ -334,7 +349,7 @@ function setEditStatus(message) {
 // no GeoWallet support and no mobile deep-link fallback. Reusing the shared
 // connectHubWalletProvider() here means profile-edit re-authorization gets
 // the same wallet coverage as every other app for free.
-const { connectHubWalletProvider, clearSession: clearSharedSession, walletLogin: sharedWalletLogin, setConnectedUi, getCachedWallet, refreshWalletBalance } = window.WinLEWAuth;
+const { connectHubWalletProvider, logout: sharedLogout, walletLogin: sharedWalletLogin, setConnectedUi, getCachedWallet, refreshWalletBalance } = window.WinLEWAuth;
 
 function providerLabel(provider) {
   if (!provider) return "wallet";
@@ -1583,12 +1598,13 @@ async function boot() {
   refreshWalletBalance();
 
   $("disconnectBtn")?.addEventListener("click", () => {
-    // clearSharedSession() only clears localStorage. This page's own
+    // Use the existing keepalive server revocation, not only localStorage
+    // cleanup. This page's own
     // getAuth() also reads sessionStorage and a cookie as fallbacks (see
     // parseSessionFromReferrer/setCookie above — populated by the /verify/
     // link flow), so those are cleared explicitly too. Otherwise a stale
     // copy in either place would silently resurrect the session on reload.
-    clearSharedSession();
+    sharedLogout();
     for (const key of [ProfileStore.session, ProfileStore.app, ProfileStore.wallet]) {
       try { sessionStorage.removeItem(key); } catch {}
       setCookie(key, "", 0);

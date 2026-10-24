@@ -41,6 +41,9 @@ yarn.lock
 .yarn/
 dist/
 build/
+# Public Build journey is source, not a generated build directory.
+!src/public/build/
+!src/public/build/index.html
 *.tsbuildinfo
 
 # ─── Runtime data (regenerable; large; may hold sensitive content) ───────────
@@ -88,6 +91,9 @@ src/faucet/_legacy/env
 src/public/.tmp-shots/
 # One-off scratch/verification scripts.
 *.tmp.mjs
+# Local verification/release artifacts and one-off hosting helper are not source.
+.test-tmp/
+.codex-phase3b-sftp.mjs
 # Manual "-old" backup copies (e.g. .htaccess-old).
 *-old
 # Per-machine Claude Code settings.

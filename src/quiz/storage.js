@@ -2,7 +2,14 @@ const fs = require('fs');
 const path = require('path');
 const { MongoClient } = require('mongodb');
 
-const DATA_DIR = path.join(__dirname, 'data');
+// Production keeps the quiz bot's existing src/quiz/data directory. An
+// isolated process may set QUIZ_DATA_DIR to keep db.json, its lock and
+// recent_questions.json inside a disposable directory. Resolved per call so
+// no import-time path outlives the override.
+function quizDataDir() {
+  const override = String(process.env.QUIZ_DATA_DIR || '').trim();
+  return override ? path.resolve(override) : path.join(__dirname, 'data');
+}
 const DOC_ID = 'global';
 
 const MANAGED_FILES = {
@@ -85,11 +92,11 @@ async function getMongoDb() {
 }
 
 function ensureQuizDataDir() {
-  fs.mkdirSync(DATA_DIR, { recursive: true });
+  fs.mkdirSync(quizDataDir(), { recursive: true });
 }
 
 function filePath(name) {
-  return path.join(DATA_DIR, name);
+  return path.join(quizDataDir(), name);
 }
 
 function readLocal(name, fallback) {
@@ -247,6 +254,7 @@ async function flushManagedQuizWrites() {
 }
 
 module.exports = {
+  quizDataDir,
   ensureQuizDataDir,
   initQuizStorage,
   readManagedQuizJson,

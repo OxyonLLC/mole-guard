@@ -1,11 +1,10 @@
 const fs = require('fs');
 const path = require('path');
-const { ensureQuizDataDir, readManagedQuizJson, writeManagedQuizJson } = require('./storage');
+const { quizDataDir, ensureQuizDataDir, readManagedQuizJson, writeManagedQuizJson } = require('./storage');
 const platformStats = require('./platform-stats');
 
-const DATA_DIR = path.join(__dirname, 'data');
-const DB_FILE = path.join(DATA_DIR, 'db.json');
-const LOCK_FILE = `${DB_FILE}.lock`;
+const dbFile = () => path.join(quizDataDir(), 'db.json');
+const lockFile = () => `${dbFile()}.lock`;
 
 const DEFAULT_CYCLE_LENGTH_DAYS = 91;
 const DEFAULT_CYCLE_PREFIX = 'C';
@@ -71,7 +70,7 @@ function sleepMs(ms) {
 
 function init() {
   ensureQuizDataDir();
-  if (!fs.existsSync(DB_FILE)) {
+  if (!fs.existsSync(dbFile())) {
     writeDbAtomic({
       meta: {
         cycleEpochMs: Date.now(),
@@ -141,7 +140,7 @@ function acquireLock(timeoutMs = 5_000) {
   const started = Date.now();
   while (true) {
     try {
-      return fs.openSync(LOCK_FILE, 'wx');
+      return fs.openSync(lockFile(), 'wx');
     } catch (err) {
       if (err.code !== 'EEXIST') throw err;
       if (Date.now() - started > timeoutMs) {
@@ -154,7 +153,7 @@ function acquireLock(timeoutMs = 5_000) {
 
 function releaseLock(fd) {
   try { if (typeof fd === 'number') fs.closeSync(fd); } catch {}
-  try { if (fs.existsSync(LOCK_FILE)) fs.unlinkSync(LOCK_FILE); } catch {}
+  try { if (fs.existsSync(lockFile())) fs.unlinkSync(lockFile()); } catch {}
 }
 
 function mutateDb(mutator) {

@@ -4,8 +4,12 @@ import { fileURLToPath } from 'url';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
-dotenv.config({ path: path.resolve(__dirname, '.env'), override: true });
-dotenv.config({ path: path.resolve(process.cwd(), '.env'), override: false });
+// Isolated tests supply inert configuration explicitly and must never read a
+// developer or production credential file. Production startup is unchanged.
+if (process.env.WINLEW_TEST_ISOLATED !== '1') {
+  dotenv.config({ path: path.resolve(__dirname, '.env'), override: true });
+  dotenv.config({ path: path.resolve(process.cwd(), '.env'), override: false });
+}
 
 import { PublicKey, Transaction } from '@solana/web3.js';
 import { getMint, getOrCreateAssociatedTokenAccount, createTransferInstruction } from '@solana/spl-token';
