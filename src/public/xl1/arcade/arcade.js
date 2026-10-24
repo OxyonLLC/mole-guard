@@ -71,7 +71,8 @@
   // Back from the verify page in the same tab: show the new wallet without a reload.
   addEventListener('pageshow',e=>{if(e.persisted)loadMe()})
   // A link to #rewards (or anything inside a folded section) opens that fold.
-  const openTarget=()=>{const t=location.hash&&document.getElementById(decodeURIComponent(location.hash.slice(1)));if(!t)return;const fold=t.matches('details')?t:t.querySelector('details.section-fold')||t.closest('details');if(fold&&!fold.open){fold.open=true;t.scrollIntoView({block:'start'})}}
+  // Only the fold the link is in (or a section's own fold): "Skip to content" (#main) opens nothing.
+  const openTarget=()=>{let id='';try{id=decodeURIComponent(location.hash.slice(1))}catch{return}const t=id&&document.getElementById(id);if(!t)return;const fold=t.matches('details')?t:t.querySelector(':scope > details.section-fold')||t.closest('details');if(fold&&!fold.open){fold.open=true;t.scrollIntoView({block:'start'})}}
   addEventListener('hashchange',openTarget);openTarget()
   loadMe()
   loadBalance()
