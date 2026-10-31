@@ -16,6 +16,7 @@ import {
   geoHackersApiGuard,
   PUBLIC_GEOHACKERS_ROUTES,
 } from "../../src/mole/geohackersApiGuard.js";
+import { isPublicRequestPath } from "../../src/mole/publicFiles.js";
 
 const METHODS = ["GET", "HEAD", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"];
 
@@ -117,7 +118,7 @@ test("allowlist patterns are anchored and unique", () => {
 // ── Through real Express and the real proxy ──────────────────────────────────
 // The stand-in upstream records every request it receives and answers with a
 // marker, so a test can tell "the guard answered" from "the API answered".
-async function harness() {
+async function harness({ withPathFilter = false } = {}) {
   const reached = [];
   const upstream = http.createServer((req, res) => {
     reached.push(`${req.method} ${req.url}`);
@@ -130,6 +131,8 @@ async function harness() {
   });
   await new Promise((r) => upstream.listen(0, "127.0.0.1", r));
   const app = express();
+  // web.js's own path filter, which runs before the guard in production.
+  if (withPathFilter) app.use((req, res, next) => (isPublicRequestPath(req.path) ? next() : res.status(404).end()));
   app.use(geoHackersApiGuard());
   app.use("/geohackers-api", createProxyMiddleware({ target: `http://127.0.0.1:${upstream.address().port}`, pathRewrite: { "^/geohackers-api": "" } }));
   app.use((req, res) => res.status(404).json({ site: "fallthrough" }));
@@ -201,4 +204,31 @@ test("web.js mounts the guard before the GeoHackers API proxy", () => {
   assert.ok(proxy > 0, "proxy found");
   assert.ok(guard < proxy, "guard runs first");
   assert.equal(src.split("app.use(geoHackersApiGuard())").length, 2, "mounted exactly once");
+});
+
+// The production order: the site's path filter, then the guard, then the proxy. Every route
+// that must never be public is tried in every spelling; the upstream must see none of them,
+// and the routes the public pages use must still arrive unchanged.
+test("production order (path filter, guard, proxy): nothing private reaches the API", async () => {
+  const h = await harness({ withPathFilter: true });
+  try {
+    const privatePaths = [...EVENT_SPELLINGS.filter((s) => !s.includes("\\")), "/u/123456789012345678", "/U/x", "/worker/status", "/xl1/health",
+      "/stats", "/dashboard", "/", "/lookup", "/blocklist", "/blocklist/check", "/faucet/control", "/x/status", "/x/drafts/1/post",
+      "/cowitness", "/cowitness/x/accept", "/cowitness/x/decline", "/cowitness/expire", "/vouch", "/events/x/requeue", "/events/x/reobserve"];
+    for (const p of privatePaths) {
+      for (const method of ["GET", "POST", "PATCH", "PUT", "DELETE"]) {
+        const r = await h.send(method, `/geohackers-api${p}`, method === "GET" ? "" : '{"autoSubmit":true}');
+        assert.ok([400, 404, 405].includes(r.status), `${method} ${p} -> ${r.status}`);
+        assert.ok(!r.body.includes('"upstream"'), `${method} ${p} reached the upstream`);
+      }
+    }
+    assert.deepEqual(h.reached, [], `upstream saw: ${h.reached.join(", ")}`);
+    for (const [m, p] of [["GET", "/health"], ["GET", "/faucet/info"], ["GET", "/public"], ["GET", "/proofs/verify_abc"], ["POST", "/claim"],
+      ["GET", "/xl1balance?address=00"], ["POST", "/games/crypto-spades/sessions"], ["POST", "/cowitness/cw_1/prepare"]]) {
+      const r = await h.send(m, `/geohackers-api${p}`, m === "POST" ? "{}" : "");
+      assert.equal(JSON.parse(r.body).upstream, true, `${m} ${p} should reach the API`);
+    }
+  } finally {
+    h.close();
+  }
 });
