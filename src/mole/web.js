@@ -9,6 +9,7 @@ import { fileURLToPath } from "url";
 import { createRequire } from "module";
 import crypto from "crypto";
 import { createProxyMiddleware } from "http-proxy-middleware";
+import { geoHackersApiGuard } from "./geohackersApiGuard.js";
 
 import { getConfig } from "./config.js";
 import { checkIpBan, recordIpOffence } from "../shared/ipDenylist.js";
@@ -2366,6 +2367,8 @@ export async function startWeb() {
   // header must be rewritten to the upstream, or a name-routed backend (a
   // Tailscale funnel, say) is handed WinLEW's ngrok hostname and refuses it.
   const isLoopback = (u) => /^https?:\/\/(?:127\.0\.0\.1|localhost)(?::|\/|$)/i.test(u);
+  // Only an allowlist of the API reaches the internet; see geohackersApiGuard.js.
+  app.use(geoHackersApiGuard());
   app.use(
     '/geohackers-api',
     createProxyMiddleware({
