@@ -54,7 +54,7 @@ assert.equal(elements.get('stat-win-v').textContent, 'Stale')
 assert.equal(events.at(-1).detail.state, 'stale')
 
 // GeoHackers / faucet: an old feed reads as stale, a missing one as no telemetry.
-O.renderGeoHackers({ ok: true, data: { schema: 1, generatedAt: new Date(Date.now() - 20 * 3600e3).toISOString(), proofs: { total: 3 }, byKind: { faucet: 2 } } })
+O.renderGeoHackers({ ok: true, data: { schema: 'oxyon.geohackers.summary.v1', generatedAt: Date.now() - 20 * 3600e3, processed: { day: '2026-11-05', confirmed: '<5', failed: '0' }, processedByKind: { week: '2026-W44', faucet: '5-9' } } })
 assert.equal(elements.get('stat-faucet-v').textContent, 'No recent telemetry')
 O.renderGeoHackers({ ok: false })
 assert.equal(elements.get('stat-faucet-v').textContent, 'No telemetry')

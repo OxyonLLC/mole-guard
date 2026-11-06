@@ -12,7 +12,8 @@
     { key: 'windows', prefix: 'win', label: 'Windows', url: RAW + 'windows.json' },
     { key: 'rbpi3', prefix: 'pi', label: 'Raspberry Pi 3 B+', url: RAW + 'rbpi3.json' },
   ]
-  const EXTRA = { geohackers: RAW + 'geohackers.json', race: RAW + 'race.json' }
+  // GeoHackers: the public summary (bands for completed windows; replaced the detailed geohackers.json 2026-11-06).
+  const EXTRA = { geohackers: RAW + 'geohackers-summary.json', race: RAW + 'race.json' }
   const REFRESH_MS = 30 * 1000
   const REQUEST_TIMEOUT_MS = 8 * 1000
   const $ = (id) => document.getElementById(id)
@@ -136,16 +137,16 @@
   function renderGeoHackers(result) {
     const state = result.ok ? T.sourceState(result.data) : { state: 'unknown', age: null }
     const d = result.ok ? result.data : null
-    const faucetSent = d?.byKind?.faucet
+    const faucetBand = d?.processedByKind?.faucet
     const label = { online: 'Reporting', stale: 'Stale feed', offline: 'No recent telemetry', unknown: 'No telemetry' }[state.state]
-    setTile('faucet', state.state, label, d ? `${state.age == null ? '' : `feed ${T.ageText(state.age)}`}${faucetSent != null ? ` · ${num(faucetSent)} faucet sends` : ''}` : 'feed unreachable')
+    setTile('faucet', state.state, label, d ? `${state.age == null ? '' : `feed ${T.ageText(state.age)}`}${faucetBand != null ? ` · ${faucetBand} faucet payouts last week` : ''}` : 'feed unreachable')
     for (const id of ['gh-status', 'faucet-status']) {
       const el = $(id)
       if (!el) continue
       el.textContent = label
       el.className = `pill ${state.state === 'online' ? 'live' : state.state === 'unknown' ? 'planned' : 'amber'}`
     }
-    setText($('gh-proofs'), d?.proofs?.total != null ? `${num(d.proofs.total)} proofs recorded` : '')
+    setText($('gh-proofs'), d?.processed?.confirmed != null ? `${d.processed.confirmed} proofs confirmed on ${d.processed.day}` : '')
   }
 
   // Block race summary from race.json (built off-box by the read-only race observer).
