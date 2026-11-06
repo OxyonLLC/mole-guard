@@ -202,7 +202,7 @@ function render (d) {
         : 'No report for over 30 minutes, so this says nothing about the bot now. Its last report is shown greyed.') + '</p>' +
     '<div class="pillrow"' + dim + '>' + svc + '</div>' +
     '<div class="figures"' + dim + '>' +
-      '<div><strong>' + esc(d.processed.confirmed) + '</strong><span>proofs confirmed on ' + esc(d.processed.day) + ' (UTC)</span>' +
+      '<div><strong>' + esc(d.processed.confirmed) + '</strong><span>proofs confirmed on <span style="white-space:nowrap">' + esc(d.processed.day) + '</span> (UTC)</span>' +
         (d.processed.failed !== '0' ? '<p>' + esc(d.processed.failed) + ' failed</p>' : '') + '</div>' +
       '<div><strong>' + (d.queue.pending === 'some' ? 'some' : 'none') + '</strong><span>waiting to settle</span>' +
         (d.queue.needsOperator ? '<p>one needs an operator to check it</p>' : '') + '</div>' +
