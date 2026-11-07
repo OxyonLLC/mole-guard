@@ -195,7 +195,7 @@ const catalogGames = [
     featuredOrder: 2,
     thumb: './assets/mole-spades-card-v1.png',
     badge: 'NEW',
-    pill: 'Proof-of-Trick',
+    pill: 'Trick-taking',
     shareText: 'Mole Spades brings team trick-taking, the WinLEW Wild, distinct mole rivals, and WinLEW match rewards to the Mole Hub.',
     primary: true,
   },
@@ -1459,7 +1459,7 @@ const gameLaunchCopy = {
       'Exact contracts earn 3× risk; missing by one is safe; larger misses lose risk',
       'Three consecutive tricks and dominant rounds earn Tunnel Drop bonuses',
       'Reach 25 with a unique team lead to finish the match and reveal a WinLEW box',
-      'XL1 is represented only as a planned future payout rail'
+      'To earn XL1 for Mole Spades, play it from the XL1 Arcade (Play for XL1)'
     ]
   }
 };
