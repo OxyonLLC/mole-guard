@@ -1009,11 +1009,10 @@
       // actual app/build. `tag: 'Soon'` reuses the same visual badge the
       // old non-clickable `soon: true` items had, now on a real link.
       // `external: true` opens in a new tab since it's a different site.
-      // CryptoSpades is NOT a confirmed WinLEW product — whether it becomes
-      // one is an open governance vote (see /governance/) — so it gets no
-      // tag, just its plain name, `indent: true` under GeoHackers (the
-      // project it's built for) rather than its own top-level item, and
-      // links straight to its own live site rather than a WinLEW page.
+      // CryptoSpades used to sit indented under GeoHackers, linking to its
+      // Netlify build. Netlify is retired infrastructure (owner, 2026-11-07),
+      // so the menu no longer sends anyone there; /ecosystem/geohackers/
+      // explains what CryptoSpades is and that it is not hosted right now.
       items: [
         // Oxyon's own site first, so the group heading has somewhere to go.
         { label: 'Oxyon', path: 'https://oxyon.io/', external: true },
@@ -1028,10 +1027,7 @@
         { label: 'In the XYO Ecosystem', path: '/xyo/' },
         { label: 'GeoAgora', path: '/ecosystem/geoagora/', tag: 'Soon' },
         { label: 'GeoJustice', path: '/ecosystem/geojustice/', tag: 'Soon' },
-        // GeoHackers and CryptoSpades must stay adjacent, in this order —
-        // CryptoSpades is indented beneath it as the project it's built for.
         { label: 'GeoHackers', path: '/ecosystem/geohackers/', tag: 'Soon' },
-        { label: 'CryptoSpades', path: 'https://cryptospades.netlify.app/', external: true, indent: true },
         { label: 'GeoPresence', path: '/ecosystem/geopresence/', tag: 'Soon' },
         { label: 'GeoProof', path: '/ecosystem/geoproof/', tag: 'Soon' },
         { label: 'uBlock', path: '/ecosystem/ublock/', tag: 'Soon' },

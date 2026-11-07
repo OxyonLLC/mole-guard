@@ -5,8 +5,14 @@
   if (!frame) return
 
   const translate = value => String(value || '')
-    // Mole Spades predates the arcade's XL1 rewards.
+    // Mole Spades predates the arcade's XL1 rewards. Mole Hub's text points players here for
+    // XL1; inside the arcade that becomes what actually happens. The first pattern is the
+    // pre-2026-11-07 wording, kept for anyone with the old Mole Hub page cached.
     .replace(/XL1 support is planned for a future payout adapter and is not active\./g, 'In the XL1 Arcade, a finished match earns XL1 for the time played.')
+    .replace(/To earn XL1 for Mole Spades instead, play it from the XL1 Arcade \(Play for XL1 on its Mole Hub card\)\./g, 'In the XL1 Arcade, a finished match earns XL1 for the time played.')
+    .replace(/To earn XL1 for Mole Spades, play it from the XL1 Arcade \(Play for XL1\)/g, 'In the XL1 Arcade, a finished match earns XL1 for the time played')
+    .replace(/^IN XL1 ARCADE$/, 'LIVE HERE')
+    .replace(/^Earn XL1 for this game from the XL1 Arcade$/, 'Finished matches earn XL1 for time played')
     .replace(/Back to Hub/g, 'Back to Arcade')
     .replace(/Stored WinLEW/gi, 'Stored game points')
     .replace(/WinLEW wallet/gi, 'game-point total')
