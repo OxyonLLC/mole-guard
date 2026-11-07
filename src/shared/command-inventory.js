@@ -353,7 +353,6 @@ export function buildWebsiteLinks({ baseUrl = (process.env.WEBSITE_BASE_URL || '
     `• GeoAgora (Soon) — ${u('/ecosystem/geoagora/')}`,
     `• GeoJustice (Soon) — ${u('/ecosystem/geojustice/')}`,
     `• GeoHackers (Soon) — ${u('/ecosystem/geohackers/')}`,
-    '• CryptoSpades — <https://cryptospades.netlify.app/>',
     `• GeoPresence (Soon) — ${u('/ecosystem/geopresence/')}`,
     `• GeoProof (Soon) — ${u('/ecosystem/geoproof/')}`,
     `• uBlock (Soon) — ${u('/ecosystem/ublock/')}`,

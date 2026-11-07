@@ -2345,6 +2345,9 @@ export async function startWeb() {
     if (!isPublicRequestPath(req.path)) return res.status(404).end();
     return next();
   });
+  // Keep API liveness ahead of the static health/ directory. Match only the
+  // slashless URL so /health/ continues to serve the public status page.
+  app.get(/^\/health$/, (_req, res) => res.json({ ok: true }));
   app.use(
     express.static(PUBLIC_DIR, {
       // link.js changes a lot during dev
@@ -2499,8 +2502,6 @@ export async function startWeb() {
     }
   );
 
-
-  app.get("/health", (_req, res) => res.json({ ok: true }));
 
   app.get("/api/discord/activity/config", simpleRateLimit({ windowMs: 10_000, max: 60 }), (_req, res) => {
     if (!cfg.DISCORD_ACTIVITY_ENABLED) {
