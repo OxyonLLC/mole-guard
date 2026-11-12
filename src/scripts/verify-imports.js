@@ -65,6 +65,11 @@ function bareImports(src) {
       // Bare specifiers only. Relative and absolute paths are the module
       // graph's own business, and a broken one fails the test suite loudly.
       if (spec.startsWith(".") || spec.startsWith("/")) continue;
+      // `import('${url}')` inside a template literal is code a test builds and
+      // runs in a child process (test/faucet/service.test.mjs,
+      // test/support/isolation-policy.cjs), not an import of this file; the
+      // interpolated value is a file:// URL, never a package name.
+      if (spec.includes("${")) continue;
       specs.add(spec);
     }
   }
