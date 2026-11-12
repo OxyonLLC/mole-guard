@@ -104,7 +104,7 @@ plus the bot scaffold.
 **6 tools** — `scan-secrets`, `audit-gate`, `verify-imports`, `vanity`,
 `cunt:multisig-verify`, `cunt:sign-page`.
 
-**195 tests** across the CUNT and CI areas; 1159 in the full suite.
+**196 tests** across the CUNT and CI areas; 1159 in the full suite.
 <!-- 192 -> 195 on 2026-08-11. Not sprint work: a mutation sweep during the
      site QA audit found three guards in test/cunt/ that still passed when the
      file they protect was emptied — an assertion of the form "must NOT contain

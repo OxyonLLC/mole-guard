@@ -135,3 +135,6 @@ src/public/xl1/verify/api-proxy-upstream.php
 # published either: they are debuggable and debug-signed).
 *.apk
 *.aab
+test-results.jsonl
+test-output.txt
+base-known-failures.json
