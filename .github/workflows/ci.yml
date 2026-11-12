@@ -12,8 +12,9 @@
 #    on public code and must never need a credential — a CI job that holds a
 #    secret is a place a secret can leak from.
 #
-#  * NO THIRD-PARTY ACTIONS. Only actions/checkout and actions/setup-node, both
-#    first-party. The secret scanner is our own script rather than a marketplace
+#  * NO THIRD-PARTY ACTIONS. Only actions/checkout, actions/setup-node and
+#    actions/upload-artifact (test results), all first-party. The secret
+#    scanner is our own script rather than a marketplace
 #    action, because an unaudited action running in the job that guards secrets
 #    is the wrong trade (§57).
 #
@@ -27,6 +28,8 @@ on:
   push:
     branches: [main]
   pull_request:
+    # labeled/unlabeled so adding `baseline-expansion-approved` re-runs the gate.
+    types: [opened, synchronize, reopened, labeled, unlabeled]
   workflow_dispatch:
 
 permissions:
@@ -66,8 +69,50 @@ jobs:
       # set, so a missing browser fails loudly instead of quietly.
       - name: Install Chromium for the e2e suite
         run: npx playwright install --with-deps chromium
-      - name: Full test suite
-        run: npm test
+      # The same non-secret placeholder environment the isolated runner gives
+      # every test (tools/test-audit/run.cjs childEnvironment). Without it,
+      # src/mole/config.js refuses to load ("Invalid configuration. Check your
+      # .env") and ~170 tests fail for that reason alone. Nothing here is a
+      # credential: Mongo is off, RPCs point at a closed port, payouts are dry-run.
+      - name: Full test suite (complete results kept)
+        env:
+          NODE_ENV: test
+          MONGO_ENABLED: 'false'
+          MONGO_URI: ''
+          DISCORD_TOKEN: isolated-placeholder
+          DISCORD_CLIENT_ID: isolated-placeholder
+          DISCORD_CLIENT_SECRET: isolated-placeholder
+          DISCORD_REDIRECT_URI: http://127.0.0.1/callback
+          WINLEW_MINT: So11111111111111111111111111111111111111112
+          SOLANA_RPC: http://127.0.0.1:1
+          RPC_URL: http://127.0.0.1:1
+          FAUCET_PAYOUTS_DRY_RUN: 'true'
+        # The suite's own exit code is recorded, not used as the verdict: the
+        # baseline gate below decides, and fails on any failure not in
+        # test/known-failures.json (and on a run that recorded nothing).
+        run: |
+          set +e
+          npm run test:ci 2>&1 | tee test-output.txt
+          echo "node --test exit code: ${PIPESTATUS[0]}"
+      - name: Base branch baseline (for the expansion check)
+        if: github.event_name == 'pull_request'
+        run: |
+          git fetch --no-tags --depth=1 origin "${{ github.base_ref }}"
+          git show "FETCH_HEAD:test/known-failures.json" > base-known-failures.json 2>/dev/null || : > base-known-failures.json
+      - name: Known-failures gate (fails on NEW failures)
+        env:
+          BASELINE_EXPANSION_APPROVED: ${{ contains(github.event.pull_request.labels.*.name, 'baseline-expansion-approved') && '1' || '0' }}
+        run: node tools/ci/test-baseline.mjs check test-results.jsonl --base-baseline base-known-failures.json
+      - name: Keep the full test results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: test-results
+          path: |
+            test-output.txt
+            test-results.jsonl
+          retention-days: 30
+          if-no-files-found: warn
       - name: Validate module registry
         run: npm run modules:validate
       # The bots, payout workers and web server are started by pm2 and are not

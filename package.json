@@ -48,6 +48,7 @@
     "xl1:sender-check": "node src/scripts/xl1-sender-check.js",
     "test:xl1-arcade": "node --test src/xl1-arcade/*.test.js",
     "test": "node --test src/xl1-arcade/*.test.js test/**/*.test.cjs test/**/*.test.mjs src/faucet/test/**/*.test.mjs",
+    "test:ci": "node --test --test-reporter=spec --test-reporter-destination=stdout --test-reporter=./tools/ci/results-reporter.mjs --test-reporter-destination=test-results.jsonl src/xl1-arcade/*.test.js test/**/*.test.cjs test/**/*.test.mjs src/faucet/test/**/*.test.mjs",
     "test:isolated": "node test/support/run-isolated.cjs",
     "mobile:publish": "node src/scripts/publish-mobile-beta.mjs",
     "site:check": "node src/scripts/site-check.mjs",

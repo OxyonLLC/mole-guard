@@ -1,0 +1,4 @@
+{
+  "_doc": "Known failing tests on main. CI fails on any failure NOT listed here (tools/ci/test-baseline.mjs). Entries may only be REMOVED freely; adding one needs the baseline-expansion-approved label on the PR. Fix tests rather than adding them.",
+  "entries": []
+}
