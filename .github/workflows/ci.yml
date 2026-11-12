@@ -116,6 +116,31 @@ jobs:
       - name: Verify every import resolves
         run: npm run verify:imports
 
+  isolated:
+    # The supervised suites (tools/test-audit/run.cjs). Each stage runs its
+    # tests one file at a time in a disposable root with the isolation guard,
+    # Mongo disabled and the supervisor's own placeholder environment; it fails
+    # unless every test passes AND the protected-path integrity snapshot is
+    # unchanged. No secrets: the supervisor passes only OS plumbing through.
+    name: Isolated tests (${{ matrix.stage }})
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        stage: [A, B, C, E, I, P5, R, DEP, U5, L, F, GICE, GPAC, GBLAST, J]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+      - run: npm ci
+      - name: Install browsers for the supervised browser stages
+        if: contains(fromJSON('["U5","L","F","GICE","GPAC","GBLAST","J"]'), matrix.stage)
+        run: npx playwright install --with-deps chromium firefox webkit
+      - name: Run stage ${{ matrix.stage }}
+        run: node tools/test-audit/run.cjs ${{ matrix.stage }}
+
   audit:
     name: Dependency audit
     runs-on: ubuntu-latest
