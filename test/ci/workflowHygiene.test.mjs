@@ -59,11 +59,20 @@ test("only first-party actions are used", () => {
 test("the three §56 checks are all wired", () => {
   for (const [what, pattern] of [
     ["secret scan", /scan-secrets\.js/],
-    ["test suite", /npm test/],
+    ["test suite", /npm (test|run test:ci)\b/],
     ["dependency audit", /npm audit/],
   ]) {
     assert.match(code, pattern, `the ${what} is not run by CI`);
   }
+});
+
+test("npm run test:ci runs exactly the files npm test runs", () => {
+  // CI runs test:ci (npm test plus a results reporter for the known-failures
+  // gate). If the two file lists drifted, CI could quietly stop running tests.
+  const scripts = JSON.parse(readFileSync(resolve(repoRoot, "package.json"), "utf8")).scripts;
+  const files = (s) => s.split(/\s+/).filter((w) => !w.startsWith("-") && w !== "node");
+  assert.deepEqual(files(scripts["test:ci"]), files(scripts.test));
+  assert.match(code, /test-baseline\.mjs check/, "the known-failures gate must run after the suite");
 });
 
 test("the secret scanner runs without installing dependencies", () => {
