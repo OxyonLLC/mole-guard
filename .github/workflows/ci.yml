@@ -138,6 +138,9 @@ jobs:
       - name: Install browsers for the supervised browser stages
         if: contains(fromJSON('["U5","L","F","GICE","GPAC","GBLAST","J"]'), matrix.stage)
         run: npx playwright install --with-deps chromium firefox webkit
+      - name: Browser launch diagnostic
+        if: contains(fromJSON('["U5","L","F","GICE","GPAC","GBLAST","J"]'), matrix.stage)
+        run: node tools/ci/browser-launch-diag.cjs
       - name: Run stage ${{ matrix.stage }}
         run: node tools/test-audit/run.cjs ${{ matrix.stage }}
       # The supervisor keeps each test's TAP in .test-tmp; show the tail on
