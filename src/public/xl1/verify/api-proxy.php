@@ -136,6 +136,19 @@ $isOAuthCallbackPath = (bool) preg_match('#^/(?:discord|x)-oauth-callback(?:/|$)
 // content-type allowlist below still applies, so this cannot become a
 // file-download or script-hosting surface on winlew.co.
 $isVerifyPagePath = (bool) preg_match('#^/verify/#', $pathInfo);
+// The verify page's FALLBACK SCRIPT (R2, 2026-11-12). When the oxyon.io copy of
+// the ~3 MB client cannot load, the page appends
+//   <script type="module" integrity="sha384-…" src="<this file>/verify/client-<hex16>">
+// and the bot answers that path with the bundle as text/javascript. The branch
+// below used to relabel it text/html, and with nosniff the browser refuses an
+// HTML-typed module, so the fallback downloaded 3 MB and never ran: members saw
+// "Loading verification…" forever.
+//
+// Still not a script-hosting surface. The name is content-addressed: <hex16> is
+// the first 16 hex digits of the SHA-256 of the exact bytes (verifyClientAsset()
+// in the bot), and this file checks that before calling the body JavaScript. Any
+// other body on this path is refused, and the page's SRI pins the bytes as well.
+$verifyClientHash = preg_match('#^/verify/client-([0-9a-f]{16})$#', $pathInfo, $vcm) ? $vcm[1] : '';
 $wantsPlainText = $isPublicSupplyPath
     && isset($_GET['format'])
     && strtolower((string) $_GET['format']) === 'plain';
@@ -467,6 +480,29 @@ if ($isPublicSupplyPath) {
     // ?format=plain returns a bare number for CoinGecko/CMC-style consumers.
     // Announcing that as application/json would be a lie about the body.
     header('Content-Type: ' . ($wantsPlainText ? 'text/plain; charset=utf-8' : 'application/json'));
+} elseif ($verifyClientHash !== '') {
+    // Only a 200 whose bytes hash to the name is ever JavaScript. Anything else
+    // (the bot's 404 for a stale hash, an error) is passed on as an empty,
+    // uncacheable response, so a miss can never be cached the way oxyon.io's
+    // immutable 404 was.
+    $upstreamType = preg_match('/^Content-Type:\s*([^\r\n]+)/mi', $rawHeaders, $ct) ? trim($ct[1]) : '';
+    $isScript = preg_match('#^(?:text|application)/javascript\b#i', $upstreamType);
+    if ($statusCode === 200 && $isScript
+        && strncmp(hash('sha256', $responseBody), $verifyClientHash, 16) === 0) {
+        header('Content-Type: text/javascript; charset=utf-8');
+        // Content-addressed, so a day of caching is safe; kept short rather than
+        // immutable so a mistake here can never outlive a day.
+        header('Cache-Control: public, max-age=86400');
+        echo $responseBody;
+        exit;
+    }
+    if ($statusCode === 200) {
+        error_log('[verify-proxy] client fallback refused: type=' . $upstreamType . ' hash mismatch or not a script');
+        http_response_code(502);
+    }
+    header('Content-Type: text/plain; charset=utf-8');
+    header('Cache-Control: no-store');
+    exit;
 } elseif ($isOAuthCallbackPath || $isVerifyPagePath) {
     $upstreamType = '';
     if (preg_match('/^Content-Type:\s*([^\r\n]+)/mi', $rawHeaders, $ct)) {
