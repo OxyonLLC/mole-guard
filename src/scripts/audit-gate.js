@@ -47,13 +47,7 @@ const ACCEPTED = {
 // the build again on its reviewBy date (UTC), so it cannot quietly become
 // permanent. Never usable for a critical advisory.
 const ACCEPTED_UNTIL = {
-  zod: {
-    reviewBy: "2026-12-31",
-    reason:
-      "GHSA-mrhx-c7xc-m3w5 (memory exhaustion validating oversized constrained collections) is fixed only in zod 4 (major). " +
-      "zod is used solely to parse process environment at startup (src/mole/config.js, src/shared/config.js, src/watchdog/index.js: " +
-      "z.object of z.string()), never on request or Discord input, and no z.array/z.set/z.record is used. Migrate to zod 4 in its own PR.",
-  },
+  // (empty) zod was accepted until 2026-12-31 and removed when zod 4 landed.
 };
 
 const todayUtc = new Date().toISOString().slice(0, 10);
