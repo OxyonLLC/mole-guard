@@ -15,4 +15,14 @@ const { chromium, firefox, webkit } = require('playwright');
       catch (e) { console.log(`FAIL  ${label}: ${name}: ${String(e.message).split('\n').slice(0, 3).join(' / ').slice(0, 300)}`); }
     }
   }
+  // Exactly like the supervisor: TEMP inside the repo's .test-tmp, all four kept open together.
+  const rdir = path.join(process.cwd(), '.test-tmp', 'diag-' + Date.now(), 'browser-runtime');
+  fs.mkdirSync(rdir, { recursive: true });
+  const env2 = { ...base, TEMP: rdir, TMP: rdir, TMPDIR: rdir };
+  const open = [];
+  for (const [name, type, options] of configs) {
+    try { const s = await type.launchServer({ ...options, headless: true, env: env2, host: '127.0.0.1', timeout: 20000 }); open.push(s); console.log('ok    supervisor-exact (kept open): ' + name); }
+    catch (e) { console.log('FAIL  supervisor-exact (kept open): ' + name + ': ' + String(e.message).split(/\r?\n/).slice(0, 4).join(' / ').slice(0, 400)); }
+  }
+  for (const s of open) await s.close();
 })();
