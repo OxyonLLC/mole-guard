@@ -69,6 +69,32 @@ test("the module source holds no key material", () => {
   assert.doesNotMatch(src, /PRIVATE KEY/, "PEM block");
 });
 
+test("the secret scanner waives only the loader's NAME, never its content or other paths", () => {
+  // A throwaway repo with dummy files; the real scanner runs against it.
+  const dir = mkdtempSync(join(tmpdir(), "scan-test-"));
+  try {
+    const git = (...a) => execFileSync("git", a, { cwd: dir, stdio: "pipe" });
+    git("init", "-q");
+    const put = (p, body) => { const f = join(dir, p); execFileSync(process.execPath, ["-e", `require('fs').mkdirSync(require('path').dirname(${JSON.stringify(f)}),{recursive:true})`]); writeFileSync(f, body); };
+    put("src/faucet/keypair.js", readFileSync(modulePath, "utf8"));
+    put("src/faucet/bot-keypair.json", "[]\n");
+    put("src/other/keypair.js", "export {}\n");
+    git("add", "-A", "-f");
+    const run = () => { try { execFileSync(process.execPath, [resolve(repoRoot, "src/scripts/scan-secrets.js")], { cwd: dir, stdio: "pipe" }); return ""; } catch (e) { return String(e.stdout); } };
+    let out = run();
+    assert.match(out, /src\/faucet\/bot-keypair\.json/, "a key FILE is still flagged");
+    assert.match(out, /src\/other\/keypair\.js/, "the same name elsewhere is still flagged");
+    assert.doesNotMatch(out, /\n\s+src\/faucet\/keypair\.js\n/, "the clean loader source is not flagged");
+    // Content rules still apply to the exempted path: a dummy key array in it is caught.
+    const dummy = Array.from(Keypair.generate().secretKey).join(",");
+    put("src/faucet/keypair.js", `export const k = [${dummy}];\n`);
+    git("rm", "-q", "--cached", "src/faucet/bot-keypair.json", "src/other/keypair.js");
+    git("add", "-A", "-f", "src/faucet/keypair.js");
+    out = run();
+    assert.match(out, /src\/faucet\/keypair\.js/, "key material inside the exempted file is still a finding");
+  } finally { rmSync(dir, { recursive: true, force: true }); }
+});
+
 test("the narrowed ignore rule still hides every key file", () => {
   const ignored = (p) => { try { execFileSync("git", ["check-ignore", "-q", p], { cwd: repoRoot }); return true; } catch { return false; } };
   for (const p of ["src/faucet/bot-keypair.json", "src/faucet/keypair.json", "keypair.json", "src/faucet/treasury-keypair.json",
