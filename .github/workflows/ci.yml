@@ -140,6 +140,15 @@ jobs:
         run: npx playwright install --with-deps chromium firefox webkit
       - name: Run stage ${{ matrix.stage }}
         run: node tools/test-audit/run.cjs ${{ matrix.stage }}
+      # The supervisor keeps each test's TAP in .test-tmp; show the tail on
+      # failure so the cause is visible (CI holds only synthetic placeholders).
+      - name: Show failing test output
+        if: failure()
+        run: |
+          for f in .test-tmp/audit-*/test-*.tap; do
+            [ -f "$f" ] || continue
+            if grep -q -E '^not ok|^# fail [1-9]' "$f" || ! grep -q '^# pass' "$f"; then echo "::group::$f"; tail -n 80 "$f"; echo '::endgroup::'; fi
+          done
 
   audit:
     name: Dependency audit
