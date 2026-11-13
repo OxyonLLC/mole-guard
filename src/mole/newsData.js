@@ -807,7 +807,7 @@ Only sign this message if you are linking your wallet to The WinLEW Discord.</pr
       "A weekly payout for holding and taking part — with hard limits a governance vote cannot raise.",
     date: "2026-08-16",
     body: `
-<p class="notice"><strong>Update, November 2026:</strong> this article describes the rules at launch. From epoch E1 (scheduled to start on 17 November 2026), each reward is 0.10% to 0.15% of a verified holder's balance, depending on how many days they took part in the week before, with caps on the counted balance and on each person's weekly reward. The Proof of Value bonus described below no longer applies. <a href="/hodl/">Current rules: HODL Rewards</a>.</p>
+<p class="updateNote"><strong>Update, November 2026:</strong> this article describes the rules at launch. From epoch E1 (scheduled to start on 17 November 2026), each reward is 0.10% to 0.15% of a verified holder's balance, depending on how many days they took part in the week before, with caps on the counted balance and on each person's weekly reward. The Proof of Value bonus described below no longer applies. <a href="/hodl/">Current rules: HODL Rewards</a>.</p>
 
 <p><a href="/hodl/">HODL Rewards</a> is live. It pays weekly, on Tuesdays, to people who hold $WinLEW and stay verified.</p>
 
