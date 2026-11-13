@@ -27,7 +27,7 @@ const { LIMITS, buildWeeklySnapshot, validateEpoch, isPayoutDay, weekIndexFor } 
   await import("../mole/hodlEpochs.js");
 const WEEK_MS = 7 * 24 * 60 * 60 * 1000;
 const { gatherIdentities, summariseExclusions } = await import("../mole/hodlEligibility.js");
-const { getSplBalance } = await import("../mole/solana.js");
+const { getSplBalance, getSplBalanceUnits } = await import("../mole/solana.js");
 const { isDirectlyBanned } = await import("../faucet/walletBans.js");
 const { isUserBanned } = await import("../faucet/userBans.js");
 const { getProofOfValueScore } = await import("../mole/proofOfValue.js");
@@ -81,13 +81,10 @@ async function main() {
 
   const result = await gatherIdentities({
     epoch,
-    getBalance: async (wallet) => {
-      const res = await getSplBalance(wallet, mint);
-      const ui = Number(res?.uiAmount ?? res);
-      // null, not 0. An unreadable balance must not look like an empty wallet —
-      // hodlEpochs.qualifies() reports those differently on purpose.
-      return Number.isFinite(ui) ? ui : null;
-    },
+    // Exact base units (same reader as hodl-pay), so the preview computes
+    // exactly what would be paid. A failed read throws -> recorded as degraded,
+    // never treated as an empty wallet.
+    getBalance: async (wallet) => getSplBalanceUnits(wallet, mint),
     isWalletBanned: async (wallet) => isDirectlyBanned(wallet),
     isAccountBanned: async (userId) => isUserBanned(userId),
     getPovScore: async (userId) => (await getProofOfValueScore(userId))?.score ?? 0,
