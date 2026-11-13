@@ -40,7 +40,11 @@ export function excludedFiles(stages = isolatedStages()) {
 
 export function expand(patterns = PATTERNS) {
   if (process.platform !== 'win32') {
-    const out = execFileSync('sh', ['-c', 'for f in "$@"; do [ -e "$f" ] && printf "%s\\n" "$f"; done', 'sh', ...patterns], { cwd: repoRoot, encoding: 'utf8' });
+    // The patterns must be UNQUOTED words for sh to glob them (passing them as
+    // "$@" arguments left them literal and matched nothing). They are the
+    // constants above, never input, so there is nothing to inject.
+    if (!patterns.every((p) => /^[A-Za-z0-9_./*-]+$/.test(p))) throw new Error('unexpected characters in a test pattern');
+    const out = execFileSync('sh', ['-c', `for f in ${patterns.join(' ')}; do [ -e "$f" ] && printf '%s\\n' "$f"; done; true`], { cwd: repoRoot, encoding: 'utf8' });
     // sh leaves an unmatched pattern as-is; the [ -e ] test above drops it.
     return [...new Set(out.split('\n').filter(Boolean))];
   }

@@ -87,6 +87,11 @@
       "reason": "Isolated-runner test (tools/test-audit/policy.cjs stage E): needs WINLEW_TEST_ROOT, the isolation guard and/or supervised browsers, which plain npm test does not provide. Run with npm run test:isolated. Also reads src/public/jdid93hf8dh/winlew-beta-0.2.1.apk, which is not in git."
     },
     {
+      "id": "test/ui/pacMoleWinning.test.mjs :: PacMole real maze clear, calculated score, member settlement and next level",
+      "since": "2026-11-12",
+      "reason": "Isolated-runner test (tools/test-audit/policy.cjs stage GPAC): needs WINLEW_TEST_ROOT, the isolation guard and/or supervised browsers, which plain npm test does not provide. Run with npm run test:isolated. Under the supervisor (CI Isolated job, stage GPAC) it is FLAKY: passed 1 of 2 runs on 2026-11-12 ('all actual maze worms and power globes collected' false), so GPAC is not in tools/ci/isolated-stages.json yet."
+    },
+    {
       "id": "test/ui/practiceLifecycle.test.mjs :: completed practice rounds bank only synthetic server-authoritative rewards",
       "since": "2026-11-12",
       "reason": "Isolated-runner test (tools/test-audit/policy.cjs stage L): needs WINLEW_TEST_ROOT, the isolation guard and/or supervised browsers, which plain npm test does not provide. Run with npm run test:isolated."
