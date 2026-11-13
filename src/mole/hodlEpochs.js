@@ -29,6 +29,8 @@
 // MAX_COMBINED_RATE_PER_WEEK, whatever a vote says. Epochs without `balanceRates`
 // keep the equal-share rule above.
 
+import { balanceRateAllocation, rateToNanos } from "./hodlMath.js";
+
 export const RULES_VERSION = "hodl-epochs/1.0.0";
 
 /**
@@ -139,6 +141,10 @@ export function validateEpoch(epoch = {}) {
         if (!Number.isFinite(v) || v <= 0) errors.push(`balanceRates[${i}] must be a number > 0`);
         else if (v > LIMITS.MAX_COMBINED_RATE_PER_WEEK) {
           errors.push(`balanceRates[${i}] ${v} exceeds MAX_COMBINED_RATE_PER_WEEK ${LIMITS.MAX_COMBINED_RATE_PER_WEEK}`);
+        } else {
+          // Rewards are computed exactly in nano-units (hodlMath.js); a rate that
+          // needs more precision than that cannot be applied as written.
+          try { rateToNanos(v); } catch { errors.push(`balanceRates[${i}] ${v} has more than 9 decimal places`); }
         }
         if (i > 0 && v < Number(rates[i - 1])) errors.push(`balanceRates must not decrease (day ${i})`);
       });
@@ -315,27 +321,27 @@ export function computeWeeklyAllocation(participants = [], epoch = {}) {
   // so the result is deterministic and never exceeds the pool. The old PoV
   // multiplier tiers are NOT applied on top.
   if (Array.isArray(epoch.balanceRates) && epoch.balanceRates.length === 8) {
+    // Exact arithmetic (hodlMath.js): no floating-point product is ever rounded
+    // down, so a reward meant to be a whole number is paid in full.
     const rates = epoch.balanceRates.map((r) => Math.min(Math.max(0, Number(r) || 0), LIMITS.MAX_COMBINED_RATE_PER_WEEK));
-    const wanted = participants.map((p) => {
-      const balance = Number(p.balance);
-      const counted = Number.isFinite(balance) && balance > 0 ? Math.min(balance, LIMITS.MAX_QUALIFYING_BALANCE) : 0;
-      const days = Math.min(7, Math.max(0, Math.floor(Number(p.activeDays) || 0)));
-      const rate = rates[days];
-      const raw = counted * rate;
-      return { p, days, rate, uncapped: raw, capped: Math.min(raw, LIMITS.MAX_PER_PARTICIPANT_WEEK) };
+    const { rows, poolScale: scale } = balanceRateAllocation(participants, {
+      rates: epoch.balanceRates,
+      weeklyPool,
+      maxPerPerson: LIMITS.MAX_PER_PARTICIPANT_WEEK,
+      maxQualifyingBalance: LIMITS.MAX_QUALIFYING_BALANCE,
+      maxRate: LIMITS.MAX_COMBINED_RATE_PER_WEEK,
     });
-    const sum = wanted.reduce((s, w) => s + w.capped, 0);
-    const scale = sum > weeklyPool ? weeklyPool / sum : 1;
-    const allocations = wanted.map(({ p, days, rate, uncapped, capped }) => ({
+    const allocations = participants.map((p, i) => ({
       discordUserId: p.discordUserId,
       payoutWallet: p.payoutWallet,
       povScore: Number.isFinite(Number(p.povScore)) ? Number(p.povScore) : null,
       multiplier: 1,
       balance: Number(p.balance),
-      activeDays: days,
-      rate,
-      rateAmount: Math.floor(uncapped),
-      amount: Math.floor(capped * scale),
+      ...(p.balanceUnits != null && p.balanceDecimals != null ? { balanceUnits: String(p.balanceUnits), balanceDecimals: Number(p.balanceDecimals) } : {}),
+      activeDays: rows[i].days,
+      rate: rows[i].rate,
+      rateAmount: rows[i].rateAmount,
+      amount: rows[i].amount,
     }));
     const totalAllocated = allocations.reduce((s, a) => s + a.amount, 0);
     return {

@@ -47,7 +47,7 @@ async function mapLimited(items, limit, fn) {
  *
  * @param {object} deps
  * @param {object} deps.epoch
- * @param {function} deps.getBalance        async (wallet) => number | null
+ * @param {function} deps.getBalance        async (wallet) => number | { units, decimals } | null  (units = exact base units, used for payout maths)
  * @param {function} [deps.isWalletBanned]  async (wallet) => boolean
  * @param {function} [deps.isAccountBanned] async (discordUserId) => boolean
  * @param {function} [deps.getPovScore]     async (discordUserId) => number
@@ -106,6 +106,8 @@ export async function gatherIdentities({
     const walletsToRead = verifiedWallets.length ? verifiedWallets : (payoutWallet ? [payoutWallet] : []);
 
     let balance = null;
+    let balanceUnits = null;
+    let balanceDecimals = null;
     let banned = false;
 
     if (payoutWallet) {
@@ -121,6 +123,12 @@ export async function gatherIdentities({
               // confident zero. Checked before conversion, deliberately.
               const raw = await getBalance(address);
               if (raw === null || raw === undefined) return null;
+              // Exact form { units, decimals } (base units, for payout maths), or a plain number.
+              if (typeof raw === "object" && raw.units !== undefined && raw.units !== null) {
+                const decimals = Number(raw.decimals);
+                if (!/^\d+$/.test(String(raw.units)) || !Number.isInteger(decimals) || decimals < 0) return null;
+                return { units: BigInt(raw.units), decimals, value: Number(raw.units) / 10 ** decimals };
+              }
               const value = Number(raw);
               return Number.isFinite(value) ? value : null;
             } catch (error) {
@@ -133,7 +141,16 @@ export async function gatherIdentities({
         ]);
 
         const readable = balances.filter((value) => value !== null);
-        const total = readable.reduce((sum, value) => sum + value, 0);
+        const exact = readable.length > 0 && readable.every((v) => typeof v === "object")
+          && readable.every((v) => v.decimals === readable[0].decimals);
+        if (exact) {
+          const units = readable.reduce((sum, v) => sum + v.units, 0n);
+          balanceUnits = units.toString();
+          balanceDecimals = readable[0].decimals;
+        }
+        const total = exact
+          ? Number(balanceUnits) / 10 ** balanceDecimals
+          : readable.reduce((sum, v) => sum + (typeof v === "object" ? v.value : v), 0);
         const complete = readable.length === balances.length;
 
         // A partial sum UNDERSTATES the holding, so it may qualify someone it
@@ -143,6 +160,7 @@ export async function gatherIdentities({
         // looks like a person who simply stopped holding.
         const minHold = Number(epoch?.minHold ?? 0);
         balance = complete || total >= minHold ? total : null;
+        if (balance === null) { balanceUnits = null; balanceDecimals = null; }
         banned = Boolean(walletBans.some(Boolean) || aBan);
       } catch (error) {
         // Recorded, never swallowed. An unread balance becomes BALANCE_UNKNOWN
@@ -189,6 +207,8 @@ export async function gatherIdentities({
       verified: Boolean(status.verified),
       verificationExpiresAtSec: Number(status.expires_at || 0),
       balance,
+      balanceUnits,
+      balanceDecimals,
       banned,
       povScore,
       activeDays,
@@ -209,6 +229,7 @@ export async function gatherIdentities({
       payoutWallet: r.identity.payoutWallet,
       povScore: r.identity.povScore,
       balance: r.identity.balance,
+      ...(r.identity.balanceUnits !== null ? { balanceUnits: r.identity.balanceUnits, balanceDecimals: r.identity.balanceDecimals } : {}),
       activeDays: r.identity.activeDays,
       activeDayList: r.identity.activeDayList,
     })),

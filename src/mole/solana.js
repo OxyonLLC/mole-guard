@@ -106,6 +106,35 @@ export async function getSplBalance(ownerAddress, mintAddress) {
   return total;
 }
 
+/**
+ * The same holding as getSplBalance(), as EXACT base units: `{ units, decimals }`
+ * where `units` is a decimal string of the on-chain integer amount (summed as
+ * BigInt across token accounts). getSplBalance() sums floating-point uiAmounts,
+ * which is fine for display and thresholds but not for computing a payout.
+ */
+export async function getSplBalanceUnits(ownerAddress, mintAddress) {
+  const owner = new PublicKey(assertBase58('owner', ownerAddress));
+  const mint = new PublicKey(assertBase58('mint', mintAddress));
+  const resp = await withRpcFailover('getParsedTokenAccountsByOwner', (conn) =>
+    conn.getParsedTokenAccountsByOwner(owner, { mint }));
+  let units = 0n;
+  let decimals = null;
+  for (const item of resp.value) {
+    const amount = item.account.data.parsed.info.tokenAmount;
+    const d = Number(amount.decimals);
+    if (decimals === null) decimals = d;
+    else if (decimals !== d) throw new Error('token accounts disagree on decimals');
+    units += BigInt(amount.amount);
+  }
+  if (decimals === null) {
+    // No token account: zero, in the mint's own decimals.
+    const info = await withRpcFailover('getParsedAccountInfo', (conn) => conn.getParsedAccountInfo(mint));
+    decimals = Number(info?.value?.data?.parsed?.info?.decimals);
+    if (!Number.isInteger(decimals)) throw new Error('mint decimals unreadable');
+  }
+  return { units: units.toString(), decimals };
+}
+
 function formatSignatures(signatures) {
   return signatures.map((s) => ({
     signature: s.signature,

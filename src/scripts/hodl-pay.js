@@ -45,7 +45,7 @@ const {
 const hodl = await import("../mole/hodlStore.js");
 const { flushManagedWrites } = await import("../mole/storage.js");
 const { gatherIdentities } = await import("../mole/hodlEligibility.js");
-const { getSplBalance } = await import("../mole/solana.js");
+const { getSplBalance, getSplBalanceUnits } = await import("../mole/solana.js");
 const { isDirectlyBanned } = await import("../faucet/walletBans.js");
 const { isUserBanned } = await import("../faucet/userBans.js");
 const { getProofOfValueScore } = await import("../mole/proofOfValue.js");
@@ -174,11 +174,8 @@ async function main() {
   if (!snapshot) {
     const gathered = await gatherIdentities({
       epoch,
-      getBalance: async (w) => {
-        const r = await getSplBalance(w, mint);
-        const ui = Number(r?.uiAmount ?? r);
-        return Number.isFinite(ui) ? ui : null;
-      },
+      // Exact base units: the payout is computed in integers (hodlMath.js).
+      getBalance: async (w) => getSplBalanceUnits(w, mint),
       isWalletBanned: async (w) => isDirectlyBanned(w),
       isAccountBanned: async (u) => isUserBanned(u),
       getPovScore: async (u) => (await getProofOfValueScore(u))?.score ?? 0,
