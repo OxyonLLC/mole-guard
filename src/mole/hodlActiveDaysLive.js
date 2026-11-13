@@ -12,10 +12,14 @@ const require = createRequire(import.meta.url);
 
 export async function makeLiveActiveDaysReader({ snapshotAtMs = Date.now() } = {}) {
   // Decide from Mongo's current check-ins, not a boot-time cache.
-  try { await refreshCheckins(); } catch { /* fewer days, never more */ }
+  // A failed refresh is reported on every participant (never hidden): the
+  // check-in count could be stale, so hodl-pay must not pay from it.
+  const globalErrors = [];
+  try { await refreshCheckins(); } catch (error) { globalErrors.push(`checkin_refresh: ${error?.message || "failed"}`); }
   const quizDb = require("../quiz/db.js");
   return makeActiveDaysReader({
     snapshotAtMs,
+    globalErrors,
     readFaucetClaims: async (id) => (await getClaimHistoryForUser(id, 200))?.claims || [],
     readGameClaims: async (id) => listRewardClaims(id, 200),
     readQuizDaily: async (id) => quizDb.getUser(id)?.web?.daily || {},

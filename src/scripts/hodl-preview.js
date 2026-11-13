@@ -192,6 +192,15 @@ async function main() {
   // since the process started. Better to refuse the batch than to short someone.
   if (!result.sourceRefreshed) problems.push("the participant list was NOT refreshed from the authoritative store");
   if (snapshot.allocations.some((a) => !a.payoutWallet)) problems.push("an allocation has no payout wallet");
+  // A failed activity read would pay someone a lower rate than they earned.
+  // Shown per person and treated as a blocker, never as "0 active days".
+  const activityFailures = result.activityReadFailures || [];
+  if (activityFailures.length) {
+    problems.push(`participation (active days) could not be read for ${activityFailures.length} identity(ies) — their rate would be understated`);
+    for (const f of activityFailures.slice(0, 10)) {
+      problems.push(`  ••${String(f.discordUserId).slice(-4)}: ${f.errors.join("; ")}`);
+    }
+  }
 
   if (problems.length) {
     console.log("  ❌ NOT SAFE TO PAY:");

@@ -341,7 +341,7 @@ App: **${appKey}**`,
     return interaction.editReply(
       result.already
         ? `✅ Already checked in for **${result.day}** (UTC). One check-in per day counts; come back tomorrow.`
-        : `✅ Checked in for **${result.day}** (UTC). Each distinct day you take part this week (check-in, faucet, quiz or games) raises your HODL rate, from 0.100% up to 0.150%.`
+        : `✅ Checked in for **${result.day}** (UTC). Your HODL rate counts the distinct days you took part (check-in, faucet, quiz or games) in the **7 complete UTC days before each weekly snapshot** — the snapshot day itself is not counted. 0 days = 0.100%, 7 days = 0.150%. Missing a day never erases earlier days.`
     );
   }
 

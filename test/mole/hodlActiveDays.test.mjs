@@ -85,13 +85,22 @@ describe("counting", () => {
     assert.equal(r.activeDays, 0);
   });
 
-  test("a failing reader costs days, never throws", async () => {
+  test("a failing reader never throws, and is REPORTED, not hidden", async () => {
     const read = makeActiveDaysReader({
       snapshotAtMs: SNAPSHOT,
       readFaucetClaims: async () => { throw new Error("db down"); },
       readCheckinDays: async () => ["2026-11-22"],
     });
-    assert.equal((await read(ID)).activeDays, 1);
+    const r = await read(ID);
+    assert.equal(r.activeDays, 1);
+    assert.deepEqual(r.errors, ["faucet: db down"]);
+  });
+
+  test("all readers fine: errors is empty; a global error reaches every result", async () => {
+    const ok = makeActiveDaysReader({ snapshotAtMs: SNAPSHOT, readCheckinDays: async () => ["2026-11-22"] });
+    assert.deepEqual((await ok(ID)).errors, []);
+    const stale = makeActiveDaysReader({ snapshotAtMs: SNAPSHOT, globalErrors: ["checkin_refresh: mongo down"] });
+    assert.deepEqual((await stale(ID)).errors, ["checkin_refresh: mongo down"]);
   });
 });
 
@@ -136,7 +145,7 @@ describe("through eligibility into the allocation and snapshot", () => {
   });
   const epoch = { id: "E1", ...DEFAULT_EPOCH_PARAMS, balanceRates: [...DEFAULT_BALANCE_RATES], startMs: D("2026-11-17T00:00:00Z"), endMs: D("2027-02-16T00:00:00Z") };
 
-  test("activeDays reaches the participant; a failed read means 0 days, still eligible", async () => {
+  test("activeDays reaches the participant; a failed read keeps eligibility but is flagged, never silent", async () => {
     const res = await gatherIdentities({
       epoch, nowSec: NOW_SEC,
       listProfiles: () => [profile("100000000000000001", ["W1"]), profile("100000000000000002", ["W2"])],
@@ -145,6 +154,38 @@ describe("through eligibility into the allocation and snapshot", () => {
     });
     assert.equal(res.qualified.length, 2);
     assert.deepEqual(res.qualified.map((q) => q.activeDays).sort(), [0, 7]);
+    assert.deepEqual(res.activityReadFailures, [{ discordUserId: "100000000000000002", errors: ["active_days: x"] }]);
+    assert.ok(res.degraded.some((d) => d.discordUserId === "100000000000000002" && d.reason.startsWith("activity_read_failed")));
+  });
+
+  test("a partial source failure (reader returns errors) is flagged too", async () => {
+    const res = await gatherIdentities({
+      epoch, nowSec: NOW_SEC,
+      listProfiles: () => [profile("100000000000000005", ["W5"])],
+      getBalance: async () => 1_000_000,
+      getActiveDays: async () => ({ activeDays: 2, days: [], errors: ["quiz: timeout"] }),
+    });
+    assert.equal(res.activityReadFailures.length, 1);
+    assert.deepEqual(res.activityReadFailures[0].errors, ["quiz: timeout"]);
+  });
+
+  test("clean reads produce no activity failures", async () => {
+    const res = await gatherIdentities({
+      epoch, nowSec: NOW_SEC,
+      listProfiles: () => [profile("100000000000000006", ["W6"])],
+      getBalance: async () => 1_000_000,
+      getActiveDays: async () => ({ activeDays: 4, days: [], errors: [] }),
+    });
+    assert.deepEqual(res.activityReadFailures, []);
+    assert.equal(res.degraded.length, 0);
+  });
+
+  test("hodl-pay refuses before saving a snapshot; hodl-preview lists it as NOT SAFE", () => {
+    const pay = fs.readFileSync(new URL("../../src/scripts/hodl-pay.js", import.meta.url), "utf8");
+    const guard = pay.indexOf("activityReadFailures");
+    assert.ok(guard > 0 && guard < pay.indexOf("buildWeeklySnapshot({ epoch, participants"), "guard sits before the snapshot is built");
+    const preview = fs.readFileSync(new URL("../../src/scripts/hodl-preview.js", import.meta.url), "utf8");
+    assert.match(preview, /activityReadFailures[\s\S]*problems\.push/);
   });
 
   test("unverified identities never qualify, whatever their activity", async () => {

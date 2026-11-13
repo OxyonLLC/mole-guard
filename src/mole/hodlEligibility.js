@@ -88,6 +88,7 @@ export async function gatherIdentities({
   // and they call for different responses.
   const profiles = listProfiles();
   const degraded = [];
+  const activityReadFailures = [];
 
   const rows = await mapLimited(profiles, BALANCE_CONCURRENCY, async ({ discordUserId, record }) => {
     const status = getWalletVerificationStatus(record, nowSec);
@@ -164,13 +165,22 @@ export async function gatherIdentities({
 
     let activeDays = 0;
     let activeDayList = [];
+    let activityErrors = [];
     try {
       const r = await getActiveDays(discordUserId);
       activeDays = Math.min(7, Math.max(0, Math.floor(Number(r?.activeDays) || 0)));
       activeDayList = Array.isArray(r?.days) ? r.days : [];
-    } catch {
-      // A participation read failure costs the bonus, never eligibility.
+      activityErrors = Array.isArray(r?.errors) ? r.errors.map(String) : [];
+    } catch (error) {
       activeDays = 0;
+      activityErrors = [`active_days: ${error?.message || "read_failed"}`];
+    }
+    // NEVER silent: a failed activity read would pay a lower rate than earned.
+    // It does not change eligibility, but it is recorded in `degraded` and in
+    // `activityReadFailures`, which hodl-preview flags and hodl-pay refuses on.
+    if (activityErrors.length) {
+      activityReadFailures.push({ discordUserId, errors: activityErrors });
+      degraded.push({ discordUserId, reason: `activity_read_failed: ${activityErrors.join("; ")}` });
     }
 
     const identity = {
@@ -207,6 +217,7 @@ export async function gatherIdentities({
       reasons: r.verdict.reasons,
     })),
     degraded,
+    activityReadFailures,
   };
 }
 

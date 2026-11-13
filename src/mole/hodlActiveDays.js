@@ -64,19 +64,30 @@ export function countActiveDays({ faucetClaims = [], gameClaims = [], quizDaily 
 
 /**
  * Build a getActiveDays(discordUserId) for gatherIdentities from injected readers,
- * so the scripts pass the real stores and tests pass fixtures. Any reader that
- * fails contributes nothing (fewer days = the base rate, the safe direction).
+ * so the scripts pass the real stores and tests pass fixtures.
+ *
+ * A reader that fails is NOT silently treated as "no activity": that would pay
+ * the person a lower rate than they earned. The count still uses what could be
+ * read, but `errors` names every source that failed, so the preview shows it
+ * and hodl-pay refuses to build a payout from an incomplete count.
+ * `globalErrors` (e.g. a failed check-in refresh) is added to every result.
  */
-export function makeActiveDaysReader({ snapshotAtMs = Date.now(), readFaucetClaims, readGameClaims, readQuizDaily, readCheckinDays } = {}) {
+export function makeActiveDaysReader({ snapshotAtMs = Date.now(), readFaucetClaims, readGameClaims, readQuizDaily, readCheckinDays, globalErrors = [] } = {}) {
   const window = activeDaysWindow(snapshotAtMs);
-  const safe = async (fn, fallback) => { try { return (await fn?.()) ?? fallback; } catch { return fallback; } };
   return async (discordUserId) => {
+    const errors = [...globalErrors];
+    const read = async (source, fn, fallback) => {
+      try { return (await fn?.()) ?? fallback; } catch (error) {
+        errors.push(`${source}: ${error?.message || "read_failed"}`);
+        return fallback;
+      }
+    };
     const [faucetClaims, gameClaims, quizDaily, checkinDays] = await Promise.all([
-      safe(() => readFaucetClaims?.(discordUserId), []),
-      safe(() => readGameClaims?.(discordUserId), []),
-      safe(() => readQuizDaily?.(discordUserId), {}),
-      safe(() => readCheckinDays?.(discordUserId), []),
+      read("faucet", () => readFaucetClaims?.(discordUserId), []),
+      read("games", () => readGameClaims?.(discordUserId), []),
+      read("quiz", () => readQuizDaily?.(discordUserId), {}),
+      read("checkin", () => readCheckinDays?.(discordUserId), []),
     ]);
-    return countActiveDays({ faucetClaims, gameClaims, quizDaily, checkinDays }, window);
+    return { ...countActiveDays({ faucetClaims, gameClaims, quizDaily, checkinDays }, window), errors };
   };
 }
