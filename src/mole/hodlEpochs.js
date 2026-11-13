@@ -21,11 +21,13 @@
 // cross, never a multiplier — see qualifies() below, where the balance is
 // compared and then deliberately discarded.
 //
-// EXCEPTION, by owner decision (2026-11-13): an epoch with balanceRatePerWeek
-// set pays each qualifier that percentage of their own balance (0.05% -> 500
-// on 1,000,000), still capped per person and by the weekly pool. Epochs without
-// it keep the equal-share rule above. Governance can change the rate within
-// LIMITS.MAX_BALANCE_RATE_PER_WEEK.
+// EXCEPTION, by owner policy (2026-11-13): an epoch with `balanceRates` pays each
+// qualifier a weekly percentage of their own balance, chosen by how many distinct
+// days they participated that week (index 0-7; base 0.10% up to 0.15%). Balance
+// counts only up to MAX_QUALIFYING_BALANCE per identity; each payout is still
+// capped per person and by the weekly pool. No rate may exceed
+// MAX_COMBINED_RATE_PER_WEEK, whatever a vote says. Epochs without `balanceRates`
+// keep the equal-share rule above.
 
 export const RULES_VERSION = "hodl-epochs/1.0.0";
 
@@ -51,11 +53,17 @@ export const LIMITS = Object.freeze({
   MAX_POV_BONUS_MULTIPLIER: 1.15,
   MAX_EPOCH_WEEKS: 15,
   MIN_EPOCH_WEEKS: 1,
-  // Upper bound for the balance-rate rule (owner decision 2026-11-13: 0.05%
-  // of balance per week). 0.1%/week is the most a vote can set. PROPOSED
-  // bound, pending the owner's review.
-  MAX_BALANCE_RATE_PER_WEEK: 0.001,
+  // Owner policy 2026-11-13. Fractions, not percents: 0.0015 = 0.15%/week,
+  // the hard ceiling for base + participation together; no vote can exceed it.
+  MAX_COMBINED_RATE_PER_WEEK: 0.0015,
+  // Balance above this (per verified identity, linked wallets aggregated) earns
+  // nothing extra.
+  MAX_QUALIFYING_BALANCE: 5_000_000,
 });
+
+/** Owner policy 2026-11-13, PROPOSED progression: index = distinct participation
+ *  days in the week (0-7). Cumulative weekly rate, not a daily payout. */
+export const DEFAULT_BALANCE_RATES = Object.freeze([0.001, 0.00105, 0.0011, 0.00115, 0.0012, 0.0013, 0.0014, 0.0015]);
 
 /** The approved starting parameters. Epoch 2 onward comes from governance. */
 export const DEFAULT_EPOCH_PARAMS = Object.freeze({
@@ -121,11 +129,19 @@ export function validateEpoch(epoch = {}) {
   const day = Number(epoch.payoutDay);
   if (!Number.isInteger(day) || day < 0 || day > 6) errors.push("payoutDay must be 0-6");
 
-  if (epoch.balanceRatePerWeek !== undefined && epoch.balanceRatePerWeek !== null) {
-    const rate = Number(epoch.balanceRatePerWeek);
-    if (!Number.isFinite(rate) || rate <= 0) errors.push("balanceRatePerWeek must be a number > 0");
-    else if (rate > LIMITS.MAX_BALANCE_RATE_PER_WEEK) {
-      errors.push(`balanceRatePerWeek ${rate} exceeds MAX_BALANCE_RATE_PER_WEEK ${LIMITS.MAX_BALANCE_RATE_PER_WEEK}`);
+  if (epoch.balanceRates !== undefined && epoch.balanceRates !== null) {
+    const rates = epoch.balanceRates;
+    if (!Array.isArray(rates) || rates.length !== 8) {
+      errors.push("balanceRates must list 8 weekly rates (0-7 participation days)");
+    } else {
+      rates.forEach((r, i) => {
+        const v = Number(r);
+        if (!Number.isFinite(v) || v <= 0) errors.push(`balanceRates[${i}] must be a number > 0`);
+        else if (v > LIMITS.MAX_COMBINED_RATE_PER_WEEK) {
+          errors.push(`balanceRates[${i}] ${v} exceeds MAX_COMBINED_RATE_PER_WEEK ${LIMITS.MAX_COMBINED_RATE_PER_WEEK}`);
+        }
+        if (i > 0 && v < Number(rates[i - 1])) errors.push(`balanceRates must not decrease (day ${i})`);
+      });
     }
   }
 
@@ -262,32 +278,40 @@ export function computeWeeklyAllocation(participants = [], epoch = {}) {
     };
   }
 
-  // Balance-rate rule (owner decision 2026-11-13): each qualifier earns the same
-  // percentage of their own balance, e.g. 0.05% -> 500 on 1,000,000. Caps kept:
-  // at most MAX_PER_PARTICIPANT_WEEK each, and if the sum exceeds the weekly pool
-  // everyone is scaled down by the same factor (the pool stays a ceiling). The
-  // same rate for everyone means no PoV multiplier in this mode.
-  const rate = Number(epoch.balanceRatePerWeek);
-  if (Number.isFinite(rate) && rate > 0) {
+  // Balance-rate rule (owner policy 2026-11-13): each qualifier earns
+  // min(balance, MAX_QUALIFYING_BALANCE) x balanceRates[activeDays], where
+  // activeDays = distinct participation days that week (0-7, clamped). Each
+  // rate is <= MAX_COMBINED_RATE_PER_WEEK (re-checked here, not only at
+  // validation). Then the per-person cap; then, if the sum exceeds the weekly
+  // pool, everyone is scaled down by the same factor. Whole tokens, rounded down,
+  // so the result is deterministic and never exceeds the pool. The old PoV
+  // multiplier tiers are NOT applied on top.
+  if (Array.isArray(epoch.balanceRates) && epoch.balanceRates.length === 8) {
+    const rates = epoch.balanceRates.map((r) => Math.min(Math.max(0, Number(r) || 0), LIMITS.MAX_COMBINED_RATE_PER_WEEK));
     const wanted = participants.map((p) => {
       const balance = Number(p.balance);
-      const raw = Number.isFinite(balance) && balance > 0 ? balance * rate : 0;
-      return { p, uncapped: raw, capped: Math.min(raw, LIMITS.MAX_PER_PARTICIPANT_WEEK) };
+      const counted = Number.isFinite(balance) && balance > 0 ? Math.min(balance, LIMITS.MAX_QUALIFYING_BALANCE) : 0;
+      const days = Math.min(7, Math.max(0, Math.floor(Number(p.activeDays) || 0)));
+      const rate = rates[days];
+      const raw = counted * rate;
+      return { p, days, rate, uncapped: raw, capped: Math.min(raw, LIMITS.MAX_PER_PARTICIPANT_WEEK) };
     });
     const sum = wanted.reduce((s, w) => s + w.capped, 0);
     const scale = sum > weeklyPool ? weeklyPool / sum : 1;
-    const allocations = wanted.map(({ p, uncapped, capped }) => ({
+    const allocations = wanted.map(({ p, days, rate, uncapped, capped }) => ({
       discordUserId: p.discordUserId,
       payoutWallet: p.payoutWallet,
       povScore: Number.isFinite(Number(p.povScore)) ? Number(p.povScore) : null,
       multiplier: 1,
       balance: Number(p.balance),
+      activeDays: days,
+      rate,
       rateAmount: Math.floor(uncapped),
       amount: Math.floor(capped * scale),
     }));
     const totalAllocated = allocations.reduce((s, a) => s + a.amount, 0);
     return {
-      weeklyPool, qualifiedCount, baseShare: null, mode: "balance-rate", balanceRatePerWeek: rate,
+      weeklyPool, qualifiedCount, baseShare: null, mode: "balance-rate", balanceRates: rates,
       poolScale: scale, allocations, totalAllocated, undistributed: weeklyPool - totalAllocated,
       rulesVersion: RULES_VERSION,
     };
@@ -346,7 +370,7 @@ export function buildWeeklySnapshot({ epoch, participants, takenAtMs = Date.now(
       minHold: Number(epoch?.minHold ?? DEFAULT_EPOCH_PARAMS.minHold),
       payoutDay: Number(epoch?.payoutDay ?? DEFAULT_EPOCH_PARAMS.payoutDay),
       povBonusTiers: (epoch?.povBonusTiers || DEFAULT_EPOCH_PARAMS.povBonusTiers).map((t) => ({ ...t })),
-      ...(epoch?.balanceRatePerWeek ? { balanceRatePerWeek: Number(epoch.balanceRatePerWeek) } : {}),
+      ...(Array.isArray(epoch?.balanceRates) ? { balanceRates: epoch.balanceRates.map(Number), maxQualifyingBalance: LIMITS.MAX_QUALIFYING_BALANCE } : {}),
     },
     ...allocation,
     status: "pending",

@@ -27,7 +27,7 @@ process.chdir(path.join(ROOT, "src"));
 
 const hodl = await import("../mole/hodlStore.js");
 const { flushManagedWrites } = await import("../mole/storage.js");
-const { DEFAULT_EPOCH_PARAMS, LIMITS, EPOCH_STATUS } = await import("../mole/hodlEpochs.js");
+const { DEFAULT_EPOCH_PARAMS, DEFAULT_BALANCE_RATES, LIMITS, EPOCH_STATUS } = await import("../mole/hodlEpochs.js");
 const { epochFromProposal, describeEpochChange } = await import("../mole/hodlGovernance.js");
 const { PROPOSALS } = await import("../mole/governanceData.js");
 
@@ -107,9 +107,12 @@ function create() {
     endMs: start.getTime() + weeks * WEEK,
     weeklyPool: Number(flag("pool") || DEFAULT_EPOCH_PARAMS.weeklyPool),
     minHold: Number(flag("minhold") || DEFAULT_EPOCH_PARAMS.minHold),
-    // --rate=0.0005 selects the balance-rate rule (0.05% of balance per week,
-    // per-person cap and pool ceiling kept). Omitted = equal shares.
-    ...(flag("rate") ? { balanceRatePerWeek: Number(flag("rate")) } : {}),
+    // --balance-rates selects the owner's 2026-11-13 balance-rate policy with the
+    // default 0.100%..0.150% progression; --balance-rates=a,b,...(8 fractions)
+    // sets another one (validated <= 0.0015 each). Omitted = equal shares.
+    ...(args.some((a) => a === "--balance-rates" || a.startsWith("--balance-rates="))
+      ? { balanceRates: flag("balance-rates") ? flag("balance-rates").split(",").map(Number) : [...DEFAULT_BALANCE_RATES] }
+      : {}),
   };
 
   console.log("");
@@ -118,7 +121,7 @@ function create() {
   console.log(`  ends           ${new Date(epoch.endMs).toDateString()}  (${weeks} weeks)`);
   console.log(`  weekly pool    ${n(epoch.weeklyPool)} WinLEW   (ceiling ${n(LIMITS.MAX_WEEKLY_POOL)})`);
   console.log(`  min hold       ${n(epoch.minHold)} WinLEW`);
-  console.log(`  rule           ${epoch.balanceRatePerWeek ? `${epoch.balanceRatePerWeek * 100}% of balance per week (cap ${n(LIMITS.MAX_PER_PARTICIPANT_WEEK)} each; pool is the ceiling)` : "equal shares of the pool"}`);
+  console.log(`  rule           ${epoch.balanceRates ? `balance-rate: ${epoch.balanceRates.map((r) => `${(r * 100).toFixed(3)}%`).join(" / ")} for 0..7 active days; balance counted up to ${n(LIMITS.MAX_QUALIFYING_BALANCE)}; cap ${n(LIMITS.MAX_PER_PARTICIPANT_WEEK)} each; pool is the ceiling` : "equal shares of the pool"}`);
   console.log(`  epoch cost     up to ${n(epoch.weeklyPool * weeks)} WinLEW over ${weeks} weeks`);
   console.log("");
 
