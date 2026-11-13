@@ -188,6 +188,13 @@ describe("through eligibility into the allocation and snapshot", () => {
     assert.match(preview, /activityReadFailures[\s\S]*problems\.push/);
   });
 
+  test("hodl-preview previews the STORED epoch (as hodl-pay pays it), never one derived from defaults", () => {
+    const preview = fs.readFileSync(new URL("../../src/scripts/hodl-preview.js", import.meta.url), "utf8");
+    assert.match(preview, /hodl\.getEpoch\(wanted\)\s*:\s*hodl\.getActiveEpoch\(\)/);
+    assert.match(preview, /refreshHodlStore\(\)/);
+    assert.doesNotMatch(preview, /\.\.\.DEFAULT_EPOCH_PARAMS/, "a derived epoch previews the wrong rule");
+  });
+
   test("unverified identities never qualify, whatever their activity", async () => {
     const p = profile("100000000000000003", ["W3"]);
     p.record.verification_expires_at = NOW_SEC - 1;
