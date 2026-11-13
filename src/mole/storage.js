@@ -39,6 +39,12 @@ const MANAGED_JSON = {
     collection: () => String(process.env.MOLE_HODL_SNAPSHOTS_COLLECTION || 'mole_hodl_snapshots').trim(),
     fallback: () => ({}),
   },
+  // hodl_checkins.json { "<discordUserId>:<YYYY-MM-DD>": checkin } — one per
+  // identity per UTC day, server time only (src/mole/hodlCheckins.js).
+  'hodl_checkins.json': {
+    collection: () => String(process.env.MOLE_HODL_CHECKINS_COLLECTION || 'mole_hodl_checkins').trim(),
+    fallback: () => ({}),
+  },
   'oauth_tokens.json': {
     collection: () => String(process.env.MOLE_OAUTH_TOKENS_COLLECTION || 'mole_oauth_tokens').trim(),
     fallback: () => ({}),

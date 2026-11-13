@@ -370,7 +370,15 @@ export function buildWeeklySnapshot({ epoch, participants, takenAtMs = Date.now(
       minHold: Number(epoch?.minHold ?? DEFAULT_EPOCH_PARAMS.minHold),
       payoutDay: Number(epoch?.payoutDay ?? DEFAULT_EPOCH_PARAMS.payoutDay),
       povBonusTiers: (epoch?.povBonusTiers || DEFAULT_EPOCH_PARAMS.povBonusTiers).map((t) => ({ ...t })),
-      ...(Array.isArray(epoch?.balanceRates) ? { balanceRates: epoch.balanceRates.map(Number), maxQualifyingBalance: LIMITS.MAX_QUALIFYING_BALANCE } : {}),
+      ...(Array.isArray(epoch?.balanceRates) ? {
+        balanceRates: epoch.balanceRates.map(Number),
+        maxQualifyingBalance: LIMITS.MAX_QUALIFYING_BALANCE,
+        // The 7 complete UTC days counted for activeDays (hodlActiveDays.activeDaysWindow).
+        activeDaysWindow: (() => {
+          const d = new Date(takenAtMs); const end = Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate());
+          return { startIso: new Date(end - 7 * 86_400_000).toISOString(), endIso: new Date(end).toISOString() };
+        })(),
+      } : {}),
     },
     ...allocation,
     status: "pending",

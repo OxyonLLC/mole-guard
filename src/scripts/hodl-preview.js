@@ -85,6 +85,7 @@ async function main() {
     isWalletBanned: async (wallet) => isDirectlyBanned(wallet),
     isAccountBanned: async (userId) => isUserBanned(userId),
     getPovScore: async (userId) => (await getProofOfValueScore(userId))?.score ?? 0,
+    getActiveDays: await (await import("../mole/hodlActiveDaysLive.js")).makeLiveActiveDaysReader(),
   });
 
   const snapshot = buildWeeklySnapshot({ epoch, participants: result.qualified });

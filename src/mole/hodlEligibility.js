@@ -59,6 +59,10 @@ export async function gatherIdentities({
   isWalletBanned = async () => false,
   isAccountBanned = async () => false,
   getPovScore = async () => 0,
+  // Owner policy 2026-11-13: distinct UTC participation days (0-7) in the 7 days
+  // before the snapshot, from hodlActiveDays.makeActiveDaysReader. Default 0 =
+  // the base rate.
+  getActiveDays = async () => ({ activeDays: 0 }),
   listProfiles = listLinkedProfiles,
   nowSec = Math.floor(Date.now() / 1000),
 } = {}) {
@@ -158,6 +162,17 @@ export async function gatherIdentities({
       povScore = 0;
     }
 
+    let activeDays = 0;
+    let activeDayList = [];
+    try {
+      const r = await getActiveDays(discordUserId);
+      activeDays = Math.min(7, Math.max(0, Math.floor(Number(r?.activeDays) || 0)));
+      activeDayList = Array.isArray(r?.days) ? r.days : [];
+    } catch {
+      // A participation read failure costs the bonus, never eligibility.
+      activeDays = 0;
+    }
+
     const identity = {
       discordUserId,
       payoutWallet,
@@ -166,6 +181,8 @@ export async function gatherIdentities({
       balance,
       banned,
       povScore,
+      activeDays,
+      activeDayList,
     };
     return { identity, verdict: qualifies(identity, epoch, { nowSec }) };
   });
@@ -182,6 +199,8 @@ export async function gatherIdentities({
       payoutWallet: r.identity.payoutWallet,
       povScore: r.identity.povScore,
       balance: r.identity.balance,
+      activeDays: r.identity.activeDays,
+      activeDayList: r.identity.activeDayList,
     })),
     excluded: excluded.map((r) => ({
       discordUserId: r.identity.discordUserId,

@@ -182,6 +182,7 @@ async function main() {
       isWalletBanned: async (w) => isDirectlyBanned(w),
       isAccountBanned: async (u) => isUserBanned(u),
       getPovScore: async (u) => (await getProofOfValueScore(u))?.score ?? 0,
+      getActiveDays: await (await import("../mole/hodlActiveDaysLive.js")).makeLiveActiveDaysReader(),
     });
     if (!gathered.sourceRefreshed) {
       console.error("The participant list could not be refreshed. Refusing to pay from a stale list.");

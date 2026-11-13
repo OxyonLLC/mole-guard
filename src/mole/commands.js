@@ -10,6 +10,7 @@ import { PROPOSALS, GOVERNANCE_CONFIG, VOTABLE_STATUSES, getProposalById, PROPOS
 import { castVote, getWalletVote, computeResults } from "./governanceStore.js";
 import { createSubmission } from "./governanceSubmissions.js";
 import { getLinkedWalletRecord, getWalletVerificationStatus } from "./walletLink.js";
+import { recordCheckin } from "./hodlCheckins.js";
 
 // web.js owns eligibility + vote-weight resolution (single implementation,
 // shared with every /api/governance route) — but it's a heavy module and
@@ -145,6 +146,7 @@ export const commandData = [
     )
     .addSubcommand((sc) => sc.setName("status").setDescription("Show Mole Guard endpoints and health links"))
     .addSubcommand((sc) => sc.setName("votes").setDescription("Check your Governance Vote Fund total and purchased vote weight"))
+    .addSubcommand((sc) => sc.setName("checkin").setDescription("Daily HODL check-in: counts one participation day (UTC) toward this week's HODL rate"))
     .addSubcommand((sc) => sc.setName("proposals").setDescription("List governance proposals with live results"))
     .addSubcommand((sc) =>
       sc
@@ -324,6 +326,23 @@ App: **${appKey}**`,
     } catch (e) {
       return interaction.editReply(`❌ Sync failed: ${e?.message || e}`);
     }
+  }
+
+  if (sub === "checkin") {
+    // One participation day per verified identity per UTC day, server clock only.
+    const record = getLinkedWalletRecord(interaction.user.id);
+    const status = record ? getWalletVerificationStatus(record, Math.floor(Date.now() / 1000)) : null;
+    if (!status?.verified) {
+      const siteBase = String(cfg.SITE_BASE_URL || "").replace(/\/$/, "");
+      return interaction.editReply(`🔒 Check-ins count for verified holders. Verify your wallet first: ${siteBase}/verify/`);
+    }
+    const result = recordCheckin(interaction.user.id, { source: "discord" });
+    if (!result.ok) return interaction.editReply("Check-in could not be recorded. Please try again later.");
+    return interaction.editReply(
+      result.already
+        ? `✅ Already checked in for **${result.day}** (UTC). One check-in per day counts; come back tomorrow.`
+        : `✅ Checked in for **${result.day}** (UTC). Each distinct day you take part this week (check-in, faucet, quiz or games) raises your HODL rate, from 0.100% up to 0.150%.`
+    );
   }
 
   if (sub === "votes") {
