@@ -182,9 +182,20 @@ async function main() {
       isWalletBanned: async (w) => isDirectlyBanned(w),
       isAccountBanned: async (u) => isUserBanned(u),
       getPovScore: async (u) => (await getProofOfValueScore(u))?.score ?? 0,
+      getActiveDays: await (await import("../mole/hodlActiveDaysLive.js")).makeLiveActiveDaysReader(),
     });
     if (!gathered.sourceRefreshed) {
       console.error("The participant list could not be refreshed. Refusing to pay from a stale list.");
+      process.exit(2);
+    }
+    // Refused BEFORE the snapshot is built or saved: a stored snapshot is
+    // authoritative, so one built from an incomplete participation count would
+    // lock in an underpayment for the whole week.
+    const activityFailures = gathered.activityReadFailures || [];
+    if (activityFailures.length) {
+      console.error(`Participation (active days) could not be read for ${activityFailures.length} identity(ies). Refusing to pay a rate that may be understated:`);
+      for (const f of activityFailures.slice(0, 10)) console.error(`  ••${String(f.discordUserId).slice(-4)}: ${f.errors.join("; ")}`);
+      console.error("Fix the read and run hodl:preview again. Nothing was saved or sent.");
       process.exit(2);
     }
     snapshot = buildWeeklySnapshot({ epoch, participants: gathered.qualified });

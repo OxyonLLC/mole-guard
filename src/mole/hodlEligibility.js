@@ -59,6 +59,10 @@ export async function gatherIdentities({
   isWalletBanned = async () => false,
   isAccountBanned = async () => false,
   getPovScore = async () => 0,
+  // Owner policy 2026-11-13: distinct UTC participation days (0-7) in the 7 days
+  // before the snapshot, from hodlActiveDays.makeActiveDaysReader. Default 0 =
+  // the base rate.
+  getActiveDays = async () => ({ activeDays: 0 }),
   listProfiles = listLinkedProfiles,
   nowSec = Math.floor(Date.now() / 1000),
 } = {}) {
@@ -84,6 +88,7 @@ export async function gatherIdentities({
   // and they call for different responses.
   const profiles = listProfiles();
   const degraded = [];
+  const activityReadFailures = [];
 
   const rows = await mapLimited(profiles, BALANCE_CONCURRENCY, async ({ discordUserId, record }) => {
     const status = getWalletVerificationStatus(record, nowSec);
@@ -158,6 +163,26 @@ export async function gatherIdentities({
       povScore = 0;
     }
 
+    let activeDays = 0;
+    let activeDayList = [];
+    let activityErrors = [];
+    try {
+      const r = await getActiveDays(discordUserId);
+      activeDays = Math.min(7, Math.max(0, Math.floor(Number(r?.activeDays) || 0)));
+      activeDayList = Array.isArray(r?.days) ? r.days : [];
+      activityErrors = Array.isArray(r?.errors) ? r.errors.map(String) : [];
+    } catch (error) {
+      activeDays = 0;
+      activityErrors = [`active_days: ${error?.message || "read_failed"}`];
+    }
+    // NEVER silent: a failed activity read would pay a lower rate than earned.
+    // It does not change eligibility, but it is recorded in `degraded` and in
+    // `activityReadFailures`, which hodl-preview flags and hodl-pay refuses on.
+    if (activityErrors.length) {
+      activityReadFailures.push({ discordUserId, errors: activityErrors });
+      degraded.push({ discordUserId, reason: `activity_read_failed: ${activityErrors.join("; ")}` });
+    }
+
     const identity = {
       discordUserId,
       payoutWallet,
@@ -166,6 +191,8 @@ export async function gatherIdentities({
       balance,
       banned,
       povScore,
+      activeDays,
+      activeDayList,
     };
     return { identity, verdict: qualifies(identity, epoch, { nowSec }) };
   });
@@ -182,12 +209,15 @@ export async function gatherIdentities({
       payoutWallet: r.identity.payoutWallet,
       povScore: r.identity.povScore,
       balance: r.identity.balance,
+      activeDays: r.identity.activeDays,
+      activeDayList: r.identity.activeDayList,
     })),
     excluded: excluded.map((r) => ({
       discordUserId: r.identity.discordUserId,
       reasons: r.verdict.reasons,
     })),
     degraded,
+    activityReadFailures,
   };
 }
 
