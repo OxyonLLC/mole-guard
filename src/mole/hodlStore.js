@@ -32,9 +32,16 @@ export function getEpoch(id) {
 }
 
 /** The one epoch currently paying out. More than one active epoch is a bug, so
- *  this returns the first and the caller should never need to disambiguate. */
-export function getActiveEpoch() {
-  return listEpochs().find((e) => e.status === EPOCH_STATUS.ACTIVE) || null;
+ *  this returns the first and the caller should never need to disambiguate.
+ *
+ *  An epoch whose end has passed is NOT current, whatever its stored status
+ *  says. Without this, an epoch nobody closed stays "active" forever: the
+ *  status API reports a live program in week 13 of a finished one, and
+ *  activateEpoch() refuses every new epoch ("close it first"). That is how a
+ *  stale 2-day `e1` blocked weekly HODL from 2026-08-22 on. */
+export function getActiveEpoch({ nowMs = Date.now() } = {}) {
+  return listEpochs().find((e) => e.status === EPOCH_STATUS.ACTIVE
+    && !(Number.isFinite(Number(e.endMs)) && Number(e.endMs) <= nowMs)) || null;
 }
 
 /**
