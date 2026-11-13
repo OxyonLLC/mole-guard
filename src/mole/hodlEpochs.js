@@ -20,6 +20,12 @@
 // bigger balance must never mean a bigger share. Balance is a threshold to
 // cross, never a multiplier — see qualifies() below, where the balance is
 // compared and then deliberately discarded.
+//
+// EXCEPTION, by owner decision (2026-11-13): an epoch with balanceRatePerWeek
+// set pays each qualifier that percentage of their own balance (0.05% -> 500
+// on 1,000,000), still capped per person and by the weekly pool. Epochs without
+// it keep the equal-share rule above. Governance can change the rate within
+// LIMITS.MAX_BALANCE_RATE_PER_WEEK.
 
 export const RULES_VERSION = "hodl-epochs/1.0.0";
 
@@ -45,6 +51,10 @@ export const LIMITS = Object.freeze({
   MAX_POV_BONUS_MULTIPLIER: 1.15,
   MAX_EPOCH_WEEKS: 15,
   MIN_EPOCH_WEEKS: 1,
+  // Upper bound for the balance-rate rule (owner decision 2026-11-13: 0.05%
+  // of balance per week). 0.1%/week is the most a vote can set. PROPOSED
+  // bound, pending the owner's review.
+  MAX_BALANCE_RATE_PER_WEEK: 0.001,
 });
 
 /** The approved starting parameters. Epoch 2 onward comes from governance. */
@@ -110,6 +120,14 @@ export function validateEpoch(epoch = {}) {
 
   const day = Number(epoch.payoutDay);
   if (!Number.isInteger(day) || day < 0 || day > 6) errors.push("payoutDay must be 0-6");
+
+  if (epoch.balanceRatePerWeek !== undefined && epoch.balanceRatePerWeek !== null) {
+    const rate = Number(epoch.balanceRatePerWeek);
+    if (!Number.isFinite(rate) || rate <= 0) errors.push("balanceRatePerWeek must be a number > 0");
+    else if (rate > LIMITS.MAX_BALANCE_RATE_PER_WEEK) {
+      errors.push(`balanceRatePerWeek ${rate} exceeds MAX_BALANCE_RATE_PER_WEEK ${LIMITS.MAX_BALANCE_RATE_PER_WEEK}`);
+    }
+  }
 
   for (const tier of epoch.povBonusTiers || []) {
     if (Number(tier.multiplier) > LIMITS.MAX_POV_BONUS_MULTIPLIER) {
@@ -244,6 +262,37 @@ export function computeWeeklyAllocation(participants = [], epoch = {}) {
     };
   }
 
+  // Balance-rate rule (owner decision 2026-11-13): each qualifier earns the same
+  // percentage of their own balance, e.g. 0.05% -> 500 on 1,000,000. Caps kept:
+  // at most MAX_PER_PARTICIPANT_WEEK each, and if the sum exceeds the weekly pool
+  // everyone is scaled down by the same factor (the pool stays a ceiling). The
+  // same rate for everyone means no PoV multiplier in this mode.
+  const rate = Number(epoch.balanceRatePerWeek);
+  if (Number.isFinite(rate) && rate > 0) {
+    const wanted = participants.map((p) => {
+      const balance = Number(p.balance);
+      const raw = Number.isFinite(balance) && balance > 0 ? balance * rate : 0;
+      return { p, uncapped: raw, capped: Math.min(raw, LIMITS.MAX_PER_PARTICIPANT_WEEK) };
+    });
+    const sum = wanted.reduce((s, w) => s + w.capped, 0);
+    const scale = sum > weeklyPool ? weeklyPool / sum : 1;
+    const allocations = wanted.map(({ p, uncapped, capped }) => ({
+      discordUserId: p.discordUserId,
+      payoutWallet: p.payoutWallet,
+      povScore: Number.isFinite(Number(p.povScore)) ? Number(p.povScore) : null,
+      multiplier: 1,
+      balance: Number(p.balance),
+      rateAmount: Math.floor(uncapped),
+      amount: Math.floor(capped * scale),
+    }));
+    const totalAllocated = allocations.reduce((s, a) => s + a.amount, 0);
+    return {
+      weeklyPool, qualifiedCount, baseShare: null, mode: "balance-rate", balanceRatePerWeek: rate,
+      poolScale: scale, allocations, totalAllocated, undistributed: weeklyPool - totalAllocated,
+      rulesVersion: RULES_VERSION,
+    };
+  }
+
   const weighted = participants.map((p) => {
     const multiplier = povMultiplierFor(p.povScore, epoch);
     return { ...p, multiplier, weight: multiplier };
@@ -297,6 +346,7 @@ export function buildWeeklySnapshot({ epoch, participants, takenAtMs = Date.now(
       minHold: Number(epoch?.minHold ?? DEFAULT_EPOCH_PARAMS.minHold),
       payoutDay: Number(epoch?.payoutDay ?? DEFAULT_EPOCH_PARAMS.payoutDay),
       povBonusTiers: (epoch?.povBonusTiers || DEFAULT_EPOCH_PARAMS.povBonusTiers).map((t) => ({ ...t })),
+      ...(epoch?.balanceRatePerWeek ? { balanceRatePerWeek: Number(epoch.balanceRatePerWeek) } : {}),
     },
     ...allocation,
     status: "pending",

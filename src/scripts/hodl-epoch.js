@@ -107,6 +107,9 @@ function create() {
     endMs: start.getTime() + weeks * WEEK,
     weeklyPool: Number(flag("pool") || DEFAULT_EPOCH_PARAMS.weeklyPool),
     minHold: Number(flag("minhold") || DEFAULT_EPOCH_PARAMS.minHold),
+    // --rate=0.0005 selects the balance-rate rule (0.05% of balance per week,
+    // per-person cap and pool ceiling kept). Omitted = equal shares.
+    ...(flag("rate") ? { balanceRatePerWeek: Number(flag("rate")) } : {}),
   };
 
   console.log("");
@@ -115,6 +118,7 @@ function create() {
   console.log(`  ends           ${new Date(epoch.endMs).toDateString()}  (${weeks} weeks)`);
   console.log(`  weekly pool    ${n(epoch.weeklyPool)} WinLEW   (ceiling ${n(LIMITS.MAX_WEEKLY_POOL)})`);
   console.log(`  min hold       ${n(epoch.minHold)} WinLEW`);
+  console.log(`  rule           ${epoch.balanceRatePerWeek ? `${epoch.balanceRatePerWeek * 100}% of balance per week (cap ${n(LIMITS.MAX_PER_PARTICIPANT_WEEK)} each; pool is the ceiling)` : "equal shares of the pool"}`);
   console.log(`  epoch cost     up to ${n(epoch.weeklyPool * weeks)} WinLEW over ${weeks} weeks`);
   console.log("");
 
