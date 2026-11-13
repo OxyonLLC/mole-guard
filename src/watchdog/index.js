@@ -8,6 +8,7 @@ import { ActionRowBuilder, ApplicationCommandType, ButtonBuilder, ButtonStyle, C
 import { Connection, PublicKey } from '@solana/web3.js';
 import { getAssociatedTokenAddressSync } from '@solana/spl-token';
 import { z } from 'zod';
+import { envBool } from '../shared/envBool.js';
 import { askClaude, isClaudeConfigured, isClaudeAvailable, getClaudePause, getClaudeModel } from '../services/claude.js';
 import { resolveSolanaAddress, resolveSolanaName } from '../faucet/sns.js';
 import { resolveWatchdogListenHost } from './listenHost.js';
@@ -19,14 +20,14 @@ const schema = z.object({
   WATCHDOG_DATA_DIR: z.string().default('./data-watchdog'),
   WATCHDOG_HEARTBEAT_TOKEN: z.string().min(10),
   HEARTBEAT_TIMEOUT_SEC: z.coerce.number().default(90),
-  WATCHDOG_SECURITY_ENABLED: z.coerce.boolean().default(true),
+  WATCHDOG_SECURITY_ENABLED: envBool(true),
   WATCHDOG_SECURITY_LOG_CHANNEL_ID: z.string().optional(),
   WATCHDOG_SECURITY_ALLOWED_DOMAINS: z.string().default('winlew.co,www.winlew.co,discord.com,discord.gg'),
   WATCHDOG_SECURITY_TRUSTED_ROLE_IDS: z.string().default(''),
   WATCHDOG_SECURITY_NEW_MEMBER_WINDOW_MINUTES: z.coerce.number().default(120),
   WATCHDOG_SECURITY_MIN_ACCOUNT_AGE_DAYS: z.coerce.number().default(21),
   WATCHDOG_SECURITY_TIMEOUT_MINUTES: z.coerce.number().default(0),
-  WATCHDOG_IMPERSONATION_ENABLED: z.coerce.boolean().default(true),
+  WATCHDOG_IMPERSONATION_ENABLED: envBool(true),
   WATCHDOG_IMPERSONATION_BAN_NAMES: z.string().default('announcements,announcement,airdrop,partnership'),
   WATCHDOG_IMPERSONATION_FLAG_NAMES: z.string().default('support'),
   WATCHDOG_CHAT_ALLOWED_USER_IDS: z.string().default(''),
@@ -37,7 +38,7 @@ const schema = z.object({
   WATCHDOG_PRESENCE_USER_IDS: z.string().default(''),
   WATCHDOG_PRESENCE_USER_TAGS: z.string().default(''),
   WATCHDOG_PRESENCE_LOG_CHANNEL_ID: z.string().optional(),
-  WATCHDOG_AUDIT_ENABLED: z.coerce.boolean().default(true),
+  WATCHDOG_AUDIT_ENABLED: envBool(true),
   WATCHDOG_AUDIT_CHANNEL_ID: z.string().optional(),
   WATCHDOG_AUDIT_INTERVAL_SEC: z.coerce.number().default(600),
   WATCHDOG_AUDIT_BOT_TAGS: z.string().default('WinLEW-UtilityBot#5306,The Mole Gaurd#6400'),
