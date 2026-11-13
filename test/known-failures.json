@@ -2,16 +2,6 @@
   "_doc": "Known failing tests (CI, 2026-11-12, after the placeholder test env fixed ~150). CI fails on any failure NOT listed here (tools/ci/test-baseline.mjs). Entries may be REMOVED freely; adding one needs the `baseline-expansion-approved` label on the PR. Fix tests rather than adding them.",
   "entries": [
     {
-      "id": "test/faucet/claimStore.test.mjs :: test/faucet/claimStore.test.mjs",
-      "since": "2026-11-12",
-      "reason": "src/faucet/keypair.js is not in git: .gitignore `**/*keypair*` (meant for key files) also excludes this source module, so the import fails on a fresh clone. Owner decision needed before committing it (treasury-key loader)."
-    },
-    {
-      "id": "test/faucet/payoutProof.test.mjs :: test/faucet/payoutProof.test.mjs",
-      "since": "2026-11-12",
-      "reason": "src/faucet/keypair.js is not in git (see claimStore entry)."
-    },
-    {
       "id": "test/mobile/androidNotifications.test.mjs :: test/mobile/androidNotifications.test.mjs",
       "since": "2026-11-12",
       "reason": "Reads mobile/android/app/src/main/assets/capacitor.plugins.json, a Capacitor build output (gitignored), absent in CI. Fix: run `npx cap sync android` in CI or read the plugin list from source."

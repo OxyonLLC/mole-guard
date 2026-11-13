@@ -5,6 +5,9 @@
 !.env*.example
 # Keypairs / private keys / wallets (e.g. src/faucet/bot-keypair.json).
 **/*keypair*
+# ...except the loader SOURCE, which holds no key material (it reads the
+# file named by BOT_KEYPAIR_PATH at call time). Exactly this path, nothing else.
+!src/faucet/keypair.js
 **/*secret*
 # ...but the secret SCANNER is not a secret. The rule above excluded
 # src/scripts/scan-secrets.js, so the tool CI depends on would never have been
