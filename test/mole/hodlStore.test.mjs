@@ -8,48 +8,43 @@
 // reasons stated there: storage.js reads DATA_DIR from a zod-validated
 // getConfig() that expects a populated process.env, and this repo's .env points
 // Mongo at a LIVE Atlas cluster that storage.js syncs every managed write to.
-// So dotenv is loaded first, Mongo is force-disabled BEFORE storage.js is ever
-// imported, and the real files are backed up and restored around the run.
+// So dotenv is loaded first and Mongo is force-disabled BEFORE storage.js is
+// ever imported.
+//
+// DATA_DIR is a fresh temporary directory, NEVER the configured one. This suite
+// used to write into the real data directory and restore it afterwards; on a
+// machine whose .env points DATA_DIR at live data, an interrupted run leaves
+// fixtures behind. A fixture-shaped epoch "e1" (users "111"/"222") in the live
+// store is what blocked weekly HODL from 2026-08-22.
 import 'dotenv/config';
 
 process.env.MONGO_ENABLED = 'false';
 delete process.env.MONGO_URI;
 
-import { test, describe, beforeEach, before, after } from 'node:test';
+import { test, describe, beforeEach, after } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
-import { fileURLToPath } from 'node:url';
 
-const __dirname = path.dirname(fileURLToPath(import.meta.url));
-const DATA_DIR = path.resolve(__dirname, '..', '..', 'data');
-const FILES = ['hodl_epochs.json', 'hodl_snapshots.json'].map((n) => path.join(DATA_DIR, n));
-const existed = new Map();
+const DATA_DIR = fs.mkdtempSync(path.join(os.tmpdir(), 'hodl-store-test-'));
+process.env.DATA_DIR = DATA_DIR;
 
 const store = await import("../../src/mole/hodlStore.js");
 const { EPOCH_STATUS, DEFAULT_EPOCH_PARAMS, LIMITS } = await import("../../src/mole/hodlEpochs.js");
 const { readJson, writeJson } = await import("../../src/mole/storage.js");
 
-before(() => {
-  for (const f of FILES) {
-    existed.set(f, fs.existsSync(f));
-    if (fs.existsSync(f)) fs.copyFileSync(f, `${f}.test-backup`);
-  }
-});
+after(() => fs.rmSync(DATA_DIR, { recursive: true, force: true }));
 
-after(() => {
-  for (const f of FILES) {
-    if (existed.get(f)) {
-      fs.copyFileSync(`${f}.test-backup`, f);
-      fs.unlinkSync(`${f}.test-backup`);
-    } else if (fs.existsSync(f)) {
-      fs.unlinkSync(f);
-    }
-  }
+test("the suite writes only to its own temporary DATA_DIR", () => {
+  writeJson(store.__testing.EPOCHS, {});
+  assert.ok(fs.existsSync(path.join(DATA_DIR, store.__testing.EPOCHS)), `expected ${store.__testing.EPOCHS} under ${DATA_DIR}`);
 });
 
 const WEEK = 7 * 24 * 60 * 60 * 1000;
-const START = new Date(2026, 8, 1).getTime();
+// Relative to now: activity now depends on the clock (an ended epoch is not
+// active), so a fixed calendar start would make these tests expire.
+const START = Date.now() - 2 * WEEK;
 const draft = (id = "E1", over = {}) => ({ id, startMs: START, endMs: START + 13 * WEEK, ...over });
 
 // Reset through the storage layer, not by unlinking — readJson serves an
@@ -105,6 +100,25 @@ describe("epoch lifecycle", () => {
     const second = store.activateEpoch("E2");
     assert.equal(second.ok, false);
     assert.match(second.error, /still active/);
+  });
+
+  test("an epoch past its end is not active, whatever its stored status", () => {
+    // The production e1: status "active", ended weeks ago, never closed.
+    const epochs = readJson(store.__testing.EPOCHS, {});
+    epochs.OLD = { id: "OLD", status: EPOCH_STATUS.ACTIVE, startMs: Date.now() - 20 * WEEK, endMs: Date.now() - 6 * WEEK, ...DEFAULT_EPOCH_PARAMS };
+    writeJson(store.__testing.EPOCHS, epochs);
+    assert.equal(store.getActiveEpoch(), null);
+    assert.equal(store.getActiveEpoch({ nowMs: Date.now() - 10 * WEEK })?.id, "OLD", "inside its window it is active");
+  });
+
+  test("an ended-but-unclosed epoch no longer blocks activating a new one", () => {
+    const epochs = readJson(store.__testing.EPOCHS, {});
+    epochs.OLD = { id: "OLD", status: EPOCH_STATUS.ACTIVE, startMs: Date.now() - 20 * WEEK, endMs: Date.now() - 6 * WEEK, ...DEFAULT_EPOCH_PARAMS };
+    writeJson(store.__testing.EPOCHS, epochs);
+    store.createEpoch(draft("E1"));
+    const res = store.activateEpoch("E1");
+    assert.equal(res.ok, true, res.error);
+    assert.equal(store.getActiveEpoch()?.id, "E1");
   });
 
   test("activating twice is a no-op, not an error", () => {

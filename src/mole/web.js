@@ -4369,9 +4369,16 @@ app.post("/api/profile/update", simpleRateLimit({ windowMs: 10_000, max: 30 }), 
       // Only weeks that actually paid. A snapshot that was previewed but never
       // sent is not a receipt, and showing it as one would be the exact kind of
       // claim this page exists to avoid.
-      const snapshots = hodl
-        .listSnapshots()
-        .filter((s) => s.status === "paid" || s.status === "partial")
+      // A snapshot marked `testData` (e.g. the fixture-shaped e1 week left in
+      // the live store) is not a real payout: it is kept, unedited, but listed
+      // separately and labelled, never mixed into the receipts.
+      const all = hodl.listSnapshots();
+      const testRecords = all.filter((s) => s.testData).map((s) => ({
+        epochId: s.epochId, weekIndex: s.weekIndex, label: "Test record, not a real payout",
+        reason: s.testData.reason || null, markedAtIso: s.testData.markedAtIso || null,
+      }));
+      const snapshots = all
+        .filter((s) => (s.status === "paid" || s.status === "partial") && !s.testData)
         .sort((a, b) => Date.parse(b.updatedAtIso || b.savedAtIso || 0) - Date.parse(a.updatedAtIso || a.savedAtIso || 0));
 
       const rows = [];
@@ -4409,6 +4416,7 @@ app.post("/api/profile/update", simpleRateLimit({ windowMs: 10_000, max: 30 }), 
         generatedAt: new Date().toISOString(),
         count: rows.length,
         payouts: rows,
+        testRecords,
         // Said in the payload, so a consumer cannot mistake an opt-out for an
         // absence of participants.
         note: "Names appear only where a participant chose to be shown publicly. Everyone else is masked; they still took part and were still paid.",
@@ -4446,7 +4454,7 @@ app.post("/api/profile/update", simpleRateLimit({ windowMs: 10_000, max: 30 }), 
       }
 
       const now = Date.now();
-      const snapshots = hodl.listSnapshots(epoch.id).sort((a, b) => a.weekIndex - b.weekIndex);
+      const snapshots = hodl.listSnapshots(epoch.id).filter((s) => !s.testData).sort((a, b) => a.weekIndex - b.weekIndex);
       const paid = snapshots.filter((s) => s.status === "paid" || s.status === "partial");
       const last = paid[paid.length - 1] || null;
 
@@ -4502,7 +4510,7 @@ app.post("/api/profile/update", simpleRateLimit({ windowMs: 10_000, max: 30 }), 
           lifetimeDistributed: hodl
             .listEpochs()
             .flatMap((e) => hodl.listSnapshots(e.id))
-            .filter((sn) => sn.status === "paid" || sn.status === "partial")
+            .filter((sn) => (sn.status === "paid" || sn.status === "partial") && !sn.testData)
             .reduce((sum, sn) => sum + Number(sn.totalAllocated || 0), 0),
         },
       });
