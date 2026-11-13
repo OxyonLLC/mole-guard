@@ -38,6 +38,34 @@ test('real mobile staging account/reward journeys remain isolated and repeatable
     await route.continue();
   });
   const page=await context.newPage();page.on('pageerror',e=>evidence.errors.push(e.message));
+  // Read-only diagnostics for the intermittent CI failure "15 !== 25" (the +10
+  // legacy migration credit missing). Passive listeners only: they never change
+  // routing, timing or server state, and they only print when an assertion fails.
+  const who=s=>s===A.session?'A':s===B.session?'B':s?'other':'none';
+  const t0=Date.now();evidence.reconciles=[];evidence.console=[];
+  page.on('console',m=>{if(/reconcile|wallet/i.test(m.text()))evidence.console.push({ms:Date.now()-t0,type:m.type(),text:m.text().slice(0,200)});});
+  page.on('response',async r=>{
+    const u=new URL(r.url()),target=u.pathname==='/verify/api-proxy.php'?u.searchParams.get('path')?.split('?')[0]:u.pathname;
+    if(target!=='/api/rewards/reconcile')return;
+    let body=null,json=null;try{body=r.request().postDataJSON();}catch{}try{json=await r.json();}catch{}
+    evidence.reconciles.push({ms:Date.now()-t0,status:r.status(),as:who(body?.session),guestId:body?.guestId,localTotal:body?.localTotal,
+      migrationCredit:json?.migrationCredit,movedRows:json?.movedRows,total:json?.total,error:json?.error});
+  });
+  async function diagnostics(label){
+    const out={label,reconciles:evidence.reconciles.slice(-8),console:evidence.console.slice(-8)};
+    try{out.storage=await page.evaluate(()=>Object.fromEntries(['winlew.wallet','winlew.wallet.owner','winlew.hub.guest','winlew.hub.reconciled'].map(k=>[k,localStorage.getItem(k)])));}catch(e){out.storage=String(e?.message||e);}
+    try{const {listRewardClaims}=await import('../../src/mole/rewardHistory.js');
+      const {listAccountIdsForUser}=await import('../../src/mole/userAccounts.js');out.accountIdsA=listAccountIdsForUser(String(A.id));
+      out.rowsA=(await listRewardClaims(A.id,20)).map(r=>({id:r.discordUserId,game:r.game,roundKey:r.roundKey,payout:r.payout,migration:r.meta?.migration?{guestId:r.meta.migration.guestId,localTotal:r.meta.migration.localTotal,credited:r.meta.migration.credited}:undefined}));
+    }catch(e){out.rowsA=String(e?.message||e);}
+    evidence.diagnostics=[...(evidence.diagnostics||[]),out];
+    return out;
+  }
+  async function expectTotalA(expected,label){
+    const total=(await request('/api/profile/me',undefined,A.session)).data.games.summary.totalPayout;
+    if(total!==expected){const d=await diagnostics(label);console.error('[stage-j-diagnostics] '+JSON.stringify(d));
+      assert.fail(`${label}: A total ${total} !== ${expected}. Diagnostics: ${JSON.stringify(d)}`);}
+  }
   const claim=await request('/api/rewards/claim',{session:A.session,game:'diglew',roundKey:'staging-A-only',baseReward:20,multiplier:1},A.session);
   assert.equal(claim.status,200);const banked=claim.data.payout;
   async function persona(name){await page.goto(gateway.base+'/__staging/');await page.getByRole('button',{name,exact:true}).click();await page.waitForFunction(n=>document.getElementById('displayName')?.textContent===n,name);}
@@ -65,9 +93,11 @@ test('real mobile staging account/reward journeys remain isolated and repeatable
   await t.test('unlabelled legacy guest cache still reconciles once',async()=>{
     await page.evaluate(()=>{localStorage.setItem('winlew.hub.guest','staging-legacy-only');localStorage.setItem('winlew.wallet','10');localStorage.removeItem('winlew.wallet.owner');});
     const done=page.waitForResponse(r=>r.url()===gateway.base+'/api/rewards/reconcile');await page.reload();await done;
-    await page.waitForFunction(amount=>Number(localStorage.getItem('winlew.wallet'))===amount,banked+10);
+    try{await page.waitForFunction(amount=>Number(localStorage.getItem('winlew.wallet'))===amount,banked+10,{timeout:30000});}
+    catch(e){const d=await diagnostics('legacy wallet wait');console.error('[stage-j-diagnostics] '+JSON.stringify(d));throw e;}
+    await expectTotalA(banked+10,'after legacy reconcile (before second reload)');
     const again=page.waitForResponse(r=>r.url()===gateway.base+'/api/rewards/reconcile');await page.reload();await again;
-    assert.equal((await request('/api/profile/me',undefined,A.session)).data.games.summary.totalPayout,banked+10);
+    await expectTotalA(banked+10,'legacy reconcile not duplicated');
     evidence.journeys.push('legacy guest migration preserved, not duplicated');
   });
   await t.test('real quiz UI scores once and only for its account',async()=>{
@@ -121,7 +151,7 @@ test('real mobile staging account/reward journeys remain isolated and repeatable
     }finally{clock.mock.restore();}
     await persona(A.name);await page.goto(gateway.base+'/verify/profile.html');
     await page.waitForFunction(n=>document.getElementById('displayName')?.textContent===n,A.name);
-    assert.equal((await request('/api/profile/me',undefined,A.session)).data.games.summary.totalPayout,banked+10);
+    await expectTotalA(banked+10,'expired-session recovery');
     evidence.journeys.push('expired-session recovery restores only owner records');
   });
   await t.test('profile disconnect revokes the server session, not only browser storage',async()=>{

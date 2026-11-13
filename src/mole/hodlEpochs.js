@@ -170,6 +170,34 @@ export function isPayoutDay(epoch, date) {
 }
 
 /**
+ * The next SCHEDULED payout day, by exactly the rules hodl-pay enforces:
+ * isPayoutDay() on the server's local calendar, at or after startMs (week 1 pays
+ * on the start day), strictly before endMs. Today counts while it is still the
+ * payout day, unless `isWeekPaid(weekIndex)` says that week is already paid.
+ * A schedule, not a promise: a payout still needs an operator run with --apply.
+ *
+ * Returns `{ atMs, date, weekIndex }` (`date` = local YYYY-MM-DD) or null.
+ */
+export function nextPayoutDay(epoch, nowMs = Date.now(), { isWeekPaid = () => false } = {}) {
+  const start = Number(epoch?.startMs);
+  const end = Number(epoch?.endMs);
+  if (!Number.isFinite(start) || !Number.isFinite(end) || !(end > start)) return null;
+  const from = new Date(Math.max(Number(nowMs), start));
+  for (let i = 0; i < 8; i += 1) {
+    const day = new Date(from.getFullYear(), from.getMonth(), from.getDate() + i);
+    const atMs = Math.max(day.getTime(), start);
+    const nextDay = new Date(day.getFullYear(), day.getMonth(), day.getDate() + 1).getTime();
+    if (atMs >= end) return null;
+    if (!isPayoutDay(epoch, day) || atMs >= nextDay) continue;
+    const weekIndex = weekIndexFor(epoch, atMs);
+    if (!weekIndex || isWeekPaid(weekIndex)) continue;
+    const pad = (n) => String(n).padStart(2, "0");
+    return { atMs, date: `${day.getFullYear()}-${pad(day.getMonth() + 1)}-${pad(day.getDate())}`, weekIndex };
+  }
+  return null;
+}
+
+/**
  * Does one identity qualify for this epoch's week?
  *
  * Takes an IDENTITY, not a wallet. Spec §12 asked for a recommendation and this
