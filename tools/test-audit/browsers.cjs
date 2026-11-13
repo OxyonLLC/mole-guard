@@ -33,7 +33,12 @@ module.exports = async function browsers(reportDir) {
     } catch (error) { entries.push({ name, unavailable: true, reason: error.name }); }
   }
   return { entries, close: async () => {
-    for (const server of servers) await server.close();
-    if (runtime !== directory) fs.rmSync(runtime, { recursive: true, force: true });
+    try {
+      for (const server of servers) await server.close();
+    } finally {
+      // Removed even when a server fails to close (the caller still reports
+      // BrowserCleanupFailed), so no /tmp/wlb-* directory is left behind.
+      if (runtime !== directory) fs.rmSync(runtime, { recursive: true, force: true });
+    }
   } };
 };
