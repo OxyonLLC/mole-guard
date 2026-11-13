@@ -23,8 +23,9 @@ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", ".
 dotenv.config({ path: path.join(ROOT, ".env") });
 process.chdir(path.join(ROOT, "src"));
 
-const { DEFAULT_EPOCH_PARAMS, LIMITS, buildWeeklySnapshot, validateEpoch, isPayoutDay } =
+const { LIMITS, buildWeeklySnapshot, validateEpoch, isPayoutDay, weekIndexFor } =
   await import("../mole/hodlEpochs.js");
+const WEEK_MS = 7 * 24 * 60 * 60 * 1000;
 const { gatherIdentities, summariseExclusions } = await import("../mole/hodlEligibility.js");
 const { getSplBalance } = await import("../mole/solana.js");
 const { isDirectlyBanned } = await import("../faucet/walletBans.js");
@@ -37,8 +38,9 @@ const verbose = args.includes("--verbose") || args.includes("-v");
 
 const n = (v) => Number(v || 0).toLocaleString("en-US");
 
-/** The next occurrence of the epoch's payout day, today included. */
+/** The next occurrence of the epoch's payout day, today included, never before the epoch starts. */
 function nextPayoutDate(epoch, from = new Date()) {
+  if (Number.isFinite(Number(epoch?.startMs)) && from.getTime() < Number(epoch.startMs)) from = new Date(Number(epoch.startMs));
   const d = new Date(from);
   for (let i = 0; i < 8; i += 1) {
     if (isPayoutDay(epoch, d)) return d;
@@ -54,17 +56,21 @@ async function main() {
     process.exit(2);
   }
 
-  // Epoch 1 runs from the coming payout day for 13 weeks. Once epochs are
-  // stored (Stage C) this reads the active one instead of deriving it.
-  const start = nextPayoutDate(DEFAULT_EPOCH_PARAMS);
-  start.setHours(0, 0, 0, 0);
-  const epoch = {
-    id: process.env.HODL_EPOCH_ID || "E1",
-    startMs: start.getTime(),
-    endMs: start.getTime() + 13 * 7 * 24 * 60 * 60 * 1000,
-    ...DEFAULT_EPOCH_PARAMS,
-    weeklyPool: Number(process.env.HODL_WEEKLY_POOL || DEFAULT_EPOCH_PARAMS.weeklyPool),
-  };
+  // The STORED epoch, exactly as hodl-pay will use it — never one derived from
+  // defaults. A derived epoch silently previewed the old equal-share rule while
+  // the stored E1 uses the balance-rate rule, so preview and payout disagreed.
+  // `--epoch=ID` (or HODL_EPOCH_ID) previews a named epoch, e.g. a draft before
+  // activation; otherwise the active one.
+  const hodl = await import("../mole/hodlStore.js");
+  await hodl.refreshHodlStore(); // decide from Mongo's current state, not a boot-time cache
+  const wanted = (args.find((a) => a.startsWith("--epoch=")) || "").slice("--epoch=".length) || process.env.HODL_EPOCH_ID || "";
+  const epoch = wanted ? hodl.getEpoch(wanted) : hodl.getActiveEpoch();
+  if (!epoch) {
+    console.error(wanted
+      ? `No stored epoch "${wanted}". Create it with hodl:epoch first.`
+      : "No active epoch. Preview a draft with --epoch=<id>, or create/activate one with hodl:epoch.");
+    process.exit(2);
+  }
 
   const valid = validateEpoch(epoch);
   if (!valid.ok) {
@@ -135,23 +141,34 @@ async function main() {
   }
 
   const when = nextPayoutDate(epoch);
+  const totalWeeks = Math.round((epoch.endMs - epoch.startMs) / WEEK_MS);
+  const balanceRate = Array.isArray(epoch.balanceRates);
   console.log("");
   console.log("HODL Rewards — Tuesday preview          DRY RUN, nothing moves");
   console.log("──────────────────────────────────────────────────────────────");
-  console.log(`  epoch            ${epoch.id}   week 1 of 13`);
+  console.log(`  epoch            ${epoch.id} (${epoch.status})   week ${weekIndexFor(epoch, when.getTime()) ?? "—"} of ${totalWeeks}`);
   console.log(`  payout date      ${when.toDateString()}`);
   console.log(`  weekly pool      ${n(snapshot.weeklyPool)} WinLEW`);
   console.log(`  min hold         ${n(epoch.minHold)} WinLEW`);
+  if (balanceRate) {
+    const w = snapshot.params.activeDaysWindow;
+    console.log(`  rule             balance x rate by active days: ${epoch.balanceRates.map((r) => `${(r * 100).toFixed(3)}%`).join(" / ")} (0..7 days)`);
+    console.log(`  balance counted  up to ${n(LIMITS.MAX_QUALIFYING_BALANCE)} per identity; cap ${n(LIMITS.MAX_PER_PARTICIPANT_WEEK)} each`);
+    console.log(`  active days in   ${w.startIso.slice(0, 10)} .. ${w.endIso.slice(0, 10)} (UTC, end exclusive) — counted as if the snapshot were taken NOW`);
+  }
   console.log("");
   console.log(`  considered       ${result.considered} linked profiles${result.sourceRefreshed ? "" : "  ⚠️ NOT REFRESHED"}`);
   console.log(`  QUALIFIED        ${snapshot.qualifiedCount}`);
-  console.log(`  base share       ${n(snapshot.baseShare)} WinLEW each (before PoV)`);
+  if (!balanceRate) console.log(`  base share       ${n(snapshot.baseShare)} WinLEW each (before PoV)`);
+  if (balanceRate && snapshot.poolScale != null && snapshot.poolScale < 1) {
+    console.log(`  pool scaling     x${Number(snapshot.poolScale).toFixed(4)} (requested exceeded the pool; everyone scaled equally)`);
+  }
   console.log("");
 
   const bonusTotal = snapshot.allocations.reduce(
     (sum, a) => sum + Math.max(0, a.amount - snapshot.baseShare), 0);
   console.log(`  total proposed   ${n(snapshot.totalAllocated)} WinLEW`);
-  console.log(`  of which PoV     ${n(bonusTotal)} redistributed within the pool`);
+  if (!balanceRate) console.log(`  of which PoV     ${n(bonusTotal)} redistributed within the pool`);
   console.log(`  undistributed    ${n(snapshot.undistributed)} (stays in reserve)`);
   console.log(`  reserve after    ${reserve == null ? "unknown" : n(reserve - snapshot.totalAllocated)} WinLEW`);
   console.log("");
@@ -173,7 +190,9 @@ async function main() {
   if (verbose) {
     console.log("  per participant:");
     for (const a of snapshot.allocations) {
-      console.log(`    ${String(a.payoutWallet).slice(0, 8)}…  ${String(n(a.amount)).padStart(7)}  x${a.multiplier}  pov=${a.povScore ?? "—"}`);
+      console.log(balanceRate
+        ? `    ${String(a.payoutWallet).slice(0, 8)}…  ${String(n(a.amount)).padStart(7)}  days=${a.activeDays}  rate=${(Number(a.rate) * 100).toFixed(3)}%  balance=${n(a.balance)}`
+        : `    ${String(a.payoutWallet).slice(0, 8)}…  ${String(n(a.amount)).padStart(7)}  x${a.multiplier}  pov=${a.povScore ?? "—"}`);
     }
     console.log("");
   }
