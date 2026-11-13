@@ -4429,7 +4429,7 @@ app.post("/api/profile/update", simpleRateLimit({ windowMs: 10_000, max: 30 }), 
   app.get("/api/hodl/status", simpleRateLimit({ windowMs: 10_000, max: 60 }), async (_req, res) => {
     try {
       const hodl = await import("./hodlStore.js");
-      const { weekIndexFor, isPayoutDay, LIMITS, DEFAULT_EPOCH_PARAMS } = await import("./hodlEpochs.js");
+      const { weekIndexFor, isPayoutDay, nextPayoutDay, LIMITS, DEFAULT_EPOCH_PARAMS } = await import("./hodlEpochs.js");
       const DAY_NAMES = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
 
       // The bounds governance CANNOT raise. Published because they are the most
@@ -4442,7 +4442,13 @@ app.post("/api/profile/update", simpleRateLimit({ windowMs: 10_000, max: 30 }), 
         maxPovBonusMultiplier: LIMITS.MAX_POV_BONUS_MULTIPLIER,
         minEpochWeeks: LIMITS.MIN_EPOCH_WEEKS,
         maxEpochWeeks: LIMITS.MAX_EPOCH_WEEKS,
+        // Balance-rate rule (owner policy 2026-11-13): the ceilings that matter.
+        maxRatePerWeek: LIMITS.MAX_COMBINED_RATE_PER_WEEK,
+        maxQualifyingBalance: LIMITS.MAX_QUALIFYING_BALANCE,
       };
+      // The server's own zone. "Tuesday" is decided on this calendar (isPayoutDay),
+      // so the page names it instead of letting each viewer's zone shift the date.
+      const payoutTimeZone = (() => { try { return Intl.DateTimeFormat().resolvedOptions().timeZone || null; } catch { return null; } })();
       const povBonusTiers = DEFAULT_EPOCH_PARAMS.povBonusTiers.map((t) => ({ ...t }));
       await hodl.refreshHodlStore().catch(() => {});
 
@@ -4450,13 +4456,19 @@ app.post("/api/profile/update", simpleRateLimit({ windowMs: 10_000, max: 30 }), 
       if (!epoch) {
         // Not an error. No epoch has been activated yet, and the page says so
         // rather than rendering zeros that look like a broken program.
-        return res.json({ ok: true, active: false, epoch: null, weeks: [], limits, povBonusTiers });
+        return res.json({ ok: true, active: false, epoch: null, weeks: [], limits, povBonusTiers, payoutTimeZone });
       }
 
       const now = Date.now();
       const snapshots = hodl.listSnapshots(epoch.id).filter((s) => !s.testData).sort((a, b) => a.weekIndex - b.weekIndex);
       const paid = snapshots.filter((s) => s.status === "paid" || s.status === "partial");
       const last = paid[paid.length - 1] || null;
+      const balanceRate = Array.isArray(epoch.balanceRates) && epoch.balanceRates.length === 8;
+      // Same rule hodl-pay enforces (local weekday, startMs..endMs), skipping a
+      // week that is already paid. A schedule, not a guarantee.
+      const next = nextPayoutDay(epoch, now, {
+        isWeekPaid: (w) => paid.some((s) => Number(s.weekIndex) === w && s.status === "paid"),
+      });
 
       return res.json({
         ok: true,
@@ -4473,18 +4485,17 @@ app.post("/api/profile/update", simpleRateLimit({ windowMs: 10_000, max: 30 }), 
           isPayoutDayToday: isPayoutDay(epoch, new Date()),
           payoutDay: Number(epoch.payoutDay ?? DEFAULT_EPOCH_PARAMS.payoutDay),
           payoutDayName: DAY_NAMES[Number(epoch.payoutDay ?? DEFAULT_EPOCH_PARAMS.payoutDay)] || null,
-          nextPayoutAt: (() => {
-            // Next occurrence of the payout weekday, or null once the epoch ends.
-            const day = Number(epoch.payoutDay ?? DEFAULT_EPOCH_PARAMS.payoutDay);
-            const d = new Date(now);
-            d.setUTCHours(0, 0, 0, 0);
-            const delta = (day - d.getUTCDay() + 7) % 7 || 7;
-            d.setUTCDate(d.getUTCDate() + delta);
-            return d.getTime() <= epoch.endMs ? d.toISOString() : null;
-          })(),
+          nextPayoutAt: next ? new Date(next.atMs).toISOString() : null,
+          nextPayoutDate: next ? next.date : null,
+          nextPayoutWeek: next ? next.weekIndex : null,
+          payoutTimeZone,
+          mode: balanceRate ? "balance-rate" : "equal-share",
+          balanceRates: balanceRate ? epoch.balanceRates.map(Number) : null,
         },
         limits,
-        povBonusTiers,
+        payoutTimeZone,
+        // PoV tiers apply only to equal-share epochs; balance-rate epochs never stack them.
+        povBonusTiers: balanceRate ? [] : povBonusTiers,
         lastDistribution: last && {
           weekIndex: last.weekIndex,
           paidAt: last.updatedAtIso || last.savedAtIso || null,
