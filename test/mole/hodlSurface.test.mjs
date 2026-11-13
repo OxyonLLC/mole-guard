@@ -90,3 +90,15 @@ test("the page reads limits from the API, never hardcoded", () => {
     );
   }
 });
+
+test("snapshots marked testData never count as real payouts, and are labelled", () => {
+  // The live store kept a fixture-shaped e1 "paid" week (users 111/222). It is
+  // annotated, not deleted; every public total and receipt must skip it.
+  const payouts = web.slice(web.indexOf('app.get("/api/hodl/payouts"'), web.indexOf('app.get("/api/hodl/status"'));
+  assert.match(payouts, /\(s\.status === "paid" \|\| s\.status === "partial"\) && !s\.testData/);
+  assert.match(payouts, /testRecords/);
+  assert.match(payouts, /Test record, not a real payout/);
+  const status = web.slice(web.indexOf('app.get("/api/hodl/status"'), web.indexOf('app.get("/api/quiz/leaderboard"'));
+  assert.match(status, /listSnapshots\(epoch\.id\)\.filter\(\(s\) => !s\.testData\)/);
+  assert.match(status, /&& !sn\.testData/);
+});
