@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { envBool } from "../shared/envBool.js";
 
 const schema = z.object({
   // ─────────────────────────────
@@ -64,7 +65,7 @@ const schema = z.object({
   VERIFY_UI_URL: z.string().url().default("https://winlew.co/verify/"),
   BOT_SERVICES_URL: z.string().url().default("https://winlew.co/discord-bots/"),
   GAMING_HUB_URL: z.string().url().optional(),
-  DISCORD_ACTIVITY_ENABLED: z.coerce.boolean().default(false),
+  DISCORD_ACTIVITY_ENABLED: envBool(false),
   DISCORD_ACTIVITY_SESSION_TTL_SEC: z.coerce.number().int().positive().default(21_600),
   CORS_ALLOWED_ORIGINS: z.string().default("https://winlew.co,https://www.winlew.co"),
   PORT: z.coerce.number().int().positive().default(8787),
@@ -88,8 +89,8 @@ const schema = z.object({
   // ─────────────────────────────
   // Guild Role Sync / Diagnostics
   // ─────────────────────────────
-  GUILD_ROLE_SYNC_ENABLED: z.coerce.boolean().default(true),
-  GUILD_ROLE_DIAGNOSTICS_ON_START: z.coerce.boolean().default(true),
+  GUILD_ROLE_SYNC_ENABLED: envBool(true),
+  GUILD_ROLE_DIAGNOSTICS_ON_START: envBool(true),
   GUILD_ROLE_SYNC_BOT_TOKEN: z.string().optional(),
   MOLE_GUILD_ROLE_SYNC_BOT_TOKEN: z.string().optional(),
   UTILITY_GUILD_ROLE_SYNC_BOT_TOKEN: z.string().optional(),
@@ -124,7 +125,7 @@ const schema = z.object({
   // ─────────────────────────────
   // Maintenance
   // ─────────────────────────────
-  MAINTENANCE_MODE: z.coerce.boolean().default(false),
+  MAINTENANCE_MODE: envBool(false),
   MAINTENANCE_REASON: z.string().default("Planned maintenance"),
 });
 
