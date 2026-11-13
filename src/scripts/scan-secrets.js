@@ -141,7 +141,12 @@ const FILENAME_RULES = [
     name: "tracked-keypair-name",
     severity: "CRITICAL",
     hint: "a filename containing 'keypair' or 'wallet' is tracked",
-    test: (path) => /keypair|(?:^|\/)wallet[^/]*\.json$/i.test(path) && !path.includes("wallet_links") && !path.includes("wallet_bans"),
+    // One exact exemption: src/faucet/keypair.js is the loader SOURCE (it reads
+    // the file named by BOT_KEYPAIR_PATH at call time). Only the NAME check is
+    // waived — every content rule still scans it, and any other path containing
+    // "keypair" (bot-keypair.json, a copy elsewhere, keypair.js.bak) is still
+    // CRITICAL. Pinned by test/faucet/treasuryLoader.test.mjs.
+    test: (path) => /keypair|(?:^|\/)wallet[^/]*\.json$/i.test(path) && !path.includes("wallet_links") && !path.includes("wallet_bans") && path !== "src/faucet/keypair.js",
   },
 ];
 
