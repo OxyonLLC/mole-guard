@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
   <link rel="canonical" href="https://winlew.co/hodl/" />
   <title>WinLEW HODL Rewards</title>
-  <meta name="description" content="HODL Rewards recognise consistency: a fixed weekly community allocation shared among verified WinLEW participants, distributed every Tuesday. Not staking, no yield, no lock-up." />
+  <meta name="description" content="HODL Rewards: verified WinLEW holders receive 0.10% to 0.15% of their balance each Tuesday, depending on how many days they took part. Capped, from a fixed community allocation. Nothing is deposited or locked." />
   <link rel="icon" type="image/x-icon" href="/images/favicon.ico" />
   <link rel="stylesheet" href="/assets/nav.css" />
   <style>
@@ -60,16 +60,18 @@
   <div class="wrap">
     <section class="card">
       <div class="eyebrow">HODL Rewards</div>
-      <h1>Consistency, recognised.</h1>
+      <h1>Hold, take part, get rewarded.</h1>
       <p>
         The faucet rewards showing up. The quiz rewards knowing things. Games reward playing.
-        HODL Rewards recognise the one thing none of those measure: <strong>staying</strong>.
+        HODL Rewards recognise <strong>staying</strong>, and staying involved.
       </p>
       <p>
-        A fixed community allocation is shared among verified participants, every week. Not the biggest
-        wallet — <em>every</em> qualifying participant, in equal measure.
+        While an epoch is running, distributions are scheduled for each Tuesday. Each verified holder's
+        reward is a small percentage of their balance: <strong>0.10%</strong> as a base, rising to
+        <strong>0.15%</strong> for taking part on all seven days of the week before. Larger balances earn
+        more, up to clear caps, and every payment comes from a fixed weekly community allocation.
       </p>
-      <div class="tuesday">🗓️ Distributed every Tuesday</div>
+      <div class="tuesday">🗓️ Scheduled every Tuesday</div>
 
       <!-- Disambiguation, added 2026-08-20. Two different things now share the
            word HODL: this weekly programme, and the time-limited HODL +
@@ -79,36 +81,35 @@
            a pointer, not a second copy of the rules. -->
       <p class="muted" style="font-size:13.5px;">
         Not to be confused with the <a href="/news/liquidity-and-hodl-campaign/">HODL + Liquidity Campaign</a> —
-        a separate, time-limited draw for 1,000,000 $WinLEW that closes 1 October 2026.
-        HODL Rewards below are the ongoing weekly programme and are unaffected by it.
+        a separate, time-limited draw for 1,000,000 $WinLEW that closed on 1 October 2026.
+        HODL Rewards below are the ongoing weekly programme.
       </p>
 
-      <!-- Said plainly and early. This is not a financial product, and the
-           language must not let anyone believe it is. -->
+      <!-- Said plainly and early: what the reward is, how it is calculated, and
+           what it is not. Owner decision 2026-11-13: make no claims that the
+           reward is not a return, and show no annualised figures here. -->
       <div class="notice">
-        <strong>This is not staking.</strong> You deposit nothing. Nothing is locked, nothing is at risk,
-        and there is no yield, no APY and no interest. Your tokens stay in your wallet, under your control,
-        the entire time. WinLEW simply recognises who is still here and shares a community allocation.
+        <strong>What this is, plainly.</strong> A weekly reward worked out as a percentage of the WinLEW you
+        hold, paid from a capped community allocation. It is <strong>not staking</strong>: you deposit nothing,
+        nothing is locked, and your tokens never leave your wallet. It is <strong>not guaranteed</strong>:
+        the rates apply only while an epoch is running, Tuesday is the scheduled day rather than a promise
+        (a distribution can be delayed, paused or skipped), a busy week can be scaled down to fit the pool,
+        and an epoch can be ended. A reward paid in WinLEW is only worth what WinLEW is worth.
       </div>
 
       <h2>This epoch</h2>
       <div id="noEpoch" class="notice hidden" style="background:rgba(214,168,102,.09);border-color:rgba(214,168,102,.34)">
-        <strong>No epoch is running yet.</strong> HODL Rewards are built and being prepared; the first
-        epoch has not been activated. Verify your wallet now and you will qualify from week one.
+        <strong>No epoch is running right now.</strong> No rewards are paid between epochs. Verify your
+        wallet now so you qualify from the first snapshot of the next one.
       </div>
       <div id="epochBlock" class="hidden">
         <div class="stats">
           <div class="stat"><b id="statPool">—</b><span>weekly pool</span></div>
-          <div class="stat"><b id="statParticipants">—</b><span>qualified now</span></div>
-          <div class="stat"><b id="statShare">—</b><span>estimated share <span class="est">EST</span></span></div>
+          <div class="stat"><b id="statRates">—</b><span>weekly rate</span></div>
+          <div class="stat"><b id="statParticipants">—</b><span>paid last week</span></div>
           <div class="stat"><b id="statWeek">—</b><span>week of epoch</span></div>
         </div>
         <p class="fine" id="epochDates">—</p>
-        <p class="fine">
-          <strong>The share is an estimate, not a promise.</strong> It is the pool divided by everyone who
-          qualifies <em>right now</em>. Eligibility is fixed by a snapshot taken on the day, so if more
-          people qualify before then, the share is smaller — and if fewer do, larger.
-        </p>
       </div>
 
       <!-- The bounds a governance vote CANNOT raise. This is the most
@@ -125,19 +126,9 @@
         </p>
         <ul class="fine" id="limitsList"></ul>
         <p class="fine">
-          The per-person weekly cap matters for a reason that is easy to miss: without it, a
-          single qualifying wallet in a quiet week would take the entire pool.
+          The caps exist so that the largest wallets cannot take the whole allocation: only part of a
+          large balance counts, and nobody receives more than the per-person cap in a week.
         </p>
-      </div>
-
-      <div class="card" id="povBlock" hidden>
-        <h2>Proof of Value bonus</h2>
-        <p class="fine">
-          A higher <a href="/proof-of-value/">Proof of Value</a> score increases your share of the
-          pool. It <strong>redistributes</strong> what is already there — it never enlarges the pool,
-          so a bonus for one participant is a smaller share for the others.
-        </p>
-        <ul class="fine" id="povTiers"></ul>
       </div>
 
       <h2>How to qualify</h2>
@@ -147,21 +138,62 @@
         <li>Not banned, and not linked to a banned wallet.</li>
       </ul>
       <p class="fine">
-        Qualification is per <strong>account</strong>, not per wallet. One person with five wallets is one
-        participant with one share — the allocation is fixed, so extra wallets would only take from
-        everyone else.
+        Qualification is per <strong>account</strong>, not per wallet. The verified wallets on one account
+        are added together and treated as one holder with one payment, so splitting tokens across wallets
+        changes nothing.
       </p>
 
-      <h2>Holding more does not pay more</h2>
-      <p>
-        Your balance decides <em>whether</em> you qualify. It never decides <em>how much</em> you receive.
-        Someone holding the minimum and someone holding ten million receive the same base share, and there
-        is a test in the codebase that fails if that ever stops being true.
+      <h2>How your reward is worked out</h2>
+      <ol class="rules">
+        <li><strong>Your counted balance.</strong> The WinLEW in your verified wallets at the Tuesday snapshot,
+          counting at most <strong data-hodl="maxQualifyingBalance">5,000,000 WinLEW</strong>.</li>
+        <li><strong>Your active days.</strong> How many of the 7 full UTC days before the snapshot day you
+          took part on (normally Tuesday to Monday). The snapshot day itself does not count.</li>
+        <li><strong>Your rate.</strong> Counted balance × the rate for your active days (table below).</li>
+        <li><strong>The caps.</strong> No more than <strong data-hodl="maxPerParticipantWeek">2,500 WinLEW</strong> to any one person in a week.
+          If everyone's rewards together would exceed the weekly pool, every payment is reduced by the same
+          percentage so the total fits. Amounts are rounded down to whole tokens.</li>
+      </ol>
+
+      <!-- Static fallback = the approved E1 terms, clearly labelled as such.
+           When /api/hodl/status returns the running epoch's balanceRates, the
+           script replaces the rows and the label says the figures are live. -->
+      <p class="fine" id="rateSource"><strong>Example figures:</strong> a static copy of the approved E1
+        terms. Live figures from the server are not shown here, either because no epoch is running yet or
+        because they could not be loaded.</p>
+      <div class="tblWrap">
+        <table>
+          <thead><tr><th>Active days</th><th>Weekly rate</th><th>On 100,000 WinLEW</th><th>On 1,000,000 WinLEW</th></tr></thead>
+          <tbody id="rateRows">
+            <tr><td>0</td><td>0.100%</td><td>100</td><td>1,000</td></tr>
+            <tr><td>1</td><td>0.105%</td><td>105</td><td>1,050</td></tr>
+            <tr><td>2</td><td>0.110%</td><td>110</td><td>1,100</td></tr>
+            <tr><td>3</td><td>0.115%</td><td>115</td><td>1,150</td></tr>
+            <tr><td>4</td><td>0.120%</td><td>120</td><td>1,200</td></tr>
+            <tr><td>5</td><td>0.130%</td><td>130</td><td>1,300</td></tr>
+            <tr><td>6</td><td>0.140%</td><td>140</td><td>1,400</td></tr>
+            <tr><td>7</td><td>0.150%</td><td>150</td><td>1,500</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p class="fine">
+        Examples are before any pool scaling. At the base rate, a counted balance of
+        <span id="capBalance">2,500,000 WinLEW</span> or more already reaches the per-person cap, so extra
+        active days only raise the reward for smaller balances.
       </p>
-      <p>
-        What can vary it slightly is <a href="/proof-of-value/">Proof of Value</a> — participating across
-        the quiz, the faucet, games and governance. Even then the bonus is small and capped, and it
-        redistributes <em>within</em> the weekly allocation rather than adding to it.
+
+      <h2>What counts as an active day</h2>
+      <p>Any one of these, on a UTC calendar day, from your verified account:</p>
+      <ul class="rules">
+        <li>a confirmed <a href="/faucet/">faucet</a> claim</li>
+        <li>a validated game reward claim</li>
+        <li>answering the web quiz</li>
+        <li><code>/mole checkin</code> in the WinLEW Discord</li>
+      </ul>
+      <p class="fine">
+        Several activities on the same day count as one day. Missing a day only costs that day, never the
+        days before it. Each week is counted fresh, and only from server-recorded times. Proof of Value
+        scores do not add a bonus on top of these rates.
       </p>
 
       <h2>Reward history</h2>
@@ -179,7 +211,7 @@
            payments and their transactions rather than ranking anyone by
            balance. Hidden entirely until there is something to show. -->
       <h2>Who got paid</h2>
-      <p class="fine">Every row is a completed payment with the transaction behind it. Names appear only where a participant chose to be shown &mdash; everyone else took part and was paid just the same.</p>
+      <p class="fine">Every row is a completed payment with the transaction behind it. Names appear only where a participant chose to be shown &mdash; everyone else was paid by the same rules.</p>
       <div id="payoutsEmpty" class="fine">No payouts recorded yet.</div>
       <div class="tblWrap hidden" id="payoutsWrap">
         <table>
@@ -190,13 +222,13 @@
 
       <h2>Decided every three months</h2>
       <p>
-        Each epoch runs about three months, and its terms — the weekly allocation, the minimum holding, the
-        Proof of Value bonus — are fixed for its duration and published here. Near the end of an epoch the
-        community votes on the next one. Past epochs are never rewritten; what a week paid stays on record.
+        Each epoch runs about three months (13 weeks), and its terms — the weekly allocation, the minimum
+        holding, the rate table — are fixed for its duration and published here. Near the end of an epoch
+        the community votes on the next one. Past epochs are never rewritten; what a week paid stays on record.
       </p>
       <p class="fine">
-        Governance chooses within hard limits set in code. No vote can authorise an unlimited payout,
-        and no single participant can take more than a capped share of any week.
+        Governance chooses within hard limits set in code (listed above). No vote can raise the weekly
+        rate ceiling, the counted-balance cap or the per-person weekly cap.
       </p>
 
       <div class="grid">
@@ -213,8 +245,10 @@
       </div>
 
       <p class="fine">
-        HODL Rewards are funded from a community allocation and are not guaranteed income. An epoch can be
-        paused or ended, and the terms change between epochs by design. See
+        HODL Rewards are funded from a community allocation held in the WinLEW treasury wallet
+        <a href="https://solscan.io/account/FcEtZqVowuhF2hdysy7qxJYRhu1eNZ8ws2JqHUDmPPjE" target="_blank" rel="noreferrer noopener">diglew.sol</a>
+        (<code>FcEtZqVo…PPjE</code>) and are not guaranteed income or financial advice. An epoch can be paused or ended,
+        and the terms can change between epochs. See
         <a href="/transparency/">Transparency</a> and <a href="/policies/">Policies</a>.
       </p>
     </section>
@@ -234,11 +268,22 @@
 
       var fmt = function (n) { return Number(n || 0).toLocaleString('en-US'); };
       var base = document.documentElement.getAttribute('data-api-base') || '';
+      // Dates are shown on the SERVER's calendar (the one hodl-pay uses to decide
+      // "Tuesday"), so a viewer in another zone never sees the day shift.
+      var tz = null;
+      var dayLabel = function (iso) {
+        try { return new Date(iso).toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric', timeZone: tz || undefined }); }
+        catch (_) { return new Date(iso).toDateString(); }
+      };
+      var setLive = function (key, text) {
+        document.querySelectorAll('[data-hodl="' + key + '"]').forEach(function (el) { el.textContent = text; });
+      };
 
       fetch(base + '?path=/api/hodl/status')
         .then(function (r) { return r.ok ? r.json() : null; })
         .then(function (d) {
           if (!d || !d.ok) return;
+          tz = d.payoutTimeZone || null;
 
           // No epoch is a real state, not a failure. Rendering zeros would make
           // a program that has not started look like one that is broken.
@@ -249,16 +294,15 @@
             document.getElementById('limitsList').innerHTML =
               '<li>Maximum <strong>' + fmt(d.limits.maxWeeklyPool) + '</strong> WinLEW per week</li>' +
               '<li>Maximum <strong>' + fmt(d.limits.maxPerParticipantWeek) + '</strong> to any one person in a week</li>' +
-              '<li>Maximum <strong>' + d.limits.maxPovBonusMultiplier + 'x</strong> Proof of Value bonus</li>' +
+              (d.limits.maxRatePerWeek != null ? '<li>Maximum <strong>' + (d.limits.maxRatePerWeek * 100).toFixed(2) + '%</strong> of counted balance per week</li>' : '') +
+              (d.limits.maxQualifyingBalance != null ? '<li>At most <strong>' + fmt(d.limits.maxQualifyingBalance) + '</strong> WinLEW of any balance counts</li>' : '') +
               '<li>Epochs between <strong>' + d.limits.minEpochWeeks + '</strong> and <strong>' + d.limits.maxEpochWeeks + '</strong> weeks</li>';
             document.getElementById('limitsBlock').hidden = false;
+            // The rule text quotes these caps; replace the static copies with the server's.
+            if (d.limits.maxPerParticipantWeek != null) setLive('maxPerParticipantWeek', fmt(d.limits.maxPerParticipantWeek) + ' WinLEW');
+            if (d.limits.maxQualifyingBalance != null) setLive('maxQualifyingBalance', fmt(d.limits.maxQualifyingBalance) + ' WinLEW');
           }
-          if (d.povBonusTiers && d.povBonusTiers.length) {
-            document.getElementById('povTiers').innerHTML = d.povBonusTiers.map(function (t) {
-              return '<li>Proof of Value <strong>' + t.minScore + '+</strong> → <strong>' + t.multiplier + 'x</strong></li>';
-            }).join('');
-            document.getElementById('povBlock').hidden = false;
-          }
+          // Proof of Value tiers are not rendered: balance-rate epochs never apply them.
 
           if (!d.active || !d.epoch) {
             document.getElementById('noEpoch').classList.remove('hidden');
@@ -269,24 +313,36 @@
           document.getElementById('statPool').textContent = fmt(e.weeklyPool);
           document.getElementById('statWeek').textContent = (e.currentWeek || '—') + ' / ' + (e.totalWeeks || '—');
           document.getElementById('ruleMinHold').textContent = fmt(e.minHold) + ' WinLEW';
-          document.getElementById('epochDates').textContent =
-            'Epoch ' + e.id + ' · ' + new Date(e.startAt).toDateString() + ' → ' + new Date(e.endAt).toDateString();
+          var dates = document.getElementById('epochDates');
+          dates.textContent = 'Epoch ' + e.id + ' · ' + dayLabel(e.startAt) + ' → ' + dayLabel(e.endAt);
 
-          // Payout day and the next date — the page previously showed neither,
-          // so "when does this pay?" had no answer on the page that exists to
-          // answer it.
+          // The next SCHEDULED distribution, computed by the server with the same
+          // rule the payout script enforces. A schedule, not a promise.
           if (e.payoutDayName) {
-            var dates = document.getElementById('epochDates');
-            dates.textContent += ' · pays ' + e.payoutDayName + 's';
-            if (e.nextPayoutAt) dates.textContent += ' · next ' + new Date(e.nextPayoutAt).toDateString();
+            dates.textContent += ' · scheduled on ' + e.payoutDayName + 's';
+            if (e.nextPayoutAt) dates.textContent += ' · next scheduled ' + dayLabel(e.nextPayoutAt);
+            if (tz) dates.textContent += ' (' + tz.replace(/_/g, ' ') + ' calendar)';
           }
 
+          // Only real, completed distributions count here; test records never
+          // reach this page (the API filters them out before it answers).
           var weeks = d.weeks || [];
-          var latest = weeks[weeks.length - 1];
-          var participants = latest ? latest.participants : null;
-          document.getElementById('statParticipants').textContent = participants == null ? '—' : fmt(participants);
-          document.getElementById('statShare').textContent =
-            participants ? '~' + fmt(Math.floor(e.weeklyPool / participants)) : '—';
+          var last = d.lastDistribution;
+          document.getElementById('statParticipants').textContent = last ? fmt(last.participants) : '—';
+
+          var r = e.balanceRates;
+          if (e.mode === 'balance-rate' && r && r.length === 8) {
+            document.getElementById('statRates').textContent = (r[0] * 100).toFixed(2) + '–' + (r[7] * 100).toFixed(2) + '%';
+            document.getElementById('rateRows').innerHTML = r.map(function (v, i) {
+              return '<tr><td>' + i + '</td><td>' + (v * 100).toFixed(3) + '%</td><td>' +
+                     fmt(Math.floor(100000 * v)) + '</td><td>' + fmt(Math.floor(1000000 * v)) + '</td></tr>';
+            }).join('');
+            document.getElementById('rateSource').innerHTML =
+              '<strong>Live figures:</strong> epoch ' + e.id + ' rates, as stored on the server.';
+            if (d.limits && d.limits.maxPerParticipantWeek && r[0] > 0) {
+              document.getElementById('capBalance').textContent = fmt(Math.ceil(d.limits.maxPerParticipantWeek / r[0])) + ' WinLEW';
+            }
+          }
 
           if (weeks.length) {
             document.getElementById('historyEmpty').classList.add('hidden');
@@ -297,7 +353,6 @@
             }).join('');
           }
 
-          var last = d.lastDistribution;
           if (last) {
             document.getElementById('lastDist').textContent =
               'Last distribution: week ' + last.weekIndex + ' — ' + fmt(last.total) +

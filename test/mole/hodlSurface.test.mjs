@@ -81,7 +81,9 @@ test("the page reads limits from the API, never hardcoded", () => {
   // Hardcoding would let the page drift from hodlEpochs.js silently, which is
   // the failure lockListCoverage.test.mjs exists for elsewhere.
   assert.match(page, /d\.limits\.maxWeeklyPool/, "the page must render the API's limits");
-  assert.match(page, /d\.povBonusTiers/, "the page must render the API's bonus tiers");
+  // Balance-rate epochs (E1 onward, owner policy 2026-11-13) never stack PoV
+  // tiers, so the page must not advertise them.
+  assert.ok(!/d\.povBonusTiers/.test(page), "the page must not render PoV bonus tiers");
   const numbers = [LIMITS.MAX_WEEKLY_POOL, LIMITS.MAX_PER_PARTICIPANT_WEEK, DEFAULT_EPOCH_PARAMS.weeklyPool];
   for (const n of numbers) {
     assert.ok(
