@@ -56,6 +56,31 @@ test("caches the first keypair for the life of the process", async () => {
   } finally { rmSync(a.dir, { recursive: true, force: true }); rmSync(b.dir, { recursive: true, force: true }); }
 });
 
+test("a malformed key file never echoes its contents in the error", async () => {
+  const dir = mkdtempSync(join(tmpdir(), "kp-bad-"));
+  try {
+    const secretish = Array.from(Keypair.generate().secretKey);
+    const cases = {
+      truncated: JSON.stringify(secretish).slice(0, 90) + "XYZMARKER",
+      base58: "XYZMARKER4wBqpZM9xaSheZzJSMawUKKwhdpChKbZ5eu5ky4Vigw9",
+      shortArray: JSON.stringify(secretish.slice(0, 32)),
+      outOfRange: JSON.stringify([...secretish.slice(0, 63), 999]),
+    };
+    for (const [name, body] of Object.entries(cases)) {
+      const f = join(dir, `${name}.json`);
+      writeFileSync(f, body);
+      const { loadTreasuryKeypair } = await fresh();
+      assert.throws(() => loadTreasuryKeypair(f), (e) => {
+        assert.match(e.message, /contents not shown/, name);
+        assert.doesNotMatch(e.message, /XYZMARKER|\d{1,3},\d{1,3},\d{1,3}/, `${name}: message leaks file content: ${e.message}`);
+        return true;
+      });
+    }
+    const { loadTreasuryKeypair } = await fresh();
+    assert.throws(() => loadTreasuryKeypair(join(dir, "missing.json")), /could not be read \(ENOENT\)/);
+  } finally { rmSync(dir, { recursive: true, force: true }); }
+});
+
 test("importing the module reads nothing (no import-time key access)", async () => {
   const mod = await fresh();
   assert.deepEqual(Object.keys(mod), ["loadTreasuryKeypair"]);

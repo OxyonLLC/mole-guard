@@ -28,11 +28,40 @@ function resolveRuntimePath(targetPath) {
 
 let cachedKeypair = null;
 
-/** Same resolution/parsing behavior as bot.js's original loadKeypair(). */
+// Errors from here must never carry file contents: V8's JSON.parse message
+// quotes its input, so a truncated key file would put key bytes in the logs.
+function keyFileError(reason) {
+  return new Error(`treasury keypair file ${reason} (contents not shown)`);
+}
+
+/** Same resolution behavior as bot.js's original loadKeypair(); errors never echo the file. */
 export function loadTreasuryKeypair(keypairPath) {
   if (cachedKeypair) return cachedKeypair;
   const resolvedPath = resolveRuntimePath(keypairPath);
-  const bytes = JSON.parse(fs.readFileSync(resolvedPath, 'utf8'));
-  cachedKeypair = Keypair.fromSecretKey(Uint8Array.from(bytes));
+  let text;
+  try {
+    text = fs.readFileSync(resolvedPath, 'utf8');
+  } catch (err) {
+    throw keyFileError(`could not be read (${err.code || 'error'})`);
+  }
+  try {
+    if (process.platform !== 'win32' && (fs.statSync(resolvedPath).mode & 0o077) !== 0) {
+      console.warn('[faucet] treasury keypair file is readable by group/others; chmod 600 it');
+    }
+  } catch { /* the read above succeeded; a stat failure is not fatal */ }
+  let bytes;
+  try {
+    bytes = JSON.parse(text);
+  } catch {
+    throw keyFileError('is not valid JSON');
+  }
+  if (!Array.isArray(bytes) || bytes.length !== 64 || !bytes.every((b) => Number.isInteger(b) && b >= 0 && b <= 255)) {
+    throw keyFileError('is not a 64-byte secret key array');
+  }
+  try {
+    cachedKeypair = Keypair.fromSecretKey(Uint8Array.from(bytes));
+  } catch {
+    throw keyFileError('does not hold a valid secret key');
+  }
   return cachedKeypair;
 }
