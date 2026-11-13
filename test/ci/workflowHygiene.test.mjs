@@ -66,12 +66,20 @@ test("the three §56 checks are all wired", () => {
   }
 });
 
-test("npm run test:ci runs exactly the files npm test runs", () => {
-  // CI runs test:ci (npm test plus a results reporter for the known-failures
-  // gate). If the two file lists drifted, CI could quietly stop running tests.
+test("CI runs every npm test file: in the Tests job or in the Isolated job", async () => {
+  // test:ci = npm test's files minus the supervised stages the Isolated job
+  // runs. If the patterns drifted, or a stage were excluded here but missing
+  // from the matrix, CI could quietly stop running tests.
   const scripts = JSON.parse(readFileSync(resolve(repoRoot, "package.json"), "utf8")).scripts;
-  const files = (s) => s.split(/\s+/).filter((w) => !w.startsWith("-") && w !== "node");
-  assert.deepEqual(files(scripts["test:ci"]), files(scripts.test));
+  assert.equal(scripts["test:ci"], "node tools/ci/run-suite.mjs");
+  const suite = await import("../../tools/ci/run-suite.mjs");
+  const npmTestPatterns = scripts.test.split(/\s+/).filter((w) => !w.startsWith("-") && w !== "node");
+  assert.deepEqual(suite.PATTERNS, npmTestPatterns, "run-suite patterns must equal npm test's");
+  const matrix = (code.match(/stage:\s*\[([^\]]*)\]/) || [])[1]?.split(",").map((s) => s.trim()).filter(Boolean);
+  assert.deepEqual(matrix, suite.isolatedStages(), "the Isolated job matrix must run exactly tools/ci/isolated-stages.json");
+  const all = new Set(suite.expand());
+  for (const f of suite.excludedFiles()) assert.ok(all.has(f), `${f} is excluded from test:ci but npm test does not run it`);
+  assert.match(code, /run\.cjs \$\{\{ matrix\.stage \}\}/, "the Isolated job must run the supervisor per stage");
   assert.match(code, /test-baseline\.mjs check/, "the known-failures gate must run after the suite");
 });
 
