@@ -218,25 +218,26 @@ export const EVENTS = [
     partnerId: null,
     description:
       "An airdrop marking two years since $WinLEW was created on Solana. The token's pump.fun page records its creation as December 7, 2024, so December 7, 2026 is the second anniversary. Announced ahead of time so the date is on the record before the event rather than after it.",
+    // Mechanics published 2026-11-14 (owner decisions; see newsData.js slug two-year-anniversary-airdrop).
     eligibility:
-      "Not yet published. No snapshot has been taken and no eligibility rule has been set, so no wallet qualifies or fails to qualify today.",
+      "Wallets registered with !register in the WinLEW Discord. The 156 wallets registered as of November 14, 2026 count once each (frozen list; sorted, one per line, SHA-256 dfb9a484e71ba1dca699f3ebb3e4197b9d059e69c42d8e297a9bcbfea0a13733). Registrations after that count once per Discord account: the wallet the account has saved when registration closes. Registration closes December 6, 2026 at 00:00 UTC. Project-owned addresses and wallets banned from the faucet are left out. Holding $WinLEW is not required.",
     rewards:
-      "Not yet published. No amount has been committed and none should be inferred from earlier giveaways.",
+      "10,000 $WinLEW per registration, the same for everyone, sent December 7, 2026 from the WinLEW treasury (diglew.sol).",
     rules:
-      "Mechanics to be announced. This record exists to fix the DATE publicly in advance; it deliberately carries no amount, no snapshot and no eligibility criteria, because none have been decided. Nothing here is a promise of tokens.",
-    participationUrl: null,
+      "The final list is committed to the XL1 blockchain and shown on the Oxyon Evidence Explorer before any token is sent. After the airdrop, each payout's Solana transaction is published and checked against that list, wallet by wallet, and can be opened on Solscan.",
+    participationUrl: "/news/two-year-anniversary-airdrop/",
     evidence: [
       { label: "Token creation date — pump.fun coin page (Created Dec 7, 2024)", url: "https://pump.fun/coin/DnrcdQVH7fdbmm4EyD7LjT9mNNozF5HuWMeKcpvjpump" },
       { label: "$WinLEW mint on Solscan", url: "https://solscan.io/token/DnrcdQVH7fdbmm4EyD7LjT9mNNozF5HuWMeKcpvjpump" },
     ],
     results: {
-      summary: "Scheduled for December 7, 2026. Mechanics not yet published.",
+      summary: "Scheduled for December 7, 2026: 10,000 $WinLEW per registration. Registration closes December 6, 2026 at 00:00 UTC.",
       standingsUrl: null,
       winners: null,
       payoutStatus: "not-applicable",
     },
     quizTournament: null,
-    lastUpdatedIso: "2026-08-16",
+    lastUpdatedIso: "2026-11-14",
   },
   {
     // Added 2026-07-17. Milestone-conditional, not date-scheduled — no

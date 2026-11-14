@@ -754,12 +754,38 @@ Only sign this message if you are linking your wallet to The WinLEW Discord.</pr
       "Generated cover for the two-year anniversary airdrop: the category label and headline set on the WinLEW dark gradient.",
     title: "Two Years. December 7.",
     subtitle:
-      "$WinLEW was created on December 7, 2024. On December 7, 2026, there will be an airdrop.",
+      "$WinLEW was created on December 7, 2024. On December 7, 2026, every registered wallet receives 10,000 $WinLEW.",
     date: "2026-08-16",
+    // Mechanics added 2026-11-14 (owner decisions, same day): 10,000 per registration; wallets registered by
+    // 2026-11-14 count once each (frozen list, 156 wallets, canonical SHA-256 below); later registrations count
+    // once per Discord account; registration closes 2026-12-06 00:00 UTC; sent 2026-12-07 from diglew.sol.
+    // The original August text is kept below, unchanged, under its own heading.
     body: `
-<p>$WinLEW was created on Solana on <strong>December 7, 2024</strong>. Its pump.fun page still says so, and anyone can check it.</p>
+<div class="glance">
+<p class="glanceTitle">Update — November 14, 2026: the mechanics</p>
+<ul class="glanceList">
+<li><strong>Amount:</strong> 10,000 $WinLEW per registration. It does not depend on how much you hold, and holding is not required.</li>
+<li><strong>How to register:</strong> in the WinLEW Discord, run <code>!register &lt;your Solana wallet or .sol name&gt;</code>.</li>
+<li><strong>Already registered?</strong> The 156 wallets registered as of November 14, 2026 are already in, and each counts once. You don't need to do anything.</li>
+<li><strong>New registrations</strong> count <strong>once per Discord account</strong>: the wallet your account has saved when registration closes. Registering more wallets adds nothing.</li>
+<li><strong>Registration closes:</strong> December 6, 2026 at 00:00 UTC. The list is fixed at that moment.</li>
+<li><strong>Sent:</strong> December 7, 2026, from the WinLEW treasury (<a href="https://solscan.io/account/FcEtZqVowuhF2hdysy7qxJYRhu1eNZ8ws2JqHUDmPPjE">diglew.sol</a>).</li>
+</ul>
+<p class="glanceFoot">Project-owned addresses and wallets banned from the faucet are left out.</p>
+</div>
 
-<p>On <strong>December 7, 2026</strong> — two years to the day — there will be an anniversary airdrop.</p>
+<p>$WinLEW was created on Solana on <strong>December 7, 2024</strong>. Its pump.fun page still says so, and anyone can check it. On <strong>December 7, 2026</strong> — two years to the day — every registered wallet receives <strong>10,000 $WinLEW</strong>.</p>
+
+<h2>How you can check it</h2>
+<p>The same standard as every other WinLEW claim: don't take our word for it.</p>
+<ul>
+<li><strong>The list can't grow quietly.</strong> The 156 wallets registered as of November 14 are frozen. Sorted, one per line, their SHA-256 is <code>dfb9a484e71ba1dca699f3ebb3e4197b9d059e69c42d8e297a9bcbfea0a13733</code>. The full list will be published with the snapshot, so anyone can recompute it.</li>
+<li><strong>The snapshot is public before anything is sent.</strong> When registration closes, the final list is committed to the XL1 blockchain and shown on the <a href="https://oxyon.io/evidence/">Oxyon Evidence Explorer</a> before any token moves.</li>
+<li><strong>Every payout is on Solscan.</strong> After December 7, each payout's Solana transaction is listed and checked against the snapshot, wallet by wallet. Open any of them on <a href="https://solscan.io/">Solscan</a> yourself.</li>
+</ul>
+
+<h2>The original announcement (August 16, 2026)</h2>
+<p><em>Kept as published. When it was written, the mechanics had not been decided.</em></p>
 
 <h2>What is being announced</h2>
 <p>The date. That is genuinely all, and saying so now is the point: the date goes on the public record months ahead of the event rather than appearing afterwards.</p>
