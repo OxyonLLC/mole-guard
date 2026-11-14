@@ -1739,6 +1739,9 @@
     panel.appendChild(journeys);
     const records = document.createElement('details');
     records.className = 'navRecords';
+    // Open by default (owner, 2026-11-14): opening the menu shows every destination at once instead of hiding
+    // most of them behind a "More & records" click. The summary still collapses it; the panel scrolls (nav.css).
+    records.open = true;
     const summary = document.createElement('summary');
     summary.textContent = 'More & records';
     records.appendChild(summary);
