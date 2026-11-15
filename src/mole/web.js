@@ -47,7 +47,7 @@ import { getIdentityHoldings, meetsThreshold } from "./identityHoldings.js";
 import { getSplBalance, computeLewcrewFlags, getOwnerTokenSnapshot, getTokenAccountSnapshot, getProgramAccountSnapshot, getMintSnapshot, resolveWalletSnsName } from "./solana.js";
 import { syncGuildRolesForUser, fetchGuildMemberFacts } from "./guildRoles.js";
 import { evaluateIdentityAge, explainIdentityRefusal, identityGateConfig, IDENTITY_REASONS } from "./identityAge.js";
-import { refreshManagedFile, getStorageSyncHealth } from "./storage.js";
+import { refreshManagedFile, getStorageSyncHealth, readJson as readManagedJson, writeJson as writeManagedJson } from "./storage.js";
 import { syncIdentity, listSyncedIdentities, canBePaid, unsyncIdentity, accountForIdentity, discordUserIdForAccount, IDENTITY_PROVIDERS } from "./syncedIdentities.js";
 import { mergeAccountsWithRewardGuard, accountsForUser } from "./accountMerge.js";
 import { resolveAccountId } from "./userAccounts.js";
@@ -111,6 +111,8 @@ import { validateRewardClaim, getRewardRulesConfig, resolveRewardMode } from "./
 import { registerXL1ArcadeRoutes } from "../xl1-arcade/routes.js";
 import { getVerifiedXl1Wallet } from "../xl1-arcade/verified-wallet.js";
 import { makeStartVerification } from "../xl1-arcade/verify-start.js";
+import { registerXl1ConnectRoutes } from "../xl1-connect/routes.js";
+import { makeStartConnect } from "../xl1-connect/connect.js";
 import { getCombinedRewardMultiplier } from "../shared/rewardMultipliers.js";
 import { normalizeForgeRequest, routeForgePrompt } from "../winlew-forge/ai-router.js";
 import { getProfilePrefsByUser, saveProfilePrefs } from "./profilePrefs.js";
@@ -2402,6 +2404,16 @@ export async function startWeb() {
     getVerifiedWallet: getVerifiedXl1Wallet,
     startVerification: makeStartVerification({ base: geoHackersVerifyTarget }),
     rateLimit: simpleRateLimit({ windowMs: 10_000, max: 30 }),
+  });
+  // Connect XL1 wallet (P2/P3): every route answers 404 unless XL1_CONNECT_ENABLED=true and the
+  // account is on the trial allowlist. It grants nothing and the arcade does not read it.
+  registerXl1ConnectRoutes(app, {
+    getAccountId: (token) => getSession(token)?.discordUserId ?? null,
+    getLegacyVerifiedWallet: (id) => getVerifiedXl1Wallet(id).catch(() => null),
+    hasXIdentity: (id) => listSyncedIdentities(id).some((s) => s.provider === IDENTITY_PROVIDERS.X),
+    startConnect: makeStartConnect({ base: geoHackersVerifyTarget }),
+    readJson: readManagedJson,
+    writeJson: writeManagedJson,
   });
 
   const geoAgoraApiTarget = String(process.env.GEOAGORA_API_LOCAL_URL || 'http://127.0.0.1:3001').trim();
