@@ -24,7 +24,7 @@ RewriteEngine On
 # to the public response surface. PHP includes still work server-side.
 RewriteRule (^|/)\.tmp-audit(?:\.zip)?(/|$) - [F,L,NC]
 RewriteRule (^|/)log(/|$) - [F,L,NC]
-RewriteRule (^|/)(api-proxy-secret\.php|api-proxy-upstream\.php|\.env[^/]*|[^/]+\.(bak|before|patch))$ - [F,L,NC]
+RewriteRule (^|/)(api-proxy-secret\.php|api-proxy-upstream\.php|\.env[^/]*|[^/]+\.(bak|before|patch|r2-failed)(-[0-9A-Za-z._-]+)?|[^/]+-bak\.html?)$ - [F,L,NC]
 
 # --- Never serve server logs -------------------------------------------
 # The web host writes its OWN access logs into /log/, inside the document
