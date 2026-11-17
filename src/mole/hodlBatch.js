@@ -56,6 +56,20 @@ export function transferId(epochId, weekIndex, discordUserId) {
   return `${epochId}:w${weekIndex}:${discordUserId}`;
 }
 
+/**
+ * The signature of the transaction that paid one allocation: its own chunk's, never another
+ * recipient's. Matched by the stable transferId, then (for older batches) by wallet and amount.
+ * Null when that chunk has no signature yet; never a guess.
+ */
+export function signatureForAllocation(snapshot, alloc) {
+  const chunks = snapshot?.batch?.chunks || [];
+  const id = transferId(snapshot?.epochId, snapshot?.weekIndex, alloc?.discordUserId);
+  const byId = chunks.find((c) => (c.transfers || []).some((t) => t.transferId === id));
+  const chunk = byId || chunks.find((c) => (c.transfers || []).some((t) =>
+    t.payoutWallet && t.payoutWallet === alloc?.payoutWallet && Number(t.amount) === Number(alloc?.amount)));
+  return chunk?.signature || null;
+}
+
 /** A stable id for the whole Tuesday. Re-planning returns the same batch. */
 export function batchIdFor(epochId, weekIndex) {
   return `${epochId}-w${weekIndex}`;

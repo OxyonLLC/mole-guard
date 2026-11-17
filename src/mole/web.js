@@ -4395,13 +4395,13 @@ app.post("/api/profile/update", simpleRateLimit({ windowMs: 10_000, max: 30 }), 
 
       const rows = [];
       for (const snap of snapshots) {
-        // One signature covers a whole chunk of transfers, so the explorer link
-        // is per chunk. Mapping row -> signature is best effort and absent
-        // rather than guessed when the batch shape does not carry it.
-        const signatures = (snap.batch?.chunks || [])
-          .map((c) => c.signature)
-          .filter(Boolean);
+        // Each row links the transaction that paid THAT row: its own chunk's signature, matched by
+        // the stable transferId (hodlBatch.signatureForAllocation). Before 2026-11-17 every row
+        // carried every chunk's signature, so nobody could tell which receipt was theirs.
+        const { signatureForAllocation } = await import("./hodlBatch.js");
         for (const alloc of snap.allocations || []) {
+          const own = signatureForAllocation(snap, alloc);
+          const signatures = own ? [own] : [];
           const who = publicIdentityFor(alloc.discordUserId);
           rows.push({
             epochId: snap.epochId,
