@@ -320,7 +320,12 @@ curl_setopt($ch, CURLOPT_FOLLOWLOCATION, false);
 // The overall timeout stays longer than a read needs because the claim path is
 // genuinely slow: the funding-cluster walk alone budgets 8s before any transfer
 // is attempted. Cutting this to a few seconds would refuse legitimate claims.
-curl_setopt($ch, CURLOPT_CONNECTTIMEOUT, 5);
+//
+// 2026-11-17: raised 5 -> 10. The tunnel is a Tailscale Funnel whose TLS is terminated on the WinLEW
+// PC itself, and libcurl's connect timeout includes that handshake. Under memory pressure on that PC
+// the handshake sometimes took over 5s while the backend was up, so Discord sign-in callbacks failed
+// with proxy_request_failed. 10s still frees a worker quickly when the backend is truly down.
+curl_setopt($ch, CURLOPT_CONNECTTIMEOUT, 10);
 curl_setopt($ch, CURLOPT_TIMEOUT, 25);
 if ($method !== 'GET' && $method !== 'HEAD') {
     curl_setopt($ch, CURLOPT_POSTFIELDS, $body);
