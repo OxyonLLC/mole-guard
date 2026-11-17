@@ -154,6 +154,14 @@
         <p class="center tiny" id="claimNote" style="margin:12px 0 0">Checking the faucet…</p>
       </div>
 
+      <!-- XL1 faucet (GeoHackers): hidden unless /api/xl1-faucet/status answers, i.e. while the server has it on. -->
+      <div class="card hidden" id="xl1Faucet">
+        <h2 style="margin:0 0 6px">XL1 faucet</h2>
+        <p class="tiny" id="xl1FaucetInfo" style="margin:0 0 12px">For members who verified an XL1 wallet.</p>
+        <button class="primary" id="btnXl1Claim" type="button">💧 Claim XL1</button>
+        <p class="center tiny" id="xl1Note" role="status" aria-live="polite" style="margin:12px 0 0"></p>
+      </div>
+
       <div class="grid">
         <a class="tile" href="/quiz/"><span class="ico">🧠</span>Quiz<small>Answer, earn points</small></a>
         <a class="tile" href="/mole-hub/"><span class="ico">🎮</span>Games<small>The Mole Hub arcade</small></a>
@@ -708,5 +716,50 @@
     }
   })();
   </script>
+<script>
+// XL1 faucet card. The session goes only in the x-winlew-session header (these routes refuse it in a URL),
+// so this calls fetch directly rather than hubApiFetch, whose 401 retry would put it in the query string.
+(function () {
+  'use strict';
+  var A = window.WinLEWAuth; if (!A) return;
+  var card = document.getElementById('xl1Faucet'), btn = document.getElementById('btnXl1Claim');
+  var note = document.getElementById('xl1Note'), info = document.getElementById('xl1FaucetInfo');
+  function call(method, path) {
+    var s = ''; try { s = A.getAuth().session || ''; } catch (e) {}
+    if (!s) return Promise.resolve(null);
+    return fetch(A.hubApiUrl(path), { method: method, headers: { 'x-winlew-session': s, accept: 'application/json' }, cache: 'no-store' })
+      .then(function (r) { return r.json().catch(function () { return {}; }).then(function (b) { return { status: r.status, body: b }; }); })
+      .catch(function () { return null; });
+  }
+  function load() {
+    call('GET', '/api/xl1-faucet/status').then(function (r) {
+      if (!r || r.status !== 200) { card.classList.add('hidden'); return; }
+      var b = r.body || {}, f = b.faucet || {};
+      card.classList.remove('hidden');
+      if (!b.verified) {
+        info.innerHTML = 'Verify an XL1 wallet first: <a href="/xl1/verify/">verify on winlew.co</a>, or run /verify in Discord.';
+        btn.disabled = true; return;
+      }
+      btn.disabled = false;
+      var every = f.cooldownHours ? (' Once every ' + f.cooldownHours + ' h,') : '';
+      info.textContent = 'Pays your verified wallet ' + b.wallet + '.' + every + ' the same limit as the Discord /faucet.';
+    });
+  }
+  btn.addEventListener('click', function () {
+    btn.disabled = true; note.textContent = 'Sending…';
+    call('POST', '/api/xl1-faucet/claim').then(function (r) {
+      if (r && r.status === 201 && r.body && r.body.ok) {
+        note.textContent = '✅ ' + (r.body.amount ? r.body.amount + ' XL1 sent' : 'Sent') + ' to ' + r.body.wallet + '. ';
+        var link = r.body.explorer;
+        if (link && /^https:\/\//.test(link)) { var a = document.createElement('a'); a.href = link; a.rel = 'noopener'; a.textContent = 'See the transaction'; note.appendChild(a); }
+        return;
+      }
+      btn.disabled = false;
+      note.textContent = (r && r.body && r.body.message) || 'The faucet could not take this claim right now.';
+    });
+  });
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', load); else load();
+})();
+</script>
 </body>
 </html>

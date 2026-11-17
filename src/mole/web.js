@@ -112,6 +112,7 @@ import { registerXL1ArcadeRoutes } from "../xl1-arcade/routes.js";
 import { getVerifiedXl1Wallet } from "../xl1-arcade/verified-wallet.js";
 import { makeStartVerification } from "../xl1-arcade/verify-start.js";
 import { registerXl1ConnectRoutes } from "../xl1-connect/routes.js";
+import { registerXl1FaucetRoutes } from "../xl1-faucet/routes.js";
 import { makeStartConnect } from "../xl1-connect/connect.js";
 import { getCombinedRewardMultiplier } from "../shared/rewardMultipliers.js";
 import { normalizeForgeRequest, routeForgePrompt } from "../winlew-forge/ai-router.js";
@@ -2414,6 +2415,15 @@ export async function startWeb() {
     startConnect: makeStartConnect({ base: geoHackersVerifyTarget }),
     readJson: readManagedJson,
     writeJson: writeManagedJson,
+  });
+
+  // "Claim XL1" on winlew.co/app: GeoHackers' XL1 faucet for a signed-in, verified member. Every route
+  // answers 404 unless XL1_FAUCET_WEB_ENABLED=true and GEOHACKERS_FAUCET_CLAIM_TOKEN is set. The wallet
+  // is the member's verified XL1 wallet; the amount, cooldown and caps are GeoHackers' /claim.
+  registerXl1FaucetRoutes(app, {
+    getAccountId: (token) => getSession(token)?.discordUserId ?? null,
+    getVerifiedWallet: getVerifiedXl1Wallet,
+    rateLimit: simpleRateLimit({ windowMs: 15_000, max: 6 }),
   });
 
   const geoAgoraApiTarget = String(process.env.GEOAGORA_API_LOCAL_URL || 'http://127.0.0.1:3001').trim();
