@@ -55,6 +55,22 @@
     .caRow{display:flex;gap:8px;margin-top:10px}
     .caBtn{flex:1;text-align:center;padding:11px;border-radius:12px;border:1px solid var(--line);
       background:rgba(255,255,255,.05);color:inherit;font:inherit;font-weight:800;font-size:13px;cursor:pointer;text-decoration:none}
+    /* Two tokens, two chains (2026-11-17): $WinLEW on Solana, $XL1 on XYO Layer One. */
+    .tag{display:inline-block;font-size:11.5px;font-weight:800;letter-spacing:.02em;padding:4px 10px;border-radius:999px;margin:0 0 10px}
+    .tagSol{background:rgba(153,69,255,.16);color:#c9a6ff;border:1px solid rgba(153,69,255,.4)}
+    .tagXl1{background:rgba(0,200,170,.12);color:#7fe3cf;border:1px solid rgba(0,200,170,.35)}
+    .lead{font-size:13.5px;color:var(--muted);line-height:1.55;margin:0 0 12px}
+    .lead b{color:var(--text)}
+    .lead a,.help a,.where a{color:var(--brand)}
+    .where{display:grid;gap:10px}
+    .where div{display:flex;gap:10px;align-items:flex-start;font-size:13px;color:var(--muted);line-height:1.5}
+    .where b{color:var(--text)}
+    .help{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+    .help > div{border:1px solid var(--line);border-radius:16px;padding:14px}
+    .help h3{margin:0 0 4px;font-size:15px}
+    .help p{margin:0 0 8px;font-size:12px;color:rgba(246,239,232,.6);line-height:1.5}
+    .help a{display:block;font-size:13.5px;font-weight:700;margin:6px 0 0;text-decoration:none}
+    @media (max-width:420px){.help{grid-template-columns:1fr}}
   </style>
 </head>
 <body>
@@ -150,13 +166,17 @@
 
       <div class="card">
         <h1 style="margin-bottom:12px">What are we doing today?</h1>
-        <button class="primary" id="btnClaim" type="button">💧 Claim your drip</button>
+        <span class="tag tagSol">$WinLEW · on Solana</span>
+        <p class="lead"><b>$WinLEW</b> is WinLEW's token on <b>Solana</b>. To claim the drip, your Solana wallet must <b>hold at least 1,000 $WinLEW</b>. Holding also earns weekly <a href="/hodl/">HODL rewards</a>.</p>
+        <button class="primary" id="btnClaim" type="button">💧 Claim your $WinLEW drip</button>
         <p class="center tiny" id="claimNote" style="margin:12px 0 0">Checking the faucet…</p>
       </div>
 
       <!-- XL1 faucet (GeoHackers): hidden unless /api/xl1-faucet/status answers, i.e. while the server has it on. -->
       <div class="card hidden" id="xl1Faucet">
+        <span class="tag tagXl1">$XL1 · on XYO Layer One</span>
         <h2 style="margin:0 0 6px">XL1 faucet</h2>
+        <p class="lead"><b>$XL1</b> is the coin of <b>XYO Layer One</b>, a different chain from Solana. This faucet is run by <b>Oxyon</b> through the GeoHackers bot.</p>
         <p class="tiny" id="xl1FaucetInfo" style="margin:0 0 12px">For members who verified an XL1 wallet.</p>
         <button class="primary" id="btnXl1Claim" type="button">💧 Claim XL1</button>
         <p class="center tiny" id="xl1Note" role="status" aria-live="polite" style="margin:12px 0 0"></p>
@@ -165,12 +185,47 @@
       <div class="grid">
         <a class="tile" href="/quiz/"><span class="ico">🧠</span>Quiz<small>Answer, earn points</small></a>
         <a class="tile" href="/mole-hub/"><span class="ico">🎮</span>Games<small>The Mole Hub arcade</small></a>
+        <a class="tile" href="/hodl/"><span class="ico">💎</span>HODL rewards<small>Hold $WinLEW, earn weekly</small></a>
+        <a class="tile" href="/xl1/arcade/"><span class="ico">🕹️</span>XL1 Arcade<small>Play, earn $XL1</small></a>
         <a class="tile" href="/leaderboards/"><span class="ico">🏆</span>Leaderboard<small>Where you rank</small></a>
         <a class="tile" href="/contribute/"><span class="ico">🤝</span>Contribute<small>Back the project</small></a>
         <a class="tile" href="/about/"><span class="ico">📖</span>About<small>What WinLEW is</small></a>
         <a class="tile" href="/"><span class="ico">🌐</span>Website<small>Everything else</small></a>
       </div>
     </section>
+    <!-- Two tokens, two chains, two teams (2026-11-17). Always shown, signed in or not. -->
+    <section id="tokens" aria-labelledby="tokensTitle">
+      <div class="card">
+        <h2 id="tokensTitle" style="margin:0 0 10px">Which token lives where</h2>
+        <div class="where">
+          <div><span class="tag tagSol" style="margin:0;white-space:nowrap">$WinLEW</span><span>On <b>Solana</b>. Hold it in a Solana wallet such as Phantom or Solflare. Its contract address is below.</span></div>
+          <div><span class="tag tagXl1" style="margin:0;white-space:nowrap">$XL1</span><span>On <b>XYO Layer One</b>. Hold it in an XL1 wallet such as <a href="https://oxyon.io/products/oxyon-wallet" rel="noopener">Oxyon Wallet</a>. Verify it once to receive XL1 rewards.</span></div>
+        </div>
+      </div>
+    </section>
+
+    <section id="help" aria-labelledby="helpTitle">
+      <div class="card">
+        <h2 id="helpTitle" style="margin:0 0 10px">Help and support</h2>
+        <div class="help">
+          <div>
+            <h3>WinLEW</h3>
+            <p>$WinLEW, the drip, the quiz, games and HODL.</p>
+            <a href="https://discord.gg/PSCrBzqdbE" rel="noopener">💬 WinLEW Discord</a>
+            <a href="mailto:support@winlew.co">✉️ support@winlew.co</a>
+          </div>
+          <div>
+            <h3>Oxyon</h3>
+            <p>$XL1, the XL1 faucet, Oxyon Wallet and wallet verification.</p>
+            <a href="https://discord.gg/t5SZ7JDknR" rel="noopener">💬 UnOfficial XYO Discord</a>
+            <a href="mailto:support@oxyon.io">✉️ support@oxyon.io</a>
+            <a href="https://oxyon.io/docs/" rel="noopener">📖 Oxyon docs</a>
+          </div>
+        </div>
+        <p class="tiny" style="margin:12px 0 0">No one from either team will ever ask for your recovery phrase or private key.</p>
+      </div>
+    </section>
+
     <!-- Contract address, always shown. Someone gets asked "what's the CA?"
          in a chat and needs it in one tap, whatever screen they are on — so
          this sits outside the state sections rather than inside `ready`.
@@ -287,11 +342,11 @@
           return;
         }
         if (data && data.reason === 'verification_required') { show('needVerify'); return; }
-        btn.textContent = '💧 Claim your drip';
+        btn.textContent = '💧 Claim your $WinLEW drip';
         btn.disabled = false;
         note.textContent = (data && (data.message || data.reason)) || 'That did not go through.';
       } catch (err) {
-        btn.textContent = '💧 Claim your drip';
+        btn.textContent = '💧 Claim your $WinLEW drip';
         btn.disabled = false;
         note.textContent = 'Network problem — try again in a moment.';
       }
