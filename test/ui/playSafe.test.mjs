@@ -91,7 +91,7 @@ test('pages the Play app opens load the guard and mark sideload text', () => {
 
 test('server backstops send Play-app APK requests back to /app/', () => {
   const htaccess = fs.readFileSync('src/public/.htaccess', 'utf8');
-  assert.match(htaccess, /RewriteCond %\{HTTP_USER_AGENT\} WinLEWPlay\/ \[NC\]\nRewriteRule \(\^jdid93hf8dh\(\/\|\$\)\|\\\.\(apk\|xapk\|apks\)\$\) \/app\/ \[R=302,L,NC\]/);
+  assert.match(htaccess, /RewriteCond %\{HTTP_USER_AGENT\} WinLEWPlay\/ \[NC\]\nRewriteRule \(\^jdid93hf8dh\(\/\|\$\)\|\\\.\(apk\|xapk\|apks\)\$\) https:\/\/winlew\.co\/app\/ \[R=302,L,NC\]/);
   const web = fs.readFileSync('src/mole/web.js', 'utf8');
   assert.ok(web.indexOf('WinLEWPlay') > 0 && web.indexOf('WinLEWPlay') < web.indexOf('express.static('));
 });

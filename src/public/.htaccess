@@ -42,9 +42,11 @@ RewriteRule ^log(/|$) - [F,L]
 # from Play may not get users to download apps from outside Play. The Play app
 # (1.0.2+) adds "WinLEWPlay/" to its user agent, so requests it makes for the
 # beta APK page or any APK go back to the app home. Browsers are unaffected.
+# Absolute https target: SSL ends upstream, so a relative target became http://,
+# which the app (cleartext off) cannot open.
 # assets/play-safe.js hides the links; the app also refuses them natively.
 RewriteCond %{HTTP_USER_AGENT} WinLEWPlay/ [NC]
-RewriteRule (^jdid93hf8dh(/|$)|\.(apk|xapk|apks)$) /app/ [R=302,L,NC]
+RewriteRule (^jdid93hf8dh(/|$)|\.(apk|xapk|apks)$) https://winlew.co/app/ [R=302,L,NC]
 
 # Keep this file minimal on shared hosting.
 # Do NOT force HTTPS here because many shared hosts/CDN setups
