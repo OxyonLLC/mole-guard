@@ -49,6 +49,7 @@ test('the arcade guide: three steps, every platform, only known wallet links', (
   for (const n of [1, 2, 3]) assert.match(guide, new RegExp(`data-step="${n}"`))
   for (const p of ['android', 'desktop', 'iphone']) { assert.match(guide, new RegExp(`data-platform-tab="${p}"`)); assert.match(guide, new RegExp(`data-platform-panel="${p}"`)) }
   const allowed = new Set([
+    'https://play.google.com/store/apps/details?id=io.oxyon.wallet',
     'https://oxyon.io/wallet/android/', 'https://wallet.oxyon.io/', INVITE,
     'https://chromewebstore.google.com/detail/xl1-wallet/fblbagcjeigmhakkfgjpdlcapcgmcfbm',
     'https://chromewebstore.google.com/detail/dmppahjigfpdddppjhnekgealjbkbljn',

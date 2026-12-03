@@ -2345,6 +2345,17 @@ export async function startWeb() {
     });
   }
 
+  // Google Play app (user agent "WinLEWPlay/"): no APK or APK download page,
+  // same rule as the .htaccess one that production uses. Play suspended
+  // WinLEW 1.0.1 on 2026-12-02 for linking users to apps outside Play.
+  app.use((req, res, next) => {
+    if (/WinLEWPlay\//i.test(req.get("user-agent") || "")
+        && /^\/jdid93hf8dh(\/|$)|\.(apk|xapk|apks)$/i.test(req.path)) {
+      return res.redirect(302, "/app/");
+    }
+    return next();
+  });
+
   app.use((req, res, next) => {
     if (!isPublicRequestPath(req.path)) return res.status(404).end();
     return next();

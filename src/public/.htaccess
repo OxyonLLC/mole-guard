@@ -37,6 +37,15 @@ RewriteRule (^|/)(api-proxy-secret\.php|api-proxy-upstream\.php|\.env[^/]*|[^/]+
 # path is what actually holds.
 RewriteRule ^log(/|$) - [F,L]
 
+# --- Google Play app: no sideloading -------------------------------------
+# Play suspended WinLEW 1.0.1 (2026-12-02, Device and Network Abuse): an app
+# from Play may not get users to download apps from outside Play. The Play app
+# (1.0.2+) adds "WinLEWPlay/" to its user agent, so requests it makes for the
+# beta APK page or any APK go back to the app home. Browsers are unaffected.
+# assets/play-safe.js hides the links; the app also refuses them natively.
+RewriteCond %{HTTP_USER_AGENT} WinLEWPlay/ [NC]
+RewriteRule (^jdid93hf8dh(/|$)|\.(apk|xapk|apks)$) /app/ [R=302,L,NC]
+
 # Keep this file minimal on shared hosting.
 # Do NOT force HTTPS here because many shared hosts/CDN setups
 # already terminate SSL upstream, which can cause redirect loops.

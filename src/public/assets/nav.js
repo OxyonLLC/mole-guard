@@ -3,6 +3,14 @@
 // active-link marking. Works with any page using the standard
 // .nav > .navInner > .navLinks markup, with a .navToggle button
 // (aria-controls pointing at the .navLinks id). See docs/site-navigation.md.
+// Inside the WinLEW Google Play app, load the sideload-link guard (play-safe.js)
+// on every page that uses this nav, including pages that don't include it themselves.
+(function () {
+  if (window.__winlewPlaySafe || !/\bWinLEWPlay\//.test(navigator.userAgent || '')) return;
+  const s = document.createElement('script');
+  s.src = '/assets/play-safe.js';
+  (document.head || document.documentElement).appendChild(s);
+})();
 (function () {
   const ABOUT_PATH = '/about/';
   // The signed-in home of the site. / is the storefront for arrivals only.
