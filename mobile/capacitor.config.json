@@ -9,6 +9,7 @@
     "errorPath": "offline.html"
   },
   "android": {
+    "appendUserAgent": "WinLEWPlay/1",
     "allowMixedContent": false
   },
   "ios": {

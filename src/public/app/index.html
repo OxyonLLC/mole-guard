@@ -77,6 +77,7 @@
     .help a{display:block;font-size:13.5px;font-weight:700;margin:6px 0 0;text-decoration:none}
     @media (max-width:420px){.help{grid-template-columns:1fr}}
   </style>
+  <script src="/assets/play-safe.js"></script>
 </head>
 <body>
   <div class="wrap">
@@ -85,11 +86,11 @@
       <b>WinLEW</b>
     </div>
 
-    <p class="tiny"><a class="link" href="/">WinLEW website</a> · <a class="link" href="/jdid93hf8dh/">Android beta download &amp; installation guidance</a></p>
+    <p class="tiny"><a class="link" href="/">WinLEW website</a><span data-sideload> · <a class="link" href="/jdid93hf8dh/">Android beta download &amp; installation guidance</a></span></p>
 
     <!-- Update prompt. Hidden unless a newer build is actually published, and
          never blocking — the app stays usable on the old version. -->
-    <section id="updateBar" class="hidden">
+    <section id="updateBar" class="hidden" data-sideload>
       <div class="card" style="border-color:rgba(214,168,102,.45)">
         <b>Update available</b>
         <p style="margin:6px 0 12px" id="updateWhat">A newer WinLEW build is ready.</p>
@@ -386,6 +387,8 @@
     async function checkForUpdate() {
       const App = window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.App;
       if (!App || typeof App.getInfo !== 'function') return; // not the native app
+      // Google Play builds (1.0.2+ say so in the user agent) never look for APK updates.
+      if (typeof navigator !== 'undefined' && /\bWinLEWPlay\//.test(navigator.userAgent || '')) return;
       try {
         const [info, res] = await Promise.all([
           App.getInfo(),
