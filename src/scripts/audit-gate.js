@@ -48,42 +48,13 @@ const ACCEPTED = {
 // permanent. Never usable for a critical advisory.
 const ACCEPTED_UNTIL = {
   // (zod was accepted until 2026-12-31 and removed when zod 4 landed.)
-  // 2026-11-17: the picomatch ReDoS chain. No fixed version exists anywhere yet.
-  picomatch: {
-    reviewBy: "2027-01-31",
-    reason:
-      "GHSA-fc5q-39xc-vjpf: picomatch <= 4.0.7 ReDoS through single-branch repeated extglobs, with NO patched release (first_patched_version null, published 2026-10-19). It needs an attacker-controlled glob PATTERN. Here every pattern is fixed in code: the matcher behind the entries below. Re-check on reviewBy; upgrade as soon as a patched picomatch ships.",
-  },
-  micromatch: {
-    reviewBy: "2027-01-31",
-    reason:
-      "GHSA-fc5q-39xc-vjpf: picomatch <= 4.0.7 ReDoS through single-branch repeated extglobs, with NO patched release (first_patched_version null, published 2026-10-19). It needs an attacker-controlled glob PATTERN. Here every pattern is fixed in code: used by http-proxy-middleware to match its path filters, which src/mole/web.js defines (e.g. '/geoagora-api'); request paths are inputs, never patterns. Re-check on reviewBy; upgrade as soon as a patched picomatch ships.",
-  },
-  "http-proxy-middleware": {
-    reviewBy: "2027-01-31",
-    reason:
-      "GHSA-fc5q-39xc-vjpf: picomatch <= 4.0.7 ReDoS through single-branch repeated extglobs, with NO patched release (first_patched_version null, published 2026-10-19). It needs an attacker-controlled glob PATTERN. Here every pattern is fixed in code: direct dependency; its filters and pathRewrite rules are constants in src/mole/web.js. Re-check on reviewBy; upgrade as soon as a patched picomatch ships.",
-  },
-  anymatch: {
-    reviewBy: "2027-01-31",
-    reason:
-      "GHSA-fc5q-39xc-vjpf: picomatch <= 4.0.7 ReDoS through single-branch repeated extglobs, with NO patched release (first_patched_version null, published 2026-10-19). It needs an attacker-controlled glob PATTERN. Here every pattern is fixed in code: used by chokidar for file watching (development). Re-check on reviewBy; upgrade as soon as a patched picomatch ships.",
-  },
-  chokidar: {
-    reviewBy: "2027-01-31",
-    reason:
-      "GHSA-fc5q-39xc-vjpf: picomatch <= 4.0.7 ReDoS through single-branch repeated extglobs, with NO patched release (first_patched_version null, published 2026-10-19). It needs an attacker-controlled glob PATTERN. Here every pattern is fixed in code: file watcher used by nodemon (development). Re-check on reviewBy; upgrade as soon as a patched picomatch ships.",
-  },
-  readdirp: {
-    reviewBy: "2027-01-31",
-    reason:
-      "GHSA-fc5q-39xc-vjpf: picomatch <= 4.0.7 ReDoS through single-branch repeated extglobs, with NO patched release (first_patched_version null, published 2026-10-19). It needs an attacker-controlled glob PATTERN. Here every pattern is fixed in code: used by chokidar for file watching (development). Re-check on reviewBy; upgrade as soon as a patched picomatch ships.",
-  },
-  nodemon: {
-    reviewBy: "2027-01-31",
-    reason:
-      "GHSA-fc5q-39xc-vjpf: picomatch <= 4.0.7 ReDoS through single-branch repeated extglobs, with NO patched release (first_patched_version null, published 2026-10-19). It needs an attacker-controlled glob PATTERN. Here every pattern is fixed in code: development restarter; never runs in the production pm2 processes; its watch globs are its own config. Re-check on reviewBy; upgrade as soon as a patched picomatch ships.",
-  },
+  // (2026-11-17 to 2026-12-03: the picomatch ReDoS chain, GHSA-fc5q-39xc-vjpf, was
+  // accepted here for picomatch, micromatch, anymatch, chokidar, readdirp,
+  // http-proxy-middleware and nodemon. The advisory no longer matches the installed
+  // picomatch 2.3.2, so all seven were removed. http-proxy-middleware had meanwhile
+  // picked up two NEW high advisories that this acceptance was hiding (request
+  // smuggling via fixRequestBody; gateway crash on ws Upgrade + RST, and web.js
+  // proxies with ws: true). Fixed by 3.0.11 in the same change.)
 };
 
 const todayUtc = new Date().toISOString().slice(0, 10);
