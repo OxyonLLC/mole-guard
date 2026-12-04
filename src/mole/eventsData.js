@@ -150,7 +150,16 @@ export const EVENTS = [
     imageAlt: "Cover art for the HODL + Liquidity Campaign announcement.",
     title: "Buy & HODL or Add Liquidity — 1,000,000 WinLEW Draw",
     type: EVENT_TYPES.GIVEAWAY,
-    status: EVENT_STATUSES.LIVE,
+    // POSTPONED, not LIVE (2026-12-04). Entries closed on schedule on 2026-10-01,
+    // but the draw was not held: no closing snapshot was taken and the draw
+    // method was never published. The pill read "Live" for two months after the
+    // close because app.js labels by the stored status before the date bucket.
+    // POSTPONED is the closest existing status (the window ended, the draw is
+    // late); statusLabel shows the owner's wording, "Closed — Draw Pending", on
+    // the card. It becomes COMPLETED only with public evidence: the published
+    // draw and the verified payment.
+    status: EVENT_STATUSES.POSTPONED,
+    statusLabel: "Closed — Draw Pending",
     startIso: "2026-08-18T02:31:22Z",
     endIso: "2026-10-01T00:00:00Z",
     timezone: "UTC",
@@ -181,13 +190,13 @@ export const EVENTS = [
     evidence: [],
     results: {
       summary:
-        "Running. Opening snapshots taken 2026-08-18T02:31Z — WinLEW at slot 439971290, pool LP at slot 439971320, both published under docs/holder-snapshots/ and reproducible with `npm run snapshot:holders`. The closing snapshot is due 2026-10-01T00:00Z, BEFORE Raydium Farm Round 2 reopens the same day: staking LP tokens moves them out of your wallet, so the close is deliberately sequenced ahead of it. No winner has been drawn.",
+        "Participation closed on 2026-10-01T00:00Z and no further entries are being accepted. The draw was not completed as scheduled, and that oversight is ours: the closing snapshot was not taken on time and the draw method was never published. Eligibility has since been reconstructed from public on-chain records, checked against the opening snapshots published in August (slots 439971290 and 439971320), under the original rules, unchanged. The project waives its own developer-controlled entries. The committed 1,000,000 WinLEW reward remains outstanding and will be honoured. The draw will be held separately from the December 7 anniversary airdrop: its procedure, eligible entries and the future Solana block that decides it will be published at least 48 hours before that block. No winner has been drawn and nothing has been paid.",
       standingsUrl: null,
       winners: null,
       payoutStatus: "not-applicable",
     },
     quizTournament: null,
-    lastUpdatedIso: "2026-08-20",
+    lastUpdatedIso: "2026-12-04",
   },
   {
     // Added 2026-08-16. The launch date is EVIDENCED, not assumed: pump.fun's
