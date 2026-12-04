@@ -189,6 +189,11 @@ export const EVENTS = [
     // the article are the ONLY two places the rules exist — everywhere else on
     // the site links here rather than restating them, so there is one copy to
     // keep correct rather than four that drift apart.
+    // Publicly promised obligation (see src/mole/eventObligations.js). Owed since the close; reconstructed
+    // eligibility approved 2026-12-04; the draw procedure is published after the Dec 7 anniversary.
+    obligation: { kind: "committed", amount: 1000000, token: "WinLEW", dueIso: "2026-10-01T00:00:00Z", state: "owed" },
+    closingSnapshot: { dueIso: "2026-10-01T00:00:00Z", slot: null, sha256: null, note: "not taken; reconstructed from on-chain history 2026-12-04" },
+    drawProcedureUrl: null,
     articleUrl: "/news/liquidity-and-hodl-campaign/",
     evidence: [],
     results: {
@@ -196,7 +201,7 @@ export const EVENTS = [
         "Participation closed on 2026-10-01T00:00Z and no further entries are being accepted. The draw was not completed as scheduled, and that oversight is ours: the closing snapshot was not taken on time and the draw method was never published. Eligibility has since been reconstructed from public on-chain records, checked against the opening snapshots published in August (slots 439971290 and 439971320), under the original rules, unchanged. The project waives its own developer-controlled entries. The committed 1,000,000 WinLEW reward remains outstanding and will be honoured. The draw will be held separately from the December 7 anniversary airdrop: its procedure, eligible entries and the future Solana block that decides it will be published at least 48 hours before that block. No winner has been drawn and nothing has been paid.",
       standingsUrl: null,
       winners: null,
-      payoutStatus: "not-applicable",
+      payoutStatus: "pending",
     },
     quizTournament: null,
     lastUpdatedIso: "2026-12-04",
@@ -233,6 +238,7 @@ export const EVENTS = [
     // Mechanics published 2026-11-14 (owner decisions; see newsData.js slug two-year-anniversary-airdrop).
     eligibility:
       "Wallets registered with !register in the WinLEW Discord. The 156 wallets registered as of November 14, 2026 count once each (frozen list; sorted, one per line, SHA-256 dfb9a484e71ba1dca699f3ebb3e4197b9d059e69c42d8e297a9bcbfea0a13733). Registrations after that count once per Discord account: the wallet the account has saved when registration closes. Registration closes December 6, 2026 at 00:00 UTC. Project-owned addresses and wallets banned from the faucet are left out. Holding $WinLEW is not required.",
+    obligation: { kind: "per-participant", amount: 10000, token: "WinLEW", dueIso: "2026-12-07T00:00:00Z", state: "scheduled" },
     rewards:
       "10,000 $WinLEW per registration, the same for everyone, sent December 7, 2026 from the WinLEW treasury (diglew.sol).",
     rules:
@@ -280,6 +286,7 @@ export const EVENTS = [
     description:
       "Announced via the official @LetEveryOneWin X account: when the account reaches 500 followers, one randomly selected follower will receive 1,000,000 WinLEW. As of this writing (2026-07-17), the account has 66 followers — independently confirmed by fetching the account's live profile page, matching the owner's own supplied figure. This giveaway has not yet triggered.",
     eligibility: "Followers of @LetEveryOneWin at the time the account reaches 500 followers — the exact selection method was not specified in the original announcement.",
+    obligation: { kind: "conditional", amount: 1000000, token: "WinLEW", trigger: "@LetEveryOneWin reaches 500 followers", state: "pending-trigger" },
     rewards: "1,000,000 WinLEW to one randomly selected follower, per the original announcement.",
     rules: "Triggers when @LetEveryOneWin reaches 500 followers — a follower-count milestone, not a scheduled date. No fixed start/end time exists to record.",
     participationUrl: "https://x.com/LetEveryOneWin",
@@ -336,6 +343,7 @@ export const EVENTS = [
     description:
       "Announced via the @WinLewToken X account: a #WinLewGiveaway is planned when the WinLEW token reaches 100 holders, with a further giveaway planned at 500 holders. Counted directly on-chain on 2026-08-13, the token has 75 holders — 75 wallets with a non-zero balance, out of 226 token accounts in total. That figure includes the liquidity pool, the burn wallet and the locked reserves, which are addresses rather than people. Neither milestone has triggered yet.",
     eligibility: "Not fully specified in the original announcement beyond following @WinLewToken and @LetEveryOneWin.",
+    obligation: { kind: "unspecified", amount: null, token: "WinLEW", trigger: "holder milestones", state: "pending-trigger" },
     rewards: "Not specified in the original announcement — amount to be determined when each milestone is reached.",
     rules: "Two-stage: triggers first at 100 holders, then again at 500 holders — a holder-count milestone, not a scheduled date. No fixed start/end time exists to record.",
     participationUrl: "https://x.com/WinLewToken",
