@@ -150,7 +150,13 @@ export const EVENTS = [
     imageAlt: "Cover art for the HODL + Liquidity Campaign announcement.",
     title: "Buy & HODL or Add Liquidity — 1,000,000 WinLEW Draw",
     type: EVENT_TYPES.GIVEAWAY,
-    status: EVENT_STATUSES.LIVE,
+    // POSTPONED, not LIVE (2026-12-04). Entries closed on schedule on 2026-10-01,
+    // but the draw was not held: no closing snapshot was taken and the draw
+    // method was never published. The pill read "Live" for two months after the
+    // close because app.js labels by the stored status before the date bucket.
+    // POSTPONED is the honest existing status: the window ended, the draw is late.
+    // It becomes COMPLETED only with public evidence (the draw and the payment).
+    status: EVENT_STATUSES.POSTPONED,
     startIso: "2026-08-18T02:31:22Z",
     endIso: "2026-10-01T00:00:00Z",
     timezone: "UTC",
@@ -181,13 +187,13 @@ export const EVENTS = [
     evidence: [],
     results: {
       summary:
-        "Running. Opening snapshots taken 2026-08-18T02:31Z — WinLEW at slot 439971290, pool LP at slot 439971320, both published under docs/holder-snapshots/ and reproducible with `npm run snapshot:holders`. The closing snapshot is due 2026-10-01T00:00Z, BEFORE Raydium Farm Round 2 reopens the same day: staking LP tokens moves them out of your wallet, so the close is deliberately sequenced ahead of it. No winner has been drawn.",
+        "Entries closed 2026-10-01T00:00Z, but the draw has not been held yet, and that is our failure: the closing snapshot was not taken on time and the draw method was never published. The committed 1,000,000 WinLEW stands. The closing state is being reconstructed from public on-chain history (checked against the published opening snapshots at slots 439971290 and 439971320), and the method, the eligible entries and the draw block will be published before any draw. The rules are not being changed after the fact. No winner has been drawn and nothing has been paid.",
       standingsUrl: null,
       winners: null,
       payoutStatus: "not-applicable",
     },
     quizTournament: null,
-    lastUpdatedIso: "2026-08-20",
+    lastUpdatedIso: "2026-12-04",
   },
   {
     // Added 2026-08-16. The launch date is EVIDENCED, not assumed: pump.fun's
