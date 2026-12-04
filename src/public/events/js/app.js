@@ -222,7 +222,9 @@ function renderEventCard(event, groups, featured) {
   el.id = `event-${event.id}`;
 
   const bucket = bucketOf(event, groups);
-  const statusInfo = STATUS_LABELS[event.status] || STATUS_LABELS[bucket] || { text: event.status, cls: 'completed' };
+  const baseStatus = STATUS_LABELS[event.status] || STATUS_LABELS[bucket] || { text: event.status, cls: 'completed' };
+  // An event may word its pill more precisely (e.g. "Closed — Draw Pending") while keeping its status's styling.
+  const statusInfo = event.statusLabel ? { ...baseStatus, text: String(event.statusLabel) } : baseStatus;
   const featuredBadge = featured ? '<div class="featuredBadge">⭐ Next up</div>' : '';
 
   const evidenceLinks = (event.evidence || [])
