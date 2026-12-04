@@ -58,7 +58,8 @@ test("no served page fetches /api/ directly", () => {
   const offenders = [];
 
   for (const file of servedFiles()) {
-    const rel = relative(repoRoot, file);
+    // Forward slashes on every platform, so the exemptions below also match on Windows.
+    const rel = relative(repoRoot, file).replace(/\\/g, "/");
     // wallet-auth.js documents the rule in prose; legacy-app.js is dead code
     // referenced by no page (verified 2026-08-08) and is left as-is.
     if (rel.endsWith("assets/wallet-auth.js")) continue;
