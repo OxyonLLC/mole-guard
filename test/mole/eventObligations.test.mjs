@@ -44,7 +44,17 @@ test("an unclassified giveaway is flagged", () => {
 });
 
 test("a scheduled obligation is not overdue before its date plus grace", () => {
-  const e = { ...base, endIso: null, obligation: { kind: "per-participant", amount: 10, dueIso: "2026-12-07T00:00:00Z", state: "scheduled" } };
+  const e = { ...base, endIso: null, obligation: { kind: "per-participant", amount: 10, dueIso: "2026-12-07T00:00:00Z", state: "scheduled", verified: "x" } };
   assert.deepEqual(lifecycleWarnings(e, NOW), []);
   assert.ok(lifecycleWarnings(e, Date.parse("2026-12-30T00:00:00Z")).includes("obligation_overdue_14d"));
+});
+
+test("every outstanding commitment says when its state was last verified", () => {
+  for (const r of outstandingCommitments(EVENTS, NOW)) assert.ok(!r.warnings.includes("state_not_verified"), r.id);
+});
+
+test("an unknown historical status is reported, never assumed paid or unpaid", () => {
+  const e = { ...base, endIso: null, obligation: { kind: "committed", amount: 1, state: "unknown", verified: "x" } };
+  assert.ok(lifecycleWarnings(e, NOW).includes("historical_status_unknown"));
+  assert.deepEqual(obligationErrors({ ...e, results: { payoutStatus: "unknown" } }), []);
 });
