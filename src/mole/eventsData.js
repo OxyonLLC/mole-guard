@@ -413,7 +413,7 @@ function toMs(iso) {
  * this site with zero public evidence, the same standard partnersData.js
  * already applies to ACTIVE partner status).
  */
-export function validateEventRecord(event) {
+export function validateEventRecord(event, nowMs = Date.now()) {
   const errors = [];
   if (!event?.id) errors.push("missing_id");
   if (!event?.title) errors.push("missing_title");
@@ -425,6 +425,21 @@ export function validateEventRecord(event) {
   const evidenceCount = (event?.evidence || []).length;
   if (event?.status === EVENT_STATUSES.COMPLETED && evidenceCount === 0) {
     errors.push("completed_status_requires_evidence");
+  }
+  // Lifecycle guards (added after the Aug–Oct 2026 draw stayed "Live" for two
+  // months past its close with no error anywhere).
+  const endMs = toMs(event?.endIso);
+  const ended = Boolean(endMs) && nowMs > endMs;
+  if (event?.status === EVENT_STATUSES.LIVE && ended) errors.push("live_after_end");
+  if (event?.type === EVENT_TYPES.GIVEAWAY) {
+    if (event?.status === EVENT_STATUSES.COMPLETED
+      && (!(event?.results?.winners?.length > 0) || event?.results?.payoutStatus !== "paid")) {
+      errors.push("completed_giveaway_requires_winners_and_payment");
+    }
+    if (ended && event?.status !== EVENT_STATUSES.COMPLETED && event?.status !== EVENT_STATUSES.CANCELLED
+      && !String(event?.results?.summary || "").trim()) {
+      errors.push("ended_giveaway_requires_results_note");
+    }
   }
   return { ok: errors.length === 0, errors };
 }
