@@ -10,6 +10,22 @@ const compare = require('../../tools/test-audit/compare.cjs');
 
 const root = path.resolve(process.env.WINLEW_TEST_ROOT || '');
 
+// These tests exercise the isolation guard, so they mean nothing (and are unsafe) without it. Under a plain
+// `npm test` the guard is not loaded and WINLEW_TEST_ROOT is empty, so `root` would be the REPOSITORY ROOT: the
+// tests below would litter it (guard-self-test/, lookalike-data/, guard-escape.txt) and, past the traversal check,
+// write db.json through a junction into src/quiz/data. Fail closed: run only when the guard is active and the root
+// is a disposable child of .test-tmp; otherwise skip, saying why.
+const { guardActive } = (() => {
+  const disposableParent = path.resolve(__dirname, '..', '..', '.test-tmp');
+  const configured = String(process.env.WINLEW_TEST_ROOT || '').trim();
+  const underTmp = configured !== '' && path.resolve(configured).startsWith(disposableParent + path.sep);
+  return { guardActive: process.env.WINLEW_TEST_ISOLATED === '1' && underTmp };
+})();
+if (!guardActive) {
+  test('isolation-guard tests run only under the isolated runner (npm run test:isolated)', { skip: 'guard not active: WINLEW_TEST_ISOLATED/WINLEW_TEST_ROOT not set to a .test-tmp root' }, () => {});
+  return;
+}
+
 test('allows writes only inside the configured disposable root', () => {
   const file = path.join(root, 'guard-self-test', 'ok.txt');
   fs.mkdirSync(path.dirname(file), { recursive: true });
