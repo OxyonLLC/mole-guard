@@ -78,8 +78,18 @@ function canonical(value) {
   return JSON.stringify(value ?? null);
 }
 
+/**
+ * The exact text the fingerprint is computed from. Published by the API so ANYONE can recompute the fingerprint
+ * (sha256 of this UTF-8 string) and compare it with the copy posted publicly before voting opened. Detection inside
+ * the code alone is not enough: whoever edits the rules can also edit the stored hash. The independent check is the
+ * public copy, which a later edit cannot change.
+ */
+export function ballotRulesCanonical(proposal) {
+  return canonical(lockedFields(proposal));
+}
+
 export function ballotRulesFingerprint(proposal) {
-  return `sha256:${createHash("sha256").update(canonical(lockedFields(proposal))).digest("hex")}`;
+  return `sha256:${createHash("sha256").update(ballotRulesCanonical(proposal), "utf8").digest("hex")}`;
 }
 
 /** Plain-language rules for the public page and API, shown before voting begins. */
@@ -193,6 +203,13 @@ export function validateBallotRules(proposal, proposals = []) {
         errors.push("runoff_length_mismatch");
       }
       if (proposal.allowPurchasedWeight !== parent.allowPurchasedWeight) errors.push("runoff_weighting_differs_from_parent");
+      // Owner decisions 2026-12-05: a runoff needs the same minimum turnout as its parent; a runoff is never extended
+      // (short turnout -> advisory feedback); a tied runoff is reported; there is no runoff of a runoff. No random
+      // selection or maintainer tiebreak exists anywhere in this module.
+      if (r.quorumMinVotes !== pr.quorumMinVotes) errors.push("runoff_quorum_differs_from_parent");
+      if (r.quorumExtension) errors.push("runoff_cannot_be_extended");
+      if (r.tieRule.type !== TIE_RULES.REPORT) errors.push("runoff_ties_must_be_reported");
+      if (parent.runoffOf) errors.push("runoff_of_a_runoff_not_allowed");
     }
   }
   return { ok: errors.length === 0, errors };

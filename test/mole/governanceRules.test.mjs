@@ -110,9 +110,8 @@ describe("result conditions (plurality, unweighted)", () => {
   });
   test("still insufficient after the one extension: advisory feedback, no community decision", () => {
     const base = gameBallot();
-    const p = gameBallot({ quorumRule: { ...base.quorumRule, extensionsApplied: [{ endIso: new Date(Date.parse(base.votingEndIso) + 7 * DAY).toISOString(), reason: "turnout" }] } });
-    p.votingStartIso = base.votingStartIso; p.votingEndIso = base.votingEndIso;
-    voteMany(p, { "Root Glide": 9 });
+    voteMany(base, { "Root Glide": 9 }); // cast before the extension, under the locked rules
+    const p = { ...base, quorumRule: { ...base.quorumRule, extensionsApplied: [{ endIso: new Date(Date.parse(base.votingEndIso) + 7 * DAY).toISOString(), reason: "turnout" }] } };
     const o = computeResults(p).outcome;
     assert.equal(o.status, "quorum-not-met"); assert.deepEqual(o.nextStep, { action: "publish-as-advisory-feedback" });
   });
@@ -220,6 +219,39 @@ describe("rules cannot change silently after a ballot opens", () => {
   });
 });
 
+describe("the fingerprint cannot be swapped together with the rules", () => {
+  test("internal: rules edited without a new hash are refused at vote time", () => {
+    const p = gameBallot(); p.quorumRule = { ...p.quorumRule, minVotes: 2 };
+    assert.equal(castVote({ proposal: p, walletAddress: wallet("m1"), discordUserId: "777000000000000020", choice: "Dig Lew" }).error, "rules_fingerprint_mismatch");
+  });
+  test("internal: rules AND hash replaced after the first vote: every later vote is refused", () => {
+    const p = gameBallot();
+    assert.equal(castVote({ proposal: p, walletAddress: wallet("l1"), discordUserId: "777000000000000021", choice: "Dig Lew" }).ok, true);
+    const lock = computeResults(p).rulesLock;
+    assert.equal(lock.rulesHash, p.rulesHash);
+    const swapped = { ...p, quorumRule: { ...p.quorumRule, minVotes: 1 } };
+    swapped.rulesHash = R.ballotRulesFingerprint(swapped); // the "replace both" attack: source validation passes
+    assert.deepEqual(R.validateBallotRules(swapped).errors, []);
+    assert.equal(castVote({ proposal: swapped, walletAddress: wallet("l2"), discordUserId: "777000000000000022", choice: "PacMole" }).error, "rules_changed_after_opening");
+    assert.notEqual(computeResults(swapped).rulesLock.rulesHash, swapped.rulesHash, "the published lock exposes the swap");
+  });
+  test("outsider: sha256 of the published canonical text reproduces the fingerprint, with no project code", async () => {
+    const { createHash } = await import("node:crypto");
+    const p = gameBallot();
+    const canonicalText = R.ballotRulesCanonical(p); // what the API publishes as rulesCanonical
+    assert.equal(`sha256:${createHash("sha256").update(canonicalText, "utf8").digest("hex")}`, p.rulesHash);
+    const parsed = JSON.parse(canonicalText); // and it is readable: the outsider sees exactly which rules were fixed
+    assert.deepEqual(parsed.choices, GAMES);
+    assert.equal(parsed.rules.allowPurchasedWeight, false);
+    assert.equal(parsed.rules.quorumMinVotes, 10);
+  });
+  test("outsider: a swapped ballot no longer matches the fingerprint posted before opening", () => {
+    const posted = gameBallot().rulesHash; // e.g. in the announcement, before voting
+    const p = gameBallot(); p.tieRule = { type: "report" }; p.rulesHash = R.ballotRulesFingerprint(p);
+    assert.notEqual(p.rulesHash, posted);
+  });
+});
+
 describe("runoffs", () => {
   function runoffFor(parent, choices, overrides = {}) {
     const start = Date.parse(parent.votingEndIso);
@@ -247,6 +279,25 @@ describe("runoffs", () => {
     assert.ok(R.validateBallotRules(runoffFor(parent, ["Dig Lew", "PacMole"]), []).errors.includes("runoff_parent_missing"));
     const noRule = gameBallot({ tieRule: { type: "report" } });
     assert.ok(R.validateBallotRules(runoffFor(noRule, ["Dig Lew", "PacMole"]), [noRule]).errors.includes("parent_has_no_runoff_rule"));
+  });
+  test("owner limits: same turnout minimum, never extended, ties reported, no runoff of a runoff", () => {
+    const parent = gameBallot();
+    const errs = (p, ps = [parent]) => R.validateBallotRules(p, ps).errors;
+    assert.ok(errs(runoffFor(parent, ["Dig Lew", "PacMole"], { quorumRule: { type: "fixed", minVotes: 5 } })).includes("runoff_quorum_differs_from_parent"));
+    assert.ok(errs(runoffFor(parent, ["Dig Lew", "PacMole"], { quorumRule: { type: "fixed", minVotes: 10, extension: { days: 7, max: 1 } } })).includes("runoff_cannot_be_extended"));
+    assert.ok(errs(runoffFor(parent, ["Dig Lew", "PacMole"], { tieRule: { type: "runoff", days: 3 } })).includes("runoff_ties_must_be_reported"));
+    const first = runoffFor(parent, ["Dig Lew", "PacMole"]);
+    const second = runoffFor({ ...first, tieRule: { type: "runoff", days: 3 } }, ["Dig Lew", "PacMole"]);
+    assert.ok(errs(second, [parent, { ...first, tieRule: { type: "runoff", days: 3 } }]).includes("runoff_of_a_runoff_not_allowed"));
+  });
+  test("a runoff short of turnout is published as advisory feedback (no extension)", () => {
+    const ro = runoffFor(gameBallot(), ["Dig Lew", "Tunnel Tap"]);
+    const o = R.decideOutcome({ proposal: ro, votesByChoice: { "Dig Lew": 5, "Tunnel Tap": 3 }, weightByChoice: { "Dig Lew": 5, "Tunnel Tap": 3 }, voters: 8, threshold: 0.5 });
+    assert.equal(o.status, "quorum-not-met"); assert.deepEqual(o.nextStep, { action: "publish-as-advisory-feedback" });
+  });
+  test("no random or developer tiebreak exists in the module", () => {
+    const src = fs.readFileSync(new URL("../../src/mole/governanceRules.js", import.meta.url), "utf8");
+    assert.ok(!/Math\.random|randomInt|randomBytes|tiebreak(er)?\s*[:=]/i.test(src));
   });
   test("a tie inside the runoff is reported, never resolved silently", () => {
     const parent = gameBallot();

@@ -57,6 +57,14 @@ function describeOutcome(results, total) {
   return o.final ? 'Not passed' : 'Not passing';
 }
 
+function lockLine(p) {
+  const lock = p.results?.rulesLock;
+  if (!lock) return '<br>Not yet locked: the first accepted vote locks these rules.';
+  return lock.rulesHash === p.rulesHash
+    ? `<br>Locked at the first vote (${esc(fmtDate(lock.lockedAtIso))}); unchanged since.`
+    : '<br><strong>Warning: these rules differ from the ones locked at the first vote.</strong>';
+}
+
 let currentProposal = null;
 let pendingChoice = null;
 
@@ -264,7 +272,7 @@ async function loadProposal() {
     const rulesEl = document.getElementById('rRules');
     if (rulesEl) {
       const lines = Array.isArray(p.rulesText) ? p.rulesText : [];
-      rulesEl.innerHTML = lines.length ? `<ul>${lines.map((l) => `<li>${esc(l)}</li>`).join('')}</ul>${p.rulesHash ? `<p class="muted" style="font-size:12px;">Rules fingerprint (published ${esc(fmtDate(p.rulesPublishedIso))}): <code>${esc(p.rulesHash)}</code></p>` : ''}` : '—';
+      rulesEl.innerHTML = lines.length ? `<ul>${lines.map((l) => `<li>${esc(l)}</li>`).join('')}</ul>${p.rulesHash ? `<p class="muted" style="font-size:12px;">Rules fingerprint (published ${esc(fmtDate(p.rulesPublishedIso))}): <code>${esc(p.rulesHash)}</code>${lockLine(p)}<br>Check it yourself: the SHA-256 of <code>rulesCanonical</code> in this proposal's API record (<code>/api/governance/proposals/${esc(p.id)}</code>) must equal this fingerprint, and the fingerprint must match the one we posted before voting opened.</p>` : ''}` : '—';
     }
     setText('rSnapshot', p.snapshotRule || '—');
     const discussionEl = document.getElementById('rDiscussionLink');
