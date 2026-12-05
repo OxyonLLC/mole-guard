@@ -44,6 +44,19 @@ function getProposalId() {
   return new URLSearchParams(window.location.search).get('id') || '';
 }
 
+// v1.2: the server's decided outcome. Ties are always shown as ties; nothing is picked among tied leaders.
+function describeOutcome(results, total) {
+  const o = results?.outcome;
+  if (total === 0) return 'No votes yet';
+  if (!o) return results?.approvalPassed ? 'Passing' : 'Not passing';
+  const lead = o.final ? '' : 'So far: ';
+  if (o.status === 'quorum-not-met') return `${lead}Turnout below minimum`;
+  if (o.status === 'tie') return `${lead}Tie: ${o.leaders.join(' / ')}`;
+  if (o.status === 'winner') return `${lead}${o.final ? 'Winner' : 'Leading'}: ${o.winner}`;
+  if (o.status === 'passed') return o.final ? 'Passed' : 'Passing';
+  return o.final ? 'Not passed' : 'Not passing';
+}
+
 let currentProposal = null;
 let pendingChoice = null;
 
@@ -52,7 +65,7 @@ function renderResults(results, choices) {
   setText('resTotal', total);
   setText('resQuorum', results?.quorumMet ? `Met (${results.quorumMinVotes} needed)` : `Not yet met (${results.quorumMinVotes} needed)`);
   setText('resThreshold', `${Math.round((results?.approvalThreshold || 0) * 100)}%`);
-  setText('resOutcome', total === 0 ? 'No votes yet' : (results?.approvalPassed ? 'Passing' : 'Not passing'));
+  setText('resOutcome', describeOutcome(results, total));
   setText('resUpdated', `Weighting: ${results?.weightingMethod || '—'} · Data last updated ${fmtDate(results?.dataLastUpdatedIso)}`);
 
   const bar = document.getElementById('choiceBar');
@@ -245,7 +258,14 @@ async function loadProposal() {
     setText('rVotingMethod', p.votingMethod || '—');
     setText('rEligibility', p.eligibilityRule ? `Verified wallet, ≥ ${p.eligibilityRule.minWinlewBalance} WinLEW` : '—');
     setText('rQuorum', p.quorumRule ? `${p.quorumRule.minVotes} votes (${p.quorumRule.type})` : '—');
-    setText('rThreshold', `${Math.round((data.proposal.results?.approvalThreshold || 0) * 100)}%`);
+    setText('rThreshold', data.proposal.results?.rules?.decisionRule === 'plurality'
+      ? 'Most votes wins'
+      : `${Math.round((data.proposal.results?.approvalThreshold || 0) * 100)}%`);
+    const rulesEl = document.getElementById('rRules');
+    if (rulesEl) {
+      const lines = Array.isArray(p.rulesText) ? p.rulesText : [];
+      rulesEl.innerHTML = lines.length ? `<ul>${lines.map((l) => `<li>${esc(l)}</li>`).join('')}</ul>${p.rulesHash ? `<p class="muted" style="font-size:12px;">Rules fingerprint (published ${esc(fmtDate(p.rulesPublishedIso))}): <code>${esc(p.rulesHash)}</code></p>` : ''}` : '—';
+    }
     setText('rSnapshot', p.snapshotRule || '—');
     const discussionEl = document.getElementById('rDiscussionLink');
     if (discussionEl) discussionEl.innerHTML = p.discussionUrl ? `<a href="${esc(p.discussionUrl)}" target="_blank" rel="noreferrer">Open discussion ↗</a>` : 'None linked';
