@@ -27,6 +27,15 @@ function inventory(root) {
   }
   walk(root); return result;
 }
+function androidInPackage(root, actual) {
+  const metaName = 'public/jdid93hf8dh/latest.json';
+  if (!actual[metaName]) throw new Error('Android metadata missing from package');
+  const meta = JSON.parse(fs.readFileSync(path.join(root, metaName), 'utf8'));
+  if (!/^\/jdid93hf8dh\/[A-Za-z0-9._-]+\.apk$/.test(String(meta.url)) || !/^[0-9a-f]{64}$/.test(String(meta.sha256))) throw new Error('Android metadata invalid');
+  const apk = actual['public' + meta.url];
+  if (apk && apk.sha256 !== meta.sha256) throw new Error('APK discrepancy');
+  return { version: meta.version, build: meta.build, url: meta.url, artifact: apk ? 'verified' : 'absent' };
+}
 function verify(root, manifest) {
   if (manifest.format !== 'winlew-deployment-overlay-v1') throw new Error('Unknown release format');
   const actual = inventory(root); delete actual['release.json'];
@@ -34,9 +43,11 @@ function verify(root, manifest) {
   if (Object.keys(actual).length !== Object.keys(manifest.files).length
     || Object.entries(actual).some(([name, value]) => value.bytes !== manifest.files[name]?.bytes
       || value.sha256 !== manifest.files[name]?.sha256)) throw new Error('Release inventory/hash discrepancy');
-  const apk = actual['public/jdid93hf8dh/winlew-beta-0.2.1.apk'];
-  if (apk?.sha256 !== 'cbe67a8de3f14a4dadde8019db24e30e052be94ae618ed2dd32a1a7d891d10d7') throw new Error('APK discrepancy');
-  return { files: Object.keys(actual).length, releaseId: manifest.releaseId, verified: true };
+  // The Android download is checked against the package's OWN latest.json, never a pinned version (OA-049:
+  // a pin to the 0.2.1 beta made every later release fail). The APK is uploaded by hand and may be left out
+  // of a package; the result says so instead of passing it silently.
+  const android = androidInPackage(root, actual);
+  return { files: Object.keys(actual).length, releaseId: manifest.releaseId, verified: true, android };
 }
 const requiredGates = Object.freeze(['apachePhpCurl', 'pathInfo', 'httpsCertificate', 'outboundUpstreams',
   'cacheAndDenyRules', 'existingRuntimeBaseline', 'retainedAuxiliaryServices', 'persistentPathsPreserved',
@@ -56,4 +67,4 @@ function preflight(plan) {
   for (const gate of requiredGates) if (plan.gates?.[gate] !== true) blockers.push(gate);
   return { ready: blockers.length === 0, blockers };
 }
-module.exports = { digest, relativePath, inventory, verify, preflight, requiredGates };
+module.exports = { digest, relativePath, inventory, verify, preflight, requiredGates, androidInPackage };
