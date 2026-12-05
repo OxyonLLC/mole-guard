@@ -76,6 +76,7 @@ import {
   computeBurnProgress,
 } from "./burnEvents.js";
 import { baseUnitsToDecimalString } from "../faucet/amount.js";
+import { marketFetch } from "./marketFetch.js";
 import { buildCirculatingSupply } from "./circulatingSupply.js";
 import { logSiteEvent, SOURCES as SITE_LOG_SOURCES, isDiscordId } from "./siteLog.js";
 
@@ -5571,7 +5572,7 @@ app.post("/api/profile/update", simpleRateLimit({ windowMs: 10_000, max: 30 }), 
   };
 
   async function fetchGeckoTerminalMarket(pool) {
-    const res = await fetch(`https://api.geckoterminal.com/api/v2/networks/solana/pools/${pool}`);
+    const res = await marketFetch(`https://api.geckoterminal.com/api/v2/networks/solana/pools/${pool}`);
     if (!res.ok) throw new Error(`geckoterminal_http_${res.status}`);
     const data = await res.json();
     const attrs = data?.data?.attributes;
@@ -5589,7 +5590,7 @@ app.post("/api/profile/update", simpleRateLimit({ windowMs: 10_000, max: 30 }), 
   }
 
   async function fetchDexScreenerMarket(pool) {
-    const res = await fetch(`https://api.dexscreener.com/latest/dex/tokens/${cfg.WINLEW_MINT}`);
+    const res = await marketFetch(`https://api.dexscreener.com/latest/dex/tokens/${cfg.WINLEW_MINT}`);
     if (!res.ok) throw new Error(`dexscreener_http_${res.status}`);
     const data = await res.json();
     const pairs = Array.isArray(data.pairs) ? data.pairs : [];
@@ -5608,7 +5609,7 @@ app.post("/api/profile/update", simpleRateLimit({ windowMs: 10_000, max: 30 }), 
   }
 
   async function fetchPumpFunMarket() {
-    const res = await fetch(`https://frontend-api-v3.pump.fun/coins/${cfg.WINLEW_MINT}`);
+    const res = await marketFetch(`https://frontend-api-v3.pump.fun/coins/${cfg.WINLEW_MINT}`);
     if (!res.ok) throw new Error(`pumpfun_http_${res.status}`);
     const data = await res.json();
     // Named for what it is. This was `circulating`, which was misleading in a
