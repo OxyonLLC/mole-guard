@@ -22,6 +22,7 @@ import {
   getProposalById,
 } from "./governanceData.js";
 import { MAX_PURCHASED_VOTES_PER_PROPOSAL } from "./governancePricing.js";
+import { allowsPurchasedWeight, effectiveVotingEndIso, decideOutcome, resolveBallotRules } from "./governanceRules.js";
 
 // 1 free vote (eligibility-based) + up to MAX_PURCHASED_VOTES_PER_PROPOSAL
 // paid vote weight (src/mole/governanceVoteCredits.js) — see the 2026-07-28
@@ -61,7 +62,9 @@ function castVote({ proposal, walletAddress, discordUserId, choice, weight = 1 }
   if (proposal.votingStartIso && now < Date.parse(proposal.votingStartIso)) {
     return { ok: false, error: "voting_not_started" };
   }
-  if (proposal.votingEndIso && now > Date.parse(proposal.votingEndIso)) {
+  // Includes any quorum extension applied under the proposal's declared policy (governanceRules.js).
+  const endIso = effectiveVotingEndIso(proposal);
+  if (endIso && now > Date.parse(endIso)) {
     return { ok: false, error: "voting_closed" };
   }
   if (!Array.isArray(proposal.choices) || !proposal.choices.includes(choice)) {
@@ -71,7 +74,10 @@ function castVote({ proposal, walletAddress, discordUserId, choice, weight = 1 }
 
   // Clamped here (not just trusted from the caller) — never below the 1 free
   // vote every eligible wallet gets, never above the hard cap.
-  const safeWeight = Math.min(MAX_TOTAL_WEIGHT, Math.max(1, Math.round(Number(weight) || 1)));
+  // A proposal that disables Vote Fund weighting is one participant, one vote, whatever the caller passes.
+  const safeWeight = allowsPurchasedWeight(proposal)
+    ? Math.min(MAX_TOTAL_WEIGHT, Math.max(1, Math.round(Number(weight) || 1)))
+    : 1;
 
   const votes = readAllVotes();
   if (!votes[proposal.id]) votes[proposal.id] = {};
@@ -177,6 +183,9 @@ function computeResults(proposal) {
   const topChoice = Object.entries(weightByChoice).sort((a, b) => b[1] - a[1])[0];
   const topChoiceShare = totalWeightCast > 0 && topChoice ? topChoice[1] / totalWeightCast : 0;
   const approvalPassed = quorumMet && topChoiceShare > threshold;
+  // v1.2 (OA-061): the decided outcome names EVERY leader and never picks among tied ones. approvalPassed above
+  // is kept unchanged for compatibility; `outcome` is what a plurality ballot (and the public page) relies on.
+  const outcome = decideOutcome({ proposal, votesByChoice, weightByChoice, voters: totalEligibleVotesCast, threshold });
 
   return {
     totalEligibleVotesCast,
@@ -189,6 +198,8 @@ function computeResults(proposal) {
     approvalThreshold: threshold,
     approvalPassed,
     weightingMethod: proposal.votingMethod,
+    rules: resolveBallotRules(proposal),
+    outcome,
     dataLastUpdatedIso: nowIso(),
   };
 }
