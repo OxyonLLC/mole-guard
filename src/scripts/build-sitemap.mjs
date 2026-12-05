@@ -95,6 +95,20 @@ export const SITEMAP_EXCLUSIONS = new Map([
   ],
 ]);
 
+// Byte-identical copies served at a second URL, whose canonical deliberately points at the primary URL.
+// They consolidate onto the primary, so they are left out of the sitemap; indexingHygiene.test.mjs accepts
+// the cross-canonical ONLY for pages listed here AND only while the copy is still byte-identical to its
+// primary, so a canonical copied by mistake from another page is still caught.
+export const DUPLICATE_ALIASES = new Map([
+  [
+    "/wallet/support/privacy.html",
+    {
+      canonical: "/wallet/privacy/",
+      why: "The wallet privacy policy is also linked from the support page at this path; same file, one policy.",
+    },
+  ],
+]);
+
 /** Every page, classified. Sorted by URL so output is stable. */
 export function collectPages() {
   return collectHtmlFiles()
@@ -113,7 +127,8 @@ export function collectPages() {
         stub,
         noindex,
         indexable: !stub && !noindex,
-        excluded: SITEMAP_EXCLUSIONS.has(urlPath),
+        excluded: SITEMAP_EXCLUSIONS.has(urlPath) || DUPLICATE_ALIASES.has(urlPath),
+        aliasOf: DUPLICATE_ALIASES.get(urlPath)?.canonical ?? null,
       };
     })
     .sort((a, b) => a.urlPath.localeCompare(b.urlPath));
@@ -150,6 +165,9 @@ function main() {
   console.log(`  ${noindex} noindex pages skipped`);
   for (const [path, why] of SITEMAP_EXCLUSIONS) {
     console.log(`  excluded ${path} — ${why.split(".")[0]}.`);
+  }
+  for (const [path, { canonical }] of DUPLICATE_ALIASES) {
+    console.log(`  alias ${path} — duplicate of ${canonical}, canonical points there.`);
   }
 }
 

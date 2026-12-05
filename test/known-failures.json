@@ -22,16 +22,6 @@
       "reason": "Content drift: src/public/index.html no longer has a DexScreener link; test and page disagree. Decide which is right and update one."
     },
     {
-      "id": "test/nav/indexingHygiene.test.mjs :: every canonical points at the page's own URL",
-      "since": "2026-11-12",
-      "reason": "Content drift: some indexable pages lack, or mis-point, <link rel=canonical>. Real SEO fix pending."
-    },
-    {
-      "id": "test/nav/indexingHygiene.test.mjs :: every indexable page carries exactly one canonical",
-      "since": "2026-11-12",
-      "reason": "Content drift: some indexable pages lack, or mis-point, <link rel=canonical>. Real SEO fix pending."
-    },
-    {
       "id": "test/nav/landingModuleCounts.test.mjs :: the landing page counts live modules from the filtered set, not the whole registry",
       "since": "2026-11-12",
       "reason": "Content drift: index.html module-count logic (publicVisibility filter, hidden #moduleCountLine) changed since the test was written."
