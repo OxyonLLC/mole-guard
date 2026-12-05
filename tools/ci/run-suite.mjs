@@ -62,6 +62,10 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
   const files = suiteFiles();
   console.log(`test:ci: ${files.length} files (${excludedFiles().size} run in the Isolated job: stages ${isolatedStages().join(', ')})`);
   const r = spawnSync(process.execPath, ['--test', '--test-reporter=spec', '--test-reporter-destination=stdout',
-    '--test-reporter=./tools/ci/results-reporter.mjs', '--test-reporter-destination=test-results.jsonl', ...files], { cwd: repoRoot, stdio: 'inherit' });
+    '--test-reporter=./tools/ci/results-reporter.mjs', '--test-reporter-destination=test-results.jsonl', ...files], {
+    cwd: repoRoot, stdio: 'inherit',
+    // Market prices come from committed synthetic fixtures, never the live APIs (OA-045; src/mole/marketFetch.js).
+    env: { ...process.env, WINLEW_MARKET_FIXTURES: '1' },
+  });
   process.exit(r.status ?? 1);
 }
