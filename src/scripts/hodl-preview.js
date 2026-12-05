@@ -33,6 +33,9 @@ const { isUserBanned } = await import("../faucet/userBans.js");
 const { getProofOfValueScore } = await import("../mole/proofOfValue.js");
 
 const args = process.argv.slice(2);
+// --week=N: preview week N AS OF its published boundary (read-only, like everything here).
+const weekArg = (args.find((a) => a.startsWith("--week=")) || "").slice("--week=".length);
+const asOfWeek = weekArg ? Number(weekArg) : null;
 const asJson = args.includes("--json");
 const verbose = args.includes("--verbose") || args.includes("-v");
 
@@ -79,19 +82,27 @@ async function main() {
     process.exit(2);
   }
 
+  const { weekBoundaryMs, makeBalanceAtReader, jsonRpc, historyRpcUrl } = await import("../mole/hodlHistorical.js");
+  if (weekArg && !(Number.isInteger(asOfWeek) && asOfWeek >= 1)) { console.error("--week=N needs a whole week number >= 1"); process.exit(2); }
+  const boundaryMs = asOfWeek === null ? null : weekBoundaryMs(epoch, asOfWeek);
+  if (boundaryMs !== null && boundaryMs > Date.now()) { console.error(`Week ${asOfWeek} has not reached its boundary yet.`); process.exit(2); }
+  if (boundaryMs !== null) console.log(`  previewing ${epoch.id} week ${asOfWeek} AS OF its boundary ${new Date(boundaryMs).toISOString()}`);
   const result = await gatherIdentities({
+    ...(boundaryMs === null ? {} : { nowSec: Math.floor(boundaryMs / 1000) }),
     epoch,
     // Exact base units (same reader as hodl-pay), so the preview computes
     // exactly what would be paid. A failed read throws -> recorded as degraded,
     // never treated as an empty wallet.
-    getBalance: async (wallet) => getSplBalanceUnits(wallet, mint),
+    getBalance: boundaryMs === null
+      ? async (wallet) => getSplBalanceUnits(wallet, mint)
+      : makeBalanceAtReader({ rpc: jsonRpc(historyRpcUrl()), mint, atMs: boundaryMs }),
     isWalletBanned: async (wallet) => isDirectlyBanned(wallet),
     isAccountBanned: async (userId) => isUserBanned(userId),
     getPovScore: async (userId) => (await getProofOfValueScore(userId))?.score ?? 0,
-    getActiveDays: await (await import("../mole/hodlActiveDaysLive.js")).makeLiveActiveDaysReader(),
+    getActiveDays: await (await import("../mole/hodlActiveDaysLive.js")).makeLiveActiveDaysReader(boundaryMs === null ? {} : { snapshotAtMs: boundaryMs }),
   });
 
-  const snapshot = buildWeeklySnapshot({ epoch, participants: result.qualified });
+  const snapshot = buildWeeklySnapshot({ epoch, participants: result.qualified, ...(boundaryMs === null ? {} : { takenAtMs: boundaryMs }) });
 
   // What is left to pay from. Read, never spent, by this script.
   //

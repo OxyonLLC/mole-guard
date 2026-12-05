@@ -182,7 +182,9 @@ describe("preview, payout and the public page use the same arithmetic", () => {
   test("preview and payout read exact base units through the same reader", () => {
     for (const f of ["hodl-preview.js", "hodl-pay.js"]) {
       const src = fs.readFileSync(new URL(`../../src/scripts/${f}`, import.meta.url), "utf8");
-      assert.match(src, /getBalance: async \(\w+\) => getSplBalanceUnits\(\w+, mint\)/, f);
+      // Live runs read exact units with getSplBalanceUnits; --week runs read exact units as of the boundary with
+      // makeBalanceAtReader (same { units, decimals } shape). Both scripts must use the same pair.
+      assert.match(src, /getBalance: (?:async \(\w+\) => getSplBalanceUnits\(\w+, mint\)|boundaryMs === null\s*\?\s*async \(\w+\) => getSplBalanceUnits\(\w+, mint\)\s*:\s*makeBalanceAtReader\(\{ rpc: jsonRpc\(historyRpcUrl\(\)\), mint, atMs: boundaryMs \}\))/, f);
     }
   });
   test("exact units from several wallets are summed as integers", async () => {
