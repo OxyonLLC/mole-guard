@@ -38,6 +38,7 @@ const { rpcConnectionOptions } = require_("../shared/solanaRpcFetch.cjs");
 const { confirmSignatureByPolling } = require_("../shared/solanaConfirm.cjs");
 
 const { weekIndexFor, isPayoutDay, buildWeeklySnapshot } = await import("../mole/hodlEpochs.js");
+const { weekBoundaryMs, makeBalanceAtReader, jsonRpc, historyRpcUrl } = await import("../mole/hodlHistorical.js");
 const {
   planBatch, nextPendingChunk, unresolvedChunks, markSubmitted, markConfirmed,
   markFailed, batchProgress, paidTransferIds,
@@ -54,6 +55,11 @@ const { getFaucetConfig } = await import("../faucet/config.js");
 
 const args = process.argv.slice(2);
 const apply = args.includes("--apply");
+// --week=N: evaluate week N AS OF its published boundary (Tue 00:00 epoch-local), not "now". For a missed past week,
+// or for this week's run after the 00:10 Tuesday reboot. See src/mole/hodlHistorical.js.
+const weekArg = (args.find((a) => a.startsWith("--week=")) || "").slice("--week=".length);
+const asOfWeek = weekArg ? Number(weekArg) : null;
+if (weekArg && !(Number.isInteger(asOfWeek) && asOfWeek >= 1)) { console.error("--week=N needs a whole week number >= 1"); process.exit(2); }
 const force = args.includes("--force");
 const n = (v) => Number(v || 0).toLocaleString("en-US");
 
@@ -159,13 +165,23 @@ async function main() {
   }
 
   const now = new Date();
-  if (!isPayoutDay(epoch, now) && !force) {
+  const currentWeek = weekIndexFor(epoch, now.getTime());
+  if (!currentWeek) { console.error("Now is before this epoch starts."); process.exit(2); }
+  let weekIndex = currentWeek;
+  let boundaryMs = null; // null = evaluate at run time (the original behaviour)
+  if (asOfWeek !== null) {
+    if (asOfWeek > currentWeek) { console.error(`Week ${asOfWeek} has not started (current week ${currentWeek}).`); process.exit(2); }
+    if (asOfWeek === currentWeek && !isPayoutDay(epoch, now) && !force) {
+      console.log(`Week ${asOfWeek} is the current week but today is not its payout day.`);
+      process.exit(0);
+    }
+    weekIndex = asOfWeek;
+    boundaryMs = weekBoundaryMs(epoch, weekIndex);
+    console.log(`  evaluating ${epoch.id} week ${weekIndex} AS OF its boundary ${new Date(boundaryMs).toISOString()}`);
+  } else if (!isPayoutDay(epoch, now) && !force) {
     console.log(`Not the payout day for ${epoch.id}. Use --force only for testing.`);
     process.exit(0);
   }
-
-  const weekIndex = weekIndexFor(epoch, now.getTime());
-  if (!weekIndex) { console.error("Now is before this epoch starts."); process.exit(2); }
 
   // A stored snapshot is authoritative. Rebuilding one for a week already paid
   // would re-derive eligibility from TODAY and pay a different set of people
@@ -175,11 +191,14 @@ async function main() {
     const gathered = await gatherIdentities({
       epoch,
       // Exact base units: the payout is computed in integers (hodlMath.js).
-      getBalance: async (w) => getSplBalanceUnits(w, mint),
+      getBalance: boundaryMs === null
+        ? async (w) => getSplBalanceUnits(w, mint)
+        : makeBalanceAtReader({ rpc: jsonRpc(historyRpcUrl()), mint, atMs: boundaryMs }),
+      ...(boundaryMs === null ? {} : { nowSec: Math.floor(boundaryMs / 1000) }),
       isWalletBanned: async (w) => isDirectlyBanned(w),
       isAccountBanned: async (u) => isUserBanned(u),
       getPovScore: async (u) => (await getProofOfValueScore(u))?.score ?? 0,
-      getActiveDays: await (await import("../mole/hodlActiveDaysLive.js")).makeLiveActiveDaysReader(),
+      getActiveDays: await (await import("../mole/hodlActiveDaysLive.js")).makeLiveActiveDaysReader(boundaryMs === null ? {} : { snapshotAtMs: boundaryMs }),
     });
     if (!gathered.sourceRefreshed) {
       console.error("The participant list could not be refreshed. Refusing to pay from a stale list.");
@@ -195,7 +214,7 @@ async function main() {
       console.error("Fix the read and run hodl:preview again. Nothing was saved or sent.");
       process.exit(2);
     }
-    snapshot = buildWeeklySnapshot({ epoch, participants: gathered.qualified });
+    snapshot = buildWeeklySnapshot({ epoch, participants: gathered.qualified, ...(boundaryMs === null ? {} : { takenAtMs: boundaryMs }) });
     // A DRY RUN NEVER PERSISTS (OA-060). A stored snapshot is authoritative for the whole week, so saving one
     // from a dry run, e.g. on the wrong day with --force, would lock that week's eligibility to whatever the
     // data looked like at that moment. Only --apply saves it; the dry run plans from an in-memory copy.
