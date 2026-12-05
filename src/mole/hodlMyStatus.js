@@ -66,3 +66,20 @@ export function formatMyHodlStatus(status, { minHold = 1000, verifyUrl = "https:
   lines.push("_A forecast: the snapshot is taken Tuesday 00:00 (Denver) and can differ if balances, activity or verification change before then._");
   return lines.join("\n");
 }
+
+/** The live dependencies, shared by /mole hodl and the Monday reminder so both give the same answer. */
+export async function liveHodlDeps(mint = String(process.env.WINLEW_MINT || "").trim()) {
+  const { getSplBalanceUnits } = await import("./solana.js");
+  const { isDirectlyBanned } = await import("../faucet/walletBans.js");
+  const { isUserBanned } = await import("../faucet/userBans.js");
+  const { getProofOfValueScore } = await import("./proofOfValue.js");
+  const { makeLiveActiveDaysReader } = await import("./hodlActiveDaysLive.js");
+  return {
+    getBalance: async (w) => getSplBalanceUnits(w, mint),
+    isWalletBanned: async (w) => isDirectlyBanned(w),
+    isAccountBanned: async (id) => isUserBanned(id),
+    getPovScore: async (id) => (await getProofOfValueScore(id))?.score ?? 0,
+    getActiveDays: await makeLiveActiveDaysReader(),
+  };
+}
+

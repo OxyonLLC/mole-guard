@@ -88,12 +88,13 @@ export const commandInventory = [
   { path: '/mole link [app]', description: 'Open the linked roles and wallet verification flow.', audience: 'all', category: 'Verification' },
   { path: '/mole sync [app]', description: 'Re-sync roles from the saved wallet link.', audience: 'all', category: 'Verification' },
   { path: '/mole status', description: 'Show Mole Guard endpoints and health links.', audience: 'all', category: 'Status' },
-  { path: '/mole hodl', description: 'Private: whether you would qualify for the next HODL payout, and what to fix if not.', audience: 'all', category: 'HODL' },
   { path: '/mole votes', description: 'Check your Governance Vote Fund total and purchased vote weight.', audience: 'all', category: 'Governance' },
   { path: '/mole proposals', description: 'List governance proposals with live results.', audience: 'all', category: 'Governance' },
   { path: '/mole vote', description: 'Cast or update your vote on an open proposal (verified holders — 1 free vote + any purchased weight).', audience: 'all', category: 'Governance' },
   { path: '/mole myvote', description: 'Privately check your current vote on a proposal.', audience: 'all', category: 'Governance' },
   { path: '/mole propose', description: 'Submit a governance proposal for maintainer review (nothing becomes votable unreviewed).', audience: 'all', category: 'Governance' },
+  { path: '/mole hodl', description: 'Private: will you qualify for the next HODL payout?', audience: 'all', category: 'HODL' },
+  { path: '/mole remind [on|off|status]', description: 'Opt-in private verification and HODL reminders (off by default).', audience: 'all', category: 'HODL' },
   { path: '/game hub', description: 'Open the WinLEW Gaming Hub.', audience: 'all', category: 'Gaming' },
 ];
 
@@ -161,6 +162,15 @@ export const commandData = [
     .addSubcommand((sc) => sc.setName("votes").setDescription("Check your Governance Vote Fund total and purchased vote weight"))
     .addSubcommand((sc) => sc.setName("checkin").setDescription("Daily HODL check-in: counts one participation day (UTC) toward this week's HODL rate"))
     .addSubcommand((sc) => sc.setName("hodl").setDescription("Private: would you qualify for the next HODL payout, and if not, why?"))
+    .addSubcommand((sc) =>
+      sc
+        .setName("remind")
+        .setDescription("Opt in or out of private reminders about wallet verification and HODL (off by default)")
+        .addStringOption((opt) =>
+          opt.setName("action").setDescription("on, off, or status").setRequired(true)
+            .addChoices({ name: "on", value: "on" }, { name: "off", value: "off" }, { name: "status", value: "status" })
+        )
+    )
     .addSubcommand((sc) => sc.setName("proposals").setDescription("List governance proposals with live results"))
     .addSubcommand((sc) =>
       sc
@@ -367,6 +377,23 @@ App: **${appKey}**`,
     return interaction.editReply(message + expiry);
   }
 
+  if (sub === "remind") {
+    const { setOptIn, getOptIn, remindersEnabled } = await import("./verificationReminders.js");
+    const action = String(interaction.options.getString("action") || "status");
+    const live = remindersEnabled() ? "" : "\n_Reminders are not being sent yet; your choice is saved and applies when they start._";
+    if (action === "on") {
+      setOptIn(interaction.user.id, true);
+      return interaction.editReply("🔔 Private reminders **on**. At most: one DM 7 days before your verification expires, one when it expires, and a Monday note if you would not qualify for Tuesday's HODL payout. `/mole remind off` stops them." + live);
+    }
+    if (action === "off") {
+      setOptIn(interaction.user.id, false);
+      return interaction.editReply("🔕 Private reminders **off**. You will get none.");
+    }
+    return interaction.editReply(getOptIn(interaction.user.id)
+      ? "🔔 Your private reminders are **on**. `/mole remind off` stops them." + live
+      : "🔕 Your private reminders are **off** (the default). `/mole remind on` turns them on.");
+  }
+
   if (sub === "hodl") {
     // Private (ephemeral) eligibility forecast for the caller only, from the production eligibility code.
     const siteBase = String(cfg.SITE_BASE_URL || "").replace(/\/$/, "");
@@ -374,21 +401,8 @@ App: **${appKey}**`,
       const hodl = await import("./hodlStore.js");
       await hodl.refreshHodlStore().catch(() => {});
       const epoch = hodl.getActiveEpoch();
-      const { myHodlStatus, formatMyHodlStatus } = await import("./hodlMyStatus.js");
-      const mint = String(process.env.WINLEW_MINT || "").trim();
-      const { getSplBalanceUnits } = await import("./solana.js");
-      const { isDirectlyBanned } = await import("../faucet/walletBans.js");
-      const { isUserBanned } = await import("../faucet/userBans.js");
-      const { getProofOfValueScore } = await import("./proofOfValue.js");
-      const status = await myHodlStatus({
-        discordUserId: interaction.user.id,
-        epoch,
-        getBalance: async (w) => getSplBalanceUnits(w, mint),
-        isWalletBanned: async (w) => isDirectlyBanned(w),
-        isAccountBanned: async (id) => isUserBanned(id),
-        getPovScore: async (id) => (await getProofOfValueScore(id))?.score ?? 0,
-        getActiveDays: await (await import("./hodlActiveDaysLive.js")).makeLiveActiveDaysReader(),
-      });
+      const { myHodlStatus, formatMyHodlStatus, liveHodlDeps } = await import("./hodlMyStatus.js");
+      const status = await myHodlStatus({ discordUserId: interaction.user.id, epoch, ...(await liveHodlDeps()) });
       const record = getLinkedWalletRecord(interaction.user.id);
       const v = record ? getWalletVerificationStatus(record, Math.floor(Date.now() / 1000)) : null;
       return interaction.editReply(formatMyHodlStatus(status, { minHold: epoch?.minHold ?? 1000, verifyUrl: `${siteBase}/verify/`, expiresAtSec: Number(v?.expires_at || 0) }));
