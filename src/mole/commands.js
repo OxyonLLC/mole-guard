@@ -88,6 +88,7 @@ export const commandInventory = [
   { path: '/mole link [app]', description: 'Open the linked roles and wallet verification flow.', audience: 'all', category: 'Verification' },
   { path: '/mole sync [app]', description: 'Re-sync roles from the saved wallet link.', audience: 'all', category: 'Verification' },
   { path: '/mole status', description: 'Show Mole Guard endpoints and health links.', audience: 'all', category: 'Status' },
+  { path: '/mole hodl', description: 'Private: whether you would qualify for the next HODL payout, and what to fix if not.', audience: 'all', category: 'HODL' },
   { path: '/mole votes', description: 'Check your Governance Vote Fund total and purchased vote weight.', audience: 'all', category: 'Governance' },
   { path: '/mole proposals', description: 'List governance proposals with live results.', audience: 'all', category: 'Governance' },
   { path: '/mole vote', description: 'Cast or update your vote on an open proposal (verified holders — 1 free vote + any purchased weight).', audience: 'all', category: 'Governance' },
@@ -159,6 +160,7 @@ export const commandData = [
     .addSubcommand((sc) => sc.setName("status").setDescription("Show Mole Guard endpoints and health links"))
     .addSubcommand((sc) => sc.setName("votes").setDescription("Check your Governance Vote Fund total and purchased vote weight"))
     .addSubcommand((sc) => sc.setName("checkin").setDescription("Daily HODL check-in: counts one participation day (UTC) toward this week's HODL rate"))
+    .addSubcommand((sc) => sc.setName("hodl").setDescription("Private: would you qualify for the next HODL payout, and if not, why?"))
     .addSubcommand((sc) => sc.setName("proposals").setDescription("List governance proposals with live results"))
     .addSubcommand((sc) =>
       sc
@@ -363,6 +365,36 @@ App: **${appKey}**`,
       ? `\n⏳ Your wallet verification expires in **${daysLeft} day${daysLeft === 1 ? "" : "s"}**${checkinDate(status.expires_at, " (", ")")}. Re-verify before then to keep HODL rewards: ${siteBase}/verify/`
       : "";
     return interaction.editReply(message + expiry);
+  }
+
+  if (sub === "hodl") {
+    // Private (ephemeral) eligibility forecast for the caller only, from the production eligibility code.
+    const siteBase = String(cfg.SITE_BASE_URL || "").replace(/\/$/, "");
+    try {
+      const hodl = await import("./hodlStore.js");
+      await hodl.refreshHodlStore().catch(() => {});
+      const epoch = hodl.getActiveEpoch();
+      const { myHodlStatus, formatMyHodlStatus } = await import("./hodlMyStatus.js");
+      const mint = String(process.env.WINLEW_MINT || "").trim();
+      const { getSplBalanceUnits } = await import("./solana.js");
+      const { isDirectlyBanned } = await import("../faucet/walletBans.js");
+      const { isUserBanned } = await import("../faucet/userBans.js");
+      const { getProofOfValueScore } = await import("./proofOfValue.js");
+      const status = await myHodlStatus({
+        discordUserId: interaction.user.id,
+        epoch,
+        getBalance: async (w) => getSplBalanceUnits(w, mint),
+        isWalletBanned: async (w) => isDirectlyBanned(w),
+        isAccountBanned: async (id) => isUserBanned(id),
+        getPovScore: async (id) => (await getProofOfValueScore(id))?.score ?? 0,
+        getActiveDays: await (await import("./hodlActiveDaysLive.js")).makeLiveActiveDaysReader(),
+      });
+      const record = getLinkedWalletRecord(interaction.user.id);
+      const v = record ? getWalletVerificationStatus(record, Math.floor(Date.now() / 1000)) : null;
+      return interaction.editReply(formatMyHodlStatus(status, { minHold: epoch?.minHold ?? 1000, verifyUrl: `${siteBase}/verify/`, expiresAtSec: Number(v?.expires_at || 0) }));
+    } catch (e) {
+      return interaction.editReply("HODL status is unavailable right now. Please try again in a few minutes.");
+    }
   }
 
   if (sub === "votes") {

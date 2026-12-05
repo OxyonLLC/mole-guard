@@ -1262,7 +1262,8 @@ client.on('messageCreate', async (message) => {
                 '💎 **HODL Rewards — you**\n' +
                 'No HODL payouts recorded for your account yet.\n' +
                 `To qualify: hold at least **${n(epoch?.minHold ?? DEFAULT_EPOCH_PARAMS.minHold)} WinLEW**, be verified, and have a payout wallet linked.\n` +
-                'Details: <https://winlew.co/hodl/>'
+                'Details: <https://winlew.co/hodl/>\n' +
+                'Will you qualify next Tuesday? `/mole hodl` checks privately (only you see the answer).'
               );
               break;
             }
@@ -1273,7 +1274,8 @@ client.on('messageCreate', async (message) => {
               `**${n(total)} WinLEW** across **${mine.length}** payout(s)\n\n` +
               recent.join('\n') +
               (mine.length > 5 ? `\n_…and ${mine.length - 5} earlier._` : '') +
-              '\n\nFull history: <https://winlew.co/hodl/>'
+              '\n\nFull history: <https://winlew.co/hodl/>' +
+              '\nWill you qualify next Tuesday? `/mole hodl` checks privately (only you see the answer).'
             );
             break;
           }
