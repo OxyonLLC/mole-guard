@@ -95,7 +95,7 @@ import { PARTNERS, ECOSYSTEM_SUPPORT } from "./partnersData.js";
 import { EVENTS, groupEventsByBucket, getEventsForPartner } from "./eventsData.js";
 import { getModulesStatusPayload } from "./modulesData.js";
 import { PROPOSALS, GOVERNANCE_CONFIG, VOTABLE_STATUSES, getProposalById } from "./governanceData.js";
-import { allowsPurchasedWeight, describeBallotRules } from "./governanceRules.js";
+import { allowsPurchasedWeight, describeBallotRules, ballotRulesCanonical } from "./governanceRules.js";
 import { castVote, getWalletVote, computeResults, readAllVotes } from "./governanceStore.js";
 import { getVotePriceInWinlew, recordPriceSample, USD_PER_VOTE, MAX_PURCHASED_VOTES_PER_PROPOSAL } from "./governancePricing.js";
 import { allocateVoteWeight, previewPurchasedWeight } from "./governanceVoteCredits.js";
@@ -6136,6 +6136,10 @@ app.post("/api/profile/update", simpleRateLimit({ windowMs: 10_000, max: 30 }), 
     return {
       ...proposal,
       rulesText: describeBallotRules(proposal),
+      // Anyone can check the fingerprint: sha256(rulesCanonical as UTF-8) must equal rulesHash, and rulesHash must
+      // equal the copy published before voting opened (announcement / evidence record). results.rulesLock shows the
+      // fingerprint in force when the first vote was accepted.
+      rulesCanonical: proposal.rulesHash ? ballotRulesCanonical(proposal) : null,
       results,
       // finalResults stays as authored (used for CLOSED archival records);
       // `results` above is always the live, server-computed number so the
