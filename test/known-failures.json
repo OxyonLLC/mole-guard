@@ -12,16 +12,6 @@
       "reason": "Isolated-runner test (tools/test-audit/policy.cjs stage P5): needs WINLEW_TEST_ROOT, the isolation guard and/or supervised browsers, which plain npm test does not provide. Run with npm run test:isolated."
     },
     {
-      "id": "test/nav/dexscreenerLinkTargets.test.mjs :: generic chart links use the pool that renders",
-      "since": "2026-11-12",
-      "reason": "Content drift: src/public/index.html no longer has a DexScreener link; test and page disagree. Decide which is right and update one."
-    },
-    {
-      "id": "test/nav/dexscreenerLinkTargets.test.mjs :: generic chart links use the pool that renders > src/public/index.html links only the Raydium pool",
-      "since": "2026-11-12",
-      "reason": "Content drift: src/public/index.html no longer has a DexScreener link; test and page disagree. Decide which is right and update one."
-    },
-    {
       "id": "test/nav/indexingHygiene.test.mjs :: every canonical points at the page's own URL",
       "since": "2026-11-12",
       "reason": "Content drift: some indexable pages lack, or mis-point, <link rel=canonical>. Real SEO fix pending."
