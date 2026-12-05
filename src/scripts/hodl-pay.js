@@ -196,10 +196,17 @@ async function main() {
       process.exit(2);
     }
     snapshot = buildWeeklySnapshot({ epoch, participants: gathered.qualified });
-    const saved = hodl.saveSnapshot(snapshot);
-    if (!saved.ok) { console.error(`Could not save the snapshot: ${saved.error}`); process.exit(2); }
-    snapshot = saved.snapshot;
-    console.log(`  snapshot taken: ${snapshot.qualifiedCount} qualified, ${n(snapshot.totalAllocated)} WinLEW`);
+    // A DRY RUN NEVER PERSISTS (OA-060). A stored snapshot is authoritative for the whole week, so saving one
+    // from a dry run, e.g. on the wrong day with --force, would lock that week's eligibility to whatever the
+    // data looked like at that moment. Only --apply saves it; the dry run plans from an in-memory copy.
+    if (apply) {
+      const saved = hodl.saveSnapshot(snapshot);
+      if (!saved.ok) { console.error(`Could not save the snapshot: ${saved.error}`); process.exit(2); }
+      snapshot = saved.snapshot;
+      console.log(`  snapshot taken: ${snapshot.qualifiedCount} qualified, ${n(snapshot.totalAllocated)} WinLEW`);
+    } else {
+      console.log(`  snapshot computed (NOT saved, dry run): ${snapshot.qualifiedCount} qualified, ${n(snapshot.totalAllocated)} WinLEW`);
+    }
   } else {
     console.log(`  reusing the stored snapshot for ${epoch.id} week ${weekIndex} (status: ${snapshot.status})`);
   }
@@ -217,7 +224,9 @@ async function main() {
   //
   // "Persisted before confirmation" has to mean persisted where the next run
   // will actually look.
+  // In a dry run, reconcile still READS the chain (so the plan shows the truth) but records nothing (OA-060).
   const save = async (b) => {
+    if (!apply) return { ok: true, dryRun: true };
     const res = hodl.updateSnapshotBatch(epoch.id, weekIndex, b, snapshot.status);
     await flushManagedWrites();
     return res;
