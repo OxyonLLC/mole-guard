@@ -48,7 +48,9 @@ export function expand(patterns = PATTERNS) {
     // sh leaves an unmatched pattern as-is; the [ -e ] test above drops it.
     return [...new Set(out.split('\n').filter(Boolean))];
   }
-  return [...new Set(patterns.flatMap((p) => globSync(p, { cwd: repoRoot })).map((f) => f.replace(/\\/g, '/')))];
+  // globSync treats `**` as any depth, but CI's sh matches it as ONE level, so on Windows this used to add
+  // files CI never runs (test/ui/matrix/*, stage UI). Expand `**` the way sh does to keep the sets identical.
+  return [...new Set(patterns.flatMap((p) => globSync(p.replaceAll('**', '*'), { cwd: repoRoot })).map((f) => f.replace(/\\/g, '/')))];
 }
 
 export function suiteFiles() {

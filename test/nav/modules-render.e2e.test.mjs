@@ -14,6 +14,7 @@
 import test, { describe, before, after } from "node:test";
 import assert from "node:assert/strict";
 import express from "express";
+import { launchChromium } from "../support/chromium.mjs";
 import { fileURLToPath } from "node:url";
 import { dirname, resolve } from "node:path";
 
@@ -24,8 +25,7 @@ const PUBLIC_DIR = resolve(repoRoot, "src/public");
 
 let server;
 let baseUrl;
-let browser;
-let chromiumAvailable = true;
+const { browser, skip: chromiumSkip } = await launchChromium();
 let rendered = { cardTitles: [], cardCount: 0, statusPills: [], text: "" };
 
 before(async () => {
@@ -33,13 +33,7 @@ before(async () => {
   app.use(express.static(PUBLIC_DIR, { extensions: ["html"] }));
   await new Promise((r) => { server = app.listen(0, "127.0.0.1", r); });
   baseUrl = `http://127.0.0.1:${server.address().port}`;
-  try {
-    const { chromium } = await import("playwright");
-    browser = await chromium.launch();
-  } catch {
-    chromiumAvailable = false;
-    return;
-  }
+  if (!browser) return;
 
   const page = await browser.newPage({ viewport: { width: 1440, height: 1200 } });
   // ORDER MATTERS: Playwright tries the most recently registered route first,
@@ -79,7 +73,7 @@ after(async () => {
   if (server) await new Promise((r) => server.close(r));
 });
 
-describe("/modules/ renders the registry", { skip: !chromiumAvailable }, () => {
+describe("/modules/ renders the registry", { skip: chromiumSkip }, () => {
   test("the page actually drew module cards", () => {
     // Guard the guard, and the assertion that would have caught the harness bug
     // above immediately: the page has three distinct empty states — a load

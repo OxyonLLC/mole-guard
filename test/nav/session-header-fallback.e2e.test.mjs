@@ -15,6 +15,7 @@
 import test, { describe, before, after } from "node:test";
 import assert from "node:assert/strict";
 import express from "express";
+import { launchChromium } from "../support/chromium.mjs";
 import { fileURLToPath } from "node:url";
 import { dirname, resolve } from "node:path";
 
@@ -24,8 +25,7 @@ const SESSION = "V1StGXR8_Z5jdHi6B-myT";
 
 let server;
 let baseUrl;
-let browser;
-let chromiumAvailable = true;
+const { browser, skip: chromiumSkip } = await launchChromium();
 
 before(async () => {
   const app = express();
@@ -41,12 +41,6 @@ before(async () => {
   app.use(express.static(PUBLIC_DIR, { extensions: ["html"] }));
   await new Promise((r) => { server = app.listen(0, "127.0.0.1", r); });
   baseUrl = `http://127.0.0.1:${server.address().port}`;
-  try {
-    const { chromium } = await import("playwright");
-    browser = await chromium.launch();
-  } catch {
-    chromiumAvailable = false;
-  }
 });
 
 after(async () => {
@@ -103,7 +97,7 @@ async function run(mode) {
   return seen;
 }
 
-describe("session header, and its deploy-safety fallback", { skip: !chromiumAvailable }, () => {
+describe("session header, and its deploy-safety fallback", { skip: chromiumSkip }, () => {
   test("when the proxy forwards the header, no token ever reaches a URL", async () => {
     const seen = await run("header-forwarded");
     assert.ok(seen.length > 0, "the page made no API calls — the harness is not exercising anything");
