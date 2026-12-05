@@ -61,7 +61,9 @@ export function suiteFiles() {
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   const files = suiteFiles();
   console.log(`test:ci: ${files.length} files (${excludedFiles().size} run in the Isolated job: stages ${isolatedStages().join(', ')})`);
-  const r = spawnSync(process.execPath, ['--test', '--test-reporter=spec', '--test-reporter-destination=stdout',
+  const r = spawnSync(process.execPath, [
+    // Data boundary for every test process: temp data dirs, no .env, no writes into the repo.
+    '--require=./test/support/plain-suite-guard.cjs', '--test', '--test-reporter=spec', '--test-reporter-destination=stdout',
     '--test-reporter=./tools/ci/results-reporter.mjs', '--test-reporter-destination=test-results.jsonl', ...files], {
     cwd: repoRoot, stdio: 'inherit',
     // Market prices come from committed synthetic fixtures, never the live APIs (OA-045; src/mole/marketFetch.js).

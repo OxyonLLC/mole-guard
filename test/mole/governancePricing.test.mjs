@@ -14,9 +14,10 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { testDataPath } from '../support/testData.mjs';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
-const SAMPLES_PATH = path.resolve(__dirname, '..', '..', 'data', 'governance_price_samples.json');
+const SAMPLES_PATH = testDataPath('governance_price_samples.json'); // the per-process temp DATA_DIR, never the checkout's data/
 const BACKUP_PATH = `${SAMPLES_PATH}.test-backup`;
 let existedBefore = false;
 

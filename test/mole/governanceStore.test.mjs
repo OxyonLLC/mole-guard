@@ -26,6 +26,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { testDataPath } from '../support/testData.mjs';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 // DATA_DIR (src/mole/config.js, from .env) is "./data" at the repo root, not
@@ -34,7 +35,7 @@ const __dirname = path.dirname(fileURLToPath(import.meta.url));
 // synthetic __test_gov_* rows into the REAL governance_votes.json (which
 // storage.js also syncs to a live Mongo collection). Fixed to point at the
 // actual DATA_DIR location so backup/restore genuinely protects real data.
-const VOTES_PATH = path.resolve(__dirname, '..', '..', 'data', 'governance_votes.json');
+const VOTES_PATH = testDataPath('governance_votes.json'); // the per-process temp DATA_DIR, never the checkout's data/
 const BACKUP_PATH = `${VOTES_PATH}.test-backup`;
 let existedBefore = false;
 
