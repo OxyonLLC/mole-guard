@@ -2,7 +2,7 @@
 // Send a WinLEW airdrop exactly as an Oxyon-anchored snapshot says — `node src/scripts/airdrop-send.mjs`.
 //
 //   node src/scripts/airdrop-send.mjs --snapshot snapshot.json --snapshot-record <hash> --journal airdrop.jsonl
-//        [--batch 5] [--send] [--payouts payouts.json]
+//        [--batch 5] [--send] [--payouts payouts.json] [--evidence-dir <local oxyon-evidence clone>]
 //
 // WITHOUT --send (the default) nothing is signed or broadcast: every safety check runs, every batch is SIMULATED on
 // Solana (no signature needed), and the plan, the SOL it needs and anything that would refuse are printed.
@@ -120,15 +120,32 @@ async function xl1Rpc(net, method, params) {
   return body.result
 }
 
-/** Is this the published, anchored snapshot, and is its anchor final on XL1? Returns findings; never throws Refused. */
-export async function evidenceFindings(snapshotBytes, snapshotRecord, { base = EVIDENCE_BASE } = {}) {
+/** Reads evidence files from a local oxyon-evidence clone. Paths must stay inside it (no ../, no absolute paths). */
+export function localEvidenceReader(dir) {
+  const root = path.resolve(dir)
+  return async (rel) => {
+    const file = path.resolve(root, String(rel))
+    if (file !== root && !file.startsWith(root + path.sep)) throw new Error(`evidence path ${rel} leaves the local evidence directory`)
+    return JSON.parse(fs.readFileSync(file, 'utf8'))
+  }
+}
+
+/**
+ * Is this the published, anchored snapshot, and is its anchor final on XL1? Returns findings; never throws Refused.
+ * Evidence files come from the public oxyon-evidence repository (default) or, with `localDir`, from a local clone of it
+ * (`--evidence-dir`, for when GitHub is unreachable). Either way the checks are identical: the record must re-hash to
+ * --snapshot-record, be a winlew.airdrop.snapshot committing to this file's SHA-256, and its receipt's transaction must
+ * be in an XL1 block at or below the finalized head — read live from XL1, never from the evidence files.
+ */
+export async function evidenceFindings(snapshotBytes, snapshotRecord, { base = EVIDENCE_BASE, localDir } = {}) {
   const f = { published: false, final: false, notes: [] }
   const sha = crypto.createHash('sha256').update(snapshotBytes).digest('hex')
+  const read = localDir ? localEvidenceReader(localDir) : (rel) => getJson(`${base}${rel}`)
   try {
-    const index = await getJson(`${base}index.json`)
+    const index = await read('index.json')
     const entry = (index.records ?? []).find((r) => r.record === snapshotRecord)
-    if (!entry) { f.notes.push(`snapshot record ${snapshotRecord.slice(0, 16)}… is not in the published oxyon-evidence index yet`); return f }
-    const bundle = await getJson(`${base}${entry.path}`)
+    if (!entry) { f.notes.push(`snapshot record ${snapshotRecord.slice(0, 16)}… is not in the ${localDir ? 'local' : 'published'} oxyon-evidence index yet`); return f }
+    const bundle = await read(entry.path)
     const r = bundle.record
     if (xyoHash(r) !== snapshotRecord) { f.notes.push('the published record does not re-hash to --snapshot-record'); return f }
     if (r.claim?.type !== 'winlew.airdrop.snapshot') { f.notes.push(`the record is a ${r.claim?.type}, not a winlew.airdrop.snapshot`); return f }
@@ -182,7 +199,10 @@ async function main(argv) {
   console.log(`snapshot      ${snap.event}: ${snap.recipients.length} recipients, ${human(total)} WinLEW total (${snap.totals.amountRaw} base units)`)
 
   const problems = []
-  const ev = await evidenceFindings(bytes, record)
+  // --evidence-dir <local oxyon-evidence clone>: read the evidence files locally (GitHub unreachable). Same checks.
+  const evidenceDir = opt('evidence-dir')
+  if (evidenceDir) console.log(`evidence      source: LOCAL clone ${path.resolve(evidenceDir)} (XL1 is still checked live)`)
+  const ev = await evidenceFindings(bytes, record, { localDir: evidenceDir })
   for (const n of ev.notes) console.log(`evidence      ${n}`)
   if (!ev.published) problems.push('the snapshot is not the published, anchored one')
   else if (!ev.final) problems.push('the snapshot anchor is not final on XL1 yet')
