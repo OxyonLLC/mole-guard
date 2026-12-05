@@ -460,6 +460,24 @@ function saveWalletNickname(address, nickname) {
  * Silent when the endpoint is unavailable — an old backend answers 404 here,
  * and a broken panel is worse than no panel (same rule as the identities card).
  */
+/**
+ * Dashboard warning when the PAYOUT wallet's verification is close to lapsing (14 days) — the wallet HODL and
+ * other rewards pay to. Shown only to the signed-in owner of this dashboard. Reports the 91-day policy; never
+ * changes it. Pure (no DOM), so it can be tested by itself.
+ */
+function verificationExpiryWarning(rows, currentWallet, nowSec = Math.floor(Date.now() / 1000)) {
+  const row = (rows || []).find((r) => r.wallet === currentWallet) || null;
+  const at = Number(row?.expires_at || 0);
+  if (!row || !(at > 0)) return "";
+  const days = Math.floor((at - nowSec) / 86400);
+  if (days > 14) return "";
+  const when = new Date(at * 1000).toISOString().slice(0, 10);
+  const text = days < 0
+    ? `Your payout wallet's verification expired on ${when}. HODL rewards and payouts are paused until you re-verify it.`
+    : `Your payout wallet's verification expires in ${days} day${days === 1 ? "" : "s"} (${when}). Re-verify before then to keep HODL rewards and payouts.`;
+  return `<div class="verifyExpiryWarning" role="status" style="border:1px solid #f0b955;border-radius:10px;padding:10px 12px;margin-bottom:10px;">⏳ ${text} <a href="/verify/">Re-verify (same wallet, about a minute)</a></div>`;
+}
+
 async function renderPayoutWallet() {
   const host = $("payoutWallet");
   if (!host) return;
@@ -475,13 +493,13 @@ async function renderPayoutWallet() {
 
   const rows = Array.isArray(data.wallets) ? data.wallets : [];
   if (!rows.length) {
-    host.innerHTML = '<div class="muted">No verified wallet yet. Verify one and it will appear here.</div>';
+    host.innerHTML = '<div class="muted">No currently verified wallet. Verify one and it will appear here. (Verification lasts 91 days; if you verified before, it may have expired.)</div>';
     return;
   }
 
   const nicknames = loadWalletNicknames();
   const current = String(data.payoutWallet || "");
-  host.innerHTML = rows.map((row) => {
+  host.innerHTML = verificationExpiryWarning(rows, current) + rows.map((row) => {
     const selected = row.wallet === current;
     const nickname = nicknames[row.wallet] || "";
     return `
