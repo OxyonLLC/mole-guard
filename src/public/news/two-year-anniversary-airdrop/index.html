@@ -21,7 +21,7 @@
   <link rel="icon" type="image/x-icon" href="/images/favicon.ico" />
   <link rel="stylesheet" href="/assets/nav.css" />
   <link rel="stylesheet" href="/assets/premium.css" />
-  <script type="application/ld+json">{"@context":"https://schema.org","@type":"NewsArticle","headline":"Two Years. December 7.","description":"$WinLEW was created on December 7, 2024. On December 7, 2026, every registered wallet receives 10,000 $WinLEW.","datePublished":"2026-08-16T00:00:00Z","image":["https://winlew.co/images/news/generated/two-year-anniversary-airdrop.png"],"articleSection":"Milestones","mainEntityOfPage":{"@type":"WebPage","@id":"https://winlew.co/news/two-year-anniversary-airdrop/"},"author":{"@type":"Organization","name":"WinLEW","url":"https://winlew.co"},"publisher":{"@type":"Organization","name":"WinLEW","url":"https://winlew.co"}}</script>
+  <script type="application/ld+json">{"@context":"https://schema.org","@type":"NewsArticle","headline":"Two Years. December 7.","description":"$WinLEW was created on December 7, 2024. On December 7, 2026, every registered wallet receives 10,000 $WinLEW.","datePublished":"2026-08-16T00:00:00Z","dateModified":"2026-12-07T00:00:00Z","image":["https://winlew.co/images/news/generated/two-year-anniversary-airdrop.png"],"articleSection":"Milestones","mainEntityOfPage":{"@type":"WebPage","@id":"https://winlew.co/news/two-year-anniversary-airdrop/"},"author":{"@type":"Organization","name":"WinLEW","url":"https://winlew.co"},"publisher":{"@type":"Organization","name":"WinLEW","url":"https://winlew.co"}}</script>
   <style>
     html { overflow-x: hidden; }
     body {
@@ -240,6 +240,26 @@
     <div class="heroWrap"><img src="/images/news/generated/two-year-anniversary-airdrop.png" alt="Generated cover for the two-year anniversary airdrop: the category label and headline set on the WinLEW dark gradient." loading="lazy" /></div>
     <div class="articleBody">
 <div class="glance">
+<p class="glanceTitle">Update — December 7, 2026: paid</p>
+<ul class="glanceList">
+<li><strong>153 wallets paid</strong>, every wallet on the final list.</li>
+<li><strong>10,000 $WinLEW each</strong>, <strong>1,530,000 $WinLEW</strong> in total.</li>
+<li><strong>Sent December 7, 2026 (UTC)</strong>, 00:34–00:36 UTC, from the WinLEW treasury (<a href="https://solscan.io/account/FcEtZqVowuhF2hdysy7qxJYRhu1eNZ8ws2JqHUDmPPjE">diglew.sol</a>) in 31 Solana transactions. All 31 are finalized.</li>
+<li><strong>The list came first.</strong> The final list was committed to the XL1 blockchain on December 6 at 00:39 UTC, a day before any token moved: <a href="https://oxyon.io/evidence/record/?h=86553d47afbddac8a61bbb72dec1975e6f69cf1dbf1dcea60177f8112f521157">snapshot record</a>.</li>
+<li><strong>The payment is recorded against it:</strong> <a href="https://oxyon.io/evidence/record/?h=52d223343a80c02b4fe1046272bd11e3baae1d6370e0b60ab2fb4b7326792174">distribution record</a>, listing every wallet with the Solana transaction that paid it.</li>
+</ul>
+<p class="glanceFoot">Everything below is kept as it was published.</p>
+</div>
+
+<h2>Check your payout yourself</h2>
+<ol>
+<li>Open the <a href="https://github.com/LewSales/oxyon-evidence/blob/main/blobs/sha256/95/9522181b059276fcf60138bacf764df192f9df0cece6adb7f5e9f3d64cfdd7a9.json">payout list</a> (the file the distribution record commits to). Find your wallet. Next to it is the <code>signature</code> of the transaction that paid you.</li>
+<li>Open <code>https://solscan.io/tx/&lt;signature&gt;</code>. Under <em>Token Balance Change</em>, your wallet gains exactly <strong>10,000 $WinLEW</strong> and the treasury, diglew.sol, sends it. Up to five wallets share each transaction.</li>
+<li>To check the list itself: the <a href="https://github.com/LewSales/oxyon-evidence/blob/main/blobs/sha256/ed/edae61062879c6d9da37e4e226a6c7185bc3794ffd3e189dcb6d59fa3043caa4.json">snapshot</a> has the same 153 wallets and amounts, and the <a href="https://oxyon.io/evidence/record/?h=86553d47afbddac8a61bbb72dec1975e6f69cf1dbf1dcea60177f8112f521157">snapshot record</a> shows it was on XL1 before the first payout.</li>
+</ol>
+<p>Or check all of it at once: <code>python verify/verify_evidence.py records/mainnet/2026/12/07/00-52d223343a80c02b4fe1046272bd11e3baae1d6370e0b60ab2fb4b7326792174.json</code> in a copy of <a href="https://github.com/LewSales/oxyon-evidence">oxyon-evidence</a> re-checks the XL1 records and every payout on Solana. The public Solana endpoint limits how fast it can be read. If it reports the payout check as not evaluated, run it again later.</p>
+
+<div class="glance">
 <p class="glanceTitle">Update — November 14, 2026: the mechanics</p>
 <ul class="glanceList">
 <li><strong>Amount:</strong> 10,000 $WinLEW per registration. It does not depend on how much you hold, and holding is not required.</li>
@@ -286,6 +306,9 @@
       <li><a href="https://pump.fun/coin/DnrcdQVH7fdbmm4EyD7LjT9mNNozF5HuWMeKcpvjpump" target="_blank" rel="noreferrer noopener">Token creation date — pump.fun coin page ↗</a></li>
       <li><a href="https://solscan.io/token/DnrcdQVH7fdbmm4EyD7LjT9mNNozF5HuWMeKcpvjpump" target="_blank" rel="noreferrer noopener">$WinLEW mint on Solscan ↗</a></li>
       <li><a href="/events/">Community Events — the scheduled record</a></li>
+      <li><a href="https://oxyon.io/evidence/record/?h=86553d47afbddac8a61bbb72dec1975e6f69cf1dbf1dcea60177f8112f521157" target="_blank" rel="noreferrer noopener">Snapshot record on XL1 (153 wallets, December 6) ↗</a></li>
+      <li><a href="https://oxyon.io/evidence/record/?h=52d223343a80c02b4fe1046272bd11e3baae1d6370e0b60ab2fb4b7326792174" target="_blank" rel="noreferrer noopener">Distribution record on XL1 (31 Solana transactions, December 7) ↗</a></li>
+      <li><a href="https://github.com/LewSales/oxyon-evidence/blob/main/blobs/sha256/95/9522181b059276fcf60138bacf764df192f9df0cece6adb7f5e9f3d64cfdd7a9.json" target="_blank" rel="noreferrer noopener">Payout list with every Solana signature ↗</a></li>
     </ul>
   </div>
   <div class="card">
