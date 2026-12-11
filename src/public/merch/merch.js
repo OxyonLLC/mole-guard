@@ -3,9 +3,9 @@
 // here). Two fulfillment models, deliberately kept visually distinct:
 //   winlew section — sold/shipped by WinLEW, PayPal Smart Buttons (client
 //     side, no backend order flow in v1) + hosted crypto checkout links.
-//   xyo section    — link-out only to shop.xyo.network (addToCartUrl when
-//     the item has no options, else its product page). config.xyoCheckoutMode
-//     stays "linkout" unless XYO ever grants written resale authorization.
+//   xyo section    — link-out only to the Oxyon Shop (oxyon.io/shop), which
+//     sells and ships the XYO / GeoHacker gear. Items marked comingSoon in
+//     products.json show a "Coming soon" tag until that shop opens.
 // Holder discount (WinLEW items only): server-computed at
 // /api/merch/discount from the session's verified wallet — 1% per 1M
 // $WinLEW, capped (see MERCH_README.md).
@@ -58,9 +58,7 @@
 
   // ── Ledger stamps (signature element) ────────────────────────────────────
   function xyoStamp(p) {
-    return p.storeProductId
-      ? 'BLOCK #' + p.storeProductId + ' · FULFILLED BY XYO'
-      : 'XYO STORE · FULFILLED BY XYO';
+    return p.comingSoon ? 'OXYON SHOP · OPENING SOON' : 'OXYON SHOP · SHIPS FROM OXYON';
   }
 
   function winlewStamp(index) {
@@ -76,16 +74,17 @@
   }
 
   function xyoCard(p) {
-    var buyUrl = p.addToCartUrl || p.productUrl;
+    var buyUrl = p.productUrl;
     var card = document.createElement('div');
     card.className = 'productCard';
     card.innerHTML =
       imgBlock(p, '📡') +
       '<div class="productBody">' +
+        (p.comingSoon ? '<span class="tag pending">Coming soon</span>' : '') +
         '<strong>' + esc(p.name) + '</strong>' +
         '<div class="priceRow"><span class="price">' + money(p.price) + '</span></div>' +
         '<div class="buyRow">' +
-          '<a class="buyBtn" href="' + esc(buyUrl) + '" target="_blank" rel="noreferrer noopener">Buy on XYO Store ↗</a>' +
+          '<a class="buyBtn" href="' + esc(buyUrl) + '" target="_blank" rel="noopener">' + (p.comingSoon ? 'See it at the Oxyon Shop' : 'Buy at the Oxyon Shop') + ' ↗</a>' +
         '</div>' +
       '</div>' +
       '<div class="ledgerStamp">' + esc(xyoStamp(p)) + '</div>';
