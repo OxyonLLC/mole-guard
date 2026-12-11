@@ -58,6 +58,7 @@
 
   // ── Ledger stamps (signature element) ────────────────────────────────────
   function xyoStamp(p) {
+    if (p.infoTag) return 'OXYON SHOP · FOR REFERENCE';
     return p.comingSoon ? 'OXYON SHOP · OPENING SOON' : 'OXYON SHOP · SHIPS FROM OXYON';
   }
 
@@ -80,14 +81,30 @@
     card.innerHTML =
       imgBlock(p, '📡') +
       '<div class="productBody">' +
-        (p.comingSoon ? '<span class="tag pending">Coming soon</span>' : '') +
+        (p.infoTag ? '<span class="tag">' + esc(p.infoTag) + '</span>' : p.comingSoon ? '<span class="tag pending">Coming soon</span>' : '') +
         '<strong>' + esc(p.name) + '</strong>' +
-        '<div class="priceRow"><span class="price">' + money(p.price) + '</span></div>' +
+        (p.note ? '<span class="desc">' + esc(p.note) + '</span>' : '<div class="priceRow"><span class="price">' + money(p.price) + '</span></div>') +
         '<div class="buyRow">' +
-          '<a class="buyBtn" href="' + esc(buyUrl) + '" target="_blank" rel="noopener">' + (p.comingSoon ? 'See it at the Oxyon Shop' : 'Buy at the Oxyon Shop') + ' ↗</a>' +
+          '<a class="buyBtn" href="' + esc(buyUrl) + '" target="_blank" rel="noopener">' + (p.linkLabel ? esc(p.linkLabel) : p.comingSoon ? 'See it at the Oxyon Shop' : 'Buy at the Oxyon Shop') + ' ↗</a>' +
         '</div>' +
       '</div>' +
       '<div class="ledgerStamp">' + esc(xyoStamp(p)) + '</div>';
+    return card;
+  }
+
+  // A design idea: no price, no options, nothing to buy. Kept in its own section
+  // ("concept") so the server refuses to price one even if asked.
+  function conceptCard(p) {
+    var card = document.createElement('div');
+    card.className = 'productCard';
+    card.innerHTML =
+      imgBlock(p, '💡') +
+      '<div class="productBody">' +
+        '<span class="tag pending">Concept</span>' +
+        '<strong>' + esc(p.name) + '</strong>' +
+        '<span class="desc">' + esc(p.description || '') + '</span>' +
+      '</div>' +
+      '<div class="ledgerStamp">CONCEPT · NOT FOR SALE YET</div>';
     return card;
   }
 
@@ -178,12 +195,16 @@
     var xyoGrid = document.getElementById('xyoGrid');
     winGrid.innerHTML = '';
     xyoGrid.innerHTML = '';
+    var conceptGrid = document.getElementById('conceptGrid');
+    conceptGrid.innerHTML = '';
 
     var winIndex = 0;
     (data.products || []).forEach(function (p) {
       if (p.section === 'winlew') {
         winGrid.appendChild(isPlaceholder(p) ? placeholderCard(p, winIndex) : winlewCard(p, winIndex));
         winIndex++;
+      } else if (p.section === 'concept') {
+        conceptGrid.appendChild(conceptCard(p));
       } else if (p.section === 'xyo') {
         xyoGrid.appendChild(xyoCard(p));
       }

@@ -18,6 +18,12 @@
       "fulfilledBy": "winlew"
     },
     {
+      "id": "concept",
+      "title": "Concept Lab",
+      "subtitle": "Ideas we're thinking about making. Pictures are designs, not photos, and nothing here is for sale yet.",
+      "fulfilledBy": "winlew"
+    },
+    {
       "id": "xyo",
       "title": "XYO & GeoHacker Gear",
       "subtitle": "Sold and shipped by Oxyon. Opening soon at oxyon.io/shop.",
@@ -56,7 +62,7 @@
       "name": "$WinLEW Logo Tee",
       "price": 40.0,
       "description": "Gold LEW logo artwork with a floating Bitcoin mark, stacked coins, and mining rigs.",
-      "image": null,
+      "image": "/merch/img/winlew-logo-tee.webp",
       "hasOptions": true,
       "options": {
         "size": [
@@ -81,7 +87,7 @@
       "name": "$WinLEW Builder Tee",
       "price": 40.0,
       "description": "Builder mole artwork with helmet, blueprints, and shovel in a tunnel build scene.",
-      "image": null,
+      "image": "/merch/img/winlew-builder-tee.webp",
       "hasOptions": true,
       "options": {
         "size": [
@@ -239,6 +245,45 @@
       "hasOptions": false,
       "comingSoon": true,
       "productUrl": "https://oxyon.io/shop/geohacker-coin/"
+    },
+    {
+      "id": "oxyon-coin-back",
+      "section": "xyo",
+      "name": "The Back of the Coins",
+      "price": null,
+      "image": "/merch/img/oxyon-coin-back.webp",
+      "hasOptions": false,
+      "infoTag": "Back of both coins",
+      "note": "This is what the back of both coins looks like. It is not a separate coin.",
+      "linkLabel": "See front and back",
+      "productUrl": "https://oxyon.io/shop/coin-back/"
+    },
+    {
+      "id": "winlew-gold-tumbler",
+      "section": "concept",
+      "name": "$WinLEW Gold Tumbler",
+      "price": null,
+      "description": "Matte black tumbler with the gold WinLEW wordmark.",
+      "image": "/merch/img/winlew-gold-tumbler.webp",
+      "hasOptions": false
+    },
+    {
+      "id": "winlew-moleguard-tumbler",
+      "section": "concept",
+      "name": "Mole Guard Tumbler",
+      "price": null,
+      "description": "Midnight blue tumbler with the Mole Guard on watch.",
+      "image": "/merch/img/winlew-moleguard-tumbler.webp",
+      "hasOptions": false
+    },
+    {
+      "id": "winlew-miner-mug",
+      "section": "concept",
+      "name": "Miner Mole Mug",
+      "price": null,
+      "description": "Black mug with the hard-hat mole, headlamp on.",
+      "image": "/merch/img/winlew-miner-mug.webp",
+      "hasOptions": false
     }
   ],
   "linkouts": [

@@ -117,6 +117,7 @@
       display: flex; align-items: center; justify-content: center; overflow: hidden;
     }
     .productImgWrap img { width: 100%; height: 100%; object-fit: cover; max-width: 100%; }
+    #concept-lab .productImgWrap { aspect-ratio: 4 / 5; }
     .xyoSection .productImgWrap { aspect-ratio: 4 / 5; background: #fff; }
     .productImgWrap .imgPlaceholder { font-size: 44px; opacity: .5; }
     .productBody { display: flex; flex-direction: column; gap: 8px; padding: 14px 16px 12px; flex: 1; }
@@ -230,6 +231,7 @@
       <p class="wlHeroSub">Official $WinLEW drops here. XYO and GeoHacker gear at the Oxyon Shop.</p>
       <div class="heroAnchors">
         <a class="btn" href="#winlew-drops">🪙 $WinLEW Drops</a>
+        <a class="btn" href="#concept-lab">💡 Concept Lab</a>
         <a class="btn xyo" href="#xyo-gear">📡 XYO Gear (coming soon)</a>
       </div>
     </div>
@@ -258,6 +260,14 @@
     <p class="microcopy">Holder discount applies to $WinLEW drops only — XYO gear is sold separately by the Oxyon Shop.</p>
   </div>
 
+  <div class="box revealOnScroll" id="concept-lab">
+    <div class="sectionTag">💡 Custom ideas</div>
+    <h2>Concept Lab</h2>
+    <p class="sectionSub">Ideas we're thinking about making. These pictures are designs, not photos, and nothing here is for sale yet.</p>
+    <div class="productGrid" id="conceptGrid"></div>
+    <p class="microcopy">Want one of these, or have an idea for another? <a href="/community/">Tell us in the community</a>.</p>
+  </div>
+
   <div class="box xyoSection revealOnScroll" id="xyo-gear">
     <div class="sectionTag">📡 Oxyon Shop</div>
     <h2 id="xyoSectionTitle">XYO &amp; GeoHacker Gear</h2>
@@ -272,6 +282,6 @@
 
 <script src="/assets/wallet-auth.js"></script>
 <script defer src="/assets/nav.js"></script>
-<script src="/merch/merch.js?v=20261210"></script>
+<script src="/merch/merch.js?v=20261210b"></script>
 </body>
 </html>
