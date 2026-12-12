@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <title>Merch — WinLEW</title>
   <meta name="viewport" content="width=device-width, initial-scale=1.0,viewport-fit=cover" />
-  <meta name="description" content="$WinLEW drops sold by WinLEW (PayPal or crypto) plus official XYO gear fulfilled by the official XYO store. Holders get up to 15% off WinLEW drops." />
+  <meta name="description" content="$WinLEW drops sold by WinLEW (PayPal or crypto) plus XYO and GeoHacker gear from the Oxyon Shop. Holders get up to 15% off WinLEW drops." />
   <link rel="canonical" href="https://winlew.co/merch/" />
   <!-- Was noindex,nofollow,noarchive while this page was the staged shop
        parked at /merch/shop.html behind a public "coming soon" teaser.
@@ -12,7 +12,7 @@
        for browsing, so it is a real indexable page now. -->
   <meta name="robots" content="index, follow" />
   <meta property="og:title" content="Merch — WinLEW" />
-  <meta property="og:description" content="Official $WinLEW drops + official XYO gear, one page. Holders get up to 15% off WinLEW drops." />
+  <meta property="og:description" content="Official $WinLEW drops + XYO gear from the Oxyon Shop. Holders get up to 15% off WinLEW drops." />
   <meta property="og:type" content="website" />
   <meta property="og:url" content="https://winlew.co/merch/" />
   <!-- Absolute URL to the 269 KB 1200px JPEG, not the 3.9 MB source PNG:
@@ -117,6 +117,8 @@
       display: flex; align-items: center; justify-content: center; overflow: hidden;
     }
     .productImgWrap img { width: 100%; height: 100%; object-fit: cover; max-width: 100%; }
+    #concept-lab .productImgWrap { aspect-ratio: 4 / 5; }
+    .xyoSection .productImgWrap { aspect-ratio: 4 / 5; background: #fff; }
     .productImgWrap .imgPlaceholder { font-size: 44px; opacity: .5; }
     .productBody { display: flex; flex-direction: column; gap: 8px; padding: 14px 16px 12px; flex: 1; }
     .productBody strong { color: #f6efe8; font-size: 15px; line-height: 1.35; }
@@ -226,20 +228,21 @@
     <div class="wlHeroMain">
       <span class="wlKicker">WINLEW • MERCH</span>
       <h1 class="wlHeroTitle">$WinLEW + <span class="wlHeroTitleAccent">XYO Merch.</span></h1>
-      <p class="wlHeroSub">Official $WinLEW drops + official XYO gear, one page.</p>
+      <p class="wlHeroSub">Official $WinLEW drops here. XYO and GeoHacker gear at the Oxyon Shop.</p>
       <div class="heroAnchors">
         <a class="btn" href="#winlew-drops">🪙 $WinLEW Drops</a>
-        <a class="btn xyo" href="#xyo-gear">📡 Official XYO Gear</a>
+        <a class="btn" href="#concept-lab">💡 Concept Lab</a>
+        <a class="btn xyo" href="#xyo-gear">📡 XYO Gear</a>
       </div>
     </div>
   </header>
 
   <div class="openNotice" role="status">
-    <p><strong>Browsing is open — buying isn't, quite yet.</strong> Every $WinLEW drop below is
+    <p><strong>$WinLEW drops: browsing is open — buying isn't, quite yet.</strong> Every $WinLEW drop below is
       final on artwork, sizes and price. Card and crypto checkout is still being switched on, so
       the buy buttons stay dark until it is.</p>
-    <p><strong>Official XYO gear is live right now</strong> — those items check out on the
-      official XYO store, not here.</p>
+    <p><strong>XYO and GeoHacker gear is on sale now</strong> at the
+      <a href="https://oxyon.io/shop/" target="_blank" rel="noopener">Oxyon Shop</a>, shipped within the United States.</p>
     <p>Two things worth doing while you wait:
       <a href="/verify/">verify your wallet</a> so your holder discount is already applied the
       moment checkout opens, and be in the
@@ -254,23 +257,31 @@
       <span>Loading holder discount…</span>
     </div>
     <div class="productGrid" id="winlewGrid" aria-live="polite"></div>
-    <p class="microcopy">Holder discount applies to $WinLEW drops only — XYO gear prices are set by the official XYO store.</p>
+    <p class="microcopy">Holder discount applies to $WinLEW drops only — XYO gear is sold separately by the Oxyon Shop.</p>
+  </div>
+
+  <div class="box revealOnScroll" id="concept-lab">
+    <div class="sectionTag">💡 Custom ideas</div>
+    <h2>Concept Lab</h2>
+    <p class="sectionSub">Ideas we're thinking about making. These pictures are designs, not photos, and nothing here is for sale yet.</p>
+    <div class="productGrid" id="conceptGrid"></div>
+    <p class="microcopy">Want one of these, or have an idea for another? <a href="/community/">Tell us in the community</a>.</p>
   </div>
 
   <div class="box xyoSection revealOnScroll" id="xyo-gear">
-    <div class="sectionTag">📡 Official XYO Gear</div>
-    <h2 id="xyoSectionTitle">Official XYO Gear</h2>
-    <p class="sectionSub" id="xyoSectionSub">Fulfilled by the official XYO store — checkout completes on shop.xyo.network.</p>
+    <div class="sectionTag">📡 Oxyon Shop</div>
+    <h2 id="xyoSectionTitle">XYO &amp; GeoHacker Gear</h2>
+    <p class="sectionSub" id="xyoSectionSub">Sold and shipped by Oxyon, within the United States. Buy at oxyon.io/shop.</p>
     <div class="productGrid" id="xyoGrid"></div>
     <div class="linkoutRow" id="linkoutRow"></div>
-    <p class="microcopy">Prices shown at time of listing — final price is set by the XYO store.</p>
+    <p class="microcopy">The price on oxyon.io/shop is the final one.</p>
   </div>
 
-  <p class="disclosure">WinLEW is an independent project. XYO gear is sold and fulfilled by the official XYO store.</p>
+  <p class="disclosure">XYO and GeoHacker gear is sold and shipped by Oxyon LLC from existing stock. WinLEW and Oxyon are independent of XYO Foundation and XY Labs, Inc.</p>
 </div>
 
 <script src="/assets/wallet-auth.js"></script>
 <script defer src="/assets/nav.js"></script>
-<script src="/merch/merch.js"></script>
+<script src="/merch/merch.js?v=20261210b"></script>
 </body>
 </html>

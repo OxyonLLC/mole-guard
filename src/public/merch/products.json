@@ -1,9 +1,9 @@
 {
   "config": {
     "xyoCheckoutMode": "linkout",
-    "xyoStoreUrl": "https://shop.xyo.network",
+    "xyoStoreUrl": "https://oxyon.io/shop/",
     "currency": "USD",
-    "catalogLastVerified": "2026-08-04",
+    "catalogLastVerified": "2026-12-10",
     "holderDiscount": {
       "pctPerMillionWinlew": 1,
       "capPct": 15,
@@ -18,10 +18,16 @@
       "fulfilledBy": "winlew"
     },
     {
+      "id": "concept",
+      "title": "Concept Lab",
+      "subtitle": "Ideas we're thinking about making. Pictures are designs, not photos, and nothing here is for sale yet.",
+      "fulfilledBy": "winlew"
+    },
+    {
       "id": "xyo",
-      "title": "Official XYO Gear",
-      "subtitle": "Fulfilled by the official XYO store — checkout completes on shop.xyo.network.",
-      "fulfilledBy": "xyo"
+      "title": "XYO & GeoHacker Gear",
+      "subtitle": "Sold and shipped by Oxyon, within the United States. Buy at oxyon.io/shop.",
+      "fulfilledBy": "oxyon"
     }
   ],
   "products": [
@@ -56,7 +62,7 @@
       "name": "$WinLEW Logo Tee",
       "price": 40.0,
       "description": "Gold LEW logo artwork with a floating Bitcoin mark, stacked coins, and mining rigs.",
-      "image": null,
+      "image": "/merch/img/winlew-logo-tee.webp",
       "hasOptions": true,
       "options": {
         "size": [
@@ -81,7 +87,7 @@
       "name": "$WinLEW Builder Tee",
       "price": 40.0,
       "description": "Builder mole artwork with helmet, blueprints, and shovel in a tunnel build scene.",
-      "image": null,
+      "image": "/merch/img/winlew-builder-tee.webp",
       "hasOptions": true,
       "options": {
         "size": [
@@ -151,109 +157,139 @@
       }
     },
     {
-      "id": "xyo-hat-curved-bill",
+      "id": "oxyon-everywhere-i-go-hoodie",
       "section": "xyo",
-      "name": "XYO Hat (Curved Bill)",
-      "price": 35.0,
-      "image": "/merch/img/xyo-hat-curved-bill.jpg",
+      "name": "Everywhere I Go Zip Up Hoodie",
+      "price": 50.0,
+      "image": "/merch/img/oxyon-everywhere-i-go-hoodie.webp",
       "hasOptions": false,
-      "storeProductId": 134,
-      "productUrl": "https://shop.xyo.network/xyo-hat-curved-bill/",
-      "addToCartUrl": "https://shop.xyo.network/cart.php?action=add&product_id=134"
+      "comingSoon": false,
+      "productUrl": "https://oxyon.io/shop/everywhere-i-go-hoodie/"
     },
     {
-      "id": "xl1-hat-curved-bill",
+      "id": "oxyon-xyo-sweatpants",
       "section": "xyo",
-      "name": "XL1 Hat (Curved Bill)",
-      "price": 35.0,
-      "image": "/merch/img/xl1-hat-curved-bill.jpg",
+      "name": "XYO Sweatpants",
+      "price": 40.0,
+      "image": "/merch/img/oxyon-xyo-sweatpants.webp",
       "hasOptions": false,
-      "storeProductId": 133,
-      "productUrl": "https://shop.xyo.network/xl1-hat-curved-bill/",
-      "addToCartUrl": "https://shop.xyo.network/cart.php?action=add&product_id=133"
+      "comingSoon": false,
+      "productUrl": "https://oxyon.io/shop/xyo-sweatpants/"
     },
     {
-      "id": "xyo-network-original-tee",
+      "id": "oxyon-xyo-snapback",
       "section": "xyo",
-      "name": "XYO Network Original Tee",
-      "price": 35.0,
-      "image": "/merch/img/xyo-network-original-tee.jpg",
-      "hasOptions": true,
-      "storeProductId": 123,
-      "productUrl": "https://shop.xyo.network/xyo-network-original-tee/"
-    },
-    {
-      "id": "xyo-tee-orange-edition",
-      "section": "xyo",
-      "name": "XYO Tee Orange Edition",
-      "price": 20.0,
-      "image": "/merch/img/xyo-tee-orange-edition.jpg",
-      "hasOptions": true,
-      "storeProductId": 122,
-      "productUrl": "https://shop.xyo.network/xyo-t-shirt-orange-edition/"
-    },
-    {
-      "id": "xyo-everywhere-i-go-hoodie",
-      "section": "xyo",
-      "name": "XYO Everywhere I Go Hoodie (Unisex)",
-      "price": 65.0,
-      "image": "/merch/img/xyo-everywhere-i-go-hoodie.jpg",
-      "hasOptions": true,
-      "storeProductId": 119,
-      "productUrl": "https://shop.xyo.network/everywhere-i-go-hoodie-unisex/"
-    },
-    {
-      "id": "xyo-joggers-unisex",
-      "section": "xyo",
-      "name": "XYO Joggers (Unisex)",
-      "price": 65.0,
-      "image": "/merch/img/xyo-joggers-unisex.jpg",
-      "hasOptions": true,
-      "storeProductId": 120,
-      "productUrl": "https://shop.xyo.network/xyo-joggers-unisex/"
-    },
-    {
-      "id": "xyo-network-cap-flat-bill",
-      "section": "xyo",
-      "name": "XYO Network Cap (Flat Bill)",
-      "price": 35.0,
-      "image": "/merch/img/xyo-network-cap-flat-bill.jpg",
+      "name": "XYO Snapback",
+      "price": 30.0,
+      "image": "/merch/img/oxyon-xyo-snapback.webp",
       "hasOptions": false,
-      "storeProductId": 118,
-      "productUrl": "https://shop.xyo.network/xyo-network-cap-flat-bill/",
-      "addToCartUrl": "https://shop.xyo.network/cart.php?action=add&product_id=118"
+      "comingSoon": false,
+      "productUrl": "https://oxyon.io/shop/xyo-snapback/"
     },
     {
-      "id": "xyo-dual-plated-coin-original",
+      "id": "oxyon-xyo-network-tee",
       "section": "xyo",
-      "name": "XYO Dual Plated Coin (Original)",
-      "price": 75.0,
-      "image": "/merch/img/xyo-dual-plated-coin-original.png",
+      "name": "XYO Network Tee",
+      "price": 25.0,
+      "image": "/merch/img/oxyon-xyo-network-tee.webp",
       "hasOptions": false,
-      "storeProductId": 117,
-      "productUrl": "https://shop.xyo.network/xyo-dual-plated-coin-original/",
-      "addToCartUrl": "https://shop.xyo.network/cart.php?action=add&product_id=117"
+      "comingSoon": false,
+      "productUrl": "https://oxyon.io/shop/xyo-network-tee/"
     },
     {
-      "id": "xyo-geohacker-coin",
+      "id": "oxyon-gotta-mine-them-all-tee",
       "section": "xyo",
-      "name": "XYO Geohacker Coin",
-      "price": 75.0,
-      "image": "/merch/img/xyo-geohacker-coin.png",
+      "name": "Gotta Mine Them All Tee",
+      "price": 25.0,
+      "image": "/merch/img/oxyon-gotta-mine-them-all-tee.webp",
       "hasOptions": false,
-      "storeProductId": 124,
-      "productUrl": "https://shop.xyo.network/xyo-geohacker-coin/",
-      "addToCartUrl": "https://shop.xyo.network/cart.php?action=add&product_id=124"
+      "comingSoon": false,
+      "productUrl": "https://oxyon.io/shop/gotta-mine-them-all-tee/"
+    },
+    {
+      "id": "oxyon-data-ergo-sum-tee",
+      "section": "xyo",
+      "name": "Data Ergo Sum Tee",
+      "price": 25.0,
+      "image": "/merch/img/oxyon-data-ergo-sum-tee.webp",
+      "hasOptions": false,
+      "comingSoon": false,
+      "productUrl": "https://oxyon.io/shop/data-ergo-sum-tee/"
+    },
+    {
+      "id": "oxyon-geohacker-tee",
+      "section": "xyo",
+      "name": "GeoHacker Tee",
+      "price": 25.0,
+      "image": "/merch/img/oxyon-geohacker-tee.webp",
+      "hasOptions": false,
+      "comingSoon": false,
+      "productUrl": "https://oxyon.io/shop/geohacker-tee/"
+    },
+    {
+      "id": "oxyon-xyo-coin",
+      "section": "xyo",
+      "name": "XYO Collectible Coin",
+      "price": 50.0,
+      "image": "/merch/img/oxyon-xyo-coin.webp",
+      "hasOptions": false,
+      "comingSoon": false,
+      "productUrl": "https://oxyon.io/shop/xyo-coin/"
+    },
+    {
+      "id": "oxyon-geohacker-coin",
+      "section": "xyo",
+      "name": "GeoHacker Collectible Coin",
+      "price": 50.0,
+      "image": "/merch/img/oxyon-geohacker-coin.webp",
+      "hasOptions": false,
+      "comingSoon": false,
+      "productUrl": "https://oxyon.io/shop/geohacker-coin/"
+    },
+    {
+      "id": "oxyon-coin-back",
+      "section": "xyo",
+      "name": "The Back of the Coins",
+      "price": null,
+      "image": "/merch/img/oxyon-coin-back.webp",
+      "hasOptions": false,
+      "infoTag": "Back of both coins",
+      "note": "This is what the back of both coins looks like. It is not a separate coin.",
+      "linkLabel": "See front and back",
+      "productUrl": "https://oxyon.io/shop/coin-back/"
+    },
+    {
+      "id": "winlew-gold-tumbler",
+      "section": "concept",
+      "name": "$WinLEW Gold Tumbler",
+      "price": null,
+      "description": "Matte black tumbler with the gold WinLEW wordmark.",
+      "image": "/merch/img/winlew-gold-tumbler.webp",
+      "hasOptions": false
+    },
+    {
+      "id": "winlew-moleguard-tumbler",
+      "section": "concept",
+      "name": "Mole Guard Tumbler",
+      "price": null,
+      "description": "Midnight blue tumbler with the Mole Guard on watch.",
+      "image": "/merch/img/winlew-moleguard-tumbler.webp",
+      "hasOptions": false
+    },
+    {
+      "id": "winlew-miner-mug",
+      "section": "concept",
+      "name": "Miner Mole Mug",
+      "price": null,
+      "description": "Black mug with the hard-hat mole, headlamp on.",
+      "image": "/merch/img/winlew-miner-mug.webp",
+      "hasOptions": false
     }
   ],
   "linkouts": [
     {
-      "label": "Shop all XYO",
-      "url": "https://shop.xyo.network/shop-all/"
-    },
-    {
-      "label": "SentinelX hardware",
-      "url": "https://shop.xyo.network/sentinelx/"
+      "label": "Visit the Oxyon Shop",
+      "url": "https://oxyon.io/shop/"
     }
   ]
 }
