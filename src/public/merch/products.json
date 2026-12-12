@@ -157,46 +157,6 @@
       }
     },
     {
-      "id": "oxyon-data-ergo-sum-tee",
-      "section": "xyo",
-      "name": "Data Ergo Sum Tee",
-      "price": 25.0,
-      "image": "/merch/img/oxyon-data-ergo-sum-tee.webp",
-      "hasOptions": false,
-      "comingSoon": true,
-      "productUrl": "https://oxyon.io/shop/data-ergo-sum-tee/"
-    },
-    {
-      "id": "oxyon-geohacker-tee",
-      "section": "xyo",
-      "name": "GeoHacker Tee",
-      "price": 25.0,
-      "image": "/merch/img/oxyon-geohacker-tee.webp",
-      "hasOptions": false,
-      "comingSoon": true,
-      "productUrl": "https://oxyon.io/shop/geohacker-tee/"
-    },
-    {
-      "id": "oxyon-gotta-mine-them-all-tee",
-      "section": "xyo",
-      "name": "Gotta Mine Them All Tee",
-      "price": 25.0,
-      "image": "/merch/img/oxyon-gotta-mine-them-all-tee.webp",
-      "hasOptions": false,
-      "comingSoon": true,
-      "productUrl": "https://oxyon.io/shop/gotta-mine-them-all-tee/"
-    },
-    {
-      "id": "oxyon-xyo-network-tee",
-      "section": "xyo",
-      "name": "XYO Network Tee",
-      "price": 25.0,
-      "image": "/merch/img/oxyon-xyo-network-tee.webp",
-      "hasOptions": false,
-      "comingSoon": true,
-      "productUrl": "https://oxyon.io/shop/xyo-network-tee/"
-    },
-    {
       "id": "oxyon-everywhere-i-go-hoodie",
       "section": "xyo",
       "name": "Everywhere I Go Zip Up Hoodie",
@@ -225,6 +185,46 @@
       "hasOptions": false,
       "comingSoon": true,
       "productUrl": "https://oxyon.io/shop/xyo-snapback/"
+    },
+    {
+      "id": "oxyon-xyo-network-tee",
+      "section": "xyo",
+      "name": "XYO Network Tee",
+      "price": 25.0,
+      "image": "/merch/img/oxyon-xyo-network-tee.webp",
+      "hasOptions": false,
+      "comingSoon": true,
+      "productUrl": "https://oxyon.io/shop/xyo-network-tee/"
+    },
+    {
+      "id": "oxyon-gotta-mine-them-all-tee",
+      "section": "xyo",
+      "name": "Gotta Mine Them All Tee",
+      "price": 25.0,
+      "image": "/merch/img/oxyon-gotta-mine-them-all-tee.webp",
+      "hasOptions": false,
+      "comingSoon": true,
+      "productUrl": "https://oxyon.io/shop/gotta-mine-them-all-tee/"
+    },
+    {
+      "id": "oxyon-data-ergo-sum-tee",
+      "section": "xyo",
+      "name": "Data Ergo Sum Tee",
+      "price": 25.0,
+      "image": "/merch/img/oxyon-data-ergo-sum-tee.webp",
+      "hasOptions": false,
+      "comingSoon": true,
+      "productUrl": "https://oxyon.io/shop/data-ergo-sum-tee/"
+    },
+    {
+      "id": "oxyon-geohacker-tee",
+      "section": "xyo",
+      "name": "GeoHacker Tee",
+      "price": 25.0,
+      "image": "/merch/img/oxyon-geohacker-tee.webp",
+      "hasOptions": false,
+      "comingSoon": true,
+      "productUrl": "https://oxyon.io/shop/geohacker-tee/"
     },
     {
       "id": "oxyon-xyo-coin",
