@@ -26,7 +26,7 @@
     {
       "id": "xyo",
       "title": "XYO & GeoHacker Gear",
-      "subtitle": "Sold and shipped by Oxyon. Opening soon at oxyon.io/shop.",
+      "subtitle": "Sold and shipped by Oxyon, within the United States. Buy at oxyon.io/shop.",
       "fulfilledBy": "oxyon"
     }
   ],
@@ -163,7 +163,7 @@
       "price": 50.0,
       "image": "/merch/img/oxyon-everywhere-i-go-hoodie.webp",
       "hasOptions": false,
-      "comingSoon": true,
+      "comingSoon": false,
       "productUrl": "https://oxyon.io/shop/everywhere-i-go-hoodie/"
     },
     {
@@ -173,7 +173,7 @@
       "price": 40.0,
       "image": "/merch/img/oxyon-xyo-sweatpants.webp",
       "hasOptions": false,
-      "comingSoon": true,
+      "comingSoon": false,
       "productUrl": "https://oxyon.io/shop/xyo-sweatpants/"
     },
     {
@@ -183,7 +183,7 @@
       "price": 30.0,
       "image": "/merch/img/oxyon-xyo-snapback.webp",
       "hasOptions": false,
-      "comingSoon": true,
+      "comingSoon": false,
       "productUrl": "https://oxyon.io/shop/xyo-snapback/"
     },
     {
@@ -193,7 +193,7 @@
       "price": 25.0,
       "image": "/merch/img/oxyon-xyo-network-tee.webp",
       "hasOptions": false,
-      "comingSoon": true,
+      "comingSoon": false,
       "productUrl": "https://oxyon.io/shop/xyo-network-tee/"
     },
     {
@@ -203,7 +203,7 @@
       "price": 25.0,
       "image": "/merch/img/oxyon-gotta-mine-them-all-tee.webp",
       "hasOptions": false,
-      "comingSoon": true,
+      "comingSoon": false,
       "productUrl": "https://oxyon.io/shop/gotta-mine-them-all-tee/"
     },
     {
@@ -213,7 +213,7 @@
       "price": 25.0,
       "image": "/merch/img/oxyon-data-ergo-sum-tee.webp",
       "hasOptions": false,
-      "comingSoon": true,
+      "comingSoon": false,
       "productUrl": "https://oxyon.io/shop/data-ergo-sum-tee/"
     },
     {
@@ -223,7 +223,7 @@
       "price": 25.0,
       "image": "/merch/img/oxyon-geohacker-tee.webp",
       "hasOptions": false,
-      "comingSoon": true,
+      "comingSoon": false,
       "productUrl": "https://oxyon.io/shop/geohacker-tee/"
     },
     {
@@ -233,7 +233,7 @@
       "price": 50.0,
       "image": "/merch/img/oxyon-xyo-coin.webp",
       "hasOptions": false,
-      "comingSoon": true,
+      "comingSoon": false,
       "productUrl": "https://oxyon.io/shop/xyo-coin/"
     },
     {
@@ -243,7 +243,7 @@
       "price": 50.0,
       "image": "/merch/img/oxyon-geohacker-coin.webp",
       "hasOptions": false,
-      "comingSoon": true,
+      "comingSoon": false,
       "productUrl": "https://oxyon.io/shop/geohacker-coin/"
     },
     {
