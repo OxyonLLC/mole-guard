@@ -1,0 +1,285 @@
+{
+ "note": "SYNTHETIC test vectors: invented wallets and blockhashes, for checking an implementation only.",
+ "vectors": [
+  {
+   "name": "synthetic, 3 entries, blockhash 1",
+   "event_id": "buy-hodl-or-lp-campaign-2026",
+   "entries": [
+    {
+     "index": 0,
+     "wallet": "SyntheticWalletAAAA",
+     "route": "liquidity"
+    },
+    {
+     "index": 1,
+     "wallet": "SyntheticWalletAAAA",
+     "route": "position"
+    },
+    {
+     "index": 2,
+     "wallet": "SyntheticWalletBBBB",
+     "route": "position"
+    }
+   ],
+   "slot": 400000000,
+   "blockhash": "11111111111111111111111111111111",
+   "expect": {
+    "entries_text": "0:SyntheticWalletAAAA:liquidity\n1:SyntheticWalletAAAA:position\n2:SyntheticWalletBBBB:position\n",
+    "entries_sha256": "faf2af58d982b3c109ab6d4b65eb8589ce3d2b1abdb8e67f4abfe079e7def190",
+    "seed": "buy-hodl-or-lp-campaign-2026:400000000:11111111111111111111111111111111:faf2af58d982b3c109ab6d4b65eb8589ce3d2b1abdb8e67f4abfe079e7def190",
+    "sha256": "2dd04976893907ab059fbd81d8a27d0369e17cfa9aee54961396cd36bacbd740",
+    "winner_index": 0
+   }
+  },
+  {
+   "name": "synthetic, 3 entries, blockhash 2",
+   "event_id": "buy-hodl-or-lp-campaign-2026",
+   "entries": [
+    {
+     "index": 0,
+     "wallet": "SyntheticWalletAAAA",
+     "route": "liquidity"
+    },
+    {
+     "index": 1,
+     "wallet": "SyntheticWalletAAAA",
+     "route": "position"
+    },
+    {
+     "index": 2,
+     "wallet": "SyntheticWalletBBBB",
+     "route": "position"
+    }
+   ],
+   "slot": 400000001,
+   "blockhash": "4sGjMW1sUnHzSxGspuhpqLDx6wiyjNtZAMdL4VZHirAn",
+   "expect": {
+    "entries_text": "0:SyntheticWalletAAAA:liquidity\n1:SyntheticWalletAAAA:position\n2:SyntheticWalletBBBB:position\n",
+    "entries_sha256": "faf2af58d982b3c109ab6d4b65eb8589ce3d2b1abdb8e67f4abfe079e7def190",
+    "seed": "buy-hodl-or-lp-campaign-2026:400000001:4sGjMW1sUnHzSxGspuhpqLDx6wiyjNtZAMdL4VZHirAn:faf2af58d982b3c109ab6d4b65eb8589ce3d2b1abdb8e67f4abfe079e7def190",
+    "sha256": "30b9d6571e194c31cae0a98e5d0d3b658600048f4ea6bcc0c59558d953d0f54d",
+    "winner_index": 1
+   }
+  },
+  {
+   "name": "synthetic, 3 entries, blockhash 3",
+   "event_id": "buy-hodl-or-lp-campaign-2026",
+   "entries": [
+    {
+     "index": 0,
+     "wallet": "SyntheticWalletAAAA",
+     "route": "liquidity"
+    },
+    {
+     "index": 1,
+     "wallet": "SyntheticWalletAAAA",
+     "route": "position"
+    },
+    {
+     "index": 2,
+     "wallet": "SyntheticWalletBBBB",
+     "route": "position"
+    }
+   ],
+   "slot": 400000002,
+   "blockhash": "GHtXQBsoZHVnNFa9YevAzFr17DJjgHXk3ycTKD5xD3Zi",
+   "expect": {
+    "entries_text": "0:SyntheticWalletAAAA:liquidity\n1:SyntheticWalletAAAA:position\n2:SyntheticWalletBBBB:position\n",
+    "entries_sha256": "faf2af58d982b3c109ab6d4b65eb8589ce3d2b1abdb8e67f4abfe079e7def190",
+    "seed": "buy-hodl-or-lp-campaign-2026:400000002:GHtXQBsoZHVnNFa9YevAzFr17DJjgHXk3ycTKD5xD3Zi:faf2af58d982b3c109ab6d4b65eb8589ce3d2b1abdb8e67f4abfe079e7def190",
+    "sha256": "5f4d7cc05ea6c4e698a2ecbd7b0f610f380214bf72a657f994f3047df8364f48",
+    "winner_index": 1
+   }
+  },
+  {
+   "name": "synthetic, 1 entry (always index 0)",
+   "event_id": "buy-hodl-or-lp-campaign-2026",
+   "entries": [
+    {
+     "index": 0,
+     "wallet": "SyntheticWalletCCCC",
+     "route": "position"
+    }
+   ],
+   "slot": 400000003,
+   "blockhash": "11111111111111111111111111111111",
+   "expect": {
+    "entries_text": "0:SyntheticWalletCCCC:position\n",
+    "entries_sha256": "8cc664446f3060ecd082b3245c905708923d859e55e5ba8e96eed16f7b864b57",
+    "seed": "buy-hodl-or-lp-campaign-2026:400000003:11111111111111111111111111111111:8cc664446f3060ecd082b3245c905708923d859e55e5ba8e96eed16f7b864b57",
+    "sha256": "071c44ad49529a148b32a837e89f3700ba99385c165117c54ec60e18ffd1ff2a",
+    "winner_index": 0
+   }
+  },
+  {
+   "name": "different event id changes the result's hash",
+   "event_id": "another-event",
+   "entries": [
+    {
+     "index": 0,
+     "wallet": "SyntheticWalletAAAA",
+     "route": "liquidity"
+    },
+    {
+     "index": 1,
+     "wallet": "SyntheticWalletAAAA",
+     "route": "position"
+    },
+    {
+     "index": 2,
+     "wallet": "SyntheticWalletBBBB",
+     "route": "position"
+    }
+   ],
+   "slot": 400000000,
+   "blockhash": "11111111111111111111111111111111",
+   "expect": {
+    "entries_text": "0:SyntheticWalletAAAA:liquidity\n1:SyntheticWalletAAAA:position\n2:SyntheticWalletBBBB:position\n",
+    "entries_sha256": "faf2af58d982b3c109ab6d4b65eb8589ce3d2b1abdb8e67f4abfe079e7def190",
+    "seed": "another-event:400000000:11111111111111111111111111111111:faf2af58d982b3c109ab6d4b65eb8589ce3d2b1abdb8e67f4abfe079e7def190",
+    "sha256": "08e595a985334b39bb812c6c678c6978a02ee82a45484527dc76bd609eb1a9c1",
+    "winner_index": 1
+   }
+  },
+  {
+   "name": "synthetic, 4 entries (modulo 4), winner index 0",
+   "event_id": "buy-hodl-or-lp-campaign-2026",
+   "entries": [
+    {
+     "index": 0,
+     "wallet": "SyntheticWalletAAAA",
+     "route": "liquidity"
+    },
+    {
+     "index": 1,
+     "wallet": "SyntheticWalletAAAA",
+     "route": "position"
+    },
+    {
+     "index": 2,
+     "wallet": "SyntheticWalletBBBB",
+     "route": "position"
+    },
+    {
+     "index": 3,
+     "wallet": "SyntheticWalletCCCC",
+     "route": "position"
+    }
+   ],
+   "slot": 400000103,
+   "blockhash": "4sGjMW1sUnHzSxGspuhpqLDx6wiyjNtZAMdL4VZHirAn",
+   "expect": {
+    "entries_text": "0:SyntheticWalletAAAA:liquidity\n1:SyntheticWalletAAAA:position\n2:SyntheticWalletBBBB:position\n3:SyntheticWalletCCCC:position\n",
+    "entries_sha256": "dc85cbcf77a279a7f689f98dc5fd9bfcd539939b123d3673a0bdb0bdb7cd57b6",
+    "seed": "buy-hodl-or-lp-campaign-2026:400000103:4sGjMW1sUnHzSxGspuhpqLDx6wiyjNtZAMdL4VZHirAn:dc85cbcf77a279a7f689f98dc5fd9bfcd539939b123d3673a0bdb0bdb7cd57b6",
+    "sha256": "01a87cd2e4655e2f9a649fa45a79878f6834c995796988e3342860eab2951398",
+    "winner_index": 0
+   }
+  },
+  {
+   "name": "synthetic, 4 entries (modulo 4), winner index 1",
+   "event_id": "buy-hodl-or-lp-campaign-2026",
+   "entries": [
+    {
+     "index": 0,
+     "wallet": "SyntheticWalletAAAA",
+     "route": "liquidity"
+    },
+    {
+     "index": 1,
+     "wallet": "SyntheticWalletAAAA",
+     "route": "position"
+    },
+    {
+     "index": 2,
+     "wallet": "SyntheticWalletBBBB",
+     "route": "position"
+    },
+    {
+     "index": 3,
+     "wallet": "SyntheticWalletCCCC",
+     "route": "position"
+    }
+   ],
+   "slot": 400000104,
+   "blockhash": "4sGjMW1sUnHzSxGspuhpqLDx6wiyjNtZAMdL4VZHirAn",
+   "expect": {
+    "entries_text": "0:SyntheticWalletAAAA:liquidity\n1:SyntheticWalletAAAA:position\n2:SyntheticWalletBBBB:position\n3:SyntheticWalletCCCC:position\n",
+    "entries_sha256": "dc85cbcf77a279a7f689f98dc5fd9bfcd539939b123d3673a0bdb0bdb7cd57b6",
+    "seed": "buy-hodl-or-lp-campaign-2026:400000104:4sGjMW1sUnHzSxGspuhpqLDx6wiyjNtZAMdL4VZHirAn:dc85cbcf77a279a7f689f98dc5fd9bfcd539939b123d3673a0bdb0bdb7cd57b6",
+    "sha256": "a73812e166290a9c4f2e87fa0e76b379ba86418aa679e9e767d7b83fc8356a9d",
+    "winner_index": 1
+   }
+  },
+  {
+   "name": "synthetic, 4 entries (modulo 4), winner index 2",
+   "event_id": "buy-hodl-or-lp-campaign-2026",
+   "entries": [
+    {
+     "index": 0,
+     "wallet": "SyntheticWalletAAAA",
+     "route": "liquidity"
+    },
+    {
+     "index": 1,
+     "wallet": "SyntheticWalletAAAA",
+     "route": "position"
+    },
+    {
+     "index": 2,
+     "wallet": "SyntheticWalletBBBB",
+     "route": "position"
+    },
+    {
+     "index": 3,
+     "wallet": "SyntheticWalletCCCC",
+     "route": "position"
+    }
+   ],
+   "slot": 400000100,
+   "blockhash": "4sGjMW1sUnHzSxGspuhpqLDx6wiyjNtZAMdL4VZHirAn",
+   "expect": {
+    "entries_text": "0:SyntheticWalletAAAA:liquidity\n1:SyntheticWalletAAAA:position\n2:SyntheticWalletBBBB:position\n3:SyntheticWalletCCCC:position\n",
+    "entries_sha256": "dc85cbcf77a279a7f689f98dc5fd9bfcd539939b123d3673a0bdb0bdb7cd57b6",
+    "seed": "buy-hodl-or-lp-campaign-2026:400000100:4sGjMW1sUnHzSxGspuhpqLDx6wiyjNtZAMdL4VZHirAn:dc85cbcf77a279a7f689f98dc5fd9bfcd539939b123d3673a0bdb0bdb7cd57b6",
+    "sha256": "1f02424a8f1bff4cba2f3974c4fa6c2bfd585490ff9ff40043b8c90c1f04d3aa",
+    "winner_index": 2
+   }
+  },
+  {
+   "name": "synthetic, 4 entries (modulo 4), winner index 3",
+   "event_id": "buy-hodl-or-lp-campaign-2026",
+   "entries": [
+    {
+     "index": 0,
+     "wallet": "SyntheticWalletAAAA",
+     "route": "liquidity"
+    },
+    {
+     "index": 1,
+     "wallet": "SyntheticWalletAAAA",
+     "route": "position"
+    },
+    {
+     "index": 2,
+     "wallet": "SyntheticWalletBBBB",
+     "route": "position"
+    },
+    {
+     "index": 3,
+     "wallet": "SyntheticWalletCCCC",
+     "route": "position"
+    }
+   ],
+   "slot": 400000101,
+   "blockhash": "4sGjMW1sUnHzSxGspuhpqLDx6wiyjNtZAMdL4VZHirAn",
+   "expect": {
+    "entries_text": "0:SyntheticWalletAAAA:liquidity\n1:SyntheticWalletAAAA:position\n2:SyntheticWalletBBBB:position\n3:SyntheticWalletCCCC:position\n",
+    "entries_sha256": "dc85cbcf77a279a7f689f98dc5fd9bfcd539939b123d3673a0bdb0bdb7cd57b6",
+    "seed": "buy-hodl-or-lp-campaign-2026:400000101:4sGjMW1sUnHzSxGspuhpqLDx6wiyjNtZAMdL4VZHirAn:dc85cbcf77a279a7f689f98dc5fd9bfcd539939b123d3673a0bdb0bdb7cd57b6",
+    "sha256": "f6c215cc59e64c67d583e21e9b9d88dfe6a2829028daecd12d9cb66fc8cc5a5f",
+    "winner_index": 3
+   }
+  }
+ ]
+}
