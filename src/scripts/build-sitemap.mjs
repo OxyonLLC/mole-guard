@@ -87,6 +87,40 @@ export function urlPathFor(relPath) {
 // give every entry a reason — "it felt wrong" is not one.
 export const SITEMAP_EXCLUSIONS = new Map([
   [
+    "/wallet/support/privacy.html",
+    "Declares https://winlew.co/wallet/privacy/ as its canonical (verified live " +
+      "2026-12-14), so it is a duplicate of that page. A sitemap that lists a URL " +
+      "whose own canonical points elsewhere sends search engines mixed signals.",
+  ],
+  [
+    "/xl1/compare/",
+    "Moved to oxyon.io. The live server answers this path with a 301 to the " +
+      "oxyon.io page of the same name (verified 2026-12-14), and the page itself " +
+      "carries an oxyon.io canonical, so it is not a WinLEW page to point a search " +
+      "engine at. The redirect stays; only the sitemap entry goes.",
+  ],
+  [
+    "/xl1/race/",
+    "Moved to oxyon.io. The live server answers this path with a 301 to the " +
+      "oxyon.io page of the same name (verified 2026-12-14), and the page itself " +
+      "carries an oxyon.io canonical, so it is not a WinLEW page to point a search " +
+      "engine at. The redirect stays; only the sitemap entry goes.",
+  ],
+  [
+    "/xl1/rbpi3/",
+    "Moved to oxyon.io. The live server answers this path with a 301 to the " +
+      "oxyon.io page of the same name (verified 2026-12-14), and the page itself " +
+      "carries an oxyon.io canonical, so it is not a WinLEW page to point a search " +
+      "engine at. The redirect stays; only the sitemap entry goes.",
+  ],
+  [
+    "/xl1/windows/",
+    "Moved to oxyon.io. The live server answers this path with a 301 to the " +
+      "oxyon.io page of the same name (verified 2026-12-14), and the page itself " +
+      "carries an oxyon.io canonical, so it is not a WinLEW page to point a search " +
+      "engine at. The redirect stays; only the sitemap entry goes.",
+  ],
+  [
     "/governance/proposal/",
     "Client-rendered detail view driven by ?id=. Every id serves byte-identical " +
       "markup, so listing it would advertise one arbitrary member of a set of " +
