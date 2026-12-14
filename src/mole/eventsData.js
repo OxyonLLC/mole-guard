@@ -158,8 +158,11 @@ export const EVENTS = [
     // late); statusLabel shows the owner's wording, "Closed — Draw Pending", on
     // the card. It becomes COMPLETED only with public evidence: the published
     // draw and the verified payment.
-    status: EVENT_STATUSES.POSTPONED,
-    statusLabel: "Closed — Draw Pending",
+    //
+    // COMPLETED 2026-12-14: both conditions met. Drawn from Solana slot 481423899
+    // (method published 2026-12-12, before the block existed); 1,000,000 WinLEW paid
+    // in tx 3U3CUgnp… (finalized, verified on-chain). Evidence below is public.
+    status: EVENT_STATUSES.COMPLETED,
     startIso: "2026-08-18T02:31:22Z",
     endIso: "2026-10-01T00:00:00Z",
     timezone: "UTC",
@@ -190,16 +193,21 @@ export const EVENTS = [
     // the site links here rather than restating them, so there is one copy to
     // keep correct rather than four that drift apart.
     articleUrl: "/news/liquidity-and-hodl-campaign/",
-    evidence: [],
+    evidence: [
+      { label: "Draw procedure, published before the deciding block", url: "/draws/buy-hodl-or-lp-campaign-2026/DRAW-PROCEDURE.md" },
+      { label: "Draw result (slot 481423899)", url: "/draws/buy-hodl-or-lp-campaign-2026/result.json" },
+      { label: "Payment record", url: "/draws/buy-hodl-or-lp-campaign-2026/draw-payment.json" },
+      { label: "Payment transaction on Solscan", url: "https://solscan.io/tx/3U3CUgnpVvQyyzALWsVG4jzyPK8brZ8Qv9fTpo9iujefZZ5jg1WbM17PSGERBZYXsZQSgzj8mXZNjwazCgvEeHu7" },
+    ],
     results: {
       summary:
-        "Participation closed on 2026-10-01T00:00Z and no further entries are being accepted. The draw was not completed as scheduled, and that oversight is ours: the closing snapshot was not taken on time and the draw method was never published. Eligibility has since been reconstructed from public on-chain records, checked against the opening snapshots published in August (slots 439971290 and 439971320), under the original rules, unchanged. The project waives its own developer-controlled entries. The committed 1,000,000 WinLEW reward remains outstanding and will be honoured. The draw will be held separately from the December 7 anniversary airdrop: its procedure, eligible entries and the future Solana block that decides it will be published at least 48 hours before that block. No winner has been drawn and nothing has been paid.",
+        "Drawn and paid. Participation closed on 2026-10-01T00:00Z. The draw was late, and that oversight is ours: the closing snapshot was not taken on time and the method was not published then. Eligibility was reconstructed from public on-chain records under the original rules (4 entries; the project waived its own). The procedure, the entries and the deciding Solana block (slot 481423899) were published on December 12, 2026, before that block existed. On December 14, 2026 the block's hash selected entry #3, and 1,000,000 WinLEW was paid to that wallet the same day. Anyone can re-run the draw from the published files.",
       standingsUrl: null,
-      winners: null,
-      payoutStatus: "not-applicable",
+      winners: "HGgDeq…yfsi — 1,000,000 WinLEW, paid 2026-12-14T14:25:24Z",
+      payoutStatus: "paid",
     },
     quizTournament: null,
-    lastUpdatedIso: "2026-12-04",
+    lastUpdatedIso: "2026-12-14",
   },
   {
     // Added 2026-08-16. The launch date is EVIDENCED, not assumed: pump.fun's
@@ -222,7 +230,9 @@ export const EVENTS = [
     imageAlt: "Cover art for the Two-Year Anniversary Airdrop announcement.",
     title: "Two-Year Anniversary Airdrop",
     type: EVENT_TYPES.GIVEAWAY,
-    status: EVENT_STATUSES.UPCOMING,
+    // COMPLETED 2026-12-07: 153 wallets paid 10,000 WinLEW each, 00:34–00:36 UTC
+    // (31 transactions, verified); distribution record on XL1, linked below.
+    status: EVENT_STATUSES.COMPLETED,
     startIso: "2026-12-07T00:00:00Z",
     endIso: null,
     timezone: "UTC",
@@ -241,15 +251,17 @@ export const EVENTS = [
     evidence: [
       { label: "Token creation date — pump.fun coin page (Created Dec 7, 2024)", url: "https://pump.fun/coin/DnrcdQVH7fdbmm4EyD7LjT9mNNozF5HuWMeKcpvjpump" },
       { label: "$WinLEW mint on Solscan", url: "https://solscan.io/token/DnrcdQVH7fdbmm4EyD7LjT9mNNozF5HuWMeKcpvjpump" },
+      { label: "Recipient list, committed before any token moved (Oxyon Evidence)", url: "https://oxyon.io/evidence/record/?h=86553d47afbddac8a61bbb72dec1975e6f69cf1dbf1dcea60177f8112f521157" },
+      { label: "Distribution record, every wallet with its transaction (Oxyon Evidence)", url: "https://oxyon.io/evidence/record/?h=52d223343a80c02b4fe1046272bd11e3baae1d6370e0b60ab2fb4b7326792174" },
     ],
     results: {
-      summary: "Scheduled for December 7, 2026: 10,000 $WinLEW per registration. Registration closes December 6, 2026 at 00:00 UTC.",
+      summary: "Paid on December 7, 2026, 00:34–00:36 UTC: 153 wallets received 10,000 $WinLEW each (1,530,000 total) from the WinLEW treasury, diglew.sol. The recipient list was committed to the XL1 blockchain the day before; the distribution record lists every wallet with the Solana transaction that paid it. Details and how to check your own payment are in the announcement.",
       standingsUrl: null,
       winners: null,
-      payoutStatus: "not-applicable",
+      payoutStatus: "paid",
     },
     quizTournament: null,
-    lastUpdatedIso: "2026-11-14",
+    lastUpdatedIso: "2026-12-14",
   },
   {
     // Added 2026-07-17. Milestone-conditional, not date-scheduled — no
