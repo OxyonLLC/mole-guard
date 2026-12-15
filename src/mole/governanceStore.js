@@ -22,6 +22,7 @@ import {
   getProposalById,
 } from "./governanceData.js";
 import { MAX_PURCHASED_VOTES_PER_PROPOSAL } from "./governancePricing.js";
+import { allowsPurchasedWeight, effectiveVotingEndIso, decideOutcome, resolveBallotRules, ballotRulesFingerprint } from "./governanceRules.js";
 
 // 1 free vote (eligibility-based) + up to MAX_PURCHASED_VOTES_PER_PROPOSAL
 // paid vote weight (src/mole/governanceVoteCredits.js) — see the 2026-07-28
@@ -31,6 +32,15 @@ import { MAX_PURCHASED_VOTES_PER_PROPOSAL } from "./governancePricing.js";
 const MAX_TOTAL_WEIGHT = 1 + MAX_PURCHASED_VOTES_PER_PROPOSAL;
 
 const VOTES_FILE = "governance_votes.json";
+// v1.2 runtime rules lock: the fingerprint in force when the FIRST vote was accepted. Kept beside the votes, apart
+// from the code, so editing a proposal's rules and its stored hash together in source still cannot change the rules
+// a ballot is counted under: every later vote is refused until the change is visible and dealt with.
+const RULE_LOCKS_FILE = "governance_rule_locks.json";
+
+function readRuleLocks() { return readJson(RULE_LOCKS_FILE, {}); }
+
+/** The fingerprint recorded at the first accepted vote, or null. Public: it reveals nothing about voters. */
+function getRuleLock(proposalId) { return readRuleLocks()[proposalId] || null; }
 
 function readAllVotes() {
   return readJson(VOTES_FILE, {});
@@ -61,7 +71,9 @@ function castVote({ proposal, walletAddress, discordUserId, choice, weight = 1 }
   if (proposal.votingStartIso && now < Date.parse(proposal.votingStartIso)) {
     return { ok: false, error: "voting_not_started" };
   }
-  if (proposal.votingEndIso && now > Date.parse(proposal.votingEndIso)) {
+  // Includes any quorum extension applied under the proposal's declared policy (governanceRules.js).
+  const endIso = effectiveVotingEndIso(proposal);
+  if (endIso && now > Date.parse(endIso)) {
     return { ok: false, error: "voting_closed" };
   }
   if (!Array.isArray(proposal.choices) || !proposal.choices.includes(choice)) {
@@ -69,9 +81,22 @@ function castVote({ proposal, walletAddress, discordUserId, choice, weight = 1 }
   }
   if (!walletAddress) return { ok: false, error: "wallet_required" };
 
+  // Ballots that publish a rules fingerprint are counted under the rules in force at their first vote, only.
+  let lockToWrite = null;
+  if (proposal.rulesHash) {
+    const current = ballotRulesFingerprint(proposal);
+    if (current !== proposal.rulesHash) return { ok: false, error: "rules_fingerprint_mismatch" };
+    const lock = getRuleLock(proposal.id);
+    if (lock && lock.rulesHash !== current) return { ok: false, error: "rules_changed_after_opening" };
+    if (!lock) lockToWrite = { rulesHash: current, lockedAtIso: nowIso() };
+  }
+
   // Clamped here (not just trusted from the caller) — never below the 1 free
   // vote every eligible wallet gets, never above the hard cap.
-  const safeWeight = Math.min(MAX_TOTAL_WEIGHT, Math.max(1, Math.round(Number(weight) || 1)));
+  // A proposal that disables Vote Fund weighting is one participant, one vote, whatever the caller passes.
+  const safeWeight = allowsPurchasedWeight(proposal)
+    ? Math.min(MAX_TOTAL_WEIGHT, Math.max(1, Math.round(Number(weight) || 1)))
+    : 1;
 
   const votes = readAllVotes();
   if (!votes[proposal.id]) votes[proposal.id] = {};
@@ -123,6 +148,10 @@ function castVote({ proposal, walletAddress, discordUserId, choice, weight = 1 }
   };
   votes[proposal.id][walletAddress] = record;
   writeAllVotes(votes);
+  if (lockToWrite) {
+    const locks = readRuleLocks();
+    if (!locks[proposal.id]) { locks[proposal.id] = lockToWrite; writeJson(RULE_LOCKS_FILE, locks); }
+  }
 
   return { ok: true, vote: { choice: record.choice, weight: record.weight, castAtIso: record.castAtIso, updatedAtIso: record.updatedAtIso } };
 }
@@ -177,6 +206,9 @@ function computeResults(proposal) {
   const topChoice = Object.entries(weightByChoice).sort((a, b) => b[1] - a[1])[0];
   const topChoiceShare = totalWeightCast > 0 && topChoice ? topChoice[1] / totalWeightCast : 0;
   const approvalPassed = quorumMet && topChoiceShare > threshold;
+  // v1.2 (OA-061): the decided outcome names EVERY leader and never picks among tied ones. approvalPassed above
+  // is kept unchanged for compatibility; `outcome` is what a plurality ballot (and the public page) relies on.
+  const outcome = decideOutcome({ proposal, votesByChoice, weightByChoice, voters: totalEligibleVotesCast, threshold });
 
   return {
     totalEligibleVotesCast,
@@ -189,6 +221,9 @@ function computeResults(proposal) {
     approvalThreshold: threshold,
     approvalPassed,
     weightingMethod: proposal.votingMethod,
+    rules: resolveBallotRules(proposal),
+    rulesLock: proposal.rulesHash ? getRuleLock(proposal.id) : null,
+    outcome,
     dataLastUpdatedIso: nowIso(),
   };
 }
@@ -201,6 +236,7 @@ function getLiveProposalResults(id, proposals) {
 }
 
 export {
+  getRuleLock,
   castVote,
   getWalletVote,
   computeResults,
