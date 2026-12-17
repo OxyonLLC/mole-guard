@@ -1,0 +1,23 @@
+{
+  "event_id": "buy-hodl-or-lp-campaign-2026",
+  "slot": 481423899,
+  "blockhash": "5zGSNAxidsVjd16i9XGW5BTbajaHV8wAESwBQyy88Uc8",
+  "entries_sha256": "90205707cf7db0ba25d6c01a1458468e8182e7d52af41ec49ea8107923aee527",
+  "seed": "buy-hodl-or-lp-campaign-2026:481423899:5zGSNAxidsVjd16i9XGW5BTbajaHV8wAESwBQyy88Uc8:90205707cf7db0ba25d6c01a1458468e8182e7d52af41ec49ea8107923aee527",
+  "sha256": "3d875fc3b530adb590ed62aabee13e2fc0b2bc16530100142514a1a277f9f04f",
+  "entry_count": 4,
+  "winner_index": 3,
+  "winner": {
+    "index": 3,
+    "wallet": "HGgDeqFjHz9FbJZz79F9xibvLB1zBtYx3wocowWTyfsi",
+    "route": "position"
+  },
+  "amount": "1000000",
+  "amount_raw": "1000000000000",
+  "mint": "DnrcdQVH7fdbmm4EyD7LjT9mNNozF5HuWMeKcpvjpump",
+  "from": "FcEtZqVowuhF2hdysy7qxJYRhu1eNZ8ws2JqHUDmPPjE",
+  "to": "HGgDeqFjHz9FbJZz79F9xibvLB1zBtYx3wocowWTyfsi",
+  "memo": "winlew-draw:buy-hodl-or-lp-campaign-2026:slot:481423899:entry:3",
+  "signature": "3U3CUgnpVvQyyzALWsVG4jzyPK8brZ8Qv9fTpo9iujefZZ5jg1WbM17PSGERBZYXsZQSgzj8mXZNjwazCgvEeHu7",
+  "finalized_slot": 481441899
+}

@@ -95,6 +95,7 @@ import { PARTNERS, ECOSYSTEM_SUPPORT } from "./partnersData.js";
 import { EVENTS, groupEventsByBucket, getEventsForPartner } from "./eventsData.js";
 import { getModulesStatusPayload } from "./modulesData.js";
 import { PROPOSALS, GOVERNANCE_CONFIG, VOTABLE_STATUSES, getProposalById } from "./governanceData.js";
+import { allowsPurchasedWeight, describeBallotRules, ballotRulesCanonical } from "./governanceRules.js";
 import { castVote, getWalletVote, computeResults, readAllVotes } from "./governanceStore.js";
 import { getVotePriceInWinlew, recordPriceSample, USD_PER_VOTE, MAX_PURCHASED_VOTES_PER_PROPOSAL } from "./governancePricing.js";
 import { allocateVoteWeight, previewPurchasedWeight } from "./governanceVoteCredits.js";
@@ -1812,6 +1813,12 @@ export async function resolveVoteWeightInfo(discordUserId, proposalId, { allocat
   // The free vote is unaffected either way, so the failure mode is "your vote
   // still counts once", never "your vote is refused".
   const purchaseFloor = Number(GOVERNANCE_CONFIG.minWinlewToPurchaseVotes) || 0;
+  // v1.2: a proposal may disable Vote Fund weighting (one participant, one vote). Nothing is previewed or
+  // allocated for it, so no contribution is tied up in a ballot where it cannot count.
+  const proposalForWeight = getProposalById(String(proposalId || ""), PROPOSALS);
+  if (proposalForWeight && !allowsPurchasedWeight(proposalForWeight)) {
+    return { ...fallback, maxWeight: 0, purchaseFloor, mayPurchase: false, purchasedWeightDisabledForProposal: true };
+  }
   const heldBalance = Number(balance);
   const mayPurchase = Number.isFinite(heldBalance) && heldBalance >= purchaseFloor;
   if (!mayPurchase) {
@@ -6116,6 +6123,10 @@ app.post("/api/profile/update", simpleRateLimit({ windowMs: 10_000, max: 30 }), 
       votingEndIso: proposal.votingEndIso,
       executionStatus: proposal.executionStatus,
       lastUpdatedIso: proposal.lastUpdatedIso,
+      // v1.2: the rules this proposal votes under, in plain words, plus their published fingerprint.
+      rulesText: describeBallotRules(proposal),
+      rulesHash: proposal.rulesHash ?? null,
+      rulesPublishedIso: proposal.rulesPublishedIso ?? null,
       results,
     };
   }
@@ -6124,6 +6135,11 @@ app.post("/api/profile/update", simpleRateLimit({ windowMs: 10_000, max: 30 }), 
     const results = computeResults(proposal);
     return {
       ...proposal,
+      rulesText: describeBallotRules(proposal),
+      // Anyone can check the fingerprint: sha256(rulesCanonical as UTF-8) must equal rulesHash, and rulesHash must
+      // equal the copy published before voting opened (announcement / evidence record). results.rulesLock shows the
+      // fingerprint in force when the first vote was accepted.
+      rulesCanonical: proposal.rulesHash ? ballotRulesCanonical(proposal) : null,
       results,
       // finalResults stays as authored (used for CLOSED archival records);
       // `results` above is always the live, server-computed number so the

@@ -234,11 +234,31 @@
 <div class="wlPageShell">
   <p><a href="/news/">← Back to News</a></p>
   <article>
-    <div class="newsMeta"><span class="catChip"><span aria-hidden="true">🏆</span>Milestones</span><time datetime="2026-08-16">August 16, 2026</time><span aria-hidden="true">·</span><span>2 min read</span></div>
+    <div class="newsMeta"><span class="catChip"><span aria-hidden="true">🏆</span>Milestones</span><time datetime="2026-08-16">August 16, 2026</time><span aria-hidden="true">·</span><span>4 min read</span></div>
     <h1 style="margin-top:12px;">Two Years. December 7.</h1>
     <p class="muted" style="font-size:18px;max-width:62ch;">$WinLEW was created on December 7, 2024. On December 7, 2026, every registered wallet receives 10,000 $WinLEW.</p>
     <div class="heroWrap"><img src="/images/news/generated/two-year-anniversary-airdrop.png" alt="Generated cover for the two-year anniversary airdrop: the category label and headline set on the WinLEW dark gradient." loading="lazy" /></div>
     <div class="articleBody">
+<div class="glance">
+<p class="glanceTitle">Update — December 7, 2026: paid</p>
+<ul class="glanceList">
+<li><strong>153 wallets paid</strong>, every wallet on the final list.</li>
+<li><strong>10,000 $WinLEW each</strong>, <strong>1,530,000 $WinLEW</strong> in total.</li>
+<li><strong>Sent December 7, 2026 (UTC)</strong>, 00:34–00:36 UTC, from the WinLEW treasury (<a href="https://solscan.io/account/FcEtZqVowuhF2hdysy7qxJYRhu1eNZ8ws2JqHUDmPPjE">diglew.sol</a>) in 31 Solana transactions. All 31 are finalized.</li>
+<li><strong>The list came first.</strong> The final list was committed to the XL1 blockchain on December 6 at 00:39 UTC, a day before any token moved: <a href="https://oxyon.io/evidence/record/?h=86553d47afbddac8a61bbb72dec1975e6f69cf1dbf1dcea60177f8112f521157">snapshot record</a>.</li>
+<li><strong>The payment is recorded against it:</strong> <a href="https://oxyon.io/evidence/record/?h=52d223343a80c02b4fe1046272bd11e3baae1d6370e0b60ab2fb4b7326792174">distribution record</a>, listing every wallet with the Solana transaction that paid it.</li>
+</ul>
+<p class="glanceFoot">Everything below is kept as it was published.</p>
+</div>
+
+<h2>Check your payout yourself</h2>
+<ol>
+<li>Open the <a href="https://github.com/LewSales/oxyon-evidence/blob/main/blobs/sha256/95/9522181b059276fcf60138bacf764df192f9df0cece6adb7f5e9f3d64cfdd7a9.json">payout list</a> (the file the distribution record commits to). Find your wallet. Next to it is the <code>signature</code> of the transaction that paid you.</li>
+<li>Open <code>https://solscan.io/tx/&lt;signature&gt;</code>. Under <em>Token Balance Change</em>, your wallet gains exactly <strong>10,000 $WinLEW</strong> and the treasury, diglew.sol, sends it. Up to five wallets share each transaction.</li>
+<li>To check the list itself: the <a href="https://github.com/LewSales/oxyon-evidence/blob/main/blobs/sha256/ed/edae61062879c6d9da37e4e226a6c7185bc3794ffd3e189dcb6d59fa3043caa4.json">snapshot</a> has the same 153 wallets and amounts, and the <a href="https://oxyon.io/evidence/record/?h=86553d47afbddac8a61bbb72dec1975e6f69cf1dbf1dcea60177f8112f521157">snapshot record</a> shows it was on XL1 before the first payout.</li>
+</ol>
+<p>Or check all of it at once: <code>python verify/verify_evidence.py records/mainnet/2026/12/07/00-52d223343a80c02b4fe1046272bd11e3baae1d6370e0b60ab2fb4b7326792174.json</code> in a copy of <a href="https://github.com/LewSales/oxyon-evidence">oxyon-evidence</a> re-checks the XL1 records and every payout on Solana. The public Solana endpoint limits how fast it can be read. If it reports the payout check as not evaluated, run it again later.</p>
+
 <div class="glance">
 <p class="glanceTitle">Update — November 14, 2026: the mechanics</p>
 <ul class="glanceList">
@@ -308,25 +328,25 @@
 
   <h2>Related news</h2>
   <div class="newsGrid">
+    <a class="card newsCard wlLift" href="/news/one-million-draw-completed/" data-category="milestones">
+    <div class="heroWrap"><img src="/images/news/generated/one-million-draw-completed.png" alt="Generated cover for the 1,000,000 $WinLEW draw result: the category label and headline set on the WinLEW dark gradient." loading="lazy" /></div>
+    <div class="newsMeta"><span class="catChip"><span aria-hidden="true">🏆</span>Milestones</span><time datetime="2026-12-14">December 14, 2026</time><span aria-hidden="true">·</span><span>2 min read</span></div>
+    <h3>The 1,000,000 $WinLEW Draw — Completed</h3>
+    <p>The HODL + Liquidity Campaign draw was decided by Solana block 481423899 and paid on December 14, 2026. Here is the record, and how to check it yourself.</p>
+    <span class="readMore">Read More →</span>
+  </a>
+    <a class="card newsCard wlLift" href="/news/two-year-anniversary-airdrop-completed/" data-category="milestones">
+    <div class="heroWrap"><img src="/images/news/generated/two-year-anniversary-airdrop-completed.png" alt="Generated cover for the two-year anniversary airdrop result: the category label and headline set on the WinLEW dark gradient." loading="lazy" /></div>
+    <div class="newsMeta"><span class="catChip"><span aria-hidden="true">🏆</span>Milestones</span><time datetime="2026-12-14">December 14, 2026</time><span aria-hidden="true">·</span><span>1 min read</span></div>
+    <h3>Two-Year Anniversary Airdrop — Completed</h3>
+    <p>On December 7, 2026, 153 registered wallets received 10,000 $WinLEW each: 1,530,000 in total. The list was on the XL1 blockchain a day before any token moved.</p>
+    <span class="readMore">Read More →</span>
+  </a>
     <a class="card newsCard wlLift" href="/news/geowallet-winlew-pieces-connect/" data-category="milestones">
     <div class="heroWrap"><img src="/images/news/geowallet-banner.png" alt="GeoWallet banner artwork — the purple GeoWallet mark over a dark gradient, the wallet&#39;s own release image." loading="lazy" /></div>
     <div class="newsMeta"><span class="catChip"><span aria-hidden="true">🏆</span>Milestones</span><time datetime="2026-08-21">August 21, 2026</time><span aria-hidden="true">·</span><span>10 min read</span></div>
     <h3>The Pieces Are Starting to Connect</h3>
     <p>GeoWallet v1.1.4 went live, and 130 minutes later it completed WinLEW&#39;s real verification flow end to end — wallet, signature, identity, holdings, roles. What was verified, what was not, and why one evening in August mattered.</p>
-    <span class="readMore">Read More →</span>
-  </a>
-    <a class="card newsCard wlLift" href="/news/winlew-isnt-going-away/" data-category="announcements">
-    <div class="heroWrap"><img src="/images/news/generated/winlew-isnt-going-away.png" alt="Generated cover for the Oxyon announcement: the category label and headline set on the WinLEW dark gradient." loading="lazy" /></div>
-    <div class="newsMeta"><span class="catChip"><span aria-hidden="true">📢</span>Announcements</span><time datetime="2026-10-03">October 3, 2026</time><span aria-hidden="true">·</span><span>2 min read</span></div>
-    <h3>WinLEW Isn&#39;t Going Away — We&#39;re Building Around It</h3>
-    <p>Some of what we build turned out to be useful beyond WinLEW. That technology now has its own name — Oxyon — and the wallet you know as GeoWallet is now Oxyon Wallet. Here is what changes, and what does not.</p>
-    <span class="readMore">Read More →</span>
-  </a>
-    <a class="card newsCard wlLift" href="/news/liquidity-and-hodl-campaign/" data-category="announcements">
-    <div class="heroWrap"><img src="/images/news/generated/liquidity-and-hodl-campaign.png" alt="Generated cover for the HODL + Liquidity Campaign announcement: the category label and headline set on the WinLEW dark gradient." loading="lazy" /></div>
-    <div class="newsMeta"><span class="catChip"><span aria-hidden="true">📢</span>Announcements</span><time datetime="2026-08-20">August 20, 2026</time><span aria-hidden="true">·</span><span>10 min read</span></div>
-    <h3>The Liquidity Call Nobody Answered — So We Rebuilt It</h3>
-    <p>1,000,000 $WinLEW goes to one participant, and you no longer have to become a liquidity provider to qualify. The HODL + Liquidity Campaign has been running since August 18 and closes October 1.</p>
     <span class="readMore">Read More →</span>
   </a>
   </div>

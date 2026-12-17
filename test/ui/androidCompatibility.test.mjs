@@ -3,12 +3,15 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import crypto from 'node:crypto';
 import vm from 'node:vm';
+import { createRequire } from 'node:module';
+const androidRelease = createRequire(import.meta.url)('../../tools/release/android-release.cjs');
 const app = fs.readFileSync('src/public/app/index.html', 'utf8');
 const latest = JSON.parse(fs.readFileSync('src/public/jdid93hf8dh/latest.json', 'utf8'));
 test('published Android metadata and download page agree', () => {
-  assert.equal(latest.version, '1.0.1'); assert.equal(latest.build, 10001);
-  assert.equal(latest.url, '/jdid93hf8dh/app-release.apk');
-  assert.match(latest.sha256, /^[0-9a-f]{64}$/);
+  // Version, build, file name and checksum are checked for consistency with the app's own metadata by
+  // tools/release/android-release.cjs, not pinned here (pins went stale with every release: OA-049).
+  const check = androidRelease.checkAndroidRelease(process.cwd());
+  assert.deepEqual(check.errors, []);
   const download = fs.readFileSync('src/public/jdid93hf8dh/index.html', 'utf8');
   assert.ok(download.includes(latest.url)); assert.ok(download.includes(latest.sha256));
   assert.match(download, /noindex,nofollow,noarchive/);
@@ -18,8 +21,9 @@ test('published Android metadata and download page agree', () => {
 const apkPath = 'src/public/jdid93hf8dh/app-release.apk';
 test('local Android package matches published integrity metadata',
   { skip: !fs.existsSync(apkPath) && 'APK binary not in this checkout (it is gitignored and uploaded by hand)' }, () => {
+  // The checksum covers the size. A hard-coded byte count used to sit here; it was the 0.2.1 beta's size
+  // (25840435) carried over to 1.0.1, whose real size is 25763476, so it would have failed the right file.
   const bytes = fs.readFileSync(apkPath);
-  assert.equal(bytes.length, 25840435);
   assert.equal(crypto.createHash('sha256').update(bytes).digest('hex'), latest.sha256);
 });
 test('3.0 keeps app discovery and native entry route without replacing the beta', () => {

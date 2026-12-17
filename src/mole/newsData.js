@@ -90,6 +90,131 @@ export function readingTimeMinutes(html) {
  */
 export const NEWS_ARTICLES = Object.freeze([
   {
+    // MILESTONE record, published 2026-12-14 (owner directive of the same day:
+    // "publish the verified historical News articles"). Every figure is read out
+    // of the published files, not remembered:
+    //   /draws/buy-hodl-or-lp-campaign-2026/result.json and draw-payment.json
+    //   (slot 481423899, entry_count 4, winner_index 3, route "position",
+    //   amount 1000000, signature 3U3CUgnp…, finalized_slot 481441899) and
+    //   eventsData.js id buy-hodl-or-lp-campaign-2026 (paid 2026-12-14T14:25:24Z).
+    // The winner's wallet is public on-chain; it is shortened here as it is on
+    // /events/. Nothing is said about the conditional amounts of the original
+    // announcement: they were never promised and this record does not cover them.
+    slug: "one-million-draw-completed",
+    status: NEWS_STATUSES.PUBLISHED,
+    featured: false,
+    category: "milestones",
+    image: "/images/news/generated/one-million-draw-completed.png",
+    imageAlt:
+      "Generated cover for the 1,000,000 $WinLEW draw result: the category label and headline set on the WinLEW dark gradient.",
+    title: "The 1,000,000 $WinLEW Draw — Completed",
+    subtitle:
+      "The HODL + Liquidity Campaign draw was decided by Solana block 481423899 and paid on December 14, 2026. Here is the record, and how to check it yourself.",
+    date: "2026-12-14",
+    body: `
+<p class="muted"><em>Published December 14, 2026. The campaign ran from August 18 to October 1, 2026; the draw was decided and paid on December 14, 2026.</em></p>
+
+<p>In August we said one participant in the <a href="/news/liquidity-and-hodl-campaign/">HODL + Liquidity Campaign</a> would receive <strong>1,000,000 $WinLEW</strong>. It has been drawn, and it has been paid.</p>
+
+<h2>The record</h2>
+<div class="resultCard">
+<div class="resultRow"><span class="resultTick" aria-hidden="true">✓</span><span><strong>Entries:</strong> 4, published with the method on December 12, 2026, before the deciding block existed.</span></div>
+<div class="resultRow"><span class="resultTick" aria-hidden="true">✓</span><span><strong>Deciding block:</strong> Solana slot <strong>481423899</strong>, fixed in advance (blockhash <code>5zGSNAxidsVjd16i9XGW5BTbajaHV8wAESwBQyy88Uc8</code>).</span></div>
+<div class="resultRow"><span class="resultTick" aria-hidden="true">✓</span><span><strong>Result:</strong> entry <strong>#3 of 4</strong>, wallet <code>HGgDeq…yfsi</code>, which qualified through the position route.</span></div>
+<div class="resultRow"><span class="resultTick" aria-hidden="true">✓</span><span><strong>Paid:</strong> 1,000,000 $WinLEW on December 14, 2026 at 14:25 UTC, from the WinLEW treasury (diglew.sol): <a href="https://solscan.io/tx/3U3CUgnpVvQyyzALWsVG4jzyPK8brZ8Qv9fTpo9iujefZZ5jg1WbM17PSGERBZYXsZQSgzj8mXZNjwazCgvEeHu7" rel="noopener">the transaction on Solscan</a>.</span></div>
+</div>
+
+<h2>Why you don't have to trust us on this</h2>
+<p>The winner was not picked by a person. The entries and the method were published first, along with the number of a Solana block that had not been produced yet. Nobody could know that block's hash in advance, and once it existed, the result followed from it mechanically.</p>
+<ol>
+<li>Read the <a href="/draws/buy-hodl-or-lp-campaign-2026/DRAW-PROCEDURE.md">draw procedure</a>. It was published before the block.</li>
+<li>Recompute the result: <code>python3 verify_draw.py online entries.json 481423899</code>. It should name entry #3, the same as <a href="/draws/buy-hodl-or-lp-campaign-2026/result.json">result.json</a>.</li>
+<li>Open the <a href="https://solscan.io/tx/3U3CUgnpVvQyyzALWsVG4jzyPK8brZ8Qv9fTpo9iujefZZ5jg1WbM17PSGERBZYXsZQSgzj8mXZNjwazCgvEeHu7" rel="noopener">payment on Solscan</a>. It carries the memo <code>winlew-draw:buy-hodl-or-lp-campaign-2026:slot:481423899:entry:3</code>, and <a href="/draws/buy-hodl-or-lp-campaign-2026/draw-payment.json">draw-payment.json</a> records it.</li>
+</ol>
+
+<h2>What took time</h2>
+<p>The campaign closed on October 1. The draw came later than that, and for that stretch <a href="/events/">Community Events</a> showed it as closed with the draw pending rather than pretending otherwise. It now shows it as completed, with the same links as this article.</p>
+
+<p>This record covers the committed 1,000,000 $WinLEW prize. It is not a statement about holdings, prices or returns. A draw is participation, and this one was paid.</p>
+
+<p><strong>Proof of Value — not Proof of Wealth.</strong></p>
+`,
+    sources: [
+      { label: "Draw procedure (published before the deciding block)", url: "/draws/buy-hodl-or-lp-campaign-2026/DRAW-PROCEDURE.md" },
+      { label: "Draw result — slot 481423899", url: "/draws/buy-hodl-or-lp-campaign-2026/result.json" },
+      { label: "Payment record", url: "/draws/buy-hodl-or-lp-campaign-2026/draw-payment.json" },
+      { label: "Payment transaction on Solscan", url: "https://solscan.io/tx/3U3CUgnpVvQyyzALWsVG4jzyPK8brZ8Qv9fTpo9iujefZZ5jg1WbM17PSGERBZYXsZQSgzj8mXZNjwazCgvEeHu7" },
+    ],
+    related: [
+      { label: "Community Events (completed)", path: "/events/" },
+      { label: "The original campaign announcement", path: "/news/liquidity-and-hodl-campaign/" },
+      { label: "Transparency Center", path: "/transparency/" },
+    ],
+  },
+
+  {
+    // MILESTONE record, published 2026-12-14 (owner directive, same day). The
+    // figures are those of the dated December 7 update in the anniversary
+    // article (#49) and eventsData.js id two-year-anniversary-airdrop-2026:
+    // 153 wallets × 10,000 = 1,530,000; 31 finalized transactions, 00:34–00:36
+    // UTC on December 7 from diglew.sol; snapshot on XL1 December 6 00:39 UTC
+    // (record 86553d47…1157), distribution record 52d22334…2174.
+    // No wallet is named: the payout list is linked instead.
+    slug: "two-year-anniversary-airdrop-completed",
+    status: NEWS_STATUSES.PUBLISHED,
+    featured: false,
+    category: "milestones",
+    image: "/images/news/generated/two-year-anniversary-airdrop-completed.png",
+    imageAlt:
+      "Generated cover for the two-year anniversary airdrop result: the category label and headline set on the WinLEW dark gradient.",
+    title: "Two-Year Anniversary Airdrop — Completed",
+    subtitle:
+      "On December 7, 2026, 153 registered wallets received 10,000 $WinLEW each: 1,530,000 in total. The list was on the XL1 blockchain a day before any token moved.",
+    date: "2026-12-14",
+    body: `
+<p class="muted"><em>Published December 14, 2026. The airdrop was sent on December 7, 2026, two years to the day after $WinLEW was created.</em></p>
+
+<p>In August we put one date on the record: <a href="/news/two-year-anniversary-airdrop/">December 7</a>. In November we published the rules. On December 7 it was paid.</p>
+
+<h2>The record</h2>
+<div class="resultCard">
+<div class="resultRow"><span class="resultTick" aria-hidden="true">✓</span><span><strong>153 wallets paid</strong>, every wallet on the final list.</span></div>
+<div class="resultRow"><span class="resultTick" aria-hidden="true">✓</span><span><strong>10,000 $WinLEW each</strong>, <strong>1,530,000 $WinLEW</strong> in total.</span></div>
+<div class="resultRow"><span class="resultTick" aria-hidden="true">✓</span><span><strong>Sent</strong> December 7, 2026, 00:34–00:36 UTC, from the WinLEW treasury (diglew.sol) in 31 Solana transactions, all finalized.</span></div>
+<div class="resultRow"><span class="resultTick" aria-hidden="true">✓</span><span><strong>List first:</strong> the final list was committed to the XL1 blockchain on December 6 at 00:39 UTC: <a href="https://oxyon.io/evidence/record/?h=86553d47afbddac8a61bbb72dec1975e6f69cf1dbf1dcea60177f8112f521157">snapshot record</a>.</span></div>
+<div class="resultRow"><span class="resultTick" aria-hidden="true">✓</span><span><strong>Payment recorded against it:</strong> <a href="https://oxyon.io/evidence/record/?h=52d223343a80c02b4fe1046272bd11e3baae1d6370e0b60ab2fb4b7326792174">distribution record</a>, listing every wallet with the transaction that paid it.</span></div>
+</div>
+
+<h2>Timeline</h2>
+<ul>
+<li><strong>August 16, 2026:</strong> the date was announced, with no amount and no rules, because none had been decided.</li>
+<li><strong>November 14, 2026:</strong> the rules were published: 10,000 $WinLEW per registration, holding not required.</li>
+<li><strong>December 6, 2026, 00:00 UTC:</strong> registration closed. At 00:39 UTC the final list went on XL1.</li>
+<li><strong>December 7, 2026, 00:34–00:36 UTC:</strong> paid.</li>
+</ul>
+
+<h2>Check your own payout</h2>
+<p>The step-by-step check, with the payout list and the verification script, is in <a href="/news/two-year-anniversary-airdrop/">the original article's December 7 update</a>. In short: find your wallet in the payout list, open the transaction next to it on Solscan, and see 10,000 $WinLEW arrive from diglew.sol.</p>
+<p>The evidence records are kept on <a href="https://oxyon.io/evidence/">Oxyon Evidence</a>, built by the same team as WinLEW.</p>
+
+<p>Two years in, the commitment made in August was kept on the day it named.</p>
+
+<p><strong>Proof of Value — not Proof of Wealth.</strong></p>
+`,
+    sources: [
+      { label: "Snapshot record on XL1 (December 6, 2026)", url: "https://oxyon.io/evidence/record/?h=86553d47afbddac8a61bbb72dec1975e6f69cf1dbf1dcea60177f8112f521157" },
+      { label: "Distribution record (every payout with its transaction)", url: "https://oxyon.io/evidence/record/?h=52d223343a80c02b4fe1046272bd11e3baae1d6370e0b60ab2fb4b7326792174" },
+      { label: "Payout list", url: "https://github.com/LewSales/oxyon-evidence/blob/main/blobs/sha256/95/9522181b059276fcf60138bacf764df192f9df0cece6adb7f5e9f3d64cfdd7a9.json" },
+      { label: "The WinLEW treasury (diglew.sol) on Solscan", url: "https://solscan.io/account/FcEtZqVowuhF2hdysy7qxJYRhu1eNZ8ws2JqHUDmPPjE" },
+    ],
+    related: [
+      { label: "Two Years. December 7. (the original article)", path: "/news/two-year-anniversary-airdrop/" },
+      { label: "Community Events (completed)", path: "/events/" },
+      { label: "Transparency Center", path: "/transparency/" },
+    ],
+  },
+
+  {
     // Introduces Oxyon to WinLEW readers. ANNOUNCEMENT, published 2026-10-03.
     //
     // WORDING RULES (owner decisions, 2026-10-03), because this is the article
@@ -529,6 +654,8 @@ Only sign this message if you are linking your wallet to The WinLEW Discord.</pr
       "1,000,000 $WinLEW goes to one participant, and you no longer have to become a liquidity provider to qualify. The HODL + Liquidity Campaign has been running since August 18 and closes October 1.",
     date: "2026-08-20",
     body: `
+<p class="updateNote"><strong>Update, December 14, 2026 — Drawn and paid.</strong> Solana block <strong>481423899</strong> (blockhash <code>5zGSNAxidsVjd16i9XGW5BTbajaHV8wAESwBQyy88Uc8</code>) decided the draw, with the method and entries published on December 12, before that block existed. It picked <strong>entry #3 of 4</strong>: wallet <code>HGgDeqFjHz9FbJZz79F9xibvLB1zBtYx3wocowWTyfsi</code>. The 1,000,000 $WinLEW was paid on December 14 at 14:25 UTC: <a href="https://solscan.io/tx/3U3CUgnpVvQyyzALWsVG4jzyPK8brZ8Qv9fTpo9iujefZZ5jg1WbM17PSGERBZYXsZQSgzj8mXZNjwazCgvEeHu7" rel="noopener">view the transaction on Solscan</a>. Anyone can recompute the result with <code>python3 verify_draw.py online entries.json 481423899</code>; the files, the result and the payment record are in <a href="/draws/buy-hodl-or-lp-campaign-2026/result.json">result.json</a> and <a href="/draws/buy-hodl-or-lp-campaign-2026/draw-payment.json">draw-payment.json</a>.</p>
+<p class="updateNote"><strong>Update, December 4, 2026 — Closed, draw pending.</strong> Participation closed on October 1, and no further entries are being accepted. The draw was not completed as scheduled. That oversight is ours: we did not take the closing snapshot on time, and we never published the draw method promised below. Eligibility has now been reconstructed from public on-chain records, checked against the opening snapshots published in August, under the rules below, unchanged. The project waives its own developer-controlled entries. The committed 1,000,000 $WinLEW reward remains outstanding and will be honoured. The draw will be held separately from the December 7 anniversary airdrop, and its procedure, eligible entries and the future Solana block that decides it will be published at least 48 hours before that block.</p>
 <div class="glance">
   <h2 class="glanceTitle">Campaign at a glance</h2>
   <ul class="glanceList">
@@ -537,7 +664,7 @@ Only sign this message if you are linking your wallet to The WinLEW Discord.</pr
     <li><strong>Two entries maximum</strong>, per verified account — not per wallet, and not per transaction</li>
     <li><strong>1,000,000 $WinLEW</strong> to one randomly drawn participant — <em>committed</em></li>
     <li><strong>Up to 6,000,000</strong> across three winners — <em class="cond">conditional, discretionary, and not promised</em></li>
-    <li>Running since <strong>18 August 2026</strong> · closes <strong>1 October 2026</strong></li>
+    <li>Ran <strong>18 August – 1 October 2026</strong> · entries closed · <strong>draw not yet held</strong></li>
   </ul>
   <p class="glanceFoot">Only the 1,000,000 is committed. Everything marked conditional above may not happen at all.</p>
 </div>
@@ -761,6 +888,26 @@ Only sign this message if you are linking your wallet to The WinLEW Discord.</pr
     // once per Discord account; registration closes 2026-12-06 00:00 UTC; sent 2026-12-07 from diglew.sol.
     // The original August text is kept below, unchanged, under its own heading.
     body: `
+<div class="glance">
+<p class="glanceTitle">Update — December 7, 2026: paid</p>
+<ul class="glanceList">
+<li><strong>153 wallets paid</strong>, every wallet on the final list.</li>
+<li><strong>10,000 $WinLEW each</strong>, <strong>1,530,000 $WinLEW</strong> in total.</li>
+<li><strong>Sent December 7, 2026 (UTC)</strong>, 00:34–00:36 UTC, from the WinLEW treasury (<a href="https://solscan.io/account/FcEtZqVowuhF2hdysy7qxJYRhu1eNZ8ws2JqHUDmPPjE">diglew.sol</a>) in 31 Solana transactions. All 31 are finalized.</li>
+<li><strong>The list came first.</strong> The final list was committed to the XL1 blockchain on December 6 at 00:39 UTC, a day before any token moved: <a href="https://oxyon.io/evidence/record/?h=86553d47afbddac8a61bbb72dec1975e6f69cf1dbf1dcea60177f8112f521157">snapshot record</a>.</li>
+<li><strong>The payment is recorded against it:</strong> <a href="https://oxyon.io/evidence/record/?h=52d223343a80c02b4fe1046272bd11e3baae1d6370e0b60ab2fb4b7326792174">distribution record</a>, listing every wallet with the Solana transaction that paid it.</li>
+</ul>
+<p class="glanceFoot">Everything below is kept as it was published.</p>
+</div>
+
+<h2>Check your payout yourself</h2>
+<ol>
+<li>Open the <a href="https://github.com/LewSales/oxyon-evidence/blob/main/blobs/sha256/95/9522181b059276fcf60138bacf764df192f9df0cece6adb7f5e9f3d64cfdd7a9.json">payout list</a> (the file the distribution record commits to). Find your wallet. Next to it is the <code>signature</code> of the transaction that paid you.</li>
+<li>Open <code>https://solscan.io/tx/&lt;signature&gt;</code>. Under <em>Token Balance Change</em>, your wallet gains exactly <strong>10,000 $WinLEW</strong> and the treasury, diglew.sol, sends it. Up to five wallets share each transaction.</li>
+<li>To check the list itself: the <a href="https://github.com/LewSales/oxyon-evidence/blob/main/blobs/sha256/ed/edae61062879c6d9da37e4e226a6c7185bc3794ffd3e189dcb6d59fa3043caa4.json">snapshot</a> has the same 153 wallets and amounts, and the <a href="https://oxyon.io/evidence/record/?h=86553d47afbddac8a61bbb72dec1975e6f69cf1dbf1dcea60177f8112f521157">snapshot record</a> shows it was on XL1 before the first payout.</li>
+</ol>
+<p>Or check all of it at once: <code>python verify/verify_evidence.py records/mainnet/2026/12/07/00-52d223343a80c02b4fe1046272bd11e3baae1d6370e0b60ab2fb4b7326792174.json</code> in a copy of <a href="https://github.com/LewSales/oxyon-evidence">oxyon-evidence</a> re-checks the XL1 records and every payout on Solana. The public Solana endpoint limits how fast it can be read. If it reports the payout check as not evaluated, run it again later.</p>
+
 <div class="glance">
 <p class="glanceTitle">Update — November 14, 2026: the mechanics</p>
 <ul class="glanceList">

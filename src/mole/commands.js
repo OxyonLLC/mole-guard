@@ -20,6 +20,18 @@ function webGovernance() {
   return import("./web.js");
 }
 
+/** Whole days until a verification expiry (unix seconds), never negative; null when unknown. Exported for tests. */
+export function checkinDaysLeft(expiresAtSec, nowMs = Date.now()) {
+  const at = Number(expiresAtSec);
+  if (!Number.isFinite(at) || at <= 0) return null;
+  return Math.max(0, Math.floor((at * 1000 - nowMs) / 86_400_000));
+}
+
+function checkinDate(expiresAtSec, before, after) {
+  const at = Number(expiresAtSec);
+  return Number.isFinite(at) && at > 0 ? `${before}${new Date(at * 1000).toISOString().slice(0, 10)}${after}` : "";
+}
+
 function rolesFromFlags(flags = {}) {
   const roles = ["Verified Wallet"];
   if (flags.token_holder) roles.push("WinLEW Holder");
@@ -81,6 +93,8 @@ export const commandInventory = [
   { path: '/mole vote', description: 'Cast or update your vote on an open proposal (verified holders — 1 free vote + any purchased weight).', audience: 'all', category: 'Governance' },
   { path: '/mole myvote', description: 'Privately check your current vote on a proposal.', audience: 'all', category: 'Governance' },
   { path: '/mole propose', description: 'Submit a governance proposal for maintainer review (nothing becomes votable unreviewed).', audience: 'all', category: 'Governance' },
+  { path: '/mole hodl', description: 'Private: will you qualify for the next HODL payout?', audience: 'all', category: 'HODL' },
+  { path: '/mole remind [on|off|status]', description: 'Opt-in private verification and HODL reminders (off by default).', audience: 'all', category: 'HODL' },
   { path: '/game hub', description: 'Open the WinLEW Gaming Hub.', audience: 'all', category: 'Gaming' },
 ];
 
@@ -147,6 +161,16 @@ export const commandData = [
     .addSubcommand((sc) => sc.setName("status").setDescription("Show Mole Guard endpoints and health links"))
     .addSubcommand((sc) => sc.setName("votes").setDescription("Check your Governance Vote Fund total and purchased vote weight"))
     .addSubcommand((sc) => sc.setName("checkin").setDescription("Daily HODL check-in: counts one participation day (UTC) toward this week's HODL rate"))
+    .addSubcommand((sc) => sc.setName("hodl").setDescription("Private: would you qualify for the next HODL payout, and if not, why?"))
+    .addSubcommand((sc) =>
+      sc
+        .setName("remind")
+        .setDescription("Opt in or out of private reminders about wallet verification and HODL (off by default)")
+        .addStringOption((opt) =>
+          opt.setName("action").setDescription("on, off, or status").setRequired(true)
+            .addChoices({ name: "on", value: "on" }, { name: "off", value: "off" }, { name: "status", value: "status" })
+        )
+    )
     .addSubcommand((sc) => sc.setName("proposals").setDescription("List governance proposals with live results"))
     .addSubcommand((sc) =>
       sc
@@ -332,17 +356,59 @@ App: **${appKey}**`,
     // One participation day per verified identity per UTC day, server clock only.
     const record = getLinkedWalletRecord(interaction.user.id);
     const status = record ? getWalletVerificationStatus(record, Math.floor(Date.now() / 1000)) : null;
+    const siteBase = String(cfg.SITE_BASE_URL || "").replace(/\/$/, "");
     if (!status?.verified) {
-      const siteBase = String(cfg.SITE_BASE_URL || "").replace(/\/$/, "");
+      // The reply is private (ephemeral), so naming the expiry date exposes nothing.
+      if (status?.status === "expired") {
+        return interaction.editReply(`🔒 Your wallet verification expired${checkinDate(status.expires_at, " on **", "**")}, so check-ins and HODL rewards are paused. Re-verify the same wallet (about a minute): ${siteBase}/verify/`);
+      }
       return interaction.editReply(`🔒 Check-ins count for verified holders. Verify your wallet first: ${siteBase}/verify/`);
     }
     const result = recordCheckin(interaction.user.id, { source: "discord" });
     if (!result.ok) return interaction.editReply("Check-in could not be recorded. Please try again later.");
-    return interaction.editReply(
-      result.already
-        ? `✅ Already checked in for **${result.day}** (UTC). One check-in per day counts; come back tomorrow.`
-        : `✅ Checked in for **${result.day}** (UTC). Your HODL rate counts the distinct days you took part (check-in, faucet, quiz or games) in the **7 complete UTC days before each weekly snapshot** — the snapshot day itself is not counted. 0 days = 0.100%, 7 days = 0.150%. Missing a day never erases earlier days.`
-    );
+    const message = result.already
+      ? `✅ Already checked in for **${result.day}** (UTC). One check-in per day counts; come back tomorrow.`
+      : `✅ Checked in for **${result.day}** (UTC). Your HODL rate counts the distinct days you took part (check-in, faucet, quiz or games) in the **7 complete UTC days before each weekly snapshot** — the snapshot day itself is not counted. 0 days = 0.100%, 7 days = 0.150%. Missing a day never erases earlier days.`;
+    // Only when it is close (14 days), so the line is a useful warning rather than noise. Reports the 91-day policy; never changes it.
+    const daysLeft = checkinDaysLeft(status.expires_at);
+    const expiry = daysLeft !== null && daysLeft <= 14
+      ? `\n⏳ Your wallet verification expires in **${daysLeft} day${daysLeft === 1 ? "" : "s"}**${checkinDate(status.expires_at, " (", ")")}. Re-verify before then to keep HODL rewards: ${siteBase}/verify/`
+      : "";
+    return interaction.editReply(message + expiry);
+  }
+
+  if (sub === "remind") {
+    const { setOptIn, getOptIn, remindersEnabled } = await import("./verificationReminders.js");
+    const action = String(interaction.options.getString("action") || "status");
+    const live = remindersEnabled() ? "" : "\n_Reminders are not being sent yet; your choice is saved and applies when they start._";
+    if (action === "on") {
+      setOptIn(interaction.user.id, true);
+      return interaction.editReply("🔔 Private reminders **on**. At most: one DM 7 days before your verification expires, one when it expires, and a Monday note if you would not qualify for Tuesday's HODL payout. `/mole remind off` stops them." + live);
+    }
+    if (action === "off") {
+      setOptIn(interaction.user.id, false);
+      return interaction.editReply("🔕 Private reminders **off**. You will get none.");
+    }
+    return interaction.editReply(getOptIn(interaction.user.id)
+      ? "🔔 Your private reminders are **on**. `/mole remind off` stops them." + live
+      : "🔕 Your private reminders are **off** (the default). `/mole remind on` turns them on.");
+  }
+
+  if (sub === "hodl") {
+    // Private (ephemeral) eligibility forecast for the caller only, from the production eligibility code.
+    const siteBase = String(cfg.SITE_BASE_URL || "").replace(/\/$/, "");
+    try {
+      const hodl = await import("./hodlStore.js");
+      await hodl.refreshHodlStore().catch(() => {});
+      const epoch = hodl.getActiveEpoch();
+      const { myHodlStatus, formatMyHodlStatus, liveHodlDeps } = await import("./hodlMyStatus.js");
+      const status = await myHodlStatus({ discordUserId: interaction.user.id, epoch, ...(await liveHodlDeps()) });
+      const record = getLinkedWalletRecord(interaction.user.id);
+      const v = record ? getWalletVerificationStatus(record, Math.floor(Date.now() / 1000)) : null;
+      return interaction.editReply(formatMyHodlStatus(status, { minHold: epoch?.minHold ?? 1000, verifyUrl: `${siteBase}/verify/`, expiresAtSec: Number(v?.expires_at || 0) }));
+    } catch (e) {
+      return interaction.editReply("HODL status is unavailable right now. Please try again in a few minutes.");
+    }
   }
 
   if (sub === "votes") {

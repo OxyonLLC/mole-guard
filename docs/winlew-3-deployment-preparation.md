@@ -41,6 +41,11 @@ node tools/deploy/verify.cjs
 node tools/test-audit/run.cjs DEP
 ```
 
+> **Historical record.** These were the commands for the frozen `winlew3-rc-wrU4UK` candidate. Since
+> OA-049 (2026-12-04) `build.cjs` and `verify.cjs` take the candidate and its reviewed manifest digest as
+> arguments; see `docs/release-packaging.md`. The original candidates remain in the original development
+> tree's `.test-tmp/`, and the historical packages still verify with the current `tools/deploy/lib.cjs`.
+
 Build pins and checks the verified candidate, inventories output and fingerprints
 the fixed protected set independently. verify builds twice, compares manifest
 hashes/release IDs, checks packaged CLI fail-closed behavior, and runs private
