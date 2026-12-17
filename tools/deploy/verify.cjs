@@ -1,7 +1,7 @@
 'use strict';
 // Offline operations supervisor. Fixed builders/native syntax checks only;
 // no application startup, production credentials or arbitrary commands.
-if (require.main !== module || process.env.WINLEW_TEST_ISOLATED === '1' || process.argv.length !== 2) throw new Error('Standalone release verifier only');
+if (require.main !== module || process.env.WINLEW_TEST_ISOLATED === '1' || process.argv.length !== 4) throw new Error('Usage: node tools/deploy/verify.cjs <.test-tmp/winlew3-rc-*> <reviewed candidate manifest sha256>');
 const fs = require('node:fs'), path = require('node:path');
 const { spawnSync } = require('node:child_process');
 const { verify, preflight, digest } = require('./lib.cjs');
@@ -13,7 +13,7 @@ const before = snapshot(); save('before.json', before); let report = { ok: false
 try {
   const builds = [];
   for (let i = 0; i < 2; i++) {
-    const result = spawnSync(process.execPath, [path.join(__dirname, 'build.cjs')], { cwd: repo, encoding: 'utf8', windowsHide: true, timeout: 240000 });
+    const result = spawnSync(process.execPath, [path.join(__dirname, 'build.cjs'), process.argv[2], process.argv[3]], { cwd: repo, encoding: 'utf8', windowsHide: true, timeout: 240000 });
     if (result.status !== 0) throw new Error('Offline package builder failed; inspect preserved build report');
     const build = JSON.parse(result.stdout.trim());
     if (!build.ok) throw new Error('Package audit failed');

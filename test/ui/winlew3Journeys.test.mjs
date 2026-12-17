@@ -175,7 +175,8 @@ test('WinLEW 3.0 local browser journeys', { timeout: 220000 }, async t => {
       }
       const metadata = await context.request.get(base + '/jdid93hf8dh/latest.json');
       assert.equal(metadata.status(), 200);
-      assert.equal((await metadata.json()).url, '/jdid93hf8dh/winlew-beta-0.2.1.apk');
+      // Served metadata must be the committed metadata, not a pinned version (OA-049).
+      assert.deepEqual(await metadata.json(), JSON.parse(fs.readFileSync('src/public/jdid93hf8dh/latest.json', 'utf8')));
       for (const game of games) {
         await page.goto(`${base}/mole-hub/?game=${game}`); await page.waitForLoadState('load'); await page.waitForTimeout(150);
         assert.ok(await page.locator('.view.active').count() > 0, game);

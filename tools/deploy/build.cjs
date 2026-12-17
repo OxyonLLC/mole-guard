@@ -1,25 +1,32 @@
 'use strict';
 // Fixed verified source -> deployment overlay. Never starts application code.
-if (require.main !== module || process.env.WINLEW_TEST_ISOLATED === '1' || process.argv.length !== 2) throw new Error('Standalone fixed release builder only');
+// The reviewed candidate and its manifest digest are arguments (they were hard-coded to one 0.2.1-era
+// candidate, OA-049). The digest is still the trust anchor: a candidate whose manifest differs is refused.
+const USAGE = 'Usage: node tools/deploy/build.cjs <.test-tmp/winlew3-rc-*> <manifest sha256 from the reviewed candidate>';
+if (require.main !== module || process.env.WINLEW_TEST_ISOLATED === '1' || process.argv.length !== 4) throw new Error(USAGE);
+const candidateArg = process.argv[2].replaceAll('\\', '/');
+if (!/^\.test-tmp\/winlew3-rc-[A-Za-z0-9]+$/.test(candidateArg) || !/^[0-9a-f]{64}$/.test(process.argv[3])) throw new Error(USAGE);
 const fs = require('node:fs'), path = require('node:path');
 const { digest, inventory } = require('./lib.cjs');
 const snapshot = require('../staging/integrity.cjs'), compare = require('../test-audit/compare.cjs');
 const repo = path.resolve(__dirname, '../..');
-const source = path.join(repo, '.test-tmp/winlew3-rc-wrU4UK');
-for (const name of ['.test-tmp', '.test-tmp/winlew3-rc-wrU4UK']) {
+const source = path.join(repo, candidateArg);
+for (const name of ['.test-tmp', candidateArg]) {
   if (fs.lstatSync(path.join(repo, name)).isSymbolicLink()) throw new Error('Candidate parent link refused');
 }
-const trusted = 'b4c343cf7304905c6e91267ae9275aeafcb3a5da19dfbfdc037854c863a43e31';
+const trusted = process.argv[3];
 const output = fs.mkdtempSync(path.join(repo, '.test-tmp/deployment-preparation-'));
 const before = snapshot();
 const save = (name, value) => fs.writeFileSync(path.join(output, name), JSON.stringify(value, null, 2));
 save('before.json', before);
-let report = { ok: false, source: '.test-tmp/winlew3-rc-wrU4UK' };
+let report = { ok: false, source: candidateArg };
 try {
   const bytes = fs.readFileSync(path.join(source, 'manifest.json'));
   if (digest(bytes) !== trusted) throw new Error('Verified candidate manifest changed');
   const original = JSON.parse(bytes);
-  const checkpoint = JSON.parse(fs.readFileSync(path.join(repo, '.test-tmp/completion-checkpoint-spUAJa/manifest.json'), 'utf8'));
+  // The candidate records which historical checkpoint it was built against (or that it was skipped).
+  const checkpoint = /^\.test-tmp\/completion-checkpoint-[A-Za-z0-9]+$/.test(String(original.checkpoint))
+    ? JSON.parse(fs.readFileSync(path.join(repo, original.checkpoint, 'manifest.json'), 'utf8')) : { historical: {} };
   for (const [name, expected] of Object.entries(checkpoint.historical)) {
     if (digest(fs.readFileSync(path.join(repo, name))) !== expected) throw new Error('Historical integrity discrepancy');
   }

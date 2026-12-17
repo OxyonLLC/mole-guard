@@ -4,16 +4,32 @@ const fs = require('node:fs');
 const path = require('node:path');
 const crypto = require('node:crypto');
 const repo = path.resolve(__dirname, '../..');
-if (process.argv.length > 3 || (process.argv[2] && process.argv[2] !== '--integration')) throw new Error('Usage: node tools/release/package.cjs [--integration]');
-const integration = process.argv[2] === '--integration';
-const checkpoint = JSON.parse(fs.readFileSync(path.join(repo, '.test-tmp/completion-checkpoint-spUAJa/manifest.json')));
+// The historical-evidence checkpoint (a frozen list of audit files that must be unchanged) used to be one
+// hard-coded directory that exists only on the original development machine. It is now an argument; with
+// none, the original is used when present. Skipping it must be explicit and is recorded in the manifest.
+const USAGE = 'Usage: node tools/release/package.cjs [--integration] [--checkpoint <.test-tmp/completion-checkpoint-*> | --no-historical-checkpoint]';
+const args = process.argv.slice(2);
+const integration = args.includes('--integration');
+const skipHistorical = args.includes('--no-historical-checkpoint');
+const checkpointAt = args.indexOf('--checkpoint');
+const checkpointArg = checkpointAt >= 0 ? args[checkpointAt + 1] : undefined;
+const known = new Set(['--integration', '--no-historical-checkpoint', '--checkpoint']);
+if (args.some((a, i) => !known.has(a) && !(checkpointAt >= 0 && i === checkpointAt + 1))
+  || (checkpointAt >= 0 && !checkpointArg) || (skipHistorical && checkpointAt >= 0)) throw new Error(USAGE);
+const DEFAULT_CHECKPOINT = '.test-tmp/completion-checkpoint-spUAJa';
+const checkpointDir = skipHistorical ? null : (checkpointArg || DEFAULT_CHECKPOINT);
+if (checkpointDir && !/^\.test-tmp\/completion-checkpoint-[A-Za-z0-9]+$/.test(checkpointDir.replaceAll('\\', '/'))) throw new Error(USAGE);
+if (checkpointDir && !fs.existsSync(path.join(repo, checkpointDir, 'manifest.json'))) {
+  throw new Error(`Historical checkpoint ${checkpointDir} is not in this checkout. Pass --checkpoint <dir>, or --no-historical-checkpoint to skip it (recorded in the manifest).`);
+}
+const checkpoint = checkpointDir ? JSON.parse(fs.readFileSync(path.join(repo, checkpointDir, 'manifest.json'))) : { head: null, historical: {} };
 const hash = file => crypto.createHash('sha256').update(fs.readFileSync(file)).digest('hex');
 for (const [relative, expected] of Object.entries(checkpoint.historical)) {
   if (hash(path.join(repo, relative)) !== expected) throw new Error('Historical evidence integrity discrepancy');
 }
 const destination = fs.mkdtempSync(path.join(repo, '.test-tmp/winlew3-rc-'));
 const manifest = { createdAt: new Date().toISOString(), baselineHead: checkpoint.head,
-  checkpoint: '.test-tmp/completion-checkpoint-spUAJa', publicFiles: {}, backendFiles: {}, excluded: [],
+  checkpoint: checkpointDir ? checkpointDir.replaceAll('\\', '/') : 'SKIPPED (--no-historical-checkpoint)', publicFiles: {}, backendFiles: {}, excluded: [],
   historicalFilesUnchanged: Object.keys(checkpoint.historical).length,
   releaseStatus: 'LOCAL REVIEW ONLY; production gates pending' };
 manifest.runtime = require('./runtime.cjs')(repo, destination);
@@ -41,13 +57,18 @@ function copyTree(directory, relative = '') {
   }
 }
 copyTree(path.join(repo, 'src/public'));
-const android = JSON.parse(fs.readFileSync(path.join(repo, 'src/public/jdid93hf8dh/latest.json'), 'utf8'));
-if (android.url !== '/jdid93hf8dh/winlew-beta-0.2.1.apk'
-  || manifest.publicFiles[android.url.slice(1)]?.sha256 !== android.sha256) {
-  throw new Error('Existing Android package integrity discrepancy');
-}
+// Derived from mobile/package.json, build.gradle and latest.json (tools/release/android-release.cjs), never a
+// pinned version. The APK is copied with src/public when present and verified against latest.json; when the
+// gitignored binary is absent the manifest says so.
+const androidCheck = require('./android-release.cjs').checkAndroidRelease(repo);
+if (!androidCheck.ok) throw new Error(`Android release metadata discrepancy: ${androidCheck.errors.join('; ')}`);
+const android = androidCheck.published;
+const packagedApk = manifest.publicFiles[android.url.slice(1)];
+if (packagedApk && packagedApk.sha256 !== android.sha256) throw new Error('Existing Android package integrity discrepancy');
 manifest.android = { version: android.version, build: android.build, url: android.url, sha256: android.sha256,
-  status: 'Existing beta preserved unchanged; not a new APK build' };
+  applicationId: androidCheck.app.applicationId, sourceVersion: androidCheck.app.versionName, sourceVersionCode: androidCheck.app.versionCode,
+  artifact: packagedApk ? 'included and verified' : 'absent from this checkout; not packaged',
+  status: 'Existing published APK preserved unchanged; not a new APK build' };
 const implementation = [
   '.gitignore', 'src/mole/web.js', 'src/mole/publicFiles.js',
   'src/public/.htaccess', 'src/public/_redirects', 'src/public/404.html',
