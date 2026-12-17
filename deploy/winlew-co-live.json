@@ -16,7 +16,7 @@
       "htdocs": "9ff7099552f6fd1ef05acb144454ad4e.txt",
       "sha256": "1492c8465398baf7189d217bb4477dcb1fa2f1d39b47901e35c3483c5b958fbb",
       "release": "IndexNow key (OxyonLLC/mole-guard seo/indexnow-key)",
-      "deployedUtc": "PENDING",
+      "deployedUtc": "2026-12-17T04:41:00Z",
       "rollback": "File Manager (htdocs): delete 9ff7099552f6fd1ef05acb144454ad4e.txt; IndexNow submissions for winlew.co then fail with 403"
     }
   }
