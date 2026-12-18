@@ -1,14 +1,17 @@
 {
-  "_doc": "Supervised stages (tools/test-audit/policy.cjs) run by CI's Isolated job. Their files are excluded from test:ci (tools/ci/run-suite.mjs) because they need the supervisor. Add a stage only after it passes on CI. Not yet here: GPAC (pacMoleWinning flaky under CI: 1 of 2 runs), L (practiceLifecycle: third game never settles headless), E and DEP (androidCompatibility needs src/public/jdid93hf8dh/winlew-beta-0.2.1.apk, not in git), P5 (needs a release-candidate manifest from a prior build).",
+  "_doc": "Supervised stages (tools/test-audit/policy.cjs) run by CI's Isolated job. Their files are excluded from test:ci (tools/ci/run-suite.mjs) because they need the supervisor. Add a stage only after it passes on CI. Not yet here: GPAC (pacMoleWinning flaky under CI: 1 of 2 runs; passes locally, not yet re-proven on CI), P5 (needs a release-candidate manifest from a prior build). E, DEP and L were added 2026-12-04 after their causes were fixed: the deploy smoke pinned the retired 0.2.1 APK manifest; the APK byte check now skips when the gitignored binary is absent; practiceLifecycle's Grub Drop pilot never ended a Rising Burrow survival run.",
   "stages": [
     "A",
     "B",
     "C",
+    "DEP",
+    "E",
     "F",
     "GBLAST",
     "GICE",
     "I",
     "J",
+    "L",
     "R",
     "U5"
   ]

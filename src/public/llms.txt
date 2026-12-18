@@ -1,0 +1,36 @@
+# WinLEW
+
+> WinLEW (Let's EveryOne Win) is a community participation ecosystem built around the $WinLEW token on Solana. People play, learn, contribute and take part, and the record of that participation is public and checkable. Its principle: Proof of Value, not Proof of Wealth. Nothing on this site is investment advice or a promise of financial return.
+
+WinLEW is built by the same team as Oxyon (https://oxyon.io/), which makes the general-purpose wallet, proof and XL1 technology. They are separate identities: WinLEW is the community, token and participation ecosystem; Oxyon is the technology and runs its own shop. WinLEW is independent of XYO Network; see https://winlew.co/xyo/.
+
+Status words below mean: Live = running today; Completed = finished, with public evidence; Planned = announced but not scheduled.
+
+## Start here
+- [Home](https://winlew.co/): overview of the ecosystem
+- [Who We Are](https://winlew.co/who-we-are/): the project and its history (token live on Solana since December 7, 2024)
+- [Proof of Value](https://winlew.co/proof-of-value/): what participation means here, and why holdings are not the measure
+- [Token](https://winlew.co/token/): $WinLEW facts; mint DnrcdQVH7fdbmm4EyD7LjT9mNNozF5HuWMeKcpvjpump
+
+## Take part (Live)
+- [Play](https://winlew.co/play/) and the [Arcade](https://winlew.co/xl1/arcade/): browser games
+- [Quiz](https://winlew.co/quiz/) and [Faucet](https://winlew.co/faucet/)
+- [HODL Rewards](https://winlew.co/hodl/): weekly, with hard limits published on the page
+- [Governance](https://winlew.co/governance/): proposals and rules
+
+## Records and evidence
+- [Community Events](https://winlew.co/events/): every event with its status and evidence
+- [News](https://winlew.co/news/): dated articles; later changes are added as dated updates
+- [Transparency Center](https://winlew.co/transparency/): project wallets, named
+- [Burn Center](https://winlew.co/burn/): every burn with its transaction
+- [Giveaway Records](https://winlew.co/giveaways/)
+
+## Completed milestones
+- [The 1,000,000 $WinLEW draw](https://winlew.co/news/one-million-draw-completed/): decided by Solana slot 481423899 and paid December 14, 2026; draw files at https://winlew.co/draws/buy-hodl-or-lp-campaign-2026/result.json
+- [Two-Year Anniversary Airdrop](https://winlew.co/news/two-year-anniversary-airdrop-completed/): 153 wallets × 10,000 $WinLEW, paid December 7, 2026
+
+## Planned (not scheduled)
+- Milestone giveaways listed as upcoming on [Community Events](https://winlew.co/events/) are triggered by follower or holder counts that have not been reached; they have no date.
+
+## Policies
+- [Policies](https://winlew.co/policies/), [Abuse policy](https://winlew.co/policies/abuse/), [Contact](https://winlew.co/contact/)

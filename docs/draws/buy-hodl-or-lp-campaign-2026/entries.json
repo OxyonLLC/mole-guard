@@ -1,0 +1,25 @@
+{
+ "event_id": "buy-hodl-or-lp-campaign-2026",
+ "entries": [
+  {
+   "index": 0,
+   "wallet": "64SpqFh68V3Yn5qa43Hfc8esnQhj3LHi2kJs7umR3kTp",
+   "route": "liquidity"
+  },
+  {
+   "index": 1,
+   "wallet": "64SpqFh68V3Yn5qa43Hfc8esnQhj3LHi2kJs7umR3kTp",
+   "route": "position"
+  },
+  {
+   "index": 2,
+   "wallet": "9JGvjo1bu4WAiuSCB2neW6aKniqFECGuJ3DLvSawB39k",
+   "route": "position"
+  },
+  {
+   "index": 3,
+   "wallet": "HGgDeqFjHz9FbJZz79F9xibvLB1zBtYx3wocowWTyfsi",
+   "route": "position"
+  }
+ ]
+}

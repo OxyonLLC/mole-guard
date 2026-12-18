@@ -61,11 +61,21 @@ test("the events page wraps long tokens instead of clipping them", () => {
 
 test("the campaign event still links its pool somewhere clickable", () => {
   // Removing the address from the prose must not remove it from the page.
+  // While the campaign is open that is the Participate button. Once entries have
+  // closed (2026-10-01) a Participate button would imply new entries, so the pool
+  // stays reachable through the campaign article instead, which links it.
   const event = EVENTS.find((e) => e.id === "buy-hodl-or-lp-campaign-2026");
   assert.ok(event, "campaign event is missing");
-  assert.match(
-    String(event.participationUrl || ""),
-    /raydium\.io\/liquidity/,
-    "the pool must remain reachable via participationUrl, which renders as the Participate button"
-  );
+  if (event.status === "live" || event.status === "upcoming") {
+    assert.match(
+      String(event.participationUrl || ""),
+      /raydium\.io\/liquidity/,
+      "while open, the pool must remain reachable via participationUrl, which renders as the Participate button"
+    );
+  } else {
+    assert.equal(event.participationUrl, null, "a closed campaign must not show a Participate button");
+    assert.equal(event.articleUrl, "/news/liquidity-and-hodl-campaign/");
+    const article = readFileSync(resolve(repoRoot, "src/public/news/liquidity-and-hodl-campaign/index.html"), "utf8");
+    assert.match(article, /raydium\.io\/liquidity\/[^"]*5nTz6Cq7U54TArLEFMgFUatcZXh5NG9BVrecqMrJ92Lx/, "the article must still link the pool");
+  }
 });

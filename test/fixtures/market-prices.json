@@ -1,0 +1,68 @@
+{
+  "_doc": "SYNTHETIC market responses for tests (OA-045), served by src/mole/marketFetch.js when WINLEW_MARKET_FIXTURES=1. Shaped like the real APIs, but only the fields the parsers in src/mole/web.js read are present. The figures are invented and are NOT WinLEW's real price. Each market has a distinct price so a test can tell which source answered. test/integration/marketSources.live.test.mjs checks, on purpose only, that the real APIs still carry these fields.",
+  "geckoterminal": {
+    "Hmif58VXfzzjHmWnX7dDcRh6MKwoz5cTw676HbvSgFtL": {
+      "data": {
+        "attributes": {
+          "base_token_price_usd": "0.000123",
+          "market_cap_usd": "123000",
+          "fdv_usd": "123000",
+          "volume_usd": { "h24": "4567.89" },
+          "reserve_in_usd": "45678.9",
+          "price_change_percentage": { "h24": "1.5" }
+        }
+      }
+    },
+    "5nTz6Cq7U54TArLEFMgFUatcZXh5NG9BVrecqMrJ92Lx": {
+      "data": {
+        "attributes": {
+          "base_token_price_usd": "0.000122",
+          "market_cap_usd": null,
+          "fdv_usd": "122000",
+          "volume_usd": { "h24": "1234.5" },
+          "reserve_in_usd": "12345.6",
+          "price_change_percentage": { "h24": "-0.5" }
+        }
+      }
+    },
+    "H3HoYtV5tg6a2UZqSJhnCidgWcwX4h3KdNewfJMLMgfg": {
+      "data": {
+        "attributes": {
+          "base_token_price_usd": "0.000121",
+          "market_cap_usd": "121000",
+          "fdv_usd": "121000",
+          "volume_usd": { "h24": "0" },
+          "reserve_in_usd": "100",
+          "price_change_percentage": { "h24": "0" }
+        }
+      }
+    }
+  },
+  "dexscreener": {
+    "pairs": [
+      {
+        "pairAddress": "Hmif58VXfzzjHmWnX7dDcRh6MKwoz5cTw676HbvSgFtL",
+        "priceUsd": "0.000133",
+        "marketCap": 133000,
+        "fdv": 133000,
+        "volume": { "h24": 3456.7 },
+        "liquidity": { "usd": 34567.8 },
+        "priceChange": { "h24": 2.5 }
+      },
+      {
+        "pairAddress": "5nTz6Cq7U54TArLEFMgFUatcZXh5NG9BVrecqMrJ92Lx",
+        "priceUsd": "0.000132",
+        "marketCap": 132000,
+        "fdv": 132000,
+        "volume": { "h24": 2345.6 },
+        "liquidity": { "usd": 23456.7 },
+        "priceChange": { "h24": -1.5 }
+      }
+    ]
+  },
+  "pumpfun": {
+    "total_supply": 1000000000000000,
+    "usd_market_cap": 143000,
+    "updated_at": 1767225600
+  }
+}

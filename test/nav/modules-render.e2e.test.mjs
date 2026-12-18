@@ -14,6 +14,7 @@
 import test, { describe, before, after } from "node:test";
 import assert from "node:assert/strict";
 import express from "express";
+import { launchChromium } from "../support/chromium.mjs";
 import { fileURLToPath } from "node:url";
 import { dirname, resolve } from "node:path";
 
@@ -24,24 +25,24 @@ const PUBLIC_DIR = resolve(repoRoot, "src/public");
 
 let server;
 let baseUrl;
-let browser;
-let chromiumAvailable = true;
-let rendered = { cardTitles: [], cardCount: 0, statusPills: [], text: "" };
+const { browser, skip: chromiumSkip } = await launchChromium();
+let rendered = { cardTitles: [], cardCount: 0, statusPills: [], text: "", sectionsText: "(page never evaluated)" };
+const diagnostics = [];
 
 before(async () => {
   const app = express();
   app.use(express.static(PUBLIC_DIR, { extensions: ["html"] }));
   await new Promise((r) => { server = app.listen(0, "127.0.0.1", r); });
   baseUrl = `http://127.0.0.1:${server.address().port}`;
-  try {
-    const { chromium } = await import("playwright");
-    browser = await chromium.launch();
-  } catch {
-    chromiumAvailable = false;
-    return;
-  }
+  if (!browser) return;
 
   const page = await browser.newPage({ viewport: { width: 1440, height: 1200 } });
+  // Diagnostics for the failure message: this suite failed once in a loaded full-suite run on Windows
+  // (2026-12-04, "0 module cards") and could not be reproduced alone, with the network-denial preload, or
+  // with 8 parallel copies. If it recurs, the message says what the page showed instead of only a count.
+  page.on("console", (m) => { if (m.type() === "error") diagnostics.push(`console: ${m.text().slice(0, 160)}`); });
+  page.on("pageerror", (e) => diagnostics.push(`pageerror: ${String(e.message).slice(0, 160)}`));
+  page.on("requestfailed", (r) => diagnostics.push(`requestfailed: ${new URL(r.url()).pathname} ${r.failure()?.errorText ?? ""}`));
   // ORDER MATTERS: Playwright tries the most recently registered route first,
   // so the catch-all goes on FIRST and the specific stub LAST. Registered the
   // other way round, the catch-all wins, /api/modules/status answers
@@ -61,6 +62,14 @@ before(async () => {
     }),
   );
   await page.goto(`${baseUrl}/modules/`, { waitUntil: "networkidle" });
+  // networkidle is a lull in traffic, not a rendered page: in a loaded full-suite run it fired before
+  // loadModules() had drawn anything, so the suite saw "0 module cards" (passed alone, failed under load).
+  // Wait for an outcome instead (cards, or the empty state), so a genuinely empty page still fails below.
+  // (The page ships a "Loading modules…" placeholder, so wait until it has been replaced.)
+  await page.waitForFunction(() => {
+    const sections = document.querySelector("#sections");
+    return sections && !/Loading modules/.test(sections.textContent);
+  }, null, { timeout: 15000 }).catch(() => {});
   rendered = await page.evaluate(() => ({
     // Card HEADINGS, not whole-page text. Matching module titles against
     // document.innerText false-positives against the roadmap-phase list on the
@@ -70,6 +79,7 @@ before(async () => {
     cardCount: document.querySelectorAll(".moduleCard").length,
     statusPills: [...new Set([...document.querySelectorAll(".statusPill")].map((p) => p.textContent.trim()))],
     text: document.body.innerText,
+    sectionsText: (document.querySelector("#sections")?.textContent ?? "(no #sections)").trim().slice(0, 160),
   }));
   await page.close();
 });
@@ -79,7 +89,7 @@ after(async () => {
   if (server) await new Promise((r) => server.close(r));
 });
 
-describe("/modules/ renders the registry", { skip: !chromiumAvailable }, () => {
+describe("/modules/ renders the registry", { skip: chromiumSkip }, () => {
   test("the page actually drew module cards", () => {
     // Guard the guard, and the assertion that would have caught the harness bug
     // above immediately: the page has three distinct empty states — a load
@@ -88,7 +98,8 @@ describe("/modules/ renders the registry", { skip: !chromiumAvailable }, () => {
     // Only a card count proves the render ran.
     assert.ok(
       rendered.cardCount >= 25,
-      `only ${rendered.cardCount} module cards rendered — the page is showing an empty state`,
+      `only ${rendered.cardCount} module cards rendered — the page is showing an empty state. ` +
+        `#sections: "${rendered.sectionsText}". Diagnostics: ${diagnostics.join(" | ") || "none"}`,
     );
     assert.ok(!/Could not load module status/i.test(rendered.text), "page showed its load-failure message");
     assert.ok(!/No modules match this filter/i.test(rendered.text), "page showed its empty-filter message");

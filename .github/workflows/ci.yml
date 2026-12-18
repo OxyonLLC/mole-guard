@@ -127,7 +127,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        stage: [A, B, C, F, GBLAST, GICE, I, J, R, U5]
+        stage: [A, B, C, DEP, E, F, GBLAST, GICE, I, J, L, R, U5]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -136,7 +136,7 @@ jobs:
           cache: npm
       - run: npm ci
       - name: Install browsers for the supervised browser stages
-        if: contains(fromJSON('["U5","F","GICE","GBLAST","J"]'), matrix.stage)
+        if: contains(fromJSON('["U5","F","GICE","GBLAST","J","L"]'), matrix.stage)
         run: npx playwright install --with-deps chromium firefox webkit
       - name: Run stage ${{ matrix.stage }}
         run: node tools/test-audit/run.cjs ${{ matrix.stage }}

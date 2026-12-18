@@ -76,6 +76,7 @@ import {
   computeBurnProgress,
 } from "./burnEvents.js";
 import { baseUnitsToDecimalString } from "../faucet/amount.js";
+import { marketFetch } from "./marketFetch.js";
 import { buildCirculatingSupply } from "./circulatingSupply.js";
 import { logSiteEvent, SOURCES as SITE_LOG_SOURCES, isDiscordId } from "./siteLog.js";
 
@@ -94,6 +95,7 @@ import { PARTNERS, ECOSYSTEM_SUPPORT } from "./partnersData.js";
 import { EVENTS, groupEventsByBucket, getEventsForPartner } from "./eventsData.js";
 import { getModulesStatusPayload } from "./modulesData.js";
 import { PROPOSALS, GOVERNANCE_CONFIG, VOTABLE_STATUSES, getProposalById } from "./governanceData.js";
+import { allowsPurchasedWeight, describeBallotRules, ballotRulesCanonical } from "./governanceRules.js";
 import { castVote, getWalletVote, computeResults, readAllVotes } from "./governanceStore.js";
 import { getVotePriceInWinlew, recordPriceSample, USD_PER_VOTE, MAX_PURCHASED_VOTES_PER_PROPOSAL } from "./governancePricing.js";
 import { allocateVoteWeight, previewPurchasedWeight } from "./governanceVoteCredits.js";
@@ -1811,6 +1813,12 @@ export async function resolveVoteWeightInfo(discordUserId, proposalId, { allocat
   // The free vote is unaffected either way, so the failure mode is "your vote
   // still counts once", never "your vote is refused".
   const purchaseFloor = Number(GOVERNANCE_CONFIG.minWinlewToPurchaseVotes) || 0;
+  // v1.2: a proposal may disable Vote Fund weighting (one participant, one vote). Nothing is previewed or
+  // allocated for it, so no contribution is tied up in a ballot where it cannot count.
+  const proposalForWeight = getProposalById(String(proposalId || ""), PROPOSALS);
+  if (proposalForWeight && !allowsPurchasedWeight(proposalForWeight)) {
+    return { ...fallback, maxWeight: 0, purchaseFloor, mayPurchase: false, purchasedWeightDisabledForProposal: true };
+  }
   const heldBalance = Number(balance);
   const mayPurchase = Number.isFinite(heldBalance) && heldBalance >= purchaseFloor;
   if (!mayPurchase) {
@@ -2344,6 +2352,17 @@ export async function startWeb() {
       return res.redirect(302, `${target}${qs ? `?${qs}` : ""}`);
     });
   }
+
+  // Google Play app (user agent "WinLEWPlay/"): no APK or APK download page,
+  // same rule as the .htaccess one that production uses. Play suspended
+  // WinLEW 1.0.1 on 2026-12-02 for linking users to apps outside Play.
+  app.use((req, res, next) => {
+    if (/WinLEWPlay\//i.test(req.get("user-agent") || "")
+        && /^\/jdid93hf8dh(\/|$)|\.(apk|xapk|apks)$/i.test(req.path)) {
+      return res.redirect(302, "/app/");
+    }
+    return next();
+  });
 
   app.use((req, res, next) => {
     if (!isPublicRequestPath(req.path)) return res.status(404).end();
@@ -5560,7 +5579,7 @@ app.post("/api/profile/update", simpleRateLimit({ windowMs: 10_000, max: 30 }), 
   };
 
   async function fetchGeckoTerminalMarket(pool) {
-    const res = await fetch(`https://api.geckoterminal.com/api/v2/networks/solana/pools/${pool}`);
+    const res = await marketFetch(`https://api.geckoterminal.com/api/v2/networks/solana/pools/${pool}`);
     if (!res.ok) throw new Error(`geckoterminal_http_${res.status}`);
     const data = await res.json();
     const attrs = data?.data?.attributes;
@@ -5578,7 +5597,7 @@ app.post("/api/profile/update", simpleRateLimit({ windowMs: 10_000, max: 30 }), 
   }
 
   async function fetchDexScreenerMarket(pool) {
-    const res = await fetch(`https://api.dexscreener.com/latest/dex/tokens/${cfg.WINLEW_MINT}`);
+    const res = await marketFetch(`https://api.dexscreener.com/latest/dex/tokens/${cfg.WINLEW_MINT}`);
     if (!res.ok) throw new Error(`dexscreener_http_${res.status}`);
     const data = await res.json();
     const pairs = Array.isArray(data.pairs) ? data.pairs : [];
@@ -5597,7 +5616,7 @@ app.post("/api/profile/update", simpleRateLimit({ windowMs: 10_000, max: 30 }), 
   }
 
   async function fetchPumpFunMarket() {
-    const res = await fetch(`https://frontend-api-v3.pump.fun/coins/${cfg.WINLEW_MINT}`);
+    const res = await marketFetch(`https://frontend-api-v3.pump.fun/coins/${cfg.WINLEW_MINT}`);
     if (!res.ok) throw new Error(`pumpfun_http_${res.status}`);
     const data = await res.json();
     // Named for what it is. This was `circulating`, which was misleading in a
@@ -6104,6 +6123,10 @@ app.post("/api/profile/update", simpleRateLimit({ windowMs: 10_000, max: 30 }), 
       votingEndIso: proposal.votingEndIso,
       executionStatus: proposal.executionStatus,
       lastUpdatedIso: proposal.lastUpdatedIso,
+      // v1.2: the rules this proposal votes under, in plain words, plus their published fingerprint.
+      rulesText: describeBallotRules(proposal),
+      rulesHash: proposal.rulesHash ?? null,
+      rulesPublishedIso: proposal.rulesPublishedIso ?? null,
       results,
     };
   }
@@ -6112,6 +6135,11 @@ app.post("/api/profile/update", simpleRateLimit({ windowMs: 10_000, max: 30 }), 
     const results = computeResults(proposal);
     return {
       ...proposal,
+      rulesText: describeBallotRules(proposal),
+      // Anyone can check the fingerprint: sha256(rulesCanonical as UTF-8) must equal rulesHash, and rulesHash must
+      // equal the copy published before voting opened (announcement / evidence record). results.rulesLock shows the
+      // fingerprint in force when the first vote was accepted.
+      rulesCanonical: proposal.rulesHash ? ballotRulesCanonical(proposal) : null,
       results,
       // finalResults stays as authored (used for CLOSED archival records);
       // `results` above is always the live, server-computed number so the

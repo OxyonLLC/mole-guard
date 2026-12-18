@@ -6,6 +6,7 @@ import { getPayoutConfig } from '../xl1-arcade/payout-config.js';
 import { createSignerAdapter } from '../xl1-arcade/signer-adapter.js';
 import { processPayout } from '../xl1-arcade/payout-worker.js';
 import { enqueueRewardTrail, evidenceConfig, OUTBOX_COLLECTION } from '../xl1-arcade/evidence-outbox.js';
+import { safeReason, createFailureAlerts } from '../xl1-arcade/worker-alerts.js';
 
 const once = process.argv.includes('--once');
 const NAME = 'XL1 worker';
@@ -43,6 +44,8 @@ async function main() {
   const evidence = evidenceConfig();
   const outbox = db.collection(OUTBOX_COLLECTION);
   const leaseId = `distributor:${arcade.distributor}`;
+  // Discord site log: one post after 3 failed cycles in a row, one when payouts recover.
+  const alerts = createFailureAlerts({ network: config.network });
   const owner = crypto.randomUUID();
   await controls.updateOne({ _id: leaseId }, { $setOnInsert: { expiresAt: new Date(0) } }, { upsert: true });
   await jobs.createIndex({ status: 1, createdAt: 1 });
@@ -108,10 +111,12 @@ async function main() {
         if ((await controls.findOne({ _id: 'control' }))?.paused) throw new Error('xl1_rewards_paused');
       }, enabled });
       await controls.updateOne({ _id: 'health' }, { $set: { status: result.state || result.status, checkedAt: new Date() } });
-    } catch {
-      // Do not emit upstream SDK errors, URLs or credential-bearing diagnostics.
+    } catch (error) {
+      // Only a short [a-z0-9_] reason code: never upstream SDK error text, URLs or credential-bearing diagnostics.
       failed = true;
-      console.error('XL1 payout cycle failed; durable transaction state retained for recovery.');
+      const reason = safeReason(error);
+      console.error(`XL1 payout cycle failed (${reason}); durable transaction state retained for recovery.`);
+      alerts.failed(reason);
       // These writes can fail for the same reason the cycle did (e.g. the database is unreachable): never let them escape.
       await controls.updateOne({ _id: 'health' }, { $set: { status: 'ERROR', checkedAt: new Date() } }, { upsert: true })
         .catch(() => console.error('XL1 worker: could not record ERROR health (database unreachable?).'));
@@ -120,11 +125,16 @@ async function main() {
       // An unreleased lease simply expires after 120 s.
       await controls.updateOne({ _id: leaseId, owner }, { $set: { expiresAt: new Date(0) } }).catch(() => {});
       failedInARow = failed ? failedInARow + 1 : 0;
+      if (!failed) alerts.ok();
     }
   }
   do {
     // Acquiring the lease itself can fail (database down): count that as a failed cycle, not a fatal error.
-    await tick().catch(() => console.error('XL1 payout cycle failed before it started (lease); retrying.'));
+    await tick().catch(error => {
+      const reason = safeReason(error);
+      console.error(`XL1 payout cycle failed before it started (lease: ${reason}); retrying.`);
+      alerts.failed(`lease_${reason}`.slice(0, 60));
+    });
     lastCycleMs = Date.now();
     if (failedInARow >= MAX_FAILED_IN_A_ROW) { console.error('XL1 worker: 20 failed cycles in a row; exiting so pm2 restarts it fresh.'); process.exitCode = 1; break; }
     if (!once && !stopped) await new Promise(resolve => setTimeout(resolve, 10000));

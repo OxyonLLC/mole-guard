@@ -41,7 +41,10 @@ try {
   report.implementationCurrent = true;
   assert.ok(!fs.existsSync(path.join(destination, 'public/.tmp-audit')));
   assert.ok(!fs.existsSync(path.join(destination, 'public/.tmp-audit.zip')));
-  assert.equal(manifest.android.version, '0.2.1');
+  // Derived, not pinned (OA-049): the packaged metadata must match the repository's published download.
+  assert.equal(manifest.android.version, require('./android-release.cjs').readPublished(repo).version);
+  // NOTE: the comparison below is against the frozen Phase 5 baseline candidate. It is a historical
+  // verifier for that phase; it fails by design once the engines or Android metadata move on.
   const baseline = JSON.parse(fs.readFileSync(path.join(repo, '.test-tmp/winlew3-rc-0tmCRv/manifest.json'), 'utf8'));
   assert.deepEqual(manifest.android, baseline.android, 'Signed APK and metadata must match the frozen Phase 5 baseline');
   for(const file of ['diglew.js','pac-mole.js','root-glide.js','burrow-blaster.js','grub-drop.js','mole-ice.js','tunnel-tap.js','mole-spades.js']){

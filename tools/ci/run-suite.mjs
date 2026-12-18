@@ -48,7 +48,9 @@ export function expand(patterns = PATTERNS) {
     // sh leaves an unmatched pattern as-is; the [ -e ] test above drops it.
     return [...new Set(out.split('\n').filter(Boolean))];
   }
-  return [...new Set(patterns.flatMap((p) => globSync(p, { cwd: repoRoot })).map((f) => f.replace(/\\/g, '/')))];
+  // globSync treats `**` as any depth, but CI's sh matches it as ONE level, so on Windows this used to add
+  // files CI never runs (test/ui/matrix/*, stage UI). Expand `**` the way sh does to keep the sets identical.
+  return [...new Set(patterns.flatMap((p) => globSync(p.replaceAll('**', '*'), { cwd: repoRoot })).map((f) => f.replace(/\\/g, '/')))];
 }
 
 export function suiteFiles() {
@@ -59,7 +61,13 @@ export function suiteFiles() {
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   const files = suiteFiles();
   console.log(`test:ci: ${files.length} files (${excludedFiles().size} run in the Isolated job: stages ${isolatedStages().join(', ')})`);
-  const r = spawnSync(process.execPath, ['--test', '--test-reporter=spec', '--test-reporter-destination=stdout',
-    '--test-reporter=./tools/ci/results-reporter.mjs', '--test-reporter-destination=test-results.jsonl', ...files], { cwd: repoRoot, stdio: 'inherit' });
+  const r = spawnSync(process.execPath, [
+    // Data boundary for every test process: temp data dirs, no .env, no writes into the repo.
+    '--require=./test/support/plain-suite-guard.cjs', '--test', '--test-reporter=spec', '--test-reporter-destination=stdout',
+    '--test-reporter=./tools/ci/results-reporter.mjs', '--test-reporter-destination=test-results.jsonl', ...files], {
+    cwd: repoRoot, stdio: 'inherit',
+    // Market prices come from committed synthetic fixtures, never the live APIs (OA-045; src/mole/marketFetch.js).
+    env: { ...process.env, WINLEW_MARKET_FIXTURES: '1' },
+  });
   process.exit(r.status ?? 1);
 }

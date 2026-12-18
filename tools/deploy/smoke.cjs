@@ -3,6 +3,8 @@
 // reconciliation, logout, session or OAuth requests. No redirects followed.
 const paths = ['/', '/play/', '/earn/', '/community-hub/', '/token/', '/proof/', '/build/', '/app/',
   '/mole-hub/', '/faucet/', '/quiz/', '/transparency/', '/governance/', '/jdid93hf8dh/latest.json'];
+const committedAndroidManifest = () => JSON.parse(require('node:fs').readFileSync(
+  require('node:path').join(__dirname, '../../src/public/jdid93hf8dh/latest.json'), 'utf8'));
 async function smoke(origin, request = fetch) {
   const url = new URL(origin);
   if (url.pathname !== '/' || url.search || url.hash || url.username || url.password
@@ -16,8 +18,11 @@ async function smoke(origin, request = fetch) {
     let ok = denied ? [403, 404].includes(response.status) : response.status === 200;
     if (route.endsWith('latest.json') && response.status === 200) {
       const data = await response.json();
-      ok &&= data.version === '0.2.1' && data.build === 201
-        && data.sha256 === 'cbe67a8de3f14a4dadde8019db24e30e052be94ae618ed2dd32a1a7d891d10d7'
+      // The served Android manifest must match the committed one (it was pinned to the 0.2.1 beta and
+      // went stale when the download moved to 1.0.1 in 527c316, so a correct deployment failed the smoke).
+      const expected = committedAndroidManifest();
+      ok &&= data.version === expected.version && data.build === expected.build
+        && data.sha256 === expected.sha256 && data.url === expected.url
         && /no-store/.test(response.headers.get('cache-control') || '');
     } else await response.body?.cancel();
     results.push({ route, status: response.status, ok });

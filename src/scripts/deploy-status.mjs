@@ -10,6 +10,7 @@
 //
 // Read-only. It starts nothing, stops nothing, and changes nothing.
 
+import { pickCanonicalRemote } from './lib/canonicalRemote.mjs';
 import fs from 'node:fs';
 import path from 'node:path';
 import net from 'node:net';
@@ -53,15 +54,25 @@ say(`commit    : ${sh('git log -1 --format="%h %ad %s" --date=short', '?')}`);
 const dirty = sh('git status --porcelain', '');
 say(`local edits: ${dirty ? dirty.split('\n').length + ' file(s) modified — a pull may conflict' : 'none'}`);
 
-// Behind/ahead needs a fetch; do it read-only and tolerate no network.
-sh('git fetch origin --quiet', '');
-const counts = sh('git rev-list --left-right --count origin/main...HEAD', '');
-if (/^\d+\s+\d+$/.test(counts)) {
-  const [behind, ahead] = counts.split(/\s+/).map(Number);
-  say(`vs origin : ${behind} behind, ${ahead} ahead` +
-    (behind ? '   <-- NEEDS `git pull origin main`' : '   (up to date)'));
+// Compare against the CANONICAL repository's main, whatever the remote is called on this host
+// (see lib/canonicalRemote.mjs: `origin` may still be the diverged archive).
+const canon = pickCanonicalRemote(sh('git remote -v', ''));
+if (!canon) {
+  say('vs main   : no remote points at OxyonLLC/mole-guard  <-- add it: git remote add oxyon https://github.com/OxyonLLC/mole-guard.git');
 } else {
-  say('vs origin : could not compare (no network?)');
+  if (!canon.originIsCanonical) {
+    say(`remote    : origin is NOT the canonical repository; canonical is "${canon.name}". Never pull from origin here.`);
+  }
+  // Behind/ahead needs a fetch; do it read-only and tolerate no network.
+  sh(`git fetch ${canon.name} --quiet`, '');
+  const counts = sh(`git rev-list --left-right --count ${canon.name}/main...HEAD`, '');
+  if (/^\d+\s+\d+$/.test(counts)) {
+    const [behind, ahead] = counts.split(/\s+/).map(Number);
+    say(`vs ${canon.name}/main: ${behind} behind, ${ahead} ahead` +
+      (behind ? `   <-- NEEDS \`git pull ${canon.name} main\`` : '   (up to date)'));
+  } else {
+    say(`vs ${canon.name}/main: could not compare (no network?)`);
+  }
 }
 
 say('');

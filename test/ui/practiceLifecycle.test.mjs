@@ -95,8 +95,13 @@ test('completed practice rounds bank only synthetic server-authoritative rewards
   rounds.push({ game: 'molespades', completed: true, method: 'legal cards, real bot turns/tricks/contracts until target score' });
   await page.goto(base + '/mole-hub/?game=grubdrop'); await page.waitForLoadState('load');
   await page.locator('#gameLaunchGo').click();
+  // Grub Drop became a survival run in Rising Burrow (rows rise until the burrow fills), so a pilot that
+  // always pops the biggest clump never ends the session. Play legal pops for 20 s of game clock, then
+  // stop and let the rising rows fill the burrow: the same real end any player reaches.
   await page.evaluate(() => {
+    const stopTappingAt = Date.now() + 20000;
     window.practicePilot = setInterval(() => {
+      if (Date.now() >= stopTappingAt) return;
       const s = window.WinLEWPracticeGrubInspect?.(); if (!s || s.over || s.locked) return;
       const seen = new Set(); let best = [];
       for (let r = 0; r < s.grid.length; r++) for (let c = 0; c < s.grid[r].length; c++) {
@@ -120,12 +125,12 @@ test('completed practice rounds bank only synthetic server-authoritative rewards
         clientY: rect.top + top + (h - canvas.height * scale) / 2 + (s.OY + (r + .5) * s.CELL) * scale }));
     }, 150);
   });
-  for (let i = 0; i < 80 && !await page.locator('#rewardOverlay').isVisible(); i++) await page.clock.runFor(1000);
+  for (let i = 0; i < 150 && !await page.locator('#rewardOverlay').isVisible(); i++) await page.clock.runFor(1000);
   await page.evaluate(() => clearInterval(window.practicePilot));
-  assert.equal(await page.locator('#rewardOverlay').isVisible(), true, 'legal matching-cluster taps exhausted a complete puzzle session');
+  assert.equal(await page.locator('#rewardOverlay').isVisible(), true, 'legal cluster pops, then rising rows filled the burrow and ended the session');
   await page.locator('.rewardBoxBtn').first().click();
   await page.waitForFunction(() => document.querySelector('[data-reward-sync]')?.textContent === 'Saved to your profile history.');
-  rounds.push({ game: 'grubdrop', completed: true, method: 'legal connected-cluster pointer taps until real session completion' });
+  rounds.push({ game: 'grubdrop', completed: true, method: 'legal connected-cluster pointer taps, then rising rows until the burrow filled' });
   await page.goto(base + '/mole-hub/?game=rootglide'); await page.waitForLoadState('load');
   await page.locator('#gameLaunchGo').click();
   await page.evaluate(() => {

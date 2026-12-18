@@ -1,11 +1,11 @@
 {
-  "version": "2.5.2",
-  "build": 252,
-  "tag": "v2.5.2",
-  "cli": "5.8.1",
-  "sdk": "5.9.1",
-  "released": "2026-11-22T01:08:06Z",
-  "notes": "xl1-cli 5.8.1, dashboard 2.5.2",
+  "version": "2.6.1",
+  "build": 261,
+  "tag": "v2.6.1",
+  "cli": "5.8.8",
+  "sdk": "5.10.6",
+  "released": "2026-12-12T04:39:50Z",
+  "notes": "xl1-cli 5.8.8, dashboard 2.6.1: five sections and an at-a-glance strip; a 0x reward address keeps working on 5.8.7+",
   "pi": "OxyonLLC/xl1-oxyonode",
   "windows": "LewSales/xl1-block-producer-windows",
   "minCliToSkip": null

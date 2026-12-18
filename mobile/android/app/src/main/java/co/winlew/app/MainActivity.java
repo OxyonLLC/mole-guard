@@ -1,5 +1,6 @@
 package co.winlew.app;
 
+import android.net.Uri;
 import android.os.Bundle;
 import android.view.View;
 
@@ -43,9 +44,22 @@ public class MainActivity extends BridgeActivity {
     public void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
 
+        // Play policy backstop: no APK or APK download page can open from here,
+        // whatever winlew.co links to. See PlaySafeWebViewClient.
+        bridge.setWebViewClient(new PlaySafeWebViewClient(bridge));
+        // Capacitor registers no DownloadListener, so the WebView already dropped
+        // every download silently. This keeps that behaviour and tells the user
+        // why when the download is an app.
+        bridge.getWebView().setDownloadListener((url, userAgent, contentDisposition, mimeType, length) -> {
+            if (PlaySafeWebViewClient.isSideloadUrl(Uri.parse(url), mimeType)
+                    || (contentDisposition != null && contentDisposition.toLowerCase().contains(".apk"))) {
+                PlaySafeWebViewClient.refuse(this);
+            }
+        });
+
         final View content = findViewById(android.R.id.content);
         // ContextCompat, not Resources.getColor(int, Theme) — that overload is
-        // API 23 and minSdkVersion here is 22.
+        // API 23 (minSdkVersion is now 24, but the compat call stays harmless).
         content.setBackgroundColor(ContextCompat.getColor(this, R.color.winlewSystemBars));
 
         ViewCompat.setOnApplyWindowInsetsListener(content, (view, windowInsets) -> {

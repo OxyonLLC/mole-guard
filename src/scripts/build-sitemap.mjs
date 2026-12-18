@@ -87,11 +87,59 @@ export function urlPathFor(relPath) {
 // give every entry a reason — "it felt wrong" is not one.
 export const SITEMAP_EXCLUSIONS = new Map([
   [
+    "/wallet/support/privacy.html",
+    "Declares https://winlew.co/wallet/privacy/ as its canonical (verified live " +
+      "2026-12-14), so it is a duplicate of that page. A sitemap that lists a URL " +
+      "whose own canonical points elsewhere sends search engines mixed signals.",
+  ],
+  [
+    "/xl1/compare/",
+    "Moved to oxyon.io. The live server answers this path with a 301 to the " +
+      "oxyon.io page of the same name (verified 2026-12-14), and the page itself " +
+      "carries an oxyon.io canonical, so it is not a WinLEW page to point a search " +
+      "engine at. The redirect stays; only the sitemap entry goes.",
+  ],
+  [
+    "/xl1/race/",
+    "Moved to oxyon.io. The live server answers this path with a 301 to the " +
+      "oxyon.io page of the same name (verified 2026-12-14), and the page itself " +
+      "carries an oxyon.io canonical, so it is not a WinLEW page to point a search " +
+      "engine at. The redirect stays; only the sitemap entry goes.",
+  ],
+  [
+    "/xl1/rbpi3/",
+    "Moved to oxyon.io. The live server answers this path with a 301 to the " +
+      "oxyon.io page of the same name (verified 2026-12-14), and the page itself " +
+      "carries an oxyon.io canonical, so it is not a WinLEW page to point a search " +
+      "engine at. The redirect stays; only the sitemap entry goes.",
+  ],
+  [
+    "/xl1/windows/",
+    "Moved to oxyon.io. The live server answers this path with a 301 to the " +
+      "oxyon.io page of the same name (verified 2026-12-14), and the page itself " +
+      "carries an oxyon.io canonical, so it is not a WinLEW page to point a search " +
+      "engine at. The redirect stays; only the sitemap entry goes.",
+  ],
+  [
     "/governance/proposal/",
     "Client-rendered detail view driven by ?id=. Every id serves byte-identical " +
       "markup, so listing it would advertise one arbitrary member of a set of " +
       "duplicates. Its self-canonical is still correct and still wanted — that is " +
       "what consolidates all the ?id= variants onto a single URL.",
+  ],
+]);
+
+// Byte-identical copies served at a second URL, whose canonical deliberately points at the primary URL.
+// They consolidate onto the primary, so they are left out of the sitemap; indexingHygiene.test.mjs accepts
+// the cross-canonical ONLY for pages listed here AND only while the copy is still byte-identical to its
+// primary, so a canonical copied by mistake from another page is still caught.
+export const DUPLICATE_ALIASES = new Map([
+  [
+    "/wallet/support/privacy.html",
+    {
+      canonical: "/wallet/privacy/",
+      why: "The wallet privacy policy is also linked from the support page at this path; same file, one policy.",
+    },
   ],
 ]);
 
@@ -113,7 +161,8 @@ export function collectPages() {
         stub,
         noindex,
         indexable: !stub && !noindex,
-        excluded: SITEMAP_EXCLUSIONS.has(urlPath),
+        excluded: SITEMAP_EXCLUSIONS.has(urlPath) || DUPLICATE_ALIASES.has(urlPath),
+        aliasOf: DUPLICATE_ALIASES.get(urlPath)?.canonical ?? null,
       };
     })
     .sort((a, b) => a.urlPath.localeCompare(b.urlPath));
@@ -150,6 +199,9 @@ function main() {
   console.log(`  ${noindex} noindex pages skipped`);
   for (const [path, why] of SITEMAP_EXCLUSIONS) {
     console.log(`  excluded ${path} — ${why.split(".")[0]}.`);
+  }
+  for (const [path, { canonical }] of DUPLICATE_ALIASES) {
+    console.log(`  alias ${path} — duplicate of ${canonical}, canonical points there.`);
   }
 }
 
