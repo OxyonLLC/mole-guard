@@ -28,7 +28,7 @@
 .journey-note.cool{border-color:#496b8e;background:#111b29}.journey-note.cool a{color:#a3d1ff}
 .journey-note code{overflow-wrap:anywhere}.journey-note dl{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px}.journey-note dt{font-weight:800}.journey-note dd{margin:8px 0;color:#c9bca9}
 .journey-footer{max-width:1180px;margin:auto;padding:24px;border-top:1px solid #654a30}.journey-footer nav{display:flex;gap:16px;flex-wrap:wrap}.journey-footer a{min-height:44px;display:inline-flex;align-items:center}.journey-footer p{color:#c9bca9;font-size:13px}
-.experience .navPrimary{gap:6px}.experience .navPrimary .pill{font-size:14px;padding:8px 10px}
+.experience .navPrimary{gap:6px;flex-wrap:wrap;row-gap:6px}.experience .navPrimary .pill{font-size:14px;padding:8px 10px}.experience .nav .navPrimary .pill{flex:0 0 auto;overflow:visible;text-overflow:clip}
 .experience .navBalanceChip{display:none!important}
 @media(min-width:1101px){.experience .nav .navInner.navUnified > .navPrimary{display:flex!important}}
 .experience .hero-visual img{height:clamp(360px,50vw,600px);object-fit:cover}

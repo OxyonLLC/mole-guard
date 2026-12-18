@@ -176,7 +176,9 @@ async function sendBundle(entries, decimals, batchId) {
 
 function writeLedger(record) {
   try {
-    const dir = path.resolve(__dirname, "..", "data");
+    // Production default unchanged (src/data). GAME_PAYOUT_LEDGER_DIR lets a test process keep its synthetic
+    // ledger rows out of the real payout ledger (test/support/plain-suite-guard.cjs sets it).
+    const dir = process.env.GAME_PAYOUT_LEDGER_DIR || path.resolve(__dirname, "..", "data");
     fs.mkdirSync(dir, { recursive: true });
     const file = path.join(dir, "game_payouts.json");
     const rows = fs.existsSync(file) ? JSON.parse(fs.readFileSync(file, "utf8")) : [];

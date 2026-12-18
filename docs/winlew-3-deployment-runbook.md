@@ -2,7 +2,9 @@
 
 This is an **existing-host upgrade**, not a static-only site or a bootstrap of
 every WinLEW service. No deployment commands below were executed locally.
-Source baseline: verified frozen `winlew3-rc-wrU4UK`; APK 0.2.1/build 201 unchanged.
+Source baseline: a reviewed candidate built by `tools/release/package.cjs` (originally the frozen
+`winlew3-rc-wrU4UK` with APK 0.2.1/build 201). Since OA-049 (2026-12-04) the Android release is derived
+from metadata, not pinned: see `docs/release-packaging.md`.
 
 ## Architecture and required resources
 
@@ -62,11 +64,13 @@ data migration is introduced by this component package.
 From the original repository:
 
 ```
-node tools/deploy/build.cjs
+node tools/release/android-release.cjs              # metadata consistency (add --require-apk when the APK must be present)
+node tools/release/package.cjs [--checkpoint <dir> | --no-historical-checkpoint]
+node tools/deploy/build.cjs <.test-tmp/winlew3-rc-*> <reviewed candidate manifest sha256>
 node tools/test-audit/run.cjs DEP
 ```
 
-Builder uses a fixed trusted candidate manifest; rejects file changes and
+Builder accepts only the candidate whose manifest digest the reviewer supplies; rejects file changes and
 symlinks, copies only hash-listed public/API runtime and private operations
 files, inventories every output byte, and always performs independent protected
 pre/post fingerprints. It does not replace the existing candidate pointer.

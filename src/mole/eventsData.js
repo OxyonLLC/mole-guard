@@ -150,7 +150,19 @@ export const EVENTS = [
     imageAlt: "Cover art for the HODL + Liquidity Campaign announcement.",
     title: "Buy & HODL or Add Liquidity — 1,000,000 WinLEW Draw",
     type: EVENT_TYPES.GIVEAWAY,
-    status: EVENT_STATUSES.LIVE,
+    // POSTPONED, not LIVE (2026-12-04). Entries closed on schedule on 2026-10-01,
+    // but the draw was not held: no closing snapshot was taken and the draw
+    // method was never published. The pill read "Live" for two months after the
+    // close because app.js labels by the stored status before the date bucket.
+    // POSTPONED is the closest existing status (the window ended, the draw is
+    // late); statusLabel shows the owner's wording, "Closed — Draw Pending", on
+    // the card. It becomes COMPLETED only with public evidence: the published
+    // draw and the verified payment.
+    //
+    // COMPLETED 2026-12-14: both conditions met. Drawn from Solana slot 481423899
+    // (method published 2026-12-12, before the block existed); 1,000,000 WinLEW paid
+    // in tx 3U3CUgnp… (finalized, verified on-chain). Evidence below is public.
+    status: EVENT_STATUSES.COMPLETED,
     startIso: "2026-08-18T02:31:22Z",
     endIso: "2026-10-01T00:00:00Z",
     timezone: "UTC",
@@ -172,22 +184,30 @@ export const EVENTS = [
       "Committed: 1,000,000 WinLEW to one randomly selected participant. Discretionary and NOT promised: the pool may be increased to three winners (3,000,000 / 2,000,000 / 1,000,000; 6,000,000 total) if participation warrants it. Separately proposed and not yet committed: a 90-day Raydium farm at 300,000 WinLEW/week, ~3,857,143 WinLEW total.",
     rules:
       "TWO ENTRIES MAXIMUM PER ACCOUNT. Increasing your position earns one entry; adding liquidity earns one entry; nobody can hold more than two however many times they buy, deposit, or split across wallets. Each is a yes/no test, not a count — buying ten times is the same one entry as buying once, and so is depositing ten times. You must STILL HOLD the increase at the closing snapshot: buy then sell, or deposit then withdraw, and that entry is not earned. Adding liquidity spends the WinLEW an increase would otherwise be measured in, so providing liquidity counts as BOTH entries — you cannot lose your position entry by using it to provide liquidity. Size-independent and time-independent: a larger position earns no more entries than a smaller one, and joining on day one earns no more than joining on the last day. Winner drawn at random from the eligible set after the closing snapshot, by a published method fixed in advance. Not a financial promotion: no return is promised, the prize is a fixed token quantity rather than a fixed value, and providing liquidity carries impermanent-loss risk.",
-    participationUrl: "https://raydium.io/liquidity/increase/?mode=add&pool_id=5nTz6Cq7U54TArLEFMgFUatcZXh5NG9BVrecqMrJ92Lx",
+    // No participation link: entries closed on 2026-10-01, and a "Participate"
+    // button on a closed draw would imply new entries are still accepted. The
+    // pool remains linked from the article for reference.
+    participationUrl: null,
     // The canonical, human-readable statement of these rules. This record and
     // the article are the ONLY two places the rules exist — everywhere else on
     // the site links here rather than restating them, so there is one copy to
     // keep correct rather than four that drift apart.
     articleUrl: "/news/liquidity-and-hodl-campaign/",
-    evidence: [],
+    evidence: [
+      { label: "Draw procedure, published before the deciding block", url: "/draws/buy-hodl-or-lp-campaign-2026/DRAW-PROCEDURE.md" },
+      { label: "Draw result (slot 481423899)", url: "/draws/buy-hodl-or-lp-campaign-2026/result.json" },
+      { label: "Payment record", url: "/draws/buy-hodl-or-lp-campaign-2026/draw-payment.json" },
+      { label: "Payment transaction on Solscan", url: "https://solscan.io/tx/3U3CUgnpVvQyyzALWsVG4jzyPK8brZ8Qv9fTpo9iujefZZ5jg1WbM17PSGERBZYXsZQSgzj8mXZNjwazCgvEeHu7" },
+    ],
     results: {
       summary:
-        "Running. Opening snapshots taken 2026-08-18T02:31Z — WinLEW at slot 439971290, pool LP at slot 439971320, both published under docs/holder-snapshots/ and reproducible with `npm run snapshot:holders`. The closing snapshot is due 2026-10-01T00:00Z, BEFORE Raydium Farm Round 2 reopens the same day: staking LP tokens moves them out of your wallet, so the close is deliberately sequenced ahead of it. No winner has been drawn.",
+        "Drawn and paid. Participation closed on 2026-10-01T00:00Z. The draw was late, and that oversight is ours: the closing snapshot was not taken on time and the method was not published then. Eligibility was reconstructed from public on-chain records under the original rules (4 entries; the project waived its own). The procedure, the entries and the deciding Solana block (slot 481423899) were published on December 12, 2026, before that block existed. On December 14, 2026 the block's hash selected entry #3, and 1,000,000 WinLEW was paid to that wallet the same day. Anyone can re-run the draw from the published files.",
       standingsUrl: null,
-      winners: null,
-      payoutStatus: "not-applicable",
+      winners: "HGgDeq…yfsi — 1,000,000 WinLEW, paid 2026-12-14T14:25:24Z",
+      payoutStatus: "paid",
     },
     quizTournament: null,
-    lastUpdatedIso: "2026-08-20",
+    lastUpdatedIso: "2026-12-14",
   },
   {
     // Added 2026-08-16. The launch date is EVIDENCED, not assumed: pump.fun's
@@ -210,7 +230,9 @@ export const EVENTS = [
     imageAlt: "Cover art for the Two-Year Anniversary Airdrop announcement.",
     title: "Two-Year Anniversary Airdrop",
     type: EVENT_TYPES.GIVEAWAY,
-    status: EVENT_STATUSES.UPCOMING,
+    // COMPLETED 2026-12-07: 153 wallets paid 10,000 WinLEW each, 00:34–00:36 UTC
+    // (31 transactions, verified); distribution record on XL1, linked below.
+    status: EVENT_STATUSES.COMPLETED,
     startIso: "2026-12-07T00:00:00Z",
     endIso: null,
     timezone: "UTC",
@@ -229,15 +251,17 @@ export const EVENTS = [
     evidence: [
       { label: "Token creation date — pump.fun coin page (Created Dec 7, 2024)", url: "https://pump.fun/coin/DnrcdQVH7fdbmm4EyD7LjT9mNNozF5HuWMeKcpvjpump" },
       { label: "$WinLEW mint on Solscan", url: "https://solscan.io/token/DnrcdQVH7fdbmm4EyD7LjT9mNNozF5HuWMeKcpvjpump" },
+      { label: "Recipient list, committed before any token moved (Oxyon Evidence)", url: "https://oxyon.io/evidence/record/?h=86553d47afbddac8a61bbb72dec1975e6f69cf1dbf1dcea60177f8112f521157" },
+      { label: "Distribution record, every wallet with its transaction (Oxyon Evidence)", url: "https://oxyon.io/evidence/record/?h=52d223343a80c02b4fe1046272bd11e3baae1d6370e0b60ab2fb4b7326792174" },
     ],
     results: {
-      summary: "Scheduled for December 7, 2026: 10,000 $WinLEW per registration. Registration closes December 6, 2026 at 00:00 UTC.",
+      summary: "Paid on December 7, 2026, 00:34–00:36 UTC: 153 wallets received 10,000 $WinLEW each (1,530,000 total) from the WinLEW treasury, diglew.sol. The recipient list was committed to the XL1 blockchain the day before; the distribution record lists every wallet with the Solana transaction that paid it. Details and how to check your own payment are in the announcement.",
       standingsUrl: null,
       winners: null,
-      payoutStatus: "not-applicable",
+      payoutStatus: "paid",
     },
     quizTournament: null,
-    lastUpdatedIso: "2026-11-14",
+    lastUpdatedIso: "2026-12-14",
   },
   {
     // Added 2026-07-17. Milestone-conditional, not date-scheduled — no

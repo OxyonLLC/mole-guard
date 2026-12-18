@@ -14,6 +14,7 @@ const SERVICES = {
   quiz: { label: 'quiz', entry: 'src/quiz/index.js', envFile: 'src/quiz/.env' },
   quizpayouts: { label: 'quiz-payouts', entry: 'src/quiz/payout-worker.js', envFile: 'src/quiz/.env' },
   gamepayouts: { label: 'game-payouts', entry: 'src/games/payout-worker.js', envFile: '.env' },
+  hodlpayouts: { label: 'hodl-payouts', entry: 'src/scripts/hodl-auto.js', envFile: '.env' },
   watchdog: { label: 'watchdog', entry: 'src/watchdog/index.js', envFile: '.env' },
   public: { label: 'public', entry: 'src/public-server.js', envFile: '.env' },
 };
