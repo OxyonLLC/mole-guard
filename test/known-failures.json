@@ -37,16 +37,6 @@
       "reason": "src/public/xl1/verify/api-proxy.php has no reviewed inbound-header allowlist (pre-existing; same on main and on R2). Fix belongs in a reviewed relay change."
     },
     {
-      "id": "test/nav/site-nav.e2e.test.mjs :: nav @ desktop-1440 (1440x900)",
-      "since": "2026-11-12",
-      "reason": "Content drift: at 1440px the short primary link row is visible; the test expects it hidden below 1620px."
-    },
-    {
-      "id": "test/nav/site-nav.e2e.test.mjs :: nav @ desktop-1440 (1440x900) > Homepage — /",
-      "since": "2026-11-12",
-      "reason": "Content drift: at 1440px the short primary link row is visible; the test expects it hidden below 1620px."
-    },
-    {
       "id": "test/ui/pacMoleWinning.test.mjs :: PacMole real maze clear, calculated score, member settlement and next level",
       "since": "2026-11-12",
       "reason": "Isolated-runner test (tools/test-audit/policy.cjs stage GPAC): needs WINLEW_TEST_ROOT, the isolation guard and/or supervised browsers, which plain npm test does not provide. Run with npm run test:isolated. Under the supervisor (CI Isolated job, stage GPAC) it is FLAKY: passed 1 of 2 runs on 2026-11-12 ('all actual maze worms and power globes collected' false), so GPAC is not in tools/ci/isolated-stages.json yet."

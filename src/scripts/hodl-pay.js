@@ -4,6 +4,8 @@
 //   npm run hodl:pay              DRY RUN — prints the plan, sends nothing
 //   npm run hodl:pay -- --apply   sends
 //   npm run hodl:pay -- --force   ignore the payout-day check (testing only)
+//   --week=current                this week, as of its boundary (what the autonomous run uses)
+//   --json-summary                end with one machine-readable line: HODL_SUMMARY {...}
 //
 // DRY RUN IS THE DEFAULT, as with faucet:reconcile. This moves real tokens;
 // nothing happens until a human has read the plan and asked for it.
@@ -58,8 +60,18 @@ const apply = args.includes("--apply");
 // --week=N: evaluate week N AS OF its published boundary (Tue 00:00 epoch-local), not "now". For a missed past week,
 // or for this week's run after the 00:10 Tuesday reboot. See src/mole/hodlHistorical.js.
 const weekArg = (args.find((a) => a.startsWith("--week=")) || "").slice("--week=".length);
-const asOfWeek = weekArg ? Number(weekArg) : null;
-if (weekArg && !(Number.isInteger(asOfWeek) && asOfWeek >= 1)) { console.error("--week=N needs a whole week number >= 1"); process.exit(2); }
+const currentWeekArg = weekArg === "current";
+let asOfWeek = weekArg && !currentWeekArg ? Number(weekArg) : null;
+if (weekArg && !currentWeekArg && !(Number.isInteger(asOfWeek) && asOfWeek >= 1)) { console.error("--week=N needs a whole week number >= 1 (or --week=current)"); process.exit(2); }
+// One machine-readable line at the end, for the autonomous runner (src/scripts/hodl-auto.js). Amounts and counts only.
+const jsonSummary = args.includes("--json-summary");
+const summary = { mode: apply ? "apply" : "dry-run", outcome: "error", reason: null };
+const refuse = (reason, message, code = 2) => {
+  summary.outcome = code === 0 ? "skipped" : "refused"; summary.reason = reason;
+  (code === 0 ? console.log : console.error)(message);
+  process.exitCode = code;
+  return null;
+};
 const force = args.includes("--force");
 const n = (v) => Number(v || 0).toLocaleString("en-US");
 
@@ -155,33 +167,31 @@ async function reconcile(batch, save) {
 
 async function main() {
   const mint = process.env.WINLEW_MINT;
-  if (!mint) { console.error("WINLEW_MINT is not set."); process.exit(2); }
+  if (!mint) return refuse("no_mint", "WINLEW_MINT is not set.");
 
   await hodl.refreshHodlStore();
   const epoch = hodl.getActiveEpoch();
-  if (!epoch) {
-    console.error("No active epoch. Create and activate one before paying anybody.");
-    process.exit(2);
-  }
+  if (!epoch) return refuse("no_active_epoch", "No active epoch. Create and activate one before paying anybody.");
+  summary.epochId = epoch.id;
 
   const now = new Date();
   const currentWeek = weekIndexFor(epoch, now.getTime());
-  if (!currentWeek) { console.error("Now is before this epoch starts."); process.exit(2); }
+  if (!currentWeek) return refuse("before_epoch", "Now is before this epoch starts.");
+  if (currentWeekArg) asOfWeek = currentWeek;
   let weekIndex = currentWeek;
   let boundaryMs = null; // null = evaluate at run time (the original behaviour)
   if (asOfWeek !== null) {
-    if (asOfWeek > currentWeek) { console.error(`Week ${asOfWeek} has not started (current week ${currentWeek}).`); process.exit(2); }
+    if (asOfWeek > currentWeek) return refuse("week_not_started", `Week ${asOfWeek} has not started (current week ${currentWeek}).`);
     if (asOfWeek === currentWeek && !isPayoutDay(epoch, now) && !force) {
-      console.log(`Week ${asOfWeek} is the current week but today is not its payout day.`);
-      process.exit(0);
+      return refuse("not_payout_day", `Week ${asOfWeek} is the current week but today is not its payout day.`, 0);
     }
     weekIndex = asOfWeek;
     boundaryMs = weekBoundaryMs(epoch, weekIndex);
     console.log(`  evaluating ${epoch.id} week ${weekIndex} AS OF its boundary ${new Date(boundaryMs).toISOString()}`);
   } else if (!isPayoutDay(epoch, now) && !force) {
-    console.log(`Not the payout day for ${epoch.id}. Use --force only for testing.`);
-    process.exit(0);
+    return refuse("not_payout_day", `Not the payout day for ${epoch.id}. Use --force only for testing.`, 0);
   }
+  summary.week = weekIndex;
 
   // A stored snapshot is authoritative. Rebuilding one for a week already paid
   // would re-derive eligibility from TODAY and pay a different set of people
@@ -200,10 +210,7 @@ async function main() {
       getPovScore: async (u) => (await getProofOfValueScore(u))?.score ?? 0,
       getActiveDays: await (await import("../mole/hodlActiveDaysLive.js")).makeLiveActiveDaysReader(boundaryMs === null ? {} : { snapshotAtMs: boundaryMs }),
     });
-    if (!gathered.sourceRefreshed) {
-      console.error("The participant list could not be refreshed. Refusing to pay from a stale list.");
-      process.exit(2);
-    }
+    if (!gathered.sourceRefreshed) return refuse("participants_not_refreshed", "The participant list could not be refreshed. Refusing to pay from a stale list.");
     // Refused BEFORE the snapshot is built or saved: a stored snapshot is
     // authoritative, so one built from an incomplete participation count would
     // lock in an underpayment for the whole week.
@@ -212,7 +219,7 @@ async function main() {
       console.error(`Participation (active days) could not be read for ${activityFailures.length} identity(ies). Refusing to pay a rate that may be understated:`);
       for (const f of activityFailures.slice(0, 10)) console.error(`  ••${String(f.discordUserId).slice(-4)}: ${f.errors.join("; ")}`);
       console.error("Fix the read and run hodl:preview again. Nothing was saved or sent.");
-      process.exit(2);
+      return refuse("active_days_unreadable", `Participation could not be read for ${activityFailures.length} identity(ies).`);
     }
     snapshot = buildWeeklySnapshot({ epoch, participants: gathered.qualified, ...(boundaryMs === null ? {} : { takenAtMs: boundaryMs }) });
     // A DRY RUN NEVER PERSISTS (OA-060). A stored snapshot is authoritative for the whole week, so saving one
@@ -220,7 +227,7 @@ async function main() {
     // data looked like at that moment. Only --apply saves it; the dry run plans from an in-memory copy.
     if (apply) {
       const saved = hodl.saveSnapshot(snapshot);
-      if (!saved.ok) { console.error(`Could not save the snapshot: ${saved.error}`); process.exit(2); }
+      if (!saved.ok) return refuse("snapshot_not_saved", `Could not save the snapshot: ${saved.error}`);
       snapshot = saved.snapshot;
       console.log(`  snapshot taken: ${snapshot.qualifiedCount} qualified, ${n(snapshot.totalAllocated)} WinLEW`);
     } else {
@@ -254,6 +261,9 @@ async function main() {
   batch = await reconcile(batch, save);
 
   const progress = batchProgress(batch);
+  Object.assign(summary, { qualified: snapshot.qualifiedCount ?? null, transfers: batch.transferCount, total: batch.totalAmount,
+    confirmed: progress.confirmed, totalChunks: progress.total, pending: progress.pending, unresolved: progress.submitted,
+    paidAmount: progress.paidAmount });
   console.log("");
   console.log(`HODL payout — ${epoch.id} week ${weekIndex}      ${apply ? "APPLYING" : "DRY RUN, nothing moves"}`);
   console.log(`  transfers        ${batch.transferCount}   total ${n(batch.totalAmount)} WinLEW`);
@@ -270,6 +280,7 @@ async function main() {
     }
     console.log("");
     console.log("DRY RUN — nothing was sent. Re-run with --apply to execute.");
+    summary.outcome = "planned";
     return;
   }
 
@@ -320,18 +331,24 @@ async function main() {
   await hodl.updateSnapshotBatch(epoch.id, weekIndex, batch, final.complete ? "paid" : "partial");
   console.log("");
   console.log(`Done. ${sent} chunk(s) sent, ${final.confirmed}/${final.total} confirmed, ${n(final.paidAmount)} WinLEW paid.`);
+  Object.assign(summary, { outcome: final.complete ? "paid" : "partial", sent, failedChunks: failed, confirmed: final.confirmed,
+    totalChunks: final.total, pending: final.pending, unresolved: final.submitted, paidAmount: final.paidAmount });
   if (!final.complete) console.log("Batch INCOMPLETE — re-run to continue; already-paid chunks are skipped.");
 }
 
 // flushManagedWrites() before ANY exit, including the failure path — a run that
 // crashed after submitting is exactly the run whose signature must survive.
+const emitSummary = () => { if (jsonSummary) console.log(`HODL_SUMMARY ${JSON.stringify(summary)}`); };
 main()
   .then(async () => {
     await flushManagedWrites();
+    emitSummary();
     process.exit(process.exitCode || 0);
   })
   .catch(async (error) => {
     console.error("hodl:pay failed:", error?.message || error);
+    summary.outcome = "error"; summary.reason = String(error?.message || "").replace(/[^a-z0-9_:]/gi, "").slice(0, 60) || "unknown";
     await flushManagedWrites().catch(() => {});
+    emitSummary();
     process.exit(2);
   });
