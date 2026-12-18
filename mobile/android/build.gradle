@@ -13,8 +13,8 @@ buildscript {
         // >= 8.11.1 (see gradle/wrapper/gradle-wrapper.properties) and JDK 17.
         // The Capacitor plugin modules under node_modules pin 8.2.1 in their
         // own buildscript blocks — that's ignored, the root classpath wins.
-        classpath 'com.android.tools.build:gradle:8.10.1'
-        classpath 'com.google.gms:google-services:4.4.0'
+        classpath 'com.android.tools.build:gradle:8.13.0'
+        classpath 'com.google.gms:google-services:4.4.4'
 
         // NOTE: Do not place your application dependencies here; they belong
         // in the individual module build.gradle files
