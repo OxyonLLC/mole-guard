@@ -443,10 +443,14 @@ body{overflow-x:hidden}
    display:flex at (0,3,1) specificity near the top of this file, so the plainer
    `.nav .navInner > .navPrimary` at (0,2,1) alone would lose to it in unified
    mode — the specificity trap this file already documents twice. */
-@media (max-width:1619.98px){
-  .nav .navInner > .navPrimary,
-  .nav .navInner.navUnified > .navPrimary{display:none}
-}
+/* 2026-12-04: HIDDEN AT EVERY WIDTH on pre-3.0 pages. WinLEW 3.0 (2026-11-17) grew this row from five
+   pills to seven, and the bar is capped at 1600px, so on these pages the row never fits: measured in a
+   headless browser at 1620, 1720, 1920, 2200 and 2560px, all seven pills were ellipsised ("Hom", "Commu",
+   "$WinLI"), even with the 3.0 compact pill style. Per the rule above, the full menu carries every
+   destination. 3.0 pages (<body class="experience">) are unaffected: journeys.css shows their compact row
+   from 1101px with !important, and it fits (it wraps onto a second line rather than truncating). */
+.nav .navInner > .navPrimary,
+.nav .navInner.navUnified > .navPrimary{display:none}
 
 @media (max-width:860px){
   .nav .navInner.navUnified{flex-wrap:wrap}
