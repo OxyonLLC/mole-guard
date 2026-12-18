@@ -25,6 +25,7 @@ import {
   ORIGIN,
   PUBLIC_ROOT,
   SITEMAP_EXCLUSIONS,
+  DUPLICATE_ALIASES,
   SITEMAP_PATH,
   buildSitemapXml,
   collectPages,
@@ -86,10 +87,25 @@ test("every canonical points at the page's own URL", () => {
       wrong.push(`${page.relPath}: canonical tag has no href`);
       continue;
     }
-    const expected = ORIGIN + page.urlPath;
+    // A declared duplicate (DUPLICATE_ALIASES) points at its primary instead; see the alias test below.
+    const expected = ORIGIN + (page.aliasOf ?? page.urlPath);
     if (href[1] !== expected) wrong.push(`${page.relPath}: ${href[1]} (expected ${expected})`);
   }
   assert.deepEqual(wrong.sort(), [], "Canonical tags that do not point at their own page");
+});
+
+test("declared duplicate aliases are still exact copies of their primary page", () => {
+  // The alias exemption is only safe while the copy IS the primary. If the copy is edited on its own, it
+  // has become a different page and must carry its own self-canonical (and leave DUPLICATE_ALIASES).
+  const byPath = new Map(pages.map((p) => [p.urlPath, p]));
+  assert.ok(DUPLICATE_ALIASES.size > 0);
+  for (const [alias, { canonical, why }] of DUPLICATE_ALIASES) {
+    assert.ok(why && why.length > 20, `${alias}: give the alias a reason`);
+    const copy = byPath.get(alias), primary = byPath.get(canonical);
+    assert.ok(copy, `${alias} does not exist`);
+    assert.ok(primary?.indexable, `${alias}: its primary ${canonical} is missing or not indexable`);
+    assert.equal(copy.source, primary.source, `${alias} is no longer identical to ${canonical}`);
+  }
 });
 
 test("urlPathFor serves directories as directories", () => {
