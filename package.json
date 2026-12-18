@@ -82,7 +82,7 @@
     "express": "^4.19.2",
     "helmet": "^7.1.0",
     "http-proxy-middleware": "^3.0.3",
-    "mongodb": "^6.17.0",
+    "mongodb": "^7.9.0",
     "morgan": "^1.10.0",
     "nanoid": "^5.0.7",
     "node-cron": "^3.0.3",

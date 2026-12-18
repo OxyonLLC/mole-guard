@@ -51,21 +51,20 @@ const PAGES = [
   { path: '/contribute/', label: 'Contribute' },
 ];
 
-// The width at which the short primary link row is allowed to appear. Kept as
-// a named constant because it is a real product decision with a measured
-// value behind it, not a magic number: those five pills need 441px of content
-// width and .navPrimary only receives that at roughly 1620px of viewport.
-// Below it the row rendered as ellipsised stubs ("Hub" -> "Hu…"). See the
-// matching comment in src/public/assets/nav.css.
-const PRIMARY_ROW_MIN_WIDTH = 1620;
+// The short primary link row. Pre-3.0 pages hide it at every width: WinLEW 3.0 grew it to seven pills,
+// which never fit their 1600px-capped bar (measured 2026-12-04; see src/public/assets/nav.css). It used
+// to appear from 1620px, when it had five pills.
+// WinLEW 3.0 pages (<body class="experience">) carry a compact row (src/public/assets/journeys.css), shown
+// from 1101px, that wraps onto a second line rather than truncating. Wherever the row is visible, the
+// defect being guarded against (truncated pills, a bar wider than the viewport) is asserted directly.
+const EXPERIENCE_PRIMARY_ROW_MIN_WIDTH = 1101;
 
 const VIEWPORTS = [
   { name: 'mobile-390', width: 390, height: 844, isMobile: true, hasTouch: true },
   { name: 'tablet-768', width: 768, height: 1024, isMobile: true, hasTouch: true },
   { name: 'desktop-1440', width: 1440, height: 900, isMobile: false, hasTouch: false },
-  // Added 2026-08-20. Without a viewport above PRIMARY_ROW_MIN_WIDTH the
-  // "row is visible when it fits" half of the contract would never run, and
-  // the row could silently disappear at every width without a test noticing.
+  // Added 2026-08-20 to exercise the "row is visible when it fits" half of the contract; since 3.0 that
+  // half runs on the experience pages (here and at 1440), and the wide bar must not truncate anywhere.
   { name: 'wide-1720', width: 1720, height: 900, isMobile: false, hasTouch: false },
 ];
 
@@ -232,13 +231,26 @@ for (const viewport of VIEWPORTS) {
           const primaryCount = await page.locator('.navPrimary').count();
           if (primaryCount > 0) {
             const primaryDisplay = await page.locator('.navPrimary').first().evaluate((el) => getComputedStyle(el).display);
-            if (viewport.width >= PRIMARY_ROW_MIN_WIDTH) {
+            const isExperience = await page.evaluate(() => document.body.classList.contains('experience'));
+            // Pre-3.0 pages: seven pills never fit their bar (nav.css, 2026-12-04), so the row is hidden at every width.
+            const minWidth = isExperience ? EXPERIENCE_PRIMARY_ROW_MIN_WIDTH : Infinity;
+            if (primaryDisplay !== 'none') {
+              const fit = await page.evaluate(() => ({
+                truncated: [...document.querySelectorAll('.navPrimary a, .navPrimary .pill')]
+                  .filter((el) => el.offsetParent && el.scrollWidth > el.clientWidth + 1).map((el) => el.textContent.trim()),
+                overflow: document.querySelector('.navInner').scrollWidth > document.querySelector('.navInner').clientWidth + 1
+                  || document.documentElement.scrollWidth > window.innerWidth + 1,
+              }));
+              assert.deepEqual(fit.truncated, [], 'no primary-row pill may be truncated');
+              assert.equal(fit.overflow, false, 'the nav bar must not be wider than the viewport');
+            }
+            if (viewport.width >= minWidth) {
               assert.notEqual(primaryDisplay, 'none', 'the short primary link row must be visible once there is room for it');
             } else {
               assert.equal(
                 primaryDisplay,
                 'none',
-                `the short primary link row must be hidden below ${PRIMARY_ROW_MIN_WIDTH}px — it does not fit there, and every destination is in the full menu`,
+                `the short primary link row must be hidden below ${minWidth}px — it does not fit there, and every destination is in the full menu`,
               );
             }
           }
