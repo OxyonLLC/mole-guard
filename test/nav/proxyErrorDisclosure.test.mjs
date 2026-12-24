@@ -39,7 +39,7 @@ const files = phpFiles(publicRoot).map((file) => ({
 test("the proxies this guards are actually present", () => {
   // Guard the guard: if the files move, every assertion below passes vacuously.
   const proxies = files.filter((f) => f.path.endsWith("api-proxy.php"));
-  assert.ok(proxies.length >= 3, `only found ${proxies.length} api-proxy.php files`);
+  assert.deepEqual(proxies.map((f) => f.path.replaceAll("\\", "/")).sort(), ["src/public/verify/api-proxy.php", "src/public/xl1/verify/api-proxy.php"]);
 });
 
 describe("no PHP proxy discloses curl's error text", () => {
