@@ -24,19 +24,9 @@ const publicRoot = resolve(repoRoot, "src/public");
 // Per-proxy, because these are different applications with different auth
 // models and one shared list would be a lie about both.
 //
-// The /geoagora/ entries are pre-existing and were reviewed when this guard was
-// written on 2026-08-12, not grandfathered to make it pass. Accept is content
-// negotiation. Authorization is that app's own bearer credential and carries
-// exactly the argument that justifies X-WinLEW-Session here: the browser
-// already holds it and can already send it, so forwarding grants no new
-// authority. Neither is CR/LF-validated, which is acceptable because PHP SAPIs
-// reject header values containing CR/LF before they ever reach $_SERVER — the
-// validation on the session header below is defence in depth and consistency
-// with the proxy-secret check beside it, not a fix for a reachable hole.
+// The two /geoagora/ entries are gone with their proxies: geoagoraStaysOffline.test.mjs.
 const ALLOWED_INBOUND = new Map([
   ["src/public/verify/api-proxy.php", new Set(["HTTP_X_WINLEW_SESSION"])],
-  ["src/public/geoagora/api-proxy.php", new Set(["HTTP_ACCEPT", "HTTP_AUTHORIZATION"])],
-  ["src/public/geoagora/assets/api-proxy.php", new Set(["HTTP_ACCEPT", "HTTP_AUTHORIZATION"])],
 ]);
 
 function phpFiles(dir) {
@@ -54,14 +44,14 @@ const proxies = phpFiles(publicRoot)
   .map((file) => ({ path: relative(repoRoot, file), source: readFileSync(file, "utf8") }));
 
 test("the proxies are where this test thinks they are", () => {
-  assert.ok(proxies.length >= 3, `only found ${proxies.length} api-proxy.php files`);
+  assert.deepEqual(proxies.map((f) => f.path.replaceAll("\\", "/")).sort(), ["src/public/verify/api-proxy.php", "src/public/xl1/verify/api-proxy.php"]);
 });
 
 describe("proxies forward only the allowlisted browser header", () => {
   test("no proxy reads an inbound header outside the allowlist", () => {
     const offenders = [];
     for (const { path, source } of proxies) {
-      const allowed = ALLOWED_INBOUND.get(path);
+      const allowed = ALLOWED_INBOUND.get(path.replaceAll("\\", "/"));
       assert.ok(allowed, `${path} has no reviewed header allowlist — add one deliberately`);
       // $_SERVER['HTTP_*'] is PHP's view of what the CLIENT sent. Non-HTTP_
       // keys (REMOTE_ADDR, REQUEST_METHOD, PATH_INFO) are observed by the
