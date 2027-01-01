@@ -2,12 +2,12 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
-  <title>GeoProof — A Shared Language for Verifiable Evidence (Coming Soon)</title>
+  <title>GeoProof — A Shared Language for Verifiable Evidence · Oxyon</title>
   <meta name="viewport" content="width=device-width, initial-scale=1.0,viewport-fit=cover" />
-  <meta name="description" content="GeoProof is a shared proof protocol: it defines how an observation becomes evidence a complete stranger can verify. Not public yet." />
+  <meta name="description" content="GeoProof is a shared proof protocol: it defines how an observation becomes evidence a complete stranger can verify. The draft specification, reference standard and test vectors are published on oxyon.io." />
   <link rel="canonical" href="https://winlew.co/ecosystem/geoproof/" />
   <meta property="og:title" content="GeoProof — An Oxyon project" />
-  <meta property="og:description" content="A shared proof protocol built by the same team as WinLEW. Coming soon." />
+  <meta property="og:description" content="A shared proof protocol built by the same team as WinLEW. Published on oxyon.io." />
   <meta property="og:type" content="website" />
   <meta property="og:url" content="https://winlew.co/ecosystem/geoproof/" />
   <link rel="icon" type="image/x-icon" href="/images/favicon.ico" />
@@ -35,6 +35,7 @@
     }
     .muted { opacity: 0.85; }
     .statusPill { display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px; border-radius: 999px; font-size: 12px; font-weight: 800; border: 1px solid #4e3624; white-space: nowrap; }
+    .statusPill.live { background: rgba(80,190,120,.14); color: #8fe0ac; border-color: rgba(80,190,120,.3); }
     .statusPill.soon { background: rgba(255,255,255,.06); color: #f6efe8; }
     .pipelineRow { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; align-items: center; }
     .pipelineStep { padding: 6px 12px; border-radius: 999px; background: rgba(255,255,255,.05); border: 1px solid #4e3624; font-size: 12.5px; }
@@ -69,18 +70,18 @@
 <div class="wlPageShell">
 <header class="wlHero" id="about">
   <div class="wlHeroMain">
-    <span class="wlKicker">🧬 An Oxyon project · Not public yet</span>
+    <span class="wlKicker">🧬 An Oxyon project · Published</span>
     <h1 class="wlHeroTitle">GeoProof<br><span class="wlHeroTitleAccent">A shared language for turning claims into evidence.</span></h1>
     <p class="wlHeroSub">GeoProof is a protocol, not an app: it's the shared rulebook that several of these sister projects use to turn a raw observation into a signed, tamper-evident proof — one that a complete stranger can verify without trusting the observer, the checker, or anyone in between.</p>
     <div class="wlChipRow">
       <span class="wlChip">🔁 Observe → Sign → Anchor → Replay</span>
       <span class="wlChip">🤖 Usable by AI coding agents</span>
-      <span class="wlChip"><span class="statusPill soon">Coming Soon</span></span>
+      <span class="wlChip"><span class="statusPill live">Live</span></span>
     </div>
   </div>
   <div class="wlHeroSide">
     <div class="wlEyebrow">Status</div>
-    <div class="wlHeroNote">GeoProof already has a working live demo and a real tool server behind the scenes — it's just not ready to be exposed publicly yet.</div>
+    <div class="wlHeroNote">The specification (draft v1.0), the reference standard (v1.1) and the test vectors are public. You can verify records in your browser, and a <a href="https://github.com/OxyonLLC/oxyon-verify-mcp" rel="noopener">verify-only tool server</a> is open source. The signing tools stay unpublished.</div>
   </div>
 </header>
 
@@ -113,7 +114,7 @@
   <h2>Foundational, not front-facing</h2>
   <p>GeoProof isn't something you'd use directly — it's the shared plumbing a few of these other sister projects (like GeoPresence) are built on top of. It comes from the same builder as WinLEW, with no confirmed WinLEW-specific integration today.</p>
   <p class="muted">It is Oxyon's proof protocol, built by the team behind WinLEW. The specification's status is on <a href="https://oxyon.io/products/geoproof" target="_blank" rel="noreferrer noopener">oxyon.io ↗</a>.</p>
-  <div class="notReadyNote">Nothing on this page is a promise of a launch date. Check back, or watch WinLEW's own announcement channels for when GeoProof actually opens up.</div>
+  <div class="notReadyNote">GeoProof is a draft standard and still changing. Anchoring GeoProof's own proof batches on XL1 is planned, not live.</div>
 </div>
 
 <footer>
