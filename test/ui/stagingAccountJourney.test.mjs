@@ -91,8 +91,15 @@ test('real mobile staging account/reward journeys remain isolated and repeatable
     evidence.journeys.push('member reload remains idempotent');
   });
   await t.test('unlabelled legacy guest cache still reconciles once',async()=>{
+    // Hold the hub's own wallet sync open, so the race behind the CI failures of
+    // 2026-12-18 to 2027-01-02 is present on every run: a sync that finished after this
+    // seeding relabelled the balance as the member's, the page sent localTotal 0 and the
+    // total stayed 15 instead of 25. Leaving the hub before seeding is what prevents it.
+    let ready,release;const syncWaiting=new Promise(resolve=>ready=resolve),wait=new Promise(resolve=>release=resolve);
+    delayHistory={ready,release,wait,held:false};await page.reload();await syncWaiting;
+    await page.goto(gateway.base+'/__staging/');release();delayHistory=null;
     await page.evaluate(()=>{localStorage.setItem('winlew.hub.guest','staging-legacy-only');localStorage.setItem('winlew.wallet','10');localStorage.removeItem('winlew.wallet.owner');});
-    const done=page.waitForResponse(r=>r.url()===gateway.base+'/api/rewards/reconcile');await page.reload();await done;
+    const done=page.waitForResponse(r=>r.url()===gateway.base+'/api/rewards/reconcile');await page.goto(gateway.base+'/mole-hub/');await done;
     try{await page.waitForFunction(amount=>Number(localStorage.getItem('winlew.wallet'))===amount,banked+10,{timeout:30000});}
     catch(e){const d=await diagnostics('legacy wallet wait');console.error('[stage-j-diagnostics] '+JSON.stringify(d));throw e;}
     await expectTotalA(banked+10,'after legacy reconcile (before second reload)');
