@@ -150,6 +150,40 @@ jobs:
             if grep -q -E '^not ok|^# fail [1-9]' "$f" || ! grep -q '^# pass' "$f"; then echo "::group::$f"; tail -n 80 "$f"; echo '::endgroup::'; fi
           done
 
+  mongo:
+    # The reward records on a real MongoDB server, with synthetic data. Production runs
+    # server 8.0 as a replica set, with driver 6.21.0 until the next major update; this
+    # repository's lockfile already has 7.x, so both are run. The server lives and dies
+    # with the job, is reachable only from it, and has test commands on so that refused
+    # and cut-off writes can be produced on purpose.
+    name: Real MongoDB (driver ${{ matrix.driver }})
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        driver: [lockfile, 6.21.0]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+      - run: npm ci
+      - name: Use the production driver version
+        if: matrix.driver != 'lockfile'
+        run: npm install --no-save --no-audit --no-fund mongodb@${{ matrix.driver }}
+      - name: Start MongoDB 8.0 as a replica set
+        run: |
+          docker run -d --name mongo -p 127.0.0.1:27017:27017 mongo:8.0 --replSet rs0 --bind_ip_all --setParameter enableTestCommands=1
+          for i in $(seq 1 30); do docker exec mongo mongosh --quiet --eval 'db.runCommand({ping:1}).ok' >/dev/null 2>&1 && break; sleep 1; done
+          docker exec mongo mongosh --quiet --eval 'rs.initiate({_id:"rs0",members:[{_id:0,host:"127.0.0.1:27017"}]})'
+          for i in $(seq 1 30); do [ "$(docker exec mongo mongosh --quiet --eval 'db.hello().isWritablePrimary')" = true ] && break; sleep 1; done
+      - name: Reward records, guest balance claims and the review command
+        env:
+          RUN_MONGO_INTEGRATION_TESTS: '1'
+          MONGO_URI: mongodb://127.0.0.1:27017/?replicaSet=rs0
+        run: node --test --test-concurrency=1 --test-reporter=spec test/mole/rewardHistoryMongoIntegration.test.mjs test/mole/guestBalanceReview.test.mjs test/mole/guestBalanceRealMongo.test.mjs test/faucet/guestReviewBot.test.mjs
+
   audit:
     name: Dependency audit
     runs-on: ubuntu-latest

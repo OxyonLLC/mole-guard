@@ -1,24 +1,33 @@
 // A guest balance only the browser knows is a claim, not a reward. Every rule runs twice:
-// on the local file store and on the MongoDB code path against an in-memory collection.
-// That collection copies the operators used here; it is not a real MongoDB server.
+// on the local file store and on the MongoDB code path. In the plain suite that path runs
+// against an in-memory collection that copies the operators used here. In CI's MongoDB job
+// (RUN_MONGO_INTEGRATION_TESTS=1) the same rules run against a real server on this machine.
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { describe, test, mock } from "node:test";
+import { after, describe, test, mock } from "node:test";
 import assert from "node:assert/strict";
 
 process.env.DATA_DIR = fs.mkdtempSync(path.join(os.tmpdir(), "guest-balance-review-"));
+const REAL = process.env.RUN_MONGO_INTEGRATION_TESTS === "1" ? String(process.env.MONGO_URI || "") : "";
+if (REAL) { assert.match(REAL, /^mongodb:\/\/127\.0\.0\.1:\d+\//, "only a server on this machine"); process.env.MONGO_DATABASE = `guest_review_test_${Date.now()}_${process.pid}`; }
 process.env.MONGO_ENABLED = "false"; process.env.MONGO_URI = "";
 for (const name of ["DISCORD_TOKEN", "DISCORD_CLIENT_ID", "DISCORD_CLIENT_SECRET", "WINLEW_MINT"]) process.env[name] ||= "synthetic";
 process.env.DISCORD_REDIRECT_URI ||= "http://127.0.0.1/synthetic";
 
 const { MongoClient } = await import("mongodb");
 const collections = new Map();
-mock.method(MongoClient.prototype, "connect", async () => ({ db: () => ({ collection: (name) => {
+if (!REAL) mock.method(MongoClient.prototype, "connect", async () => ({ db: () => ({ collection: (name) => {
   if (!collections.has(name)) collections.set(name, memoryCollection());
   return collections.get(name);
 } }) }));
 const rewards = await import("../../src/mole/rewardHistory.js");
+const { getMongoDb, closeMongo } = await import("../../src/lib/mongo.js");
+const withMongo = async (fn) => {
+  process.env.MONGO_ENABLED = "true"; process.env.MONGO_URI = REAL || "mongodb://127.0.0.1:1/never-contacted";
+  try { return await fn(); } finally { process.env.MONGO_ENABLED = "false"; process.env.MONGO_URI = ""; }
+};
+if (REAL) after(() => withMongo(async () => { const db = await getMongoDb(); assert.match(db.databaseName, /^guest_review_test_/); await db.dropDatabase(); await closeMongo(); }));
 const accounts = await import("../../src/mole/userAccounts.js");
 const { mergeAccountsWithRewardGuard } = await import("../../src/mole/accountMerge.js");
 const { buildPayoutPlan, rowKey } = await import("../../src/games/payoutPlanner.js");
@@ -33,7 +42,8 @@ function memoryCollection() {
     if (typeof rule !== "object") return value === rule;
     return Object.entries(rule).every(([op, arg]) => {
       if (op === "$ne") return !one(value, arg);
-      if (op === "$in") return arg.includes(value);
+      if (op === "$in") return arg.some((item) => one(value, item));
+      if (op === "$nin") return !arg.some((item) => one(value, item));
       if (op === "$gte") return value >= arg;
       throw new Error(`operator ${op} is not copied`);
     });
@@ -69,11 +79,8 @@ const decide = async (who, decision, extra = {}) => rewards.decideGuestReview({ 
 const payable = async (who) => (await rewards.listUnpaidClaims()).filter((row) => row.discordUserId === who).reduce((sum, row) => sum + row.payout, 0);
 const summary = (who) => rewards.getRewardSummary(who);
 
-for (const store of ["file", "mongo"]) describe(`guest balance review, ${store} store`, { concurrency: false }, () => {
-  const run = (name, fn) => test(name, async () => {
-    if (store === "mongo") { process.env.MONGO_ENABLED = "true"; process.env.MONGO_URI = "mongodb://127.0.0.1:1/never-contacted"; }
-    try { await fn(); } finally { process.env.MONGO_ENABLED = "false"; process.env.MONGO_URI = ""; }
-  });
+for (const store of ["file", "mongo"]) describe(`guest balance review, ${store === "mongo" && REAL ? "real mongo" : store} store`, { concurrency: false }, () => {
+  const run = (name, fn) => test(name, () => (store === "mongo" ? withMongo(fn) : fn()));
 
   run("recorded guest rounds move to the account, count and are payable, without a review", async () => {
     const who = person(), guest = `rec-${who}`;
@@ -180,7 +187,7 @@ for (const store of ["file", "mongo"]) describe(`guest balance review, ${store} 
     const id = await idOf(who), start = Date.now(), list = rewards.listGuestReviewRows;
     const row = await reviewRow(who);
     const stuck = { ...row.review, status: "releasing", rev: 2, at: new Date(start).toISOString() };
-    if (store === "mongo") collections.get("mole_game_reward_history").rows.find((r) => r.discordUserId === who).review = stuck;
+    if (store === "mongo") await (await getMongoDb()).collection("mole_game_reward_history").updateOne({ discordUserId: who, game: "migration" }, { $set: { review: stuck } });
     else { const file = path.join(process.env.DATA_DIR, "game_reward_history.json"), rows = JSON.parse(fs.readFileSync(file)); rows.find((r) => r.discordUserId === who && r.game === "migration").review = stuck; fs.writeFileSync(file, JSON.stringify(rows)); }
     assert.equal(await payable(who), 0); assert.equal((await list(who)).length, 1);
     const retry = (now) => rewards.decideGuestReview({ id, decision: "release", amount: 30, note: NOTE, by: REVIEWER, now });
@@ -216,6 +223,10 @@ for (const store of ["file", "mongo"]) describe(`guest balance review, ${store} 
     assert.equal((await rewards.listRewardClaims(paid)).length, 1);
     assert.equal((await claim(paid, `new-${paid}`, 20)).status, "released"); assert.equal((await summary(paid)).totalPayout, 300);
     await old(unpaid, 300); assert.equal(await payable(unpaid), 0);
+    const u = await summary(unpaid); assert.deepEqual([u.totalPayout, u.totalClaims, u.pendingPayout, u.withheldPayout], [300, 1, 0, 300], "still counted as recorded, not shown as payable");
+    const banned = person(); await old(banned, 700); await rewards.markClaimsWithheld([rowKey(await reviewRow(banned))], { reason: "wallet_banned" });
+    const b = await summary(banned); assert.deepEqual([b.totalPayout, b.withheldPayout, b.pendingPayout], [700, 700, 0]);
+    await rewards.releaseWithheldClaims(banned); assert.equal(await payable(banned), 0, "lifting the ban alone does not pay an unproven amount");
     assert.match(await runGuestReviewCommand([], { by: REVIEWER }), new RegExp(await idOf(unpaid)));
     assert.equal((await decide(unpaid, "release", { amount: 300 })).ok, true); assert.equal(await payable(unpaid), 300);
   });

@@ -60,16 +60,19 @@ async function authoritativeDb() {
 // Recorded rounds are evidence; a number sent by a page is not. Such a claim is
 // one row here (game "migration"), and until a reviewer releases it no reader
 // of this file treats it as earned: not payouts, totals, limits, activity or
-// score. This state is separate from `withheld`, so lifting a ban cannot
+// score. Rows from before the review have no `review`: they keep counting
+// exactly as recorded, and only paying them needs a release. This state is separate from `withheld`, so lifting a ban cannot
 // release a claim and releasing a claim cannot lift a ban.
 export const GUEST_REVIEW_GAME = "migration";
 export const GUEST_REVIEW_REASON = "guest_balance_review";
 const RELEASE_TAKEOVER_MS = 5 * 60 * 1000;
-const EARNED_ROWS = { $nor: [{ game: GUEST_REVIEW_GAME, paid: { $ne: true }, "review.status": { $ne: "released" } }] };
+const PAYABLE_ROWS = { $nor: [{ game: GUEST_REVIEW_GAME, paid: { $ne: true }, "review.status": { $ne: "released" } }] };
+const EARNED_ROWS = { $nor: [{ game: GUEST_REVIEW_GAME, paid: { $ne: true }, "review.status": { $nin: ["released", null] } }] };
 
 export function isUnverifiedClaim(row) {
   return row?.game === GUEST_REVIEW_GAME && row.paid !== true && row.review?.status !== "released";
 }
+const isEarned = (row) => !row.review || !isUnverifiedClaim(row);
 
 function normalize(input = {}) {
   const sourceIdentity = String(input.sourceIdentity || input.discordUserId || "");
@@ -153,6 +156,11 @@ export async function recordRewardClaim(input) {
 }
 
 export async function listRewardClaims(discordUserId, limit = 25) {
+  // These rows reach the player's own pages; who decided and why does not.
+  return (await listEarnedRows(discordUserId, limit)).map(({ review, ...row }) => row);
+}
+
+async function listEarnedRows(discordUserId, limit) {
   // Clamp raised 100 → 1000 (2026-07-19): Proof of Value's games cap is now
   // 300 claims (see proofOfValue.js v2.4), and getRewardSummary must be able
   // to count past it or heavy players' games sub-score would freeze at
@@ -165,26 +173,19 @@ export async function listRewardClaims(discordUserId, limit = 25) {
   if (db) {
     try {
       const coll = db.collection(collName());
-      const rows = await coll.find({ discordUserId: { $in: accountIds }, ...EARNED_ROWS })
+      return await coll.find({ discordUserId: { $in: accountIds }, ...EARNED_ROWS })
         .sort({ claimedAt: -1 })
         .limit(safeLimit)
         .toArray();
-      return rows.map(withoutReviewRecord);
     } catch (e) {
       if (isMongoEnabled()) throw e;
       console.warn("[rewardHistory] mongo read failed, using file:", e?.message || e);
     }
   }
   return readFileDb()
-    .filter((r) => accountIds.includes(String(r.discordUserId)) && !isUnverifiedClaim(r))
+    .filter((r) => accountIds.includes(String(r.discordUserId)) && isEarned(r))
     .sort((a, b) => String(b.claimedAt).localeCompare(String(a.claimedAt)))
-    .slice(0, safeLimit)
-    .map(withoutReviewRecord);
-}
-
-// These rows reach the player's own pages; who decided and why does not.
-function withoutReviewRecord({ review, ...row }) {
-  return row;
+    .slice(0, safeLimit);
 }
 
 /**
@@ -214,7 +215,7 @@ export async function getRecentClaimStats(discordUserId, now = Date.now()) {
     }
   }
   const rows = readFileDb().filter(
-    (r) => accountIds.includes(String(r.discordUserId)) && String(r.claimedAt) >= dayAgo && !isUnverifiedClaim(r),
+    (r) => accountIds.includes(String(r.discordUserId)) && String(r.claimedAt) >= dayAgo && isEarned(r),
   );
   return tallyStats(rows, hourAgo);
 }
@@ -252,7 +253,7 @@ export async function getGuestReconciliationTotal(fromId, toId) {
 }
 
 export async function getRewardSummary(discordUserId) {
-  const [rows, guestRows] = await Promise.all([listRewardClaims(discordUserId, 1000), listGuestReviewRows(discordUserId)]);
+  const [rows, guestRows] = await Promise.all([listEarnedRows(discordUserId, 1000), listGuestReviewRows(discordUserId)]);
   const byGame = {};
   let total = 0;
   let paidPayout = 0;
@@ -269,7 +270,7 @@ export async function getRewardSummary(discordUserId) {
     if (row.paid === true) {
       paidPayout += Number(row.payout || 0);
       paidClaims += 1;
-    } else if (row.withheld === true) {
+    } else if (row.withheld === true || isUnverifiedClaim(row)) {
       withheldPayout += Number(row.payout || 0); // counted as won, but never shown as payable
     } else {
       pendingPayout += Number(row.payout || 0);
@@ -418,7 +419,7 @@ export async function listUnpaidClaims(limit = 5000) {
       // `withheld` rows are deliberately excluded alongside paid ones — see
       // markClaimsWithheld() for why a banned wallet's balance must stop
       // requeueing itself every night.
-      return await coll.find({ paid: { $ne: true }, withheld: { $ne: true }, ...EARNED_ROWS }).limit(safeLimit).toArray();
+      return await coll.find({ paid: { $ne: true }, withheld: { $ne: true }, ...PAYABLE_ROWS }).limit(safeLimit).toArray();
     } catch (e) {
       if (isMongoEnabled()) throw e;
       console.warn("[rewardHistory] mongo unpaid read failed, using file:", e?.message || e);
