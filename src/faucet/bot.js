@@ -1696,6 +1696,14 @@ client.on('messageCreate', async (message) => {
           : `❌ ${res.error}`);
         break;
       }
+      case 'guestbal': {
+        if (!canReviewPayouts(message)) { await message.reply(reviewerDeniedMessage()); break; }
+        const { runGuestReviewCommand } = await import('../mole/guestReviewCommand.js');
+        const answer = await runGuestReviewCommand(args, { by: message.author.id, prefix: PREFIX })
+          .catch((error) => { console.error('[guest-review] failed:', error?.message || error); return '❌ The review could not be completed. Look at the claim again before repeating it.'; });
+        await message.reply({ content: answer.slice(0, 1990), allowedMentions: { parse: [] } });
+        break;
+      }
       case 'quizapprove': {
         if (!canReviewPayouts(message)) {
           await message.reply(reviewerDeniedMessage());

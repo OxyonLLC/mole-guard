@@ -104,6 +104,7 @@ const PREFIX_GROUPS = [
       { primary: 'quizapprove', usage: 'quizapprove <id>', description: 'Approve a held quiz payout back into the settlement queue.', audience: 'admin' },
       { primary: 'quizwatch', usage: 'quizwatch [userId]', description: 'List everyone flagged on their first payout, or see the evidence for one.', audience: 'admin' },
       { primary: 'quizclear', usage: 'quizclear <userId> <note>', description: 'Clear a first-payout flag and release anything it is holding. A note is required.', audience: 'admin' },
+      { primary: 'guestbal', usage: 'guestbal [id] [release <amount> <evidence> | refuse <reason> | hold <note>]', description: 'Review guest balances only the browser knew about. They are never paid without a release.', audience: 'admin' },
       { primary: 'quizreject', usage: 'quizreject <id> <reason>', description: 'Reject a held quiz payout — a reason is required.', audience: 'admin' },
     ],
   },

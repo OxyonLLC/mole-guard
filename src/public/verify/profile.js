@@ -1205,6 +1205,13 @@ function applyProfilePayload(payload) {
   $("claimCount").textContent = fmt(games.summary?.totalClaims || 0);
   $("totalPayout").textContent = fmt(games.summary?.totalPayout || 0);
   if ($("pendingPayout")) $("pendingPayout").textContent = fmt(games.summary?.pendingPayout || 0);
+  const review = games.summary?.guestReview || {};
+  if ($("guestReviewNote")) {
+    $("guestReviewNote").textContent = Number(review.pendingPayout) > 0
+      ? `Your guest balance of ${fmt(review.pendingPayout)} WinLEW has been saved for review. It is not available for withdrawal until it can be verified.`
+      : Number(review.refusedPayout) > 0 ? `A guest balance of ${fmt(review.refusedPayout)} WinLEW could not be verified and was not added.` : "";
+    $("guestReviewNote").hidden = !$("guestReviewNote").textContent;
+  }
   if ($("paidPayout")) $("paidPayout").textContent = fmt(games.summary?.paidPayout || 0);
   $("quizLifetime").textContent = fmt(quiz.lifetimePoints || 0);
   $("quizCyclePoints").textContent = fmt(quiz.currentCycle?.points || 0);

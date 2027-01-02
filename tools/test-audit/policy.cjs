@@ -43,7 +43,7 @@ const stages = Object.freeze({
   GICE: Object.freeze(['test/ui/moleIceWinning.test.mjs']),
   GPAC: Object.freeze(['test/ui/pacMoleWinning.test.mjs']),
   GBLAST: Object.freeze(['test/ui/blasterWinning.test.mjs']),
-  J: Object.freeze(['test/ui/stagingAccountJourney.test.mjs']),
+  J: Object.freeze(['test/ui/stagingAccountJourney.test.mjs', 'test/ui/guestBalanceRecovery.test.mjs']),
   R: Object.freeze(['test/mole/runtimeAssembly.test.mjs']),
   // D deliberately has no manifest: the broader suite is not yet reviewed.
 });

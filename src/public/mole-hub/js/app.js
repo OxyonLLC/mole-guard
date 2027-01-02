@@ -616,7 +616,20 @@ function updateYourPlayFromProfile(data) {
   renderYourPlay();
 }
 
+/** Guest balances the server cannot verify are saved for review, never added to the
+ *  balance. Say so plainly, with the amount. */
+function renderGuestReviewNotice(pendingAmount, extra = '') {
+  const el = document.getElementById('guestReviewNotice');
+  if (!el) return;
+  const amount = Number(pendingAmount) || 0;
+  const text = [amount > 0 ? `Your guest balance of ${amount.toLocaleString('en-US')} WinLEW has been saved for review. It is not available for withdrawal until it can be verified.` : '', extra].filter(Boolean).join(' ');
+  el.textContent = text;
+  el.classList.toggle('hidden', !text);
+}
+let guestReviewExtra = '';
+
 function updateYourPlayFromHistory(data) {
+  renderGuestReviewNotice(data?.summary?.guestReview?.pendingPayout, guestReviewExtra);
   const history = Array.isArray(data?.history) ? data.history : null;
   if (!history) yourPlayState.history = 'unavailable';
   else {
@@ -698,6 +711,8 @@ async function refreshWalletVerification() {
 // so winnings are never lost just because they haven't verified yet.
 const HubGuestKey = 'winlew.hub.guest';
 const HubReconciledKey = 'winlew.hub.reconciled';
+const HubGuestPendingKey = 'winlew.hub.guest.pending';
+const GuestNotSavedText = 'We have no confirmation for your guest balance yet. It is kept in this browser and will be sent again the next time you open this page.';
 
 function initDiscordModeNotice() {
   const notice = document.getElementById('discordModeNotice');
@@ -844,8 +859,17 @@ async function reconcileClaimResult(optimisticPayout, claimPromise) {
   return result;
 }
 
-/** On connect: merge this browser's guest winnings into the Discord account and
- *  credit any pre-guest-id local total (capped, server-side). Runs once per guest. */
+/** A guest total that was sent to the server but not confirmed yet. `sameSession`
+ *  says whether it was first sent under this session. Kept from an earlier session,
+ *  it is sent as `heldTotal`, which only a server that reviews such claims reads. */
+function pendingGuest(guestId, auth) {
+  const pending = load(HubGuestPendingKey, null);
+  const total = pending && pending.guestId === guestId ? Math.max(0, Number(pending.total) || 0) : 0;
+  return { total, owner: pending?.owner, sameSession: total > 0 && pending.owner === walletOwner(auth) };
+}
+
+/** On connect: merge this browser's recorded guest winnings into the account. What
+ *  only the browser knows is saved for review by the server, not credited. */
 async function reconcileGuest() {
   const auth = getAuthContext();
   if (!auth.session) return;
@@ -853,23 +877,39 @@ async function reconcileGuest() {
   if (!guestId) return;
   const mirrorOwner = localStorage.getItem(WalletOwnerKey);
   // Retain unlabelled legacy guest migration, never a member-owned mirror.
-  const localTotal = !mirrorOwner || mirrorOwner === 'guest' ? loadWallet() : 0;
+  const guestTotal = !mirrorOwner || mirrorOwner === 'guest' ? loadWallet() : 0;
+  const pending = pendingGuest(guestId, auth);
+  const localTotal = Math.max(guestTotal, pending.sameSession ? pending.total : 0);
+  const heldTotal = pending.sameSession ? 0 : pending.total;
+  const unconfirmed = Math.max(localTotal, heldTotal) > 0;
   // Always ask the idempotent server reconciliation endpoint. The same durable
   // guest can earn again after a logout; a local "already merged" marker must
   // never strand those later events.
   try {
+    // The wallet sync that follows overwrites the displayed guest total, so keep
+    // it until the server confirms. A failed request can then be repeated.
+    if (localTotal > 0) save(HubGuestPendingKey, { guestId, owner: heldTotal ? pending.owner : walletOwner(auth), total: Math.max(localTotal, heldTotal) });
     const res = await hubApiFetch('/api/rewards/reconcile', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ session: auth.session, guestId, localTotal }),
+      body: JSON.stringify({ session: auth.session, guestId, localTotal, ...(heldTotal ? { heldTotal } : {}) }),
     });
     const data = await readHubApiJson(res, 'reconcile_failed');
-    if (res.ok && data && data.ok && isCurrentHubAuth(auth)) {
+    const confirmed = !!(res.ok && data && data.ok);
+    // Without `review` in the answer the server did not read a held total: keep it.
+    if (confirmed && (!heldTotal || data.review) && pendingGuest(guestId, auth).total <= Math.max(localTotal, heldTotal)) localStorage.removeItem(HubGuestPendingKey);
+    if (!isCurrentHubAuth(auth)) return;
+    guestReviewExtra = !unconfirmed ? '' : !confirmed ? GuestNotSavedText
+      : data.review?.status === 'other_account' ? 'The guest balance from this browser is already saved for review under another account.'
+      : Number(data.review?.notSaved) > 0 ? `Only one guest balance per account can be saved for review. ${Number(data.review.notSaved).toLocaleString('en-US')} WinLEW from this browser was not added.` : '';
+    if (!confirmed && unconfirmed) renderGuestReviewNotice(0, guestReviewExtra);
+    if (confirmed) {
       localStorage.setItem(HubReconciledKey, guestId);
       await syncServerWallet();
     }
   } catch (error) {
     console.warn('[reconcile] failed:', error);
+    if (unconfirmed && isCurrentHubAuth(auth)) renderGuestReviewNotice(0, guestReviewExtra = GuestNotSavedText);
   }
 }
 
