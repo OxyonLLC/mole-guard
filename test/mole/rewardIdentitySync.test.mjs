@@ -253,23 +253,15 @@ test("an interrupted guest reconcile can be safely retried without doubling or c
   // "Pass 1": moves real claims, then saves the one-time claim.
   const firstMove = await rewards.reassignClaims(guest, user);
   assert.equal(firstMove.moved, 1);
-  const firstCredit = await rewards.recordRewardClaim({
-    discordUserId: user, app: "mole", game: "migration",
-    roundKey: "migrate:legacy-local", roundLabel: "Local winnings migration",
-    baseReward: 5, multiplier: 1, payout: 5,
-  });
-  assert.equal(firstCredit.duplicate, undefined);
+  const firstCredit = await rewards.recordGuestReviewClaim({ discordUserId: user, guest: "interrupted-reconcile", amount: 5, gap: 5 });
+  assert.equal(firstCredit.created, true);
 
   // Simulated crash-and-retry of the whole reconcile call: the guest has
   // nothing left to move, and the claim must not be saved again.
   const secondMove = await rewards.reassignClaims(guest, user);
   assert.equal(secondMove.moved, 0);
-  const secondCredit = await rewards.recordRewardClaim({
-    discordUserId: user, app: "mole", game: "migration",
-    roundKey: "migrate:legacy-local", roundLabel: "Local winnings migration",
-    baseReward: 5, multiplier: 1, payout: 5,
-  });
-  assert.equal(secondCredit.duplicate, true, "the retried claim collapses to the existing row");
+  const secondCredit = await rewards.recordGuestReviewClaim({ discordUserId: user, guest: "interrupted-reconcile", amount: 5, gap: 5 });
+  assert.equal(secondCredit.created, false, "the retried claim collapses to the existing row");
 
   assert.equal((await rewards.getRewardSummary(user)).totalPayout, 20, "20 recorded; the 5 only the browser knew are not credited");
   assert.equal((await rewards.listGuestReviewRows(user)).length, 1);
