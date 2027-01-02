@@ -34,7 +34,7 @@ if (process.env.RUN_MONGO_INTEGRATION_TESTS !== "1") {
     child.on("message", onMessage); child.on("exit", onExit);
   });
   const send = (child, call, args, more = {}) => { const answer = next(child); child.send({ call, args, ...more }); return answer; };
-  const together = async (jobs) => { const at = Date.now() + 15; return (await Promise.all(jobs.map(([call, ...args], i) => send(workers[i], call, args, { at })))).map((m) => m.result); };
+  const together = async (jobs, gap = 0) => { const at = Date.now() + 15; return (await Promise.all(jobs.map(([call, ...args], i) => send(workers[i], call, args, { at: at + i * gap })))).map((m) => m.result); };
   let n = 0;
   const person = () => String(910000000000000000n + BigInt(++n));
   const submit = (discordUserId, guest, amount = 75) => ["recordGuestReviewClaim", { discordUserId, guest, amount, gap: amount, meta: { localTotal: amount, guestServerTotal: 0 } }];
@@ -97,14 +97,14 @@ if (process.env.RUN_MONGO_INTEGRATION_TESTS !== "1") {
     assert.ok(completed > 0);
   });
 
-  test("two accounts, one guest, released from two processes at once, 40 rounds: never both", async () => {
+  test("two accounts, one guest, released from two processes 0 to 9 ms apart, 60 rounds: never both", async () => {
     const outcomes = {};
-    for (let i = 0; i < 40; i += 1) {
-      const { a, b, ids } = await twins(), results = await together(ids.map((id) => decide(id, "release", 75)));
+    for (let i = 0; i < 60; i += 1) {
+      const { a, b, ids } = await twins(), results = await together(ids.map((id) => decide(id, "release", 75)), i % 10);
       const released = results.filter((r) => r.ok).length; outcomes[released] = (outcomes[released] || 0) + 1;
       assert.ok(released <= 1); assert.equal(await payable(a, b), released * 75);
     }
-    console.error("[real-mongo] releases per round:", JSON.stringify(outcomes));
+    console.error("[real-mongo] releases per round:", JSON.stringify(outcomes)); assert.ok(outcomes[1] > 0, "some rounds must complete");
   });
 
   test("the same race in its two worst orders, forced", async () => {

@@ -158,6 +158,7 @@ jobs:
     # and cut-off writes can be produced on purpose.
     name: Real MongoDB (driver ${{ matrix.driver }})
     runs-on: ubuntu-latest
+    timeout-minutes: 8
     strategy:
       fail-fast: false
       matrix:
@@ -182,7 +183,8 @@ jobs:
         env:
           RUN_MONGO_INTEGRATION_TESTS: '1'
           MONGO_URI: mongodb://127.0.0.1:27017/?replicaSet=rs0
-        run: node --test --test-concurrency=1 --test-reporter=spec test/mole/rewardHistoryMongoIntegration.test.mjs test/mole/guestBalanceReview.test.mjs test/mole/guestBalanceRealMongo.test.mjs test/faucet/guestReviewBot.test.mjs
+        # force-exit: the quiz module keeps its own connection open.
+        run: node --test --test-force-exit --test-concurrency=1 --test-reporter=spec test/mole/rewardHistoryMongoIntegration.test.mjs test/mole/guestBalanceReview.test.mjs test/mole/guestBalanceRealMongo.test.mjs test/faucet/guestReviewBot.test.mjs
 
   audit:
     name: Dependency audit
