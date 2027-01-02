@@ -698,6 +698,7 @@ async function refreshWalletVerification() {
 // so winnings are never lost just because they haven't verified yet.
 const HubGuestKey = 'winlew.hub.guest';
 const HubReconciledKey = 'winlew.hub.reconciled';
+const HubGuestPendingKey = 'winlew.hub.guest.pending';
 
 function initDiscordModeNotice() {
   const notice = document.getElementById('discordModeNotice');
@@ -844,6 +845,15 @@ async function reconcileClaimResult(optimisticPayout, claimPromise) {
   return result;
 }
 
+/** A guest total that was sent to the server but not confirmed yet. Only the same
+ *  guest under the same session gets it back: if the answer was lost after the
+ *  server had credited it, another account must not be credited a second time. */
+function pendingGuestTotal(guestId, auth) {
+  const pending = load(HubGuestPendingKey, null);
+  if (!pending || pending.guestId !== guestId || pending.owner !== walletOwner(auth)) return 0;
+  return Math.max(0, Number(pending.total) || 0);
+}
+
 /** On connect: merge this browser's guest winnings into the Discord account and
  *  credit any pre-guest-id local total (capped, server-side). Runs once per guest. */
 async function reconcileGuest() {
@@ -853,17 +863,22 @@ async function reconcileGuest() {
   if (!guestId) return;
   const mirrorOwner = localStorage.getItem(WalletOwnerKey);
   // Retain unlabelled legacy guest migration, never a member-owned mirror.
-  const localTotal = !mirrorOwner || mirrorOwner === 'guest' ? loadWallet() : 0;
+  const guestTotal = !mirrorOwner || mirrorOwner === 'guest' ? loadWallet() : 0;
+  const localTotal = Math.max(guestTotal, pendingGuestTotal(guestId, auth));
   // Always ask the idempotent server reconciliation endpoint. The same durable
   // guest can earn again after a logout; a local "already merged" marker must
   // never strand those later events.
   try {
+    // The wallet sync that follows overwrites the displayed guest total, so keep
+    // it until the server confirms. A failed request can then be repeated.
+    if (localTotal > 0) save(HubGuestPendingKey, { guestId, owner: walletOwner(auth), total: localTotal });
     const res = await hubApiFetch('/api/rewards/reconcile', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ session: auth.session, guestId, localTotal }),
     });
     const data = await readHubApiJson(res, 'reconcile_failed');
+    if (res.ok && data && data.ok && pendingGuestTotal(guestId, auth)) localStorage.removeItem(HubGuestPendingKey);
     if (res.ok && data && data.ok && isCurrentHubAuth(auth)) {
       localStorage.setItem(HubReconciledKey, guestId);
       await syncServerWallet();
