@@ -1,3 +1,5 @@
+import { format } from "node:util";
+
 /**
  * Keeps credentials out of the request log.
  *
@@ -120,4 +122,91 @@ export function redactUrl(rawUrl) {
 export function installMorganRedaction(morgan) {
   morgan.token("url", (req) => redactUrl(req.originalUrl || req.url || ""));
   return morgan;
+}
+
+/**
+ * Everything below keeps provider credentials out of a SERVICE's own output.
+ *
+ * Added 2027-01-01: the game payout worker printed its full RPC address, key
+ * included, at every start. Fixing that one line is not enough, because an error
+ * can carry the same address ("Failed to parse URL from https://…").
+ */
+
+/** Host of an endpoint, for diagnostics. Never the path, query or user info. */
+export function describeEndpoint(value) {
+  if (!value) return "(default)";
+  try {
+    return new URL(String(value)).host || "(set, unparseable)";
+  } catch {
+    return "(set, unparseable)";
+  }
+}
+
+const SECRET_NAME = /(TOKEN|SECRET|PASSWORD|PRIVATE_KEY|API_?KEY|BEARER)$/i;
+// Only these addresses carry a key in their PATH. Elsewhere a long path part is
+// usually a public address or transaction, which a log must keep.
+const KEYED_PATH_NAME = /(RPC|WEBHOOK|WSS?_URL|ENDPOINT)/i;
+
+function decoded(value) {
+  try { return decodeURIComponent(value); } catch { return value; }
+}
+
+/** Credential values configured in `env`, longest first. */
+function configuredSecrets(env) {
+  const found = new Set();
+  const add = (value, min) => {
+    for (const v of [value, decoded(value || "")]) if (v && v.length >= min) found.add(v);
+  };
+  for (const [name, raw] of Object.entries(env)) {
+    const value = String(raw || "").trim();
+    if (!value) continue;
+    if (SECRET_NAME.test(name)) add(value, 8);
+    for (const part of value.includes("://") ? value.split(/[\s,]+/) : []) {
+      const user = /^[a-z][a-z0-9+.-]*:\/\/([^/?#]*)@/i.exec(part);
+      if (user) { add(user[1], 4); add(user[1].slice(user[1].indexOf(":") + 1), 8); }
+      let url;
+      try { url = new URL(part); } catch { continue; }
+      for (const [key, v] of url.searchParams) if (isSensitive(key) || KEYED_PATH_NAME.test(name)) add(v, 8);
+      if (KEYED_PATH_NAME.test(name)) for (const segment of url.pathname.split("/")) add(segment, 16);
+    }
+  }
+  return [...found].sort((a, b) => b.length - a.length);
+}
+
+// Shapes that are credentials no matter where the value came from.
+const CREDENTIAL_SHAPES = [
+  [/(\b[a-z][a-z0-9+.-]*:\/\/)[^\s/@"'<>]+@/gi, `$1${REDACTED}@`],
+  [/((?:alchemy\.com|alchemyapi\.io|infura\.io)\/(?:ws\/)?v\d\/)[A-Za-z0-9_-]+/gi, `$1${REDACTED}`],
+  [/(quiknode\.pro\/)[A-Za-z0-9_-]+/gi, `$1${REDACTED}`],
+  [/(\/api\/webhooks\/\d+\/)[A-Za-z0-9_-]+/gi, `$1${REDACTED}`],
+  [/([?&](?:api[-_]?key|access[-_]?token|token|secret|password|session)=)[^\s&#"'<>]+/gi, `$1${REDACTED}`],
+  [/(\bBearer\s+)[A-Za-z0-9._~+/=-]{8,}/gi, `$1${REDACTED}`],
+];
+
+/** `text` without configured credentials or anything shaped like one. */
+export function redactSecrets(text, env = process.env) {
+  let out = String(text == null ? "" : text);
+  for (const secret of configuredSecrets(env)) out = out.split(secret).join(REDACTED);
+  for (const [shape, replacement] of CREDENTIAL_SHAPES) out = out.replace(shape, replacement);
+  return out;
+}
+
+/**
+ * Passes every console line of this process through redactSecrets(), including
+ * errors printed as objects with their stack and cause.
+ *
+ * `exitOnUncaught` is for services without their own handler: Node prints an
+ * uncaught error itself, past the console. The outcome stays the same, exit 1.
+ */
+export function installConsoleRedaction({ target = console, exitOnUncaught = false } = {}) {
+  for (const method of ["log", "info", "warn", "error", "debug"]) {
+    const write = target[method].bind(target);
+    target[method] = (...args) => write("%s", redactSecrets(format(...args)));
+  }
+  if (exitOnUncaught) {
+    process.on("uncaughtException", (error) => {
+      target.error("Uncaught exception:", error);
+      process.exit(1);
+    });
+  }
 }

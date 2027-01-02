@@ -29,6 +29,7 @@ import {
   releaseReservationAdministratively,
 } from './claimStore.js';
 import { getMintDecimals } from './mintInfo.js';
+import { redactSecrets } from '../mole/logRedaction.js';
 import { parseDecimalAmountToBaseUnits } from './amount.js';
 
 let cachedReadConnection = null;
@@ -186,11 +187,11 @@ export async function claimFaucet({ discordUserId, source, requestId = null, req
         const signature = signatureFromTransferError(err);
         if (signature) await markSubmitted(claim.id, signature);
         const reconciling = await markReconciling(claim.id, signature);
-        return { ok: false, reason: 'reconciling', claim: reconciling, signature, error: err?.message };
+        return { ok: false, reason: 'reconciling', claim: reconciling, signature, error: err?.message && redactSecrets(err.message) };
       }
       await markFailed(claim.id, category);
       await releaseReservationAdministratively(claim.id, 'payout_failed_pre_submission');
-      return { ok: false, reason: 'payout_failed', error: err?.message };
+      return { ok: false, reason: 'payout_failed', error: err?.message && redactSecrets(err.message) };
     }
   }
 

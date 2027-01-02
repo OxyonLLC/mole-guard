@@ -31,6 +31,7 @@ import {
   createTransferInstruction,
 } from "@solana/spl-token";
 
+import { describeEndpoint, installConsoleRedaction } from "../mole/logRedaction.js";
 import { listUnpaidClaims, markClaimsPaid, markClaimsWithheld } from "../mole/rewardHistory.js";
 import { getLinkedWalletRecord } from "../mole/walletLink.js";
 import { refreshManagedFile } from "../mole/storage.js";
@@ -411,7 +412,7 @@ async function start() {
   });
   console.log(
     `[game-payout] scheduled '${config.cronExpr}' ${config.timezone} | mode=${config.dryRun ? "DRY RUN" : "LIVE"} ` +
-    `min=${config.minPayout} bundle=${config.bundleSize} rpc=${config.rpcUrl}`,
+    `min=${config.minPayout} bundle=${config.bundleSize} rpc=${describeEndpoint(config.rpcUrl)}`,
   );
   cron.schedule(config.cronExpr, () => {
     runPayoutBatch().catch((e) => console.error("[game-payout] batch error:", e?.message || e));
@@ -425,5 +426,6 @@ async function start() {
 
 // Only auto-start when run as a service entry (not when imported by tests).
 if (process.argv[1] && path.resolve(process.argv[1]) === __filename) {
+  installConsoleRedaction({ exitOnUncaught: true });
   start();
 }

@@ -6,6 +6,9 @@
 import 'dotenv/config';
 import { start } from './payout-worker.js';
 import { assertSingleInstance } from '../shared/singleInstance.js';
+import { installConsoleRedaction } from '../mole/logRedaction.js';
+
+installConsoleRedaction({ exitOnUncaught: true });
 
 async function main() {
   await assertSingleInstance({
