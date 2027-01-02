@@ -91,8 +91,12 @@ test('real mobile staging account/reward journeys remain isolated and repeatable
     evidence.journeys.push('member reload remains idempotent');
   });
   await t.test('unlabelled legacy guest cache still reconciles once',async()=>{
+    // Leave the hub first. Its last wallet sync can still be running here; if it finished
+    // after this seeding it relabelled the balance as the member's, the page sent
+    // localTotal 0 and the total stayed 15 instead of 25 (CI, 2026-12-18 to 2027-01-02).
+    await page.goto(gateway.base+'/__staging/');
     await page.evaluate(()=>{localStorage.setItem('winlew.hub.guest','staging-legacy-only');localStorage.setItem('winlew.wallet','10');localStorage.removeItem('winlew.wallet.owner');});
-    const done=page.waitForResponse(r=>r.url()===gateway.base+'/api/rewards/reconcile');await page.reload();await done;
+    const done=page.waitForResponse(r=>r.url()===gateway.base+'/api/rewards/reconcile');await page.goto(gateway.base+'/mole-hub/');await done;
     try{await page.waitForFunction(amount=>Number(localStorage.getItem('winlew.wallet'))===amount,banked+10,{timeout:30000});}
     catch(e){const d=await diagnostics('legacy wallet wait');console.error('[stage-j-diagnostics] '+JSON.stringify(d));throw e;}
     await expectTotalA(banked+10,'after legacy reconcile (before second reload)');
