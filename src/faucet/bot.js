@@ -37,9 +37,12 @@ import { banUser, unbanUser, listUserBans, getUserBan, normalizeUserId } from '.
 import { findCoTimingPairs, formatGap } from './coTiming.js';
 import { assertSingleInstance } from '../shared/singleInstance.js';
 import { getFaucetConfig } from './config.js';
+import { describeEndpoint, installConsoleRedaction } from '../mole/logRedaction.js';
 import solanaConfirmPkg from '../shared/solanaConfirm.cjs';
 
 const { confirmSignatureByPolling } = solanaConfirmPkg;
+
+installConsoleRedaction();
 
 process.on('unhandledRejection', (err) => {
   console.error('Unhandled promise rejection:', err);
@@ -147,7 +150,7 @@ if (missing.length) throw new Error(`Missing required env vars: ${missing.join('
 const connection = new Connection(RPC_URL || 'https://solana-rpc.publicnode.com');
 // Log only the RPC host: provider URLs carry the API key in the path or query (e.g. Alchemy's /v2/<key>),
 // and pm2 keeps these logs on disk indefinitely.
-console.log('RPC_URL loaded:', (() => { try { return new URL(RPC_URL).host; } catch { return RPC_URL ? '(set, unparseable)' : '(default)'; } })());
+console.log('RPC_URL loaded:', describeEndpoint(RPC_URL));
 
 if (!WINLEW_MINT || WINLEW_MINT.length < 32) {
   throw new Error('WINLEW_MINT is not set or is invalid in your .env file!');
@@ -760,7 +763,7 @@ function redactRpcUrl(value) {
     const path = parsed.pathname && parsed.pathname !== '/' ? '/…' : '';
     return `${parsed.origin}${path}`;
   } catch {
-    return raw;
+    return '(set, unparseable)';
   }
 }
 

@@ -12,7 +12,10 @@
 // it records and gets copied around.
 import test, { describe } from "node:test";
 import assert from "node:assert/strict";
-import { redactUrl, installMorganRedaction, REDACTED, SENSITIVE_QUERY_KEYS } from "../../src/mole/logRedaction.js";
+import { readFileSync } from "node:fs";
+import { randomBytes } from "node:crypto";
+import { spawnSync } from "node:child_process";
+import { redactUrl, installMorganRedaction, REDACTED, describeEndpoint, redactSecrets, SENSITIVE_QUERY_KEYS } from "../../src/mole/logRedaction.js";
 
 const TOKEN = "V1StGXR8Z5jdHi6BmyT_live_session_do_not_log";
 
@@ -135,5 +138,77 @@ describe("installMorganRedaction", () => {
     const logged = registered.url({ url: `/x?session=${TOKEN}` });
     assert.ok(!logged.includes(TOKEN), logged);
     assert.equal(registered.url({}), "");
+  });
+});
+
+// ── A service's own output (2027-01-01: the payout worker printed its RPC key) ──
+// Every credential here is made up at run time; nothing real or secret-shaped is stored.
+const made = (prefix = "") => prefix + randomBytes(18).toString("hex");
+
+describe("provider credentials stay out of a service's own output", () => {
+  const key = made(), webhook = made(), password = made(), botToken = made("bot");
+  const env = {
+    SOLANA_RPC: `https://solana-mainnet.g.alchemy.com/v2/${key}`,
+    BACKUP_RPC_URL: `https://rpc.example/path/${made()}?api-key=${made()}`,
+    GENERAL_WEBHOOK_URL: `https://discord.com/api/webhooks/123456789012345678/${webhook}`,
+    MONGO_URI: `mongodb+srv://winlew:${password}@cluster.example/db`,
+    DISCORD_BOT_TOKEN: botToken,
+    WINLEW_MINT: "So11111111111111111111111111111111111111112",
+  };
+  const secrets = [key, webhook, password, botToken, env.BACKUP_RPC_URL.split("/").pop().split("?")[0], env.BACKUP_RPC_URL.split("=").pop()];
+  const clean = text => { for (const s of secrets) assert.ok(!text.includes(s), "a credential survived"); };
+
+  test("the endpoint is described by its host only", () => {
+    assert.equal(describeEndpoint(env.SOLANA_RPC), "solana-mainnet.g.alchemy.com");
+    assert.equal(describeEndpoint(`https://user:${password}@rpc.example/${key}`), "rpc.example");
+    assert.equal(describeEndpoint(key), "(set, unparseable)");
+    assert.equal(describeEndpoint(""), "(default)");
+  });
+
+  test("configured values are removed wherever they appear", () => {
+    for (const value of Object.values(env)) clean(redactSecrets(`before ${value} after`, env));
+    clean(redactSecrets(`only the key ${key}, only the password ${password}`, env));
+  });
+
+  test("credential shapes are removed even when they are not configured", () => {
+    const other = made();
+    for (const text of [`https://eth.g.alchemy.com/v2/${other}`, `https://mainnet.infura.io/v3/${other}`, `https://x.quiknode.pro/${other}/`,
+      `https://rpc.example/?api-key=${other}`, `mongodb://u:${other}@host/db`, `https://discord.com/api/webhooks/1/${other}`, `Authorization: Bearer ${other}`])
+      assert.ok(!redactSecrets(text, {}).includes(other), "a credential shape survived");
+  });
+
+  test("diagnostics stay readable", () => {
+    const line = "[faucet-payouts] claim 42 failed pre-submission: 429 Too Many Requests https://solscan.io/tx/5VERYpublicSignature1111111111111111111111111111";
+    assert.equal(redactSecrets(line, env), line);
+    assert.equal(redactSecrets(`mint ${env.WINLEW_MINT}`, env), `mint ${env.WINLEW_MINT}`);
+    assert.match(redactSecrets(`failed on ${env.SOLANA_RPC}`, env), /failed on https:\/\/solana-mainnet\.g\.alchemy\.com\/v2\/\[redacted\]/);
+  });
+
+  const child = (code) => spawnSync(process.execPath, ["--input-type=module", "-e",
+    `import { installConsoleRedaction } from ${JSON.stringify(new URL("../../src/mole/logRedaction.js", import.meta.url).href)};\n${code}`],
+    { env: { ...process.env, ...env, NODE_OPTIONS: "" }, encoding: "utf8", timeout: 20000 });
+
+  test("normal lines, error objects, causes and extra fields are clean in a real process", () => {
+    const r = child(`installConsoleRedaction();
+      const url = process.env.SOLANA_RPC;
+      const error = Object.assign(new TypeError("Failed to parse URL from " + url, { cause: new Error("connect " + url) }), { input: url, config: { headers: { authorization: "Bearer " + process.env.DISCORD_BOT_TOKEN } } });
+      console.log("start %s", url); console.warn("warn", error.message); console.error("object:", error); console.info({ url }); console.debug([process.env.MONGO_URI]);
+      Promise.reject(error).catch(e => console.error(e));`);
+    assert.equal(r.status, 0, "child failed"); clean(r.stdout + r.stderr);
+    assert.match(r.stderr, /TypeError: Failed to parse URL/); assert.match(r.stderr, /\[cause\]/); assert.match(r.stdout, /start https:\/\/solana-mainnet/);
+  });
+
+  for (const [name, code] of [["exception", "throw new Error('boom ' + process.env.SOLANA_RPC)"], ["rejection", "Promise.reject(new Error('boom ' + process.env.SOLANA_RPC))"]]) {
+    test(`an uncaught ${name} is clean and still ends the process with code 1`, () => {
+      const r = child(`installConsoleRedaction({ exitOnUncaught: true }); setTimeout(() => { ${code}; }, 1); setInterval(() => {}, 1000);`);
+      assert.equal(r.status, 1); assert.match(r.stderr, /Uncaught exception: Error: boom/); clean(r.stdout + r.stderr);
+    });
+  }
+
+  test("the services install it", () => {
+    for (const file of ["games/payout-worker.js", "faucet/bot.js", "faucet/payout-worker-main.js"]) {
+      const source = readFileSync(new URL(`../../src/${file}`, import.meta.url), "utf8");
+      assert.match(source, /^\s*installConsoleRedaction\(/m, file); assert.doesNotMatch(source, /rpc=\$\{config\.rpcUrl\}/, file);
+    }
   });
 });
