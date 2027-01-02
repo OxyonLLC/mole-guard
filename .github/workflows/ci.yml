@@ -11,7 +11,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        order: [old, new]
+        order: [old]
         n: [1, 2, 3, 4]
     steps:
       - uses: actions/checkout@v4
@@ -25,6 +25,7 @@ jobs:
         run: |
           if [ "${{ matrix.order }}" = old ]; then mv test/ui/old-order.txt test/ui/stagingAccountJourney.test.mjs; else rm test/ui/old-order.txt; fi
           git -c user.name=ci -c user.email=ci@localhost commit -qam evidence
+          set +e
           for i in 1 2 3 4 5; do
             rm -rf .test-tmp; node tools/test-audit/run.cjs J > out.txt 2>&1; code=$?
             echo "EVIDENCE order=${{ matrix.order }} run=$i exit=$code"
