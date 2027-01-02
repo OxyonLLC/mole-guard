@@ -47,7 +47,7 @@ test('completion security: profile writes, concurrency and public files', async 
   const { issueChallenge, completeLink } = await import('../../src/mole/walletLink.js');
   const { createSession } = await import('../../src/mole/sessions.js');
   const { saveProfilePrefs, getProfilePrefsByUser } = await import('../../src/mole/profilePrefs.js');
-  const { recordRewardClaim, listRewardClaims, getRewardSummary } = await import('../../src/mole/rewardHistory.js');
+  const { recordRewardClaim, listRewardClaims, listGuestReviewRows, getRewardSummary } = await import('../../src/mole/rewardHistory.js');
   for (const account of [A, B]) {
     const challenge = issueChallenge(account.id);
     completeLink({ discordUserId: account.id, wallet: account.wallet, message: challenge.message, signature: sign(challenge.message, account.key) });
@@ -111,17 +111,19 @@ test('completion security: profile writes, concurrency and public files', async 
     assert.equal((await request('/api/profile/update-authorized', { wallet: A.wallet, editToken: grant.token, displayName: 'Synthetic granted update' })).status, 200);
     assert.equal(getProfilePrefsByUser(A.id).displayName, 'Synthetic granted update');
   });
-  await t.test('four concurrent reconciliation requests move one row and credit one exact gap', async () => {
+  await t.test('four concurrent reconciliation requests move one row and save one exact gap for review', async () => {
     const owner = 'completion-concurrency'; const guest = 'completion-concurrent-guest';
     const session = createSession(owner, 3600);
     assert.equal((await recordRewardClaim({ discordUserId: `guest:${guest}`, game: 'concurrent-fixture', roundKey: 'completion:once', payout: 9, baseReward: 9 })).ok, true);
     const results = await Promise.all(Array.from({ length: 4 }, () => request('/api/rewards/reconcile', { guestId: guest, localTotal: 20 }, session)));
     for (const result of results) assert.equal(result.status, 200);
     assert.equal(results.reduce((sum, result) => sum + result.data.movedRows, 0), 1);
-    assert.equal(results.reduce((sum, result) => sum + result.data.migrationCredit, 0), 11);
+    assert.equal(results.reduce((sum, result) => sum + result.data.migrationCredit, 0), 0);
+    for (const result of results) assert.deepEqual(result.data.review, { status: 'pending', amount: 11, notSaved: 0 });
     const rows = await listRewardClaims(owner, 100);
-    assert.equal(rows.length, 2); assert.equal(rows.filter(row => row.game === 'migration').length, 1);
-    assert.equal(Number((await getRewardSummary(owner)).totalPayout), 20);
+    assert.equal(rows.length, 1); assert.equal(rows.filter(row => row.game === 'migration').length, 0);
+    assert.equal((await listGuestReviewRows(owner)).length, 1);
+    assert.equal(Number((await getRewardSummary(owner)).totalPayout), 9);
     assert.equal(Number((await getRewardSummary(`guest:${guest}`)).totalPayout), 0);
     assert.equal((await request('/api/rewards/reconcile', { guestId: guest, localTotal: 20 }, session)).data.migrationCredit, 0);
   });

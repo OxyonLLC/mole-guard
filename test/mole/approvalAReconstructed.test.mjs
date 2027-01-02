@@ -88,7 +88,7 @@ test('Approval A reconstructed HTTP behaviors (synthetic, isolated)', async t =>
   const { issueChallenge, completeLink } = await import('../../src/mole/walletLink.js');
   const { createSession, getSession } = await import('../../src/mole/sessions.js');
   const { saveProfilePrefs } = await import('../../src/mole/profilePrefs.js');
-  const { recordRewardClaim, getRewardSummary, listRewardClaims } = await import('../../src/mole/rewardHistory.js');
+  const { recordRewardClaim, getRewardSummary, listRewardClaims, listGuestReviewRows } = await import('../../src/mole/rewardHistory.js');
   const { startWeb } = await import('../../src/mole/web.js');
   for (const account of [A, B]) {
     const challenge = issueChallenge(account.id);
@@ -264,41 +264,44 @@ test('Approval A reconstructed HTTP behaviors (synthetic, isolated)', async t =>
     assert.equal((await reconcile('invalid:guest', 10000, A.session)).status, 400);
     assert.deepEqual(await Promise.all(owners.map(total)), before);
   });
-  await check('reconcile: authoritative session, capped credit and repeat POST preserve exact totals', async () => {
+  await check('reconcile: authoritative session, capped claim saved for review and repeat POST preserve exact totals', async () => {
     const first = await reconcile(guestA, 10000, A.session, { accountId: B.id, discordUserId: B.id });
     assert.equal(first.status, 200);
-    assert.deepEqual(first.data, { ok: true, movedRows: 1, migrationCredit: 4500, total: 4518 });
+    assert.deepEqual(first.data, { ok: true, movedRows: 1, migrationCredit: 0, total: 18, review: { status: 'pending', amount: 4500, notSaved: 0 } });
     const second = await reconcile(guestA, 10000, A.session);
     assert.equal(second.status, 200);
-    assert.deepEqual(second.data, { ok: true, movedRows: 0, migrationCredit: 0, total: 4518 });
+    assert.deepEqual(second.data, { ok: true, movedRows: 0, migrationCredit: 0, total: 18, review: { status: 'pending', amount: 4500, notSaved: 0 } });
     assert.equal(await total(`guest:${guestA}`), 0);
     assert.equal(await total(B.id), 22);
     assert.equal(await total(`guest:${guestB}`), 13);
     const rows = await listRewardClaims(A.id, 100);
-    assert.equal(rows.length, 3);
-    assert.equal(rows.reduce((sum, row) => sum + row.payout, 0), 4518);
-    assert.equal(rows.filter(row => row.game === 'migration').length, 1);
-    assert.equal(rows.find(row => row.game === 'migration').roundKey, 'migrate:legacy-local');
+    assert.equal(rows.length, 2);
+    assert.equal(rows.reduce((sum, row) => sum + row.payout, 0), 18);
+    const claims = await listGuestReviewRows(A.id);
+    assert.equal(claims.length, 1); assert.equal(claims[0].withheld, true);
+    assert.equal(claims[0].roundKey, 'migrate:legacy-local');
   });
-  await check('reconcile: another guest moves real fixture rows but cannot mint a second credit', async () => {
+  await check('reconcile: another guest moves real fixture rows but cannot mint a second claim', async () => {
     const response = await reconcile(guestC, 10000, A.session);
     assert.equal(response.status, 200);
-    assert.deepEqual(response.data, { ok: true, movedRows: 1, migrationCredit: 0, total: 4523 });
+    const { review, ...rest } = response.data;
+    assert.deepEqual(rest, { ok: true, movedRows: 1, migrationCredit: 0, total: 23 });
+    assert.equal(review.status, 'pending'); assert.equal(review.amount, 4500); assert.ok(review.notSaved > 0);
     assert.equal(await total(`guest:${guestC}`), 0);
-    assert.equal((await listRewardClaims(A.id, 100)).filter(row => row.game === 'migration').length, 1);
+    assert.equal((await listGuestReviewRows(A.id)).length, 1);
   });
-  await check('reconcile: below-cap gap is exact and independently deduplicated for B', async () => {
+  await check('reconcile: below-cap gap is exact and independently saved for B', async () => {
     const first = await reconcile(guestB, 20, B.session);
     assert.equal(first.status, 200);
-    assert.deepEqual(first.data, { ok: true, movedRows: 1, migrationCredit: 7, total: 42 });
+    assert.deepEqual(first.data, { ok: true, movedRows: 1, migrationCredit: 0, total: 35, review: { status: 'pending', amount: 7, notSaved: 0 } });
     const second = await reconcile(guestB, 20, B.session);
     assert.equal(second.status, 200);
-    assert.deepEqual(second.data, { ok: true, movedRows: 0, migrationCredit: 0, total: 42 });
-    assert.equal(await total(A.id), 4523);
+    assert.deepEqual(second.data, { ok: true, movedRows: 0, migrationCredit: 0, total: 35, review: { status: 'pending', amount: 7, notSaved: 0 } });
+    assert.equal(await total(A.id), 23);
     assert.equal(await total(`guest:${guestB}`), 0);
     const history = await request('/api/rewards/history', { session: B.session });
     assert.equal(history.status, 200);
-    assert.equal(history.data.history.reduce((sum, row) => sum + row.payout, 0), 42);
+    assert.equal(history.data.history.reduce((sum, row) => sum + row.payout, 0), 35);
   });
   await check('fixtures: profiles used reviewed localhost read-only RPC and Mongo stayed disabled', async () => {
     assert.deepEqual(evidence.unexpectedRpc, []);

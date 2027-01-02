@@ -56,6 +56,21 @@ async function authoritativeDb() {
   }
 }
 
+// ── Guest balances only the browser knows ───────────────────────────────────
+// Recorded rounds are evidence; a number sent by a page is not. Such a claim is
+// one row here (game "migration"), and until a reviewer releases it no reader
+// of this file treats it as earned: not payouts, totals, limits, activity or
+// score. This state is separate from `withheld`, so lifting a ban cannot
+// release a claim and releasing a claim cannot lift a ban.
+export const GUEST_REVIEW_GAME = "migration";
+export const GUEST_REVIEW_REASON = "guest_balance_review";
+const RELEASE_TAKEOVER_MS = 5 * 60 * 1000;
+const EARNED_ROWS = { $nor: [{ game: GUEST_REVIEW_GAME, paid: { $ne: true }, "review.status": { $ne: "released" } }] };
+
+export function isUnverifiedClaim(row) {
+  return row?.game === GUEST_REVIEW_GAME && row.paid !== true && row.review?.status !== "released";
+}
+
 function normalize(input = {}) {
   const sourceIdentity = String(input.sourceIdentity || input.discordUserId || "");
   const canonicalAccountId = resolveAccountId(sourceIdentity);
@@ -83,6 +98,7 @@ function normalize(input = {}) {
     wallet: input.wallet ? String(input.wallet) : null,
     meta: input.meta && typeof input.meta === "object" ? input.meta : {},
     claimedAt: input.claimedAt || new Date().toISOString(),
+    ...(input.review ? { review: input.review, withheld: true, withheldAt: input.review.at, withheldReason: GUEST_REVIEW_REASON } : {}),
   };
 }
 
@@ -149,19 +165,26 @@ export async function listRewardClaims(discordUserId, limit = 25) {
   if (db) {
     try {
       const coll = db.collection(collName());
-      return await coll.find({ discordUserId: { $in: accountIds } })
+      const rows = await coll.find({ discordUserId: { $in: accountIds }, ...EARNED_ROWS })
         .sort({ claimedAt: -1 })
         .limit(safeLimit)
         .toArray();
+      return rows.map(withoutReviewRecord);
     } catch (e) {
       if (isMongoEnabled()) throw e;
       console.warn("[rewardHistory] mongo read failed, using file:", e?.message || e);
     }
   }
   return readFileDb()
-    .filter((r) => accountIds.includes(String(r.discordUserId)))
+    .filter((r) => accountIds.includes(String(r.discordUserId)) && !isUnverifiedClaim(r))
     .sort((a, b) => String(b.claimedAt).localeCompare(String(a.claimedAt)))
-    .slice(0, safeLimit);
+    .slice(0, safeLimit)
+    .map(withoutReviewRecord);
+}
+
+// These rows reach the player's own pages; who decided and why does not.
+function withoutReviewRecord({ review, ...row }) {
+  return row;
 }
 
 /**
@@ -181,7 +204,7 @@ export async function getRecentClaimStats(discordUserId, now = Date.now()) {
     try {
       const coll = db.collection(collName());
       const rows = await coll
-        .find({ discordUserId: { $in: accountIds }, claimedAt: { $gte: dayAgo } })
+        .find({ discordUserId: { $in: accountIds }, claimedAt: { $gte: dayAgo }, ...EARNED_ROWS })
         .project({ payout: 1, claimedAt: 1 })
         .toArray();
       return tallyStats(rows, hourAgo);
@@ -191,7 +214,7 @@ export async function getRecentClaimStats(discordUserId, now = Date.now()) {
     }
   }
   const rows = readFileDb().filter(
-    (r) => accountIds.includes(String(r.discordUserId)) && String(r.claimedAt) >= dayAgo,
+    (r) => accountIds.includes(String(r.discordUserId)) && String(r.claimedAt) >= dayAgo && !isUnverifiedClaim(r),
   );
   return tallyStats(rows, hourAgo);
 }
@@ -229,13 +252,14 @@ export async function getGuestReconciliationTotal(fromId, toId) {
 }
 
 export async function getRewardSummary(discordUserId) {
-  const rows = await listRewardClaims(discordUserId, 1000);
+  const [rows, guestRows] = await Promise.all([listRewardClaims(discordUserId, 1000), listGuestReviewRows(discordUserId)]);
   const byGame = {};
   let total = 0;
   let paidPayout = 0;
   let pendingPayout = 0;
   let paidClaims = 0;
   let pendingClaims = 0;
+  let withheldPayout = 0;
   for (const row of rows) {
     const game = String(row.game || "unknown");
     byGame[game] ||= { game, claims: 0, payout: 0 };
@@ -245,6 +269,8 @@ export async function getRewardSummary(discordUserId) {
     if (row.paid === true) {
       paidPayout += Number(row.payout || 0);
       paidClaims += 1;
+    } else if (row.withheld === true) {
+      withheldPayout += Number(row.payout || 0); // counted as won, but never shown as payable
     } else {
       pendingPayout += Number(row.payout || 0);
       pendingClaims += 1;
@@ -257,6 +283,8 @@ export async function getRewardSummary(discordUserId) {
     paidPayout: Number(paidPayout.toFixed(2)),
     pendingClaims,
     pendingPayout: Number(pendingPayout.toFixed(2)),
+    withheldPayout: Number(withheldPayout.toFixed(2)),
+    guestReview: summarizeGuestReview(guestRows),
     byGame: Object.values(byGame).sort((a, b) => b.payout - a.payout),
   };
 }
@@ -275,7 +303,7 @@ export async function getRewardSummary(discordUserId) {
 // than guessing per-game which one a caller wants to display.
 export async function getGameLeaderboard({ game, limit = 50 } = {}) {
   const gameKey = String(game || "").trim();
-  if (!gameKey) return [];
+  if (!gameKey || gameKey === GUEST_REVIEW_GAME) return []; // bookkeeping, not a game
   const safeLimit = Math.max(1, Math.min(100, Number(limit) || 50));
 
   const db = await authoritativeDb();
@@ -390,13 +418,13 @@ export async function listUnpaidClaims(limit = 5000) {
       // `withheld` rows are deliberately excluded alongside paid ones — see
       // markClaimsWithheld() for why a banned wallet's balance must stop
       // requeueing itself every night.
-      return await coll.find({ paid: { $ne: true }, withheld: { $ne: true } }).limit(safeLimit).toArray();
+      return await coll.find({ paid: { $ne: true }, withheld: { $ne: true }, ...EARNED_ROWS }).limit(safeLimit).toArray();
     } catch (e) {
       if (isMongoEnabled()) throw e;
       console.warn("[rewardHistory] mongo unpaid read failed, using file:", e?.message || e);
     }
   }
-  return readFileDb().filter((r) => r.paid !== true && r.withheld !== true).slice(0, safeLimit);
+  return readFileDb().filter((r) => r.paid !== true && r.withheld !== true && !isUnverifiedClaim(r)).slice(0, safeLimit);
 }
 
 // Move every claim row from one identity to another (guest -> Discord user on
@@ -490,7 +518,8 @@ export async function markClaimsWithheld(rowKeys = [], meta = {}) {
 
 /** Put withheld rows back in the queue — for a ban lifted on appeal. The
  *  withholding record is cleared rather than kept alongside a live row, so the
- *  next run treats them as ordinary unpaid claims. */
+ *  next run treats them as ordinary unpaid claims. A guest balance under review
+ *  is not a ban and is left alone: see decideGuestReview(). */
 export async function releaseWithheldClaims(discordUserId) {
   const id = String(discordUserId || "").trim();
   if (!id) return { ok: false, error: "discord_user_id_required", updated: 0 };
@@ -500,7 +529,7 @@ export async function releaseWithheldClaims(discordUserId) {
   if (db) {
     try {
       const coll = db.collection(collName());
-      const res = await coll.updateMany({ discordUserId: id, withheld: true }, { $unset: unset });
+      const res = await coll.updateMany({ discordUserId: id, withheld: true, withheldReason: { $ne: GUEST_REVIEW_REASON } }, { $unset: unset });
       return { ok: true, updated: res.modifiedCount || 0 };
     } catch (e) {
       if (isMongoEnabled()) throw e;
@@ -511,7 +540,7 @@ export async function releaseWithheldClaims(discordUserId) {
   const rows = readFileDb();
   let updated = 0;
   for (const r of rows) {
-    if (String(r.discordUserId) === id && r.withheld === true) {
+    if (String(r.discordUserId) === id && r.withheld === true && r.withheldReason !== GUEST_REVIEW_REASON) {
       delete r.withheld; delete r.withheldAt; delete r.withheldReason; delete r.withheldBatch;
       updated += 1;
     }
@@ -555,4 +584,160 @@ export async function markClaimsPaid(rowKeys = [], meta = {}) {
   }
   if (updated) writeFileDb(rows);
   return { ok: true, updated };
+}
+
+// ── Review of browser-only guest balances ──────────────────────────────────
+
+export function guestReviewId(row) {
+  return crypto.createHash("sha256").update([row.discordUserId, row.app, row.game, row.roundKey].join("|")).digest("hex").slice(0, 10);
+}
+
+/** Every browser-only claim ever recorded, paid ones included, or one person's. */
+export async function listGuestReviewRows(discordUserId = null) {
+  const ids = discordUserId === null ? null : listAccountIdsForUser(String(discordUserId || ""));
+  const db = await authoritativeDb();
+  if (db) {
+    try {
+      return await db.collection(collName()).find({ game: GUEST_REVIEW_GAME, ...(ids ? { discordUserId: { $in: ids } } : {}) }).toArray();
+    } catch (error) { if (isMongoEnabled()) throw error; }
+  }
+  return readFileDb().filter((r) => r.game === GUEST_REVIEW_GAME && (!ids || ids.includes(String(r.discordUserId))));
+}
+
+/** Rounds the server itself recorded for a guest: the evidence a reviewer starts from. */
+export async function listRecordedGuestRounds(guest) {
+  const from = `guest:${guest}`;
+  const db = await authoritativeDb();
+  if (db) {
+    try {
+      return await db.collection(collName()).find({ $or: [{ discordUserId: from }, { reassignedFrom: from }] }).toArray();
+    } catch (error) { if (isMongoEnabled()) throw error; }
+  }
+  return readFileDb().filter((r) => r.discordUserId === from || r.reassignedFrom === from);
+}
+
+function summarizeGuestReview(rows) {
+  const out = { pendingPayout: 0, refusedPayout: 0 };
+  for (const row of rows) {
+    if (!row.review || !isUnverifiedClaim(row)) continue;
+    out[row.review.status === "refused" ? "refusedPayout" : "pendingPayout"] += Number(row.payout || 0);
+  }
+  return out;
+}
+
+const guestOf = (row) => String(row.meta?.migration?.guestId || "");
+
+/**
+ * Save a browser-only balance for review. One per account, as always, and not
+ * again for a guest another account already claimed. Returns what the player's
+ * page needs: `{ status, amount, notSaved }`.
+ */
+export async function recordGuestReviewClaim({ discordUserId, guest, amount, gap, wallet = null, meta = {} }) {
+  const account = resolveAccountId(String(discordUserId || ""));
+  const elsewhere = (await listGuestReviewRows())
+    .some((row) => guestOf(row) === guest && resolveAccountId(String(row.discordUserId)) !== account);
+  if (elsewhere) return { status: "other_account", amount: 0, notSaved: 0 };
+
+  const at = new Date().toISOString();
+  const result = await recordRewardClaim({
+    discordUserId: account, app: "mole", game: GUEST_REVIEW_GAME,
+    roundKey: "migrate:legacy-local", roundLabel: "Guest balance",
+    baseReward: amount, multiplier: 1, payout: amount, wallet,
+    meta: { migration: { ...meta, guestId: guest, requestedGap: gap, credited: amount, capped: gap > amount, flagged: true } },
+    review: { status: "pending", rev: 1, claimed: amount, at, history: [{ status: "pending", at, amount }] },
+  });
+  if (!result.ok) throw new Error(result.error);
+  const row = result.row, saved = row.meta?.migration || {};
+  const covered = guestOf(row) === guest ? Number(saved.requestedGap ?? saved.credited ?? row.payout ?? 0) : 0;
+  return {
+    created: !result.duplicate,
+    status: !isUnverifiedClaim(row) ? "released" : row.review?.status === "refused" ? "refused" : "pending",
+    amount: Number(row.payout || 0),
+    notSaved: Number(Math.max(0, gap - covered).toFixed(2)),
+  };
+}
+
+// Write only if the row is still exactly as read: same review revision, same
+// withholding, not paid. Of two reviewers acting together, one loses here.
+async function changeReviewRow(row, review, { payout, clearWithheld = false } = {}) {
+  const set = { review, ...(payout === undefined ? {} : { payout, baseReward: payout }) };
+  const unset = clearWithheld ? { withheld: "", withheldAt: "", withheldReason: "", withheldBatch: "" } : null;
+  const key = { discordUserId: row.discordUserId, app: row.app ?? null, game: row.game, roundKey: row.roundKey };
+  const db = await authoritativeDb();
+  if (db) {
+    try {
+      const res = await db.collection(collName()).updateOne(
+        { ...key, paid: { $ne: true }, "review.rev": row.review?.rev ?? null, withheldReason: row.withheldReason ?? null },
+        { $set: set, ...(unset ? { $unset: unset } : {}) },
+      );
+      return res.modifiedCount === 1;
+    } catch (error) { if (isMongoEnabled()) throw error; }
+  }
+  const rows = readFileDb();
+  const live = rows.find((r) => Object.keys(key).every((k) => (r[k] ?? null) === key[k]));
+  if (!live || live.paid === true || (live.review?.rev ?? null) !== (row.review?.rev ?? null)
+    || (live.withheldReason ?? null) !== (row.withheldReason ?? null)) return false;
+  Object.assign(live, set);
+  for (const field of Object.keys(unset || {})) delete live[field];
+  writeFileDb(rows);
+  return true;
+}
+
+/**
+ * A reviewer's decision: "release" (with the amount the evidence supports),
+ * "refuse", or "hold" (keep withheld; also reopens a refusal). Every decision
+ * needs a written reason and stays in the row's history.
+ *
+ * A release happens in two writes. The row is first marked "releasing", which
+ * pays nothing; then every other claim of the same guest or person is read
+ * again. Two accounts released at the same moment therefore see each other and
+ * at most one is completed.
+ */
+export async function decideGuestReview({ id, decision, amount, note, by, now = Date.now() }) {
+  const text = String(note || "").trim(), reviewer = String(by || "").trim();
+  if (!["release", "refuse", "hold"].includes(decision)) return { ok: false, error: "unknown_decision" };
+  if (!reviewer) return { ok: false, error: "reviewer_required" };
+  if (text.length < 15) return { ok: false, error: "reason_required" };
+
+  const find = async () => (await listGuestReviewRows()).find((r) => guestReviewId(r) === id);
+  const row = await find();
+  if (!row) return { ok: false, error: "not_found" };
+  const person = resolveAccountId(String(row.discordUserId));
+  if (resolveAccountId(reviewer) === person) return { ok: false, error: "own_claim" };
+  if (!isUnverifiedClaim(row)) return { ok: false, error: "already_released" };
+  const status = row.review?.status || "pending";
+  if (status === "releasing" && now - Date.parse(row.review.at) < RELEASE_TAKEOVER_MS) return { ok: false, error: "being_decided" };
+
+  const claimed = Number(row.review?.claimed ?? row.payout ?? 0);
+  const at = new Date(now).toISOString();
+  const next = (from, to, entry = {}) => ({
+    ...(from.review || {}), status: to, rev: Number(from.review?.rev || 0) + 1, claimed, at,
+    history: [...(from.review?.history || []), { status: to, at, by: reviewer, note: text, ...entry }],
+  });
+  const lost = { ok: false, error: "changed_meanwhile" };
+
+  if (decision !== "release") {
+    if (decision === "refuse" && status === "refused") return { ok: false, error: "already_refused" };
+    const to = decision === "refuse" ? "refused" : "pending";
+    return await changeReviewRow(row, next(row, to)) ? { ok: true, status: to, amount: claimed, discordUserId: person } : lost;
+  }
+
+  const granted = Math.round(Number(amount) * 100) / 100;
+  if (status === "refused") return { ok: false, error: "refused_reopen_first" };
+  if (!(granted > 0) || granted > claimed) return { ok: false, error: "invalid_amount", claimed };
+  const releasing = next(row, "releasing", { amount: granted });
+  if (!await changeReviewRow(row, releasing)) return lost;
+  const marked = { ...row, review: releasing };
+  const conflict = (await listGuestReviewRows()).find((other) => guestReviewId(other) !== id
+    && ((guestOf(row) && guestOf(other) === guestOf(row)) || resolveAccountId(String(other.discordUserId)) === person)
+    && (!isUnverifiedClaim(other) || other.review?.status === "releasing"));
+  if (conflict) {
+    await changeReviewRow(marked, next(marked, "pending", { blockedBy: guestReviewId(conflict) }));
+    return { ok: false, error: "already_released_elsewhere", other: guestReviewId(conflict) };
+  }
+  // Only the review's own hold is lifted. A ban placed on the row stays.
+  const ownHold = row.withheldReason === GUEST_REVIEW_REASON;
+  if (!await changeReviewRow(marked, next(marked, "released", { amount: granted }), { payout: granted, clearWithheld: ownHold })) return lost;
+  return { ok: true, status: "released", amount: granted, discordUserId: person,
+    stillWithheld: !ownHold && row.withheld === true ? row.withheldReason || "withheld" : null };
 }

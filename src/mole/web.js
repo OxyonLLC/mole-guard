@@ -52,7 +52,7 @@ import { syncIdentity, listSyncedIdentities, canBePaid, unsyncIdentity, accountF
 import { mergeAccountsWithRewardGuard, accountsForUser } from "./accountMerge.js";
 import { resolveAccountId } from "./userAccounts.js";
 import { isXOAuthConfigured, createPkcePair, buildXAuthorizeUrl, exchangeXCode, fetchXUser } from "./xOAuth.js";
-import { recordRewardClaim, listRewardClaims, getRewardSummary, getGuestReconciliationTotal, getRecentClaimStats, reassignClaims, getGameLeaderboard, getGamePopularity } from "./rewardHistory.js";
+import { recordRewardClaim, listRewardClaims, getRewardSummary, getGuestReconciliationTotal, recordGuestReviewClaim, GUEST_REVIEW_GAME, getRecentClaimStats, reassignClaims, getGameLeaderboard, getGamePopularity } from "./rewardHistory.js";
 import {
   CONTRIBUTION_CAUSES,
   buildContributionTransaction,
@@ -569,7 +569,8 @@ function buildPublicProfilePayload(privatePayload = {}, publicIdentity = null) {
     },
     games: {
       history: Array.isArray(games?.history) ? games.history.slice(0, 6) : [],
-      summary: games?.summary || { totalClaims: 0, totalPayout: 0, byGame: [] },
+      // A claim under review or a withheld amount is between us and its owner.
+      summary: games?.summary ? { ...games.summary, guestReview: undefined, withheldPayout: undefined } : { totalClaims: 0, totalPayout: 0, byGame: [] },
     },
     geoAgora,
     // Score + tier only — the full per-component breakdown stays owner-only,
@@ -4178,6 +4179,7 @@ app.post("/api/profile/update", simpleRateLimit({ windowMs: 10_000, max: 30 }), 
     const guest = s ? null : sanitizeGuestId(guestId);
     const identityId = s ? String(s.discordUserId) : (guest ? `guest:${guest}` : null);
     if (!identityId) return res.status(401).json({ error: "session_or_guest_required" });
+    if (String(game || "") === GUEST_REVIEW_GAME) return res.status(400).json({ error: "invalid_reward_claim" });
     try {
       // Server-side payout validation: never trust the client's `payout`.
       // Recompute it from baseReward * (validated multiplier) and apply caps
@@ -4240,7 +4242,7 @@ app.post("/api/profile/update", simpleRateLimit({ windowMs: 10_000, max: 30 }), 
   });
 
   // Merge a guest's saved winnings into the connected Discord account, and apply
-  // a one-time capped credit for pre-guest-id local winnings. Idempotent.
+  // save what only the browser knows for review. Idempotent.
   app.post("/api/rewards/reconcile", simpleRateLimit({ windowMs: 15_000, max: 10 }), async (req, res) => {
     const s = getSession(sessionFromRequest(req));
     if (!s) return res.status(401).json({ error: "session_expired" });
@@ -4254,34 +4256,30 @@ app.post("/api/profile/update", simpleRateLimit({ windowMs: 10_000, max: 30 }), 
       const guestServerTotal = await getGuestReconciliationTotal(guestId, userId);
       const moved = await reassignClaims(guestId, userId);
 
-      // One-time migration credit for local winnings that predate guest-id
-      // recording (e.g. the 374.40). `localTotal` is client-asserted, so the
-      // credit is capped AND deduped ONCE PER DISCORD USER — not per guest.
-      // Security fix 2026-07-19: the roundKey was `migrate:${guest}`, so an
-      // attacker minting fresh guest IDs client-side could reconcile each for
-      // up to the cap (4500) repeatedly. A stable per-user roundKey means a
-      // given account can ever receive exactly one legacy-local credit; every
-      // later reconcile dedups to a no-op. (reassignClaims above still moves
-      // real recorded guest claims for as many guests as legitimately exist —
-      // that moves already-validated winnings, it mints nothing.)
-      const localTotal = Math.max(0, Number(req.body?.localTotal || 0));
+      // What only the browser knows. `localTotal` and `heldTotal` are numbers a
+      // page sent, so they are saved for review and never credited here: one
+      // claim per account (security fix 2026-07-19), capped, withheld until a
+      // reviewer releases it. See recordGuestReviewClaim().
+      // `heldTotal` is a total kept from an earlier session that got no answer.
+      const sent = (value) => Math.max(0, Number(value) || 0);
+      const localTotal = Math.max(sent(req.body?.localTotal), sent(req.body?.heldTotal));
       const cap = Math.max(0, Number(process.env.REWARD_MIGRATION_CAP || process.env.REWARD_DAILY_MAX_PAYOUT || 4500));
-      const gap = Math.max(0, localTotal - guestServerTotal);
-      let migrationCredit = 0;
+      const gap = Math.round(Math.max(0, localTotal - guestServerTotal) * 100) / 100;
+      const migrationCredit = 0; // kept in the answer for pages loaded before this change
+      let review = localTotal > 0 ? { status: "none", amount: 0, notSaved: 0 } : null;
+      let saved = 0;
       if (gap > 0) {
-        const credit = Math.round(Math.min(gap, cap) * 100) / 100;
         const linked = getLinkedWalletRecord(userId);
-        const result = await recordRewardClaim({
-          discordUserId: userId, app: "mole", game: "migration",
-          roundKey: "migrate:legacy-local", roundLabel: "Local winnings migration",
-          baseReward: credit, multiplier: 1, payout: credit,
+        const { created, ...state } = await recordGuestReviewClaim({
+          discordUserId: userId, guest, gap, amount: Math.round(Math.min(gap, cap) * 100) / 100,
           wallet: linked?.wallet || linked?.wallets?.verified?.address || null,
-          meta: { migration: { guestId: guest, localTotal, guestServerTotal, requestedGap: gap, credited: credit, capped: gap > cap, flagged: true } },
+          meta: { localTotal, guestServerTotal },
         });
-        if (result.ok && !result.duplicate) migrationCredit = credit;
+        review = state;
+        if (created) saved = state.amount;
       }
 
-      console.log("[rewards] reconcile", JSON.stringify({ userId, guestId, movedRows: moved.moved, guestServerTotal, localTotal, migrationCredit }));
+      console.log("[rewards] reconcile", JSON.stringify({ userId, guestId, movedRows: moved.moved, guestServerTotal, localTotal, savedForReview: saved }));
       const total = Number((await getRewardSummary(userId)).totalPayout || 0);
 
       // GAMES had no site logging at all, which left the one money-adjacent
@@ -4290,22 +4288,22 @@ app.post("/api/profile/update", simpleRateLimit({ windowMs: 10_000, max: 30 }), 
       // one security fix (2026-07-19, a per-guest roundKey that could be minted
       // repeatedly); an unlogged path is exactly where the next one hides.
       //
-      // Only logged when something actually moved. A no-op reconcile fires on
-      // ordinary sign-ins and would drown the channel in nothing.
-      if (moved.moved > 0 || migrationCredit > 0) {
+      // Only logged when something actually moved or was saved. A no-op reconcile
+      // fires on ordinary sign-ins and would drown the channel in nothing.
+      if (moved.moved > 0 || saved > 0) {
         void logSiteEvent({
           type: "rewards_reconcile", icon: "🎮", source: SITE_LOG_SOURCES.GAMES,
-          title: "Guest winnings merged into an account",
+          title: moved.moved > 0 ? "Guest winnings merged into an account" : "Guest balance saved for review",
           discordUserId: userId,
           fields: {
             "Rows moved": moved.moved || undefined,
-            "Migration credit": migrationCredit ? `**${migrationCredit}** WinLEW` : undefined,
+            "Waiting for review": saved ? `**${saved}** WinLEW, not payable (!guestreview)` : undefined,
             Guest: `\`${guest.slice(0, 8)}…\``,
             "Lifetime total": total,
           },
         });
       }
-      return res.json({ ok: true, movedRows: moved.moved, migrationCredit, total });
+      return res.json({ ok: true, movedRows: moved.moved, migrationCredit, total, ...(review ? { review } : {}) });
     } catch (error) {
       return res.status(500).json({ error: error?.message || "reconcile_failed" });
     }

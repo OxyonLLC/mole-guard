@@ -90,7 +90,7 @@ test('real mobile staging account/reward journeys remain isolated and repeatable
     assert.equal((await request('/api/profile/me',undefined,A.session)).data.games.summary.totalPayout,banked);
     evidence.journeys.push('member reload remains idempotent');
   });
-  await t.test('unlabelled legacy guest cache still reconciles once',async()=>{
+  await t.test('unlabelled legacy guest cache is saved for review once and never credited',async()=>{
     // Hold the hub's own wallet sync open, so the race behind the CI failures of
     // 2026-12-18 to 2027-01-02 is present on every run: a sync that finished after this
     // seeding relabelled the balance as the member's, the page sent localTotal 0 and the
@@ -100,12 +100,12 @@ test('real mobile staging account/reward journeys remain isolated and repeatable
     await page.goto(gateway.base+'/__staging/');release();delayHistory=null;
     await page.evaluate(()=>{localStorage.setItem('winlew.hub.guest','staging-legacy-only');localStorage.setItem('winlew.wallet','10');localStorage.removeItem('winlew.wallet.owner');});
     const done=page.waitForResponse(r=>r.url()===gateway.base+'/api/rewards/reconcile');await page.goto(gateway.base+'/mole-hub/');await done;
-    try{await page.waitForFunction(amount=>Number(localStorage.getItem('winlew.wallet'))===amount,banked+10,{timeout:30000});}
+    try{await page.waitForFunction(amount=>Number(localStorage.getItem('winlew.wallet'))===amount&&/10 WinLEW has been saved for review/.test(document.getElementById('guestReviewNotice')?.textContent),banked,{timeout:30000});}
     catch(e){const d=await diagnostics('legacy wallet wait');console.error('[stage-j-diagnostics] '+JSON.stringify(d));throw e;}
-    await expectTotalA(banked+10,'after legacy reconcile (before second reload)');
+    await expectTotalA(banked,'after legacy reconcile (before second reload)');
     const again=page.waitForResponse(r=>r.url()===gateway.base+'/api/rewards/reconcile');await page.reload();await again;
-    await expectTotalA(banked+10,'legacy reconcile not duplicated');
-    evidence.journeys.push('legacy guest migration preserved, not duplicated');
+    await expectTotalA(banked,'legacy reconcile not duplicated');
+    evidence.journeys.push('legacy guest balance saved for review, not credited, not duplicated');
   });
   await t.test('real quiz UI scores once and only for its account',async()=>{
     await page.goto(gateway.base+'/quiz/');await page.locator('[data-level="easy"]').click();
@@ -158,7 +158,7 @@ test('real mobile staging account/reward journeys remain isolated and repeatable
     }finally{clock.mock.restore();}
     await persona(A.name);await page.goto(gateway.base+'/verify/profile.html');
     await page.waitForFunction(n=>document.getElementById('displayName')?.textContent===n,A.name);
-    await expectTotalA(banked+10,'expired-session recovery');
+    await expectTotalA(banked,'expired-session recovery');
     evidence.journeys.push('expired-session recovery restores only owner records');
   });
   await t.test('profile disconnect revokes the server session, not only browser storage',async()=>{

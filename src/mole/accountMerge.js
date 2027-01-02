@@ -32,7 +32,7 @@ import { linkAccounts, resolveAccountId, listAccountIdsForUser } from "./userAcc
 import { applyRecordMerge, getPayoutWallet, getLinkedWalletRecord, listVerifiedWallets } from "./walletLink.js";
 import { reassignSyncedIdentities, listSyncedIdentities } from "./syncedIdentities.js";
 import { getProfilePrefsByUser, saveProfilePrefs } from "./profilePrefs.js";
-import { getRewardSummary } from "./rewardHistory.js";
+import { getRewardSummary, listGuestReviewRows } from "./rewardHistory.js";
 import { readJson, writeJson, getStorageSyncHealth } from "./storage.js";
 import crypto from "node:crypto";
 
@@ -140,7 +140,9 @@ export async function mergeAccountsWithRewardGuard({ a, b, reason = "proved-both
     getRewardSummary(left),
     getRewardSummary(right),
   ]);
-  if (leftRewards.totalClaims > 0 && rightRewards.totalClaims > 0) {
+  // An unverified guest balance is no reward yet, but it is still a record of its own.
+  const [leftGuest, rightGuest] = await Promise.all([listGuestReviewRows(left), listGuestReviewRows(right)]);
+  if (leftRewards.totalClaims + leftGuest.length > 0 && rightRewards.totalClaims + rightGuest.length > 0) {
     const auditEventId = auditMerge({
       status: "conflict", reason, left, right,
       leftClaims: leftRewards.totalClaims,

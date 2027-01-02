@@ -240,17 +240,17 @@ test("an X identity merged into a Discord account reads one balance from either 
   );
 });
 
-test("an interrupted guest reconcile can be safely retried without doubling the migration credit", async () => {
+test("an interrupted guest reconcile can be safely retried without doubling or crediting the browser-only claim", async () => {
   // Mirrors /api/rewards/reconcile: real recorded guest claims move via
   // reassignClaims (already proven idempotent above), and a one-time
-  // "legacy local winnings" credit is granted under a fixed, per-user
-  // roundKey specifically so a retried/duplicated request cannot double it —
+  // "legacy local winnings" claim is saved (for review, never credited) under
+  // a fixed, per-user roundKey specifically so a retried/duplicated request cannot double it —
   // this IS the crash-safety mechanism for that step, not a rollback.
   const guest = "guest:interrupted-reconcile";
   const user = "900000000000000206";
   await claim(guest, "real-guest-win", 20);
 
-  // "Pass 1": moves real claims, then grants the one-time migration credit.
+  // "Pass 1": moves real claims, then saves the one-time claim.
   const firstMove = await rewards.reassignClaims(guest, user);
   assert.equal(firstMove.moved, 1);
   const firstCredit = await rewards.recordRewardClaim({
@@ -261,7 +261,7 @@ test("an interrupted guest reconcile can be safely retried without doubling the 
   assert.equal(firstCredit.duplicate, undefined);
 
   // Simulated crash-and-retry of the whole reconcile call: the guest has
-  // nothing left to move, and the migration credit must not be granted again.
+  // nothing left to move, and the claim must not be saved again.
   const secondMove = await rewards.reassignClaims(guest, user);
   assert.equal(secondMove.moved, 0);
   const secondCredit = await rewards.recordRewardClaim({
@@ -269,9 +269,10 @@ test("an interrupted guest reconcile can be safely retried without doubling the 
     roundKey: "migrate:legacy-local", roundLabel: "Local winnings migration",
     baseReward: 5, multiplier: 1, payout: 5,
   });
-  assert.equal(secondCredit.duplicate, true, "the retried migration credit collapses to the existing row");
+  assert.equal(secondCredit.duplicate, true, "the retried claim collapses to the existing row");
 
-  assert.equal((await rewards.getRewardSummary(user)).totalPayout, 25, "20 real + 5 migration credit, granted exactly once");
+  assert.equal((await rewards.getRewardSummary(user)).totalPayout, 20, "20 recorded; the 5 only the browser knew are not credited");
+  assert.equal((await rewards.listGuestReviewRows(user)).length, 1);
 });
 
 test("header, dashboard, and the payout worker all report the same authoritative total for a multi-identity account", async () => {
