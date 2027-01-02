@@ -4297,7 +4297,7 @@ app.post("/api/profile/update", simpleRateLimit({ windowMs: 10_000, max: 30 }), 
           discordUserId: userId,
           fields: {
             "Rows moved": moved.moved || undefined,
-            "Waiting for review": saved ? `**${saved}** WinLEW, not payable (!guestreview)` : undefined,
+            "Waiting for review": saved ? `**${saved}** WinLEW, not payable (!guestbal)` : undefined,
             Guest: `\`${guest.slice(0, 8)}…\``,
             "Lifetime total": total,
           },

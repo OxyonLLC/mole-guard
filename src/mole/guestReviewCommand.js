@@ -24,7 +24,7 @@ const amountText = (value) => `${Number(value || 0).toLocaleString("en-US")} Win
 const stateOf = (row) => (row.paid === true ? "paid" : row.review?.status || "pending");
 
 export async function runGuestReviewCommand(args = [], { by, prefix = "!" } = {}) {
-  const usage = `\`${prefix}guestreview\` · \`${prefix}guestreview <id>\` · \`${prefix}guestreview <id> release <amount> <evidence>\` · \`… refuse <reason>\` · \`… hold <note>\``;
+  const usage = `\`${prefix}guestbal\` · \`${prefix}guestbal <id>\` · \`${prefix}guestbal <id> release <amount> <evidence>\` · \`… refuse <reason>\` · \`… hold <note>\``;
   // Account links are written by another process; decide on the current ones.
   await refreshManagedFile("account_merges.json");
   const [id, decision, ...rest] = args;

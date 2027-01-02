@@ -1696,7 +1696,7 @@ client.on('messageCreate', async (message) => {
           : `❌ ${res.error}`);
         break;
       }
-      case 'guestreview': {
+      case 'guestbal': {
         if (!canReviewPayouts(message)) { await message.reply(reviewerDeniedMessage()); break; }
         const { runGuestReviewCommand } = await import('../mole/guestReviewCommand.js');
         const answer = await runGuestReviewCommand(args, { by: message.author.id, prefix: PREFIX })

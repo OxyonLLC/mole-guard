@@ -135,7 +135,7 @@ test('guest balance recovery in the browser', { timeout: 200000 }, async t => {
   });
 
   await scenario('the reward route takes no browser-made claim', async h => {
-    const answer = await request('/api/rewards/claim', { game: 'migration', roundKey: 'x', baseReward: 5, multiplier: 1 }, h.session);
+    const answer = await request('/api/rewards/claim', { session: h.session, game: 'migration', roundKey: 'x', baseReward: 5, multiplier: 1 }, h.session);
     assert.equal(answer.status, 400); assert.deepEqual(await claims(h.userId), []);
   });
 });
