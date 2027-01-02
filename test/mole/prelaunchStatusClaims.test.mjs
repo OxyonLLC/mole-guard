@@ -34,7 +34,9 @@ function visible(html) {
 }
 
 // Products whose own /ecosystem/ page declares them pre-launch.
-const PRELAUNCH = ["geohackers", "geoagora"];
+// GeoHackers left this list on 2027-01-01: it is live in the WinLEW Discord and on XL1
+// Mainnet (oxyon.io/status). GeoAgora is called OxyAgora now; its path did not change.
+const PRELAUNCH = ["geoagora"];
 
 // Pages that mention products in passing and must carry the same status.
 const MENTIONING_PAGES = ["src/public/xyo/index.html"];

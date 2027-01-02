@@ -1020,25 +1020,25 @@
       // CryptoSpades used to sit indented under GeoHackers, linking to its
       // Netlify build. Netlify is retired infrastructure (owner, 2026-11-07),
       // so the menu no longer sends anyone there; /ecosystem/geohackers/
-      // explains what CryptoSpades is and that it is not hosted right now.
+      // explains that CryptoSpades is Mole Spades, played in the XL1 Arcade.
       items: [
         // Oxyon's own site first, so the group heading has somewhere to go.
         { label: 'Oxyon', path: 'https://oxyon.io/', external: true },
         // Formerly GeoWallet. The /ecosystem/geowallet/ path is kept on purpose
         // (bookmarks and search history); only the product name changed.
-        { label: 'Oxyon Wallet', path: '/ecosystem/geowallet/', tag: 'Beta' },
+        { label: 'Oxyon Wallet', path: '/ecosystem/geowallet/' },
         // Moved out of GOVERNANCE (2026-07-31) — it sits with the other
         // outside-of-WinLEW entries rather than with our own voting pages.
         // Never "Partnership": /xyo/'s own FAQ explicitly disclaims any
         // official partnership or endorsement, and "Ecosystem" matches its
         // H1 ("Supporting the XYO Ecosystem") without implying one.
         { label: 'In the XYO Ecosystem', path: '/xyo/' },
-        { label: 'GeoAgora', path: '/ecosystem/geoagora/', tag: 'Soon' },
+        { label: 'OxyAgora', path: '/ecosystem/geoagora/', tag: 'Soon' },
         { label: 'GeoJustice', path: '/ecosystem/geojustice/', tag: 'Soon' },
-        { label: 'GeoHackers', path: '/ecosystem/geohackers/', tag: 'Soon' },
+        { label: 'GeoHackers', path: '/ecosystem/geohackers/' },
         { label: 'GeoPresence', path: '/ecosystem/geopresence/', tag: 'Soon' },
-        { label: 'GeoProof', path: '/ecosystem/geoproof/', tag: 'Soon' },
-        { label: 'uBlock', path: '/ecosystem/ublock/', tag: 'Soon' },
+        { label: 'GeoProof', path: '/ecosystem/geoproof/' },
+        { label: 'uBlock', path: '/ecosystem/ublock/' },
       ],
     },
   ];

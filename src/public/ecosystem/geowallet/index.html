@@ -2,9 +2,9 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
-  <title>Oxyon Wallet (formerly GeoWallet) — A Multichain Wallet Built for the XYO Ecosystem</title>
+  <title>Oxyon Wallet (formerly GeoWallet) — Self-Custody Wallet for XL1, EVM and Solana</title>
   <meta name="viewport" content="width=device-width, initial-scale=1.0,viewport-fit=cover" />
-  <meta name="description" content="Oxyon Wallet, formerly GeoWallet, is a non-custodial wallet for Ethereum, Polygon, Optimism, Base, Solana, and XL1, with a built-in transaction-safety engine called GeoShield and wallet-to-wallet messages on XL1." />
+  <meta name="description" content="Oxyon Wallet, formerly GeoWallet, is a non-custodial wallet for Ethereum, Polygon, Optimism, Base, Solana, and XL1, on the web, in Chrome and on Android, with built-in transaction checks and wallet-to-wallet messages on XL1." />
   <link rel="canonical" href="https://winlew.co/ecosystem/geowallet/" />
   <meta property="og:title" content="Oxyon Wallet (formerly GeoWallet)" />
   <meta property="og:description" content="A non-custodial, multi-chain wallet built by the same team as WinLEW, with GeoShield transaction-safety built in." />
@@ -39,6 +39,7 @@
     .btn:hover { text-decoration: none; filter: brightness(1.08); }
     .ctaRow { display: flex; gap: 10px; flex-wrap: wrap; }
     .statusPill { display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px; border-radius: 999px; font-size: 12px; font-weight: 800; border: 1px solid #4e3624; white-space: nowrap; }
+    .statusPill.live { background: rgba(80,190,120,.14); color: #8fe0ac; border-color: rgba(80,190,120,.3); }
     .statusPill.beta { background: rgba(85,150,240,.14); color: #86b8ff; border-color: rgba(85,150,240,.3); }
     .featureGrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 14px; margin-top: 12px; }
     .featureCard { background: linear-gradient(180deg, rgba(255,255,255,.05), rgba(255,255,255,.02)); border: 1px solid #4e3624; border-radius: 16px; padding: 16px; }
@@ -72,16 +73,19 @@
 <div class="wlPageShell">
 <header class="wlHero" id="about">
   <div class="wlHeroMain">
-    <span class="wlKicker">🔐 An Oxyon project · Beta · Live today</span>
+    <span class="wlKicker">🔐 An Oxyon project · Live today</span>
     <h1 class="wlHeroTitle">Oxyon Wallet<br><span class="wlHeroTitleAccent">One wallet, every chain that matters here.</span></h1>
-    <p class="wlHeroSub">A non-custodial wallet for Ethereum, Polygon, Optimism, Base, Solana, and XL1 — built by the team behind WinLEW and Oxyon. Formerly GeoWallet: same wallet, same keys, new name. It ships today as a browser extension and a web app, with a native mobile app in development, all sharing one codebase.</p>
+    <p class="wlHeroSub">A non-custodial wallet for Ethereum, Polygon, Optimism, Base, Solana, and XL1 — built by the team behind WinLEW and Oxyon. Formerly GeoWallet: same wallet, same keys, new name. It is available today on the web, as a Chrome extension and as an Android app, including on Google Play. There is no iPhone app yet.</p>
     <div class="wlChipRow">
       <span class="wlChip">🔓 Non-custodial</span>
       <span class="wlChip">🛡️ GeoShield built in</span>
-      <span class="wlChip">📱 Web · Extension · Mobile</span>
+      <span class="wlChip">📱 Web · Chrome · Android</span>
     </div>
     <div class="ctaRow" style="justify-content:flex-start;margin-top:16px;">
-      <a class="btn primary" href="https://wallet.oxyon.io/">Launch Oxyon Wallet (Beta) →</a>
+      <a class="btn primary" href="https://wallet.oxyon.io/">Open the web wallet →</a>
+      <a class="btn" href="https://play.google.com/store/apps/details?id=io.oxyon.wallet" rel="noopener">Google Play ↗</a>
+      <a class="btn" href="https://chromewebstore.google.com/detail/dmppahjigfpdddppjhnekgealjbkbljn" rel="noopener">Chrome extension ↗</a>
+      <a class="btn" href="https://oxyon.io/wallet/android/" rel="noopener" data-sideload>Android direct download ↗</a>
       <a class="btn" href="#geoshield">What is GeoShield? ↓</a>
     </div>
   </div>
@@ -89,9 +93,9 @@
     <div class="wlEyebrow">At a glance</div>
     <div class="wlHeroStatGrid">
       <div class="wlStat"><div class="n">6</div><div class="l">Chains supported</div></div>
-      <div class="wlStat"><div class="n"><span class="statusPill beta">Beta</span></div><div class="l">Current status</div></div>
+      <div class="wlStat"><div class="n"><span class="statusPill live">Live</span></div><div class="l">Current status</div></div>
     </div>
-    <div class="wlHeroNote">The browser extension is the most proven surface today; the web app at wallet.oxyon.io runs the same screens. The native mobile app is still in development.</div>
+    <div class="wlHeroNote">The same screens on the web, in Chrome and on Android. Oxyon Wallet has not yet had an independent security audit, so check every transaction before you sign. Versions and status: <a href="https://oxyon.io/products/oxyon-wallet" rel="noopener">oxyon.io ↗</a>.</div>
   </div>
 </header>
 
@@ -99,7 +103,7 @@
   <div class="wlEyebrow">What is it</div>
   <h2>A wallet built around one identity, not six separate apps</h2>
   <p>Oxyon Wallet (formerly GeoWallet) is a non-custodial, multi-chain wallet: your keys stay with you, and one wallet covers Ethereum, Polygon, Optimism, Base, Solana, and XL1 (the XYO Layer One chain) instead of juggling a different app per chain. It's built for the XYO ecosystem first, but works as a general-purpose EVM + Solana wallet for anyone.</p>
-  <p class="muted">The exact same app ships three ways — as a browser-based PWA, a Chrome extension with a MetaMask-compatible provider, and a native iOS/Android app via Capacitor (in development) — so you pick whichever fits how you actually use a wallet.</p>
+  <p class="muted">The exact same app ships three ways — as a browser-based PWA, a Chrome extension with a MetaMask-compatible provider, and an Android app — so you pick whichever fits how you actually use a wallet.</p>
 </div>
 
 <div class="box wlIn" id="geoshield">
@@ -132,6 +136,7 @@
   <div class="wlEyebrow">Oxyon Wallet & WinLEW</div>
   <h2>Built by the same people, not the same product</h2>
   <p>Oxyon Wallet isn't a WinLEW feature — it's an <a href="https://oxyon.io/products/oxyon-wallet" target="_blank" rel="noopener">Oxyon</a> product, built by the team behind WinLEW. It launched as GeoWallet and took the Oxyon name when Oxyon became the home for the technology we build; your recovery phrase and addresses did not change. WinLEW links to it here because it's a genuinely useful wallet for anyone holding $WinLEW or interacting with the XYO/XL1 ecosystem, not because WinLEW built it.</p>
+  <p class="muted">Oxyon Wallet is an independent product. It is not XYO's own XL1 Wallet and is not an official product of XYO Network.</p>
 </div>
 
 <footer>
